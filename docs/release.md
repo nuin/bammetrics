@@ -95,9 +95,8 @@ MATURIN_PYPI_TOKEN=... target/release-venv/bin/maturin upload --non-interactive 
   [--repository testpypi] --skip-existing dist/v<version>/bammetrics-<version>*.whl dist/v<version>/bammetrics-<version>.tar.gz
 ```
 
-PyPI refuses a file it already holds. `--skip-existing` (present in maturin 1.15.0's
-`upload --help`; check the pinned 1.16.0 with `maturin upload --help`) continues past those, or
-pass only the files PyPI lacks. The files in `dist/v<version>/` are the ones `SHA256SUMS` lists.
+PyPI refuses a file it already holds. `--skip-existing` (in maturin 1.16.0) continues past
+those. Without it, pass only the files PyPI lacks. The files in `dist/v<version>/` are the ones `SHA256SUMS` lists.
 
 A run removes `SHA256SUMS` and `BUILDINFO` with the stale tarballs at its start.
 
