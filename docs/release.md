@@ -230,15 +230,16 @@ Local run of the 0.34.2 snapshot (`dist/0.34.2-0e9d9b3`, commit 0e9d9b3):
 | `bammetrics:0.34.2-arm64` | `d1eca9150a52` | 49.8 MB | `insert-size tests/data/insert_size.bam` body after `Started on` equals the macOS binary's; output owned by the calling user (uid 501, gid 20); `--version --json` exit 0 |
 | `bammetrics:0.34.2-amd64` (emulated) | `7eb7919eadfc` | 48.6 MB | same three checks |
 
-Apptainer 1.5.5 (`ghcr.io/apptainer/apptainer@sha256:bf62d7cae28fe1ec3a728d64975fa738bc89bb073a1f085531e7a64ac959b1bc`, run in Docker on arm64):
+Apptainer 1.5.5, run in Docker on arm64 from the pinned image `ghcr.io/apptainer/apptainer@sha256:bf62d7cae28fe1ec3a728d64975fa738bc89bb073a1f085531e7a64ac959b1bc`:
 
 ```bash
-docker save bammetrics:0.34.2-arm64 -o bm.tar
+APPTAINER=ghcr.io/apptainer/apptainer@sha256:bf62d7cae28fe1ec3a728d64975fa738bc89bb073a1f085531e7a64ac959b1bc
+docker save bammetrics:0.34.3-arm64 -o bm.tar
 docker run --rm -v $PWD:/w -w /w $APPTAINER apptainer build bammetrics.sif docker-archive:///w/bm.tar
 docker run --rm --privileged -v $PWD:/w -w /w $APPTAINER apptainer exec bammetrics.sif bammetrics --version --json
 ```
 
-`build` ran without privileges and made a 13.4 MB SIF. `exec` without `--privileged` fails (`Failed to create user namespace`, the Docker VM sets `unprivileged_userns_clone` to 0) and with `--privileged` prints the version, exit 0. This tested the arm64 image only; the amd64 image was not run under Apptainer.
+`build` ran without privileges and made a 13.4 MB SIF. `exec` without `--privileged` fails (`Failed to create user namespace`, the Docker VM sets `unprivileged_userns_clone` to 0) and with `--privileged` prints the version, exit 0. Only Apptainer inside the Docker VM needed `--privileged`: an HPC host with Apptainer installed runs `apptainer exec bammetrics.sif bammetrics --version` as an ordinary user. This tested the arm64 image only; the amd64 image was not run under Apptainer.
 
 For an HPC user with Docker on the build host: `apptainer build bammetrics.sif docker-daemon://bammetrics:0.34.2-amd64`. Without Docker, an image pushed to a registry later can be pulled with `apptainer pull docker://...`; nothing is pushed in this wave.
 

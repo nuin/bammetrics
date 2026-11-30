@@ -39,6 +39,31 @@ bammetrics-<ver>-<target>/bammetrics --version
 `bammetrics.rb` is the formula for a Homebrew tap. How the files are built:
 [docs/release.md](docs/release.md).
 
+### Python wheels, sdist, conda recipe and image
+
+Nothing is on PyPI, bioconda or a registry yet. A release directory holds these files:
+
+| File | Use |
+|---|---|
+| `bammetrics-<ver>-cp311-abi3-macosx_11_0_universal2.whl` (name as maturin writes it) | macOS 11 or later, arm64 and x86_64 |
+| `bammetrics-<ver>-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` | Linux x86_64, glibc 2.17 or later |
+| `bammetrics-<ver>-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl` | Linux arm64, glibc 2.17 or later |
+| `bammetrics-<ver>.tar.gz` | sdist: builds with rustc 1.92 or later |
+| `bammetrics-<ver>-src.tar.gz`, `bioconda/` | source tarball and the bioconda recipe (`meta.yaml`, `build.sh`) |
+
+One abi3 wheel per platform serves Python 3.11 to 3.14. Every wheel carries the `pdf` and
+`parquet` features.
+
+```bash
+pip install bammetrics-<ver>-cp311-abi3-*.whl      # the wheel for your platform
+pip install bammetrics-<ver>.tar.gz                # sdist: needs rustc 1.92 or later on PATH
+```
+
+The container image is built locally by `scripts/build-image.sh DIST_DIR` (`bammetrics:<ver>-arm64`
+and `-amd64`, Alpine base, no entrypoint). Apptainer builds a SIF from it with
+`apptainer build bammetrics.sif docker-daemon://bammetrics:<ver>-amd64`. Results of the checks
+on each file: [docs/release.md](docs/release.md).
+
 ## Use
 
 Put `bammetrics` where `picard` was and keep the arguments:
