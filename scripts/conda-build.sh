@@ -36,7 +36,7 @@ build() {
     -v "$dist:$dist:ro" -v "$root/$arch/recipe:$root/$arch/recipe:ro" -v "$root/$arch/pkgs:$root/$arch/pkgs" \
     "$MINIFORGE_IMAGE" bash -euc "
       conda install -y -q -c conda-forge conda-build conda-forge-pinning
-      conda build $root/$arch/recipe -m \$CONDA_PREFIX/conda_build_config.yaml -c conda-forge -c bioconda --output-folder $root/$arch/pkgs
+      conda build $root/$arch/recipe -m /opt/conda/conda_build_config.yaml -c conda-forge -c bioconda --output-folder $root/$arch/pkgs
       chown -R $(id -u):$(id -g) $root/$arch/pkgs"
 }
 
