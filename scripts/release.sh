@@ -348,6 +348,7 @@ wheel_env() {
   if [ "$dry" = 1 ]; then path="$sysroot/bin:\$PATH"; else path="$sysroot/bin:$PATH"; fi
   printf '%s\n' "PATH=$path" "RUSTC=$sysroot/bin/rustc" \
     "CARGO_TARGET_DIR=$repo/target/release-wheel" "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET" \
+    "CARGO_PROFILE_RELEASE_STRIP=symbols" \
     "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" "RUSTFLAGS=$mac_rustflags"
 }
 
