@@ -593,7 +593,7 @@ def test_dry_run_plans_wheels(release_repo):
     assert sbom < steps[0]
     assert steps == sorted(steps) and len(set(steps)) == len(steps)
     sums = lines[steps[-1]]
-    for name in ("macosx_*_universal2.whl", "manylinux*_x86_64*.whl", "manylinux*_aarch64*.whl", "bammetrics-1.2.3.tar.gz"):
+    for name in ("macosx_*universal2*.whl", "manylinux*_x86_64*.whl", "manylinux*_aarch64*.whl", "bammetrics-1.2.3.tar.gz"):
         assert name in sums
     pin = release_env()["MATURIN_VERSION"]
     assert any(f"pip install maturin=={pin}" in l for l in lines)
@@ -730,7 +730,7 @@ def test_publish_dry_run_plans_upload(release_repo):
     lines = result.stdout.splitlines()
     assert sum("maturin upload" in l for l in lines) == 1
     line = upload_line(lines)
-    for name in ("macosx_*_universal2.whl", "manylinux*_x86_64*.whl", "manylinux*_aarch64*.whl", "bammetrics-1.2.3.tar.gz"):
+    for name in ("macosx_*universal2*.whl", "manylinux*_x86_64*.whl", "manylinux*_aarch64*.whl", "bammetrics-1.2.3.tar.gz"):
         assert "dist/v1.2.3/" in line and name in line
     assert "--repository" not in line
     assert index_of(lines, "maturin upload") > index_of(lines, "gh release edit v1.2.3", "--draft=false")

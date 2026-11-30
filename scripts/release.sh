@@ -418,7 +418,7 @@ if [ "${#py_artifacts[@]}" -gt 0 ] && [ "$dry" = 0 ]; then mkdir -p "$wheel_dir"
 if ! blocked_artifact wheel-macos; then
   start=$SECONDS
   wheel_build --target universal2-apple-darwin
-  wheel_check wheel-macos 'macosx_*_universal2'
+  wheel_check wheel-macos 'macosx_*universal2*'
   echo "release.sh: wheel-macos built in $((SECONDS - start)) s" >&2
 fi
 for arch in x86_64 aarch64; do
@@ -458,7 +458,7 @@ if ! blocked_artifact recipe; then
 fi
 
 if [ "$dry" = 1 ]; then
-  blocked_artifact wheel-macos || wheel_names+=("bammetrics-$version-cp311-abi3-macosx_*_universal2.whl")
+  blocked_artifact wheel-macos || wheel_names+=("bammetrics-$version-cp311-abi3-macosx_*universal2*.whl")
   for arch in x86_64 aarch64; do
     blocked_artifact "wheel-linux-$arch" || wheel_names+=("bammetrics-$version-cp311-abi3-manylinux*_$arch*.whl")
   done
