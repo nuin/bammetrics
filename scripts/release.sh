@@ -46,6 +46,10 @@ dirty="$( { git diff --name-only HEAD; git diff --cached --name-only; } | sort -
 untracked="$(git ls-files --others --exclude-standard -- .cargo crates vendor)"
 [ -z "$untracked" ] || die "untracked files under .cargo, crates or vendor: $(echo "$untracked" | tr '\n' ' ')"
 
+# The sdist ships vendor/ whole (pyproject include), so ignored files there count too.
+vendor_extra="$(git ls-files --others -- vendor)"
+[ -z "$vendor_extra" ] || die "untracked or ignored files under vendor: $(echo "$vendor_extra" | tr '\n' ' ')"
+
 version="$(grep -m1 '^version *= *"' Cargo.toml | cut -d'"' -f2)"
 [ -n "$version" ] || die "no version in Cargo.toml"
 commit="$(git rev-parse --short HEAD)"
@@ -384,6 +388,10 @@ sdist_check() {
   for item in PKG-INFO pyproject.toml Cargo.lock Cargo.toml crates/py/Cargo.toml crates/cli/Cargo.toml vendor/noodles-cram/Cargo.toml; do
     echo "$names" | grep -qx "bammetrics-$version/$item" || fail "sdist lacks $item"
   done
+  # Only tracked vendor files may ship: every vendor entry of the sdist is in git.
+  extra="$(echo "$names" | grep "^bammetrics-$version/vendor/" | grep -v '/$' | /usr/bin/sed "s|^bammetrics-$version/||" \
+    | LC_ALL=C sort | LC_ALL=C comm -23 - <(git ls-files vendor | LC_ALL=C sort) || true)"
+  [ -z "$extra" ] || fail "sdist ships untracked vendor files: $(echo "$extra" | tr '\n' ' ')"
   echo "self-check sdist: bammetrics-$version.tar.gz"
   wheel_names+=("bammetrics-$version.tar.gz")
 }

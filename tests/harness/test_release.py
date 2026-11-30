@@ -115,6 +115,8 @@ def release_repo(tmp_path, monkeypatch):
         (repo / "scripts" / name).write_text((ROOT / "scripts" / name).read_text())
     (repo / "scripts" / "release.sh").chmod(0o755)
     (repo / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
+    (repo / "vendor" / "noodles-cram").mkdir(parents=True)
+    (repo / "vendor" / "noodles-cram" / "Cargo.toml").write_text("patched\n")
     (repo / "README.md").write_text("readme\n")
     (repo / "LICENSE-MIT").write_text("mit\n")
     (repo / "LICENSE-APACHE").write_text("apache\n")
@@ -133,10 +135,15 @@ def release_repo(tmp_path, monkeypatch):
     return repo
 
 
+NO_PYTHON_ARTIFACTS = "wheel-macos wheel-linux-x86_64 wheel-linux-aarch64 sdist"
+
+
 def release(repo, *args, env=None):
+    # A real run skips the wheels and the sdist unless a test brings its stand-in maturin.
+    base = {} if "--dry-run" in args else {"BLOCKED_ARTIFACTS": NO_PYTHON_ARTIFACTS}
     return subprocess.run(
         [str(repo / "scripts" / "release.sh"), *args],
-        cwd=repo, capture_output=True, text=True, env={**os.environ, **(env or {})},
+        cwd=repo, capture_output=True, text=True, env={**os.environ, **base, **(env or {})},
     )
 
 
@@ -564,7 +571,8 @@ def maturin_env(release_repo, tmp_path):
     for name, text in (("file", FILE), ("lipo", LIPO)):
         (tmp_path / "bin" / name).write_text(text)
     return {"RELEASE_VENV": str(venv), "MATURIN_LOG": str(tmp_path / "maturin.log"),
-            "MATURIN_PIN": release_env()["MATURIN_VERSION"], "BLOCKED_TARGETS": ALL_BLOCKED}
+            "MATURIN_PIN": release_env()["MATURIN_VERSION"], "BLOCKED_TARGETS": ALL_BLOCKED,
+            "BLOCKED_ARTIFACTS": ""}
 
 
 def test_dry_run_plans_wheels(release_repo):
@@ -653,3 +661,24 @@ def test_leak_check_reads_wheels(release_repo, tmp_path, maturin_env):
     result = release(release_repo, "--snapshot", env={**maturin_env, "SBOM_STUB": env["SBOM_STUB"]})
     assert result.returncode == 1
     assert ".whl" in result.stderr and str(release_repo) in result.stderr
+
+
+def test_ignored_file_under_vendor_refused(release_repo):
+    (release_repo / "vendor" / "noodles-cram" / "target").mkdir(parents=True)
+    (release_repo / "vendor" / "noodles-cram" / "target" / "junk.o").write_text("x")
+    (release_repo / ".gitignore").write_text("target/\n")
+    git(release_repo, "add", ".gitignore")
+    git(release_repo, "commit", "-q", "-m", "ignore")
+    result = release(release_repo, "--snapshot", "--dry-run")
+    assert result.returncode == 2
+    assert "junk.o" in result.stderr
+
+
+def test_sdist_with_extra_vendor_file_fails(release_repo, tmp_path, maturin_env):
+    out, env = stub_sbom(release_repo, tmp_path, '{"metadata": {}}')
+    maturin = Path(maturin_env["RELEASE_VENV"]) / "bin" / "maturin"
+    maturin.write_text(maturin.read_text().replace(
+        '"vendor/noodles-cram/Cargo.toml"):', '"vendor/noodles-cram/Cargo.toml", "vendor/stray.o"):'))
+    result = release(release_repo, "--snapshot", env={**maturin_env, "SBOM_STUB": env["SBOM_STUB"]})
+    assert result.returncode == 1
+    assert "stray.o" in result.stderr
