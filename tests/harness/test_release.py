@@ -112,8 +112,9 @@ def git(repo, *args):
 def release_repo(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
-    for name in ("release.sh", "release.env", "sbom_pin.py"):
+    for name in ("release.sh", "release.env", "sbom_pin.py", "bioconda_recipe.py"):
         (repo / "scripts" / name).write_text((ROOT / "scripts" / name).read_text())
+    shutil.copytree(ROOT / "packaging", repo / "packaging")
     (repo / "scripts" / "release.sh").chmod(0o755)
     (repo / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
     (repo / "vendor" / "noodles-cram").mkdir(parents=True)
@@ -142,7 +143,7 @@ NO_PYTHON_ARTIFACTS = "wheel-macos wheel-linux-x86_64 wheel-linux-aarch64 sdist"
 
 def release(repo, *args, env=None):
     # A real run skips the wheels and the sdist unless a test brings its stand-in maturin.
-    base = {} if "--dry-run" in args else {"BLOCKED_ARTIFACTS": NO_PYTHON_ARTIFACTS}
+    base = {} if "--dry-run" in args else {"BLOCKED_ARTIFACTS": NO_PYTHON_ARTIFACTS + " recipe"}
     return subprocess.run(
         [str(repo / "scripts" / "release.sh"), *args],
         cwd=repo, capture_output=True, text=True, env={**os.environ, **base, **(env or {})},
@@ -636,7 +637,8 @@ def test_sha256sums_lists_wheels(release_repo, tmp_path, maturin_env):
     result = release(release_repo, "--snapshot", env={**maturin_env, "SBOM_STUB": env["SBOM_STUB"]})
     assert result.returncode == 0, result.stderr
     names = sorted(line.split()[1] for line in (out / "SHA256SUMS").read_text().splitlines())
-    assert names == sorted((*WHEELS, "bammetrics-1.2.3.cdx.json"))
+    assert names == sorted((*WHEELS, "bammetrics-1.2.3.cdx.json", "bammetrics-1.2.3-src.tar.gz",
+                            "bioconda/meta.yaml", "bioconda/build.sh"))
     for name in WHEELS:
         assert (out / name).is_file()
     assert not (out / ".work").exists()
@@ -827,3 +829,125 @@ def test_dockerfile_pins_base():
     assert "@sha256:" in release_env()["IMAGE_BASE"]
     assert release_env()["IMAGE_BASE"] == release_env()["RUNNER_IMAGE"]
     assert not [line for line in lines if line.startswith("ENTRYPOINT")]
+
+
+# The bioconda recipe.
+
+RECIPE = ROOT / "scripts" / "bioconda_recipe.py"
+SHA = "ab" * 32
+GITHUB_URL = "https://github.com/nuin/bammetrics/archive/refs/tags/v0.34.3.tar.gz"
+
+
+def run_recipe(out, sha=SHA, url=GITHUB_URL, version="0.34.3"):
+    return subprocess.run([sys.executable, str(RECIPE), version, sha, url, str(out)],
+                          capture_output=True, text=True)
+
+
+def test_recipe_fields(tmp_path):
+    result = run_recipe(tmp_path / "recipe")
+    assert result.returncode == 0, result.stderr
+    text = (tmp_path / "recipe" / "meta.yaml").read_text()
+    for needle in (
+        "name: bammetrics", 'version: "0.34.3"', f"url: {GITHUB_URL}", f"sha256: {SHA}",
+        "{{ compiler('rust') }}", "{{ compiler('c') }}", "{{ stdlib('c') }}", "cargo-bundle-licenses",
+        "license: MIT OR Apache-2.0", "- LICENSE-MIT", "- LICENSE-APACHE",
+        "run_exports:", "pin_subpackage('bammetrics'",
+        "bammetrics --version --json", "bammetrics tools --format json",
+        "additional-platforms:", "- linux-aarch64", "- osx-arm64",
+    ):
+        assert needle in text, needle
+    assert not any(key in text for key in ("@VERSION@", "@URL@", "@SHA256@"))
+    assert (tmp_path / "recipe" / "build.sh").is_file()
+
+
+@pytest.mark.parametrize("sha", ["a" * 63, "A" * 64, "g" * 64])
+def test_recipe_refuses_bad_sha(tmp_path, sha):
+    result = run_recipe(tmp_path / "recipe", sha=sha)
+    assert result.returncode == 2
+    assert "sha256" in result.stderr
+    assert not (tmp_path / "recipe").exists()
+
+
+def test_build_sh_features():
+    lines = (ROOT / "packaging" / "bioconda" / "build.sh").read_text().splitlines()
+    assert any(l.startswith("cargo-bundle-licenses") and "THIRDPARTY.yml" in l for l in lines)
+    assert 'cargo install --locked --no-track --root "$PREFIX" --path crates/cli --features pdf' in lines
+
+
+def test_dry_run_plans_recipe(release_repo):
+    lines = planned(release_repo, "--snapshot")
+    archive = index_of(lines, "git archive", "--prefix=bammetrics-1.2.3/")
+    recipe = index_of(lines, "bioconda_recipe.py 1.2.3")
+    sums = index_of(lines, "shasum -a 256")
+    assert archive < recipe < sums
+    assert "bammetrics-1.2.3-src.tar.gz" in lines[archive]
+    assert "https://github.com/nuin/bammetrics/archive/refs/tags/v1.2.3.tar.gz" in lines[recipe]
+    assert "bammetrics-1.2.3-src.tar.gz" in lines[sums] and "bioconda/meta.yaml" in lines[sums]
+
+
+def test_blocked_recipe_skips_archive(release_repo):
+    result = release(release_repo, "--snapshot", "--dry-run", env={"BLOCKED_ARTIFACTS": "recipe"})
+    assert result.returncode == 0, result.stderr
+    assert "git archive" not in result.stdout and "bioconda_recipe" not in result.stdout
+
+
+def test_release_writes_recipe(release_repo, tmp_path):
+    out, env = stub_sbom(release_repo, tmp_path, '{"metadata": {}}')
+    env["BLOCKED_ARTIFACTS"] = NO_PYTHON_ARTIFACTS
+    result = release(release_repo, "--snapshot", env=env)
+    assert result.returncode == 0, result.stderr
+    src = out / "bammetrics-1.2.3-src.tar.gz"
+    assert src.is_file()
+    names = subprocess.run(["tar", "-tzf", str(src)], capture_output=True, text=True, check=True).stdout
+    assert "bammetrics-1.2.3/vendor/noodles-cram/Cargo.toml" in names
+    meta = (out / "bioconda" / "meta.yaml").read_text()
+    sums = (out / "SHA256SUMS").read_text()
+    sha = [l.split()[0] for l in sums.splitlines() if l.endswith("-src.tar.gz")]
+    assert len(sha) == 1 and f"sha256: {sha[0]}" in meta
+    assert "bioconda/meta.yaml" in sums and "bioconda/build.sh" in sums
+    assert "releases/download" not in meta and "archive/refs/tags/v1.2.3.tar.gz" in meta
+
+
+def test_src_tarball_is_reproducible(release_repo, tmp_path):
+    out, env = stub_sbom(release_repo, tmp_path, '{"metadata": {}}')
+    env["BLOCKED_ARTIFACTS"] = NO_PYTHON_ARTIFACTS
+    release(release_repo, "--snapshot", env=env)
+    first = (out / "SHA256SUMS").read_text()
+    release(release_repo, "--snapshot", env=env)
+    assert (out / "SHA256SUMS").read_text() == first
+
+
+# scripts/conda-build.sh, with a stand-in docker.
+
+CONDA_BUILD = ROOT / "scripts" / "conda-build.sh"
+
+
+def test_conda_build_runs_pinned_image_on_both_platforms(tmp_path):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "bammetrics-1.2.3-src.tar.gz").write_bytes(b"src")
+    log = tmp_path / "docker.log"
+    docker = tmp_path / "bin" / "docker"
+    docker.parent.mkdir()
+    docker.write_text(f'#!/bin/sh\necho "$*" >> {log}\nexit 0\n')
+    docker.chmod(0o755)
+    env = dict(os.environ, PATH=f"{docker.parent}{os.pathsep}{os.environ['PATH']}", CONDA_BUILD_OUT=str(tmp_path / "out"))
+    result = subprocess.run([str(CONDA_BUILD), "--wait", str(dist)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    runs = [l for l in log.read_text().splitlines() if l.startswith("run ")]
+    assert len(runs) == 2
+    assert "--platform linux/arm64" in runs[0] and "--platform linux/amd64" in runs[1]
+    for run in runs:
+        assert release_env()["MINIFORGE_IMAGE"] in run
+    assert log.read_text().count("-c conda-forge -c bioconda") == 2
+    meta = (tmp_path / "out" / "arm64" / "recipe" / "meta.yaml").read_text()
+    assert f"url: file://{dist}/bammetrics-1.2.3-src.tar.gz" in meta
+    words = log.read_text().split()
+    assert not {"push", "--push", "login"} & set(words)
+
+
+def test_conda_build_needs_src_tarball(tmp_path):
+    (tmp_path / "dist").mkdir()
+    result = subprocess.run([str(CONDA_BUILD), str(tmp_path / "dist")], capture_output=True, text=True)
+    assert result.returncode == 2
+    assert "-src.tar.gz" in result.stderr

@@ -3,7 +3,8 @@
 # Linux binaries (Docker, pinned images), the macOS universal binary (rustup
 # toolchain pinned in release.env), one tarball each, three cp311-abi3 wheels
 # (macOS universal2, manylinux2014 x86_64 and aarch64 through zig) and the sdist
-# (maturin pinned in release.env, in target/release-venv), SHA256SUMS, BUILDINFO.
+# (maturin pinned in release.env, in target/release-venv), the source tarball
+# (git archive) with the bioconda recipe, SHA256SUMS, BUILDINFO.
 #
 #   scripts/release.sh [--snapshot | --tag] [--dry-run] [--publish [--testpypi]] [--clean]
 #
@@ -185,9 +186,11 @@ fi
 # Files left by an earlier run in this directory are not part of this run, and a
 # run that fails must not leave old sums beside new files.
 if [ "$dry" = 1 ]; then
+  echo "+ rm -rf $out/bioconda"
   echo "+ rm -f $out/*.tar.gz $out/*.whl $out/*.cdx.json $out/bammetrics.rb $out/SHA256SUMS $out/BUILDINFO"
 else
   mkdir -p "$out"
+  rm -rf "$out/bioconda"
   rm -f "$out"/*.tar.gz "$out"/*.whl "$out"/*.cdx.json "$out"/bammetrics.rb "$out"/SHA256SUMS "$out"/BUILDINFO
 fi
 [ "$dry" = 1 ] || mkdir -p "$work"
@@ -435,6 +438,25 @@ fi
 if [ "$dry" = 0 ] && [ "${#wheel_names[@]}" -gt 0 ]; then
   for f in "${wheel_names[@]}"; do mv "$wheel_dir/$f" "$out/$f"; done
 fi
+
+# --- source tarball and bioconda recipe -------------------------------------
+# git archive with gzip -n is stable for one commit, so its sha256 is too. The
+# recipe names the GitHub tag archive; scripts/conda-build.sh points a copy at this file.
+recipe_files=()
+if ! blocked_artifact recipe; then
+  src_name="bammetrics-$version-src.tar.gz"
+  if [ "$dry" = 1 ]; then
+    echo "+ git archive --prefix=bammetrics-$version/ HEAD | gzip -n > $out/$src_name"
+    src_sha="<sha256 of $src_name>"
+  else
+    git archive --prefix="bammetrics-$version/" HEAD | gzip -n > "$out/$src_name"
+    src_sha="$(shasum -a 256 "$out/$src_name" | cut -d' ' -f1)"
+  fi
+  run python3 "$repo/scripts/bioconda_recipe.py" "$version" "$src_sha" \
+    "https://github.com/nuin/bammetrics/archive/refs/tags/v$version.tar.gz" "$out/bioconda"
+  recipe_files=("$src_name" bioconda/meta.yaml bioconda/build.sh)
+fi
+
 if [ "$dry" = 1 ]; then
   blocked_artifact wheel-macos || wheel_names+=("bammetrics-$version-cp311-abi3-macosx_*_universal2.whl")
   for arch in x86_64 aarch64; do
@@ -493,13 +515,16 @@ leak_check() {
 artifacts=()
 for t in "${targets[@]}"; do artifacts+=("$out/$(name_of "$t").tar.gz"); done
 for f in ${wheel_names[@]+"${wheel_names[@]}"}; do artifacts+=("$out/$f"); done
+for f in ${recipe_files[@]+"${recipe_files[@]}"}; do artifacts+=("$out/$f"); done
 artifacts+=("$out/$sbom" "$out/BUILDINFO")
 leak_check ${artifacts[@]+"${artifacts[@]}"}
 
-# SHA256SUMS lists what this run made: the tarballs of the unblocked targets and the SBOM.
+# SHA256SUMS lists what this run made: the tarballs of the unblocked targets, the SBOM,
+# the wheels, the sdist, the source tarball and the recipe files.
 listed=()
 for t in "${targets[@]}"; do listed+=("$(name_of "$t").tar.gz"); done
 listed+=("$sbom")
+for f in ${recipe_files[@]+"${recipe_files[@]}"}; do listed+=("$f"); done
 for f in ${wheel_names[@]+"${wheel_names[@]}"}; do listed+=("$f"); done
 if [ "$dry" = 1 ]; then
   echo "+ (cd $out && shasum -a 256 ${listed[*]} > SHA256SUMS)"
