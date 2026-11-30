@@ -82,7 +82,24 @@ GitHub step uploads nothing. The token comes only from `MATURIN_PYPI_TOKEN` in t
 environment, which maturin reads itself: the script never reads, prints or passes it, and a
 missing token exits 2 before any build. A PyPI upload cannot be undone: PyPI refuses a second
 upload of the same file name even after a delete, so a bad version needs a new version number.
-Try `--testpypi` first. A run removes `SHA256SUMS` and `BUILDINFO` with the stale tarballs at its start.
+Try `--testpypi` first.
+
+`--publish --dry-run` also needs `MATURIN_PYPI_TOKEN` set. Any dummy value works for a dry run.
+
+If the PyPI upload fails, whole or partway, the GitHub release is already public and stays so.
+A rerun of the script stops at `gh release create` on the existing tag. Redo the upload by hand
+with the token in the environment:
+
+```bash
+MATURIN_PYPI_TOKEN=... target/release-venv/bin/maturin upload --non-interactive \
+  [--repository testpypi] --skip-existing dist/v<version>/bammetrics-<version>*.whl dist/v<version>/bammetrics-<version>.tar.gz
+```
+
+PyPI refuses a file it already holds. `--skip-existing` (present in maturin 1.15.0's
+`upload --help`; check the pinned 1.16.0 with `maturin upload --help`) continues past those, or
+pass only the files PyPI lacks. The files in `dist/v<version>/` are the ones `SHA256SUMS` lists.
+
+A run removes `SHA256SUMS` and `BUILDINFO` with the stale tarballs at its start.
 
 ### Wheels and the sdist
 
