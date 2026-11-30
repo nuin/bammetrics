@@ -524,8 +524,10 @@ os.makedirs(out, exist_ok=True)
 version = "1.2.3"
 if args[0] == "sdist":
     with tarfile.open(os.path.join(out, f"bammetrics-{version}.tar.gz"), "w:gz") as tar:
-        for name in ("PKG-INFO", "pyproject.toml", "Cargo.lock", "Cargo.toml", "crates/py/Cargo.toml",
-                     "crates/cli/Cargo.toml", "vendor/noodles-cram/Cargo.toml"):
+        for name in ("PKG-INFO", "pyproject.toml", "Cargo.lock", "Cargo.toml", "LICENSE-MIT", "LICENSE-APACHE",
+                     "README.md", "crates/core/Cargo.toml", "crates/verdict/Cargo.toml", "crates/report/Cargo.toml",
+                     "crates/formats/Cargo.toml", "crates/pdf/Cargo.toml", "crates/cli/Cargo.toml",
+                     "crates/py/Cargo.toml", "vendor/noodles-cram/Cargo.toml"):
             data = b"x"
             info = tarfile.TarInfo(f"bammetrics-{version}/{name}")
             info.size = len(data)
@@ -682,3 +684,30 @@ def test_sdist_with_extra_vendor_file_fails(release_repo, tmp_path, maturin_env)
     result = release(release_repo, "--snapshot", env={**maturin_env, "SBOM_STUB": env["SBOM_STUB"]})
     assert result.returncode == 1
     assert "stray.o" in result.stderr
+
+
+def test_maturin_mismatch_refused_before_any_docker_call(release_repo, tmp_path, maturin_env):
+    docker_log = tmp_path / "docker.log"
+    (tmp_path / "bin" / "docker").write_text(f'#!/bin/sh\necho "$@" >> {docker_log}\nexit 0\n')
+    real = shutil.which("python3")
+    shim = tmp_path / "bin" / "python3"
+    shim.write_text(f'#!/bin/sh\n[ "$1 $2" = "-m venv" ] && exit 0\nexec {real} "$@"\n')
+    shim.chmod(0o755)
+    pip = Path(maturin_env["RELEASE_VENV"]) / "bin" / "pip"
+    pip.write_text("#!/bin/sh\nexit 1\n")
+    pip.chmod(0o755)
+    result = release(release_repo, "--snapshot",
+                     env={**maturin_env, "MATURIN_PIN": "0.0.1", "BLOCKED_TARGETS": ""})
+    assert result.returncode == 2
+    assert "maturin" in result.stderr
+    assert not docker_log.exists()
+
+
+def test_blocked_wheel_absent_from_sums(release_repo, tmp_path, maturin_env):
+    out, env = stub_sbom(release_repo, tmp_path, '{"metadata": {}}')
+    result = release(release_repo, "--snapshot",
+                     env={**maturin_env, "SBOM_STUB": env["SBOM_STUB"], "BLOCKED_ARTIFACTS": "wheel-linux-aarch64"})
+    assert result.returncode == 0, result.stderr
+    sums = (out / "SHA256SUMS").read_text()
+    assert "aarch64" not in sums and "x86_64" in sums and "universal2" in sums
+    assert not list(out.glob("*aarch64*.whl"))

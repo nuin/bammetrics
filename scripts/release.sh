@@ -107,6 +107,35 @@ for t in x86_64 aarch64; do
     || die "rustup toolchain $MAC_TOOLCHAIN lacks target $t-unknown-linux-gnu (rustup target add --toolchain $MAC_TOOLCHAIN $t-unknown-linux-gnu)"
 done
 
+# --- maturin, before any build -----------------------------------------------
+# Pinned in release.env, installed into a venv of its own; a pip failure or a
+# version mismatch is a refusal, not a failure after the builds.
+venv="${RELEASE_VENV:-$repo/target/release-venv}"
+maturin="$venv/bin/maturin"
+py_artifacts=()
+for a in wheel-macos wheel-linux-x86_64 wheel-linux-aarch64 sdist; do
+  if blocked_artifact "$a"; then
+    echo "release.sh: skipping $a (blocked in release.env)" >&2
+  else
+    py_artifacts+=("$a")
+  fi
+done
+
+maturin_venv() {
+  if [ "$dry" = 1 ]; then
+    echo "+ python3 -m venv $venv"
+    echo "+ $venv/bin/pip install maturin==$MATURIN_VERSION"
+    return
+  fi
+  if [ "$("$maturin" --version 2>/dev/null || true)" != "maturin $MATURIN_VERSION" ]; then
+    python3 -m venv "$venv" || die "cannot create $venv"
+    "$venv/bin/pip" install --quiet "maturin==$MATURIN_VERSION" || die "pip could not install maturin==$MATURIN_VERSION"
+  fi
+  [ "$("$maturin" --version)" = "maturin $MATURIN_VERSION" ] || die "$maturin is not maturin $MATURIN_VERSION"
+}
+
+if [ "${#py_artifacts[@]}" -gt 0 ]; then maturin_venv; fi
+
 # --- helpers ----------------------------------------------------------------
 SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
 export SOURCE_DATE_EPOCH
@@ -300,37 +329,15 @@ run python3 "$repo/scripts/sbom_pin.py" "$out/$sbom" "$full_commit" "$SOURCE_DAT
 # --- wheels and sdist --------------------------------------------------------
 # maturin is pinned in release.env and installed into a venv of its own. Wheels
 # and the sdist are built into .work, self-checked, then moved to the output.
-venv="${RELEASE_VENV:-$repo/target/release-venv}"
-maturin="$venv/bin/maturin"
 wheel_dir="$work/wheels"
 wheel_names=()
-py_artifacts=()
-for a in wheel-macos wheel-linux-x86_64 wheel-linux-aarch64 sdist; do
-  if blocked_artifact "$a"; then
-    echo "release.sh: skipping $a (blocked in release.env)" >&2
-  else
-    py_artifacts+=("$a")
-  fi
-done
-
-maturin_venv() {
-  if [ "$dry" = 1 ]; then
-    echo "+ python3 -m venv $venv"
-    echo "+ $venv/bin/pip install maturin==$MATURIN_VERSION"
-    return
-  fi
-  if [ "$("$maturin" --version 2>/dev/null || true)" != "maturin $MATURIN_VERSION" ]; then
-    python3 -m venv "$venv"
-    "$venv/bin/pip" install --quiet "maturin==$MATURIN_VERSION"
-  fi
-  [ "$("$maturin" --version)" = "maturin $MATURIN_VERSION" ] || fail "$maturin is not maturin $MATURIN_VERSION"
-}
 
 # The pinned toolchain first on PATH, as for the macOS binary; paths remapped.
 wheel_env() {
-  local sysroot="<sysroot>"
+  local sysroot="<sysroot>" path
   [ "$dry" = 1 ] || sysroot="$("$rustup" run "$MAC_TOOLCHAIN" rustc --print sysroot)"
-  printf '%s\n' "PATH=$sysroot/bin:$PATH" "RUSTC=$sysroot/bin/rustc" \
+  if [ "$dry" = 1 ]; then path="$sysroot/bin:\$PATH"; else path="$sysroot/bin:$PATH"; fi
+  printf '%s\n' "PATH=$path" "RUSTC=$sysroot/bin/rustc" \
     "CARGO_TARGET_DIR=$repo/target/release-wheel" "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET" \
     "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" "RUSTFLAGS=$mac_rustflags"
 }
@@ -385,7 +392,9 @@ sdist_check() {
   fi
   [ -f "$sd" ] || fail "sdist: $sd not built"
   names="$(tar -tzf "$sd")"
-  for item in PKG-INFO pyproject.toml Cargo.lock Cargo.toml crates/py/Cargo.toml crates/cli/Cargo.toml vendor/noodles-cram/Cargo.toml; do
+  for item in PKG-INFO pyproject.toml Cargo.lock Cargo.toml LICENSE-MIT LICENSE-APACHE README.md \
+    crates/core/Cargo.toml crates/verdict/Cargo.toml crates/report/Cargo.toml crates/formats/Cargo.toml \
+    crates/pdf/Cargo.toml crates/cli/Cargo.toml crates/py/Cargo.toml vendor/noodles-cram/Cargo.toml; do
     echo "$names" | grep -qx "bammetrics-$version/$item" || fail "sdist lacks $item"
   done
   # Only tracked vendor files may ship: every vendor entry of the sdist is in git.
@@ -396,10 +405,7 @@ sdist_check() {
   wheel_names+=("bammetrics-$version.tar.gz")
 }
 
-if [ "${#py_artifacts[@]}" -gt 0 ]; then
-  maturin_venv
-  [ "$dry" = 1 ] || mkdir -p "$wheel_dir"
-fi
+if [ "${#py_artifacts[@]}" -gt 0 ] && [ "$dry" = 0 ]; then mkdir -p "$wheel_dir"; fi
 if ! blocked_artifact wheel-macos; then
   start=$SECONDS
   wheel_build --target universal2-apple-darwin
