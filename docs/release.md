@@ -142,7 +142,7 @@ exits 2 when `zig version` differs from `ZIG_VERSION` in `scripts/release.env` (
 Artifacts), with the sha256 of `bammetrics-<ver>-src.tar.gz` (`git archive`, `gzip -n`). The recipe's
 URL is that file as a release asset,
 `https://github.com/nuin/bammetrics/releases/download/v<ver>/bammetrics-<ver>-src.tar.gz`, so the
-hash in the recipe is the hash of the uploaded file and there is nothing to recompute after tagging.
+hash in the recipe is the hash of the uploaded file, unchanged by tagging.
 `scripts/conda-build.sh` points a copy of the recipe at the local file. The conda tools are pinned in `release.env`
 (`CONDA_BUILD_VERSION`, `CONDA_FORGE_PINNING_VERSION`).
 
