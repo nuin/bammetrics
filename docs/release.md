@@ -12,8 +12,12 @@ Output goes to `dist/<version>-<shortsha>/` for a snapshot and `dist/v<version>/
 | `bammetrics-<ver>-x86_64-unknown-linux-musl.tar.gz` | static ELF, Alpine musl build in Docker |
 | `bammetrics-<ver>-aarch64-unknown-linux-musl.tar.gz` | static ELF, the same build on linux/arm64 |
 | `bammetrics-<ver>-universal-apple-darwin.tar.gz` | arm64 and x86_64 slices joined by `lipo`, deployment target 11.0 |
+| `bammetrics-<ver>-cp311-abi3-macosx_11_0_universal2.whl` | arm64 and x86_64 library in one wheel, maturin `universal2-apple-darwin`, deployment target 11.0 |
+| `bammetrics-<ver>-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` | glibc 2.17 wheel for x86_64, `maturin build --zig`, linked by zig |
+| `bammetrics-<ver>-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl` | the same for aarch64 |
+| `bammetrics-<ver>.tar.gz` | sdist from `maturin sdist`, with `vendor/` (the patched `noodles-cram`) and `Cargo.lock` |
 | `bammetrics-<ver>.cdx.json` | SBOM, CycloneDX 1.5, from `cargo cyclonedx` with feature `pdf` |
-| `SHA256SUMS` | one line per tarball and the SBOM |
+| `SHA256SUMS` | one line per tarball, wheel, the sdist and the SBOM |
 | `BUILDINFO` | commit, `SOURCE_DATE_EPOCH`, image digests, toolchain, `cargo-auditable` and `cargo-cyclonedx` versions, `musl-dev` version, rustc per target |
 | `bammetrics.rb` | Homebrew formula with the three tarball urls and sums |
 
@@ -63,12 +67,39 @@ are `x86_64 arm64`, then runs the x86_64 slice under Rosetta.
   replaced by `cargo install --locked NAME@X.Y.Z`; a mismatch after that exits 1.
 
 The pinned inputs (four image digests, `MAC_TOOLCHAIN`, `MACOSX_DEPLOYMENT_TARGET`,
-`BLOCKED_TARGETS`) live in `scripts/release.env`.
+`BLOCKED_TARGETS`, `MATURIN_VERSION`, `BLOCKED_ARTIFACTS`) live in `scripts/release.env`.
 
 `--publish` creates the release as a draft with `--verify-tag`, uploads the files, then runs
 `gh release edit --draft=false`. A failed upload leaves a draft, never a public release with
 missing files. Before a rerun, delete that draft with `gh release delete v<version>`;
 a second `gh release create` fails on the existing tag. A run removes `SHA256SUMS` and `BUILDINFO` with the stale tarballs at its start.
+
+### Wheels and the sdist
+
+`MATURIN_VERSION` in `scripts/release.env` (1.16.0) is installed into `target/release-venv` on
+the first run and reused while `maturin --version` matches. The three wheels are one
+`cp311-abi3` file per platform (Python 3.11 and later; features `pdf` and `parquet` from
+`pyproject.toml`). Wheels and the sdist are built into `.work`, checked, then moved into the
+output directory. The check lists `bammetrics/__init__.pyi` and the shared library, the
+`lipo` archs of the macOS library (`x86_64 arm64`), the ELF architecture of each Linux
+library and the `manylinux_2_17` tag that maturin's own audit gives; for the sdist
+`pyproject.toml`, `Cargo.lock` and `vendor/noodles-cram/Cargo.toml`. The wheels and the sdist go through the leak check
+(wheels are unzipped) and into `SHA256SUMS`.
+
+The Linux wheels need zig on `PATH` and the targets `x86_64-unknown-linux-gnu` and
+`aarch64-unknown-linux-gnu` on toolchain `1.100.0`:
+
+```bash
+rustup target add --toolchain 1.100.0 x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+```
+
+The script exits 2 before any build when one is missing and its wheel is not blocked.
+
+### Blocked artifacts
+
+`BLOCKED_ARTIFACTS` in `scripts/release.env` (or the environment, space separated) skips an
+artifact and leaves it out of `SHA256SUMS`: `wheel-macos`, `wheel-linux-x86_64`,
+`wheel-linux-aarch64`, `sdist`, `recipe`, `image`. Another name exits 2.
 
 ### Blocked targets
 

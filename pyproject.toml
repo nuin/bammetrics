@@ -46,6 +46,9 @@ manifest-path = "crates/py/Cargo.toml"
 # read_table of a Parquet file and the parquet format (docs/formats.md).
 # abi3-py311: one cp311-abi3 wheel per platform serves Python 3.11 and later.
 features = ["pyo3/extension-module", "pyo3/abi3-py311", "pdf", "parquet"]
+# The sdist carries vendor/: the root Cargo.toml patches noodles-cram with it, and
+# maturin follows path dependencies only.
+include = [{ path = "vendor/**/*", format = "sdist" }]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]

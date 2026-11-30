@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Build the BAMmetrics release artifacts from one commit: two static musl
 # Linux binaries (Docker, pinned images), the macOS universal binary (rustup
-# toolchain pinned in release.env), one tarball each, SHA256SUMS, BUILDINFO.
+# toolchain pinned in release.env), one tarball each, three cp311-abi3 wheels
+# (macOS universal2, manylinux2014 x86_64 and aarch64 through zig) and the sdist
+# (maturin pinned in release.env, in target/release-venv), SHA256SUMS, BUILDINFO.
 #
 #   scripts/release.sh [--snapshot | --tag] [--dry-run] [--publish] [--clean]
 #
@@ -17,9 +19,11 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
 blocked_from_env="${BLOCKED_TARGETS-}"
+blocked_artifacts_from_env="${BLOCKED_ARTIFACTS-}"
 # shellcheck source=release.env
 . "$repo/scripts/release.env"
 BLOCKED_TARGETS="${BLOCKED_TARGETS-} $blocked_from_env"
+BLOCKED_ARTIFACTS="${BLOCKED_ARTIFACTS-} $blocked_artifacts_from_env"
 
 mode=snapshot dry=0 publish=0 clean=0
 die() { echo "release.sh: $*" >&2; exit 2; }
@@ -69,8 +73,18 @@ if [ "$publish" = 1 ]; then
   fi
 fi
 
+known_artifacts="wheel-macos wheel-linux-x86_64 wheel-linux-aarch64 sdist recipe image"
+for a in $BLOCKED_ARTIFACTS; do
+  case " $known_artifacts " in
+    *" $a "*) ;;
+    *) die "unknown artifact in BLOCKED_ARTIFACTS: $a (known: $known_artifacts)" ;;
+  esac
+done
+blocked_artifact() { case " $BLOCKED_ARTIFACTS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
 need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1"; }
 for tool in docker lipo shasum python3 file arch; do need "$tool"; done
+if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64; then need zig; fi
 [ "$publish" = 0 ] || need gh
 rustup="$(command -v rustup || true)"
 if [ -z "$rustup" ] && command -v brew >/dev/null 2>&1; then
@@ -81,6 +95,12 @@ fi
 installed="$("$rustup" target list --toolchain "$MAC_TOOLCHAIN" --installed 2>/dev/null || true)"
 for t in aarch64-apple-darwin x86_64-apple-darwin; do
   echo "$installed" | grep -qx "$t" || die "rustup toolchain $MAC_TOOLCHAIN lacks target $t"
+done
+# The Linux wheels link with zig against glibc targets of the same pinned toolchain.
+for t in x86_64 aarch64; do
+  blocked_artifact "wheel-linux-$t" && continue
+  echo "$installed" | grep -qx "$t-unknown-linux-gnu" \
+    || die "rustup toolchain $MAC_TOOLCHAIN lacks target $t-unknown-linux-gnu (rustup target add --toolchain $MAC_TOOLCHAIN $t-unknown-linux-gnu)"
 done
 
 # --- helpers ----------------------------------------------------------------
@@ -126,10 +146,10 @@ fi
 # Files left by an earlier run in this directory are not part of this run, and a
 # run that fails must not leave old sums beside new files.
 if [ "$dry" = 1 ]; then
-  echo "+ rm -f $out/*.tar.gz $out/*.cdx.json $out/bammetrics.rb $out/SHA256SUMS $out/BUILDINFO"
+  echo "+ rm -f $out/*.tar.gz $out/*.whl $out/*.cdx.json $out/bammetrics.rb $out/SHA256SUMS $out/BUILDINFO"
 else
   mkdir -p "$out"
-  rm -f "$out"/*.tar.gz "$out"/*.cdx.json "$out"/bammetrics.rb "$out"/SHA256SUMS "$out"/BUILDINFO
+  rm -f "$out"/*.tar.gz "$out"/*.whl "$out"/*.cdx.json "$out"/bammetrics.rb "$out"/SHA256SUMS "$out"/BUILDINFO
 fi
 [ "$dry" = 1 ] || mkdir -p "$work"
 
@@ -273,6 +293,136 @@ sbom_build
 # cargo cyclonedx stamps the run's clock and a random serial number; pin both to the commit.
 run python3 "$repo/scripts/sbom_pin.py" "$out/$sbom" "$full_commit" "$SOURCE_DATE_EPOCH"
 
+# --- wheels and sdist --------------------------------------------------------
+# maturin is pinned in release.env and installed into a venv of its own. Wheels
+# and the sdist are built into .work, self-checked, then moved to the output.
+venv="${RELEASE_VENV:-$repo/target/release-venv}"
+maturin="$venv/bin/maturin"
+wheel_dir="$work/wheels"
+wheel_names=()
+py_artifacts=()
+for a in wheel-macos wheel-linux-x86_64 wheel-linux-aarch64 sdist; do
+  if blocked_artifact "$a"; then
+    echo "release.sh: skipping $a (blocked in release.env)" >&2
+  else
+    py_artifacts+=("$a")
+  fi
+done
+
+maturin_venv() {
+  if [ "$dry" = 1 ]; then
+    echo "+ python3 -m venv $venv"
+    echo "+ $venv/bin/pip install maturin==$MATURIN_VERSION"
+    return
+  fi
+  if [ "$("$maturin" --version 2>/dev/null || true)" != "maturin $MATURIN_VERSION" ]; then
+    python3 -m venv "$venv"
+    "$venv/bin/pip" install --quiet "maturin==$MATURIN_VERSION"
+  fi
+  [ "$("$maturin" --version)" = "maturin $MATURIN_VERSION" ] || fail "$maturin is not maturin $MATURIN_VERSION"
+}
+
+# The pinned toolchain first on PATH, as for the macOS binary; paths remapped.
+wheel_env() {
+  local sysroot="<sysroot>"
+  [ "$dry" = 1 ] || sysroot="$("$rustup" run "$MAC_TOOLCHAIN" rustc --print sysroot)"
+  printf '%s\n' "PATH=$sysroot/bin:$PATH" "RUSTC=$sysroot/bin/rustc" \
+    "CARGO_TARGET_DIR=$repo/target/release-wheel" "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET" \
+    "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" "RUSTFLAGS=$mac_rustflags"
+}
+
+wheel_build() {
+  local envs=() line
+  while IFS= read -r line; do envs+=("$line"); done < <(wheel_env)
+  run env "${envs[@]}" "$maturin" build --release "$@" --locked --out "$wheel_dir"
+}
+
+# One wheel built, tagged and shaped as the brief says; $2 is the platform glob.
+wheel_check() {
+  local label="$1" platform="$2" names so unpack arch want
+  local found=("$wheel_dir"/bammetrics-"$version"-cp311-abi3-$platform.whl)
+  if [ "$dry" = 1 ]; then
+    echo "+ self-check $label: wheel tags, bammetrics/__init__.pyi, the shared library, its architectures"
+    return
+  fi
+  [ "${#found[@]}" = 1 ] && [ -f "${found[0]}" ] || fail "$label: expected one wheel matching $platform in $wheel_dir, found ${found[*]}"
+  names="$(python3 -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "${found[0]}")"
+  echo "$names" | grep -qx 'bammetrics/__init__.pyi' || fail "$label: no bammetrics/__init__.pyi in ${found[0]##*/}"
+  so="$(echo "$names" | grep -E '^bammetrics/.*\.so$' | head -n 1 || true)"
+  [ -n "$so" ] || fail "$label: no shared library in ${found[0]##*/}"
+  unpack="$work/check-$label"
+  rm -rf "$unpack"; mkdir -p "$unpack"
+  python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract(sys.argv[2], sys.argv[3])' "${found[0]}" "$so" "$unpack"
+  case "$label" in
+    wheel-macos)
+      [ "$(lipo -archs "$unpack/$so")" = "x86_64 arm64" ] || fail "$label: library archs are '$(lipo -archs "$unpack/$so")', expected 'x86_64 arm64'"
+      ;;
+    wheel-linux-*)
+      arch="${label#wheel-linux-}"
+      if [ "$arch" = x86_64 ]; then want=x86-64; else want=aarch64; fi
+      file "$unpack/$so" | grep -q "ELF 64-bit.*$want" || fail "$label: library is not a $arch ELF: $(file "$unpack/$so")"
+      # maturin audits the library while it builds; the wheel tag is its verdict.
+      case "${found[0]##*/}" in
+        *manylinux_2_17_"$arch"*) ;;
+        *) fail "$label: ${found[0]##*/} is not tagged manylinux_2_17_$arch" ;;
+      esac
+      ;;
+  esac
+  rm -rf "$unpack"
+  echo "self-check $label: ${found[0]##*/}"
+  wheel_names+=("${found[0]##*/}")
+}
+
+sdist_check() {
+  local sd="$wheel_dir/bammetrics-$version.tar.gz" names item
+  if [ "$dry" = 1 ]; then
+    echo "+ self-check sdist: pyproject.toml, Cargo.lock, vendor/noodles-cram, the workspace crates"
+    return
+  fi
+  [ -f "$sd" ] || fail "sdist: $sd not built"
+  names="$(tar -tzf "$sd")"
+  for item in PKG-INFO pyproject.toml Cargo.lock Cargo.toml crates/py/Cargo.toml crates/cli/Cargo.toml vendor/noodles-cram/Cargo.toml; do
+    echo "$names" | grep -qx "bammetrics-$version/$item" || fail "sdist lacks $item"
+  done
+  echo "self-check sdist: bammetrics-$version.tar.gz"
+  wheel_names+=("bammetrics-$version.tar.gz")
+}
+
+if [ "${#py_artifacts[@]}" -gt 0 ]; then
+  maturin_venv
+  [ "$dry" = 1 ] || mkdir -p "$wheel_dir"
+fi
+if ! blocked_artifact wheel-macos; then
+  start=$SECONDS
+  wheel_build --target universal2-apple-darwin
+  wheel_check wheel-macos 'macosx_*_universal2'
+  echo "release.sh: wheel-macos built in $((SECONDS - start)) s" >&2
+fi
+for arch in x86_64 aarch64; do
+  blocked_artifact "wheel-linux-$arch" && continue
+  start=$SECONDS
+  wheel_build --zig --target "$arch-unknown-linux-gnu" --compatibility manylinux2014
+  wheel_check "wheel-linux-$arch" "manylinux*_$arch*"
+  echo "release.sh: wheel-linux-$arch built in $((SECONDS - start)) s" >&2
+done
+if ! blocked_artifact sdist; then
+  sdist_envs=()
+  while IFS= read -r line; do sdist_envs+=("$line"); done < <(wheel_env)
+  run env "${sdist_envs[@]}" "$maturin" sdist --out "$wheel_dir"
+  sdist_check
+fi
+# Checked, so moved: nothing unchecked reaches the output directory.
+if [ "$dry" = 0 ] && [ "${#wheel_names[@]}" -gt 0 ]; then
+  for f in "${wheel_names[@]}"; do mv "$wheel_dir/$f" "$out/$f"; done
+fi
+if [ "$dry" = 1 ]; then
+  blocked_artifact wheel-macos || wheel_names+=("bammetrics-$version-cp311-abi3-macosx_*_universal2.whl")
+  for arch in x86_64 aarch64; do
+    blocked_artifact "wheel-linux-$arch" || wheel_names+=("bammetrics-$version-cp311-abi3-manylinux*_$arch*.whl")
+  done
+  blocked_artifact sdist || wheel_names+=("bammetrics-$version.tar.gz")
+fi
+
 if [ "$dry" = 1 ]; then
   echo "+ write $out/BUILDINFO"
 else
@@ -286,6 +436,8 @@ else
     echo "cargo_cyclonedx $CARGO_CYCLONEDX_VERSION"
     [ -f "$work/musl-dev.txt" ] && echo "apk $(cat "$work/musl-dev.txt")"
     echo "macosx_deployment_target $MACOSX_DEPLOYMENT_TARGET"
+    [ "${#py_artifacts[@]}" -gt 0 ] && echo "maturin $MATURIN_VERSION"
+    if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64; then echo "zig $(zig version)"; fi
     for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
       has "$t" && echo "rustc $t $(cat "$work/rustc-$t.txt")"
     done
@@ -305,6 +457,8 @@ leak_check() {
   for f in "$@"; do
     case "$f" in
       *.tar.gz) mkdir -p "$scan/$(basename "$f")"; tar -xzf "$f" -C "$scan/$(basename "$f")" ;;
+      *.whl) mkdir -p "$scan/$(basename "$f")"
+        python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$f" "$scan/$(basename "$f")" ;;
       *) cp "$f" "$scan/" ;;
     esac
   done
@@ -318,6 +472,7 @@ leak_check() {
 
 artifacts=()
 for t in "${targets[@]}"; do artifacts+=("$out/$(name_of "$t").tar.gz"); done
+for f in ${wheel_names[@]+"${wheel_names[@]}"}; do artifacts+=("$out/$f"); done
 artifacts+=("$out/$sbom" "$out/BUILDINFO")
 leak_check ${artifacts[@]+"${artifacts[@]}"}
 
@@ -325,6 +480,7 @@ leak_check ${artifacts[@]+"${artifacts[@]}"}
 listed=()
 for t in "${targets[@]}"; do listed+=("$(name_of "$t").tar.gz"); done
 listed+=("$sbom")
+for f in ${wheel_names[@]+"${wheel_names[@]}"}; do listed+=("$f"); done
 if [ "$dry" = 1 ]; then
   echo "+ (cd $out && shasum -a 256 ${listed[*]} > SHA256SUMS)"
 else
@@ -353,6 +509,7 @@ if [ "$publish" = 1 ]; then
   files=()
   for t in "${targets[@]}"; do files+=("$out/$(name_of "$t").tar.gz"); done
   files+=("$out/$sbom")
+  for f in ${wheel_names[@]+"${wheel_names[@]}"}; do files+=("$out/$f"); done
   # A draft first: a failed upload leaves no public release with missing files.
   run gh release create "v$version" --draft --verify-tag --title "BAMmetrics $version" \
     --notes-file "$notes" "${files[@]}" "$out/SHA256SUMS" "$out/BUILDINFO"

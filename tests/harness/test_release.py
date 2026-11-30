@@ -93,7 +93,7 @@ def test_cases_reads_bammetrics_bin(monkeypatch):
 RELEASE = ROOT / "scripts" / "release.sh"
 STUB = """#!/bin/sh
 case "$(basename "$0") $*" in
-  "rustup target list"*) printf 'aarch64-apple-darwin\\nx86_64-apple-darwin\\n' ;;
+  "rustup target list"*) printf 'aarch64-apple-darwin\\nx86_64-apple-darwin\\nx86_64-unknown-linux-gnu\\naarch64-unknown-linux-gnu\\n' ;;
 esac
 exit 0
 """
@@ -126,7 +126,7 @@ def release_repo(tmp_path, monkeypatch):
     git(repo, "commit", "-q", "-am", "two")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name in ("docker", "lipo", "rustup", "gh", "file", "arch"):
+    for name in ("docker", "lipo", "rustup", "gh", "file", "arch", "zig"):
         (bin_dir / name).write_text(STUB)
         (bin_dir / name).chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
@@ -174,7 +174,7 @@ def test_missing_tool_named(release_repo, monkeypatch):
     bin_dir = release_repo.parent / "bin"
     (bin_dir / "lipo").unlink()
     for tool in ("bash", "env", "git", "grep", "sort", "tr", "cut", "dirname", "cat", "id",
-                 "shasum", "python3", "awk", "head", "ls", "sh", "uname", "mkdir", "rm"):
+                 "shasum", "python3", "awk", "head", "ls", "sh", "uname", "mkdir", "rm", "mv"):
         found = shutil.which(tool)
         if found:
             (bin_dir / tool).symlink_to(found)
@@ -500,3 +500,156 @@ def test_pyproject_classifiers():
     for minor in range(11, 15):
         assert f"Programming Language :: Python :: 3.{minor}" in classifiers
     assert "Programming Language :: Python :: 3 :: Only" in classifiers
+
+
+# Wheels and the sdist: a stand-in maturin that logs its argv and writes what maturin writes.
+
+MATURIN = """#!/usr/bin/env python3
+import io, os, sys, tarfile, zipfile
+args = sys.argv[1:]
+with open(os.environ["MATURIN_LOG"], "a") as log:
+    log.write(" ".join(args) + "\\n")
+if args == ["--version"]:
+    print("maturin " + os.environ["MATURIN_PIN"])
+    sys.exit(0)
+out = args[args.index("--out") + 1]
+os.makedirs(out, exist_ok=True)
+version = "1.2.3"
+if args[0] == "sdist":
+    with tarfile.open(os.path.join(out, f"bammetrics-{version}.tar.gz"), "w:gz") as tar:
+        for name in ("PKG-INFO", "pyproject.toml", "Cargo.lock", "Cargo.toml", "crates/py/Cargo.toml",
+                     "crates/cli/Cargo.toml", "vendor/noodles-cram/Cargo.toml"):
+            data = b"x"
+            info = tarfile.TarInfo(f"bammetrics-{version}/{name}")
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    sys.exit(0)
+target = args[args.index("--target") + 1]
+tag = {
+    "universal2-apple-darwin": "macosx_11_0_universal2",
+    "x86_64-unknown-linux-gnu": "manylinux2014_x86_64.manylinux_2_17_x86_64",
+    "aarch64-unknown-linux-gnu": "manylinux2014_aarch64.manylinux_2_17_aarch64",
+}[target]
+with zipfile.ZipFile(os.path.join(out, f"bammetrics-{version}-cp311-abi3-{tag}.whl"), "w") as z:
+    z.writestr("bammetrics/__init__.pyi", "")
+    z.writestr(f"bammetrics/bammetrics.abi3.so", target)
+"""
+FILE = """#!/bin/sh
+for last; do :; done
+case "$(cat "$last" 2>/dev/null)" in
+  x86_64-*) echo "$last: ELF 64-bit LSB shared object, x86-64" ;;
+  aarch64-*) echo "$last: ELF 64-bit LSB shared object, ARM aarch64" ;;
+esac
+exit 0
+"""
+LIPO = """#!/bin/sh
+case "$1" in -archs) echo "x86_64 arm64" ;; esac
+exit 0
+"""
+WHEELS = (
+    "bammetrics-1.2.3-cp311-abi3-macosx_11_0_universal2.whl",
+    "bammetrics-1.2.3-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "bammetrics-1.2.3-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+    "bammetrics-1.2.3.tar.gz",
+)
+ALL_BLOCKED = " ".join((*LINUX, "universal-apple-darwin"))
+
+
+@pytest.fixture
+def maturin_env(release_repo, tmp_path):
+    venv = tmp_path / "venv"
+    (venv / "bin").mkdir(parents=True)
+    (venv / "bin" / "maturin").write_text(MATURIN)
+    (venv / "bin" / "maturin").chmod(0o755)
+    for name, text in (("file", FILE), ("lipo", LIPO)):
+        (tmp_path / "bin" / name).write_text(text)
+    return {"RELEASE_VENV": str(venv), "MATURIN_LOG": str(tmp_path / "maturin.log"),
+            "MATURIN_PIN": release_env()["MATURIN_VERSION"], "BLOCKED_TARGETS": ALL_BLOCKED}
+
+
+def test_dry_run_plans_wheels(release_repo):
+    lines = planned(release_repo, "--snapshot")
+    sbom = index_of(lines, "cargo cyclonedx")
+    steps = [
+        index_of(lines, "maturin build --release --target universal2-apple-darwin"),
+        index_of(lines, "maturin build --release --zig --target x86_64-unknown-linux-gnu --compatibility manylinux2014"),
+        index_of(lines, "maturin build --release --zig --target aarch64-unknown-linux-gnu --compatibility manylinux2014"),
+        index_of(lines, "maturin sdist"),
+        index_of(lines, "shasum -a 256"),
+    ]
+    assert sbom < steps[0]
+    assert steps == sorted(steps) and len(set(steps)) == len(steps)
+    sums = lines[steps[-1]]
+    for name in ("macosx_*_universal2.whl", "manylinux*_x86_64*.whl", "manylinux*_aarch64*.whl", "bammetrics-1.2.3.tar.gz"):
+        assert name in sums
+    pin = release_env()["MATURIN_VERSION"]
+    assert any(f"pip install maturin=={pin}" in l for l in lines)
+
+
+def test_blocked_artifact_skips_wheel(release_repo):
+    full = planned(release_repo, "--snapshot")
+    result = release(release_repo, "--snapshot", "--dry-run",
+                     env={"BLOCKED_ARTIFACTS": "wheel-linux-aarch64"})
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    dropped = [l for l in full if l not in lines]
+    assert dropped and all("aarch64-unknown-linux-gnu" in l or "manylinux*_aarch64" in l or "wheel-linux-aarch64" in l
+                           for l in dropped if "shasum" not in l)
+    assert not any("--target aarch64-unknown-linux-gnu" in l for l in lines)
+    assert any("--target x86_64-unknown-linux-gnu" in l for l in lines)
+    assert any("maturin sdist" in l for l in lines)
+    assert "wheel-linux-aarch64" in result.stderr
+
+
+def test_unknown_blocked_artifact_refused(release_repo):
+    result = release(release_repo, "--snapshot", "--dry-run", env={"BLOCKED_ARTIFACTS": "wheel-windows"})
+    assert result.returncode == 2
+    assert "wheel-windows" in result.stderr
+    assert not (release_repo / "dist").exists()
+
+
+def test_missing_linux_gnu_target_refused(release_repo, tmp_path):
+    (tmp_path / "bin" / "rustup").write_text(
+        "#!/bin/sh\ncase \"$*\" in \"target list\"*) printf 'aarch64-apple-darwin\\nx86_64-apple-darwin\\n' ;; esac\n")
+    result = release(release_repo, "--snapshot", "--dry-run")
+    assert result.returncode == 2
+    assert "x86_64-unknown-linux-gnu" in result.stderr
+    ok = release(release_repo, "--snapshot", "--dry-run",
+                 env={"BLOCKED_ARTIFACTS": "wheel-linux-x86_64 wheel-linux-aarch64"})
+    assert ok.returncode == 0, ok.stderr
+
+
+def test_sha256sums_lists_wheels(release_repo, tmp_path, maturin_env):
+    out, env = stub_sbom(release_repo, tmp_path, '{"metadata": {}}')
+    result = release(release_repo, "--snapshot", env={**maturin_env, "SBOM_STUB": env["SBOM_STUB"]})
+    assert result.returncode == 0, result.stderr
+    names = sorted(line.split()[1] for line in (out / "SHA256SUMS").read_text().splitlines())
+    assert names == sorted((*WHEELS, "bammetrics-1.2.3.cdx.json"))
+    for name in WHEELS:
+        assert (out / name).is_file()
+    assert not (out / ".work").exists()
+    log = (tmp_path / "maturin.log").read_text()
+    assert "build --release --zig --target x86_64-unknown-linux-gnu --compatibility manylinux2014" in log
+    assert "--locked --out" in log
+    assert "maturin " + maturin_env["MATURIN_PIN"] in (out / "BUILDINFO").read_text()
+
+
+def test_wheel_without_stub_fails_self_check(release_repo, tmp_path, maturin_env):
+    out, env = stub_sbom(release_repo, tmp_path, '{"metadata": {}}')
+    maturin = Path(maturin_env["RELEASE_VENV"]) / "bin" / "maturin"
+    maturin.write_text(maturin.read_text().replace('z.writestr("bammetrics/__init__.pyi", "")', "pass"))
+    result = release(release_repo, "--snapshot", env={**maturin_env, "SBOM_STUB": env["SBOM_STUB"]})
+    assert result.returncode == 1
+    assert "__init__.pyi" in result.stderr
+    assert not list(out.glob("*.whl")) and not (out / "SHA256SUMS").exists()
+
+
+def test_leak_check_reads_wheels(release_repo, tmp_path, maturin_env):
+    out, env = stub_sbom(release_repo, tmp_path, '{"metadata": {}}')
+    maturin = Path(maturin_env["RELEASE_VENV"]) / "bin" / "maturin"
+    maturin.write_text(maturin.read_text().replace(
+        'z.writestr(f"bammetrics/bammetrics.abi3.so", target)',
+        f'z.writestr("bammetrics/bammetrics.abi3.so", target)\n    z.writestr("bammetrics/leak.txt", "{release_repo}")'))
+    result = release(release_repo, "--snapshot", env={**maturin_env, "SBOM_STUB": env["SBOM_STUB"]})
+    assert result.returncode == 1
+    assert ".whl" in result.stderr and str(release_repo) in result.stderr
