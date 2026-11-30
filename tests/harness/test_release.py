@@ -479,3 +479,24 @@ def test_stale_sums_removed_at_start(release_repo, tmp_path):
     assert result.returncode == 1
     assert not (out / "SHA256SUMS").exists()
     assert (out / "BUILDINFO").read_text() != "old\n"
+
+
+def _pyproject():
+    import tomllib
+
+    return tomllib.loads((ROOT / "pyproject.toml").read_text())
+
+
+def test_pyproject_abi3():
+    project = _pyproject()
+    assert project["project"]["requires-python"] == ">=3.11"
+    features = project["tool"]["maturin"]["features"]
+    assert "pyo3/abi3-py311" in features
+    assert "pdf" in features and "parquet" in features
+
+
+def test_pyproject_classifiers():
+    classifiers = _pyproject()["project"]["classifiers"]
+    for minor in range(11, 15):
+        assert f"Programming Language :: Python :: 3.{minor}" in classifiers
+    assert "Programming Language :: Python :: 3 :: Only" in classifiers
