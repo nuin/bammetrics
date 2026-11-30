@@ -112,7 +112,7 @@ def git(repo, *args):
 def release_repo(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
-    for name in ("release.sh", "release.env", "sbom_pin.py", "bioconda_recipe.py"):
+    for name in ("release.sh", "release.env", "sbom_pin.py", "bioconda_recipe.py", "maturin-requirements.txt"):
         (repo / "scripts" / name).write_text((ROOT / "scripts" / name).read_text())
     shutil.copytree(ROOT / "packaging", repo / "packaging")
     (repo / "scripts" / "release.sh").chmod(0o755)
@@ -133,6 +133,7 @@ def release_repo(tmp_path, monkeypatch):
     for name in ("docker", "lipo", "rustup", "gh", "file", "arch", "zig"):
         (bin_dir / name).write_text(STUB)
         (bin_dir / name).chmod(0o755)
+    (bin_dir / "zig").write_text(f"#!/bin/sh\necho {release_env()['ZIG_VERSION']}\n")
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("MATURIN_PYPI_TOKEN", TOKEN)
     return repo
@@ -596,7 +597,8 @@ def test_dry_run_plans_wheels(release_repo):
     for name in ("macosx_*universal2*.whl", "manylinux*_x86_64*.whl", "manylinux*_aarch64*.whl", "bammetrics-1.2.3.tar.gz"):
         assert name in sums
     pin = release_env()["MATURIN_VERSION"]
-    assert any(f"pip install maturin=={pin}" in l for l in lines)
+    assert any("pip install --require-hashes -r scripts/maturin-requirements.txt" in l for l in lines)
+    assert pin in (ROOT / "scripts" / "maturin-requirements.txt").read_text()
 
 
 def test_blocked_artifact_skips_wheel(release_repo):
@@ -638,7 +640,7 @@ def test_sha256sums_lists_wheels(release_repo, tmp_path, maturin_env):
     assert result.returncode == 0, result.stderr
     names = sorted(line.split()[1] for line in (out / "SHA256SUMS").read_text().splitlines())
     assert names == sorted((*WHEELS, "bammetrics-1.2.3.cdx.json", "bammetrics-1.2.3-src.tar.gz",
-                            "bioconda/meta.yaml", "bioconda/build.sh"))
+                            "bioconda-meta.yaml", "bioconda-build.sh"))
     for name in WHEELS:
         assert (out / name).is_file()
     assert not (out / ".work").exists()
@@ -881,8 +883,8 @@ def test_dry_run_plans_recipe(release_repo):
     sums = index_of(lines, "shasum -a 256")
     assert archive < recipe < sums
     assert "bammetrics-1.2.3-src.tar.gz" in lines[archive]
-    assert "https://github.com/nuin/bammetrics/archive/refs/tags/v1.2.3.tar.gz" in lines[recipe]
-    assert "bammetrics-1.2.3-src.tar.gz" in lines[sums] and "bioconda/meta.yaml" in lines[sums]
+    assert "https://github.com/nuin/bammetrics/releases/download/v1.2.3/bammetrics-1.2.3-src.tar.gz" in lines[recipe]
+    assert "bammetrics-1.2.3-src.tar.gz" in lines[sums] and "bioconda-meta.yaml" in lines[sums]
 
 
 def test_blocked_recipe_skips_archive(release_repo):
@@ -904,8 +906,9 @@ def test_release_writes_recipe(release_repo, tmp_path):
     sums = (out / "SHA256SUMS").read_text()
     sha = [l.split()[0] for l in sums.splitlines() if l.endswith("-src.tar.gz")]
     assert len(sha) == 1 and f"sha256: {sha[0]}" in meta
-    assert "bioconda/meta.yaml" in sums and "bioconda/build.sh" in sums
-    assert "releases/download" not in meta and "archive/refs/tags/v1.2.3.tar.gz" in meta
+    assert "bioconda-meta.yaml" in sums and "bioconda-build.sh" in sums
+    assert "releases/download/v1.2.3/bammetrics-1.2.3-src.tar.gz" in meta
+    assert (out / "bioconda-meta.yaml").read_text() == meta
 
 
 def test_src_tarball_is_reproducible(release_repo, tmp_path):
@@ -965,5 +968,128 @@ def test_conda_build_needs_src_tarball(tmp_path):
 def test_recipe_template_pins_rust_and_explains_sha():
     text = (ROOT / "packaging" / "bioconda" / "meta.yaml.in").read_text()
     assert "- rust >=1.92" in text and "{{ compiler('rust') }}" in text
-    assert "GitHub's tag tarball" in text
-    assert "recompute" in (ROOT / "docs" / "release.md").read_text().lower() or "sha256" in (ROOT / "docs" / "release.md").read_text()
+    assert "release asset" in text and "tag tarball" not in text
+    assert "recompute" not in (ROOT / "docs" / "release.md").read_text().lower()
+
+
+# Final review fixes: token isolation, release assets, pins, preflights.
+
+TOKEN_MATURIN = MATURIN.replace(
+    "args = sys.argv[1:]\n",
+    "args = sys.argv[1:]\n"
+    "if args[:1] == ['upload']:\n"
+    "    open(os.environ['MATURIN_LOG'], 'a').write('UPLOAD token=' + os.environ.get('MATURIN_PYPI_TOKEN', '') + '\\n')\n"
+    "    sys.exit(0)\n"
+    "if 'MATURIN_PYPI_TOKEN' in os.environ:\n"
+    "    sys.exit(1)\n", 1)
+
+
+def publish_ready(release_repo, tmp_path, maturin_env):
+    git(release_repo, "tag", "v1.2.3")
+    bare = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    git(release_repo, "remote", "add", "origin", str(bare))
+    git(release_repo, "push", "-q", "origin", "HEAD:refs/heads/main", "refs/tags/v1.2.3")
+    out = release_repo / "dist" / "v1.2.3"
+    out.mkdir(parents=True)
+    (tmp_path / "bin" / "docker").write_text(
+        '#!/bin/sh\ncase "$*" in *cyclonedx*) echo \'{"metadata": {}}\' > "$SBOM_STUB" ;; esac\nexit 0\n')
+    gh_log = tmp_path / "gh.log"
+    (tmp_path / "bin" / "gh").write_text(f'#!/bin/sh\necho "$@" >> {gh_log}\nexit 0\n')
+    maturin = Path(maturin_env["RELEASE_VENV"]) / "bin" / "maturin"
+    maturin.write_text(TOKEN_MATURIN)
+    return out, {**maturin_env, "SBOM_STUB": str(out / "bammetrics-1.2.3.cdx.json")}, gh_log
+
+
+def test_token_reaches_only_the_upload(release_repo, tmp_path, maturin_env):
+    out, env, gh_log = publish_ready(release_repo, tmp_path, maturin_env)
+    result = release(release_repo, "--tag", "--publish", env=env)
+    assert result.returncode == 0, result.stderr
+    log = (tmp_path / "maturin.log").read_text()
+    assert f"UPLOAD token={TOKEN}" in log
+    assert log.count("UPLOAD") == 1
+    assert TOKEN not in result.stdout + result.stderr
+    assert (out / "SHA256SUMS").exists()
+
+
+def test_every_sums_name_is_uploaded_and_recipe_url_is_the_asset(release_repo, tmp_path, maturin_env):
+    out, env, gh_log = publish_ready(release_repo, tmp_path, maturin_env)
+    result = release(release_repo, "--tag", "--publish", env=env)
+    assert result.returncode == 0, result.stderr
+    create = next(l for l in gh_log.read_text().splitlines() if l.startswith("release create"))
+    uploaded = {Path(w).name for w in create.split() if w.startswith("dist/v1.2.3/")}
+    listed = {l.split()[1] for l in (out / "SHA256SUMS").read_text().splitlines()}
+    assert listed <= uploaded
+    assert all("/" not in n for n in listed)
+    meta = (out / "bioconda" / "meta.yaml").read_text()
+    assert "https://github.com/nuin/bammetrics/releases/download/v1.2.3/bammetrics-1.2.3-src.tar.gz" in meta
+    src_sha = subprocess.run(["shasum", "-a", "256", str(out / "bammetrics-1.2.3-src.tar.gz")],
+                             capture_output=True, text=True).stdout.split()[0]
+    assert src_sha in meta
+
+
+def test_publish_dry_run_uploads_every_listed_name(release_repo):
+    git(release_repo, "tag", "v1.2.3")
+    lines = planned(release_repo, "--tag", "--publish")
+    create = lines[index_of(lines, "gh release create v1.2.3")]
+    sums = lines[index_of(lines, "shasum -a 256")]
+    for name in ("bammetrics-1.2.3-src.tar.gz", "bioconda-meta.yaml", "bioconda-build.sh"):
+        assert name in create and name in sums
+    assert "MATURIN_PYPI_TOKEN=<token>" in upload_line(lines)
+
+
+def test_install_uses_hashes():
+    text = (ROOT / "scripts" / "release.sh").read_text()
+    assert '--require-hashes -r "$repo/scripts/maturin-requirements.txt"' in text
+    reqs = (ROOT / "scripts" / "maturin-requirements.txt").read_text()
+    assert f"maturin=={release_env()['MATURIN_VERSION']}" in reqs
+    assert reqs.count("--hash=sha256:") >= 5
+
+
+def test_zig_version_mismatch_refused_before_docker(release_repo, tmp_path):
+    docker_log = tmp_path / "docker.log"
+    (tmp_path / "bin" / "docker").write_text(f'#!/bin/sh\necho "$@" >> {docker_log}\n')
+    (tmp_path / "bin" / "zig").write_text("#!/bin/sh\necho 0.0.1\n")
+    result = release(release_repo, "--snapshot", "--dry-run")
+    assert result.returncode == 2
+    assert "ZIG_VERSION" in result.stderr and "0.0.1" in result.stderr
+    assert not docker_log.exists()
+
+
+def test_publish_refuses_without_gh_login(release_repo, tmp_path):
+    git(release_repo, "tag", "v1.2.3")
+    docker_log = tmp_path / "docker.log"
+    (tmp_path / "bin" / "docker").write_text(f'#!/bin/sh\necho "$@" >> {docker_log}\n')
+    (tmp_path / "bin" / "gh").write_text("#!/bin/sh\necho secret-detail >&2\nexit 1\n")
+    result = release(release_repo, "--tag", "--publish", "--dry-run")
+    assert result.returncode == 2
+    assert "gh auth" in result.stderr and "secret-detail" not in result.stderr
+    assert not docker_log.exists()
+
+
+def copied_script(tmp_path, name):
+    repo = tmp_path / "scriptrepo"
+    (repo / "scripts").mkdir(parents=True, exist_ok=True)
+    for f in (name, "release.env"):
+        (repo / "scripts" / f).write_text((ROOT / "scripts" / f).read_text())
+        (repo / "scripts" / f).chmod(0o755)
+    return repo
+
+
+def test_build_image_refuses_blocked_image(tmp_path):
+    repo = copied_script(tmp_path, "build-image.sh")
+    result = subprocess.run([str(repo / "scripts" / "build-image.sh"), str(tmp_path)],
+                            capture_output=True, text=True, env={**os.environ, "BLOCKED_ARTIFACTS": "image"})
+    assert result.returncode == 2
+    assert "BLOCKED_ARTIFACTS" in result.stderr
+
+
+def test_wheel_check_preflight_names_corpus_and_binary(tmp_path):
+    repo = copied_script(tmp_path, "wheel-check.sh")
+    wheel = tmp_path / "x.whl"
+    wheel.write_text("")
+    result = subprocess.run([str(repo / "scripts" / "wheel-check.sh"), str(wheel), "python3"],
+                            capture_output=True, text=True)
+    assert result.returncode == 2
+    assert "tests/corpus/out" in result.stderr and "target/release/bammetrics" in result.stderr
+    assert not (repo / "target").exists()

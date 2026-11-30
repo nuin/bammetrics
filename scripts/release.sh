@@ -12,7 +12,7 @@
 # --tag                 dist/v<version>/, HEAD must carry the tag v<version>
 # --dry-run             print one line per command, run none
 # --publish             gh release create as a draft, then published, then maturin
-#                       upload of the wheels and sdist (needs --tag and MATURIN_PYPI_TOKEN)
+#                       upload of the wheels and sdist (needs --tag, MATURIN_PYPI_TOKEN and a signed-in gh)
 # --testpypi            upload to TestPyPI instead of PyPI (needs --publish)
 # --clean               drop the build volumes and target/release-mac first
 #
@@ -43,8 +43,12 @@ for arg in "$@"; do
 done
 [ "$publish" = 0 ] || [ "$mode" = tag ] || die "--publish needs --tag"
 [ "$testpypi" = 0 ] || [ "$publish" = 1 ] || die "--testpypi needs --publish"
-# maturin reads the token from its own environment; the script never reads, prints or passes it.
-[ "$publish" = 0 ] || [ -n "${MATURIN_PYPI_TOKEN-}" ] || die "--publish needs MATURIN_PYPI_TOKEN in the environment (the PyPI API token)"
+# The token is held in a shell variable and removed from the environment, so no
+# build (cargo, build.rs, maturin build and sdist) inherits it. Only the upload
+# command gets it back, and a dry run prints a mask.
+pypi_token="${MATURIN_PYPI_TOKEN-}"
+unset MATURIN_PYPI_TOKEN
+[ "$publish" = 0 ] || [ -n "$pypi_token" ] || die "--publish needs MATURIN_PYPI_TOKEN in the environment (the PyPI API token)"
 
 # --- refusals, before any build -------------------------------------------
 dirty="$( { git diff --name-only HEAD; git diff --cached --name-only; } | sort -u)"
@@ -95,8 +99,15 @@ blocked_artifact() { case " $BLOCKED_ARTIFACTS " in *" $1 "*) return 0 ;; *) ret
 
 need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1"; }
 for tool in docker lipo shasum python3 file arch; do need "$tool"; done
-if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64; then need zig; fi
-[ "$publish" = 0 ] || need gh
+if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64; then
+  need zig
+  zig_found="$(zig version 2>/dev/null || true)"
+  [ "$zig_found" = "$ZIG_VERSION" ] || die "zig is '${zig_found:-unknown}', release.env pins ZIG_VERSION=$ZIG_VERSION"
+fi
+if [ "$publish" = 1 ]; then
+  need gh
+  gh auth status >/dev/null 2>&1 || die "gh auth status failed (gh auth login); --publish needs a signed-in gh"
+fi
 rustup="$(command -v rustup || true)"
 if [ -z "$rustup" ] && command -v brew >/dev/null 2>&1; then
   candidate="$(brew --prefix rustup 2>/dev/null)/bin/rustup"
@@ -131,12 +142,12 @@ done
 maturin_venv() {
   if [ "$dry" = 1 ]; then
     echo "+ python3 -m venv $venv"
-    echo "+ $venv/bin/pip install maturin==$MATURIN_VERSION"
+    echo "+ $venv/bin/pip install --require-hashes -r scripts/maturin-requirements.txt"
     return
   fi
   if [ "$("$maturin" --version 2>/dev/null || true)" != "maturin $MATURIN_VERSION" ]; then
     python3 -m venv "$venv" || die "cannot create $venv"
-    "$venv/bin/pip" install --quiet "maturin==$MATURIN_VERSION" || die "pip could not install maturin==$MATURIN_VERSION"
+    "$venv/bin/pip" install --quiet --require-hashes -r "$repo/scripts/maturin-requirements.txt" || die "pip could not install maturin==$MATURIN_VERSION"
   fi
   [ "$("$maturin" --version)" = "maturin $MATURIN_VERSION" ] || die "$maturin is not maturin $MATURIN_VERSION"
 }
@@ -187,11 +198,11 @@ fi
 # run that fails must not leave old sums beside new files.
 if [ "$dry" = 1 ]; then
   echo "+ rm -rf $out/bioconda"
-  echo "+ rm -f $out/*.tar.gz $out/*.whl $out/*.cdx.json $out/bammetrics.rb $out/SHA256SUMS $out/BUILDINFO"
+  echo "+ rm -f $out/*.tar.gz $out/*.whl $out/*.cdx.json $out/bioconda-* $out/bammetrics.rb $out/SHA256SUMS $out/BUILDINFO"
 else
   mkdir -p "$out"
   rm -rf "$out/bioconda"
-  rm -f "$out"/*.tar.gz "$out"/*.whl "$out"/*.cdx.json "$out"/bammetrics.rb "$out"/SHA256SUMS "$out"/BUILDINFO
+  rm -f "$out"/*.tar.gz "$out"/*.whl "$out"/*.cdx.json "$out"/bioconda-* "$out"/bammetrics.rb "$out"/SHA256SUMS "$out"/BUILDINFO
 fi
 [ "$dry" = 1 ] || mkdir -p "$work"
 
@@ -441,7 +452,10 @@ fi
 
 # --- source tarball and bioconda recipe -------------------------------------
 # git archive with gzip -n is stable for one commit, so its sha256 is too. The
-# recipe names the GitHub tag archive; scripts/conda-build.sh points a copy at this file.
+# recipe names the release asset of that file, so its sha256 is the one in SHA256SUMS;
+# scripts/conda-build.sh points a copy at the local file. The recipe files also go to
+# the output directory flat (bioconda-meta.yaml, bioconda-build.sh): SHA256SUMS and the
+# release assets then name the same plain files.
 recipe_files=()
 if ! blocked_artifact recipe; then
   src_name="bammetrics-$version-src.tar.gz"
@@ -453,8 +467,10 @@ if ! blocked_artifact recipe; then
     src_sha="$(shasum -a 256 "$out/$src_name" | cut -d' ' -f1)"
   fi
   run python3 "$repo/scripts/bioconda_recipe.py" "$version" "$src_sha" \
-    "https://github.com/nuin/bammetrics/archive/refs/tags/v$version.tar.gz" "$out/bioconda"
-  recipe_files=("$src_name" bioconda/meta.yaml bioconda/build.sh)
+    "https://github.com/nuin/bammetrics/releases/download/v$version/$src_name" "$out/bioconda"
+  run cp "$out/bioconda/meta.yaml" "$out/bioconda-meta.yaml"
+  run cp "$out/bioconda/build.sh" "$out/bioconda-build.sh"
+  recipe_files=("$src_name" bioconda-meta.yaml bioconda-build.sh)
 fi
 
 if [ "$dry" = 1 ]; then
@@ -555,6 +571,7 @@ if [ "$publish" = 1 ]; then
   for t in "${targets[@]}"; do files+=("$out/$(name_of "$t").tar.gz"); done
   files+=("$out/$sbom")
   for f in ${wheel_names[@]+"${wheel_names[@]}"}; do files+=("$out/$f"); done
+  for f in ${recipe_files[@]+"${recipe_files[@]}"}; do files+=("$out/$f"); done
   # A draft first: a failed upload leaves no public release with missing files.
   run gh release create "v$version" --draft --verify-tag --title "BAMmetrics $version" \
     --notes-file "$notes" "${files[@]}" "$out/SHA256SUMS" "$out/BUILDINFO"
@@ -568,7 +585,11 @@ if [ "$publish" = 1 ]; then
   else
     repo_args=()
     [ "$testpypi" = 0 ] || repo_args=(--repository testpypi)
-    run "$maturin" upload --non-interactive ${repo_args[@]+"${repo_args[@]}"} "${upload[@]}"
+    if [ "$dry" = 1 ]; then
+      printf '+ env MATURIN_PYPI_TOKEN=<token>'; printf ' %s' "$maturin" upload --non-interactive ${repo_args[@]+"${repo_args[@]}"} "${upload[@]}"; echo
+    else
+      env MATURIN_PYPI_TOKEN="$pypi_token" "$maturin" upload --non-interactive ${repo_args[@]+"${repo_args[@]}"} "${upload[@]}"
+    fi
   fi
 fi
 

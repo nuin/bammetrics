@@ -4,8 +4,7 @@ package:
 
 source:
   url: @URL@
-  # Hash of the release's own git archive. GitHub's tag tarball has another hash: for the
-  # bioconda PR, download the tag tarball and put its sha256 here (docs/release.md).
+  # The release's own git archive, uploaded as a release asset with this hash in SHA256SUMS.
   sha256: @SHA256@
 
 build:
