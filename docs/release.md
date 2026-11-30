@@ -243,7 +243,12 @@ Notes:
 | rustup `1.100.0` (the pinned toolchain) | rustc 1.100.0 (0ef1bc386 2026-11-09) | pass, 191 s |
 | Homebrew | rustc 1.100.1 (20ddd0171 2026-11-25) | pass, 163 s |
 
-The sdist holds `vendor/` and `Cargo.lock` but not `tests/data/doctor/ref.cram` (`.gitattributes` export-ignores it, it holds a home path). The wheel checks run `tests/python` from the repository, so the sdist build never needs the file. The README states the floor, rustc 1.92; no rustc below 1.100 was tried.
+The sdist holds `vendor/` and `Cargo.lock` but not `tests/data/doctor/ref.cram` (`.gitattributes` export-ignores it, it holds a home path). The wheel checks run `tests/python` from the repository, so the sdist build never needs the file. The README states the floor, rustc 1.92. The floor was tried in pinned images on linux/arm64, `apt-get install python3-venv python3-pip`, a venv on the image's Python 3.13, `pip install bammetrics-0.34.3.tar.gz` (sdist of `dist/0.34.3-82f8178`):
+
+| Image | rustc | Result |
+|---|---|---|
+| `rust:1.91-trixie@sha256:867f1d1162913c401378a8504fb17fe2032c760dc316448766f150a130204aad` | 1.91.1 | fails: `rustc 1.91.1 is not supported by the following packages: krilla@0.8.2 requires rustc 1.92, krilla-svg@0.8.1 requires rustc 1.92` (the `pdf` feature); pip exit 1 |
+| `rust:1.92-trixie@sha256:f58923369ba295ae1f60bc49d03f2c955a5c93a0b7d49acfb2b2a65bebaf350d` | 1.92 | pass: `Successfully installed bammetrics-0.34.3`, pip exit 0 |
 
 #### Recipe
 
