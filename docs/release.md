@@ -123,6 +123,16 @@ rustup target add --toolchain 1.100.0 x86_64-unknown-linux-gnu aarch64-unknown-l
 
 The script exits 2 before any build when one is missing and its wheel is not blocked.
 
+### Bioconda recipe
+
+`release.sh` writes `bioconda/meta.yaml` and `build.sh` beside the artifacts, with the sha256 of
+`bammetrics-<ver>-src.tar.gz` (`git archive`, `gzip -n`). The recipe's URL names GitHub's tag tarball,
+whose bytes and sha256 differ. After tagging: download
+`https://github.com/nuin/bammetrics/archive/refs/tags/v<ver>.tar.gz`, run `shasum -a 256` on it and put
+that value in `sha256` of the bioconda PR. The local hash stays for `scripts/conda-build.sh`, which
+points the recipe at the local file. The conda tools are pinned in `release.env`
+(`CONDA_BUILD_VERSION`, `CONDA_FORGE_PINNING_VERSION`).
+
 ### Blocked artifacts
 
 `BLOCKED_ARTIFACTS` in `scripts/release.env` (or the environment, space separated) skips an

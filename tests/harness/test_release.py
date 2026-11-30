@@ -939,7 +939,16 @@ def test_conda_build_runs_pinned_image_on_both_platforms(tmp_path):
     assert "--platform linux/arm64" in runs[0] and "--platform linux/amd64" in runs[1]
     for run in runs:
         assert release_env()["MINIFORGE_IMAGE"] in run
-    assert log.read_text().count("-c conda-forge -c bioconda") == 2
+    text = log.read_text()
+    assert text.count("-c conda-forge -c bioconda") == 2
+    env_values = release_env()
+    pins = f"conda-build=={env_values['CONDA_BUILD_VERSION']} conda-forge-pinning=={env_values['CONDA_FORGE_PINNING_VERSION']}"
+    assert text.count(pins) == 2
+    assert text.count("-m /opt/conda/conda_build_config.yaml") == 2
+    # chown runs on any exit, so a failed build leaves nothing root-owned
+    for script in text.split("bash -euc")[1:]:
+        assert script.index("trap 'chown -R") < script.index("conda install")
+        assert "EXIT" in script.split("conda install")[0]
     meta = (tmp_path / "out" / "arm64" / "recipe" / "meta.yaml").read_text()
     assert f"url: file://{dist}/bammetrics-1.2.3-src.tar.gz" in meta
     words = log.read_text().split()
@@ -951,3 +960,10 @@ def test_conda_build_needs_src_tarball(tmp_path):
     result = subprocess.run([str(CONDA_BUILD), str(tmp_path / "dist")], capture_output=True, text=True)
     assert result.returncode == 2
     assert "-src.tar.gz" in result.stderr
+
+
+def test_recipe_template_pins_rust_and_explains_sha():
+    text = (ROOT / "packaging" / "bioconda" / "meta.yaml.in").read_text()
+    assert "- rust >=1.92" in text and "{{ compiler('rust') }}" in text
+    assert "GitHub's tag tarball" in text
+    assert "recompute" in (ROOT / "docs" / "release.md").read_text().lower() or "sha256" in (ROOT / "docs" / "release.md").read_text()

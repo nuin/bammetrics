@@ -4,6 +4,8 @@ package:
 
 source:
   url: @URL@
+  # Hash of the release's own git archive. GitHub's tag tarball has another hash: for the
+  # bioconda PR, download the tag tarball and put its sha256 here (docs/release.md).
   sha256: @SHA256@
 
 build:
@@ -16,6 +18,7 @@ requirements:
     - {{ compiler('c') }}
     - {{ stdlib('c') }}
     - {{ compiler('rust') }}
+    - rust >=1.92
     - cargo-bundle-licenses
 
 test:
