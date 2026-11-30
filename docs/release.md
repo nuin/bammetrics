@@ -17,7 +17,9 @@ Output goes to `dist/<version>-<shortsha>/` for a snapshot and `dist/v<version>/
 | `bammetrics-<ver>-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl` | the same for aarch64 |
 | `bammetrics-<ver>.tar.gz` | sdist from `maturin sdist`, with `vendor/` (the patched `noodles-cram`) and `Cargo.lock` |
 | `bammetrics-<ver>.cdx.json` | SBOM, CycloneDX 1.5, from `cargo cyclonedx` with feature `pdf` |
-| `SHA256SUMS` | one line per tarball, wheel, the sdist and the SBOM |
+| `bammetrics-<ver>-src.tar.gz` | `git archive` of the commit; the bioconda recipe's source |
+| `bioconda-meta.yaml`, `bioconda-build.sh` | flat copies of `bioconda/meta.yaml` and `build.sh` (the `bioconda/` directory stays for `scripts/conda-build.sh`) |
+| `SHA256SUMS` | one line per tarball, wheel, the sdist, the SBOM, the source tarball and the two recipe copies; every name is a plain file name, and every one is a release asset |
 | `BUILDINFO` | commit, `SOURCE_DATE_EPOCH`, image digests, toolchain, `cargo-auditable` and `cargo-cyclonedx` versions, `musl-dev` version, rustc per target |
 | `bammetrics.rb` | Homebrew formula with the three tarball urls and sums |
 
@@ -81,10 +83,18 @@ After `gh release edit --draft=false`, `--publish` runs
 `maturin upload --non-interactive` on the wheels and the sdist that the run built and checked
 (blocked artifacts are left out), with `--repository testpypi` under `--testpypi`. A failed
 GitHub step uploads nothing. The token comes only from `MATURIN_PYPI_TOKEN` in the
-environment, which maturin reads itself: the script never reads, prints or passes it, and a
-missing token exits 2 before any build. A PyPI upload cannot be undone: PyPI refuses a second
+environment. The script copies it to a shell variable at startup and unsets it, so no
+`cargo`, `build.rs`, `maturin build` or `maturin sdist` sees it; only the `maturin upload`
+command gets it, through `env`. A dry run prints `MATURIN_PYPI_TOKEN=<token>`. A missing token
+exits 2 before any build. `--publish` also runs `gh auth status` before any build and exits 2
+when gh is not signed in. A PyPI upload cannot be undone: PyPI refuses a second
 upload of the same file name even after a delete, so a bad version needs a new version number.
 Try `--testpypi` first.
+
+`gh release create` uploads every file `SHA256SUMS` lists plus `SHA256SUMS` and `BUILDINFO`, so
+downloading all assets of the release into one directory and running `shasum -a 256 -c SHA256SUMS`
+passes. The recipe files go up flat (`bioconda-meta.yaml`, `bioconda-build.sh`), the same names
+as in `SHA256SUMS`.
 
 `--publish --dry-run` also needs `MATURIN_PYPI_TOKEN` set. Any dummy value works for a dry run.
 
@@ -105,7 +115,9 @@ A run removes `SHA256SUMS` and `BUILDINFO` with the stale tarballs at its start.
 ### Wheels and the sdist
 
 `MATURIN_VERSION` in `scripts/release.env` (1.16.0) is installed into `target/release-venv` on
-the first run and reused while `maturin --version` matches. The three wheels are one
+the first run with `pip install --require-hashes -r scripts/maturin-requirements.txt` (the sha256
+of every wheel PyPI lists for that version) and reused while `maturin --version` matches. A new
+version needs new hashes in that file. The three wheels are one
 `cp311-abi3` file per platform (Python 3.11 and later; features `pdf` and `parquet` from
 `pyproject.toml`). Wheels and the sdist are built into `.work`, checked, then moved into the
 output directory. The check lists `bammetrics/__init__.pyi` and the shared library, the
@@ -121,21 +133,22 @@ The Linux wheels need zig on `PATH` and the targets `x86_64-unknown-linux-gnu` a
 rustup target add --toolchain 1.100.0 x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
 ```
 
-The script exits 2 before any build when one is missing and its wheel is not blocked.
+The script exits 2 before any build when one is missing and its wheel is not blocked. It also
+exits 2 when `zig version` differs from `ZIG_VERSION` in `scripts/release.env` (0.17.1).
 
 ### Bioconda recipe
 
-`release.sh` writes `bioconda/meta.yaml` and `build.sh` beside the artifacts, with the sha256 of
-`bammetrics-<ver>-src.tar.gz` (`git archive`, `gzip -n`). The recipe's URL names GitHub's tag tarball,
-whose bytes and sha256 differ. After tagging: download
-`https://github.com/nuin/bammetrics/archive/refs/tags/v<ver>.tar.gz`, run `shasum -a 256` on it and put
-that value in `sha256` of the bioconda PR. The local hash stays for `scripts/conda-build.sh`, which
-points the recipe at the local file. The conda tools are pinned in `release.env`
+`release.sh` writes `bioconda/meta.yaml` and `build.sh` beside the artifacts (and flat copies, see
+Artifacts), with the sha256 of `bammetrics-<ver>-src.tar.gz` (`git archive`, `gzip -n`). The recipe's
+URL is that file as a release asset,
+`https://github.com/nuin/bammetrics/releases/download/v<ver>/bammetrics-<ver>-src.tar.gz`, so the
+hash in the recipe is the hash of the uploaded file and there is nothing to recompute after tagging.
+`scripts/conda-build.sh` points a copy of the recipe at the local file. The conda tools are pinned in `release.env`
 (`CONDA_BUILD_VERSION`, `CONDA_FORGE_PINNING_VERSION`).
 
 ### Blocked artifacts
 
-`BLOCKED_ARTIFACTS` in `scripts/release.env` (or the environment, space separated) skips an
+`BLOCKED_ARTIFACTS` in `scripts/release.env` (or the environment, space separated; `scripts/build-image.sh` exits 2 when it holds `image`) skips an
 artifact and leaves it out of `SHA256SUMS`: `wheel-macos`, `wheel-linux-x86_64`,
 `wheel-linux-aarch64`, `sdist`, `recipe`, `image`. Another name exits 2.
 
@@ -202,7 +215,7 @@ Notes on the runs, none of which changes a binary:
 
 ### E3 artifacts (0.34.3)
 
-Filled from `scripts/release.sh --snapshot --clean` at commit 82f8178 (`dist/0.34.3-82f8178`, exit 0, leak check clean). `SHA256SUMS` lists 11 files: the 3 tarballs, the 3 wheels, the sdist, `bammetrics-0.34.3-src.tar.gz`, `bioconda/meta.yaml`, `bioconda/build.sh` and the SBOM. `BLOCKED_ARTIFACTS` stays empty. The sdist and the source tarball were also searched for `/Users/nuin`: 0 hits in 670 and 2,063 files.
+Filled from `scripts/release.sh --snapshot --clean` at commit 82f8178 (`dist/0.34.3-82f8178`, exit 0, leak check clean). `SHA256SUMS` listed 11 files: the 3 tarballs, the 3 wheels, the sdist, `bammetrics-0.34.3-src.tar.gz`, `bioconda/meta.yaml`, `bioconda/build.sh` and the SBOM (the recipe files are flat copies, `bioconda-meta.yaml` and `bioconda-build.sh`, from the next run on). Wave E3 built and checked these locally; nothing was tagged, pushed or uploaded. `BLOCKED_ARTIFACTS` stays empty. The sdist and the source tarball were also searched for `/Users/nuin`: 0 hits in 670 and 2,063 files.
 
 `scripts/wheel-check.sh WHEEL PYTHON` ran each wheel: fresh venv, `pip install pytest pysam WHEEL`, 77 tools, `cmp` of the installed `__init__.pyi` against `bammetrics.pyi`, `pytest -q tests/python` from the repository. The corpus under `tests/corpus/out` (ignored by git) was copied in from the main checkout, because the tests build it with bwa, samtools and Picard otherwise.
 
@@ -247,6 +260,8 @@ See Image above: both images pass the three run checks; the arm64 image builds a
 
 ### Time zones
 
+Run at 0.34.2.
+
 The two `case_utc!` cases (`picard_collect_arrays_variant_calling_metrics` and `verb_arrays_variant_calling`) pass in every golden run above. The table is the verb form of `verb_arrays_variant_calling` with `TZ=America/Toronto`, compared with the macOS output after the output path and the `Started on` line.
 
 | Target | TZ | Result |
@@ -268,12 +283,12 @@ docker run --rm --user $(id -u):$(id -g) -v $PWD:/data bammetrics:0.34.3-amd64 \
   bammetrics insert-size /data/in.bam -o /data/is.txt
 ```
 
-Local run of the 0.34.3 snapshot (`dist/0.34.3-82f8178`, commit 82f8178):
+Local run of the 0.34.3 snapshot (`dist/0.34.3-82f8178`, commit 82f8178). Size is the `DISK USAGE` column of `docker images` (the content size column reads 14 MB and 13.8 MB):
 
 | Image | ID | Size | Result |
 |---|---|---|---|
 | `bammetrics:0.34.3-arm64` | `7410124580f0` | 49.8 MB | `insert-size tests/data/insert_size.bam`: the 10 lines from `## METRICS CLASS` on equal the universal macOS binary's; output owned by the calling user (uid 501, gid 20); `--version --json` exit 0 (version 0.34.3, commit 82f8178, features `parquet`, `pdf`); labels `version` 0.34.3 and `revision` the full commit; no entrypoint, `CMD ["bammetrics", "--help"]` |
-| `bammetrics:0.34.3-amd64` (emulated) | `2baf97721fa5` | 13.8 MB in `docker images` (the 0.34.2 amd64 image showed 48.6 MB there; the cause was not traced) | same checks, same result |
+| `bammetrics:0.34.3-amd64` (emulated) | `2baf97721fa5` | 48.6 MB | same checks, same result |
 
 Apptainer 1.5.5, run in Docker on arm64 from the pinned image `ghcr.io/apptainer/apptainer@sha256:bf62d7cae28fe1ec3a728d64975fa738bc89bb073a1f085531e7a64ac959b1bc`:
 
@@ -290,12 +305,16 @@ For an HPC user with Docker on the build host: `apptainer build bammetrics.sif d
 
 ### Old glibc
 
+Run at 0.34.2.
+
 | Image | Binary | Result |
 |---|---|---|
 | `CENTOS_IMAGE` (CentOS 7.9, glibc 2.17, amd64) | `x86_64-unknown-linux-musl` tarball binary | `--version --json` exits 0 with version 0.34.2; `insert-size tests/data/insert_size.bam` gives the macOS bytes after the `Started on` line |
 | `CENTOS_IMAGE` | `scripts/build-linux.sh` fallback | builds in 5 min 17 s (static-pie, features `parquet` only, no `pdf`, commit not recorded); `--version --json` exits 0 with version 0.34.2 |
 
 ### Reproducibility
+
+Run at 0.34.2.
 
 Two runs of `scripts/release.sh --snapshot --clean` at commit 0f5019e. The second ran after dropping the build volumes and `target/release-mac`. These hashes predate the licence files in the tarballs (27e0aaa), so a build of a later commit gives other hashes.
 

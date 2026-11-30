@@ -5,7 +5,7 @@
 ## 0.34.3
 
 Wave E3: Python wheels, sdist, conda recipe and container image, no registry tool (77 tools).
-No change in metric output. Nothing is uploaded, tagged or pushed.
+No change in metric output. The release also ships the source tarball and the recipe files.
 
 ### Added
 
@@ -19,6 +19,7 @@ No change in metric output. Nothing is uploaded, tagged or pushed.
 - `scripts/wheel-check.sh WHEEL PYTHON`: a fresh venv, the tool count, the stub and `tests/python`.
 - `BLOCKED_ARTIFACTS` in `scripts/release.env`; `PYTHON_311_IMAGE` and `PYTHON_314_IMAGE` pins.
 - `docs/release.md` results for each artifact.
+- `scripts/release.sh` keeps `MATURIN_PYPI_TOKEN` out of every build, installs maturin with `--require-hashes`, pins zig (`ZIG_VERSION`), checks `gh auth status` under `--publish` and uploads every file `SHA256SUMS` lists.
 
 ## 0.34.2
 
