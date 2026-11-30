@@ -768,3 +768,62 @@ def test_blocked_wheel_not_uploaded(release_repo):
     assert result.returncode == 0, result.stderr
     line = upload_line(result.stdout.splitlines())
     assert "universal2" not in line and "manylinux*_x86_64*" in line and "tar.gz" in line
+
+
+BUILD_IMAGE = ROOT / "scripts" / "build-image.sh"
+IMAGE_ARCHES = ("x86_64", "aarch64")
+
+
+def image_dist(tmp_path, arches=IMAGE_ARCHES):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "BUILDINFO").write_text("commit 0123456789abcdef0123456789abcdef01234567\n")
+    for arch in arches:
+        name = f"bammetrics-1.2.3-{arch}-unknown-linux-musl"
+        pkg = tmp_path / "pkg" / name
+        pkg.mkdir(parents=True)
+        (pkg / "bammetrics").write_text("binary\n")
+        subprocess.run(["tar", "-czf", str(dist / f"{name}.tar.gz"), "-C", str(pkg.parent), name], check=True)
+    return dist
+
+
+def run_build_image(tmp_path, dist):
+    log = tmp_path / "docker.log"
+    docker = tmp_path / "bin" / "docker"
+    docker.parent.mkdir(exist_ok=True)
+    docker.write_text(f'#!/bin/sh\necho "$*" >> {log}\n')
+    docker.chmod(0o755)
+    env = dict(os.environ, PATH=f"{docker.parent}{os.pathsep}{os.environ['PATH']}")
+    result = subprocess.run([str(BUILD_IMAGE), str(dist)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    return result, log
+
+
+def test_build_image_never_pushes(tmp_path):
+    result, log = run_build_image(tmp_path, image_dist(tmp_path))
+    assert result.returncode == 0, result.stderr
+    calls = [line for line in log.read_text().splitlines() if line.startswith("buildx build")]
+    assert len(calls) == 2
+    assert "--platform linux/arm64" in calls[0] and "-t bammetrics:1.2.3-arm64" in calls[0]
+    assert "--platform linux/amd64" in calls[1] and "-t bammetrics:1.2.3-amd64" in calls[1]
+    for call in calls:
+        assert "--load" in call.split()
+        assert "--build-arg IMAGE_BASE=" + release_env()["IMAGE_BASE"] in call
+    words = log.read_text().split()
+    assert not {"push", "--push", "login"} & set(words)
+    assert not any("--output" in w or "type=registry" in w for w in words)
+
+
+def test_build_image_needs_tarballs(tmp_path):
+    result, log = run_build_image(tmp_path, image_dist(tmp_path, arches=("x86_64",)))
+    assert result.returncode == 2
+    assert "bammetrics-*-aarch64-unknown-linux-musl.tar.gz" in result.stderr
+    assert not log.exists()
+
+
+def test_dockerfile_pins_base():
+    lines = (ROOT / "Dockerfile").read_text().splitlines()
+    froms = [line for line in lines if line.startswith("FROM ")]
+    assert froms == ["FROM ${IMAGE_BASE}"]
+    assert "@sha256:" in release_env()["IMAGE_BASE"]
+    assert release_env()["IMAGE_BASE"] == release_env()["RUNNER_IMAGE"]
+    assert not [line for line in lines if line.startswith("ENTRYPOINT")]

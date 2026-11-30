@@ -21,6 +21,8 @@ Output goes to `dist/<version>-<shortsha>/` for a snapshot and `dist/v<version>/
 | `BUILDINFO` | commit, `SOURCE_DATE_EPOCH`, image digests, toolchain, `cargo-auditable` and `cargo-cyclonedx` versions, `musl-dev` version, rustc per target |
 | `bammetrics.rb` | Homebrew formula with the three tarball urls and sums |
 
+The container image is not a file of the output directory. `scripts/build-image.sh DIST_DIR` builds it locally from the two musl tarballs (see Image).
+
 Each tarball unpacks to `bammetrics-<ver>-<target>/` with `bammetrics`, `README.md`,
 `CHANGELOG.md`, `LICENSE-MIT` and `LICENSE-APACHE`. The formula declares
 `license any_of: ["MIT", "Apache-2.0"]`. Every binary is built with features `pdf` and the default `parquet`, with
@@ -153,8 +155,8 @@ BM_LINUX_ARCH=arm64 BM_LINUX_BIN=/tmp/bm/bammetrics-0.34.2-aarch64-unknown-linux
 
 ## Checks
 
-- Unit: `make harness-test` covers the shims, the refusals, the dry run, the formula and the
-  SBOM pin.
+- Unit: `make harness-test` covers the shims, the refusals, the dry run, the formula, the
+  SBOM pin and `scripts/build-image.sh` (a stand-in `docker`).
 - Gates: the golden suite and the concordance cases run against each binary through its shim.
 - Manual, not run by `release.sh`: `cargo deny check` (in `RUST_ALPINE_IMAGE` with
   `cargo-deny` installed into the `bammetrics-cargo-tools` volume, `-w` at the repository),
@@ -199,6 +201,36 @@ The two `case_utc!` cases (`picard_collect_arrays_variant_calling_metrics` and `
 | `aarch64-unknown-linux-musl` in `RUNNER_IMAGE` without tzdata | America/Toronto | detail file differs: `2013-04-13T03:03:00+0000` and `2013-04-04T08:03:21+0000` for the two dates; summary and control code files equal |
 
 Without tzdata the container cannot resolve the zone and prints the dates in UTC. A user who sets `TZ` in a bare Alpine image gets UTC offsets.
+
+### Image
+
+`scripts/build-image.sh DIST_DIR` runs one `docker buildx build --load` per platform and tags `bammetrics:<ver>-arm64` and `bammetrics:<ver>-amd64`. It never pushes, logs in or tags with a registry host. The version comes from the tarball names and the revision from `BUILDINFO`. The build context is the unpacked tarball under `target/image-build/<arch>`, so the repository is never sent to Docker. `IMAGE_BASE` in `scripts/release.env` is the pinned `alpine:3.22@sha256:...` (equal to `RUNNER_IMAGE`). The `Dockerfile` installs `bash`, `procps` and `tzdata`, copies the binary to `/usr/local/bin/bammetrics`, sets no `ENTRYPOINT` and `CMD ["bammetrics", "--help"]`, and carries the OCI labels `version`, `revision`, `licenses` and `source`. `docker buildx` warns `InvalidDefaultArgInFrom` because `ARG IMAGE_BASE` has no default; the script always passes it.
+
+Run it as the calling user, so files written to a mount belong to that user:
+
+```bash
+docker run --rm --user $(id -u):$(id -g) -v $PWD:/data bammetrics:0.34.2-amd64 \
+  bammetrics insert-size /data/in.bam -o /data/is.txt
+```
+
+Local run of the 0.34.2 snapshot (`dist/0.34.2-0e9d9b3`, commit 0e9d9b3):
+
+| Image | ID | Size | Result |
+|---|---|---|---|
+| `bammetrics:0.34.2-arm64` | `d1eca9150a52` | 49.8 MB | `insert-size tests/data/insert_size.bam` body after `Started on` equals the macOS binary's; output owned by the calling user (uid 501, gid 20); `--version --json` exit 0 |
+| `bammetrics:0.34.2-amd64` (emulated) | `7eb7919eadfc` | 48.6 MB | same three checks |
+
+Apptainer 1.5.5 (`ghcr.io/apptainer/apptainer@sha256:bf62d7cae28fe1ec3a728d64975fa738bc89bb073a1f085531e7a64ac959b1bc`, run in Docker on arm64):
+
+```bash
+docker save bammetrics:0.34.2-arm64 -o bm.tar
+docker run --rm -v $PWD:/w -w /w $APPTAINER apptainer build bammetrics.sif docker-archive:///w/bm.tar
+docker run --rm --privileged -v $PWD:/w -w /w $APPTAINER apptainer exec bammetrics.sif bammetrics --version --json
+```
+
+`build` ran without privileges and made a 13.4 MB SIF. `exec` without `--privileged` fails (`Failed to create user namespace`, the Docker VM sets `unprivileged_userns_clone` to 0) and with `--privileged` prints the version, exit 0. This tested the arm64 image only; the amd64 image was not run under Apptainer.
+
+For an HPC user with Docker on the build host: `apptainer build bammetrics.sif docker-daemon://bammetrics:0.34.2-amd64`. Without Docker, an image pushed to a registry later can be pulled with `apptainer pull docker://...`; nothing is pushed in this wave.
 
 ### Old glibc
 
