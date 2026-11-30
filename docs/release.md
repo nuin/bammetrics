@@ -85,7 +85,7 @@ After `gh release edit --draft=false`, `--publish` runs
 GitHub step uploads nothing. The token comes only from `MATURIN_PYPI_TOKEN` in the
 environment. The script copies it to a shell variable at startup and unsets it, so no
 `cargo`, `build.rs`, `maturin build` or `maturin sdist` sees it; only the `maturin upload`
-command gets it, through `env`. A dry run prints `MATURIN_PYPI_TOKEN=<token>`. A missing token
+command gets it, as a variable assignment in front of the command (never in an argument list `ps` shows). A dry run prints `MATURIN_PYPI_TOKEN=<token>`. A missing token
 exits 2 before any build. `--publish` also runs `gh auth status` before any build and exits 2
 when gh is not signed in. A PyPI upload cannot be undone: PyPI refuses a second
 upload of the same file name even after a delete, so a bad version needs a new version number.

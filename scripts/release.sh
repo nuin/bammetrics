@@ -586,9 +586,9 @@ if [ "$publish" = 1 ]; then
     repo_args=()
     [ "$testpypi" = 0 ] || repo_args=(--repository testpypi)
     if [ "$dry" = 1 ]; then
-      printf '+ env MATURIN_PYPI_TOKEN=<token>'; printf ' %s' "$maturin" upload --non-interactive ${repo_args[@]+"${repo_args[@]}"} "${upload[@]}"; echo
+      printf '+ MATURIN_PYPI_TOKEN=<token>'; printf ' %s' "$maturin" upload --non-interactive ${repo_args[@]+"${repo_args[@]}"} "${upload[@]}"; echo
     else
-      env MATURIN_PYPI_TOKEN="$pypi_token" "$maturin" upload --non-interactive ${repo_args[@]+"${repo_args[@]}"} "${upload[@]}"
+      MATURIN_PYPI_TOKEN="$pypi_token" "$maturin" upload --non-interactive ${repo_args[@]+"${repo_args[@]}"} "${upload[@]}"
     fi
   fi
 fi
