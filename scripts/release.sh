@@ -5,12 +5,14 @@
 # (macOS universal2, manylinux2014 x86_64 and aarch64 through zig) and the sdist
 # (maturin pinned in release.env, in target/release-venv), SHA256SUMS, BUILDINFO.
 #
-#   scripts/release.sh [--snapshot | --tag] [--dry-run] [--publish] [--clean]
+#   scripts/release.sh [--snapshot | --tag] [--dry-run] [--publish [--testpypi]] [--clean]
 #
 # --snapshot (default)  dist/<version>-<shortsha>/, any commit
 # --tag                 dist/v<version>/, HEAD must carry the tag v<version>
 # --dry-run             print one line per command, run none
-# --publish             gh release create as a draft, then published (needs --tag)
+# --publish             gh release create as a draft, then published, then maturin
+#                       upload of the wheels and sdist (needs --tag and MATURIN_PYPI_TOKEN)
+# --testpypi            upload to TestPyPI instead of PyPI (needs --publish)
 # --clean               drop the build volumes and target/release-mac first
 #
 # Exit 2: refused before any build. Exit 1: a build or a self-check failed.
@@ -25,7 +27,7 @@ blocked_artifacts_from_env="${BLOCKED_ARTIFACTS-}"
 BLOCKED_TARGETS="${BLOCKED_TARGETS-} $blocked_from_env"
 BLOCKED_ARTIFACTS="${BLOCKED_ARTIFACTS-} $blocked_artifacts_from_env"
 
-mode=snapshot dry=0 publish=0 clean=0
+mode=snapshot dry=0 publish=0 testpypi=0 clean=0
 die() { echo "release.sh: $*" >&2; exit 2; }
 for arg in "$@"; do
   case "$arg" in
@@ -33,11 +35,15 @@ for arg in "$@"; do
     --tag) mode=tag ;;
     --dry-run) dry=1 ;;
     --publish) publish=1 ;;
+    --testpypi) testpypi=1 ;;
     --clean) clean=1 ;;
-    *) die "unknown option $arg (--snapshot, --tag, --dry-run, --publish, --clean)" ;;
+    *) die "unknown option $arg (--snapshot, --tag, --dry-run, --publish, --testpypi, --clean)" ;;
   esac
 done
 [ "$publish" = 0 ] || [ "$mode" = tag ] || die "--publish needs --tag"
+[ "$testpypi" = 0 ] || [ "$publish" = 1 ] || die "--testpypi needs --publish"
+# maturin reads the token from its own environment; the script never reads, prints or passes it.
+[ "$publish" = 0 ] || [ -n "${MATURIN_PYPI_TOKEN-}" ] || die "--publish needs MATURIN_PYPI_TOKEN in the environment (the PyPI API token)"
 
 # --- refusals, before any build -------------------------------------------
 dirty="$( { git diff --name-only HEAD; git diff --cached --name-only; } | sort -u)"
@@ -528,6 +534,17 @@ if [ "$publish" = 1 ]; then
   run gh release create "v$version" --draft --verify-tag --title "BAMmetrics $version" \
     --notes-file "$notes" "${files[@]}" "$out/SHA256SUMS" "$out/BUILDINFO"
   run gh release edit "v$version" --draft=false
+  # After the GitHub release, so a failed GitHub step uploads nothing. PyPI refuses
+  # a second upload of one version and a release cannot be deleted for reuse.
+  upload=()
+  for f in ${wheel_names[@]+"${wheel_names[@]}"}; do upload+=("$out/$f"); done
+  if [ "${#upload[@]}" = 0 ]; then
+    echo "release.sh: no wheel or sdist to upload to PyPI" >&2
+  else
+    repo_args=()
+    [ "$testpypi" = 0 ] || repo_args=(--repository testpypi)
+    run "$maturin" upload --non-interactive ${repo_args[@]+"${repo_args[@]}"} "${upload[@]}"
+  fi
 fi
 
 [ "$dry" = 1 ] || rm -rf "$work"

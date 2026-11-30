@@ -97,6 +97,7 @@ case "$(basename "$0") $*" in
 esac
 exit 0
 """
+TOKEN = "pypi-secret-123"
 LINUX = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl")
 
 
@@ -132,6 +133,7 @@ def release_repo(tmp_path, monkeypatch):
         (bin_dir / name).write_text(STUB)
         (bin_dir / name).chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("MATURIN_PYPI_TOKEN", TOKEN)
     return repo
 
 
@@ -711,3 +713,58 @@ def test_blocked_wheel_absent_from_sums(release_repo, tmp_path, maturin_env):
     sums = (out / "SHA256SUMS").read_text()
     assert "aarch64" not in sums and "x86_64" in sums and "universal2" in sums
     assert not list(out.glob("*aarch64*.whl"))
+
+
+# PyPI upload under --publish, dry run only.
+
+def upload_line(lines):
+    return lines[index_of(lines, "maturin upload --non-interactive")]
+
+
+def test_publish_dry_run_plans_upload(release_repo):
+    git(release_repo, "tag", "v1.2.3")
+    result = release(release_repo, "--tag", "--publish", "--dry-run")
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert sum("maturin upload" in l for l in lines) == 1
+    line = upload_line(lines)
+    for name in ("macosx_*_universal2.whl", "manylinux*_x86_64*.whl", "manylinux*_aarch64*.whl", "bammetrics-1.2.3.tar.gz"):
+        assert "dist/v1.2.3/" in line and name in line
+    assert "--repository" not in line
+    assert index_of(lines, "maturin upload") > index_of(lines, "gh release edit v1.2.3", "--draft=false")
+    assert TOKEN not in result.stdout + result.stderr
+
+
+def test_publish_testpypi(release_repo):
+    git(release_repo, "tag", "v1.2.3")
+    result = release(release_repo, "--tag", "--publish", "--testpypi", "--dry-run")
+    assert result.returncode == 0, result.stderr
+    assert "--repository testpypi" in upload_line(result.stdout.splitlines())
+    assert TOKEN not in result.stdout + result.stderr
+
+
+def test_publish_needs_token(release_repo, tmp_path, monkeypatch):
+    git(release_repo, "tag", "v1.2.3")
+    monkeypatch.delenv("MATURIN_PYPI_TOKEN")
+    log = tmp_path / "calls.log"
+    for name in ("docker", "maturin"):
+        (tmp_path / "bin" / name).write_text(f'#!/bin/sh\necho "$0 $*" >> {log}\n')
+        (tmp_path / "bin" / name).chmod(0o755)
+    result = release(release_repo, "--tag", "--publish", "--dry-run")
+    assert result.returncode == 2
+    assert "MATURIN_PYPI_TOKEN" in result.stderr
+    assert not log.exists()
+
+
+def test_testpypi_needs_publish(release_repo):
+    result = release(release_repo, "--snapshot", "--testpypi", "--dry-run")
+    assert result.returncode == 2
+    assert "--testpypi" in result.stderr
+
+
+def test_blocked_wheel_not_uploaded(release_repo):
+    git(release_repo, "tag", "v1.2.3")
+    result = release(release_repo, "--tag", "--publish", "--dry-run", env={"BLOCKED_ARTIFACTS": "wheel-macos"})
+    assert result.returncode == 0, result.stderr
+    line = upload_line(result.stdout.splitlines())
+    assert "universal2" not in line and "manylinux*_x86_64*" in line and "tar.gz" in line

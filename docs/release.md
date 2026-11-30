@@ -41,10 +41,11 @@ scripts/release.sh --snapshot --dry-run   # one line per command, nothing run
 scripts/release.sh --snapshot             # any commit, dist/<version>-<shortsha>/
 git tag v0.34.2                           # by hand, after review
 scripts/release.sh --tag                  # HEAD must carry the tag
-scripts/release.sh --tag --publish        # gh release create, after the owner agrees
+scripts/release.sh --tag --publish        # gh release create, then the PyPI upload, after the owner agrees
+scripts/release.sh --tag --publish --testpypi   # the same, uploading to TestPyPI
 ```
 
-Options: `--snapshot` (default), `--tag`, `--dry-run`, `--publish` (needs `--tag`), `--clean`
+Options: `--snapshot` (default), `--tag`, `--dry-run`, `--publish` (needs `--tag`), `--testpypi` (needs `--publish`), `--clean`
 (drops the build volumes and `target/release-mac`). Exit 2 means a refusal before any build:
 tracked files differ from `HEAD`, untracked files under `.cargo`, `crates` or `vendor`, a tool
 is missing, the tag does not point at `HEAD`, or with `--publish` empty release notes (no
@@ -72,7 +73,16 @@ The pinned inputs (four image digests, `MAC_TOOLCHAIN`, `MACOSX_DEPLOYMENT_TARGE
 `--publish` creates the release as a draft with `--verify-tag`, uploads the files, then runs
 `gh release edit --draft=false`. A failed upload leaves a draft, never a public release with
 missing files. Before a rerun, delete that draft with `gh release delete v<version>`;
-a second `gh release create` fails on the existing tag. A run removes `SHA256SUMS` and `BUILDINFO` with the stale tarballs at its start.
+a second `gh release create` fails on the existing tag.
+
+After `gh release edit --draft=false`, `--publish` runs
+`maturin upload --non-interactive` on the wheels and the sdist that the run built and checked
+(blocked artifacts are left out), with `--repository testpypi` under `--testpypi`. A failed
+GitHub step uploads nothing. The token comes only from `MATURIN_PYPI_TOKEN` in the
+environment, which maturin reads itself: the script never reads, prints or passes it, and a
+missing token exits 2 before any build. A PyPI upload cannot be undone: PyPI refuses a second
+upload of the same file name even after a delete, so a bad version needs a new version number.
+Try `--testpypi` first. A run removes `SHA256SUMS` and `BUILDINFO` with the stale tarballs at its start.
 
 ### Wheels and the sdist
 
