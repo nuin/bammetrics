@@ -45,7 +45,7 @@ Nothing is on PyPI, bioconda or a registry yet. A release directory holds these 
 
 | File | Use |
 |---|---|
-| `bammetrics-<ver>-cp311-abi3-macosx_11_0_universal2.whl` (name as maturin writes it) | macOS 11 or later, arm64 and x86_64 |
+| `bammetrics-<ver>-cp311-abi3-macosx_11_0_arm64.macosx_11_0_universal2.macosx_11_0_x86_64.whl` | macOS 11 or later, arm64 and x86_64 |
 | `bammetrics-<ver>-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` | Linux x86_64, glibc 2.17 or later |
 | `bammetrics-<ver>-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl` | Linux arm64, glibc 2.17 or later |
 | `bammetrics-<ver>.tar.gz` | sdist: builds with rustc 1.92 or later |

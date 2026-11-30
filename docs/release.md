@@ -12,7 +12,7 @@ Output goes to `dist/<version>-<shortsha>/` for a snapshot and `dist/v<version>/
 | `bammetrics-<ver>-x86_64-unknown-linux-musl.tar.gz` | static ELF, Alpine musl build in Docker |
 | `bammetrics-<ver>-aarch64-unknown-linux-musl.tar.gz` | static ELF, the same build on linux/arm64 |
 | `bammetrics-<ver>-universal-apple-darwin.tar.gz` | arm64 and x86_64 slices joined by `lipo`, deployment target 11.0 |
-| `bammetrics-<ver>-cp311-abi3-macosx_11_0_universal2.whl` | arm64 and x86_64 library in one wheel, maturin `universal2-apple-darwin`, deployment target 11.0 |
+| `bammetrics-<ver>-cp311-abi3-macosx_11_0_arm64.macosx_11_0_universal2.macosx_11_0_x86_64.whl` | arm64 and x86_64 library in one wheel, maturin `universal2-apple-darwin` (maturin writes three platform tags), deployment target 11.0 |
 | `bammetrics-<ver>-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` | glibc 2.17 wheel for x86_64, `maturin build --zig`, linked by zig |
 | `bammetrics-<ver>-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl` | the same for aarch64 |
 | `bammetrics-<ver>.tar.gz` | sdist from `maturin sdist`, with `vendor/` (the patched `noodles-cram`) and `Cargo.lock` |
@@ -200,6 +200,51 @@ Notes on the runs, none of which changes a binary:
 - `standard_input_is_indexed_and_needs_an_output_name` failed on arm64 in two runs and passed on amd64. The test writes a BAM into the standard input of `build-bam-index -`, which exits 2 at once without reading it, so the write gets a broken pipe when the child exits first. The tarball binary gives the expected message and exit code 2, and five pipes with `-o` give the same index. This is a race in the test, left for the owner.
 - The workspace tests built with `CARGO_PROFILE_RELEASE_LTO=false` and 16 code generation units, because two fat-LTO test builds exceeded the 15.6 GiB of the Docker VM. Only the golden suite reads `BAMMETRICS_BIN`; the other tests run the binary their own build made.
 
+### E3 artifacts (0.34.3)
+
+Filled from `scripts/release.sh --snapshot --clean` at commit 82f8178 (`dist/0.34.3-82f8178`, exit 0, leak check clean). `SHA256SUMS` lists 11 files: the 3 tarballs, the 3 wheels, the sdist, `bammetrics-0.34.3-src.tar.gz`, `bioconda/meta.yaml`, `bioconda/build.sh` and the SBOM. `BLOCKED_ARTIFACTS` stays empty. The sdist and the source tarball were also searched for `/Users/nuin`: 0 hits in 670 and 2,063 files.
+
+`scripts/wheel-check.sh WHEEL PYTHON` ran each wheel: fresh venv, `pip install pytest pysam WHEEL`, 77 tools, `cmp` of the installed `__init__.pyi` against `bammetrics.pyi`, `pytest -q tests/python` from the repository. The corpus under `tests/corpus/out` (ignored by git) was copied in from the main checkout, because the tests build it with bwa, samtools and Picard otherwise.
+
+#### Wheels
+
+| Wheel | Python | Where | tests/python | Result |
+|---|---|---|---|---|
+| macOS universal2 | 3.11, 3.12, 3.13, 3.14 | macOS arm64, Homebrew Pythons | 501 passed, 6 skipped each | pass |
+| macOS universal2, x86_64 half | none | Rosetta (`arch -x86_64`) | not run: no installed Python has an x86_64 slice and 3.11 or later (`lipo -archs`: Homebrew and uv Pythons arm64 only, `/usr/bin/python3` is 3.9.6) | none installed |
+| manylinux2014 aarch64 | 3.11, 3.14 | `python:3.N-slim`, linux/arm64 | 492 passed, 15 skipped each | pass |
+| manylinux2014 x86_64 | 3.11, 3.14 | `python:3.N-slim`, linux/amd64, emulated | 492 passed, 15 skipped each | pass |
+
+Notes:
+
+- The Linux containers mount the repository read-only at its own path, set `PYTHONDONTWRITEBYTECODE=1` and mount the musl `bammetrics` of the same release (`aarch64` or `x86_64` tarball) over `target/release/bammetrics`, which 17 tests of `tests/python` run as the command. Without that mount the macOS binary there fails with `Exec format error` (19 failures in the first x86_64 run, none in the wheel).
+- 15 skips on Linux against 6 on macOS: tests that need tools the slim images lack.
+- `tests/python/test_chain.py` fails about once in three full runs on any Python and any wheel: the JSON form of a run holds `Started on` with second resolution and the test masks only the Picard text form, so a run that crosses a second boundary differs in one digit. The first macOS runs on 3.11 and 3.13 each had one such failure; the reruns passed. The tests are not changed in this wave.
+
+#### sdist
+
+`pip install bammetrics-0.34.3.tar.gz` in a fresh Python 3.12 venv, then the import and the 77-tool check:
+
+| Toolchain first on `PATH` | Version | Result |
+|---|---|---|
+| rustup `1.100.0` (the pinned toolchain) | rustc 1.100.0 (0ef1bc386 2026-11-09) | pass, 191 s |
+| Homebrew | rustc 1.100.1 (20ddd0171 2026-11-25) | pass, 163 s |
+
+The sdist holds `vendor/` and `Cargo.lock` but not `tests/data/doctor/ref.cram` (`.gitattributes` export-ignores it, it holds a home path). The wheel checks run `tests/python` from the repository, so the sdist build never needs the file. The README states the floor, rustc 1.92; no rustc below 1.100 was tried.
+
+#### Recipe
+
+`scripts/conda-build.sh --wait dist/0.34.3-82f8178` in `MINIFORGE_IMAGE` with conda-build 26.9.1 and conda-forge-pinning 2026.11.30.12.03.06, against the local source tarball. The recipe's own test section ran in each build.
+
+| Platform | Package | Size | Build time | Result |
+|---|---|---|---|---|
+| linux/arm64 | `bammetrics-0.34.3-h7f76633_0.conda` | 6,188,418 bytes | 321 s | pass, tests passed |
+| linux/amd64 (emulated) | `bammetrics-0.34.3-h8569b68_0.conda` | 6,399,948 bytes | 622 s | pass, tests passed |
+
+#### Image and Apptainer
+
+See Image above: both images pass the three run checks; the arm64 image builds an SIF (13,434,880 bytes) with Apptainer 1.5.5 unprivileged, `exec` needs `--privileged` inside the Docker VM and prints the version with it. The amd64 image was not run under Apptainer.
+
 ### Time zones
 
 The two `case_utc!` cases (`picard_collect_arrays_variant_calling_metrics` and `verb_arrays_variant_calling`) pass in every golden run above. The table is the verb form of `verb_arrays_variant_calling` with `TZ=America/Toronto`, compared with the macOS output after the output path and the `Started on` line.
@@ -219,16 +264,16 @@ Without tzdata the container cannot resolve the zone and prints the dates in UTC
 Run it as the calling user, so files written to a mount belong to that user:
 
 ```bash
-docker run --rm --user $(id -u):$(id -g) -v $PWD:/data bammetrics:0.34.2-amd64 \
+docker run --rm --user $(id -u):$(id -g) -v $PWD:/data bammetrics:0.34.3-amd64 \
   bammetrics insert-size /data/in.bam -o /data/is.txt
 ```
 
-Local run of the 0.34.2 snapshot (`dist/0.34.2-0e9d9b3`, commit 0e9d9b3):
+Local run of the 0.34.3 snapshot (`dist/0.34.3-82f8178`, commit 82f8178):
 
 | Image | ID | Size | Result |
 |---|---|---|---|
-| `bammetrics:0.34.2-arm64` | `d1eca9150a52` | 49.8 MB | `insert-size tests/data/insert_size.bam` body after `Started on` equals the macOS binary's; output owned by the calling user (uid 501, gid 20); `--version --json` exit 0 |
-| `bammetrics:0.34.2-amd64` (emulated) | `7eb7919eadfc` | 48.6 MB | same three checks |
+| `bammetrics:0.34.3-arm64` | `7410124580f0` | 49.8 MB | `insert-size tests/data/insert_size.bam`: the 10 lines from `## METRICS CLASS` on equal the universal macOS binary's; output owned by the calling user (uid 501, gid 20); `--version --json` exit 0 (version 0.34.3, commit 82f8178, features `parquet`, `pdf`); labels `version` 0.34.3 and `revision` the full commit; no entrypoint, `CMD ["bammetrics", "--help"]` |
+| `bammetrics:0.34.3-amd64` (emulated) | `2baf97721fa5` | 13.8 MB in `docker images` (the 0.34.2 amd64 image showed 48.6 MB there; the cause was not traced) | same checks, same result |
 
 Apptainer 1.5.5, run in Docker on arm64 from the pinned image `ghcr.io/apptainer/apptainer@sha256:bf62d7cae28fe1ec3a728d64975fa738bc89bb073a1f085531e7a64ac959b1bc`:
 
@@ -239,9 +284,9 @@ docker run --rm -v $PWD:/w -w /w $APPTAINER apptainer build bammetrics.sif docke
 docker run --rm --privileged -v $PWD:/w -w /w $APPTAINER apptainer exec bammetrics.sif bammetrics --version --json
 ```
 
-`build` ran without privileges and made a 13.4 MB SIF. `exec` without `--privileged` fails (`Failed to create user namespace`, the Docker VM sets `unprivileged_userns_clone` to 0) and with `--privileged` prints the version, exit 0. Only Apptainer inside the Docker VM needed `--privileged`: an HPC host with Apptainer installed runs `apptainer exec bammetrics.sif bammetrics --version` as an ordinary user. This tested the arm64 image only; the amd64 image was not run under Apptainer.
+`build` ran without privileges and made a 13.4 MB SIF (13,434,880 bytes) from the 0.34.3 arm64 image. `exec` without `--privileged` fails (`Failed to create user namespace`, the Docker VM sets `unprivileged_userns_clone` to 0) and with `--privileged` prints the version, exit 0. Only Apptainer inside the Docker VM needed `--privileged`: an HPC host with Apptainer installed runs `apptainer exec bammetrics.sif bammetrics --version` as an ordinary user. This tested the arm64 image only; the amd64 image was not run under Apptainer.
 
-For an HPC user with Docker on the build host: `apptainer build bammetrics.sif docker-daemon://bammetrics:0.34.2-amd64`. Without Docker, an image pushed to a registry later can be pulled with `apptainer pull docker://...`; nothing is pushed in this wave.
+For an HPC user with Docker on the build host: `apptainer build bammetrics.sif docker-daemon://bammetrics:0.34.3-amd64`. Without Docker, an image pushed to a registry later can be pulled with `apptainer pull docker://...`; nothing is pushed in this wave.
 
 ### Old glibc
 
