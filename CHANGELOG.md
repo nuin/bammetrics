@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.34.6
+
+Wave E6: native library (details in Task 6). No registry tool (77 tools). No change in metric output.
+
 ## 0.34.5
 
 Wave E5: fork-safe Python calls, a fork test, in-process rules and shell examples. No registry tool (77 tools). No change in metric output.
