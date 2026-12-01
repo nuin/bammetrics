@@ -165,10 +165,59 @@ run_nextflow() {
   echo "nextflow: ok"
 }
 
+run_snakemake() {
+  # snakemake --lint on the test Snakefile of every group, then one real run of each with the
+  # release binary on PATH and no conda. Work happens under target/validators/smkwork.
+  local work="$V/smkwork" f g out n=0
+  export PATH="$V/venv-snakemake/bin:$ROOT/target/release:$PATH"
+  [ -x "$ROOT/target/release/bammetrics" ] || die "target/release/bammetrics is missing (cargo build --release)" 2
+  [ -x "$V/venv-snakemake/bin/snakemake" ] || die "validators are not installed (scripts/wrapper-validators.sh install)" 2
+  rm -rf "$work" && mkdir -p "$work"
+  for f in "$ROOT"/integrations/snakemake/*/test/Snakefile; do
+    g="$(basename "$(dirname "$(dirname "$f")")")"
+    out="$(snakemake -s "$f" -d "$work/lint" --lint 2>&1 || true)"
+    printf '%s\n' "$out" | grep -q "your workflow is in a good condition" || { printf '%s\n' "$out" >&2; die "snakemake --lint failed on $g"; }
+    snakemake -s "$f" -d "$work/$g" --cores 2 >"$work/$g.log" 2>&1 || { cat "$work/$g.log" >&2; die "snakemake run failed on $g"; }
+    echo "snakemake $g: lint clean, run ok"
+    n=$((n + 1))
+  done
+  [ "$n" = 12 ] || die "expected 12 groups, found $n"
+  echo "snakemake: ok ($n groups)"
+}
+
+run_galaxy() {
+  # planemo lint (no warning) on every tool, then planemo test of the metrics group against a
+  # fresh Galaxy release_25.0 with no conda. HOME is target/validators/home, where planemo and
+  # Galaxy keep their files. The first run installs Galaxy and takes 5 to 6 minutes.
+  local planemo="$V/venv-planemo/bin/planemo" home="$V/home" work="$V/galaxywork" f out n=0
+  [ -x "$ROOT/target/release/bammetrics" ] || die "target/release/bammetrics is missing (cargo build --release)" 2
+  [ -x "$planemo" ] || die "validators are not installed (scripts/wrapper-validators.sh install)" 2
+  mkdir -p "$home" "$work/bin"
+  ln -sf "$ROOT/target/release/bammetrics" "$work/bin/bammetrics"
+  for f in "$ROOT"/integrations/galaxy/bammetrics_*.xml; do
+    out="$(HOME="$home" "$planemo" lint --fail_level warn "$f" 2>&1)" || { printf '%s\n' "$out" >&2; die "planemo lint failed on $(basename "$f")"; }
+    if printf '%s\n' "$out" | grep -qE '^\.\. (WARNING|ERROR)'; then printf '%s\n' "$out" >&2; die "planemo lint warns on $(basename "$f")"; fi
+    n=$((n + 1))
+  done
+  echo "planemo lint: $n tools, 0 warnings, 0 errors"
+  [ "$n" = 12 ] || die "expected 12 tools, found $n"
+  # Galaxy serves a test file only when its real path lies inside the tool's test-data directory,
+  # so the links of test-data/ (they point into tests/data) are followed in a copy of the tools.
+  rm -r "$work/tools" 2>/dev/null || true
+  mkdir -p "$work/tools"
+  cp -RL "$ROOT/integrations/galaxy/." "$work/tools/"
+  (cd "$work/tools" && HOME="$home" PATH="$work/bin:$PATH" "$planemo" test \
+    --install_galaxy --galaxy_branch release_25.0 --galaxy_python_version 3.12 --no_dependency_resolution \
+    --test_output_json "$work/metrics.json" bammetrics_metrics.xml) || die "planemo test failed on the metrics group"
+  echo "galaxy: ok"
+}
+
 run() {
   case "${1:-}" in
     nextflow) run_nextflow ;;
-    snakemake | galaxy | wdl | cwl) die "no validator section for $1 yet; its task adds one" 2 ;;
+    snakemake) run_snakemake ;;
+    galaxy) run_galaxy ;;
+    wdl | cwl) die "no validator section for $1 yet; its task adds one" 2 ;;
     *) die "usage: run nextflow|snakemake|galaxy|wdl|cwl" 2 ;;
   esac
 }

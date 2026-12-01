@@ -25,4 +25,6 @@ make wrappers-check                           # listing equals the binary's, reg
 
 `scripts/wrapper-validators.sh install` installs the pinned linters under `target/validators/` (network needed, no global install). `scripts/wrapper-validators.sh run SYSTEM` lints one system. Nextflow needs Homebrew `openjdk@21`.
 
+`integrations/galaxy/test-data/` holds symbolic links into `tests/data`. Galaxy serves a test file only when its real path lies inside `test-data`, so `run galaxy` runs `planemo test` on a copy made with `cp -RL`; to test by hand, copy the directory the same way.
+
 Nothing here is submitted upstream or uploaded.

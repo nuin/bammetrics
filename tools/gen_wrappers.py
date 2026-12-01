@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import os
 import re
 import subprocess
 import sys
@@ -46,7 +47,21 @@ def produce(model: common.Model, systems: list[str]) -> dict[str, str]:
     return files
 
 
+def produce_links(model: common.Model, systems: list[str]) -> dict[str, str]:
+    """Symbolic links a module asks for through `links(model) -> {path: relative target}`."""
+    found: dict[str, str] = {}
+    for system in available(systems):
+        module = importlib.import_module(f"wrappers.{system}")
+        for path, target in getattr(module, "links", lambda model: {})(model).items():
+            if not path.startswith(f"{system}/"):
+                raise ValueError(f"{system} links {path}, outside {system}/")
+            found[path] = target
+    return found
+
+
 def is_generated(path: Path) -> bool:
+    if path.is_symlink():
+        return False
     try:
         with path.open(encoding="utf-8") as f:
             head = [next(f, "") for _ in range(5)]
@@ -65,9 +80,20 @@ def stale(out: Path, systems: list[str], keep: set[str]) -> list[str]:
             continue
         for p in sorted(base.rglob("*")):
             rel = p.relative_to(out).as_posix()
-            if p.is_file() and rel not in keep and rel not in elsewhere and is_generated(p):
+            if p.is_file() and not p.is_symlink() and rel not in keep and rel not in elsewhere and is_generated(p):
                 found.append(rel)
     return found
+
+
+def write_links(out: Path, links: dict[str, str]) -> None:
+    for rel, target in links.items():
+        path = out / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink() and os.readlink(path) == target:
+            continue
+        if path.is_symlink() or path.exists():
+            path.unlink()
+        path.symlink_to(target)
 
 
 def write_all(out: Path, files: dict[str, str]) -> None:
@@ -88,7 +114,11 @@ def prune(out: Path, paths: list[str]) -> None:
             parent = parent.parent
 
 
-def first_difference(out: Path, files: dict[str, str], systems: list[str]) -> str | None:
+def first_difference(out: Path, files: dict[str, str], systems: list[str], links: dict[str, str] | None = None) -> str | None:
+    for rel, target in sorted((links or {}).items()):
+        path = out / rel
+        if not path.is_symlink() or os.readlink(path) != target:
+            return rel
     for rel in sorted(files):
         path = out / rel
         if not path.exists() or path.read_bytes() != files[rel].encode("utf-8"):
@@ -124,22 +154,24 @@ def main(argv: list[str] | None = None) -> int:
     try:
         model = common.load(args.listing, args.table)
         files = produce(model, systems)
+        links = produce_links(model, systems)
     except (OSError, ValueError, KeyError) as e:
         print(f"gen_wrappers: {e}", file=sys.stderr)
         return 2
     if args.check:
         with tempfile.TemporaryDirectory() as tmp:
             write_all(Path(tmp), files)
-            diff = first_difference(args.out, files, systems)
+            diff = first_difference(args.out, files, systems, links)
         if diff:
             print(f"gen_wrappers --check: {diff} differs from a fresh run", file=sys.stderr)
             return 1
-        print(f"gen_wrappers --check: {len(files)} files match")
+        print(f"gen_wrappers --check: {len(files)} files and {len(links)} links match")
         return 0
     old = stale(args.out, systems, set(files))
     write_all(args.out, files)
+    write_links(args.out, links)
     prune(args.out, old)
-    print(f"gen_wrappers: wrote {len(files)} files, removed {len(old)}")
+    print(f"gen_wrappers: wrote {len(files)} files and {len(links)} links, removed {len(old)}")
     return 0
 
 
