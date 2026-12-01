@@ -653,7 +653,7 @@ where the verb is a Picard tool. The verbs:
 * **build-bam-index**: writes the .bai index of a coordinate-sorted BAM, byte for byte the file Picard's BuildBamIndex writes for the same BAM: to -o, or beside the BAM (x.bai for x.bam, else the input name plus .bai). A BAM whose header does not say SO:coordinate is refused, as Picard refuses it. The Picard face without O= writes that file name into the current directory, as Picard 3.5.0 does.
 
 A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)
-are warnings, not errors.
+are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).
     ]]></help>
     <expand macro="citations"/>
 </tool>

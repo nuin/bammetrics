@@ -330,6 +330,31 @@ def test_block(model: Model, group: str) -> tuple[list[str], list[str]]:
     return lines, files
 
 
+def stdio_lines(verbs: list[Verb]) -> list[str]:
+    """The group's <stdio>: 10 and 11 and every ok code of a verb are warnings, other codes fatal.
+
+    The ranges are disjoint, so no code depends on how Galaxy ranks two matching ranges.
+    """
+    ok = {c for v in verbs for c in v.ok_codes if c != 0}
+    if not ok:
+        return ['    <expand macro="stdio"/>']
+    warn = sorted(ok | {10, 11})
+    segments: list[tuple[int, int, str]] = []
+    for code in range(1, warn[-1] + 1):
+        level = "warning" if code in warn else "fatal"
+        if segments and segments[-1][2] == level and segments[-1][1] == code - 1:
+            segments[-1] = (segments[-1][0], code, level)
+        else:
+            segments.append((code, code, level))
+    lines = ["    <stdio>"]
+    for lo, hi, level in segments:
+        rng = str(lo) if lo == hi else f"{lo}:{hi}"
+        lines.append(f'        <exit_code range="{rng}" level="{level}"/>')
+    lines.append(f'        <exit_code range="{warn[-1] + 1}:" level="fatal"/>')
+    lines.append("    </stdio>")
+    return lines
+
+
 def tool_xml(model: Model, group: str) -> tuple[str, list[str]]:
     verbs = [model.verbs[n] for n in model.groups[group]]
     has_reference = any(v.reference for v in verbs)
@@ -370,7 +395,7 @@ def tool_xml(model: Model, group: str) -> tuple[str, list[str]]:
         '        <import>macros.xml</import>',
         "    </macros>",
         '    <expand macro="requirements"/>',
-        '    <expand macro="stdio"/>',
+        *stdio_lines(verbs),
         "    <version_command>bammetrics --version</version_command>",
         '    <command><![CDATA[',
         *["        " + ln for ln in chain],
@@ -398,7 +423,7 @@ def tool_xml(model: Model, group: str) -> tuple[str, list[str]]:
         help_items,
         "",
         "A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)",
-        "are warnings, not errors.",
+        "are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).",
         "    ]]></help>",
         '    <expand macro="citations"/>',
         "</tool>",

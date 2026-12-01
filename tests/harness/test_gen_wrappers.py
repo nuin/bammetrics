@@ -323,3 +323,12 @@ def test_galaxy_tools(model):
     assert links and all(t.startswith("../../../tests/data/") for t in links.values())
     for link, target in links.items():
         assert (ROOT / "tests" / "data" / target.removeprefix("../../../tests/data/")).exists(), link
+
+
+def test_galaxy_checks_stdio_lowers_ok_codes():
+    import xml.etree.ElementTree as ET
+
+    tool = ET.parse(ROOT / "integrations/galaxy/bammetrics_checks.xml").getroot()
+    stdio = [(e.get("range"), e.get("level")) for e in tool.find("stdio")]
+    assert ("1", "warning") in stdio and ("100", "warning") in stdio
+    assert ("10:11", "warning") in stdio

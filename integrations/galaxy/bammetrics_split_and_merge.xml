@@ -191,7 +191,7 @@ where the verb is a Picard tool. The verbs:
 * **gather-bam-files**: gathers the records of several BAMs, in the order given, under the header of the first, as Picard's GatherBamFiles does: -o gets a BAM whose BGZF blocks are the inputs' (one block per later input is deflated again). A SAM or CRAM input, or a text file of paths one per line, is read as Picard reads it.
 
 A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)
-are warnings, not errors.
+are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).
     ]]></help>
     <expand macro="citations"/>
 </tool>
