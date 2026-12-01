@@ -1,0 +1,58 @@
+{
+    "accumulate-quality-yield - stub": {
+        "content": [
+            {
+                "metrics": [
+                    [
+                        "test.quality_yield_metrics"
+                    ]
+                ],
+                "text": [
+                    
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_FORMATS",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:35:23.011036",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "accumulate-quality-yield - bam": {
+        "content": [
+            {
+                "metrics": [
+                    [
+                        "test.quality_yield_metrics"
+                    ]
+                ],
+                "text": [
+                    
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_FORMATS",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:35:19.511623",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

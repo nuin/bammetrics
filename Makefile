@@ -6,7 +6,7 @@ CORPUS := tests/corpus/out
 
 .PHONY: all test lint release corpus reference-metrics concordance golden golden-update budgets a11y python-test wheel wheel-check clean-corpus bench-bam bench bench-wgs fuzz picard-fields
 .PHONY: harness-test deny deflater-spike
-.PHONY: memgate
+.PHONY: memgate wrappers-check
 
 all: test lint concordance
 
@@ -115,10 +115,11 @@ wheel:
 # stub the wheel ships against bammetrics.pyi, then mypy over the stub and the
 # calls in tests/python/stub_types.py. Catches a stale wheel or stub.
 WHEEL_CHECK := target/wheel-check
+PYTHON ?= python3
 wheel-check:
 	rm -rf $(WHEEL_CHECK)
-	.venv/bin/maturin build --release -i python3 --out $(WHEEL_CHECK)/dist
-	python3 -m venv $(WHEEL_CHECK)/venv
+	.venv/bin/maturin build --release -i $(PYTHON) --out $(WHEEL_CHECK)/dist
+	$(PYTHON) -m venv $(WHEEL_CHECK)/venv
 	$(WHEEL_CHECK)/venv/bin/pip install -q pytest mypy $(WHEEL_CHECK)/dist/*.whl
 	$(WHEEL_CHECK)/venv/bin/mypy --cache-dir=$(WHEEL_CHECK)/mypy-cache bammetrics.pyi tests/python/stub_types.py
 	cd $(WHEEL_CHECK) && venv/bin/python -c "import bammetrics, sys; f = bammetrics.__file__; \
@@ -166,3 +167,9 @@ deflater-spike: release
 TIER ?= fixture
 memgate: release
 	python3 benches/memgate.py --tier $(TIER) $(MEMGATE_ARGS)
+
+# integrations/tools.json is the release binary's `tools --format json` (the commit
+# field aside); the wrappers regenerate from it with no diff. See integrations/README.md.
+wrappers-check: release
+	python3 tools/gen_wrappers.py --check-listing target/release/bammetrics
+	python3 tools/gen_wrappers.py --check

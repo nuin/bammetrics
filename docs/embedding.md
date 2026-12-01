@@ -2,8 +2,11 @@
 
 A workflow engine or wrapper generator reads three things from the binary: a JSON listing of
 every tool, an exit code table, and frozen JSON schemas for what the tools write. Layer 1
-(this page) ships in 0.34.1. Layers 2 to 4 (packages, workflow wrappers, an in-process
-library) come in E2 to E7.
+(this page) ships in 0.34.1. The release binaries, layer 2a, ship in 0.34.2
+([release.md](release.md)). The Python wheels, the sdist, the bioconda recipe and the container
+image (E3) ship in 0.34.3: they are built and checked locally and not published. The generated
+workflow wrappers (layer 3, E4: Nextflow, Snakemake, Galaxy, WDL and CWL) ship in 0.34.4, described in
+[integrations.md](integrations.md). The in-process library (E5 to E7) follows.
 
 ## What a program reads
 
