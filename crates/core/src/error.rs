@@ -38,6 +38,9 @@ pub enum Error {
     /// A record carries a flag combination that needs a field it does not have.
     #[error("record {name}: {what}")]
     MalformedRecord { name: String, what: &'static str },
+    /// The call's cancel flag was set ([`crate::cancel`]).
+    #[error("cancelled")]
+    Cancelled,
 }
 
 impl Error {

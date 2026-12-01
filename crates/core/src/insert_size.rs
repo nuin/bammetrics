@@ -105,7 +105,7 @@ fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn Collector
     let minimum_pct = opts.minimum_pct;
     Ok(pass::boxed(InsertSize::new(&opts, header), move |rows| {
         if rows.is_empty() {
-            eprintln!("{}", no_rows_warning(minimum_pct));
+            crate::note!("{}", no_rows_warning(minimum_pct));
             return Ok(ToolOutput::NONE);
         }
         Ok(output(&rows).into())

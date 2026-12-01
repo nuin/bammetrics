@@ -606,7 +606,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     if ran.is_none() {
         let decision = skip.decision.unwrap_or(Decision::CanSkip);
         if !inv.quiet {
-            eprintln!(
+            crate::note!(
                 "{}: {}; OUTPUT is not written",
                 TOOL.name,
                 decision.message(examine)

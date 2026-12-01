@@ -121,7 +121,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 pub fn run_cli(args: &[String]) -> Result<u8> {
     let inv = TOOL.parse(args)?;
     for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
     let comparison = compare(&inv)?;
     comparison.print_log();
@@ -180,7 +180,7 @@ impl Comparison {
     /// `INFO\tCompareMetrics\t<message>`.
     pub fn print_log(&self) {
         for (level, message) in &self.log {
-            eprintln!("{level}\tCompareMetrics\t{message}");
+            crate::note!("{level}\tCompareMetrics\t{message}");
         }
     }
 }

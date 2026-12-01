@@ -478,8 +478,8 @@ impl Line<'_> {
         match self.stringency {
             Stringency::Strict => Err(self.fatal(reason)),
             Stringency::Lenient => {
-                eprintln!("Ignoring SAM validation error due to lenient parsing:");
-                eprintln!("{}", self.message(reason));
+                crate::note!("Ignoring SAM validation error due to lenient parsing:");
+                crate::note!("{}", self.message(reason));
                 Ok(())
             }
             Stringency::Silent => Ok(()),
@@ -866,7 +866,7 @@ impl LineParser {
             if self.stringency == Stringency::Strict {
                 return Err(invalid(format!("SAM validation error: {text}")));
             }
-            eprintln!("Ignoring SAM validation error: {text}");
+            crate::note!("Ignoring SAM validation error: {text}");
         }
         Ok(())
     }

@@ -74,7 +74,7 @@ pub fn run_cli(args: &[String]) -> Result<u8> {
     match TOOL.run_cli(args) {
         Ok(()) => Ok(0),
         Err(Error::Usage(message)) if message.starts_with(split_sam::NO_LIBRARIES) => {
-            eprintln!("bammetrics: {message}");
+            crate::note!("bammetrics: {message}");
             Ok(2)
         }
         Err(e) => Err(e),

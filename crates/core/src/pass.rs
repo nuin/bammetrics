@@ -27,9 +27,11 @@ use noodles::sam::header::record::value::map::header::tag::SORT_ORDER;
 use noodles::{bam, bgzf, sam};
 
 use crate::bam_raw::BoundedRecords;
+use crate::cancel;
 use crate::cram::{self, Kind};
 use crate::error::{Error, Result};
 use crate::gzip::GzipReader;
+use crate::log;
 use crate::metric::ToolOutput;
 use crate::sam_text::{self, Stringency};
 
@@ -228,10 +230,7 @@ pub fn read_header(path: &Path) -> Result<sam::Header> {
 
 /// [`read_header`] with a SAM header checked at `stringency`.
 pub fn read_header_at(path: &Path, stringency: Stringency) -> Result<sam::Header> {
-    let input = |source| Error::Input {
-        path: path.to_path_buf(),
-        source,
-    };
+    let input = |source| cancel::input_error(path, source);
     let sniffed = cram::sniff(File::open(path).map_err(input)?).map_err(input)?;
     match sniffed.kind {
         Kind::Cram => cram::read_header(&mut noodles::cram::io::Reader::new(BufReader::new(
@@ -392,14 +391,8 @@ fn with_stream_of_kind<T>(
     bytes: &Arc<AtomicU64>,
     consume: impl FnOnce(&sam::Header, &mut (dyn Read + 'static), Kind, &Text) -> Result<T>,
 ) -> Result<T> {
-    let input = |source| Error::Input {
-        path: path.to_path_buf(),
-        source,
-    };
-    let file = Counted {
-        file: File::open(path).map_err(input)?,
-        bytes: Arc::clone(bytes),
-    };
+    let input = |source| cancel::input_error(path, source);
+    let file = Counted::new(File::open(path).map_err(input)?, bytes);
     let sniffed = cram::sniff(file).map_err(input)?;
     let workers = NonZero::new(threads).unwrap_or(NonZero::<usize>::MIN);
     match sniffed.kind {
@@ -458,13 +451,30 @@ pub struct Progress {
 pub type OnProgress<'a> = &'a mut dyn FnMut(Progress);
 
 /// The file, counting the bytes the BGZF or CRAM reader takes from it.
+/// The cancel flag of the call that opened it ([`cancel::current`] at
+/// construction: the BGZF and CRAM readers read it on threads of their
+/// own) stops every read once set.
 struct Counted {
     file: File,
     bytes: Arc<AtomicU64>,
+    cancel: Option<cancel::Flag>,
+}
+
+impl Counted {
+    fn new(file: File, bytes: &Arc<AtomicU64>) -> Self {
+        Self {
+            file,
+            bytes: Arc::clone(bytes),
+            cancel: cancel::current(),
+        }
+    }
 }
 
 impl Read for Counted {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.cancel.as_ref().is_some_and(cancel::set) {
+            return Err(cancel::read_cancelled());
+        }
         let n = self.file.read(buf)?;
         self.bytes.fetch_add(n as u64, Ordering::Relaxed);
         Ok(n)
@@ -487,15 +497,9 @@ where
     A: Accumulator,
     F: FnOnce(&sam::Header) -> Result<A>,
 {
-    let input = |source| Error::Input {
-        path: path.to_path_buf(),
-        source,
-    };
+    let input = |source| cancel::input_error(path, source);
     let bytes = Arc::new(AtomicU64::new(0));
-    let file = Counted {
-        file: File::open(path).map_err(input)?,
-        bytes: Arc::clone(&bytes),
-    };
+    let file = Counted::new(File::open(path).map_err(input)?, &bytes);
     let sniffed = cram::sniff(file).map_err(input)?;
     let workers = NonZero::new(threads).unwrap_or(NonZero::<usize>::MIN);
     let pass = Pass {
@@ -581,6 +585,7 @@ impl Pass<'_, '_> {
             records += 1;
             if records % BATCH_RECORDS as u64 == 0 {
                 report(records);
+                cancel::check()?;
             }
             if self.limits.stop_after > 0 && records >= self.limits.stop_after {
                 break;
@@ -596,6 +601,9 @@ impl Pass<'_, '_> {
 /// inside a record, a block or a block header ([`CutBlockHeader`]) was cut;
 /// any other BAM error stays a bad record.
 pub(crate) fn read_error(path: &Path, cram: bool, source: io::Error) -> Error {
+    if cancel::is_cancelled(&source) || cancel::is_set() {
+        return Error::Cancelled;
+    }
     let names_input = source
         .get_ref()
         .is_some_and(|inner| inner.is::<TruncatedGzip>() || inner.is::<CutBlockHeader>());
@@ -709,7 +717,9 @@ where
 {
     pub(crate) fn spawn(accumulator: A) -> Self {
         let (sender, batches) = mpsc::sync_channel::<Batch>(QUEUED_BATCHES);
+        let (flag, sink) = (cancel::current(), log::current());
         let handle = thread::spawn(move || {
+            let _call = (cancel::enter(flag), log::enter(sink));
             let mut slot = Slot::Running(accumulator);
             for batch in batches {
                 for record in batch.iter() {

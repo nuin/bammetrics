@@ -590,9 +590,9 @@ pub fn run_cli(args: &[String]) -> Result<u8> {
     let inv = TOOL.parse(args)?;
     let options = Options::from_invocation(&inv)?;
     for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
-    copy_standard_streams(&options, |line| eprintln!("INFO\tFifoBuffer\t{line}"))?;
+    copy_standard_streams(&options, |line| crate::note!("INFO\tFifoBuffer\t{line}"))?;
     Ok(0)
 }
 

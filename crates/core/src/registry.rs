@@ -825,7 +825,7 @@ impl Tool {
     pub fn run_cli(&self, args: &[String]) -> Result<()> {
         let (inv, output) = self.execute(args)?;
         for note in &inv.notes {
-            eprintln!("bammetrics: {note}");
+            crate::note!("bammetrics: {note}");
         }
         write_files(&inv, &output)
     }

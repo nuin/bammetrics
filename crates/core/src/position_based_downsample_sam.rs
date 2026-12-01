@@ -282,9 +282,9 @@ fn check_programs(header: &sam::Header, allow: bool) -> Result<()> {
     }
     let more = earlier.count();
     if more == 0 {
-        eprintln!("bammetrics: {message}");
+        crate::note!("bammetrics: {message}");
     } else {
-        eprintln!("bammetrics: {message} (and {more} more {PROGRAM} @PG lines)");
+        crate::note!("bammetrics: {message} (and {more} more {PROGRAM} @PG lines)");
     }
     Ok(())
 }

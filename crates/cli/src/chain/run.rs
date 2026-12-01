@@ -599,6 +599,7 @@ fn read_stream(
         lower: !chain.stage_executor,
     };
     let results = stage::run_chain(plan, None).map_err(|e| VerbError::core(VERB, &e))?;
+    bammetrics_core::cancel::check().map_err(|e| VerbError::core(VERB, &e))?;
     Ok((results, slots))
 }
 
@@ -651,6 +652,7 @@ fn read_variant_stream(
         steps,
     };
     let results = run_variant_chain(plan).map_err(|e| VerbError::core(VERB, &e))?;
+    bammetrics_core::cancel::check().map_err(|e| VerbError::core(VERB, &e))?;
     Ok((results, slots))
 }
 

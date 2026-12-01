@@ -280,7 +280,7 @@ impl Check {
     /// `WARNING\tCheckDuplicateMarking\t<message>`.
     pub fn print_log(&self) {
         for (level, message) in &self.log {
-            eprintln!("{level}\tCheckDuplicateMarking\t{message}");
+            crate::note!("{level}\tCheckDuplicateMarking\t{message}");
         }
     }
 
@@ -627,7 +627,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 pub fn run_cli(args: &[String]) -> Result<u8> {
     let inv = TOOL.parse(args)?;
     for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
     let check = check(&inv)?;
     check.print_log();

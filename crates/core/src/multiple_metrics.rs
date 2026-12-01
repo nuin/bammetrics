@@ -452,9 +452,10 @@ fn plan_with(inv: &Invocation, warn: bool) -> Result<Vec<(&'static Program, Invo
                     .map(|l| format!("METRIC_ACCUMULATION_LEVEL={l}")),
             );
         } else if warn && !levels.is_empty() {
-            eprintln!(
+            crate::note!(
                 "bammetrics: the {} program does not support a metric accumulation level, but METRIC_ACCUMULATION_LEVEL was overridden in the command line; {} will be run against the entire input",
-                p.name, p.name
+                p.name,
+                p.name
             );
         }
         if let Some((_, extra)) = extras.iter().find(|(name, _)| *name == p.name) {

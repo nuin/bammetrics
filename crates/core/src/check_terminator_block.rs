@@ -170,10 +170,10 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 pub fn run_cli(args: &[String]) -> Result<u8> {
     let inv = TOOL.parse(args)?;
     for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
     let check = check(&inv)?;
-    eprintln!("{}", name(check.termination));
+    crate::note!("{}", name(check.termination));
     Ok(check.status())
 }
 

@@ -558,7 +558,7 @@ pub fn picard_arguments(args: &[String]) -> Result<Vec<String>> {
 pub fn run_cli(args: &[String]) -> Result<u8> {
     let inv = TOOL.parse(&picard_arguments(args)?)?;
     for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
     let mut print = |line: &str| {
         let _ = writeln!(std::io::stdout().lock(), "{line}");

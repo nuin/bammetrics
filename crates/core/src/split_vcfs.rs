@@ -613,7 +613,7 @@ pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
     .map_err(place)?;
     if !opts.quiet {
         for note in &notes {
-            eprintln!("bammetrics: {note}");
+            crate::note!("bammetrics: {note}");
         }
     }
     let encoder = Encoder::new(&header);
@@ -623,7 +623,7 @@ pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
     }
     let counts = writers.counts();
     if opts.debug && counts.others > 0 {
-        eprintln!("{}", debug_line(counts.others));
+        crate::note!("{}", debug_line(counts.others));
     }
     let written = writers.finish()?;
     Ok((counts, written))

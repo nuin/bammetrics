@@ -232,6 +232,7 @@ fn collect(plan: &Plan, args: &QcArgs, files: &mut Files, out: &mut Reporter) ->
         results?
     }
     .into_iter();
+    bammetrics_core::cancel::check()?;
     for step in &plan.steps {
         if let Some(old) = kept(plan, step, args, files, out) {
             done.push(old);

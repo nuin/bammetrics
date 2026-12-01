@@ -396,7 +396,9 @@ impl<'scope> Worker<'scope> {
         let failed = Arc::new(AtomicBool::new(false));
         let stopped = Arc::new(AtomicBool::new(false));
         let (seen_failed, seen_stopped) = (Arc::clone(&failed), Arc::clone(&stopped));
+        let (flag, notes) = (crate::cancel::current(), crate::log::current());
         let handle = scope.spawn(move || {
+            let _call = (crate::cancel::enter(flag), crate::log::enter(notes));
             for batch in batches {
                 if let Err(e) = sink.accept_batch(&header, &batch) {
                     seen_failed.store(true, Ordering::Release);
@@ -744,6 +746,7 @@ fn drive(
         if let Some(step) = writer_failed(positions) {
             return Err(Failure::Sink(step));
         }
+        crate::cancel::check().map_err(Failure::Source)?;
         let mut batch = Vec::new();
         if !records.next_batch(&mut batch).map_err(Failure::Source)? {
             break;

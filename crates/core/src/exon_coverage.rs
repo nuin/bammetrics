@@ -740,7 +740,7 @@ fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Col
     let opts = Options::from_invocation(inv)?;
     let (coverage, notes) = ExonCoverage::new(&opts, header)?;
     for note in notes.iter().filter(|_| !inv.quiet) {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
     Ok(pass::boxed(coverage, move |report| {
         let mut output = ToolOutput::file(report.exons);
