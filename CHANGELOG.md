@@ -4,7 +4,16 @@
 
 ## 0.34.5
 
-Wave E5: fork-safe Python calls, a fork test, in-process rules and shell examples (details in Task 3). No registry tool (77 tools). No change in metric output.
+Wave E5: fork-safe Python calls, a fork test, in-process rules and shell examples. No registry tool (77 tools). No change in metric output.
+
+### Fixed
+
+- A child forked after the parent used the Python module aborted with SIGTRAP on macOS (libdispatch, `std::thread::park`), and a `fork` pool hung. The 17 GIL-releasing call sites in `crates/py` now run their body on a new thread joined with `pthread_join` (`fresh_thread.rs`).
+
+### Added
+
+- `tests/python/test_fork.py`: `fork`, `spawn` and `forkserver`, child after import and after use, a pool of 4, import starts no thread. `scripts/fork-check-linux.sh` and `make fork-check` run it on linux/arm64 Python 3.11 and 3.14.
+- `docs/embedding.md`: "In-process use" (the five rules, `PanicException` is a `BaseException`, no signal handler) and "Shell examples" (`jq` over the version, tool list, `help`, manifest 2 status, verdict, metrics JSON and events). `docs/examples/embedding.sh` runs them; `tests/harness/test_embedding_examples.py` keeps the doc equal to the script.
 
 ## 0.34.4
 

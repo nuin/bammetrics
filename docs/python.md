@@ -350,6 +350,10 @@ Every class copies and pickles (`copy.deepcopy`, `pickle`, a `ProcessPoolExecuto
 
 `qc`, `check`, `report`, `collect`, `chain`, the generated per-tool functions, the typed functions (`insert_size`, `alignment_summary`, `quality_yield`, `hs_metrics`), `read_metrics`, `read_table` and `evaluate` release the GIL while they read and write, so other Python threads run meanwhile. `threads` is the BGZF decompression thread count (default: cores, at most 8).
 
+Each of those calls runs its body on a new OS thread, joined before the call returns, so a process that forks after using the module (RQ's work-horse, `multiprocessing` under `fork`) runs BAMmetrics in the child. `import bammetrics` starts no thread. `tests/python/test_fork.py` checks `fork`, `spawn` and `forkserver`.
+
+A Rust panic raises `pyo3_runtime.PanicException`, which derives from `BaseException`: catch it with `except BaseException`. The module installs no signal handler, so a killed call leaves `.tmp` files and spill directories, and an out-of-memory kill takes the host process down. Long jobs use the CLI. Details: [embedding.md](embedding.md#in-process-use).
+
 ## Notebook view
 
 `Run._repr_html_()` returns the report body: one `<div class="bm">` holding the page stylesheet with every rule limited to the div, then the sections of the sample page with inline SVG. Each plot series and histogram table is cut to 200 evenly spaced points. It holds no script and no external resource, and every header string (sample, read group, path) is escaped. A `collect` or `chain` run returns `None`, so the notebook shows its repr.
