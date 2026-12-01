@@ -92,6 +92,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: Some(collector),
+    status: None,
 };
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {

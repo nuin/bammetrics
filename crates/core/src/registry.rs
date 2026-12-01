@@ -299,6 +299,41 @@ pub const REFERENCE_OPTION: Opt = Opt::path(
 /// BAM header (Picard's `SinglePassSamProgram.setup`).
 pub type CollectorFn = fn(&Invocation, &sam::Header) -> Result<Box<dyn Collector>>;
 
+/// The Picard face of a tool that has its own exit code or standard
+/// output, run without printing: [`Tool::status`].
+pub type StatusFn = fn(&Invocation) -> Result<Status>;
+
+/// What a tool's Picard face ends with, printed by none of it: the exit
+/// code, the rows, and the text the command prints on standard output
+/// (`None` when it prints nothing there). Every file is written and every
+/// log line goes through [`crate::log::note`].
+#[derive(Clone, Debug, Default)]
+pub struct Status {
+    pub code: u8,
+    pub output: ToolOutput,
+    pub stdout: Option<String>,
+}
+
+impl Status {
+    /// A completed run with Picard's exit code 0.
+    pub fn done(output: ToolOutput, stdout: Option<String>) -> Self {
+        Self {
+            code: 0,
+            output,
+            stdout,
+        }
+    }
+
+    /// Print [`Status::stdout`] on standard output. A closed standard
+    /// output ends the printing, not the run.
+    pub fn print(&self) {
+        if let Some(text) = &self.stdout {
+            let mut out = io::stdout().lock();
+            let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
+        }
+    }
+}
+
 /// A registered Picard tool.
 pub struct Tool {
     /// The Picard class name, e.g. `CollectInsertSizeMetrics`.
@@ -315,6 +350,10 @@ pub struct Tool {
     /// `CollectMultipleMetrics` can run it on a shared read. `run` is then
     /// [`Invocation::run_collector`] on it.
     pub collector: Option<CollectorFn>,
+    /// For a tool whose Picard face has its own exit code, standard output
+    /// or log lines (`CompareMetrics`, `ViewSam`): that face without
+    /// printing. `None` for a tool whose face is `run` then its files.
+    pub status: Option<StatusFn>,
 }
 
 /// Every registered tool. One line per tool.
@@ -829,6 +868,42 @@ impl Tool {
         }
         write_files(&inv, &output)
     }
+
+    /// The Picard face on `args` without printing: [`Tool::status`] when
+    /// the tool has one, else [`Tool::run_cli`] with the text it prints on
+    /// standard output returned in [`Status::stdout`].
+    pub fn call(&self, args: &[String]) -> Result<Status> {
+        if let Some(status) = self.status {
+            return status(&self.parse(args)?);
+        }
+        let (inv, output) = self.execute(args)?;
+        for note in &inv.notes {
+            crate::note!("bammetrics: {note}");
+        }
+        let stdout = render_files(&inv, &output)?;
+        Ok(Status::done(output, stdout))
+    }
+}
+
+/// [`write_files`] with the `OUTPUT` text that has no path returned in
+/// place of printed: every other file is written.
+pub fn render_files(inv: &Invocation, output: &ToolOutput) -> Result<Option<String>> {
+    let Some(main) = output.main.as_ref().filter(|_| inv.output.is_none()) else {
+        write_files(inv, output)?;
+        return Ok(None);
+    };
+    let rest = ToolOutput {
+        main: None,
+        extra: output.extra.clone(),
+    };
+    write_files(inv, &rest)?;
+    let mut text = Vec::new();
+    main.write(main.headers(&inv.command), &mut text)
+        .map_err(|source| Error::Output {
+            path: PathBuf::from("-"),
+            source,
+        })?;
+    Ok(Some(String::from_utf8_lossy(&text).into_owned()))
 }
 
 /// Write a tool's files: `OUTPUT` (standard output without a path) and the

@@ -34,7 +34,7 @@ use crate::bgzf_copy::{Termination, termination};
 use crate::compare_metrics::JavaFile;
 use crate::error::{Error, Result};
 use crate::metric::{MetricsOutput, ToolOutput, Value};
-use crate::registry::{Invocation, Opt, Tool};
+use crate::registry::{Invocation, Opt, Status, Tool};
 
 /// Picard's exit code for a `DEFECTIVE` file.
 pub const DEFECTIVE_STATUS: u8 = 100;
@@ -61,6 +61,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: Some(status),
 };
 
 /// htsjdk's `FileTermination.name()`.
@@ -168,13 +169,22 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 /// The Picard face: the name on standard error, nothing on standard
 /// output, Picard's exit code.
 pub fn run_cli(args: &[String]) -> Result<u8> {
-    let inv = TOOL.parse(args)?;
+    Ok(status(&TOOL.parse(args)?)?.code)
+}
+
+/// The Picard face without printing: the name goes through
+/// [`crate::log::note`], as Picard logs it on standard error.
+fn status(inv: &Invocation) -> Result<Status> {
     for note in &inv.notes {
         crate::note!("bammetrics: {note}");
     }
-    let check = check(&inv)?;
+    let check = check(inv)?;
     crate::note!("{}", name(check.termination));
-    Ok(check.status())
+    Ok(Status {
+        code: check.status(),
+        output: check.output,
+        stdout: None,
+    })
 }
 
 #[cfg(test)]

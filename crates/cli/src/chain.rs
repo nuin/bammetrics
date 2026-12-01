@@ -30,6 +30,8 @@
 //!   the [`Outcome`] with one [`StepOutcome`] per step.
 //! * [`python`]: the keyword tables of the Python `chain` and `step`, and
 //!   their `bammetrics.pyi` entries.
+//! * [`keywords`]: keyword values into the argv of a chain and its steps.
+//! * [`result`]: [`result::run_argv`], a run from its argv as plain values.
 //!
 //! A caller that is not the command line builds a [`Spec`], calls
 //! [`prepare`] and then [`execute`]. The Python module spells the argv of
@@ -40,6 +42,7 @@ mod bare;
 mod claims;
 mod describe;
 mod keep;
+pub mod keywords;
 mod lock;
 mod planfile;
 mod planner;
@@ -48,6 +51,7 @@ pub mod python;
 mod qc_step;
 pub mod recipes;
 mod resolve;
+pub mod result;
 mod resume;
 mod run;
 

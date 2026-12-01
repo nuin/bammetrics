@@ -85,6 +85,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `PositionBasedDownsampleSam.PG_PROGRAM_NAME`.

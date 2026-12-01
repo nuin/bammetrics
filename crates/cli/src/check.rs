@@ -154,7 +154,11 @@ pub fn verdicts(inputs: &[PathBuf], preset: &str) -> Result<Vec<Verdict>> {
                 Some(p) => p,
                 None => preset_cache.insert(Preset::resolve(preset)?),
             };
-            for sample in samples(std::slice::from_ref(input))? {
+            let (samples, skipped) = samples(std::slice::from_ref(input))?;
+            for line in &skipped {
+                bammetrics_core::note!("{line}");
+            }
+            for sample in samples {
                 verdicts.push(evaluate(preset, &sample.inputs, Some(&sample.name)));
             }
         } else {
@@ -300,7 +304,7 @@ pub fn jsonl(verdicts: &[Verdict]) -> String {
 }
 
 /// `verdicts` in `format`, as `check` prints or writes it.
-pub fn render(format: Format, verdicts: &[Verdict], code: u8, fail_on: FailOn) -> String {
+pub fn render_one(format: Format, verdicts: &[Verdict], code: u8, fail_on: FailOn) -> String {
     let summaries = || -> Vec<VerdictSummary> { verdicts.iter().map(summary).collect() };
     match format {
         Format::Text => text(verdicts, code, fail_on),
@@ -375,13 +379,62 @@ fn files_read(inputs: &[PathBuf]) -> Vec<PathBuf> {
     files
 }
 
-pub fn run(args: CheckArgs) -> Result<u8> {
-    let further = further_files(&args)?;
+/// What `check` prints and writes, not yet printed or written: each file
+/// with its bytes in write order, the text for standard output (`None`
+/// with `-o`), and the exit code.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rendered {
+    pub files: Vec<(PathBuf, Vec<u8>)>,
+    pub stdout: Option<String>,
+    pub code: u8,
+}
+
+impl Rendered {
+    /// Write every file, its missing directories created (docs/05
+    /// section 2.3).
+    pub fn write(&self) -> Result<()> {
+        for (path, bytes) in &self.files {
+            if let Some(parent) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+                fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+            }
+            write_atomic(path, bytes)?;
+        }
+        Ok(())
+    }
+}
+
+/// `verdicts` in every format of `args`: the first to `-o FILE` or
+/// standard output, each further one to its file beside `-o FILE`.
+pub fn render(args: &CheckArgs, verdicts: &[Verdict]) -> Result<Rendered> {
+    let further = further_files(args)?;
+    let code = exit_code(verdicts, args.fail_on);
+    let first = render_one(args.format[0], verdicts, code, args.fail_on);
+    let (mut files, stdout) = match &args.output {
+        None => (Vec::new(), Some(first)),
+        Some(path) => (vec![(path.clone(), first.into_bytes())], None),
+    };
+    for (format, path) in further {
+        files.push((
+            path,
+            render_one(format, verdicts, code, args.fail_on).into_bytes(),
+        ));
+    }
+    Ok(Rendered {
+        files,
+        stdout,
+        code,
+    })
+}
+
+/// `check` without printing or writing: the arguments checked, no output
+/// that is an input, the verdicts, then [`render`].
+pub fn compute(args: &CheckArgs) -> Result<Rendered> {
+    let further = further_files(args)?;
     let written: Vec<PathBuf> = args
         .output
         .iter()
         .cloned()
-        .chain(further.iter().map(|(_, path)| path.clone()))
+        .chain(further.into_iter().map(|(_, path)| path))
         .collect();
     if !written.is_empty() {
         let mut read = files_read(&args.inputs);
@@ -389,22 +442,16 @@ pub fn run(args: CheckArgs) -> Result<u8> {
         crate::verbs::refuse_overwriting_inputs("check", &read, &written)?;
     }
     let verdicts = verdicts(&args.inputs, &args.preset)?;
-    let code = exit_code(&verdicts, args.fail_on);
-    let first = render(args.format[0], &verdicts, code, args.fail_on);
-    match &args.output {
-        None => print_stdout(&first),
-        Some(path) => {
-            // Missing output directories are created (docs/05 section 2.3).
-            if let Some(parent) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-                fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
-            }
-            write_atomic(path, first)?;
-        }
+    render(args, &verdicts)
+}
+
+pub fn run(args: CheckArgs) -> Result<u8> {
+    let rendered = compute(&args)?;
+    rendered.write()?;
+    if let Some(text) = &rendered.stdout {
+        print_stdout(text);
     }
-    for (format, path) in further {
-        write_atomic(&path, render(format, &verdicts, code, args.fail_on))?;
-    }
-    Ok(code)
+    Ok(rendered.code)
 }
 
 #[cfg(test)]

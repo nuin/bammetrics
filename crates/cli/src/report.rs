@@ -14,7 +14,7 @@ use clap::Args;
 
 use crate::discover::{self, SAMPLE_RULE, Sample, Skipped};
 use crate::error::{Error, Result};
-use crate::pdf::{PdfArgs, pdf_name};
+use crate::pdf::{Pdf, PdfArgs, pdf_name};
 
 /// The preset option both verbs share.
 pub const PRESET_HELP: &str = "A shipped preset (generic, clinical-panel, wgs, rna-seq) or the \
@@ -96,21 +96,27 @@ fn write_through(file: AtomicFile, contents: &[u8]) -> Result<()> {
     file.commit().map_err(|e| Error::io(&path, e))
 }
 
-/// The samples under `dirs`, with the files that did not parse printed to
-/// stderr. An empty result is an error.
-pub fn samples(dirs: &[PathBuf]) -> Result<Vec<Sample>> {
+/// The samples under `dirs`, and one line per file that did not parse
+/// (`bammetrics: skipped PATH: REASON`), for the caller to print. An empty
+/// result is an error; the skipped lines then go through
+/// [`bammetrics_core::log::note`] first, since they say why.
+pub fn samples(dirs: &[PathBuf]) -> Result<(Vec<Sample>, Vec<String>)> {
     let (samples, skipped) = discover::samples(dirs)?;
-    for Skipped { path, reason } in &skipped {
-        eprintln!("bammetrics: skipped {}: {reason}", path.display());
-    }
+    let skipped: Vec<String> = skipped
+        .iter()
+        .map(|Skipped { path, reason }| format!("bammetrics: skipped {}: {reason}", path.display()))
+        .collect();
     if samples.is_empty() {
+        for line in &skipped {
+            bammetrics_core::note!("{line}");
+        }
         let dirs: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
         return Err(Error::Input(format!(
             "no metrics file under {} (a file with a ## METRICS CLASS block)",
             dirs.join(", ")
         )));
     }
-    Ok(samples)
+    Ok((samples, skipped))
 }
 
 /// What [`write`] wrote: the output directory, every file in write order
@@ -120,10 +126,16 @@ pub struct Written {
     pub out: PathBuf,
     pub files: Vec<PathBuf>,
     pub samples: Vec<SampleSummary>,
+    /// One line per metrics file that did not parse, as the command
+    /// prints it on standard error.
+    pub skipped: Vec<String>,
 }
 
 pub fn run(args: ReportArgs) -> Result<u8> {
     let written = write(&args)?;
+    for line in &written.skipped {
+        bammetrics_core::note!("{line}");
+    }
     print!(
         "{}",
         summary(
@@ -141,7 +153,6 @@ pub fn write(args: &ReportArgs) -> Result<Written> {
     let pdf = args
         .pdf_options
         .prepare(args.pdf || args.pdf_only, args.pdf_option())?;
-    let html = !args.pdf_only;
     let preset = Preset::resolve(&args.preset)?;
     let out = match (&args.output, args.dirs.as_slice()) {
         (Some(out), _) => out.clone(),
@@ -152,8 +163,33 @@ pub fn write(args: &ReportArgs) -> Result<Written> {
             ));
         }
     };
-    let samples = samples(&args.dirs)?;
+    let (samples, skipped) = samples(&args.dirs)?;
+    // A run that fails after this point still says which files it skipped.
+    write_samples(args, pdf.as_ref(), &preset, out, &samples)
+        .map(|(out, files, summaries)| Written {
+            out,
+            files,
+            samples: summaries,
+            skipped: skipped.clone(),
+        })
+        .inspect_err(|_| {
+            for line in &skipped {
+                bammetrics_core::note!("{line}");
+            }
+        })
+}
+
+/// The files of [`write`] for `samples` under `out`: each sample's
+/// verdict, page and PDF, then the index.
+fn write_samples(
+    args: &ReportArgs,
+    pdf: Option<&Pdf>,
+    preset: &Preset,
+    out: PathBuf,
+    samples: &[Sample],
+) -> Result<(PathBuf, Vec<PathBuf>, Vec<SampleSummary>)> {
     fs::create_dir_all(&out).map_err(|e| Error::io(&out, e))?;
+    let html = !args.pdf_only;
     let date = args.date.clone().unwrap_or_else(|| CivilTime::now().iso());
     let options = Options {
         all_plots: args.all_plots,
@@ -161,11 +197,11 @@ pub fn write(args: &ReportArgs) -> Result<Written> {
     };
     let verdicts: Vec<_> = samples
         .iter()
-        .map(|sample| evaluate(&preset, &sample.inputs, Some(&sample.name)))
+        .map(|sample| evaluate(preset, &sample.inputs, Some(&sample.name)))
         .collect();
     // Every PDF is rendered before the first file is written: a sample name
     // the fonts cannot set fails the run with nothing written.
-    let pdfs = match &pdf {
+    let pdfs = match pdf {
         Some(pdf) => samples
             .iter()
             .zip(&verdicts)
@@ -185,7 +221,7 @@ pub fn write(args: &ReportArgs) -> Result<Written> {
             write_atomic(&page_file, &page)?;
             files.push(page_file);
         }
-        if let (Some(pdf), Some(bytes)) = (&pdf, bytes) {
+        if let (Some(pdf), Some(bytes)) = (pdf, bytes) {
             let pdf_file = out.join(pdf_name(&sample.name));
             pdf.save(&pdf_file, &bytes, &sample.inputs)?;
             files.push(pdf_file);
@@ -200,11 +236,7 @@ pub fn write(args: &ReportArgs) -> Result<Written> {
         )?;
         files.push(index);
     }
-    Ok(Written {
-        out,
-        files,
-        samples: summaries,
-    })
+    Ok((out, files, summaries))
 }
 
 /// How many reason lines one sample gets in the summary.

@@ -48,6 +48,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The columns of each row the tool returns, one per line of `OUTPUT`.

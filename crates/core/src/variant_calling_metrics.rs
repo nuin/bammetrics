@@ -467,6 +467,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `AccumulateVariantCallingMetrics` in the tool registry.
@@ -488,6 +489,7 @@ pub const ACCUMULATE_TOOL: Tool = Tool {
     ],
     run: run_accumulate,
     collector: None,
+    status: None,
 };
 
 #[derive(Clone, Debug)]

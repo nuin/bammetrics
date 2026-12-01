@@ -63,7 +63,7 @@ use noodles::{bam, sam};
 use crate::error::{Error, Result};
 use crate::metric::{MetricsOutput, ToolOutput, Value};
 use crate::pass::Accumulator;
-use crate::registry::{Invocation, Opt, Tool, write_files};
+use crate::registry::{Invocation, Opt, Status, Tool, write_files};
 use crate::sam_order::QuerynameKey;
 use crate::spill::{
     Sorter, Spill, TempDir, get_u64, need_i64, need_u64, put_i64, put_u64, read_bytes,
@@ -102,6 +102,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: Some(status),
 };
 
 /// The columns of the rows [`TOOL`] returns, one per bad record.
@@ -625,16 +626,25 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 /// status is Picard's exit code: 0 when every queryname agrees, 1
 /// otherwise.
 pub fn run_cli(args: &[String]) -> Result<u8> {
-    let inv = TOOL.parse(args)?;
+    Ok(status(&TOOL.parse(args)?)?.code)
+}
+
+/// The Picard face without printing: nothing goes to standard output, the
+/// log lines through [`crate::log::note`].
+fn status(inv: &Invocation) -> Result<Status> {
     for note in &inv.notes {
         crate::note!("bammetrics: {note}");
     }
-    let check = check(&inv)?;
+    let check = check(inv)?;
     check.print_log();
     if inv.output.is_some() {
-        write_files(&inv, &check.output)?;
+        write_files(inv, &check.output)?;
     }
-    Ok(check.status())
+    Ok(Status {
+        code: check.status(),
+        output: check.output,
+        stdout: None,
+    })
 }
 
 #[cfg(test)]

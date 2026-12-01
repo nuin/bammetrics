@@ -89,6 +89,7 @@ pub const TOOL: Tool = Tool {
     options: OPTIONS,
     run: |inv| run_tool(inv, "SetNmMdAndUqTags"),
     collector: None,
+    status: None,
 };
 
 /// `SetNmAndUqTags`: Picard 3.5.0 keeps the old name as a subclass with the
@@ -100,6 +101,7 @@ pub const ALIAS: Tool = Tool {
     options: OPTIONS,
     run: |inv| run_tool(inv, "SetNmAndUqTags"),
     collector: None,
+    status: None,
 };
 
 const MD: [u8; 2] = *b"MD";

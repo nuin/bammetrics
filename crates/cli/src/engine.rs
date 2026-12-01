@@ -297,7 +297,7 @@ fn guard_previous(plan: &Plan, args: &QcArgs) -> Result<()> {
             "{why}: --resume or --force runs every step"
         ))),
         (Err(why), true) => {
-            eprintln!("bammetrics qc: {why}; running every step");
+            bammetrics_core::note!("bammetrics qc: {why}; running every step");
             Ok(())
         }
         (_, false) => Err(Error::Usage(format!(

@@ -79,6 +79,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `CREATE_INDEX` of a Picard VCF writer, default true.

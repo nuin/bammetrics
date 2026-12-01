@@ -124,6 +124,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The inputs one run opens at once. Each is an open file and a stream.

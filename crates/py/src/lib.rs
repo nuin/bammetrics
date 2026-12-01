@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use bammetrics_cli::chain::keywords::KwValue;
 use bammetrics_core::alignment_summary::{self, DEFAULT_MAX_INSERT_SIZE};
 use bammetrics_core::collect::{self, Outputs, Request};
 use bammetrics_core::histogram::Histogram;
@@ -757,51 +758,37 @@ fn rows_as_dicts<'py>(py: Python<'py>, output: &MetricsOutput) -> PyResult<Bound
     table_as_dicts(py, output.records())
 }
 
-/// One keyword value as Picard text: bools as true/false.
-fn picard_text(value: &Bound<'_, PyAny>) -> PyResult<String> {
-    match value.extract::<bool>() {
-        Ok(flag) if value.is_instance_of::<pyo3::types::PyBool>() => Ok(flag.to_string()),
-        _ => Ok(value.str()?.to_string()),
+/// One keyword value as the Picard text the module always gave it: a
+/// bool as `true` or `false`, anything else as Python's `str`; a list or
+/// tuple as its items, each the same way.
+fn picard_value(value: &Bound<'_, PyAny>) -> PyResult<KwValue> {
+    let one = |item: &Bound<'_, PyAny>| -> PyResult<KwValue> {
+        if item.is_instance_of::<pyo3::types::PyBool>() {
+            return Ok(KwValue::Bool(item.extract()?));
+        }
+        Ok(KwValue::Text(item.str()?.to_string()))
+    };
+    if value.is_none() {
+        return Ok(KwValue::Null);
     }
+    if value.is_instance_of::<PyList>() || value.is_instance_of::<PyTuple>() {
+        let items = value
+            .try_iter()?
+            .map(|item| one(&item?))
+            .collect::<PyResult<_>>()?;
+        return Ok(KwValue::List(items));
+    }
+    one(value)
 }
 
-/// Python keyword arguments as Picard `KEY=VALUE` arguments. A keyword is
-/// the snake-case name of an option row (`minimum_pct`, or a short name
-/// such as `m`), which gives its Picard name; a name no row has is passed
-/// upper-cased, so the parser rejects it with the Picard face's message.
-/// Lists and tuples are repeated options, `None` is skipped, and `output`
-/// names the tool's metrics file option (`METRICS_FILE` for
-/// `CollectDuplicateMetrics`), except in `mark_duplicates`, where `output`
-/// is the BAM and `metrics_file` the metrics.
+/// Python keyword arguments as Picard `KEY=VALUE` arguments, through
+/// [`bammetrics_cli::python::picard_argv`].
 fn keyword_arguments(tool: &Tool, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<String>> {
-    let mut args = Vec::new();
-    let Some(kwargs) = kwargs else {
-        return Ok(args);
-    };
-    let metrics_kwarg = tool.metrics_kwarg();
-    for (key, value) in kwargs.iter() {
-        let key = key.extract::<String>()?;
-        let name = if key == metrics_kwarg {
-            tool.output_name().to_owned()
-        } else {
-            tool.option(&key)
-                .map_or_else(|| key.to_uppercase(), |opt| opt.picard().to_owned())
-        };
-        if value.is_none() {
-            continue;
-        }
-        let texts: Vec<String> =
-            if value.is_instance_of::<PyList>() || value.is_instance_of::<PyTuple>() {
-                value
-                    .try_iter()?
-                    .map(|item| picard_text(&item?))
-                    .collect::<PyResult<_>>()?
-            } else {
-                vec![picard_text(&value)?]
-            };
-        args.extend(texts.into_iter().map(|t| format!("{name}={t}")));
+    let mut options = Vec::new();
+    for (key, value) in kwargs.into_iter().flat_map(|k| k.iter()) {
+        options.push((key.extract::<String>()?, picard_value(&value)?));
     }
-    Ok(args)
+    Ok(bammetrics_cli::python::picard_argv(tool, &options))
 }
 
 /// Run a registered tool: the input path plus Picard options as keyword

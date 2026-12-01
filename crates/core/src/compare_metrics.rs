@@ -46,7 +46,7 @@ use crate::error::{Error, Result};
 use crate::java::{self, StringHashSet};
 use crate::metric::{MetricRow, MetricsOutput, ToolOutput, Value};
 use crate::picard_classes::MetricClass;
-use crate::registry::{Invocation, Opt, Tool, write_files};
+use crate::registry::{Invocation, Opt, Status, Tool, write_files};
 use reader::{Cell, CellKey, Doc, java_split, read_doc};
 
 pub const TOOL: Tool = Tool {
@@ -100,6 +100,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: Some(status),
 };
 
 /// The columns of the rows [`TOOL`] returns.
@@ -116,32 +117,45 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     Ok(compare(inv)?.output)
 }
 
-/// The Picard face: parse, compare, print the log lines on standard error,
-/// write the files. The status is Picard's exit code: 0 equal, 1 NOT equal.
+/// The Picard face: parse, then [`status`]. The status is Picard's exit
+/// code: 0 equal, 1 NOT equal.
 pub fn run_cli(args: &[String]) -> Result<u8> {
-    let inv = TOOL.parse(args)?;
+    let status = status(&TOOL.parse(args)?)?;
+    status.print();
+    Ok(status.code)
+}
+
+/// The Picard face without printing: compare, send the log lines through
+/// [`crate::log::note`], write the files. Without `OUTPUT` the empty
+/// `OUTPUT` text is the standard output.
+fn status(inv: &Invocation) -> Result<Status> {
     for note in &inv.notes {
         crate::note!("bammetrics: {note}");
     }
-    let comparison = compare(&inv)?;
+    let comparison = compare(inv)?;
     comparison.print_log();
-    let status = comparison.status();
+    let code = comparison.status();
     let ToolOutput { main, extra } = comparison.output;
-    write_files(
-        &inv,
-        &ToolOutput {
-            main,
-            extra: Vec::new(),
-        },
-    )?;
-    for (path, table) in extra {
+    let main = ToolOutput {
+        main,
+        extra: Vec::new(),
+    };
+    let stdout = crate::registry::render_files(inv, &main)?;
+    for (path, table) in &extra {
         let one = ToolOutput {
             main: None,
-            extra: vec![(path.clone(), table)],
+            extra: vec![(path.clone(), table.clone())],
         };
-        write_files(&inv, &one).map_err(|_| table_write_error(&path))?;
+        write_files(inv, &one).map_err(|_| table_write_error(path))?;
     }
-    Ok(status)
+    Ok(Status {
+        code,
+        output: ToolOutput {
+            main: main.main,
+            extra,
+        },
+        stdout,
+    })
 }
 
 /// `MetricsFile.write`'s message when `OUTPUT_TABLE` cannot be written.

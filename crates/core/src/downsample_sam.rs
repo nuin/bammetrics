@@ -109,6 +109,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `DownsampleSam`, the program name Picard checks earlier `@PG` lines for.
