@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.34.5
+
+Wave E5: fork-safe Python calls, a fork test, in-process rules and shell examples (details in Task 3). No registry tool (77 tools). No change in metric output.
+
 ## 0.34.4
 
 Wave E4: generated workflow wrappers, no registry tool (77 tools). No change in metric output.
