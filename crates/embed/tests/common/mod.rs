@@ -80,3 +80,93 @@ pub fn valid(reply: &Json, what: &str) {
 pub fn quoted(text: &str) -> String {
     Json::text(text).render_line()
 }
+
+/// A coordinate-sorted SAM text of `reads` unpaired reads on `chr1` of
+/// `tests/data/ref_100k.fa`, one read group, written under `dir`: an input
+/// whose read takes long enough for a cancel to land in it.
+pub fn big_sam(dir: &Path, reads: usize) -> PathBuf {
+    use std::fmt::Write as _;
+    use std::io::Write as _;
+    let path = dir.join("big.sam");
+    let mut file = std::io::BufWriter::new(fs::File::create(&path).expect("create the SAM"));
+    file.write_all(
+        b"@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chr1\tLN:100000\n\
+          @RG\tID:rg1\tSM:s1\tLB:lib1\tPU:fc1.1\n",
+    )
+    .expect("write the header");
+    let quality = "I".repeat(50);
+    let mut line = String::new();
+    for i in 0..reads {
+        let position = 1 + i * 49_950 / reads;
+        let bases: String = (0..50).map(|b| b"ACGT"[(i + b) % 4] as char).collect();
+        line.clear();
+        writeln!(
+            line,
+            "r{i}\t0\tchr1\t{position}\t60\t50M\t*\t0\t0\t{bases}\t{quality}\tRG:Z:rg1"
+        )
+        .expect("format a line");
+        file.write_all(line.as_bytes()).expect("write a line");
+    }
+    file.flush().expect("flush the SAM");
+    path
+}
+
+/// The names in `dir`, sorted; empty for a directory that is not there.
+pub fn listing(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// A NUL-terminated copy of `value`.
+pub fn c_text(value: &str) -> std::ffi::CString {
+    std::ffi::CString::new(value).expect("no NUL")
+}
+
+/// Starts the job `call_json` describes.
+pub fn start_job(call_json: &str) -> *mut bammetrics_embed::bm_job {
+    let call = c_text(call_json);
+    // SAFETY: a NUL-terminated text that outlives the call.
+    let job = unsafe { bammetrics_embed::bm_start(call.as_ptr()) };
+    assert!(!job.is_null());
+    job
+}
+
+/// Waits for `job` and returns its reply as JSON, checked against `embed-1`.
+pub fn finish_job(job: *mut bammetrics_embed::bm_job) -> Json {
+    // SAFETY: a job of bm_start, waited on once.
+    let pointer = unsafe { bammetrics_embed::bm_wait(job) };
+    assert!(!pointer.is_null());
+    // SAFETY: a reply of the library, NUL terminated, freed once below.
+    let reply = unsafe { std::ffi::CStr::from_ptr(pointer) }
+        .to_str()
+        .expect("UTF-8")
+        .to_owned();
+    // SAFETY: the pointer came from the library and is freed once.
+    unsafe { bammetrics_embed::bm_free(pointer) };
+    let json = parse(&reply);
+    valid(&json, &reply);
+    json
+}
+
+/// Sets the flag of `job`.
+pub fn cancel_job(job: *mut bammetrics_embed::bm_job) {
+    // SAFETY: a job of bm_start, not yet waited on.
+    assert_eq!(unsafe { bammetrics_embed::bm_cancel(job) }, 0);
+}
+
+/// Calls `done` every millisecond until it returns true, at most `seconds`.
+pub fn wait_until(seconds: u64, what: &str, mut done: impl FnMut() -> bool) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+    while !done() {
+        assert!(std::time::Instant::now() < end, "timed out: {what}");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
