@@ -149,6 +149,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bammetrics-embed"
+version = "0.34.6"
+dependencies = [
+ "bammetrics-cli",
+ "bammetrics-core",
+ "bammetrics-embed",
+ "bammetrics-formats",
+ "bammetrics-verdict",
+]
+
+[[package]]
 name = "bammetrics-formats"
 version = "0.34.6"
 dependencies = [

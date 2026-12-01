@@ -979,10 +979,11 @@ pub fn summary(outcome: &Outcome) -> Vec<String> {
     lines
 }
 
-/// The command: run `chain`, print what it says on standard error, return
-/// the exit code.
-pub(super) fn command(chain: Chain) -> Result<u8, VerbError> {
-    let say = |line: &str| eprintln!("bammetrics {VERB}: {line}");
+/// The lines `bammetrics chain` prints before the run, each after
+/// `bammetrics chain: `: where the files of an unnamed prefix go, each
+/// step's command under `--verbose`, each step's notes unless `--quiet`.
+pub fn notes_before(chain: &Chain) -> Vec<String> {
+    let mut lines = Vec::new();
     if chain.prefix_used && !chain.quiet {
         let from = match chain.prefix_origin {
             PrefixOrigin::Option | PrefixOrigin::Directory => None,
@@ -991,7 +992,7 @@ pub(super) fn command(chain: Chain) -> Result<u8, VerbError> {
             PrefixOrigin::SplitDirectory => Some(", in the directory of the split step"),
         };
         if let Some(from) = from {
-            say(&format!(
+            lines.push(format!(
                 "no -o, files go to {}.*{from}",
                 chain.prefix.display()
             ));
@@ -999,13 +1000,23 @@ pub(super) fn command(chain: Chain) -> Result<u8, VerbError> {
     }
     for step in &chain.steps {
         if let (true, Some(command)) = (chain.verbose, &step.command) {
-            say(&format!("{}: {command}", step.label));
+            lines.push(format!("{}: {command}", step.label));
         }
         if !chain.quiet {
             for note in &step.notes {
-                say(&format!("{}: {note}", step.label));
+                lines.push(format!("{}: {note}", step.label));
             }
         }
+    }
+    lines
+}
+
+/// The command: run `chain`, print what it says on standard error, return
+/// the exit code.
+pub(super) fn command(chain: Chain) -> Result<u8, VerbError> {
+    let say = |line: &str| eprintln!("bammetrics {VERB}: {line}");
+    for line in notes_before(&chain) {
+        say(&line);
     }
     let outcome = execute(chain)?;
     for line in summary(&outcome) {

@@ -64,7 +64,9 @@ pub use planner::bytes_or_why;
 pub(crate) use prepare::role_of;
 pub use prepare::{Chain, Planned, PlannedFile, PrefixOrigin, Role, prepare};
 pub use resolve::DICTIONARY_DEFAULTS;
-pub use run::{Outcome, StepOutcome, StepStatus, Written, execute, sample_name, summary};
+pub use run::{
+    Outcome, StepOutcome, StepStatus, Written, execute, notes_before, sample_name, summary,
+};
 
 /// The verb.
 pub const VERB: &str = "chain";

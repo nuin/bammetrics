@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/verdict", "crates/report", "crates/formats", "crates/pdf", "crates/cli", "crates/py"]
+members = ["crates/core", "crates/verdict", "crates/report", "crates/formats", "crates/pdf", "crates/cli", "crates/py", "crates/embed"]
 exclude = ["vendor"]
 
 [workspace.package]
@@ -15,6 +15,8 @@ bammetrics-verdict = { path = "crates/verdict", version = "0.34.6" }
 bammetrics-report = { path = "crates/report", version = "0.34.6" }
 bammetrics-formats = { path = "crates/formats", version = "0.34.6" }
 bammetrics-pdf = { path = "crates/pdf", version = "0.34.6" }
+bammetrics-cli = { path = "crates/cli", version = "0.34.6", default-features = false }
+bammetrics-embed = { path = "crates/embed", version = "0.34.6" }
 clap = { version = "4", features = ["derive", "string"] }
 libc = "0.2"
 hashbrown = { version = "0.17", default-features = false }

@@ -1,0 +1,28 @@
+[package]
+name = "bammetrics-embed"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The BAMmetrics C library: JSON in, JSON out (schema bammetrics.embed/1), a cancel flag per call"
+publish = false
+
+[lib]
+name = "bammetrics_embed"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# The tool name `__panic`, which panics inside a call: the tests of the
+# panic path (crates/embed/tests/ffi.rs). Never on in a release build.
+test-panic = []
+
+[dependencies]
+# Parquet on (bm_read_table reads it); the PDF report never (docs/07 ED15).
+bammetrics-cli = { workspace = true, default-features = false, features = ["parquet"] }
+bammetrics-core.workspace = true
+bammetrics-formats = { workspace = true, features = ["parquet"] }
+bammetrics-verdict.workspace = true
+
+[dev-dependencies]
+# The crate itself with `__panic`, so `cargo test` runs the panic tests.
+bammetrics-embed = { workspace = true, features = ["test-panic"] }

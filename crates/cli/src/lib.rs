@@ -166,6 +166,29 @@ fn text_arguments(args: impl Iterator<Item = std::ffi::OsString>) -> error::Resu
         .collect()
 }
 
+/// The registry tool `name` and the arguments its Picard face runs it on:
+/// `picard_args` with the positional files of `CompareSAMs` and the default
+/// `OUTPUT` of `CreateSequenceDictionary` and `BuildBamIndex` spelled out,
+/// as `bammetrics NAME KEY=VALUE ...` takes them. An unknown name is a usage
+/// error.
+pub fn tool_arguments(
+    name: &str,
+    picard_args: &[String],
+) -> error::Result<(&'static registry::Tool, Vec<String>)> {
+    let tool = registry::find(name)
+        .ok_or_else(|| error::Error::Usage(format!("{name} is not a tool of bammetrics")))?;
+    let args = if tool.name == bammetrics_core::compare_sams::TOOL.name {
+        bammetrics_core::compare_sams::picard_arguments(picard_args)?
+    } else if tool.name == create_sequence_dictionary::TOOL.name {
+        create_sequence_dictionary::with_default_output(picard_args)?
+    } else if tool.name == bammetrics_core::build_bam_index::TOOL.name {
+        bammetrics_core::build_bam_index::with_default_output(picard_args)?
+    } else {
+        picard_args.to_vec()
+    };
+    Ok((tool, args))
+}
+
 /// The Picard face of the registry tool `name` on `picard_args`, run as
 /// `bammetrics NAME KEY=VALUE ...` runs it, with nothing printed: the exit
 /// code, the rows and the standard output text come back in the
@@ -173,24 +196,8 @@ fn text_arguments(args: impl Iterator<Item = std::ffi::OsString>) -> error::Resu
 /// [`bammetrics_core::log::note`], and every file is written. An error
 /// gives the command's exit code through [`error::Error::exit_code`].
 pub fn run_tool(name: &str, picard_args: &[String]) -> error::Result<registry::Status> {
-    let tool = registry::find(name)
-        .ok_or_else(|| error::Error::Usage(format!("{name} is not a tool of bammetrics")))?;
-    let status = if tool.name == bammetrics_core::compare_sams::TOOL.name {
-        tool.call(&bammetrics_core::compare_sams::picard_arguments(
-            picard_args,
-        )?)?
-    } else if tool.name == create_sequence_dictionary::TOOL.name {
-        tool.call(&create_sequence_dictionary::with_default_output(
-            picard_args,
-        )?)?
-    } else if tool.name == bammetrics_core::build_bam_index::TOOL.name {
-        tool.call(&bammetrics_core::build_bam_index::with_default_output(
-            picard_args,
-        )?)?
-    } else {
-        tool.call(picard_args)?
-    };
-    Ok(status)
+    let (tool, args) = tool_arguments(name, picard_args)?;
+    Ok(tool.call(&args)?)
 }
 
 /// Dispatch, in the order of docs/05 section 2.1: (1) a Picard class name
@@ -301,7 +308,7 @@ pub fn run() -> error::Result<u8> {
                 let (format, _) = info::info_format("tools", rest)?;
                 match format {
                     info::InfoFormat::Json => {
-                        events::print_stdout(&info::listing(&Cli::command()).render());
+                        events::print_stdout(&info::tools_listing().render());
                     }
                     info::InfoFormat::Text => print!("{}", info::tools(&Cli::command())),
                 }
