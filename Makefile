@@ -6,7 +6,7 @@ CORPUS := tests/corpus/out
 
 .PHONY: all test lint release corpus reference-metrics concordance golden golden-update budgets a11y python-test wheel wheel-check clean-corpus bench-bam bench bench-wgs fuzz picard-fields
 .PHONY: harness-test deny deflater-spike
-.PHONY: memgate wrappers-check
+.PHONY: memgate wrappers-check fork-check
 
 all: test lint concordance
 
@@ -108,6 +108,12 @@ python-test: corpus release
 
 wheel:
 	.venv/bin/maturin build --release
+
+# tests/python/test_fork.py on this machine, then in the Python images on linux/arm64
+# (scripts/fork-check-linux.sh: needs docker, zig and .venv/bin/maturin).
+fork-check:
+	.venv/bin/pytest tests/python/test_fork.py -q
+	scripts/fork-check-linux.sh
 
 # The wheel as a user installs it: maturin build, a fresh venv with only the
 # wheel and pytest, an import that must resolve inside that venv, then the
