@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+## 0.34.3
+
+Wave E3: Python wheels, sdist, conda recipe and container image, no registry tool (77 tools).
+No change in metric output. The release also ships the source tarball and the recipe files.
+
+### Added
+
+- `scripts/release.sh` builds three `cp311-abi3` wheels (macOS universal2, manylinux x86_64 and
+  aarch64) and the sdist with maturin 1.16.0, features `pdf` and `parquet`, and lists them in
+  `SHA256SUMS`. `requires-python` is `>=3.11`; Pythons 3.11 to 3.14 are checked.
+- The bioconda recipe (`bioconda/meta.yaml`, `build.sh`) and the source tarball
+  `bammetrics-<ver>-src.tar.gz`; `scripts/conda-build.sh` builds it on linux/arm64 and linux/amd64.
+- `Dockerfile` and `scripts/build-image.sh`: the image `bammetrics:<ver>-<arch>` from the musl
+  binaries; an Apptainer SIF builds from it.
+- `scripts/wheel-check.sh WHEEL PYTHON`: a fresh venv, the tool count, the stub and `tests/python`.
+- `BLOCKED_ARTIFACTS` in `scripts/release.env`; `PYTHON_311_IMAGE` and `PYTHON_314_IMAGE` pins.
+- `docs/release.md` results for each artifact.
+- `scripts/release.sh` keeps `MATURIN_PYPI_TOKEN` out of every build, installs maturin with `--require-hashes`, pins zig (`ZIG_VERSION`), checks `gh auth status` under `--publish` and uploads every file `SHA256SUMS` lists.
+
+## 0.34.2
+
+Wave E2: release artifacts, no registry tool (77 tools). No change in metric output.
+
+### Added
+
+- `scripts/release.sh`: static x86_64 and aarch64 musl binaries (Docker, pinned images), a
+  macOS universal binary (rustup toolchain 1.100.0), one tarball each, a CycloneDX 1.5 SBOM
+  with a timestamp and serial number fixed by the commit, `SHA256SUMS`, `BUILDINFO` and the
+  Homebrew formula `bammetrics.rb`. `--snapshot`, `--tag`, `--dry-run`, `--publish`, `--clean`.
+- `scripts/linux-bammetrics` and `scripts/rosetta-bammetrics`, shims that run the Linux and the
+  x86_64 macOS binary for the harnesses through `BAMMETRICS_BIN`.
+- `docs/release.md`.
+
 ## 0.34.1
 
 Wave E1: the machine contract, no registry tool (77 tools).

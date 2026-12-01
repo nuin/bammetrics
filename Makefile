@@ -115,10 +115,11 @@ wheel:
 # stub the wheel ships against bammetrics.pyi, then mypy over the stub and the
 # calls in tests/python/stub_types.py. Catches a stale wheel or stub.
 WHEEL_CHECK := target/wheel-check
+PYTHON ?= python3
 wheel-check:
 	rm -rf $(WHEEL_CHECK)
-	.venv/bin/maturin build --release -i python3 --out $(WHEEL_CHECK)/dist
-	python3 -m venv $(WHEEL_CHECK)/venv
+	.venv/bin/maturin build --release -i $(PYTHON) --out $(WHEEL_CHECK)/dist
+	$(PYTHON) -m venv $(WHEEL_CHECK)/venv
 	$(WHEEL_CHECK)/venv/bin/pip install -q pytest mypy $(WHEEL_CHECK)/dist/*.whl
 	$(WHEEL_CHECK)/venv/bin/mypy --cache-dir=$(WHEEL_CHECK)/mypy-cache bammetrics.pyi tests/python/stub_types.py
 	cd $(WHEEL_CHECK) && venv/bin/python -c "import bammetrics, sys; f = bammetrics.__file__; \
