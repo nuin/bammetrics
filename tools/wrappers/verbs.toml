@@ -3,6 +3,8 @@
 #   group         one of the 12 groups, in the order they first appear here
 #   out           output suffix when the listing's extensions are empty; ".d" makes -o a directory
 #   required_ext  on a prefix tool, the extensions always written; the others are optional
+#   absent_ok     extensions written on a usual input and absent on some: optional in WDL and CWL,
+#                 still declared in Galaxy (it copies a file only when it exists)
 #   written_out   option name -> suffix: a path option the tool writes, declared as an output
 #   extra_out     output id -> suffix: an output the listing does not show
 #   input_roles   option name -> role (bam|vcf|fasta|interval|text|metrics|prefix), over [input_roles]
@@ -40,6 +42,8 @@ TRUTH_VCF = "vcf"
 
 [verb.insert-size]
 group = "metrics"
+# No file when every orientation falls under MINIMUM_PCT (a BAM with no pair), as in Picard.
+absent_ok = [".insert_size_metrics"]
 
 [verb.alignment-summary]
 group = "metrics"
@@ -70,6 +74,8 @@ out = ".library_complexity_metrics"
 [verb.multiple-metrics]
 group = "metrics"
 required_ext = [".alignment_summary_metrics", ".insert_size_metrics", ".quality_distribution_metrics", ".quality_by_cycle_metrics", ".base_distribution_by_cycle_metrics"]
+# --program picks the files, and insert size writes none on a BAM with no pair.
+absent_ok = [".alignment_summary_metrics", ".insert_size_metrics", ".quality_distribution_metrics", ".quality_by_cycle_metrics", ".base_distribution_by_cycle_metrics"]
 
 [verb.wgs]
 group = "metrics"

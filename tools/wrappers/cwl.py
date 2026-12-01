@@ -253,7 +253,7 @@ def outputs_of(verb: Verb) -> dict:
         elif suffix.endswith(".d"):
             out[name] = {"type": "Directory", "outputBinding": {"glob": f"$(inputs.prefix + {scalar(suffix)})"}}
         else:
-            optional = o.optional or (verb.name == "chain" and o.kind == "manifest")
+            optional = o.optional or o.absent_ok or (verb.name == "chain" and o.kind == "manifest")
             out[name] = {"type": "File?" if optional else "File", "outputBinding": {"glob": f"$(inputs.prefix + {scalar(suffix)})"}}
     if verb.output_mode == "prefix":
         pattern = ".*" if verb.name == "chain" else "*"

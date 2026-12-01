@@ -28,6 +28,7 @@ The inputs are `integrations/tools.json` (the listing, committed as written) and
 - `--threads` is the engine's cpu count. `--no-config` goes on every tool verb, `chain`, `qc` and `plan`.
 - `-R` is passed only where `REFERENCE_SEQUENCE` is a value option, and to `chain`, `qc` and `doctor`; `.fai` and `.dict` are staged beside the FASTA. `--tmp-dir` is passed where `TMP_DIR` is a value option, and to `chain` and `qc`.
 - Exit codes 10 and 11 are success unless `fail_on` is set. `compare-metrics`, `compare-s-a-ms` and `check-duplicate-marking` also accept 1, `check-terminator-block` accepts 100.
+- `insert-size` writes no file on a BAM with no pair, and `multiple-metrics` writes only the files of its `--program` values. Those outputs are `File?` in WDL and CWL. Galaxy copies an output only when it exists. A Snakemake rule fails when a file it names is missing, so name only the files the input gives.
 - `TZ=UTC` is set for `arrays-variant-calling`, `create-baf-regress-file` and `create-verify-i-d-intensity-contamination-file`.
 - A chain wrapper declares `PREFIX.manifest.json` as an output and takes an optional manifest that turns on `--resume`. Step words are checked: no option, absolute path or `..`.
 - Nextflow carries the nf-core `container` directive. WDL and CWL carry none, because Sprocket rejects an optional `container`.

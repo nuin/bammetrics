@@ -243,6 +243,13 @@ run_wdl() {
     || { tail -20 "$work/run.log" >&2; die "miniwdl run failed"; }
   grep -q '"insert_size.insert_size_metrics"' "$work/run.json" || die "miniwdl run: no insert_size_metrics output"
   grep -q '"sample": "a b"' "$work"/runs/*/out/insert_size_metrics/smoke.insert_size_metrics || die "miniwdl run: the sample name did not arrive unchanged"
+  # A BAM with no pair: insert-size exits 0 and writes no file, so the output must be optional.
+  (cd "$work" && PATH="$ROOT/target/release:$PATH" "$miniwdl" run "$ROOT/integrations/wdl/bammetrics_metrics.wdl" --cfg "$work/miniwdl.cfg" \
+    --task insert_size --dir "$work/runs-empty" bam_input="$ROOT/tests/data/no_reads.bam" prefix=empty >"$work/empty.json" 2>"$work/empty.log") \
+    || { tail -20 "$work/empty.log" >&2; die "miniwdl run of insert_size on a BAM with no pair failed"; }
+  (cd "$work" && PATH="$ROOT/target/release:$PATH" "$miniwdl" run "$ROOT/integrations/wdl/bammetrics_metrics.wdl" --cfg "$work/miniwdl.cfg" \
+    --task multiple_metrics --dir "$work/runs-empty" bam_input="$ROOT/tests/data/no_reads.bam" prefix=empty >"$work/empty-multiple.json" 2>"$work/empty-multiple.log") \
+    || { tail -20 "$work/empty-multiple.log" >&2; die "miniwdl run of multiple_metrics on a BAM with no pair failed"; }
   echo "wdl: ok"
 }
 
@@ -268,6 +275,12 @@ run_cwl() {
     --input "$data/insert_size.bam" --prefix smoke --steps "insert-size quality-yield" >"$work/chain.log" 2>&1) \
     || { tail -20 "$work/chain.log" >&2; die "cwltool run of chain failed"; }
   [ -s "$work/chain/smoke.insert_size_metrics" ] && [ -s "$work/chain/smoke.quality_yield_metrics" ] || die "cwltool run of chain: a metrics file is missing"
+  # A BAM with no pair: insert-size exits 0 and writes no file, so the output must be optional.
+  for f in insert-size multiple-metrics; do
+    (cd "$work" && "$cwltool" --no-container --outdir "$work/empty-$f" "$ROOT/integrations/cwl/$f.cwl" \
+      --input "$data/no_reads.bam" --prefix empty >"$work/empty-$f.log" 2>&1) \
+      || { tail -20 "$work/empty-$f.log" >&2; die "cwltool run of $f on a BAM with no pair failed"; }
+  done
   echo "cwl: ok"
 }
 

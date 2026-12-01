@@ -97,6 +97,6 @@ inputs:
       position: 10
 outputs:
   insert_size_metrics:
-    type: File
+    type: "File?"
     outputBinding:
       glob: "$(inputs.prefix + \".insert_size_metrics\")"

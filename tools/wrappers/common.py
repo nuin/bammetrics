@@ -53,6 +53,7 @@ class Output:
     kind: str
     optional: bool
     flag: str = ""  # the flag that takes this path; empty when -o names it or stdout is captured
+    absent_ok: bool = False  # written on a usual input, absent on some (insert size on a BAM with no pair)
 
 
 @dataclass(frozen=True)
@@ -132,6 +133,10 @@ def _input(opt: dict, role: str, positional: bool) -> Input:
 
 def _tool_outputs(name: str, entry: dict, cfg: dict, by: dict) -> tuple[list[Output], str]:
     files, ext, out = entry["files"], entry["extensions"], cfg.get("out")
+    absent = set(cfg.get("absent_ok", []))
+    unknown = sorted(absent - set(ext))
+    if unknown:
+        raise ValueError(f"{name}: absent_ok names {unknown}, which the listing does not write")
     outs: list[Output] = []
     if files == "prefix":
         mode = "prefix"
@@ -139,11 +144,11 @@ def _tool_outputs(name: str, entry: dict, cfg: dict, by: dict) -> tuple[list[Out
             raise ValueError(f"{name}: files prefix with no extensions")
         for e in ext:
             optional = "required_ext" in cfg and e not in cfg["required_ext"]
-            outs.append(Output(out_id(e), "{prefix}" + e, out_kind(e), optional))
+            outs.append(Output(out_id(e), "{prefix}" + e, out_kind(e), optional, absent_ok=e in absent))
     elif files == "single" and ext:
         mode = "file"
         for e in ext:
-            outs.append(Output(out_id(e), "{prefix}" + e, out_kind(e), False))
+            outs.append(Output(out_id(e), "{prefix}" + e, out_kind(e), False, absent_ok=e in absent))
     else:
         if out is None:
             raise ValueError(f"{name}: no extensions and no `out` in verbs.toml")

@@ -64,7 +64,7 @@ task insert_size {
     exit $rc
   >>>
   output {
-    File insert_size_metrics = "~{prefix}.insert_size_metrics"
+    File? insert_size_metrics = "~{prefix}.insert_size_metrics"
   }
   runtime {
     cpu: cpu
@@ -755,11 +755,11 @@ task multiple_metrics {
     exit $rc
   >>>
   output {
-    File alignment_summary_metrics = "~{prefix}.alignment_summary_metrics"
-    File insert_size_metrics = "~{prefix}.insert_size_metrics"
-    File quality_distribution_metrics = "~{prefix}.quality_distribution_metrics"
-    File quality_by_cycle_metrics = "~{prefix}.quality_by_cycle_metrics"
-    File base_distribution_by_cycle_metrics = "~{prefix}.base_distribution_by_cycle_metrics"
+    File? alignment_summary_metrics = "~{prefix}.alignment_summary_metrics"
+    File? insert_size_metrics = "~{prefix}.insert_size_metrics"
+    File? quality_distribution_metrics = "~{prefix}.quality_distribution_metrics"
+    File? quality_by_cycle_metrics = "~{prefix}.quality_by_cycle_metrics"
+    File? base_distribution_by_cycle_metrics = "~{prefix}.base_distribution_by_cycle_metrics"
     File? gc_bias_detail_metrics = "~{prefix}.gc_bias.detail_metrics"
     File? gc_bias_summary_metrics = "~{prefix}.gc_bias.summary_metrics"
     File? quality_yield_metrics = "~{prefix}.quality_yield_metrics"

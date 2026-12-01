@@ -273,7 +273,7 @@ def output_lines(verb: Verb, taken: set[str]) -> list[str]:
             lines.append(f'Array[File] {name} = glob("~{{prefix}}{suffix}/*")')
         elif o.optional and o.flag:
             lines.append(f'File? {name} = if select_first([want_{o.id}, false]) then "~{{prefix}}{suffix}" else None')
-        elif o.optional:
+        elif o.optional or o.absent_ok:
             lines.append(f'File? {name} = "~{{prefix}}{suffix}"')
         else:
             lines.append(f'File {name} = "~{{prefix}}{suffix}"')

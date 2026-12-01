@@ -71,6 +71,8 @@ def test_every_verb_has_an_output_rule(model):
     multiple = {o.pattern: o.optional for o in model.verbs["multiple-metrics"].outputs}
     assert multiple["{prefix}.alignment_summary_metrics"] is False
     assert multiple["{prefix}.telomere_metrics"] is True
+    assert all(o.absent_ok for o in model.verbs["multiple-metrics"].outputs if not o.optional)
+    assert model.verbs["insert-size"].outputs[0].absent_ok
     patterns = {o.pattern for o in model.verbs["chain"].outputs}
     assert patterns == {"{prefix}.*", "{prefix}.manifest.json"}
 
@@ -355,6 +357,11 @@ def test_wdl_tasks(model):
     assert "export TZ='UTC'" in files["wdl/bammetrics_vcf.wdl"]
     assert "returnCodes: [0, 1, 10, 11]" in files["wdl/bammetrics_formats.wdl"]
     assert "returnCodes: [0, 10, 11, 100]" in files["wdl/bammetrics_checks.wdl"]
+    metrics = files["wdl/bammetrics_metrics.wdl"]
+    assert 'File? insert_size_metrics = "~{prefix}.insert_size_metrics"' in metrics
+    multiple = metrics[metrics.index("task multiple_metrics {"):]
+    multiple = multiple[: multiple.index("\n}\n")]
+    assert "File? alignment_summary_metrics" in multiple and "    File " not in multiple.split("output {")[1]
 
 
 @pytest.mark.parametrize("text", ["a b", "it's", "$HOME", "+", "", "a\"b`c\\d", "x\ny", "*?[z]"])
@@ -413,6 +420,9 @@ def test_cwl_tools(model):
     assert "InitialWorkDirRequirement" in chain and '"$(inputs.manifest ? \\"--resume\\" : null)"' in chain
     assert "not allowed" in chain and "manifest_out:" in chain
     assert "type: stdout" in files["cwl/doctor.cwl"] and "stdout:" in files["cwl/doctor.cwl"]
+    for name in ("insert-size", "multiple-metrics"):
+        outputs = files[f"cwl/{name}.cwl"].split("\noutputs:\n")[1]
+        assert "type: File\n" not in outputs, name
 
 
 def test_smoke_equal(tmp_path):

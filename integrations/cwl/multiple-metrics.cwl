@@ -121,23 +121,23 @@ inputs:
       position: 10
 outputs:
   alignment_summary_metrics:
-    type: File
+    type: "File?"
     outputBinding:
       glob: "$(inputs.prefix + \".alignment_summary_metrics\")"
   insert_size_metrics:
-    type: File
+    type: "File?"
     outputBinding:
       glob: "$(inputs.prefix + \".insert_size_metrics\")"
   quality_distribution_metrics:
-    type: File
+    type: "File?"
     outputBinding:
       glob: "$(inputs.prefix + \".quality_distribution_metrics\")"
   quality_by_cycle_metrics:
-    type: File
+    type: "File?"
     outputBinding:
       glob: "$(inputs.prefix + \".quality_by_cycle_metrics\")"
   base_distribution_by_cycle_metrics:
-    type: File
+    type: "File?"
     outputBinding:
       glob: "$(inputs.prefix + \".base_distribution_by_cycle_metrics\")"
   gc_bias_detail_metrics:
