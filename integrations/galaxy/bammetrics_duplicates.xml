@@ -6,12 +6,7 @@
         <import>macros.xml</import>
     </macros>
     <expand macro="requirements"/>
-    <stdio>
-        <exit_code range="1" level="warning"/>
-        <exit_code range="2:9" level="fatal"/>
-        <exit_code range="10:11" level="warning"/>
-        <exit_code range="12:" level="fatal"/>
-    </stdio>
+    <expand macro="stdio"/>
     <version_command>bammetrics --version</version_command>
     <command><![CDATA[
         #if $reference_fasta
@@ -141,6 +136,7 @@
                 #if str($verb_cond.o_max_records_in_ram) not in ('', 'None')
                     --max-records-in-ram '$verb_cond.o_max_records_in_ram'
                 #end if
+                || { rc=\$?; case \$rc in 1) ;; *) exit \$rc;; esac; }
         #end if
     ]]></command>
     <inputs>
@@ -236,7 +232,8 @@ where the verb is a Picard tool. The verbs:
 * **check-duplicate-marking**: checks that every record of a queryname carries the same duplicate flag, as Picard's CheckDuplicateMarking does: the bad querynames (one line per record that disagrees) to -o or standard output, the summary on standard error (dropped by --verbosity as Picard's log line is), exit 1 when any record disagrees. A BAM that is not queryname sorted is sorted in memory.
 
 A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)
-are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).
+end the job well unless Fail on is set. A compare verb that finds files that differ (exit 1) and check-terminator-block
+on a defective BGZF terminator (exit 100) end it well too. Any other nonzero exit code fails the job.
     ]]></help>
     <expand macro="citations"/>
 </tool>

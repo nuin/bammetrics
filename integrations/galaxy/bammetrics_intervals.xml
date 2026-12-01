@@ -248,7 +248,8 @@ where the verb is a Picard tool. The verbs:
 * **create-sequence-dictionary**: writes a sequence dictionary: @HD, then one @SQ line per FASTA sequence with SN, LN, M5 and UR. In picard format -o FILE refuses an existing file, as Picard does; the other formats replace it, as every verb does.
 
 A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)
-are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).
+end the job well unless Fail on is set. A compare verb that finds files that differ (exit 1) and check-terminator-block
+on a defective BGZF terminator (exit 100) end it well too. Any other nonzero exit code fails the job.
     ]]></help>
     <expand macro="citations"/>
 </tool>

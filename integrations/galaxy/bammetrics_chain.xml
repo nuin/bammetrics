@@ -6,11 +6,7 @@
         <import>macros.xml</import>
     </macros>
     <expand macro="requirements"/>
-    <stdio>
-        <exit_code range="1:9" level="fatal"/>
-        <exit_code range="10:11" level="warning"/>
-        <exit_code range="12:" level="fatal"/>
-    </stdio>
+    <expand macro="stdio"/>
     <version_command>bammetrics --version</version_command>
     <command><![CDATA[
         #if $reference_fasta
@@ -53,11 +49,11 @@
                 #if str($verb_cond.o_validation_stringency) not in ('', 'None')
                     --validation-stringency '$verb_cond.o_validation_stringency'
                 #end if
-                $verb_cond.o_resume
                 #if str($verb_cond.o_recipe) not in ('', 'None')
                     --recipe '$verb_cond.o_recipe'
                 #end if
                 $verb_cond.o_dry_run
+                || { rc=\$?; case \$rc in 10|11) ;; *) exit \$rc;; esac; }
         #end if
     ]]></command>
     <inputs>
@@ -69,14 +65,15 @@
             <when value="chain">
                 <param name="i_input" type="data" format="bam,cram,sam" label="Input"/>
                 <param name="i_plan" type="data" format="txt,tabular,data" optional="true" label="Plan"/>
-                <param name="steps" type="text" label="Steps" help="The steps of the chain in the short grammar, for example mark-duplicates insert-size"/>
+                <param name="steps" type="text" label="Steps" help="The steps of the chain in the short grammar, for example mark-duplicates insert-size: step words and +, no option and no path">
+                    <validator type="regex" message="step words (a-z, 0-9, -) and + only">^[a-z0-9][a-z0-9-]*( +(\+|[a-z0-9][a-z0-9-]*))*$</validator>
+                </param>
                 <param name="o_format" type="text" optional="true" label="Format" help="picard first: a chain names Picard files. A list (picard,json) adds each further format beside every metrics file, as FILE.json. A step takes its own --format."/>
                 <param name="o_also" type="text" optional="true" label="Also" help="Further formats, one or a list: json, jsonl, tsv, csv, parquet, xlsx, docx or sql beside every metrics file; markdown as PREFIX.report.md."/>
                 <param name="o_sample" type="text" optional="true" label="Sample" help="Sample name for the json and jsonl forms (default the first @RG SM, else the source name); never written into a Picard file."/>
                 <param name="o_sort_memory" type="text" optional="true" label="Sort memory" help="Bytes a sort-sam step holds before a sorted run spills to --tmp-dir: a number, or one with K, M, G or T (1024 based; 2G, 512MiB). Default 2G."/>
                 <param name="o_force_space" type="boolean" truevalue="--force-space" falsevalue="" checked="false" label="Force space" help="Run when the estimated temporary and output bytes exceed the free space of their file system; without it the chain refuses before the first read."/>
                 <param name="o_validation_stringency" type="text" optional="true" label="Validation stringency" help="How a SAM text source is checked: STRICT (default), LENIENT or SILENT. A BAM or CRAM source is read the same at every value."/>
-                <param name="o_resume" type="boolean" truevalue="--resume" falsevalue="" checked="false" label="Resume" help="Skip each step whose record in PREFIX.manifest.json matches (verb, options, input and output fingerprints) and whose upstream steps are skipped too; the read starts at a kept stream (--keep) or at the BAM a skipped write step wrote (-o out.bam), in place of the source. Writes the manifest."/>
                 <param name="o_recipe" type="text" optional="true" label="Recipe" help="Run a named chain (bammetrics recipes lists them): its steps in place of the command line's. STEP.option=value sets an option of one of its steps; a last qc step may follow."/>
                 <param name="o_dry_run" type="boolean" truevalue="--dry-run" falsevalue="" checked="false" label="Dry run" help="Print the plan and run nothing: the segments, which transform replays or spools, the files of each step, the estimated temporary disk and memory."/>
             </when>
@@ -107,7 +104,8 @@ where the verb is a Picard tool. The verbs:
 * **chain**: Several steps on one BAM in one process: BAM + STEP [+ STEP ...], or --plan FILE.
 
 A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)
-are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).
+end the job well unless Fail on is set. A compare verb that finds files that differ (exit 1) and check-terminator-block
+on a defective BGZF terminator (exit 100) end it well too. Any other nonzero exit code fails the job.
     ]]></help>
     <expand macro="citations"/>
 </tool>

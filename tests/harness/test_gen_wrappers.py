@@ -307,7 +307,7 @@ def test_galaxy_tools(model):
     macros = ET.fromstring(files["galaxy/macros.xml"])
     assert macros.find("token").text == "0.34.4"
     stdio = macros.find("xml[@name='stdio']/stdio")
-    assert [(e.get("range"), e.get("level")) for e in stdio] == [("1:9", "fatal"), ("10:11", "warning"), ("12:", "fatal")]
+    assert [(e.get("range"), e.get("level")) for e in stdio] == [(":-1", "fatal"), ("1:", "fatal")]
     assert {p.get("name") for p in macros.findall("xml[@name='reference_inputs']/param")} == {
         "reference_fasta", "reference_fai", "reference_dict"}
     for group, verbs in model.groups.items():
@@ -320,6 +320,7 @@ def test_galaxy_tools(model):
         assert whens == verbs
         assert [o.get("value") for o in root.findall("inputs/conditional/param[@name='verb']/option")] == verbs
         assert len(root.findall("tests/test")) == 1
+        assert root.find("stdio") is None and root.find("expand[@macro='stdio']") is not None
         assert root.find("tests/test//has_text") is not None or root.find("tests/test//has_size") is not None
     links = galaxy.links(model)
     assert links and all(t.startswith("../../../tests/data/") for t in links.values())
@@ -327,13 +328,70 @@ def test_galaxy_tools(model):
         assert (ROOT / "tests" / "data" / target.removeprefix("../../../tests/data/")).exists(), link
 
 
-def test_galaxy_checks_stdio_lowers_ok_codes():
+def galaxy_block(model, verb: str) -> str:
+    """The command text of one verb of a Galaxy tool, from its `#if` or `#elif` to the next."""
+    from wrappers import galaxy
+
+    group = model.verbs[verb].group
+    text = galaxy.generate(model)[f"galaxy/{galaxy.tool_id(group)}.xml"]
+    command = text[text.index("<command>"):text.index("</command>")]
+    start = re.search(rf"#(el)?if \$verb_cond.verb == '{verb}'", command).end()
+    end = re.search(r"\n\s*#(elif \$verb_cond.verb|end if\n\s*\]\])", command[start:])
+    return command[start:start + end.start()]
+
+
+def test_galaxy_exit_codes_per_verb(model):
+    from wrappers import galaxy
+
+    accept = {
+        "compare-metrics": "1", "compare-s-a-ms": "1", "check-duplicate-marking": "1",
+        "check-terminator-block": "100", "chain": "10|11",
+    }
+    for name, verb in model.verbs.items():
+        block = galaxy_block(model, name)
+        cases = re.findall(r"case \\\$rc in ([0-9|]+)\)", block)
+        if name in ("qc", "check", "doctor"):
+            assert cases == ["10|11"], name
+            assert "#if str($verb_cond.o_fail_on) in ('', 'None')" in block, name
+        elif name in accept:
+            assert cases == [accept[name]], name
+        else:
+            assert cases == [], name
+    for name in ("mark-duplicates", "duplicate-metrics", "bam-index-stats", "convert", "accumulate-quality-yield"):
+        assert "rc=" not in galaxy_block(model, name), name
+    assert galaxy.exit_lines(model.verbs["plan"]) == []
+
+
+@pytest.mark.parametrize(("code", "accepted", "want"), [
+    (0, "1", 0), (1, "1", 0), (2, "1", 2), (100, "100", 0), (1, "100", 1), (10, "10|11", 0), (11, "10|11", 0), (12, "10|11", 12),
+])
+def test_galaxy_exit_shell(code, accepted, want):
+    from wrappers import galaxy
+
+    class Verb:
+        ok_codes = (0, *map(int, accepted.split("|")))
+        options = ()
+
+    line = galaxy.exit_lines(Verb)[0].strip().replace("\\$", "$")
+    done = subprocess.run(["sh", "-c", f"(exit {code}) {line}"])
+    assert done.returncode == want
+
+
+def test_galaxy_chain_steps_are_words_only(model):
     import xml.etree.ElementTree as ET
 
-    tool = ET.parse(ROOT / "integrations/galaxy/bammetrics_checks.xml").getroot()
-    stdio = [(e.get("range"), e.get("level")) for e in tool.find("stdio")]
-    assert ("1", "warning") in stdio and ("100", "warning") in stdio
-    assert ("10:11", "warning") in stdio
+    from wrappers import galaxy
+
+    root = ET.fromstring(galaxy.generate(model)["galaxy/bammetrics_chain.xml"])
+    steps = root.find("inputs/conditional/when[@value='chain']/param[@name='steps']")
+    pattern = steps.find("validator[@type='regex']").text
+    assert pattern == galaxy.STEP_WORDS
+    for good in ("insert-size", "insert-size quality-yield", "mark-duplicates + insert-size", "sort-sam + write"):
+        assert re.match(pattern, good), good
+    for bad in ("insert-size -o /abs", "write /abs/file", "--plan f", "write ../x.bam", "a;b", "a $(x)", " a", "a\nb", ""):
+        assert not re.match(pattern, bad), bad
+    assert root.find("inputs/conditional/when[@value='chain']/param[@name='o_resume']") is None
+    assert "o_resume" not in galaxy_block(model, "chain")
 
 
 def test_wdl_tasks(model):

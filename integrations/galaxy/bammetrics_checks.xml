@@ -6,14 +6,7 @@
         <import>macros.xml</import>
     </macros>
     <expand macro="requirements"/>
-    <stdio>
-        <exit_code range="1" level="warning"/>
-        <exit_code range="2:9" level="fatal"/>
-        <exit_code range="10:11" level="warning"/>
-        <exit_code range="12:99" level="fatal"/>
-        <exit_code range="100" level="warning"/>
-        <exit_code range="101:" level="fatal"/>
-    </stdio>
+    <expand macro="stdio"/>
     <version_command>bammetrics --version</version_command>
     <command><![CDATA[
         #if $reference_fasta
@@ -63,12 +56,14 @@
                 #if str($verb_cond.o_max_records_in_ram) not in ('', 'None')
                     --max-records-in-ram '$verb_cond.o_max_records_in_ram'
                 #end if
+                || { rc=\$?; case \$rc in 1) ;; *) exit \$rc;; esac; }
         #elif $verb_cond.verb == 'check-terminator-block'
             bammetrics check-terminator-block
                 '$verb_cond.i_input'
                 --no-config
                 --threads \${GALAXY_SLOTS:-1}
                 -o out.terminator.txt
+                || { rc=\$?; case \$rc in 100) ;; *) exit \$rc;; esac; }
         #end if
     ]]></command>
     <inputs>
@@ -135,7 +130,8 @@ where the verb is a Picard tool. The verbs:
 * **check-terminator-block**: says how a BGZF file (a BAM, a bgzip VCF) ends, as Picard's CheckTerminatorBlock does: HAS_TERMINATOR_BLOCK, HAS_HEALTHY_LAST_BLOCK or DEFECTIVE to -o or standard output, read from the last 64 KiB of the file, exit 100 on DEFECTIVE.
 
 A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)
-are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).
+end the job well unless Fail on is set. A compare verb that finds files that differ (exit 1) and check-terminator-block
+on a defective BGZF terminator (exit 100) end it well too. Any other nonzero exit code fails the job.
     ]]></help>
     <expand macro="citations"/>
 </tool>

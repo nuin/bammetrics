@@ -4,6 +4,11 @@ Each bammetrics_<group>.xml has a `verb` select inside a conditional, one <when>
 the group holding that verb's typed options, and outputs filtered by the chosen verb. The
 reference is three optional data inputs (FASTA, .fai, .dict) linked as ref.fa, ref.fa.fai and
 ref.dict in the job. test-data/ holds symbolic links to tests/data, made by `links`.
+
+Galaxy's <stdio> holds for the whole group, so it fails every nonzero exit code, and each verb
+accepts its own codes in the command (`exit_lines`): 10 and 11 unless `fail_on` is set, 1 for a
+compare verb, 100 for check-terminator-block. The chain `steps` text reaches the command unquoted,
+so a validator lets through only step words and `+` (`STEP_WORDS`).
 """
 
 from __future__ import annotations
@@ -24,6 +29,9 @@ OUT_FORMATS = {
     "metrics": "tabular", "bam": "bam", "index": "bai", "vcf": "vcf", "interval": "interval",
     "bed": "bed", "text": "txt", "manifest": "json",
 }
+# The chain steps: words of lower-case letters, digits and `-` that start with a letter or a
+# digit, and `+`. No option (a word starting with `-`), no path (`/`, `.`).
+STEP_WORDS = r"^[a-z0-9][a-z0-9-]*( +(\+|[a-z0-9][a-z0-9-]*))*$"
 FTYPES = {".bam": "bam", ".vcf": "vcf", ".bed": "bed", ".dict": "txt", ".txt": "txt"}
 
 # The test of each group: the verb, its inputs (file names under tests/data) and the text its
@@ -124,13 +132,40 @@ def want_param(verb: Verb, o) -> str:
     )
 
 
+def options_of(verb: Verb) -> list[Option]:
+    """The options a param carries. A chain has no --resume: a Galaxy job starts in a new
+    directory, where an earlier run's manifest skips no step."""
+    return [o for o in verb.options if not (verb.name == "chain" and o.id == "resume")]
+
+
+def exit_lines(verb: Verb) -> list[str]:
+    """The shell after the verb that accepts its ok codes; every other nonzero code stays fatal."""
+    accepted = [c for c in verb.ok_codes if c != 0]
+    static = [c for c in accepted if c not in (10, 11)]
+
+    def accept(codes: list[int]) -> str:
+        return "    || { rc=\\$?; case \\$rc in " + "|".join(map(str, codes)) + ") ;; *) exit \\$rc;; esac; }"
+
+    gated = any(o.id == "fail_on" for o in verb.options) and len(static) < len(accepted)
+    if not gated:
+        return [accept(accepted)] if accepted else []
+    lines = ["#if str($verb_cond.o_fail_on) in ('', 'None')", accept(accepted)]
+    if static:
+        lines += ["#else", accept(static)]
+    return lines + ["#end if"]
+
+
 def when_block(verb: Verb) -> list[str]:
     lines = [f'<when value="{verb.name}">']
     for i in verb.inputs:
         lines.append("    " + param_input(verb, i))
     if verb.name == "chain":
-        lines.append('    <param name="steps" type="text" label="Steps" help="The steps of the chain in the short grammar, for example mark-duplicates insert-size"/>')
-    for o in verb.options:
+        lines += [
+            '    <param name="steps" type="text" label="Steps" help="The steps of the chain in the short grammar, for example mark-duplicates insert-size: step words and +, no option and no path">',
+            f'        <validator type="regex" message="step words (a-z, 0-9, -) and + only">{escape(STEP_WORDS)}</validator>',
+            "    </param>",
+        ]
+    for o in options_of(verb):
         lines += ["    " + ln for ln in param_option(o)]
     for o in verb.outputs:
         if o.flag and o.optional:
@@ -218,7 +253,7 @@ def command_lines(verb: Verb) -> list[str]:
             add(f"    {o.flag} out{suffix(o.pattern)}")
         elif o.flag:
             add(f"    {vc}.want_{o.id}")
-    for o in verb.options:
+    for o in options_of(verb):
         pid = f"{vc}.o_{o.id}"
         if o.type == "bool":
             add(f"    {pid}")
@@ -234,6 +269,7 @@ def command_lines(verb: Verb) -> list[str]:
             out.append(f"{pad}    #end if")
     if verb.output_mode == "stdout":
         add(f"    > out{suffix(main[0].pattern)}")
+    out += [pad + ln for ln in exit_lines(verb)]
     return out
 
 
@@ -330,31 +366,6 @@ def test_block(model: Model, group: str) -> tuple[list[str], list[str]]:
     return lines, files
 
 
-def stdio_lines(verbs: list[Verb]) -> list[str]:
-    """The group's <stdio>: 10 and 11 and every ok code of a verb are warnings, other codes fatal.
-
-    The ranges are disjoint, so no code depends on how Galaxy ranks two matching ranges.
-    """
-    ok = {c for v in verbs for c in v.ok_codes if c != 0}
-    if not ok:
-        return ['    <expand macro="stdio"/>']
-    warn = sorted(ok | {10, 11})
-    segments: list[tuple[int, int, str]] = []
-    for code in range(1, warn[-1] + 1):
-        level = "warning" if code in warn else "fatal"
-        if segments and segments[-1][2] == level and segments[-1][1] == code - 1:
-            segments[-1] = (segments[-1][0], code, level)
-        else:
-            segments.append((code, code, level))
-    lines = ["    <stdio>"]
-    for lo, hi, level in segments:
-        rng = str(lo) if lo == hi else f"{lo}:{hi}"
-        lines.append(f'        <exit_code range="{rng}" level="{level}"/>')
-    lines.append(f'        <exit_code range="{warn[-1] + 1}:" level="fatal"/>')
-    lines.append("    </stdio>")
-    return lines
-
-
 def tool_xml(model: Model, group: str) -> tuple[str, list[str]]:
     verbs = [model.verbs[n] for n in model.groups[group]]
     has_reference = any(v.reference for v in verbs)
@@ -395,7 +406,7 @@ def tool_xml(model: Model, group: str) -> tuple[str, list[str]]:
         '        <import>macros.xml</import>',
         "    </macros>",
         '    <expand macro="requirements"/>',
-        *stdio_lines(verbs),
+        '    <expand macro="stdio"/>',
         "    <version_command>bammetrics --version</version_command>",
         '    <command><![CDATA[',
         *["        " + ln for ln in chain],
@@ -423,7 +434,8 @@ def tool_xml(model: Model, group: str) -> tuple[str, list[str]]:
         help_items,
         "",
         "A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)",
-        "are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).",
+        "end the job well unless Fail on is set. A compare verb that finds files that differ (exit 1) and check-terminator-block",
+        "on a defective BGZF terminator (exit 100) end it well too. Any other nonzero exit code fails the job.",
         "    ]]></help>",
         '    <expand macro="citations"/>',
         "</tool>",
@@ -450,9 +462,8 @@ def macros_xml(model: Model) -> str:
         "    </xml>",
         '    <xml name="stdio">',
         "        <stdio>",
-        '            <exit_code range="1:9" level="fatal"/>',
-        '            <exit_code range="10:11" level="warning"/>',
-        '            <exit_code range="12:" level="fatal"/>',
+        '            <exit_code range=":-1" level="fatal"/>',
+        '            <exit_code range="1:" level="fatal"/>',
         "        </stdio>",
         "    </xml>",
         '    <xml name="citations">',

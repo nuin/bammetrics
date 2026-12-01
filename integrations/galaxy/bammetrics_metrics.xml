@@ -1433,7 +1433,8 @@ where the verb is a Picard tool. The verbs:
 * **rrbs**: METRICS_FILE_PREFIX is a prefix: PREFIX.rrbs_summary_metrics, one row per accumulation unit, and PREFIX.rrbs_detail_metrics, one row per CpG site and unit; Python returns one row per file: file and rows.
 
 A verb that writes a family of files returns them as one list. Exit codes 10 and 11 (a verdict that warns or fails)
-are warnings, not errors, and so is the exit code a verb uses for a normal result (1 for files that differ, 100 for a defective BGZF terminator).
+end the job well unless Fail on is set. A compare verb that finds files that differ (exit 1) and check-terminator-block
+on a defective BGZF terminator (exit 100) end it well too. Any other nonzero exit code fails the job.
     ]]></help>
     <expand macro="citations"/>
 </tool>
