@@ -643,7 +643,7 @@ pub fn py_chain<'py>(
 ) -> PyResult<Py<PyAny>> {
     let argv = argv(py, source, steps, options)?;
     let done = py
-        .detach(|| run(&argv))
+        .detach(move || crate::fresh_thread::run(move || run(&argv)))
         .map_err(|e| verbs::verb_error(&e))?;
     let done = match done {
         Done::Plan(text) => return Ok(PyString::new(py, &text).into_any().unbind()),
@@ -703,7 +703,7 @@ pub fn py_recipe<'py>(
     }
     argv.extend(recipe_qc(py, qc)?);
     let done = py
-        .detach(|| run(&argv))
+        .detach(move || crate::fresh_thread::run(move || run(&argv)))
         .map_err(|e| verbs::verb_error(&e))?;
     let done = match done {
         Done::Plan(text) => return Ok(PyString::new(py, &text).into_any().unbind()),

@@ -64,4 +64,4 @@ No system is blocked. The default-preset `qc` smoke exits 0, because the CLI exi
 
 - nf-core's `bioconda_version` check fails on 12 modules until the package exists on bioconda.
 - The Snakemake `environment.linux-64.pin.txt` needs a published package and is not generated.
-- Container defaults (`quay.io/biocontainers/bammetrics:0.34.4--hdfd78af_0`) name an image that does not exist yet. Regenerate after the bioconda merge.
+- Container defaults (`quay.io/biocontainers/bammetrics:0.34.5--hdfd78af_0`) name an image that does not exist yet. Regenerate after the bioconda merge.

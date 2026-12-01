@@ -9,18 +9,18 @@ OUT
 ## exit
 0
 ## stdout
-1 sample, preset generic v1 (6dd89e), bammetrics 0.34.4
+1 sample, preset generic v1 (6dd89e), bammetrics 0.34.5
 PASS        NA12878  6 pass
 wrote 4 files to OUT, index OUT/index.html
 ## stderr
 ## file NA12878.report.html
 <page not recorded>
 ## file NA12878.report.pdf
-<pdf not recorded: 27 pages, 650029 bytes>
+<pdf not recorded: 27 pages, 649954 bytes>
 ## file NA12878.verdict.json
 {
   "schema": "bammetrics.verdict/1",
-  "tool_version": "0.34.4",
+  "tool_version": "0.34.5",
   "sample": "NA12878",
   "preset": {
     "name": "generic",

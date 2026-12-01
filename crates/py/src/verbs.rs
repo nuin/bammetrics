@@ -863,8 +863,8 @@ pub fn py_qc<'py>(
     args.write_page = write_page.unwrap_or(true);
     args.quiet = true;
     let date = args.date.clone().unwrap_or_else(|| CivilTime::now().iso());
-    let outcome = py
-        .detach(|| engine::execute(&args))
+    let (outcome, args) = py
+        .detach(move || crate::fresh_thread::run(move || engine::execute(&args).map(|o| (o, args))))
         .map_err(|e| cli_error("qc", &e))?;
     let Outcome {
         plan,
@@ -948,8 +948,12 @@ pub fn py_check<'py>(
     let (argv, _) = argv(check_verb, inputs, options, None)?;
     let mut args: CheckArgs = check_verb.parse(&argv).map_err(|e| verb_error(&e))?;
     args.inputs = args.inputs.iter().map(|p| table::check_input(p)).collect();
-    let verdicts = py
-        .detach(|| check::verdicts(&args.inputs, &args.preset))
+    let (verdicts, args) = py
+        .detach(move || {
+            crate::fresh_thread::run(move || {
+                check::verdicts(&args.inputs, &args.preset).map(|v| (v, args))
+            })
+        })
         .map_err(|e| cli_error("check", &e))?;
     let code = check::exit_code(&verdicts, args.fail_on);
     let objects: Vec<Py<Verdict>> = verdicts
@@ -999,7 +1003,7 @@ pub fn py_report(
     let (argv, _) = argv(report_verb, dirs, options, None)?;
     let args: ReportArgs = report_verb.parse(&argv).map_err(|e| verb_error(&e))?;
     let written = py
-        .detach(|| report::write(&args))
+        .detach(move || crate::fresh_thread::run(move || report::write(&args)))
         .map_err(|e| cli_error("report", &e))?;
     Ok(written.files.iter().map(|p| path_text(p)).collect())
 }
@@ -1092,10 +1096,12 @@ pub fn collect_run<'py>(
     let mut args: QcArgs = qc_verb.parse(&argv).map_err(|e| verb_error(&e))?;
     args.quiet = true;
     let (plan, records, inputs) = py
-        .detach(|| {
-            let (plan, records) = engine::collect_tools(&args, &tools)?;
-            let inputs = read_outputs(&records)?;
-            Ok::<_, CliError>((plan, records, inputs))
+        .detach(move || {
+            crate::fresh_thread::run(move || {
+                let (plan, records) = engine::collect_tools(&args, &tools)?;
+                let inputs = read_outputs(&records)?;
+                Ok::<_, CliError>((plan, records, inputs))
+            })
         })
         .map_err(|e| cli_error("collect", &e))?;
     let files = records

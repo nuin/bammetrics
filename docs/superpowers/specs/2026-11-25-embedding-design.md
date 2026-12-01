@@ -150,7 +150,7 @@ Python is the supported in-process route. Rules for a job runner such as RQ:
 |---|---|
 | Release the GIL | Done in `qc`, `check`, `report`, `collect`, `chain` and the per-tool functions |
 | No threads at import | BGZF pools and `SinkWorker`s are created per call. A test imports the module, forks, and runs a chain in the child with a 60 second timeout |
-| Fork after use | A parent that ran BAMmetrics and then forks can leave the child with locked mutexes (CPython warns on fork with threads since 3.12). Use `spawn` or `forkserver`, or keep BAMmetrics calls out of the parent |
+| Fork after use | Measured on macOS: a child forked after a chain aborted with SIGTRAP (libdispatch use-after-free check on std's thread parker), 10 to 12 of 16 to 20 runs. Fixed in 0.34.5: each GIL-free call runs on a fresh thread joined with `pthread_join` (`crates/py/src/fresh_thread.rs`), and `tests/python/test_fork.py` passes under `fork`, `spawn` and `forkserver` |
 | Cancel | A runner kills a subprocess but cannot kill an in-process call. Long jobs use the CLI unless a hard timeout exists elsewhere |
 | Panic | A Rust panic under PyO3 raises `PanicException`. An abort under a krilla surface kills the process (`crates/pdf` notes). A job that cannot afford an abort uses the CLI |
 
