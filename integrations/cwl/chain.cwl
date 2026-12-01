@@ -69,7 +69,7 @@ inputs:
     doc: "the steps of the chain as words (no option, no path): insert-size mark-duplicates"
   manifest:
     type: "File?"
-    doc: "a manifest of an earlier run; the chain resumes from it"
+    doc: "an earlier run's manifest, staged as PREFIX.manifest.json with --resume; in a new task directory every step reruns, because the manifest names the earlier run's directory"
   format:
     doc: "picard first: a chain names Picard files. A list (picard,json) adds each further format beside every metrics file, as FILE.json. A step takes its own --format."
     type: "string?"

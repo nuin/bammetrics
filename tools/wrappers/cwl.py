@@ -192,7 +192,7 @@ def inputs_of(model: Model, verb: Verb) -> dict:
         }
     if verb.name == "chain":
         out["steps"] = {"type": "string", "doc": "the steps of the chain as words (no option, no path): insert-size mark-duplicates"}
-        out["manifest"] = {"type": "File?", "doc": "a manifest of an earlier run; the chain resumes from it"}
+        out["manifest"] = {"type": "File?", "doc": "an earlier run's manifest, staged as PREFIX.manifest.json with --resume; in a new task directory every step reruns, because the manifest names the earlier run's directory"}
     for o in settable(verb):
         out[o.id] = option_input(o, POS_OPTS)
     for o in verb.outputs:

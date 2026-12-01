@@ -320,7 +320,7 @@ def task(model: Model, verb: Verb) -> list[str]:
         add("File? reference_dict", "reference_dict", "the .dict of the reference, linked beside the FASTA")
     if verb.name == "chain":
         add("String steps", "steps", "the steps of the chain as words (no option, no path): insert-size mark-duplicates")
-        add("File? manifest", "manifest", "a manifest of an earlier run; the chain resumes from it")
+        add("File? manifest", "manifest", "an earlier run's manifest, staged as PREFIX.manifest.json with --resume; in a new task directory every step reruns, because the manifest names the earlier run's directory")
     for i in verb.inputs:
         if i.required or i is own:
             continue

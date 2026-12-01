@@ -27,10 +27,11 @@ The inputs are `integrations/tools.json` (the listing, committed as written) and
 
 - `--threads` is the engine's cpu count. `--no-config` goes on every tool verb, `chain`, `qc` and `plan`.
 - `-R` is passed only where `REFERENCE_SEQUENCE` is a value option, and to `chain`, `qc` and `doctor`; `.fai` and `.dict` are staged beside the FASTA. `--tmp-dir` is passed where `TMP_DIR` is a value option, and to `chain` and `qc`.
-- Exit codes 10 and 11 are success unless `fail_on` is set. `compare-metrics`, `compare-s-a-ms` and `check-duplicate-marking` also accept 1, `check-terminator-block` accepts 100.
+- Exit codes 10 and 11 are success unless `fail_on` is set, then they fail the task. `compare-metrics`, `compare-s-a-ms` and `check-duplicate-marking` also accept 1, `check-terminator-block` accepts 100. CWL keeps `successCodes` at 0, 10 and 11 and runs a verb with `fail_on` through `sh -c`, which exits 1 on 10 or 11 when `fail_on` is set. Galaxy fails every nonzero code in `<stdio>` and accepts each verb's codes in its command.
 - `insert-size` writes no file on a BAM with no pair, and `multiple-metrics` writes only the files of its `--program` values. Those outputs are `File?` in WDL and CWL. Galaxy copies an output only when it exists. A Snakemake rule fails when a file it names is missing, so name only the files the input gives.
 - `TZ=UTC` is set for `arrays-variant-calling`, `create-baf-regress-file` and `create-verify-i-d-intensity-contamination-file`.
-- A chain wrapper declares `PREFIX.manifest.json` as an output and takes an optional manifest that turns on `--resume`. Step words are checked: no option, absolute path or `..`.
+- A chain wrapper declares `PREFIX.manifest.json` as an output. The Nextflow, WDL and CWL wrappers take an optional manifest, staged as `PREFIX.manifest.json`, that adds `--resume`. A resume skips no step there: each task runs in a new directory, and the manifest names the earlier run's directory and files. Measured: a chain run in directory `a`, its files copied to `b`, `--resume` in `b` reran both steps. Galaxy and Snakemake have no manifest input, and Snakemake deletes a rule's outputs before it reruns the rule.
+- WDL, CWL and Galaxy check the chain steps: step words and `+` only, no option, absolute path or `..`. Nextflow and Snakemake pass the steps text as the pipeline names it.
 - Nextflow carries the nf-core `container` directive. WDL and CWL carry none, because Sprocket rejects an optional `container`.
 
 ## Validators
@@ -54,10 +55,10 @@ No GitHub Actions job runs any of it.
 | Nextflow | 12 modules | nf-test 24 passed; nf-core lint 735 passed, 12 failed (`bioconda_version` only); stub and real pipeline runs | pass | 8 of 8 |
 | Snakemake | 12 wrappers | `snakemake --lint` clean and a run per group | pass | 4 of 4 |
 | Galaxy | 12 tools | planemo lint 0 warnings; `planemo test` of the metrics group | pass | 4 of 4 |
-| WDL | 12 files | miniwdl check 12, Sprocket `check --lint` 12 with 0 warnings, womtool 12 (syntax only, no gate); miniwdl run of `insert_size` | pass | 8 of 8 |
-| CWL | 83 tools | `cwltool --validate` 83; runs of `insert-size` (`--sample 'a b'`) and `chain` | pass | 4 of 4 |
+| WDL | 12 files | miniwdl check 12, Sprocket `check --lint` 12 with 0 warnings, womtool 12 (syntax only, no gate); miniwdl runs of `insert_size`, and of `insert_size` and `multiple_metrics` on `no_reads.bam` | pass | 8 of 8 |
+| CWL | 83 tools | `cwltool --validate` 83; runs of `insert-size` (`--sample 'a b'`), `chain`, `qc` with `fail_on` (fails) and behind the exit-11 shim (succeeds), `insert-size` and `multiple-metrics` on `no_reads.bam` | pass | 4 of 4 |
 
-No system is blocked. The default-preset `qc` smoke exits 0, because the CLI exits 10 or 11 only under `--fail-on`. The exit path has its own smoke in Nextflow and WDL: a shim `bammetrics` that runs the real one and exits 11, with `fail_on` unset, must leave a succeeded task and `qx.verdict.json`; and `--preset wgs --fail-on warn` (the real exit 11) must fail the task.
+No system is blocked. The default-preset `qc` smoke exits 0, because the CLI exits 10 or 11 only under `--fail-on`. The exit path has its own smoke in Nextflow and WDL, and `run cwl` holds the same two runs for CWL: a shim `bammetrics` that runs the real one and exits 11, with `fail_on` unset, must leave a succeeded task and `qx.verdict.json`; and `--preset wgs --fail-on warn` (the real exit 11) must fail the task.
 
 ## What waits for bioconda
 

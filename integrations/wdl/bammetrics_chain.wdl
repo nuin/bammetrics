@@ -23,7 +23,7 @@ task chain {
     reference_fai: "the .fai index of the reference"
     reference_dict: "the .dict of the reference, linked beside the FASTA"
     steps: "the steps of the chain as words (no option, no path): insert-size mark-duplicates"
-    manifest: "a manifest of an earlier run; the chain resumes from it"
+    manifest: "an earlier run's manifest, staged as PREFIX.manifest.json with --resume; in a new task directory every step reruns, because the manifest names the earlier run's directory"
     plan: "input file for --plan"
     format: "picard first: a chain names Picard files. A list (picard,json) adds each further format beside every metrics file, as FILE.json. A step takes its own --format."
     also: "Further formats, one or a list: json, jsonl, tsv, csv, parquet, xlsx, docx or sql beside every metrics file; markdown as PREFIX.report.md."
