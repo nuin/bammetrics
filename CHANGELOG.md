@@ -8,7 +8,7 @@ Wave E5: fork-safe Python calls, a fork test, in-process rules and shell example
 
 ### Fixed
 
-- A child forked after the parent used the Python module aborted with SIGTRAP on macOS (libdispatch, `std::thread::park`), and a `fork` pool hung. The 17 GIL-releasing call sites in `crates/py` now run their body on a new thread joined with `pthread_join` (`fresh_thread.rs`).
+- A child forked after the parent used the Python module aborted with SIGTRAP on macOS (libdispatch, `std::thread::park`), and a `fork` pool hung. The 16 GIL-releasing call sites in `crates/py` now run their body on a new thread joined with `pthread_join` (`fresh_thread.rs`).
 
 ### Added
 
