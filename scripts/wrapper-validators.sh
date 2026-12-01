@@ -294,6 +294,9 @@ run() {
 #   srt  sort-sam --sort-order coordinate on markdup.bam   (a BAM writer)
 #   chn  chain insert-size quality-yield on insert_size.bam (two metrics files)
 #   qc   qc on insert_size.bam, default preset      (exit 0, 10 or 11 is success; Nextflow and WDL only)
+#   qx   qc behind a shim that exits 11 after the real run, fail_on unset: the task must succeed and
+#        qx.verdict.json must exist; and qc --preset wgs --fail-on warn (the real exit 11) must fail the
+#        task (Nextflow and WDL only; smoke_qc_exit_*)
 # The CLI writes its files into target/validators/smoke/cli, each system into smoke/SYSTEM, and
 # tests/harness/smoke_equal.py compares the two: a metrics file from its METRICS CLASS line on,
 # a BAM as samtools view -h without @PG.
@@ -435,13 +438,64 @@ smoke_cwl() {
   (cd "$w" && "$cwltool" --no-container --outdir "$w" "$c/chain.cwl" --input "$d/insert_size.bam" --prefix chn --steps "insert-size quality-yield" >"$w/chn.log" 2>&1) || { tail -20 "$w/chn.log" >&2; die "cwltool smoke run of chain failed"; }
 }
 
+# The exit-10 and exit-11 path of the qc wrappers. Without --fail-on the CLI exits 0 on any
+# verdict, so the tolerance of 10 and 11 is run behind a shim: a bammetrics that runs the real one
+# and then exits 11. The task must succeed and leave its verdict. The gate is the other half:
+# the real CLI exits 11 on the wgs preset with --fail-on warn, and the task must then fail.
+smoke_qc_shim() {
+  local s="$SM/shim"
+  rm -rf "$s" && mkdir -p "$s"
+  printf '#!/usr/bin/env bash\n"%s/target/release/bammetrics" "$@"\nrc=$?\n[ "$rc" -eq 0 ] && exit 11\nexit "$rc"\n' "$ROOT" > "$s/bammetrics"
+  chmod +x "$s/bammetrics"
+  echo "$s"
+}
+
+smoke_qc_exit_nextflow() {
+  local w="$SM/nextflow-qc" d="$ROOT/tests/data" m="$ROOT/integrations/nextflow/modules/bammetrics/bammetrics" shim x
+  shim="$(smoke_qc_shim)"
+  rm -rf "$w" && mkdir -p "$w"
+  for x in qx gate; do
+    cat > "$w/$x.nf" <<NF
+include { BAMMETRICS_QC } from '$m/qc/main.nf'
+workflow {
+    BAMMETRICS_QC(channel.of([ [ id:'$x' ], file('$d/insert_size.bam', checkIfExists: true) ]), 'qc', [[], [], [], []], [])
+}
+NF
+  done
+  printf "process { publishDir = [ path: \"%s/out\", mode: 'copy' ] }\n" "$w" > "$w/qx.config"
+  printf "process {\n    publishDir = [ path: \"%s/out\", mode: 'copy' ]\n    withName: 'BAMMETRICS_QC' { ext.args = '--preset wgs --fail-on warn' }\n}\n" "$w" > "$w/gate.config"
+  (cd "$w" && PATH="$shim:$PATH" nextflow run qx.nf -c qx.config -work-dir "$w/work-qx" -ansi-log false >"$w/qx.log" 2>&1) \
+    || { tail -30 "$w/qx.log" >&2; die "nextflow qc smoke: a task that exits 11 without --fail-on must succeed"; }
+  [ -s "$w/out/qx.verdict.json" ] || die "nextflow qc smoke: qx.verdict.json is missing after exit 11"
+  if (cd "$w" && nextflow run gate.nf -c gate.config -work-dir "$w/work-gate" -ansi-log false >"$w/gate.log" 2>&1); then
+    die "nextflow qc smoke: --fail-on warn on the wgs preset (exit 11) must fail the task"
+  fi
+  echo "smoke nextflow qc exit: exit 11 tolerated without fail_on, gated with it"
+}
+
+smoke_qc_exit_wdl() {
+  local miniwdl="$V/venv-miniwdl/bin/miniwdl" w="$SM/wdl-qc" d="$ROOT/tests/data" wdl="$ROOT/integrations/wdl" shim
+  shim="$(smoke_qc_shim)"
+  rm -rf "$w" && mkdir -p "$w"
+  printf '[scheduler]\ncontainer_backend = local\n[task_runtime]\ndefaults = {"docker": "local"}\n' > "$w/miniwdl.cfg"
+  (cd "$w" && PATH="$shim:$PATH" "$miniwdl" run "$wdl/bammetrics_qc.wdl" --cfg "$w/miniwdl.cfg" --task qc --dir "$w/runs-qx" \
+    bam_input="$d/insert_size.bam" prefix=qx >"$w/qx.json" 2>"$w/qx.log") \
+    || { tail -20 "$w/qx.log" >&2; die "wdl qc smoke: a task that exits 11 without fail_on must succeed"; }
+  [ -s "$(ls "$w"/runs-qx/*/out/verdict/qx.verdict.json 2>/dev/null | head -1)" ] || die "wdl qc smoke: qx.verdict.json is missing after exit 11"
+  if (cd "$w" && PATH="$ROOT/target/release:$PATH" "$miniwdl" run "$wdl/bammetrics_qc.wdl" --cfg "$w/miniwdl.cfg" --task qc --dir "$w/runs-gate" \
+    bam_input="$d/insert_size.bam" prefix=gate preset=wgs fail_on=warn >"$w/gate.json" 2>"$w/gate.log"); then
+    die "wdl qc smoke: fail_on=warn on the wgs preset (exit 11) must fail the task"
+  fi
+  echo "smoke wdl qc exit: exit 11 tolerated without fail_on, gated with it"
+}
+
 smoke_one() { # smoke_one SYSTEM: runs the system, then compares; a result line goes to standard output
   local s="$1" dir names
   case "$s" in
-    nextflow) smoke_nextflow; dir=nextflow/out; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN $SMOKE_QC" ;;
+    nextflow) smoke_nextflow; smoke_qc_exit_nextflow; dir=nextflow/out; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN $SMOKE_QC" ;;
     snakemake) smoke_snakemake; dir=snakemake; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN" ;;
     galaxy) smoke_galaxy; dir=galaxy/tools/test-data; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN" ;;
-    wdl) smoke_wdl; dir=wdl/files; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN $SMOKE_QC" ;;
+    wdl) smoke_wdl; smoke_qc_exit_wdl; dir=wdl/files; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN $SMOKE_QC" ;;
     cwl) smoke_cwl; dir=cwl; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN" ;;
     *) die "usage: smoke nextflow|snakemake|galaxy|wdl|cwl|all" 2 ;;
   esac

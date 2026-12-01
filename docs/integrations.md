@@ -56,7 +56,7 @@ No GitHub Actions job runs any of it.
 | WDL | 12 files | miniwdl check 12, Sprocket `check --lint` 12 with 0 warnings, womtool 12 (syntax only, no gate); miniwdl run of `insert_size` | pass | 8 of 8 |
 | CWL | 83 tools | `cwltool --validate` 83; runs of `insert-size` (`--sample 'a b'`) and `chain` | pass | 4 of 4 |
 
-No system is blocked. The `qc` smoke exits 0: with no `--fail-on` the CLI exits 10 or 11 only under `--fail-on`, so the exit-10 path is pinned by the generator tests and not by a run.
+No system is blocked. The default-preset `qc` smoke exits 0, because the CLI exits 10 or 11 only under `--fail-on`. The exit path has its own smoke in Nextflow and WDL: a shim `bammetrics` that runs the real one and exits 11, with `fail_on` unset, must leave a succeeded task and `qx.verdict.json`; and `--preset wgs --fail-on warn` (the real exit 11) must fail the task.
 
 ## What waits for bioconda
 
