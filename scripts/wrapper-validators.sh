@@ -3,7 +3,8 @@
 #
 #   scripts/wrapper-validators.sh install        install the pinned validators
 #   scripts/wrapper-validators.sh versions       print the installed versions, exit 1 off a pin
-#   scripts/wrapper-validators.sh run SYSTEM     lint one system: nextflow, snakemake, galaxy, wdl or cwl
+#   scripts/wrapper-validators.sh run SYSTEM     lint one system: nextflow, snakemake, galaxy, wdl or cwl (or all)
+#   scripts/wrapper-validators.sh smoke [SYSTEM] run each wrapper on a fixture and compare its files with the CLI's
 #
 # Everything goes under target/validators/ (venv-nfcore, venv-snakemake, venv-planemo,
 # venv-miniwdl, venv-cwltool, bin, and the unpacked downloads). No global install and no
@@ -271,19 +272,200 @@ run_cwl() {
 }
 
 run() {
+  local s bad=0
   case "${1:-}" in
     nextflow) run_nextflow ;;
     snakemake) run_snakemake ;;
     galaxy) run_galaxy ;;
     wdl) run_wdl ;;
     cwl) run_cwl ;;
-    *) die "usage: run nextflow|snakemake|galaxy|wdl|cwl" 2 ;;
+    all)
+      for s in nextflow snakemake galaxy wdl cwl; do
+        ( run "$s" ) || { echo "run $s: FAILED" >&2; bad=1; }
+      done
+      return "$bad" ;;
+    *) die "usage: run nextflow|snakemake|galaxy|wdl|cwl|all" 2 ;;
   esac
+}
+
+# ---- smoke: the wrapper's bytes against the CLI's ------------------------------------------
+# One case per file kind, the same prefix in every system (a prefix names the case):
+#   ins  insert-size on insert_size.bam             (a metrics file)
+#   srt  sort-sam --sort-order coordinate on markdup.bam   (a BAM writer)
+#   chn  chain insert-size quality-yield on insert_size.bam (two metrics files)
+#   qc   qc on insert_size.bam, default preset      (exit 0, 10 or 11 is success; Nextflow and WDL only)
+# The CLI writes its files into target/validators/smoke/cli, each system into smoke/SYSTEM, and
+# tests/harness/smoke_equal.py compares the two: a metrics file from its METRICS CLASS line on,
+# a BAM as samtools view -h without @PG.
+SM="$V/smoke"
+SMOKE_INS="ins.insert_size_metrics"
+SMOKE_SRT="srt.bam"
+SMOKE_CHN="chn.insert_size_metrics chn.quality_yield_metrics"
+SMOKE_QC="qc.alignment_summary_metrics qc.duplicate_metrics qc.insert_size_metrics qc.quality_yield_metrics"
+
+smoke_need() {
+  [ -x "$ROOT/target/release/bammetrics" ] || die "target/release/bammetrics is missing (cargo build --release)" 2
+  command -v samtools >/dev/null || die "samtools is required to compare BAM files" 2
+}
+
+smoke_cli() {
+  local d="$ROOT/tests/data" b="$ROOT/target/release/bammetrics" rc
+  rm -rf "$SM/cli" && mkdir -p "$SM/cli"
+  (cd "$SM/cli" \
+    && "$b" insert-size "$d/insert_size.bam" --no-config -o ins.insert_size_metrics \
+    && "$b" sort-sam "$d/markdup.bam" --no-config --sort-order coordinate -o srt.bam \
+    && "$b" chain "$d/insert_size.bam" insert-size quality-yield --no-config -o chn >/dev/null) || die "the CLI reference runs failed"
+  rc=0
+  (cd "$SM/cli" && "$b" qc "$d/insert_size.bam" --no-config -o qc >/dev/null) || rc=$?
+  case "$rc" in 0|10|11) ;; *) die "the CLI qc run exited $rc" ;; esac
+}
+
+smoke_nextflow() {
+  local w="$SM/nextflow" d="$ROOT/tests/data" m="$ROOT/integrations/nextflow/modules/bammetrics/bammetrics"
+  export JAVA_HOME
+  JAVA_HOME="$(java_home)/libexec/openjdk.jdk/Contents/Home"
+  export PATH="$JAVA_HOME/bin:$V/bin:$ROOT/target/release:$PATH" NXF_HOME="$V/nxfhome" NXF_ANSI_LOG=false
+  rm -rf "$w" && mkdir -p "$w"
+  cat > "$w/main.nf" <<NF
+include { BAMMETRICS_METRICS } from '$m/metrics/main.nf'
+include { BAMMETRICS_SORTANDEDIT } from '$m/sortandedit/main.nf'
+include { BAMMETRICS_CHAIN } from '$m/chain/main.nf'
+include { BAMMETRICS_QC } from '$m/qc/main.nf'
+workflow {
+    BAMMETRICS_METRICS(channel.of([ [ id:'ins' ], file('$d/insert_size.bam', checkIfExists: true) ]), 'insert-size', [[], [], [], []], [])
+    BAMMETRICS_SORTANDEDIT(channel.of([ [ id:'srt' ], file('$d/markdup.bam', checkIfExists: true) ]), 'sort-sam', [[], [], [], []], [])
+    BAMMETRICS_CHAIN(channel.of([ [ id:'chn' ], file('$d/insert_size.bam', checkIfExists: true) ]), 'chain', 'insert-size quality-yield', [[], [], [], []], [], [])
+    BAMMETRICS_QC(channel.of([ [ id:'qc' ], file('$d/insert_size.bam', checkIfExists: true) ]), 'qc', [[], [], [], []], [])
+}
+NF
+  cat > "$w/nextflow.config" <<NF
+process {
+    publishDir = [ path: "$w/out", mode: 'copy' ]
+    withName: 'BAMMETRICS_SORTANDEDIT' { ext.args = '--sort-order coordinate' }
+}
+NF
+  (cd "$w" && nextflow run main.nf -c nextflow.config -work-dir "$w/work" -ansi-log false >"$w/run.log" 2>&1) \
+    || { tail -30 "$w/run.log" >&2; die "nextflow smoke run failed"; }
+}
+
+smoke_snakemake() {
+  local w="$SM/snakemake" d="$ROOT/tests/data" s="file:$ROOT/integrations/snakemake"
+  export PATH="$V/venv-snakemake/bin:$ROOT/target/release:$PATH"
+  rm -rf "$w" && mkdir -p "$w"
+  cat > "$w/Snakefile" <<SK
+D = "$d"
+rule all:
+    input: "ins.insert_size_metrics", "srt.bam", "chn.insert_size_metrics", "chn.quality_yield_metrics", "qc.verdict.json"
+rule ins:
+    input: input=f"{D}/insert_size.bam"
+    output: main="ins.insert_size_metrics"
+    log: "logs/ins.log"
+    params: verb="insert-size", extra=""
+    threads: 2
+    wrapper: "$s/metrics"
+rule srt:
+    input: input=f"{D}/markdup.bam"
+    output: main="srt.bam"
+    log: "logs/srt.log"
+    params: verb="sort-sam", extra="--sort-order coordinate"
+    threads: 2
+    wrapper: "$s/sort-and-edit"
+rule chn:
+    input: input=f"{D}/insert_size.bam"
+    output: results="chn.insert_size_metrics", second="chn.quality_yield_metrics"
+    log: "logs/chn.log"
+    params: verb="chain", extra="", steps="insert-size quality-yield", suffix=".insert_size_metrics"
+    threads: 2
+    wrapper: "$s/chain"
+rule qc:
+    input: input=f"{D}/insert_size.bam"
+    output: verdict="qc.verdict.json", manifest="qc.manifest.json"
+    log: "logs/qc.log"
+    params: verb="qc", extra=""
+    threads: 2
+    wrapper: "$s/qc"
+SK
+  (cd "$w" && snakemake -s Snakefile -d "$w" --cores 2 >"$w/run.log" 2>&1) || { tail -30 "$w/run.log" >&2; die "snakemake smoke run failed"; }
+}
+
+smoke_galaxy() {
+  # planemo test on a copy of the tools whose <tests> are replaced by the smoke cases
+  # (tests/harness/smoke_galaxy_tests.py). Each output names the CLI's file as its `file=`, and
+  # --update_test_data writes the job's output there, in the copy's test-data/.
+  local w="$SM/galaxy" home="$V/home" planemo="$V/venv-planemo/bin/planemo" t
+  [ -x "$planemo" ] || die "validators are not installed (scripts/wrapper-validators.sh install)" 2
+  rm -rf "$w" && mkdir -p "$w/bin" "$w/tools"
+  ln -sf "$ROOT/target/release/bammetrics" "$w/bin/bammetrics"
+  cp -RL "$ROOT/integrations/galaxy/." "$w/tools/"
+  python3 "$ROOT/tests/harness/smoke_galaxy_tests.py" "$w/tools" || die "could not write the Galaxy smoke tests"
+  for t in metrics sort_and_edit chain; do
+    (cd "$w/tools" && HOME="$home" PATH="$w/bin:$PATH" "$planemo" test --update_test_data \
+      --galaxy_branch release_25.0 --galaxy_python_version 3.12 --no_dependency_resolution \
+      --test_output_json "$w/$t.json" "bammetrics_$t.xml" >"$w/$t.log" 2>&1) \
+      || { tail -20 "$w/$t.log" >&2; die "planemo smoke test failed on $t"; }
+  done
+}
+
+smoke_wdl() {
+  local miniwdl="$V/venv-miniwdl/bin/miniwdl" w="$SM/wdl" d="$ROOT/tests/data" wdl="$ROOT/integrations/wdl" run
+  [ -x "$miniwdl" ] || die "validators are not installed (scripts/wrapper-validators.sh install)" 2
+  rm -rf "$w" && mkdir -p "$w/files"
+  printf '[scheduler]\ncontainer_backend = local\n[task_runtime]\ndefaults = {"docker": "local"}\n' > "$w/miniwdl.cfg"
+  export PATH="$ROOT/target/release:$PATH"
+  run() { # run FILE TASK key=value...
+    local file="$1" task="$2"
+    shift 2
+    (cd "$w" && "$miniwdl" run "$wdl/$file" --cfg "$w/miniwdl.cfg" --task "$task" --dir "$w/runs" "$@" >"$w/$task.json" 2>"$w/$task.log") \
+      || { tail -20 "$w/$task.log" >&2; die "miniwdl smoke run of $task failed"; }
+  }
+  run bammetrics_metrics.wdl insert_size bam_input="$d/insert_size.bam" prefix=ins
+  run bammetrics_sort_and_edit.wdl sort_sam bam_input="$d/markdup.bam" prefix=srt sort_order=coordinate
+  run bammetrics_chain.wdl chain bam_input="$d/insert_size.bam" prefix=chn steps="insert-size quality-yield"
+  run bammetrics_qc.wdl qc bam_input="$d/insert_size.bam" prefix=qc
+  find "$w"/runs -path '*/out/*' \( -type f -o -type l \) -exec cp -L {} "$w/files/" \;
+}
+
+smoke_cwl() {
+  local cwltool="$V/venv-cwltool/bin/cwltool" w="$SM/cwl" d="$ROOT/tests/data" c="$ROOT/integrations/cwl"
+  [ -x "$cwltool" ] || die "validators are not installed (scripts/wrapper-validators.sh install)" 2
+  rm -rf "$w" && mkdir -p "$w"
+  export PATH="$ROOT/target/release:$PATH"
+  (cd "$w" && "$cwltool" --no-container --outdir "$w" "$c/insert-size.cwl" --input "$d/insert_size.bam" --prefix ins >"$w/ins.log" 2>&1) || { tail -20 "$w/ins.log" >&2; die "cwltool smoke run of insert-size failed"; }
+  (cd "$w" && "$cwltool" --no-container --outdir "$w" "$c/sort-sam.cwl" --input "$d/markdup.bam" --prefix srt --sort_order coordinate >"$w/srt.log" 2>&1) || { tail -20 "$w/srt.log" >&2; die "cwltool smoke run of sort-sam failed"; }
+  (cd "$w" && "$cwltool" --no-container --outdir "$w" "$c/chain.cwl" --input "$d/insert_size.bam" --prefix chn --steps "insert-size quality-yield" >"$w/chn.log" 2>&1) || { tail -20 "$w/chn.log" >&2; die "cwltool smoke run of chain failed"; }
+}
+
+smoke_one() { # smoke_one SYSTEM: runs the system, then compares; a result line goes to standard output
+  local s="$1" dir names
+  case "$s" in
+    nextflow) smoke_nextflow; dir=nextflow/out; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN $SMOKE_QC" ;;
+    snakemake) smoke_snakemake; dir=snakemake; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN" ;;
+    galaxy) smoke_galaxy; dir=galaxy/tools/test-data; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN" ;;
+    wdl) smoke_wdl; dir=wdl/files; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN $SMOKE_QC" ;;
+    cwl) smoke_cwl; dir=cwl; names="$SMOKE_INS $SMOKE_SRT $SMOKE_CHN" ;;
+    *) die "usage: smoke nextflow|snakemake|galaxy|wdl|cwl|all" 2 ;;
+  esac
+  python3 "$ROOT/tests/harness/smoke_equal.py" "$SM/cli" "$SM/$dir" $names || die "$s: a wrapper file differs from the CLI's"
+  echo "smoke $s: $(echo $names | wc -w | tr -d ' ') files equal"
+}
+
+smoke() {
+  local s bad=0
+  smoke_need
+  smoke_cli
+  if [ "${1:-all}" = all ]; then
+    for s in nextflow snakemake galaxy wdl cwl; do
+      ( smoke_one "$s" ) || { echo "smoke $s: FAILED" >&2; bad=1; }
+    done
+    return "$bad"
+  fi
+  smoke_one "$1"
 }
 
 case "${1:-}" in
   install) install ;;
   versions) versions ;;
   run) shift; run "$@" ;;
-  *) die "usage: $0 install | versions | run SYSTEM" 2 ;;
+  smoke) shift; smoke "$@" ;;
+  *) die "usage: $0 install | versions | run SYSTEM | smoke [SYSTEM]" 2 ;;
 esac

@@ -70,6 +70,8 @@ The machine contract (wave E1, 0.34.1, `docs/embedding.md`): `tools --format jso
 
 Wave E3 (0.34.3, no registry tool, 77 tools) adds the distribution artifacts, built and checked locally, never uploaded: three `cp311-abi3` wheels (macOS universal2, manylinux2014 x86_64 and aarch64, maturin 1.16.0, features `pdf` and `parquet`), the sdist (`vendor/`, `Cargo.lock`; builds with rustc 1.92), `bammetrics-<ver>-src.tar.gz` and the bioconda recipe (`scripts/bioconda_recipe.py`, `scripts/conda-build.sh`), and the container image (`Dockerfile`, `scripts/build-image.sh`, `bammetrics:<ver>-arm64` and `-amd64`). `scripts/wheel-check.sh WHEEL PYTHON` installs a wheel into a fresh venv and runs the tool count, the stub `cmp` and `tests/python`. `BLOCKED_ARTIFACTS` in `scripts/release.env` skips an artifact whose check failed. Results per artifact: docs/release.md.
 
+`tools/gen_wrappers.py` (0.34.4, wave E4, `docs/integrations.md`) writes `integrations/{nextflow,snakemake,galaxy,wdl,cwl}` from the committed listing `integrations/tools.json` (the bytes of `bammetrics tools --format json`) and the hand-kept table `tools/wrappers/verbs.toml` (group, output rule, input roles, accepted exit codes, environment); one template module per system in `tools/wrappers/`. Every generated file carries a header with the version and the listing's sha256; `make wrappers-check` fails when the listing differs from the release binary's or regeneration gives a diff. `scripts/wrapper-validators.sh install|versions|run SYSTEM|smoke` installs pinned validators under `target/validators/` and runs lint and the smoke comparison (`tests/harness/smoke_equal.py`). `fifo-buffer` has no wrapper. No CI job runs any of it.
+
 ## Commands
 
 ```bash

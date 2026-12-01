@@ -28,3 +28,5 @@ make wrappers-check                           # listing equals the binary's, reg
 `integrations/galaxy/test-data/` holds symbolic links into `tests/data`. Galaxy serves a test file only when its real path lies inside `test-data`, so `run galaxy` runs `planemo test` on a copy made with `cp -RL`; to test by hand, copy the directory the same way.
 
 Nothing here is submitted upstream or uploaded.
+
+BLOCKED_SYSTEMS: none (see [docs/integrations.md](../docs/integrations.md) for the results).

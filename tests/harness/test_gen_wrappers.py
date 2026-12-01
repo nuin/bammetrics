@@ -413,3 +413,23 @@ def test_cwl_tools(model):
     assert "InitialWorkDirRequirement" in chain and '"$(inputs.manifest ? \\"--resume\\" : null)"' in chain
     assert "not allowed" in chain and "manifest_out:" in chain
     assert "type: stdout" in files["cwl/doctor.cwl"] and "stdout:" in files["cwl/doctor.cwl"]
+
+
+def test_smoke_equal(tmp_path):
+    sys.path.insert(0, str(ROOT / "tests" / "harness"))
+    import smoke_equal
+
+    body = "## METRICS CLASS\tpicard.analysis.InsertSizeMetrics\nA\tB\n1\t2\n\n## HISTOGRAM\tjava.lang.Integer\nk\tv\n3\t4\n"
+    one, two, three = tmp_path / "a.txt", tmp_path / "b.txt", tmp_path / "c.txt"
+    one.write_text("# net.sf.picard CMD I=/x/in.bam\n# Started on: Mon\n\n" + body)
+    two.write_text("# net.sf.picard CMD I=/staged/in.bam O=out\n# Started on: Tue\n\n" + body)
+    three.write_text("# other\n\n" + body.replace("1\t2", "1\t9"))
+    assert smoke_equal.compare(one, two) == []
+    found = smoke_equal.compare(one, three)
+    assert len(found) == 1 and "line 3" in found[0], found
+    missing = smoke_equal.compare(one, tmp_path / "none.txt")
+    assert len(missing) == 1 and "missing" in missing[0]
+    plain, other = tmp_path / "p.json", tmp_path / "q.json"
+    plain.write_text("{}\n")
+    other.write_text("{ }\n")
+    assert smoke_equal.compare(plain, other)
