@@ -172,6 +172,39 @@ fn panic_is_internal() {
     assert!(ok(&line("second ")));
 }
 
+const WORKER: &str = "panic_on_a_worker_prints_nothing";
+
+#[test]
+fn panic_on_a_worker_prints_nothing() {
+    if in_child(WORKER) {
+        let reply = run_tool("__panic_worker", "{}");
+        println!("reply {}", reply.render_line());
+        return;
+    }
+    let (status, stdout, stderr) = child(WORKER, false);
+    assert!(status.success(), "{stdout}\n{stderr}");
+    assert_eq!(stderr, "", "a worker's panic printed on standard error");
+    let reply = parse(
+        stdout
+            .lines()
+            .find_map(|l| l.strip_prefix("reply "))
+            .unwrap_or_else(|| panic!("no reply in {stdout}")),
+    );
+    assert!(ok(&reply), "{reply:?}");
+    let log: Vec<&str> = reply
+        .get("log")
+        .and_then(Json::as_array)
+        .expect("log")
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert!(
+        log[0].starts_with("bammetrics: a step panicked: a test panic on a thread with the sink"),
+        "{log:?}"
+    );
+}
+
 const CLOSED: &str = "closed_stderr";
 
 #[test]
@@ -238,5 +271,52 @@ fn thread_reused_after_cancel() {
     let reply = take(unsafe { bm_chain(source.as_ptr(), steps.as_ptr(), options.as_ptr()) });
     assert!(ok(&reply), "{reply:?}");
     assert_eq!(int(&reply, "exit_code"), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A chain with the prefix `s` cancelled again and again while a chain
+/// with the prefix `s.x` runs: every `s.x` file stays.
+#[test]
+fn a_cancel_leaves_a_concurrent_longer_prefix_alone() {
+    let dir = fresh_dir("prefixes");
+    let longer = dir.join("s.x");
+    let theirs = {
+        let longer = longer.display().to_string();
+        std::thread::spawn(move || {
+            let (source, steps) = (text(&data("insert_size.bam")), text("[\"insert_size\"]"));
+            (0..5)
+                .map(|_| {
+                    let options = text(&format!("{{\"output\": {}}}", quoted(&longer)));
+                    // SAFETY: NUL-terminated texts that outlive the call.
+                    take(unsafe { bm_chain(source.as_ptr(), steps.as_ptr(), options.as_ptr()) })
+                })
+                .all(|reply| ok(&reply))
+        })
+    };
+    let call = text(&format!(
+        "{{\"call\": \"chain\", \"args\": [{}, [\"mark_duplicates\", \"insert_size\"], \
+         {{\"output\": {}}}]}}",
+        quoted(&data("markdup.bam")),
+        quoted(&dir.join("s").display().to_string())
+    ));
+    while !theirs.is_finished() {
+        // SAFETY: a NUL-terminated text that outlives the call.
+        let job = unsafe { bm_start(call.as_ptr()) };
+        // SAFETY: the job of bm_start, cancelled, then waited on once.
+        let reply = unsafe {
+            bm_cancel(job);
+            take(bm_wait(job))
+        };
+        let code = int(&reply, "exit_code");
+        assert!(code == 130 || code == 0, "{reply:?}");
+    }
+    assert!(
+        theirs.join().expect("the s.x thread"),
+        "an s.x chain failed"
+    );
+    assert!(
+        dir.join("s.x.insert_size_metrics").is_file(),
+        "s.x.insert_size_metrics is gone"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -19,18 +19,48 @@ fn cli() -> std::path::PathBuf {
         .expect("build bammetrics first: cargo build --release")
 }
 
+/// `--version --json` without `commit`, which names the commit the binary
+/// was built from: a binary older than HEAD still matches.
+fn without_commit(json: &Json) -> Vec<(String, Json)> {
+    match json {
+        Json::Object(members) => members
+            .iter()
+            .filter(|(key, _)| key != "commit")
+            .cloned()
+            .collect(),
+        other => panic!("not an object: {other:?}"),
+    }
+}
+
 #[test]
 fn version_matches_cli() {
     let reply = parse(&api::version().render());
     assert!(ok(&reply));
     assert_eq!(int(&reply, "exit_code"), 0);
+    let rows = reply.get("rows").expect("rows");
     let output = Command::new(cli())
         .args(["--version", "--json"])
         .output()
         .expect("run bammetrics");
     assert!(output.status.success());
     let printed = Json::parse(&String::from_utf8(output.stdout).expect("UTF-8")).expect("JSON");
-    assert_eq!(reply.get("rows"), Some(&printed));
+    assert_eq!(without_commit(rows), without_commit(&printed));
+    // The library's commit is the checkout's HEAD: cargo rebuilds it when
+    // HEAD moves (crates/cli/build.rs). Without git it is null.
+    let head = Command::new("git")
+        .args(["rev-parse", "--short", "HEAD"])
+        .current_dir(root())
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned());
+    match head {
+        Some(head) => assert_eq!(
+            rows.get("commit").and_then(Json::as_str),
+            Some(head.as_str())
+        ),
+        None => assert_eq!(rows.get("commit"), Some(&Json::Null)),
+    }
 }
 
 #[test]

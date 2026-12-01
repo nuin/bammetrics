@@ -4,15 +4,25 @@
 //! flag (`bammetrics_core::cancel`), with its notes captured
 //! (`bammetrics_core::log`), the config file ignored unless the call asks
 //! for it (`bammetrics_cli::config::Mode`), and a panic caught. The panic
-//! hook the library installs keeps a call's panic message for its reply
-//! and prints nothing; a panic outside a call goes to the hook the host
-//! had.
+//! hook the library installs prints nothing for a panic of a call:
+//!
+//! - on the call's own thread it keeps the message for the reply;
+//! - on a thread that carries a call's log sink (`log::current`: the
+//!   step threads of a chain, the tap threads of a pass, the CRAM
+//!   decoders, the CRAM encoders, the split writers) it adds the message
+//!   to that call's `log`;
+//! - on a thread with no sink while a call runs (the BGZF workers of
+//!   noodles, which no code of ours spawns) it drops the message, since
+//!   such a thread is taken to be a call's.
+//!
+//! With no call running, a panic goes to the hook the host had. A Rust
+//! host whose own thread panics while a call runs gets no message printed.
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
 use std::sync::Once;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 
 use bammetrics_cli::config::{self, Mode};
@@ -32,6 +42,9 @@ thread_local! {
 
 static HOOK: Once = Once::new();
 
+/// The calls running in the process, on any thread.
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
 /// The text of a panic payload: a `&str` or `String` message.
 pub(crate) fn panic_text(payload: &(dyn Any + Send)) -> String {
     payload
@@ -49,26 +62,32 @@ fn hook_text(info: &PanicHookInfo<'_>) -> String {
     }
 }
 
-/// Install the hook once per process: inside a call it keeps the message,
-/// outside one it calls the hook that was there.
+/// Install the hook once per process (the module doc says where each
+/// panic's message goes).
 fn install_hook() {
     HOOK.call_once(|| {
         let previous = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
             if IN_CALL.with(Cell::get) {
                 MESSAGE.with(|message| *message.borrow_mut() = Some(hook_text(info)));
-            } else {
+            } else if log::current().is_some() {
+                let thread = std::thread::current();
+                let name = thread.name().unwrap_or("a worker thread");
+                bammetrics_core::note!("bammetrics: {name} panicked: {}", hook_text(info));
+            } else if ACTIVE.load(Ordering::SeqCst) == 0 {
                 previous(info);
             }
         }));
     });
 }
 
-/// Marks this thread as running a call until it drops.
+/// Marks this thread as running a call, and counts the call, until it
+/// drops.
 struct InCall;
 
 impl InCall {
     fn enter() -> Self {
+        ACTIVE.fetch_add(1, Ordering::SeqCst);
         IN_CALL.with(|flag| flag.set(true));
         MESSAGE.with(|message| message.borrow_mut().take());
         Self
@@ -78,6 +97,7 @@ impl InCall {
 impl Drop for InCall {
     fn drop(&mut self) {
         IN_CALL.with(|flag| flag.set(false));
+        ACTIVE.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

@@ -616,10 +616,17 @@ impl CramWriter {
         let encoded: Vec<io::Result<Vec<u8>>> = if cuts.len() == 1 {
             vec![encode_container(options, &cuts[0])]
         } else {
+            let notes = crate::log::current();
             std::thread::scope(|scope| {
                 let workers: Vec<_> = cuts
                     .iter()
-                    .map(|cut| scope.spawn(move || encode_container(options, cut)))
+                    .map(|cut| {
+                        let handed = notes.clone();
+                        scope.spawn(move || {
+                            let _notes = crate::log::enter(handed);
+                            encode_container(options, cut)
+                        })
+                    })
                     .collect();
                 workers
                     .into_iter()

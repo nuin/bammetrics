@@ -4,7 +4,6 @@
 //! notes captured, the config file ignored unless `"config": true`, a panic
 //! caught. The parity tests of Task 5 call these.
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -310,6 +309,10 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
     if name == "__panic" {
         panic!("a test panic from __panic");
     }
+    #[cfg(feature = "test-panic")]
+    if name == "__panic_worker" {
+        return panic_on_workers();
+    }
     let (tool, args) = match bammetrics_cli::tool_arguments(name, &picard_args) {
         Ok(found) => found,
         Err(e) => return cli_failure(&e),
@@ -355,6 +358,27 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
 }
 
 /// The `metrics-1` document of `doc` as a JSON value.
+/// `__panic_worker`: a thread that carries the call's sink panics, as a
+/// step thread or a CRAM decoder would, then a thread with no sink, as a
+/// BGZF worker of noodles would; the call itself returns.
+#[cfg(feature = "test-panic")]
+fn panic_on_workers() -> Reply {
+    let handed = bammetrics_core::log::current();
+    let with_sink = std::thread::Builder::new()
+        .name("a step".to_owned())
+        .spawn(move || {
+            let _notes = bammetrics_core::log::enter(handed);
+            panic!("a test panic on a thread with the sink");
+        })
+        .map(std::thread::JoinHandle::join);
+    let without_sink =
+        std::thread::spawn(|| panic!("a test panic on a thread with no sink")).join();
+    match (with_sink, without_sink) {
+        (Ok(Err(_)), Err(_)) => Reply::done(0),
+        _ => Reply::internal("a worker of __panic_worker did not panic".to_owned()),
+    }
+}
+
 fn metrics_json(doc: &bammetrics_formats::Document) -> Json {
     let text = bammetrics_formats::metrics_json::write(doc);
     Json::parse(&text).unwrap_or(Json::Null)
@@ -422,13 +446,12 @@ fn chain_body(source: Option<&str>, steps: &str, options: &str) -> Reply {
 }
 
 /// The files a cancelled chain may leave: every planned file and its
-/// companions that did not exist before the run, and the `PREFIX.*` files
-/// that were not in the prefix's directory before the run.
+/// companions that did not exist before the run (docs/07 ER1). Only these
+/// names are removed. A sweep of `PREFIX.*` would also match the files of
+/// a longer prefix (`s.x.insert_size_metrics` under the prefix `s`) that
+/// another call writes at the same time.
 struct Before {
     planned: Vec<PathBuf>,
-    directory: PathBuf,
-    stem: String,
-    listed: BTreeSet<String>,
 }
 
 impl Before {
@@ -454,49 +477,14 @@ impl Before {
             with(path.with_extension("bai"));
             with(path);
         }
-        let directory = match chain.prefix.parent() {
-            Some(dir) if !dir.as_os_str().is_empty() => dir.to_path_buf(),
-            _ => PathBuf::from("."),
-        };
-        let stem = chain
-            .prefix
-            .file_name()
-            .map(|name| format!("{}.", name.to_string_lossy()))
-            .unwrap_or_default();
-        let listed = Self::list(&directory, &stem);
-        Self {
-            planned,
-            directory,
-            stem,
-            listed,
-        }
+        Self { planned }
     }
 
-    fn list(directory: &Path, stem: &str) -> BTreeSet<String> {
-        if stem.is_empty() {
-            return BTreeSet::new();
-        }
-        fs::read_dir(directory)
-            .map(|entries| {
-                entries
-                    .filter_map(|entry| entry.ok())
-                    .map(|entry| entry.file_name().to_string_lossy().into_owned())
-                    .filter(|name| name.starts_with(stem))
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    /// Remove what the run made: the planned files and the new
-    /// `PREFIX.*` files, regular files only.
+    /// Remove the planned files the run made, regular files only.
     fn remove_new(&self) {
-        let now = Self::list(&self.directory, &self.stem);
-        let made = now
-            .difference(&self.listed)
-            .map(|name| self.directory.join(name));
-        for path in self.planned.iter().cloned().chain(made) {
+        for path in &self.planned {
             if path.symlink_metadata().is_ok_and(|m| m.is_file()) {
-                let _ = fs::remove_file(&path);
+                let _ = fs::remove_file(path);
             }
         }
     }
@@ -721,5 +709,45 @@ fn read_table_body(path: &str) -> Reply {
     match bammetrics_formats::read_path(Path::new(path)) {
         Ok(doc) => Reply::done(0).with_rows(&metrics_json(&doc)),
         Err(e) => Reply::failed(1, format!("bammetrics: {e}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A cancelled chain with the prefix `s` leaves the files of the
+    /// prefix `s.x`, which another call may write while it runs.
+    #[test]
+    fn a_cancel_leaves_a_longer_prefix_alone() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir =
+            std::env::temp_dir().join(format!("bammetrics-embed-unit-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("scratch dir");
+        let argv: Vec<String> = [
+            root.join("tests/data/insert_size.bam")
+                .display()
+                .to_string(),
+            "-o".to_owned(),
+            dir.join("s").display().to_string(),
+            "+".to_owned(),
+            "insert-size".to_owned(),
+        ]
+        .into();
+        let Ok(Asked::Chain { spec, .. }) = chain::parse(&argv) else {
+            panic!("the chain parses");
+        };
+        let planned = chain::prepare(&spec).expect("the chain prepares");
+        let before = Before::take(&planned);
+        let ours = dir.join("s.insert_size_metrics");
+        assert!(before.planned.contains(&ours), "{:?}", before.planned);
+        let theirs = dir.join("s.x.insert_size_metrics");
+        fs::write(&ours, "made by the cancelled run").expect("write");
+        fs::write(&theirs, "made by another call").expect("write");
+        before.remove_new();
+        assert!(!ours.exists());
+        assert!(theirs.is_file());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
