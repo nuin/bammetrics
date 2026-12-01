@@ -1,0 +1,42 @@
+package:
+  name: bammetrics
+  version: "@VERSION@"
+
+source:
+  url: @URL@
+  # The release's own git archive, uploaded as a release asset with this hash in SHA256SUMS.
+  sha256: @SHA256@
+
+build:
+  number: 0
+  run_exports:
+    - {{ pin_subpackage('bammetrics', max_pin='x.x') }}
+
+requirements:
+  build:
+    - {{ compiler('c') }}
+    - {{ stdlib('c') }}
+    - {{ compiler('rust') }}
+    - rust >=1.92
+    - cargo-bundle-licenses
+
+test:
+  commands:
+    - bammetrics --version --json
+    - bammetrics tools --format json
+
+about:
+  home: https://github.com/nuin/bammetrics
+  summary: Picard BAM QC metrics, reimplemented in Rust
+  license: MIT OR Apache-2.0
+  license_file:
+    - LICENSE-MIT
+    - LICENSE-APACHE
+    - THIRDPARTY.yml
+
+extra:
+  additional-platforms:
+    - linux-aarch64
+    - osx-arm64
+  recipe-maintainers:
+    - nuin

@@ -2,6 +2,8 @@
 
 The `bammetrics` module runs the command's own code: `qc`, `check`, `report`, `collect` and `chain` call the engine, discovery, report and chain code of `crates/cli`, so a Python call writes the bytes the command writes for the same arguments. This page covers the verb functions of docs/05 section 5 (0.15.0) and `chain` and `step` (wave W04 of docs/07). The per-tool functions (`collect_insert_size_metrics`, ...) and the typed functions (`insert_size`, `alignment_summary`, `quality_yield`, `hs_metrics`) are unchanged; README.md shows them.
 
+Supported Pythons: 3.11 to 3.14. The wheel is built against the stable ABI (`abi3-py311`), so one `cp311-abi3` wheel per platform serves every Python from 3.11 on. `requires-python` is `>=3.11` and the wheel tag is `cp311-abi3`, so pip on Python 3.10 or older skips the wheel and falls back to the sdist, whose own `requires-python` check then fails. `make wheel-check PYTHON=python3.N` builds and checks with that interpreter.
+
 ```python
 import bammetrics as bm
 

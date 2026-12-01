@@ -68,6 +68,8 @@ The variant stream kind (wave W16, docs/chaining.md section 33, docs/07 D236 to 
 
 The machine contract (wave E1, 0.34.1, `docs/embedding.md`): `tools --format json` (`crates/cli/src/info/listing.rs`, schema `bammetrics.tools/1`, `EXIT_CODES` held to the table of `docs/cli.md` by `exit_codes_match_docs_cli`), `help VERB --format json` and `--version --json`; the golden records normalize version, commit and features.
 
+Wave E3 (0.34.3, no registry tool, 77 tools) adds the distribution artifacts, built and checked locally, never uploaded: three `cp311-abi3` wheels (macOS universal2, manylinux2014 x86_64 and aarch64, maturin 1.16.0, features `pdf` and `parquet`), the sdist (`vendor/`, `Cargo.lock`; builds with rustc 1.92), `bammetrics-<ver>-src.tar.gz` and the bioconda recipe (`scripts/bioconda_recipe.py`, `scripts/conda-build.sh`), and the container image (`Dockerfile`, `scripts/build-image.sh`, `bammetrics:<ver>-arm64` and `-amd64`). `scripts/wheel-check.sh WHEEL PYTHON` installs a wheel into a fresh venv and runs the tool count, the stub `cmp` and `tests/python`. `BLOCKED_ARTIFACTS` in `scripts/release.env` skips an artifact whose check failed. Results per artifact: docs/release.md.
+
 ## Commands
 
 ```bash
@@ -82,7 +84,7 @@ make golden                                 # crates/cli/tests/golden.rs against
 cargo build --release -p bammetrics-cli --features pdf   # the binary with report --pdf and qc --report pdf (rustc 1.92; the default build needs 1.91; docs/pdf.md)
 .venv/bin/python tests/data/make_markdup_bam.py   # rewrite tests/data/markdup.bam, the MarkDuplicates fixture (pysam)
 make golden-update                          # rewrite tests/golden after an intended CLI change
-scripts/release.sh --snapshot                # 0.34.2: dist/<ver>-<sha>/ with three tarballs, SBOM, SHA256SUMS, BUILDINFO, bammetrics.rb (docs/release.md; --dry-run prints the plan)
+scripts/release.sh --snapshot                # 0.34.3: dist/<ver>-<sha>/ with three tarballs, three wheels, sdist, src tarball, bioconda recipe, SBOM, SHA256SUMS, BUILDINFO, bammetrics.rb (docs/release.md; --dry-run prints the plan)
 BM_LINUX_ARCH=arm64 BM_LINUX_BIN=path BAMMETRICS_BIN=$PWD/scripts/linux-bammetrics make golden   # the Linux binary through scripts/linux-bammetrics; BM_MAC_BIN with scripts/rosetta-bammetrics for the x86_64 slice
 BAMMETRICS_PARQUET_PYTHON=py OOXML_PYTHON=py cargo test --release -p bammetrics-formats --all-features   # outside readers: DuckDB, polars, pyarrow, openpyxl, pandas, python-docx, pandoc, sqlite3 (each skipped when absent)
 make python-test                            # maturin develop into .venv, pytest tests/python
