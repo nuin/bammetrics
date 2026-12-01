@@ -73,6 +73,7 @@ class Verb:
     output_mode: str = "file"  # file, prefix, dir or stdout
     reference_required: bool = False
     chain_role: str = "none"
+    shared: tuple[Option, ...] = ()  # the verb options of a tool verb (--format, --sample) the listing keeps apart
 
 
 @dataclass(frozen=True)
@@ -191,6 +192,11 @@ def _tool(entry: dict, cfg: dict, roles: dict, group: str) -> Verb:
             options.append(Option(option_id(opt["flag"]), opt["flag"], opt["type"], opt["required"], opt["repeated"], opt["help"]))
     outputs, mode = _tool_outputs(name, entry, cfg, by)
     ref, tmp = by.get("REFERENCE_SEQUENCE"), by.get("TMP_DIR")
+    shared = tuple(
+        Option(option_id(v["flag"]), v["flag"], "text" if v["takes_value"] else "bool", v["required"], v["repeated"], v["help"])
+        for v in entry["verb_options"]
+        if v["flag"] not in ("--threads", "--quiet", "--verbose", "--output")
+    )
     return Verb(
         name=name, group=group, summary=entry["summary"], input_kind=kind, inputs=inputs,
         options=options, outputs=outputs, ok_codes=tuple(cfg.get("ok_codes", [0])),
@@ -198,7 +204,7 @@ def _tool(entry: dict, cfg: dict, roles: dict, group: str) -> Verb:
         threads=any(v["flag"] == "--threads" for v in entry["verb_options"]),
         tmp_dir=bool(tmp and tmp["kind"] == "value"), reference=bool(ref and ref["kind"] == "value"),
         no_config=True, output_mode=mode, reference_required=bool(ref and ref["kind"] == "value" and ref["required"]),
-        chain_role=entry["chain_role"],
+        chain_role=entry["chain_role"], shared=shared,
     )
 
 

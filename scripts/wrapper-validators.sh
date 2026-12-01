@@ -91,6 +91,8 @@ install() {
   venv snakemake snakemake "$SNAKEMAKE"
   venv planemo planemo "$PLANEMO"
   venv miniwdl miniwdl "$MINIWDL"
+  # The local backend of tools/wrappers/miniwdl_local: miniwdl runs a task on the host, no container.
+  uv pip install --quiet --python "$V/venv-miniwdl/bin/python" --reinstall-package miniwdl-local "$ROOT/tools/wrappers/miniwdl_local"
   venv cwltool cwltool "$CWLTOOL"
   versions
 }
@@ -212,12 +214,69 @@ run_galaxy() {
   echo "galaxy: ok"
 }
 
+run_wdl() {
+  # miniwdl check and sprocket check -l on every file (each must exit 0; Sprocket warnings are
+  # listed), womtool validate as a syntax check that is recorded and gates nothing, then one real
+  # run of the insert_size task through miniwdl with the local backend (no container).
+  local miniwdl="$V/venv-miniwdl/bin/miniwdl" work="$V/wdlwork" f out n=0 warned=0 wom=0 jh
+  [ -x "$ROOT/target/release/bammetrics" ] || die "target/release/bammetrics is missing (cargo build --release)" 2
+  [ -x "$miniwdl" ] || die "validators are not installed (scripts/wrapper-validators.sh install)" 2
+  "$V/venv-miniwdl/bin/python" -c "import miniwdl_local" 2>/dev/null || die "the miniwdl local backend is missing (scripts/wrapper-validators.sh install)" 2
+  jh="$(java_home)"
+  for f in "$ROOT"/integrations/wdl/*.wdl; do
+    "$miniwdl" check "$f" >/dev/null 2>&1 || { "$miniwdl" check "$f" >&2 || true; die "miniwdl check failed on $(basename "$f")"; }
+    out="$("$V/bin/sprocket" check --lint --skip-config-search "$f" 2>&1)" || { printf '%s\n' "$out" >&2; die "sprocket check failed on $(basename "$f")"; }
+    if printf '%s\n' "$out" | grep -q '^warning'; then
+      warned=$((warned + 1))
+      printf '%s\n' "$out" | grep '^warning' | sed "s|^|$(basename "$f"): |"
+    fi
+    "$jh/bin/java" -jar "$V/bin/womtool-$WOMTOOL.jar" validate "$f" >/dev/null 2>&1 || wom=$((wom + 1))
+    n=$((n + 1))
+  done
+  [ "$n" = 12 ] || die "expected 12 files, found $n"
+  echo "miniwdl check: $n files ok; sprocket check --lint: $n files exit 0, $warned with warnings; womtool validate (no gate): $((n - wom)) ok, $wom failed"
+  rm -rf "$work" && mkdir -p "$work"
+  printf '[scheduler]\ncontainer_backend = local\n[task_runtime]\ndefaults = {"docker": "local"}\n' > "$work/miniwdl.cfg"
+  (cd "$work" && PATH="$ROOT/target/release:$PATH" "$miniwdl" run "$ROOT/integrations/wdl/bammetrics_metrics.wdl" --cfg "$work/miniwdl.cfg" \
+    --task insert_size --dir "$work/runs" bam_input="$ROOT/tests/data/insert_size.bam" prefix=smoke sample='a b' format=json >"$work/run.json" 2>"$work/run.log") \
+    || { tail -20 "$work/run.log" >&2; die "miniwdl run failed"; }
+  grep -q '"insert_size.insert_size_metrics"' "$work/run.json" || die "miniwdl run: no insert_size_metrics output"
+  grep -q '"sample": "a b"' "$work"/runs/*/out/insert_size_metrics/smoke.insert_size_metrics || die "miniwdl run: the sample name did not arrive unchanged"
+  echo "wdl: ok"
+}
+
+run_cwl() {
+  # cwltool --validate on every tool, then two runs on the host (--no-container): insert-size with
+  # --sample 'a b' (the value must arrive unchanged) and chain with two steps.
+  local cwltool="$V/venv-cwltool/bin/cwltool" work="$V/cwlwork" f n=0 data="$ROOT/tests/data"
+  [ -x "$ROOT/target/release/bammetrics" ] || die "target/release/bammetrics is missing (cargo build --release)" 2
+  [ -x "$cwltool" ] || die "validators are not installed (scripts/wrapper-validators.sh install)" 2
+  for f in "$ROOT"/integrations/cwl/*.cwl; do
+    "$cwltool" --validate "$f" >/dev/null 2>&1 || { "$cwltool" --validate "$f" >&2 || true; die "cwltool --validate failed on $(basename "$f")"; }
+    n=$((n + 1))
+  done
+  [ "$n" = 83 ] || die "expected 83 tools, found $n"
+  echo "cwltool --validate: $n tools ok"
+  rm -rf "$work" && mkdir -p "$work"
+  export PATH="$ROOT/target/release:$PATH"
+  (cd "$work" && "$cwltool" --no-container --outdir "$work/insert" "$ROOT/integrations/cwl/insert-size.cwl" \
+    --input "$data/insert_size.bam" --prefix smoke --sample 'a b' --format json >"$work/insert.log" 2>&1) \
+    || { tail -20 "$work/insert.log" >&2; die "cwltool run of insert-size failed"; }
+  grep -q '"sample": "a b"' "$work/insert/smoke.insert_size_metrics" || die "cwltool run: the sample name did not arrive unchanged"
+  (cd "$work" && "$cwltool" --no-container --outdir "$work/chain" "$ROOT/integrations/cwl/chain.cwl" \
+    --input "$data/insert_size.bam" --prefix smoke --steps "insert-size quality-yield" >"$work/chain.log" 2>&1) \
+    || { tail -20 "$work/chain.log" >&2; die "cwltool run of chain failed"; }
+  [ -s "$work/chain/smoke.insert_size_metrics" ] && [ -s "$work/chain/smoke.quality_yield_metrics" ] || die "cwltool run of chain: a metrics file is missing"
+  echo "cwl: ok"
+}
+
 run() {
   case "${1:-}" in
     nextflow) run_nextflow ;;
     snakemake) run_snakemake ;;
     galaxy) run_galaxy ;;
-    wdl | cwl) die "no validator section for $1 yet; its task adds one" 2 ;;
+    wdl) run_wdl ;;
+    cwl) run_cwl ;;
     *) die "usage: run nextflow|snakemake|galaxy|wdl|cwl" 2 ;;
   esac
 }

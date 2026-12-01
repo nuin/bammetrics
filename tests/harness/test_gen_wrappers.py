@@ -332,3 +332,84 @@ def test_galaxy_checks_stdio_lowers_ok_codes():
     stdio = [(e.get("range"), e.get("level")) for e in tool.find("stdio")]
     assert ("1", "warning") in stdio and ("100", "warning") in stdio
     assert ("10:11", "warning") in stdio
+
+
+def test_wdl_tasks(model):
+    from wrappers import wdl
+
+    files = wdl.generate(model)
+    assert len(files) == 12
+    for group, verbs in model.groups.items():
+        text = files[f"wdl/bammetrics_{group.replace('-', '_')}.wdl"]
+        lines = text.splitlines()
+        assert lines[0].startswith("# " + common.GENERATED_MARK)
+        assert next(ln for ln in lines if not ln.startswith("#")) == "version 1.1"
+        assert re.findall(r"^task (\w+) \{$", text, re.M) == [v.replace("-", "_") for v in verbs]
+        assert "container:" not in text.replace("add `container:", "")
+        assert "returnCodes: [0, 10, 11" in text
+        assert "set -euo pipefail" in text
+    chain = files["wdl/bammetrics_chain.wdl"]
+    assert "File? manifest" in chain and 'Array[File] files = glob("~{prefix}.*")' in chain
+    assert "File? manifest_out" in chain and "args+=(--resume)" in chain
+    assert "String? fail_on" in files["wdl/bammetrics_qc.wdl"]
+    assert "export TZ='UTC'" in files["wdl/bammetrics_vcf.wdl"]
+    assert "returnCodes: [0, 1, 10, 11]" in files["wdl/bammetrics_formats.wdl"]
+    assert "returnCodes: [0, 10, 11, 100]" in files["wdl/bammetrics_checks.wdl"]
+
+
+@pytest.mark.parametrize("text", ["a b", "it's", "$HOME", "+", "", "a\"b`c\\d", "x\ny", "*?[z]"])
+def test_wdl_quoting(text):
+    from wrappers import wdl
+
+    made = wdl.quote_text(text)
+    done = subprocess.run(["sh", "-c", "printf %s " + made], capture_output=True, check=True)
+    assert done.stdout == text.encode()
+    assert wdl.QUOTE_REPLACEMENT == '"\'\\"\'\\"\'"'  # the WDL literal of '"'"'
+    assert wdl.quoted("x") == '"\'" + sub(x, "\'", "\'\\"\'\\"\'") + "\'"'
+
+
+def test_wdl_chain_steps_are_words_only(model, tmp_path):
+    from wrappers import wdl
+
+    text = wdl.generate(model)["wdl/bammetrics_chain.wdl"]
+    start = text.index("    steps_text=")
+    end = text.index("set +f", start) + len("set +f")
+    body = "\n".join(ln.strip() for ln in text[start:end].splitlines())
+
+    def run(steps: str) -> subprocess.CompletedProcess:
+        script = body.replace(body.splitlines()[0], "steps_text=" + wdl.quote_text(steps), 1)
+        return subprocess.run(["bash", "-c", "set -euo pipefail\nargs=()\n" + script + '\nprintf "%s|" "${args[@]}"'], capture_output=True, text=True)
+
+    ok = run("insert-size + quality-yield")
+    assert ok.returncode == 0 and ok.stdout == "insert-size|+|quality-yield|"
+    for bad in ("insert-size -o /tmp/x", "write /abs.bam", "write ../x.bam", "--plan f", "a -x"):
+        done = run(bad)
+        assert done.returncode == 2 and "not allowed" in done.stderr, bad
+
+
+def test_cwl_tools(model):
+    from wrappers import cwl
+
+    files = cwl.generate(model)
+    assert len(files) == len(model.verbs) == 83
+    for name, verb in model.verbs.items():
+        text = files[f"cwl/{name}.cwl"]
+        lines = text.splitlines()
+        assert lines[0] == "#!/usr/bin/env cwl-runner"
+        assert lines[1].startswith("# " + common.GENERATED_MARK)
+        assert "cwlVersion: v1.2" in lines and "class: CommandLineTool" in lines
+        assert f"baseCommand: [bammetrics, {name}]" in lines
+        assert not any("\t" in ln for ln in lines)
+        codes = sorted({0, 10, 11, *verb.ok_codes})
+        assert "successCodes: [" + ", ".join(str(c) for c in codes) + "]" in lines
+        assert ('valueFrom: "--no-config"' in text) == verb.no_config
+        assert ("coresMin" in text) and "DockerRequirement" in text
+        assert text.index("hints:") < text.index("DockerRequirement") < text.index("successCodes")
+        assert text.count("DockerRequirement") == 1
+        assert ("secondaryFiles:" in text) == (verb.reference or any(i.role in ("fasta", "prefix") for i in verb.inputs))
+        if verb.env:
+            assert "EnvVarRequirement:" in text and 'TZ: UTC' in text
+    chain = files["cwl/chain.cwl"]
+    assert "InitialWorkDirRequirement" in chain and '"$(inputs.manifest ? \\"--resume\\" : null)"' in chain
+    assert "not allowed" in chain and "manifest_out:" in chain
+    assert "type: stdout" in files["cwl/doctor.cwl"] and "stdout:" in files["cwl/doctor.cwl"]
