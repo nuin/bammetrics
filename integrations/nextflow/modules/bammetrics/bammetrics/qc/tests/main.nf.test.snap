@@ -1,0 +1,81 @@
+{
+    "qc - stub": {
+        "content": [
+            {
+                "manifest": [
+                    [
+                        "test.manifest.json"
+                    ]
+                ],
+                "metrics": [
+                    
+                ],
+                "text": [
+                    
+                ],
+                "verdict": [
+                    [
+                        "test.verdict.json"
+                    ]
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_QC",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:35:43.879869",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "qc - bam": {
+        "content": [
+            {
+                "manifest": [
+                    [
+                        "test.manifest.json"
+                    ]
+                ],
+                "metrics": [
+                    [
+                        "test.alignment_summary_metrics",
+                        "test.duplicate_metrics",
+                        "test.insert_size_metrics",
+                        "test.quality_yield_metrics"
+                    ]
+                ],
+                "text": [
+                    [
+                        "test.report.html"
+                    ]
+                ],
+                "verdict": [
+                    [
+                        "test.verdict.json"
+                    ]
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_QC",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:35:40.527887",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

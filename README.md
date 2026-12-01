@@ -232,6 +232,10 @@ under the failing check it explains. The presets, the rule language and `verdict
 
 A workflow engine or wrapper generator reads `bammetrics tools --format json`, the exit codes and the frozen schemas ([docs/embedding.md](docs/embedding.md)).
 
+## Workflow systems
+
+`integrations/` holds generated wrappers for Nextflow (nf-core module style), Snakemake, Galaxy, WDL 1.1 and CWL v1.2, one per tool group, from `tools/gen_wrappers.py`. Each passes its system's linter and gives the CLI's bytes on a fixture. Nothing is submitted upstream yet. Regeneration, validators and results: [docs/integrations.md](docs/integrations.md).
+
 The PDF report holds the same content as a tagged PDF/UA-1 file, with an appendix of every
 metrics table: `report --pdf`, `report --pdf-only`, `qc --report pdf` or `--report
 html,pdf`, and in Python `report(..., pdf=True)` and `qc(..., report="pdf")`. It needs the

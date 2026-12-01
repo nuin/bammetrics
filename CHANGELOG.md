@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.34.4
+
+Wave E4: generated workflow wrappers, no registry tool (77 tools). No change in metric output.
+
+### Added
+
+- `tools/gen_wrappers.py` and `tools/wrappers/`: Nextflow (nf-core module style, one process per tool group, nf-test snapshots), Snakemake wrappers, Galaxy tools (one XML per group), WDL 1.1 tasks and CWL v1.2 tools, written into `integrations/` from `integrations/tools.json` and `tools/wrappers/verbs.toml`. 76 of 77 tools are wrapped; `fifo-buffer` is not.
+- `scripts/wrapper-validators.sh`: pinned validators under `target/validators/` (Nextflow, nf-core tools, nf-test, Snakemake, planemo, miniwdl, Sprocket, womtool, cwltool), `run` and `smoke`.
+- `make wrappers-check`; `tests/harness/smoke_equal.py`; `docs/integrations.md` with the results.
+- Nothing is submitted to nf-core, Snakemake, Galaxy or a WDL or CWL registry.
+
 ## 0.34.3
 
 Wave E3: Python wheels, sdist, conda recipe and container image, no registry tool (77 tools).

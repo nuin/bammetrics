@@ -1,0 +1,58 @@
+{
+    "chain - stub": {
+        "content": [
+            {
+                "bam": [
+                    [
+                        "test.stub"
+                    ]
+                ],
+                "manifest": [
+                    
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_CHAIN",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:34:53.807642",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "chain - bam": {
+        "content": [
+            {
+                "bam": [
+                    [
+                        "test.insert_size_metrics"
+                    ]
+                ],
+                "manifest": [
+                    
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_CHAIN",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:34:50.29049",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

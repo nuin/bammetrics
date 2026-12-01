@@ -9,3 +9,5 @@ __pycache__/
 tests/corpus/out/
 .pytest_cache/
 dist/
+tools/wrappers/miniwdl_local/build/
+tools/wrappers/miniwdl_local/*.egg-info/

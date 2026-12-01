@@ -6,7 +6,7 @@ CORPUS := tests/corpus/out
 
 .PHONY: all test lint release corpus reference-metrics concordance golden golden-update budgets a11y python-test wheel wheel-check clean-corpus bench-bam bench bench-wgs fuzz picard-fields
 .PHONY: harness-test deny deflater-spike
-.PHONY: memgate
+.PHONY: memgate wrappers-check
 
 all: test lint concordance
 
@@ -167,3 +167,9 @@ deflater-spike: release
 TIER ?= fixture
 memgate: release
 	python3 benches/memgate.py --tier $(TIER) $(MEMGATE_ARGS)
+
+# integrations/tools.json is the release binary's `tools --format json` (the commit
+# field aside); the wrappers regenerate from it with no diff. See integrations/README.md.
+wrappers-check: release
+	python3 tools/gen_wrappers.py --check-listing target/release/bammetrics
+	python3 tools/gen_wrappers.py --check

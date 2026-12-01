@@ -1,0 +1,449 @@
+# What the tool listing (integrations/tools.json) lacks, kept by hand.
+# Read by tools/wrappers/common.py. Keys per [verb.NAME]:
+#   group         one of the 12 groups, in the order they first appear here
+#   out           output suffix when the listing's extensions are empty; ".d" makes -o a directory
+#   required_ext  on a prefix tool, the extensions always written; the others are optional
+#   absent_ok     extensions written on a usual input and absent on some: optional in WDL and CWL,
+#                 still declared in Galaxy (it copies a file only when it exists)
+#   written_out   option name -> suffix: a path option the tool writes, declared as an output
+#   extra_out     output id -> suffix: an output the listing does not show
+#   input_roles   option name -> role (bam|vcf|fasta|interval|text|metrics|prefix), over [input_roles]
+#   ok_codes      exit codes that count as success (default [0])
+#   env           environment the wrapper sets
+# A written option not named in written_out is named by the tool's prefix rule and left out.
+
+[excluded]
+fifo-buffer = "copies standard input to standard output; no file to wrap"
+
+[input_roles]
+ALT_NAMES = "text"
+AMPLICON_INTERVALS = "interval"
+ANNOTATION = "text"
+BAIT_BIAS_IN = "metrics"
+BAIT_INTERVALS = "interval"
+CALL_VCF = "vcf"
+DBSNP = "vcf"
+DB_SNP = "vcf"
+EXCLUDE_INTERVALS = "interval"
+GENE_LIST = "text"
+HEADER = "text"
+INPUT_BASE = "prefix"
+INTERVALS = "interval"
+INTERVAL_LIST = "interval"
+PRE_ADAPTER_IN = "metrics"
+READ_LIST_FILE = "text"
+REFERENCE = "fasta"
+REF_FLAT = "text"
+RIBOSOMAL_INTERVALS = "interval"
+SECOND_INPUT = "interval"
+SEQUENCE_DICTIONARY = "text"
+TARGET_INTERVALS = "interval"
+TRUTH_VCF = "vcf"
+
+[verb.insert-size]
+group = "metrics"
+# No file when every orientation falls under MINIMUM_PCT (a BAM with no pair), as in Picard.
+absent_ok = [".insert_size_metrics"]
+
+[verb.alignment-summary]
+group = "metrics"
+
+[verb.quality-yield]
+group = "metrics"
+
+[verb.hs-metrics]
+group = "metrics"
+written_out = { PER_TARGET_COVERAGE = ".per_target_coverage", PER_BASE_COVERAGE = ".per_base_coverage", THEORETICAL_SENSITIVITY_OUTPUT = ".theoretical_sensitivity" }
+
+[verb.gc-bias]
+group = "metrics"
+
+[verb.quality-score-distribution]
+group = "metrics"
+
+[verb.mean-quality-by-cycle]
+group = "metrics"
+
+[verb.base-distribution-by-cycle]
+group = "metrics"
+
+[verb.library-complexity]
+group = "metrics"
+out = ".library_complexity_metrics"
+
+[verb.multiple-metrics]
+group = "metrics"
+required_ext = [".alignment_summary_metrics", ".insert_size_metrics", ".quality_distribution_metrics", ".quality_by_cycle_metrics", ".base_distribution_by_cycle_metrics"]
+# --program picks the files, and insert size writes none on a BAM with no pair.
+absent_ok = [".alignment_summary_metrics", ".insert_size_metrics", ".quality_distribution_metrics", ".quality_by_cycle_metrics", ".base_distribution_by_cycle_metrics"]
+
+[verb.wgs]
+group = "metrics"
+
+[verb.raw-wgs]
+group = "metrics"
+out = ".raw_wgs_metrics"
+
+[verb.wgs-with-non-zero-coverage]
+group = "metrics"
+out = ".wgs_non_zero_coverage_metrics"
+
+[verb.targeted-pcr]
+group = "metrics"
+out = ".targeted_pcr_metrics"
+written_out = { PER_TARGET_COVERAGE = ".per_target_coverage", PER_BASE_COVERAGE = ".per_base_coverage", THEORETICAL_SENSITIVITY_OUTPUT = ".theoretical_sensitivity" }
+
+[verb.rna-seq]
+group = "metrics"
+
+[verb.sequencing-artifact]
+group = "metrics"
+
+[verb.oxo-g]
+group = "metrics"
+out = ".oxog_metrics"
+
+[verb.coverage-gaps]
+group = "metrics"
+written_out = { GAPS_FILE = ".coverage_gaps.bed" }
+
+[verb.sex-check]
+group = "metrics"
+
+[verb.jumping-library]
+group = "metrics"
+out = ".jumping_library_metrics"
+
+[verb.mt-copy-number]
+group = "metrics"
+
+[verb.exon-coverage]
+group = "metrics"
+written_out = { SUMMARY_OUTPUT = ".gene_coverage_metrics" }
+
+[verb.adapter-content]
+group = "metrics"
+
+[verb.duplicate-by-tile]
+group = "metrics"
+
+[verb.telomere]
+group = "metrics"
+
+[verb.index-depth]
+group = "metrics"
+out = ".index_depth_metrics"
+
+[verb.quality-yield-s-n-v-q]
+group = "metrics"
+
+[verb.umi-prevalence]
+group = "metrics"
+out = ".umi_prevalence_metrics"
+
+[verb.rrbs]
+group = "metrics"
+
+[verb.mark-duplicates]
+group = "duplicates"
+out = ".bam"
+written_out = { METRICS_FILE = ".duplicate_metrics" }
+
+[verb.duplicate-metrics]
+group = "duplicates"
+
+[verb.check-duplicate-marking]
+group = "duplicates"
+out = ".bad_querynames.txt"
+ok_codes = [0, 1]
+
+[verb.sort-sam]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.add-comments-to-bam]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.replace-sam-header]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.add-o-a-tag]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.clean-sam]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.set-nm-md-and-uq-tags]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.set-nm-and-uq-tags]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.add-or-replace-read-groups]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.revert-original-base-qualities-and-add-mate-cigar]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.reorder-sam]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.fix-mate-information]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.filter-sam-reads]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.downsample-sam]
+group = "sort-and-edit"
+out = ".bam"
+written_out = { METRICS_FILE = ".downsample_metrics" }
+
+[verb.position-based-downsample-sam]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.sam-format-converter]
+group = "sort-and-edit"
+out = ".bam"
+
+[verb.view-sam]
+group = "sort-and-edit"
+out = ".sam"
+
+[verb.build-bam-index]
+group = "sort-and-edit"
+out = ".bai"
+
+[verb.split-sam-by-library]
+group = "split-and-merge"
+out = ".d"
+
+[verb.split-sam-by-number-of-reads]
+group = "split-and-merge"
+out = ".d"
+
+[verb.merge-sam-files]
+group = "split-and-merge"
+out = ".bam"
+
+[verb.gather-bam-files]
+group = "split-and-merge"
+out = ".bam"
+
+[verb.bed-to-interval-list]
+group = "intervals"
+out = ".interval_list"
+
+[verb.interval-list-tools]
+group = "intervals"
+out = ".interval_list"
+written_out = { COUNT_OUTPUT = ".count.txt" }
+extra_out = { scatter = ".d" }
+
+[verb.interval-list-to-bed]
+group = "intervals"
+out = ".bed"
+
+[verb.vcf-to-interval-list]
+group = "intervals"
+out = ".interval_list"
+
+[verb.scatter-intervals-by-ns]
+group = "intervals"
+out = ".interval_list"
+
+[verb.non-n-fasta-size]
+group = "intervals"
+out = ".non_n_size.txt"
+
+[verb.create-sequence-dictionary]
+group = "intervals"
+out = ".dict"
+
+[verb.variant-calling]
+group = "vcf"
+
+[verb.accumulate-variant-calling]
+group = "vcf"
+
+[verb.genotype-concordance]
+group = "vcf"
+
+[verb.arrays-variant-calling]
+group = "vcf"
+env = { TZ = "UTC" }
+
+[verb.create-baf-regress-file]
+group = "vcf"
+env = { TZ = "UTC" }
+
+[verb.create-verify-i-d-intensity-contamination-file]
+group = "vcf"
+env = { TZ = "UTC" }
+
+[verb.split-vcfs]
+group = "vcf"
+
+[verb.make-sites-only-vcf]
+group = "vcf"
+out = ".vcf.gz"
+
+[verb.make-vcf-sample-name-map]
+group = "vcf"
+out = ".txt"
+
+[verb.accumulate-quality-yield]
+group = "formats"
+out = ".quality_yield_metrics"
+input_roles = { INPUT = "metrics" }
+
+[verb.convert-sequencing-artifact-to-oxo-g]
+group = "formats"
+
+[verb.compare-metrics]
+group = "formats"
+out = ".compare_metrics.txt"
+written_out = { OUTPUT_TABLE = ".compare_table.txt" }
+input_roles = { INPUT = "metrics" }
+ok_codes = [0, 1]
+
+[verb.bam-index-stats]
+group = "checks"
+out = ".bam_index_stats.txt"
+
+[verb.calculate-read-group-checksum]
+group = "checks"
+out = ".txt"
+
+[verb.compare-s-a-ms]
+group = "checks"
+out = ".compare_sams.txt"
+input_roles = { INPUT = "bam" }
+ok_codes = [0, 1]
+
+[verb.check-terminator-block]
+group = "checks"
+out = ".terminator.txt"
+input_roles = { INPUT = "bam" }
+ok_codes = [0, 100]
+
+# The seven verbs of the listing's `verbs` table that wrap a run. Their flags come from
+# the listing, with no types: a flag that takes a value is text, unless input_roles names it a file.
+# input_kind and input_repeated describe the positional input; output_mode is file, prefix, dir or stdout.
+# outputs: id, suffix, kind, optional.
+
+[verb.chain]
+group = "chain"
+input_kind = "BAM"
+output_mode = "prefix"
+ok_codes = [0, 10, 11]
+no_config = true
+input_roles = { plan = "text", input = "bam" }
+[[verb.chain.outputs]]
+id = "results"
+suffix = ".*"
+kind = "bam"
+optional = false
+[[verb.chain.outputs]]
+id = "manifest"
+suffix = ".manifest.json"
+kind = "manifest"
+optional = true
+
+[verb.doctor]
+group = "doctor"
+input_kind = "BAM"
+output_mode = "stdout"
+ok_codes = [0, 10, 11]
+input_roles = { sample_sheet = "text" }
+[[verb.doctor.outputs]]
+id = "report"
+suffix = ".doctor.txt"
+kind = "text"
+optional = false
+
+[verb.qc]
+group = "qc"
+input_kind = "BAM"
+output_mode = "prefix"
+ok_codes = [0, 10, 11]
+no_config = true
+input_roles = { hs = "interval", panel = "interval", ref_flat = "text", ribosomal_intervals = "interval" }
+[[verb.qc.outputs]]
+id = "verdict"
+suffix = ".verdict.json"
+kind = "text"
+optional = false
+[[verb.qc.outputs]]
+id = "manifest"
+suffix = ".manifest.json"
+kind = "manifest"
+optional = false
+[[verb.qc.outputs]]
+id = "report"
+suffix = ".report.html"
+kind = "text"
+optional = true
+[[verb.qc.outputs]]
+id = "metrics"
+suffix = ".*_metrics"
+kind = "metrics"
+optional = true
+
+[verb.plan]
+group = "qc"
+input_kind = "BAM"
+output_mode = "stdout"
+no_config = true
+input_roles = { hs = "interval", panel = "interval", ref_flat = "text", ribosomal_intervals = "interval" }
+[[verb.plan.outputs]]
+id = "plan"
+suffix = ".plan.txt"
+kind = "text"
+optional = false
+
+[verb.report]
+group = "report"
+input_kind = "DIR"
+input_repeated = true
+output_mode = "dir"
+[[verb.report.outputs]]
+id = "report"
+suffix = ".d"
+kind = "text"
+optional = false
+
+[verb.check]
+group = "report"
+input_kind = "DIR"
+input_repeated = true
+output_mode = "file"
+ok_codes = [0, 10, 11]
+[[verb.check.outputs]]
+id = "check"
+suffix = ".check.txt"
+kind = "text"
+optional = false
+
+[verb.convert]
+group = "formats"
+input_kind = "FILE"
+output_mode = "file"
+input_roles = { input = "metrics" }
+[[verb.convert.outputs]]
+id = "converted"
+suffix = ".converted"
+kind = "text"
+optional = false
