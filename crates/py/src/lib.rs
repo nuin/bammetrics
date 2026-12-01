@@ -20,6 +20,7 @@ use pyo3::types::{PyCFunction, PyDict, PyList, PyTuple};
 
 mod chain;
 mod doctor;
+mod fresh_thread;
 mod verbs;
 
 use verbs::{input_error, usage_error};
@@ -149,8 +150,11 @@ fn py_insert_size(
         include_duplicates,
         levels: levels.map_err(|e| py_error(&e))?,
     };
+    let path = path.to_owned();
     let rows = py
-        .detach(|| insert_size::run_over_bam(path, reference.as_deref(), &opts))
+        .detach(move || {
+            fresh_thread::run(move || insert_size::run_over_bam(&path, reference.as_deref(), &opts))
+        })
         .map_err(|e| py_error(&e))?;
     Ok(rows.into_iter().map(Into::into).collect())
 }
@@ -274,8 +278,9 @@ fn py_alignment_summary(
         collect_alignment_information,
         ..defaults
     };
+    let path = path.to_owned();
     let report = py
-        .detach(|| alignment_summary::run_over_bam(path, &opts))
+        .detach(move || fresh_thread::run(move || alignment_summary::run_over_bam(&path, &opts)))
         .map_err(|e| py_error(&e))?;
     Ok(report.rows.into_iter().map(Into::into).collect())
 }
@@ -338,9 +343,12 @@ fn py_quality_yield(
         include_secondary_alignments,
         include_supplemental_alignments,
     };
-    py.detach(|| quality_yield::run_over_bam(path, reference.as_deref(), &opts))
-        .map(Into::into)
-        .map_err(|e| py_error(&e))
+    let path = path.to_owned();
+    py.detach(move || {
+        fresh_thread::run(move || quality_yield::run_over_bam(&path, reference.as_deref(), &opts))
+    })
+    .map(Into::into)
+    .map_err(|e| py_error(&e))
 }
 
 /// The `HsMetrics` row. Every Picard column is an attribute in lower case
@@ -477,7 +485,8 @@ fn py_hs_metrics(
         per_base_coverage,
         ..hs_metrics::Options::default()
     };
-    py.detach(|| hs_metrics::run_over_bam(path, &opts))
+    let path = path.to_owned();
+    py.detach(move || fresh_thread::run(move || hs_metrics::run_over_bam(&path, &opts)))
         .map(Into::into)
         .map_err(|e| py_error(&e))
 }
@@ -680,13 +689,15 @@ fn collect_dict<'py>(
         }
     }
     let threads = threads.unwrap_or_else(pass::default_threads);
-    let results = py
-        .detach(|| {
-            let results = collect::run_over_bam(&path, &request, threads)?;
-            if let Some(outputs) = &outputs {
-                collect::write_files(&request, &results, &path, outputs)?;
-            }
-            Ok::<_, bammetrics_core::Error>(results)
+    let (results, request) = py
+        .detach(move || {
+            fresh_thread::run(move || {
+                let results = collect::run_over_bam(&path, &request, threads)?;
+                if let Some(outputs) = &outputs {
+                    collect::write_files(&request, &results, &path, outputs)?;
+                }
+                Ok::<_, bammetrics_core::Error>((results, request))
+            })
         })
         .map_err(|e| py_error(&e))?;
     if let Some((tool, e)) = results.errors().first() {
@@ -831,17 +842,19 @@ fn run_registered<'py>(
     }
     options.extend(keyword_arguments(tool, kwargs)?);
     // A tool's own notes stay off standard error, as `Invocation::notes` do.
-    let (invocation, output) = py
-        .detach(|| {
-            let mut invocation = tool.parse(&options)?;
-            invocation.quiet = true;
-            (tool.run)(&invocation).map(|output| (invocation, output))
+    let output = py
+        .detach(move || {
+            fresh_thread::run(move || {
+                let mut invocation = tool.parse(&options)?;
+                invocation.quiet = true;
+                let output = (tool.run)(&invocation)?;
+                if invocation.output.is_some() || !output.extra.is_empty() {
+                    registry::write_files(&invocation, &output)?;
+                }
+                Ok::<_, bammetrics_core::Error>(output)
+            })
         })
         .map_err(|e| py_error(&e))?;
-    if invocation.output.is_some() || !output.extra.is_empty() {
-        py.detach(|| registry::write_files(&invocation, &output))
-            .map_err(|e| py_error(&e))?;
-    }
     if let Some(main) = &output.main {
         return rows_as_dicts(py, main);
     }
@@ -903,7 +916,7 @@ fn read_metrics<'py>(py: Python<'py>, path: PathBuf) -> PyResult<Bound<'py, PyDi
         )));
     }
     let doc = py
-        .detach(|| MetricsDoc::read(&path))
+        .detach(move || fresh_thread::run(move || MetricsDoc::read(&path)))
         .map_err(|e| py_error(&e))?;
     doc_dict(py, &doc)
 }
@@ -993,11 +1006,16 @@ fn read_table<'py>(
     table: Option<&str>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let doc = py
-        .detach(|| {
-            bammetrics_formats::read_path(&path).map_err(|e| match e {
-                bammetrics_formats::Error::Io(message) => message,
-                e => format!("{}: {e}", path.display()),
-            })
+        .detach({
+            let path = path.clone();
+            move || {
+                fresh_thread::run(move || {
+                    bammetrics_formats::read_path(&path).map_err(|e| match e {
+                        bammetrics_formats::Error::Io(message) => message,
+                        e => format!("{}: {e}", path.display()),
+                    })
+                })
+            }
         })
         .map_err(input_error)?;
     let picked = match table {
@@ -1045,10 +1063,12 @@ fn evaluate<'py>(
     sample: Option<String>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let text = py
-        .detach(|| {
-            let preset = Preset::resolve(&preset.to_string_lossy())?;
-            let paths: Vec<&std::path::Path> = paths.iter().map(PathBuf::as_path).collect();
-            evaluate_files(&preset, &paths, sample.as_deref()).map(|v| v.to_json())
+        .detach(move || {
+            fresh_thread::run(move || {
+                let preset = Preset::resolve(&preset.to_string_lossy())?;
+                let paths: Vec<&std::path::Path> = paths.iter().map(PathBuf::as_path).collect();
+                evaluate_files(&preset, &paths, sample.as_deref()).map(|v| v.to_json())
+            })
         })
         .map_err(|e| verdict_error(&e))?;
     py.import("json")?.call_method1("loads", (text,))
