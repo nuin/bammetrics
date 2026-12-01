@@ -1,0 +1,3 @@
+# Files under integrations/ that a tool other than tools/gen_wrappers.py writes
+# (nf-test snapshots). One relative path per line. The generator leaves them alone
+# and the regeneration test skips them.

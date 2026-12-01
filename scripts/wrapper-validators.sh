@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Validators of the workflow wrappers (integrations/, tools/gen_wrappers.py).
+#
+#   scripts/wrapper-validators.sh install        install the pinned validators
+#   scripts/wrapper-validators.sh versions       print the installed versions, exit 1 off a pin
+#   scripts/wrapper-validators.sh run SYSTEM     lint one system: nextflow, snakemake, galaxy, wdl or cwl
+#
+# Everything goes under target/validators/ (venv-nfcore, venv-snakemake, venv-planemo,
+# venv-miniwdl, venv-cwltool, bin, and the unpacked downloads). No global install and no
+# sudo. install needs the network (uv and `gh release download`), and so does the nf-core
+# lint, which asks the anaconda API about a package. Nextflow 26 runs on Java 17 to 26 only,
+# so JAVA_HOME is Homebrew's openjdk@21, and a missing one exits 2. macOS arm64 only: the
+# Sprocket pin is that release's sha256.
+#
+# The pins come from the research run of 2026-11-30 (docs/superpowers/plans/2026-11-30-e4-wrappers.md).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+V="$ROOT/target/validators"
+
+NEXTFLOW=26.10.7
+NEXTFLOW_SHA=c54cd4b7be058e8954180b378a8efa6d61085bc433d7d9b06ec2cad2ad6580a6
+NFTEST=0.9.5
+NFTEST_SHA=b7679eb90cdc9642bfa89e9634db02ce6e699de53ad35ef0e2f4847634fc1641
+WOMTOOL=92
+WOMTOOL_SHA=99cd3675c48696470f4d4e8b397fc613d7b342eb2ef2fa96f86db114bd9ed5f8
+SPROCKET=0.34.1
+SPROCKET_SHA=993c4e79512dad77fb7ce609406ae9995dedb291db21db1018c79129ae94ba23
+NFCORE=4.2.2
+SNAKEMAKE=9.27.2
+PLANEMO=0.75.48
+MINIWDL=1.13.1
+CWLTOOL=3.1.20260108082145
+
+die() { echo "wrapper-validators: $1" >&2; exit "${2:-1}"; }
+
+java_home() {
+  local home
+  home="$(brew --prefix openjdk@21 2>/dev/null || true)"
+  [ -n "$home" ] && [ -x "$home/bin/java" ] || die "Homebrew openjdk@21 is missing (brew install openjdk@21); Nextflow 26 refuses Java 27" 2
+  echo "$home"
+}
+
+fetch() { # fetch REPO TAG FILE SHA: gh release download into dl/, checked
+  local repo="$1" tag="$2" file="$3" sha="$4" got
+  mkdir -p "$V/dl"
+  if [ ! -f "$V/dl/$file" ]; then
+    gh release download "$tag" -R "$repo" -p "$file" -D "$V/dl"
+  fi
+  got="$(shasum -a 256 "$V/dl/$file" | cut -d' ' -f1)"
+  if [ "$got" != "$sha" ]; then
+    rm -f "$V/dl/$file"
+    die "$file: sha256 $got, expected $sha"
+  fi
+}
+
+venv() { # venv NAME PACKAGE VERSION
+  local dir="$V/venv-$1"
+  if [ ! -x "$dir/bin/python" ]; then
+    uv venv --python 3.12 "$dir" >/dev/null 2>&1
+  fi
+  uv pip install --quiet --python "$dir/bin/python" "$2==$3"
+}
+
+install() {
+  [ "$(uname -s)-$(uname -m)" = "Darwin-arm64" ] || die "install is pinned for macOS arm64 (the Sprocket release)" 2
+  command -v gh >/dev/null || die "gh is required" 2
+  command -v uv >/dev/null || die "uv is required" 2
+  java_home >/dev/null
+  mkdir -p "$V/bin"
+
+  fetch nextflow-io/nextflow "v$NEXTFLOW" "nextflow-$NEXTFLOW-dist" "$NEXTFLOW_SHA"
+  cp "$V/dl/nextflow-$NEXTFLOW-dist" "$V/bin/nextflow"
+  chmod +x "$V/bin/nextflow"
+
+  fetch askimed/nf-test "v$NFTEST" "nf-test-$NFTEST.tar.gz" "$NFTEST_SHA"
+  rm -rf "$V/nftest" && mkdir -p "$V/nftest"
+  tar -xzf "$V/dl/nf-test-$NFTEST.tar.gz" -C "$V/nftest"
+  printf '#!/usr/bin/env bash\nexec "%s/nftest/nf-test" "$@"\n' "$V" > "$V/bin/nf-test"
+  chmod +x "$V/bin/nf-test"
+
+  fetch broadinstitute/cromwell "$WOMTOOL" "womtool-$WOMTOOL.jar" "$WOMTOOL_SHA"
+  cp "$V/dl/womtool-$WOMTOOL.jar" "$V/bin/womtool-$WOMTOOL.jar"
+
+  fetch stjude-rust-labs/sprocket "v$SPROCKET" "sprocket-v$SPROCKET-aarch64-apple-darwin.tar.gz" "$SPROCKET_SHA"
+  rm -rf "$V/sprocket" && mkdir -p "$V/sprocket"
+  tar -xzf "$V/dl/sprocket-v$SPROCKET-aarch64-apple-darwin.tar.gz" -C "$V/sprocket"
+  ln -sf "$V/sprocket/sprocket" "$V/bin/sprocket"
+
+  venv nfcore nf-core "$NFCORE"
+  venv snakemake snakemake "$SNAKEMAKE"
+  venv planemo planemo "$PLANEMO"
+  venv miniwdl miniwdl "$MINIWDL"
+  venv cwltool cwltool "$CWLTOOL"
+  versions
+}
+
+pip_version() { "$V/venv-$1/bin/python" -c "import importlib.metadata as m; print(m.version('$2'))"; }
+
+check() { # check NAME WANT GOT
+  if [ "$2" = "$3" ]; then echo "ok   $1 $3"; else echo "FAIL $1 $3 (pinned $2)"; bad=1; fi
+}
+
+versions() {
+  local bad=0 jh
+  jh="$(java_home)"
+  export JAVA_HOME="$jh"
+  check nextflow "$NEXTFLOW" "$("$V/bin/nextflow" -version 2>/dev/null | sed -n 's/.*version \([0-9][0-9.]*\).*/\1/p' | head -1)"
+  check nf-test "$NFTEST" "$(cd "$V" && "$V/bin/nf-test" version 2>/dev/null | sed -n 's/.*nf-test \([0-9][0-9.]*\).*/\1/p' | head -1)"
+  check womtool "$WOMTOOL" "$("$jh/bin/java" -jar "$V/bin/womtool-$WOMTOOL.jar" --version 2>/dev/null | sed -n 's/^womtool \([0-9.]*\).*/\1/p')"
+  check sprocket "$SPROCKET" "$("$V/bin/sprocket" --version | sed -n 's/^sprocket v\([0-9.]*\).*/\1/p')"
+  check nf-core "$NFCORE" "$(pip_version nfcore nf-core)"
+  check snakemake "$SNAKEMAKE" "$(pip_version snakemake snakemake)"
+  check planemo "$PLANEMO" "$(pip_version planemo planemo)"
+  check miniwdl "$MINIWDL" "$(pip_version miniwdl miniwdl)"
+  check cwltool "$CWLTOOL" "$(pip_version cwltool cwltool)"
+  return "$bad"
+}
+
+run() {
+  case "${1:-}" in
+    nextflow | snakemake | galaxy | wdl | cwl) die "no validator section for $1 yet; its task adds one" 2 ;;
+    *) die "usage: run nextflow|snakemake|galaxy|wdl|cwl" 2 ;;
+  esac
+}
+
+case "${1:-}" in
+  install) install ;;
+  versions) versions ;;
+  run) shift; run "$@" ;;
+  *) die "usage: $0 install | versions | run SYSTEM" 2 ;;
+esac

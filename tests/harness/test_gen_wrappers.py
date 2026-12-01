@@ -1,0 +1,201 @@
+"""The wrapper generator core: the verb table, the model and the regeneration diff."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from wrappers import common  # noqa: E402
+
+LISTING = ROOT / "integrations" / "tools.json"
+TABLE = ROOT / "tools" / "wrappers" / "verbs.toml"
+GENERATOR = ROOT / "tools" / "gen_wrappers.py"
+SYSTEMS = ("nextflow", "snakemake", "galaxy", "wdl", "cwl")
+
+
+@pytest.fixture(scope="module")
+def model() -> common.Model:
+    return common.load(LISTING, TABLE)
+
+
+@pytest.fixture(scope="module")
+def listing() -> dict:
+    return json.loads(LISTING.read_bytes())
+
+
+def test_every_listing_verb_has_one_group(listing):
+    tools = {t["verb"] for t in listing["tools"]}
+    assert len(tools) == 77
+    table = common.tomllib.loads(TABLE.read_text(encoding="utf-8"))
+    grouped = {name for name, cfg in table["verb"].items() if "group" in cfg} & tools
+    excluded = set(table["excluded"])
+    assert grouped | excluded == tools
+    assert not grouped & excluded
+    assert excluded == {"fifo-buffer"}
+    assert set(table["verb"]) - tools == {"chain", "qc", "plan", "doctor", "report", "check", "convert"}
+    in_groups = [v for names in common.load(LISTING, TABLE).groups.values() for v in names]
+    assert len(in_groups) == len(set(in_groups))
+
+
+def test_group_sizes(model):
+    assert {g: len(v) for g, v in model.groups.items()} == {
+        "metrics": 29, "duplicates": 3, "sort-and-edit": 17, "split-and-merge": 4,
+        "intervals": 7, "vcf": 9, "formats": 4, "checks": 4,
+        "chain": 1, "doctor": 1, "qc": 2, "report": 2,
+    }
+    assert list(model.groups) == [
+        "metrics", "duplicates", "sort-and-edit", "split-and-merge", "intervals", "vcf",
+        "formats", "checks", "chain", "doctor", "qc", "report",
+    ]
+
+
+def test_every_verb_has_an_output_rule(model):
+    for verb in model.verbs.values():
+        assert any(not o.optional for o in verb.outputs), verb.name
+        for o in verb.outputs:
+            assert o.pattern.startswith("{prefix}"), (verb.name, o)
+            assert o.kind in {"metrics", "bam", "vcf", "interval", "bed", "text", "manifest", "index"}, (verb.name, o)
+    assert model.verbs["sort-sam"].outputs[0].pattern == "{prefix}.bam"
+    assert model.verbs["insert-size"].outputs[0].pattern == "{prefix}.insert_size_metrics"
+    assert model.verbs["split-sam-by-library"].outputs[0].pattern == "{prefix}.d"
+    multiple = {o.pattern: o.optional for o in model.verbs["multiple-metrics"].outputs}
+    assert multiple["{prefix}.alignment_summary_metrics"] is False
+    assert multiple["{prefix}.telomere_metrics"] is True
+    patterns = {o.pattern for o in model.verbs["chain"].outputs}
+    assert patterns == {"{prefix}.*", "{prefix}.manifest.json"}
+
+
+def test_required_and_repeated_inputs(model):
+    compare = model.verbs["compare-s-a-ms"].inputs
+    assert [(i.role, i.required, i.repeated) for i in compare] == [("bam", True, True)]
+    concordance = {i.id: i for i in model.verbs["genotype-concordance"].inputs}
+    assert concordance["truth_vcf"].required and concordance["call_vcf"].required
+    assert any(i.role == "bam" and i.repeated for i in model.verbs["merge-sam-files"].inputs)
+    metrics = [o for o in model.verbs["mark-duplicates"].outputs if o.kind == "metrics"]
+    assert len(metrics) == 1 and not metrics[0].optional
+
+
+def test_rule_flags(model, listing):
+    def has_value(tool, name):
+        return any(o["names"][0] == name and o["kind"] == "value" for o in tool["options"])
+
+    tools = {t["verb"]: t for t in listing["tools"]}
+    with_reference = {n for n, t in tools.items() if has_value(t, "REFERENCE_SEQUENCE")}
+    with_tmp = {n for n, t in tools.items() if has_value(t, "TMP_DIR")}
+    assert len(with_reference) == 31 and len(with_tmp) == 11
+    for name in tools:
+        if name in model.verbs:
+            assert model.verbs[name].reference == (name in with_reference), name
+            assert model.verbs[name].tmp_dir == (name in with_tmp), name
+    arrays = ["arrays-variant-calling", "create-baf-regress-file", "create-verify-i-d-intensity-contamination-file"]
+    assert all(model.verbs[n].env == {"TZ": "UTC"} for n in arrays)
+    assert sum(1 for v in model.verbs.values() if v.env) == 3
+    assert model.verbs["check-terminator-block"].ok_codes == (0, 100)
+    for name in ("compare-metrics", "compare-s-a-ms", "check-duplicate-marking"):
+        assert model.verbs[name].ok_codes == (0, 1)
+    assert model.verbs["qc"].ok_codes == (0, 10, 11)
+    assert model.verbs["chain"].tmp_dir and not model.verbs["qc"].tmp_dir
+
+
+@pytest.mark.parametrize("text", ["a b", "it's", "$HOME", "+", "", "a\"b`c\\d", "x\ny", "*?[z]"])
+def test_quoting(text):
+    q = common.quote_sh(text)
+    done = subprocess.run(["sh", "-c", "printf %s " + q], capture_output=True, check=True)
+    assert done.stdout == text.encode()
+
+
+def test_header(model):
+    line = common.header(model, "#")
+    assert "0.34.4" in line
+    sha = re.search(r"sha256 ([0-9a-f]{64});", line)
+    assert sha and sha.group(1) == common.hashlib.sha256(LISTING.read_bytes()).hexdigest()
+    assert line.startswith("# generated by tools/gen_wrappers.py from bammetrics 0.34.4")
+    assert common.header(model, "<!--", " -->").endswith("do not edit -->")
+
+
+def modules() -> list[str]:
+    return [s for s in SYSTEMS if (ROOT / "tools" / "wrappers" / f"{s}.py").exists()]
+
+
+def run_generator(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(GENERATOR), *args], capture_output=True, text=True)
+
+
+def tree(base: Path) -> dict[str, bytes]:
+    skip = {"tools.json", "README.md", "GENERATED_ELSEWHERE"}
+    elsewhere = common.generated_elsewhere(base)
+    return {
+        p.relative_to(base).as_posix(): p.read_bytes()
+        for p in sorted(base.rglob("*"))
+        if p.is_file() and p.relative_to(base).as_posix() not in skip | elsewhere
+    }
+
+
+@pytest.mark.skipif(not modules(), reason="no system module yet")
+def test_regenerate_gives_no_diff(tmp_path):
+    done = run_generator("--out", str(tmp_path))
+    assert done.returncode == 0, done.stderr
+    fresh, committed = tree(tmp_path), tree(ROOT / "integrations")
+    assert sorted(fresh) == sorted(committed)
+    for path in fresh:
+        assert fresh[path] == committed[path], path
+
+
+def test_check_mode_fails_on_an_edit(tmp_path):
+    copy = tmp_path / "integrations"
+    shutil.copytree(ROOT / "integrations", copy)
+    clean = run_generator("--check", "--out", str(copy))
+    assert clean.returncode == 0, clean.stderr
+    generated = sorted(p for p in copy.rglob("*") if p.is_file() and common.GENERATED_MARK in p.read_text(errors="ignore")[:400])
+    if generated:
+        victim = generated[0]
+        with victim.open("ab") as f:
+            f.write(b"\n")
+    else:  # no system module yet: a generated file the generator would not write now is a difference too
+        victim = copy / "wdl" / "gone.wdl"
+        victim.parent.mkdir()
+        victim.write_text("# generated by tools/gen_wrappers.py from bammetrics 0.0.0, listing sha256 x; do not edit\n")
+    done = run_generator("--check", "--out", str(copy))
+    assert done.returncode == 1
+    assert victim.relative_to(copy).as_posix() in done.stderr
+
+
+def test_generated_elsewhere_is_left_alone(tmp_path):
+    copy = tmp_path / "integrations"
+    shutil.copytree(ROOT / "integrations", copy)
+    keep = copy / "nextflow" / "tests" / "main.nf.test.snap"
+    keep.parent.mkdir(parents=True)
+    keep.write_text("# generated by tools/gen_wrappers.py from bammetrics 0.0.0\n")
+    with (copy / "GENERATED_ELSEWHERE").open("a") as f:
+        f.write("nextflow/tests/main.nf.test.snap\n")
+    assert run_generator("--out", str(copy)).returncode == 0
+    assert keep.exists()
+
+
+def test_listing_check_ignores_only_the_commit(tmp_path):
+    raw = LISTING.read_bytes()
+    commit = re.search(rb'"commit": "[0-9a-f]*"', raw)
+    assert commit, "the committed listing names its commit"
+
+    def binary(content: bytes) -> Path:
+        body = tmp_path / "body.json"
+        body.write_bytes(content)
+        fake = tmp_path / f"fake{len(content)}"
+        fake.write_text(f"#!/bin/sh\ncat {body}\n")
+        fake.chmod(0o755)
+        return fake
+
+    other = raw.replace(commit.group(0), b'"commit": "abcdef0"')
+    assert run_generator("--check-listing", str(binary(other))).returncode == 0
+    changed = raw.replace(b'"version": "0.34.4"', b'"version": "0.34.5"')
+    done = run_generator("--check-listing", str(binary(changed)))
+    assert done.returncode == 1 and "differs" in done.stderr
