@@ -4,11 +4,14 @@ cwlVersion: v1.2
 class: CommandLineTool
 label: "bammetrics qc"
 doc: "The collectors a preset needs on one read of a BAM, then the verdict and the page."
-baseCommand: [bammetrics, qc]
+baseCommand: [sh, "-c", "rc=0; bammetrics \"$@\" || rc=$?; if [ -n \"$BAMMETRICS_WRAPPER_FAIL_ON\" ]; then case $rc in 10|11) exit 1;; esac; fi; exit $rc", bammetrics, qc]
 requirements:
   InlineJavascriptRequirement: {}
   ResourceRequirement:
     coresMin: "$(inputs.threads)"
+  EnvVarRequirement:
+    envDef:
+      BAMMETRICS_WRAPPER_FAIL_ON: "$(inputs.fail_on ? \"1\" : \"\")"
 hints:
   DockerRequirement:
     dockerPull: "quay.io/biocontainers/bammetrics:0.34.4--hdfd78af_0"

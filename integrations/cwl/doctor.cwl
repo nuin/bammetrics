@@ -4,11 +4,14 @@ cwlVersion: v1.2
 class: CommandLineTool
 label: "bammetrics doctor"
 doc: "A pre-flight check of one BAM, CRAM or SAM file."
-baseCommand: [bammetrics, doctor]
+baseCommand: [sh, "-c", "rc=0; bammetrics \"$@\" || rc=$?; if [ -n \"$BAMMETRICS_WRAPPER_FAIL_ON\" ]; then case $rc in 10|11) exit 1;; esac; fi; exit $rc", bammetrics, doctor]
 requirements:
   InlineJavascriptRequirement: {}
   ResourceRequirement:
     coresMin: "$(inputs.threads)"
+  EnvVarRequirement:
+    envDef:
+      BAMMETRICS_WRAPPER_FAIL_ON: "$(inputs.fail_on ? \"1\" : \"\")"
 hints:
   DockerRequirement:
     dockerPull: "quay.io/biocontainers/bammetrics:0.34.4--hdfd78af_0"

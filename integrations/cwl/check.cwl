@@ -4,11 +4,14 @@ cwlVersion: v1.2
 class: CommandLineTool
 label: "bammetrics check"
 doc: "Evaluate a preset over directories of metrics files, or read verdict.json files, and gate."
-baseCommand: [bammetrics, check]
+baseCommand: [sh, "-c", "rc=0; bammetrics \"$@\" || rc=$?; if [ -n \"$BAMMETRICS_WRAPPER_FAIL_ON\" ]; then case $rc in 10|11) exit 1;; esac; fi; exit $rc", bammetrics, check]
 requirements:
   InlineJavascriptRequirement: {}
   ResourceRequirement:
     coresMin: "$(inputs.threads)"
+  EnvVarRequirement:
+    envDef:
+      BAMMETRICS_WRAPPER_FAIL_ON: "$(inputs.fail_on ? \"1\" : \"\")"
   InitialWorkDirRequirement:
     listing:
       - entryname: in_dir

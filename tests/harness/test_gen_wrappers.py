@@ -405,7 +405,12 @@ def test_cwl_tools(model):
         assert lines[0] == "#!/usr/bin/env cwl-runner"
         assert lines[1].startswith("# " + common.GENERATED_MARK)
         assert "cwlVersion: v1.2" in lines and "class: CommandLineTool" in lines
-        assert f"baseCommand: [bammetrics, {name}]" in lines
+        gated = any(o.id == "fail_on" for o in cwl.settable(verb))
+        if gated:
+            assert lines[6].startswith('baseCommand: [sh, "-c", ') and lines[6].endswith(f", bammetrics, {name}]"), name
+            assert cwl.FAIL_ON_ENV in text
+        else:
+            assert f"baseCommand: [bammetrics, {name}]" in lines
         assert not any("\t" in ln for ln in lines)
         codes = sorted({0, 10, 11, *verb.ok_codes})
         assert "successCodes: [" + ", ".join(str(c) for c in codes) + "]" in lines
@@ -423,6 +428,22 @@ def test_cwl_tools(model):
     for name in ("insert-size", "multiple-metrics"):
         outputs = files[f"cwl/{name}.cwl"].split("\noutputs:\n")[1]
         assert "type: File\n" not in outputs, name
+
+
+@pytest.mark.parametrize(("code", "fail_on", "want"), [
+    (0, "", 0), (10, "", 10), (11, "", 11), (1, "", 1),
+    (0, "1", 0), (10, "1", 1), (11, "1", 1), (2, "1", 2),
+])
+def test_cwl_fail_on_gate(tmp_path, code, fail_on, want):
+    from wrappers import cwl
+
+    fake = tmp_path / "bammetrics"
+    fake.write_text(f'#!/bin/sh\nprintf "%s|" "$@" > "{tmp_path}/argv"\nexit {code}\n')
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", cwl.FAIL_ON_ENV: fail_on}
+    done = subprocess.run(["sh", "-c", cwl.GATE, "bammetrics", "qc", "a b", "it's"], env=env)
+    assert done.returncode == want
+    assert (tmp_path / "argv").read_text() == "qc|a b|it's|"
 
 
 def test_smoke_equal(tmp_path):

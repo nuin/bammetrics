@@ -275,6 +275,17 @@ run_cwl() {
     --input "$data/insert_size.bam" --prefix smoke --steps "insert-size quality-yield" >"$work/chain.log" 2>&1) \
     || { tail -20 "$work/chain.log" >&2; die "cwltool run of chain failed"; }
   [ -s "$work/chain/smoke.insert_size_metrics" ] && [ -s "$work/chain/smoke.quality_yield_metrics" ] || die "cwltool run of chain: a metrics file is missing"
+  # fail_on: qc exits 11 on the wgs preset with --fail-on warn, and the step must then fail;
+  # behind the shim that exits 11 with fail_on unset, the step must succeed.
+  if (cd "$work" && "$cwltool" --no-container --outdir "$work/gate" "$ROOT/integrations/cwl/qc.cwl" \
+    --input "$data/insert_size.bam" --prefix gate --preset wgs --fail_on warn >"$work/gate.log" 2>&1); then
+    die "cwltool run of qc: --fail_on warn on the wgs preset (exit 11) must fail the step"
+  fi
+  grep -q "permanentFail" "$work/gate.log" || { tail -20 "$work/gate.log" >&2; die "cwltool run of qc with fail_on: the step did not fail on its exit code"; }
+  (cd "$work" && PATH="$(smoke_qc_shim):$PATH" "$cwltool" --no-container --outdir "$work/qx" "$ROOT/integrations/cwl/qc.cwl" \
+    --input "$data/insert_size.bam" --prefix qx >"$work/qx.log" 2>&1) \
+    || { tail -20 "$work/qx.log" >&2; die "cwltool run of qc: exit 11 without fail_on must succeed"; }
+  [ -s "$work/qx/qx.verdict.json" ] || die "cwltool run of qc: qx.verdict.json is missing after exit 11"
   # A BAM with no pair: insert-size exits 0 and writes no file, so the output must be optional.
   for f in insert-size multiple-metrics; do
     (cd "$work" && "$cwltool" --no-container --outdir "$work/empty-$f" "$ROOT/integrations/cwl/$f.cwl" \

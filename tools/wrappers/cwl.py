@@ -2,8 +2,8 @@
 
 Arguments are separate words, so no value needs quoting. `-o` is always set from the input
 `prefix`; an output is found by its name under that prefix. Exit codes 10 and 11 are in
-`successCodes`: CWL cannot make them depend on an input, so a verdict that fails does not fail
-the step (read `verdict.json`, or run the verb with `--fail-on` in `chain.cwl` through a plan).
+`successCodes`, which CWL cannot make depend on an input. A verb with a `fail_on` input runs
+through `sh -c GATE`: with `fail_on` set, GATE turns exit 10 or 11 into exit 1.
 `DockerRequirement` sits under `hints`, so an engine without containers runs the host's bammetrics.
 """
 
@@ -25,6 +25,15 @@ STEP_CHECK = (
     " w.forEach(function(x){ if (/^[-\\/]/.test(x) || x.indexOf('..') >= 0) {"
     " throw 'bammetrics chain: step word ' + x + ' is not allowed (no option, no absolute path, no ..)'; } });"
     " return w; }"
+)
+
+
+# The command of a verb with a `fail_on` input: `sh -c GATE bammetrics VERB ARGS...`. The words
+# stay separate arguments, so no value is quoted. FAIL_ON_ENV is set when `fail_on` is.
+FAIL_ON_ENV = "BAMMETRICS_WRAPPER_FAIL_ON"
+GATE = (
+    'rc=0; bammetrics "$@" || rc=$?; '
+    f'if [ -n "${FAIL_ON_ENV}" ]; then case $rc in 10|11) exit 1;; esac; fi; exit $rc'
 )
 
 
@@ -267,8 +276,12 @@ def tool(model: Model, verb: Verb) -> str:
         "InlineJavascriptRequirement": {},
         "ResourceRequirement": {"coresMin": "$(inputs.threads)"},
     }
-    if verb.env:
-        requirements["EnvVarRequirement"] = {"envDef": dict(sorted(verb.env.items()))}
+    gated = any(o.id == "fail_on" for o in settable(verb))
+    env = dict(verb.env)
+    if gated:
+        env[FAIL_ON_ENV] = '$(inputs.fail_on ? "1" : "")'
+    if env:
+        requirements["EnvVarRequirement"] = {"envDef": dict(sorted(env.items()))}
     listing: list = []
     positional = [i for i in verb.inputs if i.positional]
     if positional and verb.input_kind == "DIR":
@@ -282,7 +295,7 @@ def tool(model: Model, verb: Verb) -> str:
         "class": "CommandLineTool",
         "label": f"bammetrics {verb.name}",
         "doc": text_of(verb.summary),
-        "baseCommand": ["bammetrics", verb.name],
+        "baseCommand": ["sh", "-c", GATE, "bammetrics", verb.name] if gated else ["bammetrics", verb.name],
         "requirements": requirements,
         "hints": {"DockerRequirement": {"dockerPull": f"quay.io/biocontainers/bammetrics:{model.version}--hdfd78af_0"}},
         "successCodes": codes,
