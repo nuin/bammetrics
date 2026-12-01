@@ -117,9 +117,58 @@ versions() {
   return "$bad"
 }
 
+run_nextflow() {
+  # A copy of integrations/nextflow (a git repo, one commit) is where nf-test, the lint and the
+  # pipeline runs happen, so the checked-in tree gets no .nf-test directory and no work dir.
+  # Four steps: nf-test snapshots, nf-core lint of every module (only bioconda_version may
+  # fail: the package is not on bioconda until the recipe merges), a stub run and a real run
+  # of tests/pipeline/main.nf. The snapshots are copied back into integrations/nextflow.
+  local src="$ROOT/integrations/nextflow" work="$V/nfwork" repo="$V/nfwork/repo" mods
+  local passed=0 failed=0 other=0 n p f g out
+  export JAVA_HOME
+  JAVA_HOME="$(java_home)/libexec/openjdk.jdk/Contents/Home"
+  export PATH="$JAVA_HOME/bin:$V/bin:$V/venv-nfcore/bin:$ROOT/target/release:$PATH"
+  export NXF_HOME="$V/nxfhome" NXF_ANSI_LOG=false BAMMETRICS_TEST_DATA="$ROOT/tests/data"
+  [ -x "$ROOT/target/release/bammetrics" ] || die "target/release/bammetrics is missing (cargo build --release)" 2
+  [ -x "$V/bin/nf-test" ] || die "validators are not installed (scripts/wrapper-validators.sh install)" 2
+  rm -rf "$repo"
+  mkdir -p "$work"
+  cp -R "$src" "$repo"
+  (cd "$repo" && git init -q && git add -A && git -c user.name=wrappers -c user.email=wrappers@localhost commit -qm generated)
+  mods="$(cd "$repo/modules/bammetrics/bammetrics" && ls | sort)"
+
+  echo "== nf-test: every module, snapshots updated once"
+  (cd "$repo" && nf-test test modules --profile "" --update-snapshot) || die "nf-test failed"
+  (cd "$repo" && git add -A && git -c user.name=wrappers -c user.email=wrappers@localhost commit -qm snapshots)
+
+  echo "== nf-core modules lint"
+  for g in $mods; do
+    out="$(cd "$repo" && nf-core modules lint "bammetrics/$g" -d . --plain-text 2>&1 || true)"
+    p="$(printf '%s\n' "$out" | sed -n 's/^\[✔\] *\([0-9]*\) Tests* Passed.*/\1/p' | tail -1)"
+    f="$(printf '%s\n' "$out" | sed -n 's/^\[✗\] *\([0-9]*\) Tests* Failed.*/\1/p' | tail -1)"
+    n="$(printf '%s\n' "$out" | grep -E "^bammetrics/$g [a-z_]+$" | grep -vc 'bioconda_version' || true)"
+    echo "lint $g: passed ${p:-0} failed ${f:-0} (other than bioconda_version: $n)"
+    passed=$((passed + ${p:-0})); failed=$((failed + ${f:-0})); other=$((other + n))
+    if [ "$n" != 0 ]; then printf '%s\n' "$out" | grep -E "^bammetrics/$g " >&2; fi
+  done
+  echo "lint total: $(echo "$mods" | wc -l | tr -d ' ') modules, passed $passed, failed $failed"
+  [ "$other" = 0 ] || die "nf-core lint failed on a test other than bioconda_version"
+
+  echo "== nextflow: stub run of every module"
+  (cd "$repo/tests/pipeline" && nextflow run main.nf -c nextflow.config -stub -work-dir "$work/work-stub" -ansi-log false) || die "stub pipeline failed"
+  echo "== nextflow: real run of every group's first verb"
+  (cd "$repo/tests/pipeline" && nextflow run main.nf -c nextflow.config -work-dir "$work/work-real" -ansi-log false) || die "real pipeline failed"
+
+  for f in $(cd "$repo" && git ls-files 'modules/*/tests/main.nf.test.snap'); do
+    cp "$repo/$f" "$src/$f"
+  done
+  echo "nextflow: ok"
+}
+
 run() {
   case "${1:-}" in
-    nextflow | snakemake | galaxy | wdl | cwl) die "no validator section for $1 yet; its task adds one" 2 ;;
+    nextflow) run_nextflow ;;
+    snakemake | galaxy | wdl | cwl) die "no validator section for $1 yet; its task adds one" 2 ;;
     *) die "usage: run nextflow|snakemake|galaxy|wdl|cwl" 2 ;;
   esac
 }

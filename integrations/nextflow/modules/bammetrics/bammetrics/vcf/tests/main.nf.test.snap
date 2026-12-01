@@ -1,0 +1,66 @@
+{
+    "variant-calling - bam": {
+        "content": [
+            {
+                "metrics": [
+                    [
+                        "test.variant_calling_detail_metrics",
+                        "test.variant_calling_summary_metrics"
+                    ]
+                ],
+                "text": [
+                    
+                ],
+                "vcf": [
+                    
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_VCF",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:36:07.377264",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "variant-calling - stub": {
+        "content": [
+            {
+                "metrics": [
+                    [
+                        "test.variant_calling_detail_metrics",
+                        "test.variant_calling_summary_metrics"
+                    ]
+                ],
+                "text": [
+                    
+                ],
+                "vcf": [
+                    
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_VCF",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:36:10.771776",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

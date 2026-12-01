@@ -1,0 +1,58 @@
+{
+    "split-sam-by-library - bam": {
+        "content": [
+            {
+                "bam": [
+                    
+                ],
+                "text": [
+                    [
+                        "test.d"
+                    ]
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_SPLITANDMERGE",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:36:00.38314",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "split-sam-by-library - stub": {
+        "content": [
+            {
+                "bam": [
+                    
+                ],
+                "text": [
+                    [
+                        "test.d"
+                    ]
+                ]
+            },
+            {
+                "versions_bammetrics": [
+                    [
+                        "BAMMETRICS_SPLITANDMERGE",
+                        "bammetrics",
+                        "0.34.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T19:36:03.867706",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}
