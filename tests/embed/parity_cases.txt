@@ -1,6 +1,6 @@
-# 563 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 569 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
-# no working directory, TZ, config file, `-` word or PDF; a Picard tool takes only
+# no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
 chain_adapter_content
 chain_add_o_a_tag
@@ -27,6 +27,7 @@ chain_dry_run_record_edit
 chain_dry_run_reorder_sam
 chain_dry_run_revert_original_base_qualities
 chain_dry_run_set_nm_md_and_uq_tags
+chain_dry_run_spill
 chain_dry_run_split
 chain_dry_run_two_barriers
 chain_duplicate_by_tile
@@ -72,6 +73,7 @@ chain_short_form_long
 chain_short_form_merge
 chain_short_form_qc
 chain_split_sam_by_library
+chain_stdout_tap
 chain_taps
 chain_taps_formats
 chain_taps_parquet
@@ -90,10 +92,12 @@ chain_vcf_sites_split
 chain_vcf_taps
 chain_vcf_write_md5
 chain_verbose
+chain_view_sam
 chain_write_cram
 chain_write_cram_format
 chain_write_no_index
 chain_write_sam
+chain_write_sam_stdout
 check_clinical_panel_jsonl
 check_clinical_panel_markdown
 check_clinical_panel_text
@@ -140,6 +144,7 @@ error_chain_clean_sam_output
 error_chain_cram_no_reference
 error_chain_empty_prefix
 error_chain_empty_step
+error_chain_fifo_buffer
 error_chain_filter_sam_reads_reads_files
 error_chain_fix_mate_information_assume_sorted
 error_chain_format_first
@@ -205,6 +210,7 @@ error_chain_transform_option
 error_chain_transform_output
 error_chain_two_sources
 error_chain_two_splits_one_directory
+error_chain_two_stdout
 error_chain_unknown_chain_option
 error_chain_unknown_option
 error_chain_unknown_step

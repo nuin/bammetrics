@@ -506,6 +506,13 @@ fn chain_argv_body(argv: &[String]) -> Reply {
             Err(e) => verb_failure(&e),
         };
     }
+    if let Some(step) = planned.steps.iter().find(|step| step.stdout) {
+        return Reply::usage(format!(
+            "bammetrics chain: step {} ({}) writes standard output; the library writes nothing to \
+             file descriptors 1 and 2, so name a file",
+            step.number, step.verb
+        ));
+    }
     for line in chain::notes_before(&planned) {
         bammetrics_core::note!("bammetrics {}: {line}", chain::VERB);
     }

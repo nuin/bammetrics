@@ -46,10 +46,10 @@ fn eligible(case: &Case, tools: &BTreeSet<&str>) -> bool {
     if case.in_out || case.utc || case.config.is_some() || *first == "FifoBuffer" {
         return false;
     }
-    // A `-` word is standard input or standard output: the library reads
-    // no standard input and, in a chain, writes no step's text to the
-    // process's standard output (a concern of the task report).
-    let stdin = argv.contains(&"-") || argv.iter().any(|a| a.contains("/dev/stdin"));
+    // The library reads no standard input: a `-` source or `/dev/stdin`
+    // is out. A `-` output of a chain step is in: the library refuses it
+    // (`refused_stdout`).
+    let stdin = argv.get(1) == Some(&"-") || argv.iter().any(|a| a.contains("/dev/stdin"));
     let pdf = argv.iter().any(|a| a.to_lowercase().contains("pdf"));
     if stdin || pdf {
         return false;
@@ -164,6 +164,32 @@ fn run_embed(case: &Case, tools: &BTreeSet<&str>) -> String {
     text
 }
 
+/// A chain case whose step writes standard output (`-o -`, `write -`): the
+/// library refuses it with exit 2, no standard output and no file, where
+/// the CLI prints the step's text.
+fn refused_stdout(case: &Case, tools: &BTreeSet<&str>) -> bool {
+    if case.argv.first() != Some(&"chain") || !case.argv.iter().skip(2).any(|a| *a == "-") {
+        return false;
+    }
+    let dir = fresh(case.name, "refused");
+    let out = dir.to_str().expect("utf-8 temp dir").to_owned();
+    let argv: Vec<String> = case.argv.iter().map(|a| resolve(a, &out, "")).collect();
+    let reply = call(&argv, tools);
+    let message = reply.error.as_ref().map_or("", |e| e.message.as_str());
+    let refused = message.contains("writes standard output");
+    if refused {
+        assert_eq!(reply.exit_code, 2, "{}: usage error", case.name);
+        assert!(reply.stdout.is_none(), "{}: no standard output", case.name);
+        assert!(
+            files_text(&dir, &out, Some("chain")).is_empty(),
+            "{}: files written",
+            case.name
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+    refused
+}
+
 fn first_difference(cli: &str, embed: &str) -> String {
     let (mut a, mut b) = (cli.lines(), embed.lines());
     let mut number = 0;
@@ -209,7 +235,7 @@ fn the_list_is_the_rule() {
         let header = format!(
             "# {} golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).\n\
              # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;\n\
-             # no working directory, TZ, config file, `-` word or PDF; a Picard tool takes only\n\
+             # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only\n\
              # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).\n",
             expected.len()
         );
@@ -249,12 +275,21 @@ fn embed_calls_equal_the_cli_on_the_golden_cases() {
         })
         .collect();
     let mut failures = Vec::new();
+    let mut refused = 0;
     for case in &cases {
         let (cli, embed) = (run_cli(case), run_embed(case, &tools));
+        if refused_stdout(case, &tools) {
+            refused += 1;
+            continue;
+        }
         if cli != embed {
             failures.push(format!("{}: {}", case.name, first_difference(&cli, &embed)));
         }
     }
+    assert!(
+        refused >= 1,
+        "no case writes a step's text to standard output"
+    );
     assert!(
         failures.is_empty(),
         "{} of {} cases differ:\n{}",
