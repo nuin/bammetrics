@@ -179,3 +179,18 @@ memgate: release
 wrappers-check: release
 	python3 tools/gen_wrappers.py --check-listing target/release/bammetrics
 	python3 tools/gen_wrappers.py --check
+
+# The C header of bammetrics-embed (crates/embed/include/bammetrics.h) from
+# the source with cbindgen 0.29.4, installed under target/tools when absent
+# (cbindgen is MPL-2.0: a tool, never a dependency). The file is committed.
+CBINDGEN := target/tools/bin/cbindgen
+.PHONY: header embed-check
+header:
+	@[ "`$(CBINDGEN) --version 2>/dev/null`" = "cbindgen 0.29.4" ] || cargo install --locked cbindgen@0.29.4 --root target/tools
+	$(CBINDGEN) --config crates/embed/cbindgen.toml --output crates/embed/include/bammetrics.h crates/embed
+
+# The header equals the source, then the C and C++ programs against the
+# static library (crates/embed/tests/c_programs.rs).
+embed-check: header
+	git diff --exit-code crates/embed/include/bammetrics.h
+	cargo test --release -p bammetrics-embed --test c_programs
