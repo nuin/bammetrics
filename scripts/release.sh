@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Build the BAMmetrics release artifacts from one commit: two static musl
 # Linux binaries (Docker, pinned images), the macOS universal binary (rustup
-# toolchain pinned in release.env), one tarball each, three cp311-abi3 wheels
+# toolchain pinned in release.env), one tarball each, the C library of
+# bammetrics-embed per target (libbammetrics-<version>-<target>.tar.gz: the
+# headers, the static library, on macOS the universal dylib, a pkg-config file),
+# three cp311-abi3 wheels
 # (macOS universal2, manylinux2014 x86_64 and aarch64 through zig) and the sdist
 # (maturin pinned in release.env, in target/release-venv), the source tarball
 # (git archive) with the bioconda recipe, SHA256SUMS, BUILDINFO.
@@ -98,7 +101,7 @@ done
 blocked_artifact() { case " $BLOCKED_ARTIFACTS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1"; }
-for tool in docker lipo shasum python3 file arch; do need "$tool"; done
+for tool in docker lipo install_name_tool codesign shasum python3 file arch; do need "$tool"; done
 if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64; then
   need zig
   zig_found="$(zig version 2>/dev/null || true)"
@@ -186,6 +189,7 @@ done
 has() { local t; for t in "${targets[@]}"; do [ "$t" = "$1" ] && return 0; done; return 1; }
 arch_of() { case "$1" in x86_64-*) echo amd64 ;; *) echo arm64 ;; esac; }
 name_of() { echo "bammetrics-$version-$1"; }
+lib_name_of() { echo "libbammetrics-$version-$1"; }
 
 # --- builds ----------------------------------------------------------------
 if [ "$clean" = 1 ]; then
@@ -206,6 +210,40 @@ else
 fi
 [ "$dry" = 1 ] || mkdir -p "$work"
 
+# The C library of bammetrics-embed (docs/embedding.md). For a Linux target this is
+# the container script text appended to linux_build: a musl staticlib (a cdylib
+# cannot be linked statically on musl, so --crate-type staticlib), the system
+# libraries `rustc --print native-static-libs` names kept for libbammetrics.pc.
+# For an Apple target it runs the build on the host, one library per architecture,
+# with the flags of the binary so the dependencies come from the same build.
+embed_build() {
+  local target="$1" libs dest script
+  libs="$repo/$work/native-libs-$target.txt"
+  dest="$repo/$work/embed-$target"
+  case "$target" in
+    *-linux-musl)
+      script="; cargo rustc --release --locked -p bammetrics-embed --lib --crate-type staticlib --target $target -- --print native-static-libs 2> $libs || { cat $libs >&2; exit 1; }"
+      script+="; mkdir -p $dest; cp /target/$target/release/libbammetrics_embed.a $dest/libbammetrics.a"
+      printf '%s' "$script"
+      ;;
+    *)
+      local sysroot="<sysroot>"
+      [ "$dry" = 1 ] || sysroot="$("$rustup" run "$MAC_TOOLCHAIN" rustc --print sysroot)"
+      run_logged "$libs" env PATH="$sysroot/bin:$PATH" RUSTC="$sysroot/bin/rustc" CARGO_TARGET_DIR="$repo/target/release-mac" \
+        MACOSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+        SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" RUSTFLAGS="$mac_rustflags" \
+        "$rustup" run "$MAC_TOOLCHAIN" cargo rustc --release --locked -p bammetrics-embed --lib --target "$target" -- --print native-static-libs
+      ;;
+  esac
+}
+
+# run, with standard error kept in FILE (the build's notes name the system libraries).
+run_logged() {
+  local file="$1"; shift
+  if [ "$dry" = 1 ]; then printf '+'; printf ' %s' "$@"; echo " 2> $file"; return; fi
+  "$@" 2> "$file" || { cat "$file" >&2; return 1; }
+}
+
 linux_build() {
   local target="$1" arch bin_dir script
   arch="$(arch_of "$target")"
@@ -217,6 +255,7 @@ linux_build() {
   script+="; cargo auditable build --release --locked -p bammetrics-cli --features pdf --target $target"
   script+="; rustc --version > $repo/$work/rustc-$target.txt"
   script+="; mkdir -p $bin_dir; cp /target/$target/release/bammetrics $bin_dir/bammetrics"
+  script+="$(embed_build "$target")"
   script+="; chown -R $(id -u):$(id -g) $repo/$work"
   run docker run --rm --platform "linux/$arch" \
     -v "$repo:$repo" -w "$repo" \
@@ -275,6 +314,75 @@ mac_universal() {
     "$repo/target/release-mac/x86_64-apple-darwin/release/bammetrics"
 }
 
+# The universal static library and dylib: the install name the loader finds through
+# the host's rpath, and an ad-hoc signature again because the edit voids it.
+embed_universal() {
+  local dest="$repo/$work/embed-universal-apple-darwin" ext
+  [ "$dry" = 1 ] || mkdir -p "$dest"
+  for ext in a dylib; do
+    run lipo -create -output "$dest/libbammetrics.$ext" \
+      "$repo/target/release-mac/aarch64-apple-darwin/release/libbammetrics_embed.$ext" \
+      "$repo/target/release-mac/x86_64-apple-darwin/release/libbammetrics_embed.$ext"
+  done
+  run install_name_tool -id @rpath/libbammetrics.dylib "$dest/libbammetrics.dylib"
+  run codesign --force --sign - "$dest/libbammetrics.dylib"
+  # The libraries of the two architectures must agree, as one pkg-config file serves both.
+  if [ "$dry" = 0 ]; then
+    [ "$(embed_libs aarch64-apple-darwin)" = "$(embed_libs x86_64-apple-darwin)" ] \
+      || fail "the two macOS slices name different system libraries"
+    cp "$work/native-libs-aarch64-apple-darwin.txt" "$work/native-libs-universal-apple-darwin.txt"
+  fi
+}
+
+# The `Libs.private` line of a target: what rustc printed for the static library.
+embed_libs() {
+  local libs
+  libs="$(grep -h 'native-static-libs:' "$work/native-libs-$1.txt" | head -n 1 | /usr/bin/sed 's/.*native-static-libs: *//')"
+  [ -n "$libs" ] || fail "no native-static-libs in $work/native-libs-$1.txt"
+  printf '%s\n' "$libs"
+}
+
+# macOS: both slices, the install name, a program linked against the static library and run
+# natively and as x86_64; Linux: a C program linked against the unpacked static library in
+# a container of the target's architecture, run on the fixture.
+embed_check() {
+  local target="$1" dir libs got archs script
+  dir="$repo/$work/embed-$target"
+  if [ "$dry" = 1 ]; then
+    echo "+ self-check libbammetrics $target: archs, install name, smoke.c linked against libbammetrics.a and run"
+    return
+  fi
+  libs="$(embed_libs "$target")"
+  case "$target" in
+    universal-apple-darwin)
+      for f in libbammetrics.a libbammetrics.dylib; do
+        archs="$(lipo -archs "$dir/$f")"
+        [ "$archs" = "x86_64 arm64" ] || fail "libbammetrics $f has archs '$archs', expected 'x86_64 arm64'"
+      done
+      [ "$(otool -D "$dir/libbammetrics.dylib" | tail -n 1)" = "@rpath/libbammetrics.dylib" ] \
+        || fail "libbammetrics.dylib has the install name '$(otool -D "$dir/libbammetrics.dylib" | tail -n 1)'"
+      /usr/bin/cc -std=c11 -I crates/embed/include crates/embed/tests/c/smoke.c "$dir/libbammetrics.a" $libs \
+        -o "$work/smoke-universal" 2>/dev/null || fail "smoke.c does not link against the universal libbammetrics.a"
+      got="$("$work/smoke-universal" "$work/smoke-universal-out" | grep -c '^chain=0 ok=1$')" || true
+      [ "$got" = 1 ] || fail "smoke.c against the universal libbammetrics.a did not run the chain"
+      rm -f "$work"/smoke-universal-out*
+      /usr/bin/cc -std=c11 -arch x86_64 -I crates/embed/include crates/embed/tests/c/smoke.c "$dir/libbammetrics.a" $libs \
+        -o "$work/smoke-x86" 2>/dev/null || fail "smoke.c does not link against the x86_64 slice"
+      got="$(arch -x86_64 "$work/smoke-x86" "$work/smoke-x86-out" | grep -c '^chain=0 ok=1$')" || true
+      [ "$got" = 1 ] || fail "smoke.c against the x86_64 slice did not run the chain"
+      rm -f "$work"/smoke-x86-out*
+      ;;
+    *)
+      script="apk add --no-cache gcc musl-dev >/dev/null; cd $repo"
+      script+="; cc -std=c11 -I crates/embed/include crates/embed/tests/c/smoke.c $dir/libbammetrics.a $libs -o $work/smoke-$target"
+      script+="; $work/smoke-$target $work/smoke-$target-out | grep -qx 'chain=0 ok=1'; rm -f $work/smoke-$target $work/smoke-$target-out*"
+      docker run --rm --platform "linux/$(arch_of "$target")" -v "$repo:$repo" "$RUST_ALPINE_IMAGE" sh -euc "$script" \
+        || fail "smoke.c against libbammetrics.a of $target did not link or run"
+      ;;
+  esac
+  echo "self-check libbammetrics $target: static library links and runs; libs: $libs"
+}
+
 mac_check() {
   local bin="$repo/$work/$(name_of universal-apple-darwin)/bammetrics" got archs
   if [ "$dry" = 1 ]; then
@@ -296,6 +404,7 @@ for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
     start=$SECONDS
     linux_build "$t"
     linux_check "$t"
+    embed_check "$t"
     echo "release.sh: $t built in $((SECONDS - start)) s" >&2
   fi
 done
@@ -303,8 +412,12 @@ if has universal-apple-darwin; then
   start=$SECONDS
   mac_build aarch64-apple-darwin
   mac_build x86_64-apple-darwin
+  embed_build aarch64-apple-darwin
+  embed_build x86_64-apple-darwin
   mac_universal
+  embed_universal
   mac_check
+  embed_check universal-apple-darwin
   echo "release.sh: universal-apple-darwin built in $((SECONDS - start)) s" >&2
 fi
 
@@ -323,6 +436,30 @@ tarball() {
   run docker run --rm -v "$repo/$out:/out" "$RUNNER_IMAGE" sh -euc "$tar_script"
 }
 for t in "${targets[@]}"; do tarball "$t"; done
+
+# libbammetrics-<version>-<target>.tar.gz: include/, lib/ (libbammetrics.a, on macOS the
+# dylib) and lib/pkgconfig/libbammetrics.pc, whose Libs.private is what the build printed.
+embed_tarball() {
+  local target="$1" name dir libs tar_script src
+  name="$(lib_name_of "$target")"
+  dir="$work/$name"
+  src="embed-$target"
+  if [ "$dry" = 0 ]; then
+    mkdir -p "$dir/include" "$dir/lib/pkgconfig"
+    cp crates/embed/include/bammetrics.h crates/embed/include/bammetrics.hpp "$dir/include/"
+    cp "$work/$src"/libbammetrics.* "$dir/lib/"
+    libs="$(embed_libs "$target")"
+    /usr/bin/sed -e 's|@PREFIX@|${pcfiledir}/../..|' -e "s|@VERSION@|$version|" -e "s|@LIBS_PRIVATE@|$libs|" \
+      packaging/libbammetrics.pc.in > "$dir/lib/pkgconfig/libbammetrics.pc"
+    cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$dir/"
+    chmod 644 "$dir"/include/* "$dir"/lib/* "$dir/lib/pkgconfig/libbammetrics.pc" "$dir"/README.md "$dir"/CHANGELOG.md "$dir"/LICENSE-*
+  fi
+  tar_script="apk add --no-cache tar >/dev/null; cd /out"
+  tar_script+="; tar --sort=name --mtime=@$SOURCE_DATE_EPOCH --owner=0 --group=0 --numeric-owner -cf - -C .work $name | gzip -n > $name.tar.gz"
+  tar_script+="; chown $(id -u):$(id -g) $name.tar.gz"
+  run docker run --rm -v "$repo/$out:/out" "$RUNNER_IMAGE" sh -euc "$tar_script"
+}
+for t in "${targets[@]}"; do embed_tarball "$t"; done
 
 sbom="bammetrics-$version.cdx.json"
 sbom_build() {
@@ -529,7 +666,7 @@ leak_check() {
 }
 
 artifacts=()
-for t in "${targets[@]}"; do artifacts+=("$out/$(name_of "$t").tar.gz"); done
+for t in "${targets[@]}"; do artifacts+=("$out/$(name_of "$t").tar.gz" "$out/$(lib_name_of "$t").tar.gz"); done
 for f in ${wheel_names[@]+"${wheel_names[@]}"}; do artifacts+=("$out/$f"); done
 for f in ${recipe_files[@]+"${recipe_files[@]}"}; do artifacts+=("$out/$f"); done
 artifacts+=("$out/$sbom" "$out/BUILDINFO")
@@ -538,7 +675,7 @@ leak_check ${artifacts[@]+"${artifacts[@]}"}
 # SHA256SUMS lists what this run made: the tarballs of the unblocked targets, the SBOM,
 # the wheels, the sdist, the source tarball and the recipe files.
 listed=()
-for t in "${targets[@]}"; do listed+=("$(name_of "$t").tar.gz"); done
+for t in "${targets[@]}"; do listed+=("$(name_of "$t").tar.gz" "$(lib_name_of "$t").tar.gz"); done
 listed+=("$sbom")
 for f in ${recipe_files[@]+"${recipe_files[@]}"}; do listed+=("$f"); done
 for f in ${wheel_names[@]+"${wheel_names[@]}"}; do listed+=("$f"); done
@@ -568,7 +705,7 @@ if [ "$publish" = 1 ]; then
   notes="$work/notes.md"
   if [ "$dry" = 0 ]; then printf '%s\n' "$notes_text" > "$notes"; fi
   files=()
-  for t in "${targets[@]}"; do files+=("$out/$(name_of "$t").tar.gz"); done
+  for t in "${targets[@]}"; do files+=("$out/$(name_of "$t").tar.gz" "$out/$(lib_name_of "$t").tar.gz"); done
   files+=("$out/$sbom")
   for f in ${wheel_names[@]+"${wheel_names[@]}"}; do files+=("$out/$f"); done
   for f in ${recipe_files[@]+"${recipe_files[@]}"}; do files+=("$out/$f"); done

@@ -130,7 +130,7 @@ def release_repo(tmp_path, monkeypatch):
     git(repo, "commit", "-q", "-am", "two")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name in ("docker", "lipo", "rustup", "gh", "file", "arch", "zig"):
+    for name in ("docker", "lipo", "install_name_tool", "codesign", "rustup", "gh", "file", "arch", "zig"):
         (bin_dir / name).write_text(STUB)
         (bin_dir / name).chmod(0o755)
     (bin_dir / "zig").write_text(f"#!/bin/sh\necho {release_env()['ZIG_VERSION']}\n")
@@ -224,6 +224,52 @@ def test_dry_run_plan(release_repo):
     assert steps == sorted(steps) and len(set(steps)) == len(steps)
     assert not any("gh release" in line for line in lines)
     assert (release_repo / "dist").exists() is False
+
+
+def test_dry_run_lists_the_embed_build_and_tarballs(release_repo):
+    """bammetrics-embed is built in the container of each musl target and on the host
+    for each macOS architecture, lipo'd, packed and listed in SHA256SUMS."""
+    lines = planned(release_repo, "--snapshot")
+    for target, platform in zip(LINUX, ("linux/amd64", "linux/arm64")):
+        build = lines[index_of(lines, "--platform " + platform, "cargo auditable build")]
+        assert f"cargo rustc --release --locked -p bammetrics-embed --lib --crate-type staticlib --target {target}" in build
+        assert "--print native-static-libs" in build
+        index_of(lines, f"self-check libbammetrics {target}")
+    mac = [i for i, l in enumerate(lines) if "cargo rustc --release --locked -p bammetrics-embed --lib" in l and "apple-darwin" in l]
+    assert len(mac) == 2
+    for target in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
+        assert any(f"--target {target}" in lines[i] and "--print native-static-libs" in lines[i] for i in mac)
+    lipo = [i for i, l in enumerate(lines) if "lipo -create" in l and "libbammetrics" in l]
+    assert len(lipo) == 2
+    name = index_of(lines, "install_name_tool -id @rpath/libbammetrics.dylib")
+    sign = index_of(lines, "codesign --force --sign -")
+    assert max(mac) < min(lipo) < name < sign
+    tars = []
+    for target in (*LINUX, "universal-apple-darwin"):
+        tars.append(index_of(lines, "tar ", f"libbammetrics-1.2.3-{target}.tar.gz"))
+    assert tars == sorted(tars) and tars[0] > index_of(lines, "tar ", f"bammetrics-1.2.3-{LINUX[0]}.tar.gz")
+    sums = lines[index_of(lines, "shasum -a 256")]
+    for target in (*LINUX, "universal-apple-darwin"):
+        assert f"libbammetrics-1.2.3-{target}.tar.gz" in sums
+        assert f"libbammetrics-1.2.3-{target}.tar.gz" in "\n".join(lines[index_of(lines, "leak check"):])
+    assert index_of(lines, "leak check") < index_of(lines, "shasum -a 256")
+
+
+def test_publish_uploads_the_embed_tarballs(release_repo):
+    git(release_repo, "tag", "v1.2.3")
+    lines = planned(release_repo, "--tag", "--publish")
+    create = lines[index_of(lines, "gh release create v1.2.3")]
+    for target in (*LINUX, "universal-apple-darwin"):
+        assert f"libbammetrics-1.2.3-{target}.tar.gz" in create
+
+
+def test_blocked_target_skips_its_embed_tarball(release_repo):
+    result = release(release_repo, "--snapshot", "--dry-run",
+                     env={"BLOCKED_TARGETS": "aarch64-unknown-linux-musl"})
+    assert result.returncode == 0, result.stderr
+    plan = [l for l in result.stdout.splitlines() if "brew_formula.py" not in l]
+    assert not any("libbammetrics-1.2.3-aarch64-unknown-linux-musl" in l for l in plan)
+    assert any("libbammetrics-1.2.3-x86_64-unknown-linux-musl" in l for l in plan)
 
 
 def test_dry_run_publish_line(release_repo):

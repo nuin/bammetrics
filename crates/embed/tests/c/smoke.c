@@ -1,7 +1,10 @@
 /* A C program against include/bammetrics.h: prints the library's answers,
  * one line each, for crates/embed/tests/c_programs.rs to check.
  *
- *   smoke PREFIX BIG.SAM
+ *   smoke PREFIX [BIG.SAM]
+ *
+ * Without BIG.SAM the job that is cancelled is left out (the release script
+ * links this program against each library it builds).
  *
  * Run from the repository root: the chain reads tests/data/insert_size.bam. */
 #include "bammetrics.h"
@@ -19,8 +22,8 @@ static long member(const char *reply, const char *key) {
 }
 
 int main(int argc, char **argv) {
-  if (argc != 3) {
-    fprintf(stderr, "usage: smoke PREFIX BIG.SAM\n");
+  if (argc != 2 && argc != 3) {
+    fprintf(stderr, "usage: smoke PREFIX [BIG.SAM]\n");
     return 2;
   }
   char json[4096];
@@ -41,16 +44,18 @@ int main(int argc, char **argv) {
   printf("usage=%ld\n", member(usage, "\"exit_code\":"));
   bm_free(usage);
 
-  /* A job cancelled at once: exit code 130. */
-  snprintf(json, sizeof json,
-           "{\"call\": \"chain\", \"args\": [\"%s\", [\"mark_duplicates\", "
-           "\"insert_size\"], {\"output\": \"%s.cancelled\"}]}",
-           argv[2], argv[1]);
-  bm_job *job = bm_start(json);
-  bm_cancel(job);
-  char *cancelled = bm_wait(job);
-  printf("cancel=%ld\n", member(cancelled, "\"exit_code\":"));
-  bm_free(cancelled);
+  if (argc == 3) {
+    /* A job cancelled at once: exit code 130. */
+    snprintf(json, sizeof json,
+             "{\"call\": \"chain\", \"args\": [\"%s\", [\"mark_duplicates\", "
+             "\"insert_size\"], {\"output\": \"%s.cancelled\"}]}",
+             argv[2], argv[1]);
+    bm_job *job = bm_start(json);
+    bm_cancel(job);
+    char *cancelled = bm_wait(job);
+    printf("cancel=%ld\n", member(cancelled, "\"exit_code\":"));
+    bm_free(cancelled);
+  }
 
   bm_free(NULL);
   return 0;
