@@ -373,7 +373,9 @@ embed_check() {
       rm -f "$work"/smoke-x86-out*
       ;;
     *)
-      script="apk add --no-cache gcc musl-dev >/dev/null; cd $repo"
+      # rustc names -lunwind for a musl staticlib: LLVM's libunwind, which the
+      # Rust image keeps only inside its sysroot, so the link takes Alpine's.
+      script="apk add --no-cache gcc musl-dev llvm-libunwind-static >/dev/null; cd $repo"
       script+="; cc -std=c11 -I crates/embed/include crates/embed/tests/c/smoke.c $dir/libbammetrics.a $libs -o $work/smoke-$target"
       script+="; $work/smoke-$target $work/smoke-$target-out | grep -qx 'chain=0 ok=1'; rm -f $work/smoke-$target $work/smoke-$target-out*"
       docker run --rm --platform "linux/$(arch_of "$target")" -v "$repo:$repo" "$RUST_ALPINE_IMAGE" sh -euc "$script" \
