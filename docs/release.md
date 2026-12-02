@@ -218,7 +218,7 @@ Notes on the runs, none of which changes a binary:
 
 ### E3 artifacts (0.34.3)
 
-Filled from `scripts/release.sh --snapshot --clean` at commit 82f8178 (`dist/0.34.3-82f8178`, exit 0, leak check clean). `SHA256SUMS` listed 11 files: the 3 tarballs, the 3 wheels, the sdist, `bammetrics-0.34.3-src.tar.gz`, `bioconda/meta.yaml`, `bioconda/build.sh` and the SBOM (the recipe files are flat copies, `bioconda-meta.yaml` and `bioconda-build.sh`, from the next run on). Wave E3 built and checked these locally; nothing was tagged, pushed or uploaded. `BLOCKED_ARTIFACTS` stays empty. The sdist and the source tarball were also searched for `/Users/nuin`: 0 hits in 670 and 2,063 files.
+Filled from `scripts/release.sh --snapshot --clean` at commit 82f8178 (`dist/0.34.3-82f8178`, exit 0, leak check clean). `SHA256SUMS` listed 11 files: the 3 tarballs, the 3 wheels, the sdist, `bammetrics-0.34.3-src.tar.gz`, `bioconda/meta.yaml`, `bioconda/build.sh` and the SBOM (the recipe files are flat copies, `bioconda-meta.yaml` and `bioconda-build.sh`, from the next run on). Wave E3 built and checked these locally; nothing was tagged, pushed or uploaded. `BLOCKED_ARTIFACTS` stays empty. The sdist and the source tarball were also searched for the builder's home directory path: 0 hits in 670 and 2,063 files.
 
 `scripts/wheel-check.sh WHEEL PYTHON` ran each wheel: fresh venv, `pip install pytest pysam WHEEL`, 77 tools, `cmp` of the installed `__init__.pyi` against `bammetrics.pyi`, `pytest -q tests/python` from the repository. The corpus under `tests/corpus/out` (ignored by git) was copied in from the main checkout, because the tests build it with bwa, samtools and Picard otherwise.
 

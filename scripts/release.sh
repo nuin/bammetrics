@@ -454,7 +454,7 @@ embed_tarball() {
     /usr/bin/sed -e 's|@PREFIX@|${pcfiledir}/../..|' -e "s|@VERSION@|$version|" -e "s|@LIBS_PRIVATE@|$libs|" \
       packaging/libbammetrics.pc.in > "$dir/lib/pkgconfig/libbammetrics.pc"
     cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$dir/"
-    chmod 644 "$dir"/include/* "$dir"/lib/* "$dir/lib/pkgconfig/libbammetrics.pc" "$dir"/README.md "$dir"/CHANGELOG.md "$dir"/LICENSE-*
+    chmod 644 "$dir"/include/* "$dir"/lib/libbammetrics.* "$dir/lib/pkgconfig/libbammetrics.pc" "$dir"/README.md "$dir"/CHANGELOG.md "$dir"/LICENSE-*
   fi
   tar_script="apk add --no-cache tar >/dev/null; cd /out"
   tar_script+="; tar --sort=name --mtime=@$SOURCE_DATE_EPOCH --owner=0 --group=0 --numeric-owner -cf - -C .work $name | gzip -n > $name.tar.gz"
