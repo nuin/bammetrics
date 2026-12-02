@@ -55,6 +55,7 @@ int main(int argc, char **argv) {
     char *cancelled = bm_wait(job);
     printf("cancel=%ld\n", member(cancelled, "\"exit_code\":"));
     bm_free(cancelled);
+    bm_job_free(job);
   }
 
   bm_free(NULL);

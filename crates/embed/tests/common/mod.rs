@@ -139,9 +139,19 @@ pub fn start_job(call_json: &str) -> *mut bammetrics_embed::bm_job {
     job
 }
 
-/// Waits for `job` and returns its reply as JSON, checked against `embed-1`.
+/// Waits for `job`, frees it and returns its reply as JSON, checked
+/// against `embed-1`.
 pub fn finish_job(job: *mut bammetrics_embed::bm_job) -> Json {
-    // SAFETY: a job of bm_start, waited on once.
+    let reply = wait_job(job);
+    // SAFETY: a job of bm_start, freed once, with no call on it running.
+    unsafe { bammetrics_embed::bm_job_free(job) };
+    reply
+}
+
+/// Waits for `job` and returns its reply as JSON, checked against
+/// `embed-1`; the job stays valid.
+pub fn wait_job(job: *mut bammetrics_embed::bm_job) -> Json {
+    // SAFETY: a job of bm_start, not yet freed.
     let pointer = unsafe { bammetrics_embed::bm_wait(job) };
     assert!(!pointer.is_null());
     // SAFETY: a reply of the library, NUL terminated, freed once below.
@@ -158,7 +168,7 @@ pub fn finish_job(job: *mut bammetrics_embed::bm_job) -> Json {
 
 /// Sets the flag of `job`.
 pub fn cancel_job(job: *mut bammetrics_embed::bm_job) {
-    // SAFETY: a job of bm_start, not yet waited on.
+    // SAFETY: a job of bm_start, not yet freed.
     assert_eq!(unsafe { bammetrics_embed::bm_cancel(job) }, 0);
 }
 

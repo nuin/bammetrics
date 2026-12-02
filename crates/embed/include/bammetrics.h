@@ -16,8 +16,10 @@
 // A new member in a reply keeps it.
 #define BM_ABI_VERSION 1
 
-// The job of `bm_start`: the call's flag and its thread, or the reply of
-// a call that never started.
+// The job of `bm_start`: the call's flag and its thread, or its reply.
+//
+// The flag is read without the lock, so `bm_cancel` on one thread never
+// waits for a `bm_wait` that holds the lock on another.
 typedef struct bm_job bm_job;
 
 #ifdef __cplusplus
@@ -26,10 +28,12 @@ extern "C" {
 
 // Set the job's cancel flag and return 0 at once; -1 for a null job. The
 // call stops at its next read of a block or batch and replies with exit
-// code 130; a call that already finished keeps its reply.
+// code 130; a call that already finished keeps its reply. Safe during a
+// [`bm_wait`] on another thread.
 //
 // # Safety
-// `job` is null or a job of [`bm_start`] not yet passed to [`bm_wait`].
+// `job` is null or a job of [`bm_start`] not yet passed to
+// [`bm_job_free`].
 int bm_cancel(struct bm_job *job);
 
 // `bammetrics chain SOURCE [options] + VERB ...`: `steps_json` an array
@@ -53,6 +57,14 @@ char *bm_check(const char *argv_json);
 // # Safety
 // `text` is null or a reply of this library not yet freed.
 void bm_free(char *text);
+
+// Free the job. A job still running is cancelled and waited for first,
+// so nothing of it runs after the free. Null is ignored.
+//
+// # Safety
+// `job` is null or a job of [`bm_start`] not yet passed to `bm_job_free`,
+// with no [`bm_wait`] or [`bm_cancel`] on it running or to come.
+void bm_job_free(struct bm_job *job);
 
 // `bammetrics qc ARGV`, `argv_json` an array of strings.
 //
@@ -84,7 +96,7 @@ char *bm_run_tool(const char *name, const char *options_json);
 // options]}`, and the same for `version`, `tools`, `run_tool`, `qc`,
 // `check`, `report` and `read_table`. Never null: a call that cannot be
 // decoded is a job whose reply is its usage error. Pass the job to
-// [`bm_wait`] exactly once.
+// [`bm_job_free`] exactly once.
 //
 // # Safety
 // `call_json` is null or a NUL-terminated text that lives for the call.
@@ -96,11 +108,14 @@ char *bm_tools(void);
 // The `--version --json` object of the command in `rows`.
 char *bm_version(void);
 
-// Wait for the job to end and return its reply; frees the job. A null
-// job is a usage error.
+// Wait for the job to end and return its reply, a new text each call. The
+// job stays valid: [`bm_cancel`] from another thread during the wait is
+// allowed, and a later `bm_wait` returns the same reply. A null job is a
+// usage error.
 //
 // # Safety
-// `job` is null or a job of [`bm_start`] not yet passed to `bm_wait`.
+// `job` is null or a job of [`bm_start`] not yet passed to
+// [`bm_job_free`].
 char *bm_wait(struct bm_job *job);
 
 #ifdef __cplusplus

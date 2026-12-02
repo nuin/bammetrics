@@ -21,8 +21,8 @@
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
-use std::sync::Once;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, Once, PoisonError};
 use std::thread::JoinHandle;
 
 use bammetrics_cli::config::{self, Mode};
@@ -138,12 +138,14 @@ pub(crate) fn run(call: Call) -> Reply {
     fresh_thread::run(move || run_here(call, None)).unwrap_or_else(Reply::internal)
 }
 
-/// The job of `bm_start`: the call's flag and its thread, or the reply of
-/// a call that never started.
+/// The job of `bm_start`: the call's flag and its thread, or its reply.
+///
+/// The flag is read without the lock, so `bm_cancel` on one thread never
+/// waits for a `bm_wait` that holds the lock on another.
 #[allow(non_camel_case_types)]
 pub struct bm_job {
     flag: Flag,
-    state: State,
+    state: Mutex<State>,
 }
 
 enum State {
@@ -163,14 +165,17 @@ impl bm_job {
                 "the OS refused a thread for the call: {e}"
             )))),
         };
-        Self { flag, state }
+        Self {
+            flag,
+            state: Mutex::new(state),
+        }
     }
 
     /// A job that holds `reply` (a call that could not be decoded).
     pub(crate) fn done(reply: Reply) -> Self {
         Self {
             flag: Flag::default(),
-            state: State::Done(Box::new(reply)),
+            state: Mutex::new(State::Done(Box::new(reply))),
         }
     }
 
@@ -179,13 +184,32 @@ impl bm_job {
         self.flag.store(true, Ordering::Relaxed);
     }
 
-    /// The reply, once the job's thread has ended.
-    pub(crate) fn wait(self) -> Reply {
-        match self.state {
-            State::Done(reply) => *reply,
-            State::Running(handle) => handle
-                .join()
-                .unwrap_or_else(|panic| Reply::internal(panic_text(panic.as_ref()))),
+    /// The reply, once the job's thread has ended. The first wait joins
+    /// the thread and keeps the reply; a later wait, on any thread, gets a
+    /// copy of it.
+    pub(crate) fn wait(&self) -> Reply {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        if matches!(*state, State::Running(_)) {
+            let joining = Reply::internal("bammetrics: the job's thread was lost");
+            if let State::Running(handle) =
+                std::mem::replace(&mut *state, State::Done(Box::new(joining)))
+            {
+                let reply = handle
+                    .join()
+                    .unwrap_or_else(|panic| Reply::internal(panic_text(panic.as_ref())));
+                *state = State::Done(Box::new(reply));
+            }
         }
+        match &*state {
+            State::Done(reply) => (**reply).clone(),
+            State::Running(_) => Reply::internal("bammetrics: the job's thread was lost"),
+        }
+    }
+
+    /// Cancel the call and wait for its thread, so nothing of the job runs
+    /// once it is freed.
+    pub(crate) fn stop(&self) {
+        self.cancel();
+        drop(self.wait());
     }
 }

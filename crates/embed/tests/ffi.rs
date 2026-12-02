@@ -9,7 +9,8 @@ use std::io::Read as _;
 use std::process::{Command, Stdio};
 
 use bammetrics_embed::{
-    BM_ABI_VERSION, bm_cancel, bm_chain, bm_free, bm_run_tool, bm_start, bm_version, bm_wait,
+    BM_ABI_VERSION, bm_cancel, bm_chain, bm_free, bm_job_free, bm_run_tool, bm_start, bm_version,
+    bm_wait,
 };
 use bammetrics_formats::json::Json;
 use common::{data, error, fresh_dir, int, ok, parse, quoted, valid};
@@ -95,14 +96,18 @@ fn bad_json_is_usage() {
     assert_eq!(error(&reply).0, "usage");
 }
 
-/// The reply of `bm_start` on `call`, then `bm_wait`.
+/// The reply of `bm_start` on `call`, then `bm_wait` and `bm_job_free`.
 fn job(call: &str) -> Json {
     let call = text(call);
     // SAFETY: a NUL-terminated text that outlives the call.
     let job = unsafe { bm_start(call.as_ptr()) };
     assert!(!job.is_null());
-    // SAFETY: the job of bm_start, waited on once.
-    take(unsafe { bm_wait(job) })
+    // SAFETY: the job of bm_start, freed once after the wait.
+    unsafe {
+        let reply = take(bm_wait(job));
+        bm_job_free(job);
+        reply
+    }
 }
 
 #[test]
@@ -138,6 +143,7 @@ fn start_takes_every_call() {
     unsafe {
         assert_eq!(bm_cancel(std::ptr::null_mut()), -1);
         assert_eq!(error(&take(bm_wait(std::ptr::null_mut()))).0, "usage");
+        bm_job_free(std::ptr::null_mut());
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -255,8 +261,12 @@ fn thread_reused_after_cancel() {
     assert!(!job.is_null());
     // SAFETY: the job of bm_start, not yet waited on.
     assert_eq!(unsafe { bm_cancel(job) }, 0);
-    // SAFETY: the job of bm_start, waited on once.
-    let reply = take(unsafe { bm_wait(job) });
+    // SAFETY: the job of bm_start, freed once after the wait.
+    let reply = unsafe {
+        let reply = take(bm_wait(job));
+        bm_job_free(job);
+        reply
+    };
     assert_eq!(int(&reply, "exit_code"), 130, "{reply:?}");
     assert_eq!(error(&reply).0, "cancelled");
     let left: Vec<_> = std::fs::read_dir(&dir).expect("dir").collect();
@@ -302,10 +312,12 @@ fn a_cancel_leaves_a_concurrent_longer_prefix_alone() {
     while !theirs.is_finished() {
         // SAFETY: a NUL-terminated text that outlives the call.
         let job = unsafe { bm_start(call.as_ptr()) };
-        // SAFETY: the job of bm_start, cancelled, then waited on once.
+        // SAFETY: the job of bm_start, cancelled, waited on, freed once.
         let reply = unsafe {
             bm_cancel(job);
-            take(bm_wait(job))
+            let reply = take(bm_wait(job));
+            bm_job_free(job);
+            reply
         };
         let code = int(&reply, "exit_code");
         assert!(code == 130 || code == 0, "{reply:?}");

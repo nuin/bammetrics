@@ -242,21 +242,17 @@ class Job {
     if (job_ != nullptr) bm_cancel(job_);
   }
 
-  // Wait for the call. The reply is returned whatever it says; the job is
-  // spent afterwards.
-  Result wait_reply() {
-    return Result(bm_wait(std::exchange(job_, nullptr)));
-  }
+  // Wait for the call. The reply is returned whatever it says. The job stays
+  // valid: cancel() from another thread during the wait is allowed, and a
+  // second wait returns the same reply.
+  Result wait_reply() { return Result(bm_wait(job_)); }
 
   // Wait for the call; throws Error for an error reply, a cancel included.
   Result wait() { return wait_reply().checked(); }
 
  private:
-  void finish() noexcept {
-    if (job_ == nullptr) return;
-    bm_cancel(job_);
-    Result discarded(bm_wait(std::exchange(job_, nullptr)));
-  }
+  // bm_job_free cancels a call still running and waits for it.
+  void finish() noexcept { bm_job_free(std::exchange(job_, nullptr)); }
 
   bm_job* job_;
 };

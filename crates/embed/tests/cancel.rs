@@ -5,7 +5,7 @@ mod common;
 
 use common::{
     big_sam, cancel_job, data, error, finish_job, fresh_dir, int, listing, ok, quoted, root,
-    start_job, wait_until,
+    start_job, wait_job, wait_until,
 };
 
 /// Reads of the big SAM: about 7 s of `CollectWgsMetrics` and 0.5 s of
@@ -68,6 +68,36 @@ fn a_cancelled_tool_writes_no_file() {
     let reply = finish_job(job);
     assert_eq!(int(&reply, "exit_code"), 130, "{reply:?}");
     assert_eq!(error(&reply).0, "cancelled");
+    assert_eq!(listing(&dir), Vec::<String>::new());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&input);
+}
+
+/// A host thread blocks in `bm_wait` while another thread cancels: the
+/// waiter gets exit 130, a second wait the same reply, and the job is
+/// freed after both.
+#[test]
+fn a_cancel_from_one_thread_stops_a_wait_on_another() {
+    let dir = fresh_dir("cancel-waiting");
+    let input = fresh_dir("cancel-waiting-input");
+    let sam = big_sam(&input, READS);
+    let out = dir.join("wgs.txt");
+    let job = start_job(&format!(
+        "{{\"call\": \"run_tool\", \"args\": [\"CollectWgsMetrics\", {{\"I\": {}, \"O\": {}, \
+         \"R\": {}}}]}}",
+        quoted(&sam.display().to_string()),
+        quoted(&out.display().to_string()),
+        quoted(&root().join("tests/data/ref_100k.fa").display().to_string())
+    ));
+    let address = job as usize;
+    let waiter = std::thread::spawn(move || wait_job(address as *mut bammetrics_embed::bm_job));
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert!(!waiter.is_finished(), "the call ended before the cancel");
+    cancel_job(job);
+    let reply = waiter.join().expect("the waiting thread");
+    assert_eq!(int(&reply, "exit_code"), 130, "{reply:?}");
+    assert_eq!(error(&reply).0, "cancelled");
+    assert_eq!(finish_job(job), reply, "a second wait");
     assert_eq!(listing(&dir), Vec::<String>::new());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&input);

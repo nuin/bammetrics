@@ -6,7 +6,9 @@
 //! call returns; it writes nothing to standard output or standard error
 //! (the command's notes come back in `log`, its standard output text in
 //! `stdout`) and installs no signal handler. [`bm_start`] runs a call as a
-//! job whose cancel flag [`bm_cancel`] sets; [`bm_wait`] joins it.
+//! job whose cancel flag [`bm_cancel`] sets; [`bm_wait`] joins it and
+//! [`bm_job_free`] frees it, so a host may cancel from one thread while
+//! another waits.
 //!
 //! [`api`] is the same calls for Rust.
 
@@ -190,7 +192,7 @@ pub unsafe extern "C" fn bm_read_table(path: *const c_char) -> *mut c_char {
 /// options]}`, and the same for `version`, `tools`, `run_tool`, `qc`,
 /// `check`, `report` and `read_table`. Never null: a call that cannot be
 /// decoded is a job whose reply is its usage error. Pass the job to
-/// [`bm_wait`] exactly once.
+/// [`bm_job_free`] exactly once.
 ///
 /// # Safety
 /// `call_json` is null or a NUL-terminated text that lives for the call.
@@ -209,27 +211,47 @@ pub unsafe extern "C" fn bm_start(call_json: *const c_char) -> *mut bm_job {
     Box::into_raw(Box::new(job))
 }
 
-/// Wait for the job to end and return its reply; frees the job. A null
-/// job is a usage error.
+/// Wait for the job to end and return its reply, a new text each call. The
+/// job stays valid: [`bm_cancel`] from another thread during the wait is
+/// allowed, and a later `bm_wait` returns the same reply. A null job is a
+/// usage error.
 ///
 /// # Safety
-/// `job` is null or a job of [`bm_start`] not yet passed to `bm_wait`.
+/// `job` is null or a job of [`bm_start`] not yet passed to
+/// [`bm_job_free`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bm_wait(job: *mut bm_job) -> *mut c_char {
+    // SAFETY: the caller's contract above.
+    match unsafe { job.as_ref() } {
+        Some(job) => guarded(|| job.wait()),
+        None => into_c(&Reply::usage("bammetrics: job is NULL")),
+    }
+}
+
+/// Free the job. A job still running is cancelled and waited for first,
+/// so nothing of it runs after the free. Null is ignored.
+///
+/// # Safety
+/// `job` is null or a job of [`bm_start`] not yet passed to `bm_job_free`,
+/// with no [`bm_wait`] or [`bm_cancel`] on it running or to come.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bm_job_free(job: *mut bm_job) {
     if job.is_null() {
-        return into_c(&Reply::usage("bammetrics: job is NULL"));
+        return;
     }
     // SAFETY: the caller's contract above: the box of bm_start, taken once.
     let job = unsafe { Box::from_raw(job) };
-    guarded(move || job.wait())
+    drop(panic::catch_unwind(AssertUnwindSafe(|| job.stop())));
 }
 
 /// Set the job's cancel flag and return 0 at once; -1 for a null job. The
 /// call stops at its next read of a block or batch and replies with exit
-/// code 130; a call that already finished keeps its reply.
+/// code 130; a call that already finished keeps its reply. Safe during a
+/// [`bm_wait`] on another thread.
 ///
 /// # Safety
-/// `job` is null or a job of [`bm_start`] not yet passed to [`bm_wait`].
+/// `job` is null or a job of [`bm_start`] not yet passed to
+/// [`bm_job_free`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bm_cancel(job: *mut bm_job) -> c_int {
     // SAFETY: the caller's contract above.

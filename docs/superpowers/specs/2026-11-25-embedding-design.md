@@ -166,7 +166,7 @@ Other languages. The owner named six: R, C and C++, Nim, Elixir, Java and Go (20
 | `bm_chain(source, steps_json, options_json)` | as Python `chain` | result JSON: one record per step, as manifest 2 |
 | `bm_qc(argv_json)`, `bm_check(argv_json)`, `bm_report(argv_json)` | the verb's argv | result JSON with the verdict |
 | `bm_read_table(path)` | Picard text, JSON or Parquet | `metrics-1` JSON |
-| `bm_start(call_json)`, `bm_wait(job)`, `bm_cancel(job)` | any call above, as `{"call": NAME, "args": [...]}` | a job handle; `bm_cancel` sets a flag the read loops check (ER2); `bm_wait` joins the call and frees the job |
+| `bm_start(call_json)`, `bm_wait(job)`, `bm_cancel(job)`, `bm_job_free(job)` | any call above, as `{"call": NAME, "args": [...]}` | a job handle; `bm_cancel` sets a flag the read loops check (ER2) and is allowed while another thread waits; `bm_wait` joins the call and returns its reply; `bm_job_free` frees the job |
 | `bm_free(ptr)` | a string the library returned | none |
 
 Every result has one shape, schema `embed-1` ([embed-1.json](../../schema/embed-1.json)), in this order: `schema` (`bammetrics.embed/1`), `abi` (1), `ok`, `exit_code` (the CLI's code for the same call, 130 for a cancel), `error` (null, or `kind` usage, input, internal or cancelled, plus `message`), `files` (`path` and `kind` of each file the call wrote), `rows` (the call's JSON document or null), `stdout` (the text the CLI prints on standard output for the call, or null) and `log` (the notes the CLI prints on standard error). Nothing goes to standard output or standard error. The call fills the same files the CLI writes, through the same `AtomicFile` code, so output stays byte-equal.

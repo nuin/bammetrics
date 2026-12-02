@@ -134,8 +134,9 @@ The release tarball `libbammetrics-<version>-<target>.tar.gz` (targets `x86_64-u
 | `bm_qc(argv_json)`, `bm_check(argv_json)`, `bm_report(argv_json)` | the verb's arguments as a JSON array of strings | the verdict (`qc`), null |
 | `bm_read_table(path)` | a metrics file in Picard text, JSON or Parquet | the `metrics-1` document |
 | `bm_start(call_json)` | `{"call": NAME, "args": [...]}` with `version`, `tools`, `run_tool`, `chain`, `qc`, `check`, `report` or `read_table` | a job, never NULL |
-| `bm_wait(job)` | a job, once | the reply; the job is freed |
-| `bm_cancel(job)` | a job not yet waited on | returns 0 at once, -1 for NULL |
+| `bm_wait(job)` | a job not yet freed | the reply, a new text on each call; the job stays valid |
+| `bm_cancel(job)` | a job not yet freed | returns 0 at once, -1 for NULL; allowed while another thread waits |
+| `bm_job_free(job)` | a job, once, with no `bm_wait` or `bm_cancel` on it running | none; a job still running is cancelled and waited for first; NULL is ignored |
 | `bm_free(text)` | a reply | none; NULL is ignored |
 
 Every pointer argument is NULL or a NUL-terminated UTF-8 text that lives for the call. A NULL or non-UTF-8 argument is a `usage` reply, not a crash. A call returns a reply of its own thread: it runs on a fresh 16 MiB thread joined before the call returns, so a host that reuses its thread (R, Elixir) sees no state left behind.
@@ -195,6 +196,7 @@ int main(void) {
   reply = bm_wait(job);      /* ..."ok":false,"exit_code":130,"error":{"kind":"cancelled",... */
   puts(reply);
   bm_free(reply);
+  bm_job_free(job);          /* after the last bm_wait and bm_cancel, on any thread */
   return 0;
 }
 ```
