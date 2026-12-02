@@ -199,6 +199,16 @@ fn cli_failure(e: &CliError) -> Reply {
     Reply::failed(e.exit_code(), message)
 }
 
+/// The last note of this call: the message a tool notes before it returns
+/// a `Status` with exit code 2 (`SplitSamByLibrary` with no library).
+fn last_note() -> Option<String> {
+    let sink = bammetrics_core::log::current()?;
+    let lines = sink
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    lines.last().cloned()
+}
+
 fn verb_failure(e: &VerbError) -> Reply {
     Reply::failed(e.code, e.to_string())
 }
@@ -321,6 +331,9 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
         Ok(status) => status,
         Err(e) => return cli_failure(&CliError::Core(e)),
     };
+    if status.code == crate::reply::USAGE {
+        return Reply::usage(last_note().unwrap_or_else(|| format!("bammetrics: {name}: usage")));
+    }
     // The run parsed these arguments already, so this parse succeeds.
     let output = tool.parse(&args).ok().and_then(|inv| inv.output);
     let mut files = Vec::new();

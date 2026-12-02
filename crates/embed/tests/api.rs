@@ -92,6 +92,27 @@ fn bad_json_is_usage() {
     }
 }
 
+/// ER4: a tool `Status` with exit code 2 is a `usage` error, its message
+/// the note the tool wrote (`SplitSamByLibrary` on a header with no
+/// library).
+#[test]
+fn a_tool_status_of_2_is_usage() {
+    let dir = fresh_dir("split-no-library");
+    let options = format!(
+        "{{\"I\": {}, \"O\": {}}}",
+        quoted(&data("insert_size.bam")),
+        quoted(&dir.display().to_string())
+    );
+    let reply = parse(&api::run_tool("SplitSamByLibrary", &options).render());
+    valid(&reply, "SplitSamByLibrary with no library");
+    assert!(!ok(&reply), "{reply:?}");
+    assert_eq!(int(&reply, "exit_code"), 2);
+    let (kind, message) = error(&reply);
+    assert_eq!(kind, "usage");
+    assert!(message.contains("No individual libraries"), "{message}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn pdf_is_usage() {
     let dir = fresh_dir("pdf");
