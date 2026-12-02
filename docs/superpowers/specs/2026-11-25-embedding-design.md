@@ -166,10 +166,10 @@ Other languages. The owner named six: R, C and C++, Nim, Elixir, Java and Go (20
 | `bm_chain(source, steps_json, options_json)` | as Python `chain` | result JSON: one record per step, as manifest 2 |
 | `bm_qc(argv_json)`, `bm_check(argv_json)`, `bm_report(argv_json)` | the verb's argv | result JSON with the verdict |
 | `bm_read_table(path)` | Picard text, JSON or Parquet | `metrics-1` JSON |
-| `bm_start(call_json)`, `bm_wait(job)`, `bm_cancel(job)` | any call above | a job handle; `bm_cancel` sets a flag the read loop checks per batch |
+| `bm_start(call_json)`, `bm_wait(job)`, `bm_cancel(job)` | any call above, as `{"call": NAME, "args": [...]}` | a job handle; `bm_cancel` sets a flag the read loops check (ER2); `bm_wait` joins the call and frees the job |
 | `bm_free(ptr)` | a string the library returned | none |
 
-Every result has one shape, schema `embed-1`: `ok`, `exit_code` (the CLI's code for the same call), `error` (`kind` usage, input or internal, plus the message), `files`, `rows`. Nothing goes to standard output or standard error. The call fills the same files the CLI writes, through the same `AtomicFile` code, so output stays byte-equal.
+Every result has one shape, schema `embed-1` ([embed-1.json](../../schema/embed-1.json)), in this order: `schema` (`bammetrics.embed/1`), `abi` (1), `ok`, `exit_code` (the CLI's code for the same call, 130 for a cancel), `error` (null, or `kind` usage, input, internal or cancelled, plus `message`), `files` (`path` and `kind` of each file the call wrote), `rows` (the call's JSON document or null), `stdout` (the text the CLI prints on standard output for the call, or null) and `log` (the notes the CLI prints on standard error). Nothing goes to standard output or standard error. The call fills the same files the CLI writes, through the same `AtomicFile` code, so output stays byte-equal.
 
 Rules at the boundary:
 
@@ -177,10 +177,10 @@ Rules at the boundary:
 |---|---|
 | No panic crosses | Each export runs under `catch_unwind`. A panic returns `kind: internal` |
 | No abort | The `pdf` feature is off in `bammetrics-embed`, since krilla aborts on a panic under an open surface. `qc --report pdf` returns a usage error there |
-| Cancel | `bm_cancel` sets an `AtomicBool` that `pass.rs` and `stage/exec.rs` read per 1,024-record batch. A cancelled call removes its files through `cleanup.rs` and returns exit code 130 |
+| Cancel | `bm_cancel` sets an `AtomicBool` that `cancel.rs` keeps per call. `pass::Counted::read` (every inflated input read), the 4,096-record batch of `pass.rs`, the 1,024-record batch of `stage/exec.rs` and the batch of `stage/variant.rs` read it. A cancelled call returns exit code 130 with kind `cancelled`, writes no metrics file and no manifest, and removes the files its plan listed that did not exist before the call (ER1, ER2) |
 | Threads | Worker threads are made per call and joined before return. Calls on different outputs may run at once. A test runs 8 concurrent chains |
 | Signals | The library installs no signal handler. The host owns signals |
-| Version | `BM_ABI_VERSION` in the header. A change to a function's signature bumps it. A new field in `embed-1` does not |
+| Version | `BM_ABI_VERSION` in the header (`#define BM_ABI_VERSION 1`) and `abi` in every reply. A change to a function's signature bumps it. A new field in `embed-1` does not |
 
 Per language:
 
@@ -280,6 +280,15 @@ Most important first. Each blocks the wave named.
 | ED12 | E waves inside docs/07's budget, raised to 638 agents (owner, EQ3). No chain events in E1 | The owner raised the budget so no W wave is cut. Chain events need their own decision |
 | ED13 | The `tools` listing covers verbs without a registry row from the clap command | Options are read, not written twice |
 | ED14 | Homebrew formula file, Apptainer note, crates.io not published, MultiQC needs no work | Section 5.2 rows |
+| ER1 | A call reports 130 and `cancelled` only when its flag is set and the call returned an error. A flag set after the call returned `Ok` changes nothing. A cancelled chain removes the output files its plan listed that did not exist before, the manifest and `PREFIX.*` companions included, and writes no metrics file and no manifest | A cancel must leave the directory as it was, and a late cancel must not turn a finished call into a failure |
+| ER2 | Cancel points: `pass::Counted::read`, the `records % 4,096` branch of `pass.rs`, one check per 1,024-record batch in `stage/exec.rs` and in `stage/variant.rs`. Phases after the last read (MarkDuplicates write, sort merge, WGS drain of uncovered loci, CRAM writer, block copy, indexer, interval tools) are not cancel points in E6. Seven kinds of worker thread take neither the call's flag nor its `log` sink: the CRAM dispatcher and decoders, the `BedToIntervalList` writer, `FifoBuffer`, the split fan-out pool, the `doctor -R` MD5 workers and the CRAM writer's encoders; a cancel during their work is seen on the call's thread | One hook in `Counted` reaches the 24 files that read through `pass.rs` with no per-tool edit. The later phases need a check in each loop |
+| ER3 | `embed-1` adds `log` (the note lines the CLI sends to standard error through `core::log`) and `stdout` (the text the CLI prints on standard output for the call, or null). Progress lines and run summaries are not produced. Adding fields leaves `BM_ABI_VERSION` at 1 | The library writes nothing to descriptors 1 and 2, so the text must travel in the reply |
+| ER4 | `ok` is false exactly when `error` is set. `error` is set for exit 2 (`usage`), a failed call or step (`input`, exit 1), a panic (`internal`, exit 1) and a cancel (`cancelled`, 130). A call whose exit code is an answer keeps `ok: true`: `qc` and chain `qc` 10 and 11, `CompareMetrics`, `CompareSAMs` and `CheckDuplicateMarking` 1, `CheckTerminatorBlock` 100 | A host tells a failed call from a verdict without a table of codes |
+| ER5 | A call reads no config file and ignores `BAMMETRICS_REFERENCE` unless the options say `"config": true`. Relative paths resolve against the process's working directory, so a host must not `chdir` or `setenv` during a call. Without `"config": true` the user recipes of the config directory are hidden too (`config::Mode::Ignore`); compiled-in recipes stay. A chain step that writes standard output (`-o -`, `write -`) is refused with exit 2 | The environment and the working directory are process-wide and a call has no way to fence them |
+| ER6 | The chain result builder and the keyword-to-argv builders moved from `crates/py` into `bammetrics_cli`; `crates/py` calls them and `tests/python` passes unchanged | One implementation for Python and for the C library |
+| ER7 | `crates/embed/include/bammetrics.h` is committed and generated by `make header` with cbindgen 0.29.4 under `target/tools`. The library is `bammetrics_embed` (crates/py already emits `libbammetrics`); the tarball renames it to `libbammetrics.a` and `.dylib` | cbindgen is MPL-2.0, so a tool and never a dependency. A committed header lets a C user build without Rust |
+| ER8 | E6 ships a musl static `.a` for x86_64 and aarch64 and a macOS universal `.a` and `.dylib` with install name `@rpath/libbammetrics.dylib`. A glibc `.so` is left to E7 | A static musl library links anywhere. Java's FFM needs a shared library, which E7 builds |
+| ER9 | A call keeps the CLI's lock rule: only a chain with a manifest takes `PrefixLock`. Concurrent calls need distinct prefixes and an existing parent directory | A second call on one prefix exits 2 as two CLI runs do; the test of 8 chains uses 8 prefixes |
 
 ## 9. Left to the builder
 

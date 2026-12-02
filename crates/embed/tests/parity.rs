@@ -31,9 +31,9 @@ fn tool_names() -> BTreeSet<&'static str> {
 }
 
 /// A case whose argv the library takes: a Picard tool, `qc`, `check`,
-/// `report` or `chain`, with no working directory, `TZ`, config file,
-/// `-` word (standard input or output) or PDF, and, for a Picard tool, no bare word (a JSON
-/// object holds `KEY=VALUE` and `--KEY VALUE`, nothing else).
+/// `report` or `chain` (not `FifoBuffer`), with no working directory, `TZ`,
+/// config file, standard input or PDF, and, for a Picard tool, no bare word
+/// (a JSON object holds `KEY=VALUE` and `--KEY VALUE`, nothing else).
 fn eligible(case: &Case, tools: &BTreeSet<&str>) -> bool {
     let argv = case.argv;
     let Some(first) = argv.first() else {

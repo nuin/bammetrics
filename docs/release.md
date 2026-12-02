@@ -12,6 +12,7 @@ Output goes to `dist/<version>-<shortsha>/` for a snapshot and `dist/v<version>/
 | `bammetrics-<ver>-x86_64-unknown-linux-musl.tar.gz` | static ELF, Alpine musl build in Docker |
 | `bammetrics-<ver>-aarch64-unknown-linux-musl.tar.gz` | static ELF, the same build on linux/arm64 |
 | `bammetrics-<ver>-universal-apple-darwin.tar.gz` | arm64 and x86_64 slices joined by `lipo`, deployment target 11.0 |
+| `libbammetrics-<ver>-<target>.tar.gz` | the C library of `bammetrics-embed` for each of the three targets (E6): `include/bammetrics.h`, `include/bammetrics.hpp`, `lib/libbammetrics.a`, on macOS `lib/libbammetrics.dylib` (both slices, install name `@rpath/libbammetrics.dylib`, ad-hoc signed again after `install_name_tool`), `lib/pkgconfig/libbammetrics.pc` (`Libs.private` from `cargo rustc -p bammetrics-embed --release --lib -- --print native-static-libs` of that build), the README, CHANGELOG and licence files. Linux: `cargo rustc --crate-type staticlib` in the container of the binary build, since a musl cdylib cannot be linked statically |
 | `bammetrics-<ver>-cp311-abi3-macosx_11_0_arm64.macosx_11_0_universal2.macosx_11_0_x86_64.whl` | arm64 and x86_64 library in one wheel, maturin `universal2-apple-darwin` (maturin writes three platform tags), deployment target 11.0 |
 | `bammetrics-<ver>-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` | glibc 2.17 wheel for x86_64, `maturin build --zig`, linked by zig |
 | `bammetrics-<ver>-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl` | the same for aarch64 |
@@ -22,6 +23,8 @@ Output goes to `dist/<version>-<shortsha>/` for a snapshot and `dist/v<version>/
 | `SHA256SUMS` | one line per tarball, wheel, the sdist, the SBOM, the source tarball and the two recipe copies; every name is a plain file name, and every one is a release asset |
 | `BUILDINFO` | commit, `SOURCE_DATE_EPOCH`, image digests, toolchain, `cargo-auditable` and `cargo-cyclonedx` versions, `musl-dev` version, rustc per target |
 | `bammetrics.rb` | Homebrew formula with the three tarball urls and sums |
+
+Each `libbammetrics-<ver>-<target>.tar.gz` is checked after its build: the macOS libraries hold both slices and the dylib has its install name; `crates/embed/tests/c/smoke.c` is linked against the unpacked `libbammetrics.a` with the `Libs.private` libraries and run on the fixture (in a container of the target's architecture for the musl targets, with Alpine's `llvm-libunwind-static` for `-lunwind`; natively and as x86_64 for macOS). docs/embedding.md "Native library" says how to use the tarball.
 
 The container image is not a file of the output directory. `scripts/build-image.sh DIST_DIR` builds it locally from the two musl tarballs (see Image).
 
