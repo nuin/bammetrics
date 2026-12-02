@@ -93,6 +93,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The options the edit takes.
@@ -354,7 +355,7 @@ fn sequence_map(
             if !options.allow_length {
                 return Err(Error::Metric(message));
             }
-            eprintln!("WARNING ReorderSam {message}");
+            crate::note!("WARNING ReorderSam {message}");
         }
         map[old] = Some(
             i32::try_from(new)

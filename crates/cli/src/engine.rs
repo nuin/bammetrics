@@ -232,6 +232,7 @@ fn collect(plan: &Plan, args: &QcArgs, files: &mut Files, out: &mut Reporter) ->
         results?
     }
     .into_iter();
+    bammetrics_core::cancel::check()?;
     for step in &plan.steps {
         if let Some(old) = kept(plan, step, args, files, out) {
             done.push(old);
@@ -296,7 +297,7 @@ fn guard_previous(plan: &Plan, args: &QcArgs) -> Result<()> {
             "{why}: --resume or --force runs every step"
         ))),
         (Err(why), true) => {
-            eprintln!("bammetrics qc: {why}; running every step");
+            bammetrics_core::note!("bammetrics qc: {why}; running every step");
             Ok(())
         }
         (_, false) => Err(Error::Usage(format!(

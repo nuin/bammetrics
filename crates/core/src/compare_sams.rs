@@ -120,7 +120,7 @@ use crate::metric::{
 };
 use crate::metrics_file::KeyClass;
 use crate::pass;
-use crate::registry::{self, Invocation, Opt, Tool, Ty, write_files};
+use crate::registry::{self, Invocation, Opt, Status, Tool, Ty, write_files};
 use crate::spill::TempDir;
 
 use alignments::{Comparer, Input};
@@ -197,6 +197,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: Some(status),
 };
 
 /// The options of one comparison.
@@ -557,16 +558,39 @@ pub fn picard_arguments(args: &[String]) -> Result<Vec<String>> {
 /// run.
 pub fn run_cli(args: &[String]) -> Result<u8> {
     let inv = TOOL.parse(&picard_arguments(args)?)?;
-    for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
-    }
     let mut print = |line: &str| {
         let _ = writeln!(std::io::stdout().lock(), "{line}");
     };
-    let comparison = compare(&inv, &mut print)?;
+    Ok(face(&inv, &mut print)?.code)
+}
+
+/// The Picard face without printing: the lines it prints on standard
+/// output are [`Status::stdout`]. `inv` holds the registry form of the
+/// arguments ([`picard_arguments`]).
+fn status(inv: &Invocation) -> Result<Status> {
+    let mut text = String::new();
+    let mut status = face(inv, &mut |line: &str| {
+        text.push_str(line);
+        text.push('\n');
+    })?;
+    status.stdout = Some(text);
+    Ok(status)
+}
+
+/// Compare, write `OUTPUT` when given (Picard writes no file without it),
+/// and hand each line of standard output to `print` as it is decided.
+fn face(inv: &Invocation, print: &mut dyn FnMut(&str)) -> Result<Status> {
+    for note in &inv.notes {
+        crate::note!("bammetrics: {note}");
+    }
+    let comparison = compare(inv, print)?;
     if inv.output.is_some() {
-        write_files(&inv, &comparison.output)?;
+        write_files(inv, &comparison.output)?;
     }
     print(comparison.verdict());
-    Ok(comparison.status())
+    Ok(Status {
+        code: comparison.status(),
+        output: comparison.output,
+        stdout: None,
+    })
 }

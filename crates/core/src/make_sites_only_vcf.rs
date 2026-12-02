@@ -62,6 +62,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The columns of the one row the tool returns.
@@ -137,7 +138,7 @@ pub fn make_sites_only(opts: &Options) -> Result<u64> {
         return Err(split_vcfs::no_dictionary(&opts.input));
     }
     if let Some(note) = note.filter(|_| !opts.quiet) {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
     let mut subset = SampleSubset::new_shared(lines.header_mut(), &opts.samples);
     subset.allow_missing_fields(opts.allow_missing);

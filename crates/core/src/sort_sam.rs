@@ -89,6 +89,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The options of one run.

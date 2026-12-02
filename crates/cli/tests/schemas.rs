@@ -7,7 +7,8 @@
 //! Writers: `qc` (verdict.json, the manifest of schema 1, the events of
 //! `--format jsonl`), `check --format jsonl`, and `chain` (the manifest of
 //! schema 2: a run that keeps a stream, one that ends in qc, a resumed one,
-//! one from a pipe). `metrics-1.json` is checked by `crates/formats/tests`.
+//! one from a pipe). `metrics-1.json` is checked by `crates/formats/tests`,
+//! `embed-1.json` (the replies of the C library) by `crates/embed/tests`.
 
 use std::fs;
 use std::io::Write as _;
@@ -83,7 +84,7 @@ fn closed(schema: &Json, path: &str, open: &mut Vec<String>) {
 }
 
 /// The committed schemas, each with the version its writer writes.
-fn versions() -> [(&'static str, &'static str); 6] {
+fn versions() -> [(&'static str, &'static str); 7] {
     [
         ("metrics-1.json", "bammetrics.metrics/1"),
         ("verdict-1.json", bammetrics_verdict::verdict::SCHEMA),
@@ -91,6 +92,7 @@ fn versions() -> [(&'static str, &'static str); 6] {
         ("manifest-2.json", bammetrics_cli::manifest::v2::SCHEMA),
         ("events-1.json", "bammetrics events, version 1"),
         ("tools-1.json", "bammetrics.tools/1"),
+        ("embed-1.json", "bammetrics.embed/1"),
     ]
 }
 

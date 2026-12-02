@@ -367,6 +367,7 @@ pub const TOOL: Tool = Tool {
     ),
     run: run_hs,
     collector: Some(hs_collector),
+    status: None,
 };
 
 pub const PCR_TOOL: Tool = Tool {
@@ -387,6 +388,7 @@ pub const PCR_TOOL: Tool = Tool {
     ),
     run: run_pcr,
     collector: None,
+    status: None,
 };
 
 fn run_hs(inv: &Invocation) -> Result<ToolOutput> {

@@ -6,11 +6,9 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use bammetrics_cli::chain::python::{self as table, Keyword, Many};
-use bammetrics_cli::chain::{self as cli, Asked, Outcome, StepStatus, VERB};
-use bammetrics_cli::error::VerbError;
-use bammetrics_core::metrics_file::MetricsDoc;
-use bammetrics_core::registry::Ty;
+use bammetrics_cli::chain::keywords::{self, KwError, KwValue, StepArgv};
+use bammetrics_cli::chain::result::{self, Finished, run_argv, status_name};
+use bammetrics_cli::chain::{self as cli, StepStatus, VERB};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
@@ -23,97 +21,54 @@ fn is_listed(value: &Bound<'_, PyAny>) -> bool {
     value.is_instance_of::<PyList>() || value.is_instance_of::<PyTuple>()
 }
 
-/// One value of `keyword` as the text the command takes. `label` is empty
-/// for a chain option and `step VERB: ` for a step's; `listed` says the
-/// value is an item of a list. A value of the wrong type is a `UsageError`
-/// naming the keyword: a float that is NaN or infinite, and an item of a
-/// list of texts that is not a str (one number alone stands for its
-/// text). A path takes a str or an `os.PathLike` only (`TypeError`, as
-/// `qc`).
-fn value_text(
-    label: &str,
-    keyword: &Keyword,
-    value: &Bound<'_, PyAny>,
-    listed: bool,
-) -> PyResult<String> {
-    let is_bool = value.is_instance_of::<PyBool>();
-    let is_int = value.is_instance_of::<PyInt>() && !is_bool;
-    let is_float = value.is_instance_of::<PyFloat>();
-    let is_number = is_int || is_float;
-    let is_text = value.is_instance_of::<PyString>();
-    let finite = !is_float || value.extract::<f64>()?.is_finite();
-    let wanted = match keyword.ty {
-        Ty::Bool if is_bool => None,
-        Ty::Bool => Some("True or False"),
-        Ty::Int if is_int => None,
-        Ty::Int => Some("an int"),
-        Ty::Float | Ty::Text if !finite => Some("a finite number"),
-        Ty::Float if is_number => None,
-        Ty::Float => Some("a number"),
-        Ty::Text if listed && !is_text => Some("a list of str"),
-        Ty::Text if is_bool || is_number || is_text => None,
-        Ty::Text => Some("a str or a number"),
-        Ty::Path if is_text || value.hasattr("__fspath__")? => None,
-        Ty::Path => {
-            return Err(PyTypeError::new_err(format!(
-                "bammetrics {VERB}: {label}{} takes a str or os.PathLike, not {}",
-                keyword.name,
-                value.get_type().name()?
-            )));
-        }
-    };
-    if let Some(wanted) = wanted {
-        // `nan` and `inf` say more than `float` does.
-        let given = if finite {
-            value.get_type().name()?.to_string()
-        } else {
-            value.repr()?.to_string()
-        };
-        let holding = if listed && finite { "one holding " } else { "" };
-        return Err(usage_error(format!(
-            "bammetrics {VERB}: {label}{} takes {wanted}, not {holding}{given}",
-            keyword.name
-        )));
+/// A keyword value as the plain value the command's keyword builders take
+/// ([`bammetrics_cli::chain::keywords`]): an `os.PathLike` as the text of
+/// its path, a list or tuple as a list, an int too large for 64 bits as
+/// its text, any other type by its name.
+fn kw_value(value: &Bound<'_, PyAny>) -> PyResult<KwValue> {
+    if value.is_none() {
+        return Ok(KwValue::Null);
     }
-    let text = if is_bool {
-        value.extract::<bool>()?.to_string()
-    } else {
-        verbs::text(value)?
-    };
-    if text.contains('\0') {
-        return Err(usage_error(format!(
-            "bammetrics {VERB}: {label}{} cannot hold a NUL byte",
-            keyword.name
-        )));
+    if value.is_instance_of::<PyBool>() {
+        return Ok(KwValue::Bool(value.extract()?));
     }
-    Ok(text)
+    if value.is_instance_of::<PyInt>() {
+        return Ok(value
+            .extract::<i64>()
+            .map_or_else(|_| KwValue::Text(value.to_string()), KwValue::Int));
+    }
+    if value.is_instance_of::<PyFloat>() {
+        return Ok(KwValue::Float(value.extract()?));
+    }
+    if value.is_instance_of::<PyString>() || value.hasattr("__fspath__")? {
+        return Ok(KwValue::Text(verbs::text(value)?));
+    }
+    if is_listed(value) {
+        let items = value
+            .try_iter()?
+            .map(|item| kw_value(&item?))
+            .collect::<PyResult<_>>()?;
+        return Ok(KwValue::List(items));
+    }
+    Ok(KwValue::Other(value.get_type().name()?.to_string()))
 }
 
-/// The arguments `keyword=value` spells: `--long=VALUE`, once per item of
-/// a list for a repeatable option, once with the items joined by commas
-/// for `format` and `also`.
-fn keyword_args(label: &str, keyword: &Keyword, value: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
-    let texts = if is_listed(value) {
-        if keyword.many == Many::One {
-            return Err(usage_error(format!(
-                "bammetrics {VERB}: {label}{} takes one value, not a {}",
-                keyword.name,
-                value.get_type().name()?
-            )));
-        }
-        value
-            .try_iter()?
-            .map(|item| value_text(label, keyword, &item?, true))
-            .collect::<PyResult<Vec<String>>>()?
-    } else {
-        vec![value_text(label, keyword, value, false)?]
-    };
-    let flag = |text: &str| format!("--{}={text}", keyword.long);
-    Ok(match keyword.many {
-        Many::Joined if texts.is_empty() => Vec::new(),
-        Many::Joined => vec![flag(&texts.join(","))],
-        Many::One | Many::Repeated => texts.iter().map(|text| flag(text)).collect(),
-    })
+/// The keywords of a call as `(name, value)` pairs, in the order given.
+fn kw_pairs(options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<(String, KwValue)>> {
+    options
+        .into_iter()
+        .flat_map(|o| o.iter())
+        .map(|(key, value)| Ok((key.extract()?, kw_value(&value)?)))
+        .collect()
+}
+
+/// The Python exception of a keyword that cannot be spelled.
+fn kw_error(error: KwError) -> PyErr {
+    match error {
+        KwError::Usage(message) => usage_error(message),
+        KwError::Type(message) => PyTypeError::new_err(message),
+        KwError::Verb(error) => verbs::verb_error(&error),
+    }
 }
 
 /// One step of a chain: a verb and its options, checked when it is made.
@@ -137,19 +92,16 @@ pub struct Step {
 type StepState<'py> = (String, Bound<'py, PyDict>);
 
 impl Step {
-    /// `name` and `options` checked against the verb's keywords.
+    /// `name` and `options` checked against the verb's keywords
+    /// ([`keywords::step_argv`]).
     fn build(py: Python<'_>, name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Self> {
-        let table = table::step_table(name).map_err(|e| verbs::verb_error(&e))?;
-        let label = format!("step {}: ", table.verb);
+        let StepArgv { verb, role, args } =
+            keywords::step_argv(name, &kw_pairs(options)?).map_err(kw_error)?;
         let kept = PyDict::new(py);
-        let mut args = Vec::new();
         for (key, value) in options.into_iter().flat_map(|o| o.iter()) {
-            let name: String = key.extract()?;
-            let keyword = table.keyword(&name).map_err(|e| verbs::verb_error(&e))?;
             if value.is_none() {
                 continue;
             }
-            args.extend(keyword_args(&label, keyword, &value)?);
             if value.is_instance_of::<PyList>() {
                 kept.set_item(
                     key,
@@ -160,8 +112,8 @@ impl Step {
             }
         }
         Ok(Step {
-            verb: table.verb.to_owned(),
-            role: table.role.name().to_owned(),
+            verb: verb.to_owned(),
+            role: role.to_owned(),
             args,
             options: kept.unbind(),
         })
@@ -268,14 +220,22 @@ pub struct Stage {
     changed: Option<u64>,
 }
 
-impl Stage {
-    /// `step 2 (insert-size)`, as every message of the command names it.
-    fn label(&self) -> String {
-        format!("step {} ({})", self.number, self.verb)
-    }
-
-    fn cause(&self) -> &str {
-        self.error.as_deref().unwrap_or_default()
+impl From<&result::Stage> for Stage {
+    fn from(stage: &result::Stage) -> Self {
+        Stage {
+            number: stage.number,
+            verb: stage.verb.clone(),
+            role: stage.role.clone(),
+            status: stage.status.clone(),
+            error: stage.error.clone(),
+            reads: stage.reads.clone(),
+            leaves: stage.leaves.clone(),
+            segment: stage.segment,
+            files: stage.files.clone(),
+            records_in: stage.records_in,
+            records_out: stage.records_out,
+            changed: stage.changed,
+        }
     }
 }
 
@@ -365,110 +325,6 @@ impl Stage {
     }
 }
 
-/// How a step ended, as `Stage.status` names it.
-fn status_name(status: StepStatus) -> &'static str {
-    match status {
-        StepStatus::Ok => "ok",
-        StepStatus::Failed => "failed",
-        StepStatus::Stopped => "stopped",
-        StepStatus::NotRun => "not_run",
-        StepStatus::Skipped => "skipped",
-    }
-}
-
-/// A finished chain as plain values: everything the `Run` holds, made
-/// without the GIL.
-struct Finished {
-    sample: String,
-    prefix: String,
-    /// Every file written: each step's in step order, then the chain's.
-    files: Vec<String>,
-    /// `PREFIX.manifest.json` of a run that resumes, keeps a stream or
-    /// ends in qc.
-    manifest: Option<String>,
-    code: u8,
-    stages: Vec<Stage>,
-    /// `(key, parsed file)` of every metrics file written.
-    metrics: Vec<(String, MetricsDoc)>,
-}
-
-/// What a call asked for, done.
-enum Done {
-    /// `dry_run=True`: the plan text.
-    Plan(String),
-    Ran(Finished),
-}
-
-/// `key` when no file has it, else `key#N` with the step's number: two
-/// taps of one tool on one stream keep both files.
-fn free_key(taken: &[(String, MetricsDoc)], key: String, number: usize) -> String {
-    if taken.iter().any(|(other, _)| *other == key) {
-        format!("{key}#{number}")
-    } else {
-        key
-    }
-}
-
-/// The values of a finished run, with every metrics file read back.
-fn finished(outcome: &Outcome) -> Result<Finished, VerbError> {
-    let chain = &outcome.chain;
-    let mut stages = Vec::with_capacity(outcome.steps.len());
-    let mut metrics = Vec::new();
-    let mut files = Vec::new();
-    for (step, planned) in outcome.steps.iter().zip(&chain.steps) {
-        let written: Vec<String> = step
-            .files
-            .iter()
-            .map(|file| file.path.display().to_string())
-            .collect();
-        for file in step.files.iter().filter(|file| file.kind == "metrics") {
-            let doc = MetricsDoc::read(&file.path).map_err(|e| VerbError::core(VERB, &e))?;
-            let key = table::metric_key(chain, planned, &file.path);
-            metrics.push((free_key(&metrics, key, step.number), doc));
-        }
-        files.extend(written.iter().cloned());
-        stages.push(Stage {
-            number: step.number,
-            verb: planned.verb.to_owned(),
-            role: planned.role.name().to_owned(),
-            status: status_name(step.status).to_owned(),
-            error: step.error.clone(),
-            reads: planned.reads.clone(),
-            leaves: planned.leaves.clone(),
-            segment: planned.segment,
-            files: written,
-            records_in: step.counters.map(|c| c.records_in),
-            records_out: step.counters.map(|c| c.records_out),
-            changed: step.counters.map(|c| c.changed),
-        });
-    }
-    files.extend(outcome.files.iter().map(|f| f.path.display().to_string()));
-    Ok(Finished {
-        sample: cli::sample_name(chain),
-        prefix: chain.prefix.display().to_string(),
-        files,
-        manifest: chain.manifest.as_ref().map(|m| m.display().to_string()),
-        code: outcome.code,
-        stages,
-        metrics,
-    })
-}
-
-/// The command on `argv`: parse, prepare, then the plan text or the run.
-fn run(argv: &[String]) -> Result<Done, VerbError> {
-    let (spec, dry_run) = match cli::parse(argv)? {
-        Asked::Chain { spec, dry_run } => (spec, dry_run),
-        // No keyword spells `--help`.
-        Asked::Help(text) => return Ok(Done::Plan(text)),
-    };
-    let chain = cli::prepare(&spec)?;
-    if dry_run {
-        return cli::plan_text(&chain).map(Done::Plan);
-    }
-    let outcome = cli::execute(chain)?;
-    finished(&outcome).map(Done::Ran)
-}
-
 /// The steps of a call as `Step`s: each item a `Step` or a verb name.
 fn steps_of<'py>(
     py: Python<'py>,
@@ -500,36 +356,16 @@ fn steps_of<'py>(
 }
 
 /// The argv the call spells: the chain's options, the source, then
-/// `+ VERB OPTIONS` per step.
+/// `+ VERB OPTIONS` per step ([`keywords::chain_argv`]).
 fn argv<'py>(
     py: Python<'py>,
     source: Option<&Bound<'py, PyAny>>,
     steps: Option<&Bound<'py, PyAny>>,
     options: Option<&Bound<'py, PyDict>>,
 ) -> PyResult<Vec<String>> {
-    let mut argv = Vec::new();
-    for (key, value) in options.into_iter().flat_map(|o| o.iter()) {
-        let name: String = key.extract()?;
-        if name == "config" {
-            if !value.is_instance_of::<PyBool>() {
-                return Err(usage_error(format!(
-                    "bammetrics {VERB}: config takes True or False, not {}",
-                    value.get_type().name()?
-                )));
-            }
-            if !value.extract::<bool>()? {
-                argv.push(bammetrics_cli::config::NO_CONFIG.to_owned());
-            }
-            continue;
-        }
-        let keyword = table::chain_keyword(&name).map_err(|e| verbs::verb_error(&e))?;
-        if !value.is_none() {
-            argv.extend(keyword_args("", &keyword, &value)?);
-        }
-    }
-    if let Some(source) = source.filter(|source| !source.is_none()) {
-        argv.extend(keyword_args("", &table::source_keyword(), source)?);
-    }
+    let source = source.map(kw_value).transpose()?;
+    let mut argv =
+        keywords::chain_argv(source.as_ref(), &[], &kw_pairs(options)?).map_err(kw_error)?;
     for step in steps_of(py, steps)? {
         let step = step.get();
         argv.push(cli::STEP.to_owned());
@@ -585,7 +421,7 @@ fn run_object(py: Python<'_>, done: &Finished) -> PyResult<Py<Run>> {
     let stages = done
         .stages
         .iter()
-        .map(|stage| Py::new(py, stage.clone()))
+        .map(|stage| Py::new(py, Stage::from(stage)))
         .collect::<PyResult<_>>()?;
     Py::new(
         py,
@@ -605,6 +441,23 @@ fn run_object(py: Python<'_>, done: &Finished) -> PyResult<Py<Run>> {
             date: String::new(),
         },
     )
+}
+
+/// The chain on `argv` without the GIL ([`run_argv`]): the plan text, or
+/// the `Run`. 10 and 11 are the qc step's verdict, not a failed step: the
+/// Run holds the code.
+fn run_call(py: Python<'_>, argv: Vec<String>) -> PyResult<Py<PyAny>> {
+    let done = py
+        .detach(move || crate::fresh_thread::run(move || run_argv(&argv)))
+        .map_err(|e| verbs::verb_error(&e))?;
+    if let Some(text) = &done.plan {
+        return Ok(PyString::new(py, text).into_any().unbind());
+    }
+    let run = run_object(py, &done)?;
+    if done.code == 1 {
+        return Err(failed_steps(py, run, &done));
+    }
+    Ok(run.into_any())
 }
 
 /// bammetrics chain: several steps on one BAM in one process, the records
@@ -642,20 +495,7 @@ pub fn py_chain<'py>(
     options: Option<&Bound<'py, PyDict>>,
 ) -> PyResult<Py<PyAny>> {
     let argv = argv(py, source, steps, options)?;
-    let done = py
-        .detach(move || crate::fresh_thread::run(move || run(&argv)))
-        .map_err(|e| verbs::verb_error(&e))?;
-    let done = match done {
-        Done::Plan(text) => return Ok(PyString::new(py, &text).into_any().unbind()),
-        Done::Ran(done) => done,
-    };
-    let run = run_object(py, &done)?;
-    // 10 and 11 are the qc step's verdict, not a failed step: the Run
-    // holds the code.
-    if done.code == 1 {
-        return Err(failed_steps(py, run, &done));
-    }
-    Ok(run.into_any())
+    run_call(py, argv)
 }
 
 /// bammetrics recipe: run the named chain name (prep, qc-only, downsample, or
@@ -702,20 +542,7 @@ pub fn py_recipe<'py>(
         argv.push(format!("{target}={text}"));
     }
     argv.extend(recipe_qc(py, qc)?);
-    let done = py
-        .detach(move || crate::fresh_thread::run(move || run(&argv)))
-        .map_err(|e| verbs::verb_error(&e))?;
-    let done = match done {
-        Done::Plan(text) => return Ok(PyString::new(py, &text).into_any().unbind()),
-        Done::Ran(done) => done,
-    };
-    let run = run_object(py, &done)?;
-    // 10 and 11 are the qc step's verdict, not a failed step: the Run
-    // holds the code.
-    if done.code == 1 {
-        return Err(failed_steps(py, run, &done));
-    }
-    Ok(run.into_any())
+    run_call(py, argv)
 }
 
 /// The words of `recipe(..., qc=...)`: `+ qc OPTIONS` for `True` or a

@@ -50,7 +50,7 @@ use std::time::Duration;
 use crate::error::{Error, Result};
 use crate::java;
 use crate::metric::ToolOutput;
-use crate::registry::{Invocation, Opt, REFERENCE_NOT_DECODED, Tool};
+use crate::registry::{Invocation, Opt, REFERENCE_NOT_DECODED, Status, Tool};
 
 /// Picard's default `BUFFER_SIZE`: 512 MiB.
 pub const DEFAULT_BUFFER_SIZE: usize = 512 * 1024 * 1024;
@@ -98,6 +98,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: Some(status),
 };
 
 /// The options of one copy.
@@ -583,6 +584,13 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     Err(Error::Usage(NO_ROWS.to_owned()))
 }
 
+/// The Picard face without the process's standard streams: the options
+/// are checked, then the call is refused as [`run_tool`] refuses it. A
+/// caller without a pipe has nothing to buffer.
+fn status(inv: &Invocation) -> Result<Status> {
+    run_tool(inv).map(|output| Status::done(output, None))
+}
+
 /// The Picard face: parse, copy standard input to standard output, print
 /// each log line on standard error as Picard does without its timestamp
 /// (`INFO\tFifoBuffer\t<message>`). The status is Picard's exit code, 0.
@@ -590,9 +598,9 @@ pub fn run_cli(args: &[String]) -> Result<u8> {
     let inv = TOOL.parse(args)?;
     let options = Options::from_invocation(&inv)?;
     for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
-    copy_standard_streams(&options, |line| eprintln!("INFO\tFifoBuffer\t{line}"))?;
+    copy_standard_streams(&options, |line| crate::note!("INFO\tFifoBuffer\t{line}"))?;
     Ok(0)
 }
 

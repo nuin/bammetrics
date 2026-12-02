@@ -166,6 +166,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: Some(collector),
+    status: None,
 };
 
 /// The parsed options.

@@ -549,14 +549,26 @@ where
     let (order_tx, order) = mpsc::sync_channel::<Receiver<Decoded>>(ahead);
     let (job_tx, jobs) = mpsc::sync_channel::<Job>(ahead);
     let jobs = Mutex::new(jobs);
+    // The threads write their notes, and a panic's message, to the sink
+    // of the call that reads.
+    let notes = crate::log::current();
     thread::scope(|scope| {
-        scope.spawn(move || dispatch(&mut reader, header, &bases, &order_tx, &job_tx));
+        let handed = notes.clone();
+        scope.spawn(move || {
+            let _notes = crate::log::enter(handed);
+            dispatch(&mut reader, header, &bases, &order_tx, &job_tx)
+        });
         for _ in 0..workers.get() {
+            let handed = notes.clone();
+            let jobs = &jobs;
             // Returning on a failed spawn drops `order`, which ends the
             // dispatcher and with it the workers already started.
             thread::Builder::new()
                 .stack_size(DECODER_STACK)
-                .spawn_scoped(scope, || decode_jobs(&jobs, header))
+                .spawn_scoped(scope, move || {
+                    let _notes = crate::log::enter(handed);
+                    decode_jobs(jobs, header)
+                })
                 .map_err(Error::Record)?;
         }
         let mut records = bam::io::Reader::from(Stream {

@@ -1,0 +1,262 @@
+// BAMmetrics C++ header (C++17, header only) over bammetrics.h.
+//
+// A call returns a Result that owns the reply text (schema bammetrics.embed/1)
+// and frees it with bm_free. The library holds no JSON parser here: a caller
+// reads the text with its own. The free functions throw bammetrics::Error when
+// the reply says ok is false (kinds usage, input, internal, cancelled); a
+// reply that is an answer, such as exit code 10 of qc, does not throw.
+//
+// Job runs a call on its own thread. Its destructor cancels the call and waits
+// for it, so a Job that goes out of scope leaves nothing running.
+//
+// A call takes its arguments as JSON text, and a path in it is a JSON string:
+// quote() makes one.
+#ifndef BAMMETRICS_HPP
+#define BAMMETRICS_HPP
+
+#include "bammetrics.h"
+
+#include <cstdio>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace bammetrics {
+
+// The error of a reply: the `error.kind`, the exit code and the reply itself.
+class Error : public std::runtime_error {
+ public:
+  Error(std::string kind, int exit_code, const std::string& message,
+        std::string reply)
+      : std::runtime_error(message),
+        kind_(std::move(kind)),
+        exit_code_(exit_code),
+        reply_(std::move(reply)) {}
+
+  // usage, input, internal or cancelled.
+  const std::string& kind() const noexcept { return kind_; }
+  int exit_code() const noexcept { return exit_code_; }
+  // The whole reply, JSON text.
+  const std::string& reply() const noexcept { return reply_; }
+
+ private:
+  std::string kind_;
+  int exit_code_;
+  std::string reply_;
+};
+
+namespace detail {
+
+// The number after `"key":` in a reply, which is one line of compact JSON
+// whose first members are schema, abi, ok, exit_code and error.
+inline long number_after(std::string_view reply, std::string_view key) {
+  const auto at = reply.find(key);
+  if (at == std::string_view::npos) return -1;
+  return std::strtol(std::string(reply.substr(at + key.size())).c_str(),
+                     nullptr, 10);
+}
+
+// The string that starts at `pos` (after its opening quote), unescaped.
+inline std::string string_at(std::string_view reply, std::size_t pos) {
+  std::string text;
+  for (; pos < reply.size() && reply[pos] != '"'; ++pos) {
+    if (reply[pos] != '\\' || pos + 1 >= reply.size()) {
+      text += reply[pos];
+      continue;
+    }
+    switch (const char c = reply[++pos]) {
+      case 'n': text += '\n'; break;
+      case 't': text += '\t'; break;
+      case 'r': text += '\r'; break;
+      case 'b': text += '\b'; break;
+      case 'f': text += '\f'; break;
+      case 'u': {
+        const unsigned long code =
+            std::strtoul(std::string(reply.substr(pos + 1, 4)).c_str(),
+                         nullptr, 16);
+        pos += 4;
+        if (code < 0x80) {
+          text += static_cast<char>(code);
+        } else if (code < 0x800) {
+          text += static_cast<char>(0xC0 | (code >> 6));
+          text += static_cast<char>(0x80 | (code & 0x3F));
+        } else {
+          text += static_cast<char>(0xE0 | (code >> 12));
+          text += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+          text += static_cast<char>(0x80 | (code & 0x3F));
+        }
+        break;
+      }
+      default: text += c;  // " \ /
+    }
+  }
+  return text;
+}
+
+// The text of member `key` of the `error` object, or empty.
+inline std::string error_member(std::string_view reply, std::string_view key) {
+  const auto error = reply.find("\"error\":{");
+  if (error == std::string_view::npos) return {};
+  const auto at = reply.find(key, error);
+  return at == std::string_view::npos ? std::string()
+                                      : string_at(reply, at + key.size());
+}
+
+}  // namespace detail
+
+// One reply of the library, owned. Move only.
+class Result {
+ public:
+  // Takes ownership of `reply`, which bm_free frees. A null pointer (the
+  // library never returns one) reads as an internal error.
+  explicit Result(char* reply) noexcept : text_(reply, &bm_free) {}
+
+  // The reply, JSON text, valid while this Result lives.
+  const char* c_str() const noexcept {
+    return text_ ? text_.get()
+                 : "{\"ok\":false,\"exit_code\":1,\"error\":{\"kind\":"
+                   "\"internal\",\"message\":\"no reply\"}}";
+  }
+  std::string_view view() const noexcept { return c_str(); }
+  std::string str() const { return std::string(view()); }
+
+  // False exactly when `error` is set.
+  bool ok() const noexcept {
+    return view().find("\"ok\":true") != std::string_view::npos;
+  }
+  // The call's exit code: the command's own, 130 for a cancel.
+  int exit_code() const noexcept {
+    return static_cast<int>(detail::number_after(view(), "\"exit_code\":"));
+  }
+  // `error.kind`, or empty when ok.
+  std::string error_kind() const {
+    return detail::error_member(view(), "\"kind\":\"");
+  }
+  std::string error_message() const {
+    return detail::error_member(view(), "\"message\":\"");
+  }
+
+  // Throws Error when the reply is an error; returns this otherwise.
+  Result&& checked() && {
+    if (!ok()) {
+      throw Error(error_kind(), exit_code(), error_message(), str());
+    }
+    return std::move(*this);
+  }
+
+ private:
+  std::unique_ptr<char, decltype(&bm_free)> text_;
+};
+
+// `s` as a JSON string with its quotes.
+inline std::string quote(std::string_view s) {
+  std::string out = "\"";
+  for (const char c : s) {
+    switch (c) {
+      case '"': out += "\\\""; break;
+      case '\\': out += "\\\\"; break;
+      case '\n': out += "\\n"; break;
+      case '\r': out += "\\r"; break;
+      case '\t': out += "\\t"; break;
+      default:
+        if (static_cast<unsigned char>(c) < 0x20) {
+          char buf[8];
+          std::snprintf(buf, sizeof buf, "\\u%04x", static_cast<unsigned>(c));
+          out += buf;
+        } else {
+          out += c;
+        }
+    }
+  }
+  return out + '"';
+}
+
+// The `--version --json` object, in `rows`.
+inline Result version() { return Result(bm_version()).checked(); }
+
+// The tools-1 listing, in `rows`.
+inline Result tools() { return Result(bm_tools()).checked(); }
+
+// A Picard tool by its name; `options_json` an object of keys to values.
+inline Result run_tool(const std::string& name,
+                       const std::string& options_json = "{}") {
+  return Result(bm_run_tool(name.c_str(), options_json.c_str())).checked();
+}
+
+// `bammetrics chain SOURCE + STEP ...`; `steps_json` an array of verbs or
+// `{"verb": ..., "options": {...}}`, `options_json` an object. A null
+// `source` leaves the source to a plan file.
+inline Result chain(const char* source, const std::string& steps_json,
+                    const std::string& options_json = "{}") {
+  return Result(bm_chain(source, steps_json.c_str(), options_json.c_str()))
+      .checked();
+}
+
+// `bammetrics qc ARGV`, `check ARGV`, `report ARGV`: `argv_json` an array of
+// strings.
+inline Result qc(const std::string& argv_json) {
+  return Result(bm_qc(argv_json.c_str())).checked();
+}
+inline Result check(const std::string& argv_json) {
+  return Result(bm_check(argv_json.c_str())).checked();
+}
+inline Result report(const std::string& argv_json) {
+  return Result(bm_report(argv_json.c_str())).checked();
+}
+
+// The metrics-1 document of a metrics file, in `rows`.
+inline Result read_table(const std::string& path) {
+  return Result(bm_read_table(path.c_str())).checked();
+}
+
+// A call running on its own thread. The destructor cancels it and waits.
+class Job {
+ public:
+  // `call_json` is `{"call": "chain", "args": [...]}`; see bm_start.
+  explicit Job(const std::string& call_json)
+      : job_(bm_start(call_json.c_str())) {}
+
+  // `{"call": "chain", "args": [source, steps, options]}`.
+  static Job chain(const std::string& source, const std::string& steps_json,
+                   const std::string& options_json = "{}") {
+    return Job("{\"call\": \"chain\", \"args\": [" + quote(source) + ", " +
+               steps_json + ", " + options_json + "]}");
+  }
+
+  Job(Job&& other) noexcept : job_(std::exchange(other.job_, nullptr)) {}
+  Job& operator=(Job&& other) noexcept {
+    if (this != &other) {
+      finish();
+      job_ = std::exchange(other.job_, nullptr);
+    }
+    return *this;
+  }
+  Job(const Job&) = delete;
+  Job& operator=(const Job&) = delete;
+  ~Job() { finish(); }
+
+  // Ask the call to stop; it replies with exit code 130 and kind cancelled.
+  void cancel() noexcept {
+    if (job_ != nullptr) bm_cancel(job_);
+  }
+
+  // Wait for the call. The reply is returned whatever it says. The job stays
+  // valid: cancel() from another thread during the wait is allowed, and a
+  // second wait returns the same reply.
+  Result wait_reply() { return Result(bm_wait(job_)); }
+
+  // Wait for the call; throws Error for an error reply, a cancel included.
+  Result wait() { return wait_reply().checked(); }
+
+ private:
+  // bm_job_free cancels a call still running and waits for it.
+  void finish() noexcept { bm_job_free(std::exchange(job_, nullptr)); }
+
+  bm_job* job_;
+};
+
+}  // namespace bammetrics
+
+#endif  // BAMMETRICS_HPP

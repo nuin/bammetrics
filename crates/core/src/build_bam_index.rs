@@ -79,6 +79,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The index beside `input`, named as Picard names it: `.bai` in place of

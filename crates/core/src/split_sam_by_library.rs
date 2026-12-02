@@ -27,7 +27,7 @@
 
 use crate::error::{Error, Result};
 use crate::metric::ToolOutput;
-use crate::registry::{Invocation, Opt, Tool};
+use crate::registry::{Invocation, Opt, Status, Tool};
 use crate::split_sam::{self, Format, Run, SplitKind};
 
 pub use crate::split_sam::file_name_safe;
@@ -51,6 +51,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: Some(status),
 };
 
 /// The format of a library's file: the input's kind. A CRAM input gets
@@ -71,13 +72,30 @@ fn format(extension: &str) -> Result<Format> {
 /// for a header without a library, with its message; any other error as
 /// every tool gives it.
 pub fn run_cli(args: &[String]) -> Result<u8> {
-    match TOOL.run_cli(args) {
-        Ok(()) => Ok(0),
-        Err(Error::Usage(message)) if message.starts_with(split_sam::NO_LIBRARIES) => {
-            eprintln!("bammetrics: {message}");
-            Ok(2)
+    let status = status(&TOOL.parse(args)?)?;
+    status.print();
+    Ok(status.code)
+}
+
+/// The Picard face without printing: [`run_tool`] and its files, or exit
+/// code 2 with the message for a header without a library.
+fn status(inv: &Invocation) -> Result<Status> {
+    let done = run_tool(inv).and_then(|output| {
+        for note in &inv.notes {
+            crate::note!("bammetrics: {note}");
         }
-        Err(e) => Err(e),
+        let stdout = crate::registry::render_files(inv, &output)?;
+        Ok(Status::done(output, stdout))
+    });
+    match done {
+        Err(Error::Usage(message)) if message.starts_with(split_sam::NO_LIBRARIES) => {
+            crate::note!("bammetrics: {message}");
+            Ok(Status {
+                code: 2,
+                ..Status::default()
+            })
+        }
+        other => other,
     }
 }
 

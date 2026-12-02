@@ -123,6 +123,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The mate pass of each combination of `ADD_MATE_CIGAR` and

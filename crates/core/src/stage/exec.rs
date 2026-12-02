@@ -25,7 +25,9 @@ use super::{
     Records, Sink, Source, Stage, Step, StepKind, Transform,
 };
 use crate::bam_raw::RawRecord;
+use crate::cancel;
 use crate::error::{Error, Result};
+use crate::log;
 use crate::pass::{self, Collector, Limits, OnProgress, Progress};
 use crate::spill::TempDir;
 
@@ -113,6 +115,8 @@ pub fn run_chain(plan: ChainPlan, progress: Option<OnProgress>) -> Result<Vec<Re
         match flow {
             Flow::Next(next) => input = *next,
             Flow::Done => break,
+            // A cancel in a later segment fails the chain as in the first.
+            Flow::SourceFailed(_) if cancel::is_set() => return Err(Error::Cancelled),
             Flow::SourceFailed(cause) if first => return Err(cause),
             Flow::SourceFailed(cause) => {
                 chain.not_run("the source", &cause.to_string());
@@ -234,7 +238,9 @@ impl<'scope> SinkWorker<'scope> {
             signals.done.store(true, Ordering::Release);
         }
         let seen = Arc::clone(&signals);
+        let (flag, notes) = (cancel::current(), log::current());
         let handle = scope.spawn(move || {
+            let _call = (cancel::enter(flag), log::enter(notes));
             let mut running = Some(sink);
             let mut error = None;
             for batch in batches {
@@ -630,6 +636,7 @@ impl<'t> Chain<'t, '_> {
             if segment.idle() {
                 break;
             }
+            cancel::check().map_err(Failure::Source)?;
             let mut batch = pool.take();
             if !records.next_batch(&mut batch).map_err(Failure::Source)? {
                 break;

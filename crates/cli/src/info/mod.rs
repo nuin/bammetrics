@@ -15,6 +15,13 @@ use crate::{chain, collect};
 mod listing;
 pub use listing::{EXIT_CODES, listing, tool_entry, version_object};
 
+/// `bammetrics tools --format json`: the `tools-1` listing of every verb
+/// of the command.
+pub fn tools_listing() -> bammetrics_formats::json::Json {
+    use clap::CommandFactory as _;
+    listing(&crate::Cli::command())
+}
+
 /// The form `tools` and `help VERB` print.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InfoFormat {

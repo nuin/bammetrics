@@ -103,6 +103,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 const PAIRED: u16 = 0x1;
@@ -606,7 +607,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     if ran.is_none() {
         let decision = skip.decision.unwrap_or(Decision::CanSkip);
         if !inv.quiet {
-            eprintln!(
+            crate::note!(
                 "{}: {}; OUTPUT is not written",
                 TOOL.name,
                 decision.message(examine)

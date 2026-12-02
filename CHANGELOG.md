@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.34.6
+
+Wave E6: native library, `bammetrics-embed`. No registry tool (77 tools). No change in metric output.
+
+### Added
+
+- `crates/embed` (`bammetrics-embed`): a C ABI with JSON in and JSON out, schema `bammetrics.embed/1` ([embed-1.json](docs/schema/embed-1.json)). Thirteen exports: `bm_version`, `bm_tools`, `bm_run_tool`, `bm_chain`, `bm_qc`, `bm_check`, `bm_report`, `bm_read_table`, `bm_start`, `bm_wait`, `bm_cancel`, `bm_job_free`, `bm_free`. `bm_wait` joins a job and `bm_job_free` frees it, so a host may cancel from one thread while another waits. A reply holds `ok`, `exit_code`, `error`, `files`, `rows`, `stdout` and `log`; nothing is written to standard output or standard error, no signal handler is installed, a panic returns `kind: internal`.
+- A per-call cancel flag (`crates/core/src/cancel.rs`) read at every input read, per 4,096-record batch in `pass.rs` and per batch in `stage/exec.rs` and `stage/variant.rs`: exit code 130, `kind: cancelled`, no metrics file, no manifest, the files the plan listed removed. `crates/core/src/log.rs` carries the notes the CLI prints on standard error.
+- `crates/embed/include/bammetrics.h` (cbindgen 0.29.4, `make header`) and `bammetrics.hpp` (C++17, header only: `bammetrics::Result`, `Job`, `Error`). `make embed-check` compiles and runs a C and a C++ program against the static library.
+- `scripts/release.sh` builds `libbammetrics-<version>-<target>.tar.gz` for the two musl targets and the macOS universal target: headers, `libbammetrics.a`, on macOS `libbammetrics.dylib` (install name `@rpath/libbammetrics.dylib`) and `lib/pkgconfig/libbammetrics.pc`. Each is listed in `SHA256SUMS`.
+- `docs/embedding.md` "Native library": the functions, the reply, the cancel points, the rules for a host, C and C++ examples and link lines.
+
+### Changed
+
+- The chain result builder and the keyword-to-argv builders live in `bammetrics_cli`; `crates/py` calls them.
+
 ## 0.34.5
 
 Wave E5: fork-safe Python calls, a fork test, in-process rules and shell examples. No registry tool (77 tools). No change in metric output.

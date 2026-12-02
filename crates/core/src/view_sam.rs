@@ -49,7 +49,7 @@ use crate::mark_duplicates::{ContigCache, restore_md_and_nm};
 use crate::metric::{MetricsOutput, ToolOutput, Value};
 use crate::pass;
 use crate::reference::Reference;
-use crate::registry::{Invocation, Opt, Tool};
+use crate::registry::{Invocation, Opt, Status, Tool};
 use crate::sam_text;
 
 pub const TOOL: Tool = Tool {
@@ -82,6 +82,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: Some(status),
 };
 
 /// The columns of a row: the mandatory SAM fields, then every tag field
@@ -569,6 +570,19 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     Ok(MetricsOutput::text(&COLUMNS, held.rows, text).into())
 }
 
+/// The Picard face without printing: the SAM text held in memory as
+/// [`run_tool`] holds it (at most [`MAX_TEXT_BYTES`]), as
+/// [`Status::stdout`]. [`run_cli`] prints it as it is read instead.
+fn status(inv: &Invocation) -> Result<Status> {
+    Options::from_invocation(inv)?;
+    for note in &inv.notes {
+        crate::note!("bammetrics: {note}");
+    }
+    let output = run_tool(inv)?;
+    let stdout = output.main.as_ref().and_then(|main| main.text.clone());
+    Ok(Status::done(output, stdout))
+}
+
 /// Print the view of `inv` on standard output as it is read. The status
 /// is Picard's exit code: 1 when standard output is closed before the
 /// last record (`PrintStream.checkError`), else 0.
@@ -606,7 +620,7 @@ pub fn run_cli(args: &[String]) -> Result<u8> {
     let inv = TOOL.parse(args)?;
     Options::from_invocation(&inv)?;
     for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
     print(&inv)
 }

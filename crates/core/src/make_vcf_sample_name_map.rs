@@ -48,6 +48,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The columns of each row the tool returns, one per line of `OUTPUT`.
@@ -273,7 +274,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let (lines, warnings) = map(&inputs)?;
     if !inv.quiet {
         for warning in &warnings {
-            eprintln!("bammetrics: {warning}");
+            crate::note!("bammetrics: {warning}");
         }
     }
     write(&output, &text(&lines))?;

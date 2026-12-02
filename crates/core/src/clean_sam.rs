@@ -66,6 +66,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// BAM CIGAR operator codes.

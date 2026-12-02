@@ -123,7 +123,7 @@ impl HeaderLine<'_> {
                 )))
             }
             Stringency::Lenient => {
-                eprintln!("Ignoring SAM validation error: {reason}");
+                crate::note!("Ignoring SAM validation error: {reason}");
                 Ok(())
             }
             Stringency::Silent => Ok(()),
@@ -190,7 +190,7 @@ impl HeaderLine<'_> {
                             show(value)
                         )));
                     }
-                    Stringency::Lenient => eprintln!(
+                    Stringency::Lenient => crate::note!(
                         "Found non-conforming header SO tag: {}. Treating as 'unknown'.",
                         show(value)
                     ),

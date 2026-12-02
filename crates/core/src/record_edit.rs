@@ -366,7 +366,7 @@ fn companions(opts: &Options, header: &sam::Header) -> Result<Companions> {
     match Target::of(&opts.output) {
         Target::Stream => {
             for what in asked {
-                eprintln!(
+                crate::note!(
                     "bammetrics: Cannot create {what} for BAM because output file is not a \
                      regular file: {}",
                     opts.output.display()
@@ -579,7 +579,7 @@ pub(crate) fn check_sort_order(
             ),
         }),
         Stringency::Lenient => {
-            eprintln!("Found non-conforming header SO tag: {shown}. Treating as 'unknown'.");
+            crate::note!("Found non-conforming header SO tag: {shown}. Treating as 'unknown'.");
             Ok(())
         }
         Stringency::Silent => Ok(()),

@@ -669,6 +669,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: Some(collector),
+    status: None,
 };
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
@@ -682,7 +683,7 @@ fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Col
         DuplicateByTile::new(&opts, header),
         move |report| {
             for note in report.notes.iter().filter(|_| !quiet) {
-                eprintln!("bammetrics: {}: {note}", TOOL.name);
+                crate::note!("bammetrics: {}: {note}", TOOL.name);
             }
             Ok(MetricsOutput::from_rows(&report.rows, None).into())
         },

@@ -1005,6 +1005,9 @@ pub fn py_report(
     let written = py
         .detach(move || crate::fresh_thread::run(move || report::write(&args)))
         .map_err(|e| cli_error("report", &e))?;
+    for line in &written.skipped {
+        bammetrics_core::note!("{line}");
+    }
     Ok(written.files.iter().map(|p| path_text(p)).collect())
 }
 

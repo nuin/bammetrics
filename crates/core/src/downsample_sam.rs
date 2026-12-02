@@ -109,6 +109,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `DownsampleSam`, the program name Picard checks earlier `@PG` lines for.
@@ -382,7 +383,7 @@ fn program_hash_code(id: &[u8], map: &Map<Program>, cram: bool) -> i32 {
 fn resolve_seed(header: &sam::Header, sampling: &Sampling, cram: bool) -> Result<i32> {
     let given = sampling.seed.unwrap_or_else(|| {
         let drawn = clock_seed();
-        eprintln!(
+        crate::note!(
             "bammetrics: Drawing a random seed because RANDOM_SEED was not set. Set \
              RANDOM_SEED to {drawn} to reproduce these results in the future."
         );
@@ -414,7 +415,7 @@ fn resolve_seed(header: &sam::Header, sampling: &Sampling, cram: bool) -> Result
         } else {
             format!(" ({unrecorded} {PROGRAM} @PG lines without rs)")
         };
-        eprintln!(
+        crate::note!(
             "bammetrics: DownsampleSam has been run before on this data, but the previous \
              seed was not recorded{times}. The used seed will be changed to minimize the \
              chance of using the same seed as in a previous run."
@@ -423,13 +424,13 @@ fn resolve_seed(header: &sam::Header, sampling: &Sampling, cram: bool) -> Result
     let mut random = JavaRandom::new(i64::from(seed));
     while previous.contains(&seed) {
         seed = random.next_int();
-        eprintln!(
+        crate::note!(
             "bammetrics: DownsampleSam has been run before on this data with the seed {seed}. \
              The random seed will be changed to avoid using the same seed as previously."
         );
     }
     if seed != given {
-        eprintln!("bammetrics: RANDOM_SEED has been changed to {seed}.");
+        crate::note!("bammetrics: RANDOM_SEED has been changed to {seed}.");
     }
     Ok(seed)
 }

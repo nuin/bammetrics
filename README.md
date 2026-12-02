@@ -375,6 +375,7 @@ crates/verdict, crates/report   presets and verdicts; the HTML pages and the ind
 crates/formats   one typed table per metrics class; JSON, CSV, Markdown, JUnit, MultiQC, Parquet, XLSX, DOCX, SQL
 crates/cli    the bammetrics command
 crates/py     the bammetrics Python module (PyO3)
+crates/embed  libbammetrics, the C library (JSON in, JSON out; C and C++ headers)
 tests/        concordance/ (Picard harness), harness/ (tests of that harness), corpus/ (generator), python/, data/
 tools/        spec_agent.py: a Picard tool's --help option table as a starting spec
 deny.toml     cargo-deny configuration (make deny)

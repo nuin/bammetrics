@@ -118,10 +118,13 @@ impl Pool {
     fn new(threads: usize) -> Self {
         let (jobs, queue) = mpsc::channel::<Job>();
         let queue = Arc::new(Mutex::new(queue));
+        let notes = crate::log::current();
         let workers = (0..threads)
             .map(|_| {
                 let queue = Arc::clone(&queue);
+                let handed = notes.clone();
                 thread::spawn(move || {
+                    let _notes = crate::log::enter(handed);
                     loop {
                         let job = queue.lock().unwrap_or_else(PoisonError::into_inner).recv();
                         let Ok((data, level, done)) = job else {

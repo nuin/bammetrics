@@ -279,6 +279,7 @@ pub const TOOL: Tool = Tool {
     options: OPTIONS,
     run: run_wgs,
     collector: None,
+    status: None,
 };
 
 pub const RAW_TOOL: Tool = Tool {
@@ -289,6 +290,7 @@ pub const RAW_TOOL: Tool = Tool {
     options: OPTIONS,
     run: run_raw,
     collector: None,
+    status: None,
 };
 
 pub const NON_ZERO_TOOL: Tool = Tool {
@@ -298,6 +300,7 @@ pub const NON_ZERO_TOOL: Tool = Tool {
     options: NON_ZERO_OPTIONS,
     run: run_non_zero,
     collector: None,
+    status: None,
 };
 
 fn run_wgs(inv: &Invocation) -> Result<ToolOutput> {
