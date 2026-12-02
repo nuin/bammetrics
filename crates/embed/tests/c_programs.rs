@@ -7,6 +7,7 @@ mod common;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, PoisonError};
 
 use common::{fresh_dir, root};
 
@@ -20,9 +21,17 @@ fn profile() -> &'static str {
     }
 }
 
+/// The packages this process has built. Each is built once, under the
+/// lock, so no test relinks the library while another compiles against it.
+static BUILT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 /// Build `package` in this profile and return the profile directory. A
 /// current library, not the one an earlier `cargo build` left.
 fn built(package: &str) -> PathBuf {
+    let mut done = BUILT.lock().unwrap_or_else(PoisonError::into_inner);
+    if done.iter().any(|name| name == package) {
+        return root().join("target").join(profile());
+    }
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
     let mut command = Command::new(cargo);
     command.args(["build", "-p", package]).current_dir(root());
@@ -31,6 +40,7 @@ fn built(package: &str) -> PathBuf {
     }
     let status = command.status().expect("run cargo build");
     assert!(status.success(), "cargo build -p {package} failed");
+    done.push(package.to_owned());
     root().join("target").join(profile())
 }
 
@@ -247,7 +257,7 @@ fn header_names_every_export() {
         assert!(decl.contains("extern \"C\""), "{decl}");
         names.push(name);
     }
-    assert_eq!(names.len(), 12, "{names:?}");
+    assert_eq!(names.len(), 13, "{names:?}");
     for name in &names {
         assert!(
             header.contains(&format!("{name}(")),
