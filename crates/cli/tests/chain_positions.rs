@@ -513,6 +513,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads VCF records",
     ),
     (
+        "UpdateVcfSequenceDictionary",
+        "update-vcf-sequence-dictionary",
+        "reads VCF records",
+    ),
+    (
         "MakeVcfSampleNameMap",
         "make-vcf-sample-name-map",
         "writes a sample map",

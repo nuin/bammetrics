@@ -66,7 +66,7 @@ fn version_matches_cli() {
 }
 
 #[test]
-fn tools_lists_77() {
+fn tools_lists_78() {
     let reply = parse(&api::tools().to_json());
     assert!(ok(&reply));
     let tools = reply

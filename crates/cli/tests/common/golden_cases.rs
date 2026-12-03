@@ -117,6 +117,7 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VW_BAD", "tests/data/vcf_writer/bad_filter.vcf"),
     ("VT_TYPES", "tests/data/vcf_tools/types.vcf"),
     ("VT_ONE", "tests/data/vcf_tools/u.vcf"),
+    ("VT_DICT", "tests/data/vcf_tools/updated.dict"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1380,6 +1381,12 @@ pub const VCF_TOOLS_CASES: &[Case] = &[
     case!("error_rename_sample_in_vcf_old_name", "rename-sample-in-vcf", "VT_ONE", "-o", "OUT/renamed.vcf", "--new-sample-name", "X", "--old-sample-name", "T"),
     case!("chain_vcf_rename_sites", "chain", "VT_ONE", "rename-sample-in-vcf", "--new-sample-name", "X", "make-sites-only-vcf", "rename-sample-in-vcf", "--new-sample-name", "Y", "-o", "OUT/r.vcf.gz"),
     case!("error_chain_rename_on_bam", "chain", "MD", "rename-sample-in-vcf", "--new-sample-name", "X", "-o", "OUT/r"),
+    // UpdateVcfSequenceDictionary (wave W17): the Picard face writes no index by default.
+    case!("picard_update_vcf_sequence_dictionary", "UpdateVcfSequenceDictionary", "I=VW_CALLS", "O=OUT/updated.vcf.gz", "SD=VT_DICT"),
+    case!("verb_update_vcf_sequence_dictionary", "update-vcf-sequence-dictionary", "VW_CALLS_GZ", "-o", "OUT/updated.vcf", "--sequence-dictionary", "VT_DICT", "--create-index"),
+    case!("chain_vcf_update_dictionary", "chain", "VW_CALLS", "update-vcf-sequence-dictionary", "--sequence-dictionary", "VT_DICT", "-o", "OUT/r.vcf.gz"),
+    case!("error_update_vcf_sequence_dictionary_missing", "UpdateVcfSequenceDictionary", "I=VW_CALLS", "O=OUT/updated.vcf.gz", "SD=tests/data/vcf_tools/none.dict"),
+    case!("error_update_vcf_sequence_dictionary_bad_length", "update-vcf-sequence-dictionary", "VW_CALLS", "-o", "OUT/updated.vcf", "--sequence-dictionary", "tests/data/vcf_tools/bad_length.dict"),
 ];
 
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the

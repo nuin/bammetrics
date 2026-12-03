@@ -2426,6 +2426,14 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
   read the header without sample columns, or with those of `--sample`. It starts no
   segment. `-o`, `--create-index` and `--compression-level` on the step exit 2: the VCF is
   the `write` step's, or the chain's `-o r.vcf.gz`.
+- `update-vcf-sequence-dictionary` is a transform that edits the header and no line
+  (`VARIANT_TRANSFORMS`, stream `dictionary` or `--as NAME`): its `--sequence-dictionary`
+  is read when the chain is prepared, so a bad dictionary exits before the first read. The
+  steps after it read the new `##contig` lines; a `write PATH --index` after it fails, as
+  Picard's index does, on a record whose contig the dictionary lacks or that lies past its
+  length. Its `-o`, `--create-index` and `--compression-level` exit 2 as the other
+  transform's do. It runs under any `--validation-stringency`: the tool lets no key the
+  header lacks through at any level.
 - `split-vcfs` is a sink of the stream at its position (`VARIANT_SPLITS`): the SNP and
   indel VCFs, with a `.tbi` beside each `.vcf.gz`, renamed into place as one set when the
   stream ends. Without `--snp-output` and `--indel-output` they are `PREFIX.snp.vcf.gz`
@@ -2468,5 +2476,6 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
 |---|---|
 | `tests/concordance/test_split_vcfs.py` | every VCF of `variant_vcfs.py` and `types.vcf`, plain and gzip, into plain and `.vcf.gz` outputs: record and header lines equal to Picard's, `.tbi` queries equal, plain files byte for byte; `STRICT` fails both on the same type; every option; 6 error cases; `chain SRC make-sites-only-vcf split-vcfs` equals Picard `SplitVcfs` on `MakeSitesOnlyVcf`'s file |
 | `tests/concordance/test_make_sites_only_vcf.py` | the same inputs with every `SAMPLE` shape (each, all, a missing name, `null`), haploid no-calls, lazy and eager genotypes, 6 error cases; `chain X make-sites-only-vcf -o r.vcf.gz` equals Picard |
+| `tests/concordance/test_update_vcf_sequence_dictionary.py` | every VCF of the corpus and the calls3 shards under every dictionary type (`.dict`, FASTA, SAM, BAM, CRAM, VCF, interval list), the lenient `.dict` reader, `CREATE_INDEX` (`.tbi` queries, `.idx` masked), error parity; `chain X update-vcf-sequence-dictionary -o r.vcf.gz` equals Picard, also after `make-sites-only-vcf` |
 | `tests/concordance/test_make_vcf_sample_name_map.py` | the map byte for byte for relative, absolute, `file://`, repeated and 40 inputs; the duplicate-sample warning; 10 error cases |
 | `crates/cli/tests/vcf_tools_chain.rs` | chained equals staged for both steps, `--resume` over a split with the transform in front rerun, a strict split with no file left, the refusals |

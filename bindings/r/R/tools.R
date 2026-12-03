@@ -1462,6 +1462,21 @@ make_sites_only_vcf <- function(input, output, sample = NULL, create_index = NUL
   .bm_tool("MakeSitesOnlyVcf", list(INPUT = input, OUTPUT = output, SAMPLE = sample, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
 }
 
+#' UpdateVcfSequenceDictionary: writes OUTPUT: every record of the VCF under a header
+#' whose ##contig lines are those of SEQUENCE_DICTIONARY (ID, length and assembly only).
+#' Returns one row: the records written.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+update_vcf_sequence_dictionary <- function(input, output, sequence_dictionary, create_index = NULL, compression_level = NULL, validation_stringency = NULL) {
+  .bm_tool("UpdateVcfSequenceDictionary", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
+}
+
 #' MakeVcfSampleNameMap: writes OUTPUT, a TSV of one line per input VCF: the input as
 #' given, a tab, and the one sample its header names. Returns one row per line.
 #' @param input character vector (Picard INPUT)

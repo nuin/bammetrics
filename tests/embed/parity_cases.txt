@@ -92,6 +92,7 @@ chain_vcf_rename_sites
 chain_vcf_sites_samples
 chain_vcf_sites_split
 chain_vcf_taps
+chain_vcf_update_dictionary
 chain_vcf_write_md5
 chain_verbose
 chain_view_sam
@@ -362,6 +363,7 @@ error_split_vcfs_strict
 error_telomere_ends
 error_umi_prevalence_assume_sorted
 error_unknown_option
+error_update_vcf_sequence_dictionary_missing
 error_vcf_to_interval_list_bad_record
 error_vcf_to_interval_list_method
 error_view_sam_header_and_records
@@ -547,6 +549,7 @@ picard_telomere_stdout_duplicates
 picard_umi_prevalence
 picard_umi_prevalence_no_umis
 picard_umi_prevalence_stdout_unpaired
+picard_update_vcf_sequence_dictionary
 picard_vcf_to_interval_list
 picard_vcf_to_interval_list_use_first
 picard_view_sam

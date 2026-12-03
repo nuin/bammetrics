@@ -334,6 +334,12 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
         label: "renamed",
         strict_only: false,
     },
+    VariantTransformRow {
+        tool: "UpdateVcfSequenceDictionary",
+        build: crate::update_vcf_sequence_dictionary::variant_transform,
+        label: "dictionary",
+        strict_only: false,
+    },
 ];
 
 /// The row of `tool` as a transform of a variant stream; `None` for a

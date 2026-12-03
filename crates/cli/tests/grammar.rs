@@ -845,6 +845,14 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: sites_vcf,
         },
         Case {
+            verb: "update-vcf-sequence-dictionary",
+            class: "UpdateVcfSequenceDictionary",
+            verb_args: strings(&[&built.vcf, "--sequence-dictionary", "tests/data/chr1.dict"]),
+            picard_args: strings(&[&format!("I={}", built.vcf), "SD=tests/data/chr1.dict"]),
+            option: Some(("CREATE_INDEX", "false")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
             verb: "make-vcf-sample-name-map",
             class: "MakeVcfSampleNameMap",
             verb_args: strings(&[&built.vcf]),
@@ -897,7 +905,9 @@ fn named_output(verb: &str) -> Option<&'static str> {
         "add-comments-to-bam" | "gather-bam-files" | "merge-sam-files" | "reorder-sam" => {
             Some("bam")
         }
-        "make-sites-only-vcf" | "rename-sample-in-vcf" => Some("vcf"),
+        "make-sites-only-vcf" | "rename-sample-in-vcf" | "update-vcf-sequence-dictionary" => {
+            Some("vcf")
+        }
         _ => None,
     }
 }

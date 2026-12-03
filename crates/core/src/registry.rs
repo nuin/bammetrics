@@ -434,6 +434,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::check_terminator_block::TOOL,
     &crate::split_vcfs::TOOL,
     &crate::make_sites_only_vcf::TOOL,
+    &crate::update_vcf_sequence_dictionary::TOOL,
     &crate::make_vcf_sample_name_map::TOOL,
     &crate::rename_sample_in_vcf::TOOL,
 ];

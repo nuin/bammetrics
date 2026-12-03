@@ -125,6 +125,7 @@ pub mod timsort;
 pub mod toml;
 pub mod tree_set;
 pub mod umi_prevalence;
+pub mod update_vcf_sequence_dictionary;
 pub mod variant_calling_metrics;
 pub mod vcf;
 pub mod vcf_to_interval_list;
