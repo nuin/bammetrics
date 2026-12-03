@@ -437,6 +437,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::update_vcf_sequence_dictionary::TOOL,
     &crate::make_vcf_sample_name_map::TOOL,
     &crate::rename_sample_in_vcf::TOOL,
+    &crate::filter_vcf::TOOL,
 ];
 
 /// The tool named `name`.

@@ -139,7 +139,7 @@ fn java_round_int(value: f64) -> i32 {
 }
 
 /// `VCFUtils.parseVcfDouble`.
-fn vcf_double(text: &str) -> Result<f64, String> {
+pub(super) fn vcf_double(text: &str) -> Result<f64, String> {
     crate::java::parse_double(text).or_else(|e| super::site::special_double(text).ok_or(e))
 }
 
@@ -525,6 +525,40 @@ pub(super) fn decode<'t>(
         &place,
     )
     .map(Decoding)
+}
+
+/// One decoded genotype as `FilterVcf` reads it: its allele indexes
+/// (`None` a no-call), `GQ`, `DP` and `AD`.
+pub(super) struct Call<'a> {
+    pub alleles: &'a [Option<usize>],
+    pub gq: Option<i32>,
+    pub dp: Option<i32>,
+    pub ad: Option<&'a [i32]>,
+}
+
+impl Decoding<'_> {
+    /// Each genotype in column order.
+    pub(super) fn calls(&self) -> Vec<Call<'_>> {
+        let genotypes = &self.0;
+        genotypes
+            .samples
+            .iter()
+            .map(|g| Call {
+                alleles: g.alleles.in_(&genotypes.alleles),
+                gq: g.gq,
+                dp: g.dp,
+                ad: g.ad.map(|span| span.in_(&genotypes.ints)),
+            })
+            .collect()
+    }
+
+    /// Replace each genotype's filters (`GenotypeBuilder.filters`), in
+    /// column order: `None` unfiltered, else the names joined by `;`.
+    pub(super) fn set_filters(&mut self, filters: impl IntoIterator<Item = Option<String>>) {
+        for (genotype, filters) in self.0.samples.iter_mut().zip(filters) {
+            genotype.filters = filters;
+        }
+    }
 }
 
 /// Append the genotypes [`decode`] read, encoded anew.

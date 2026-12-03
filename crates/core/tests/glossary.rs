@@ -352,6 +352,10 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         ],
     );
     args.insert(
+        "FilterVcf",
+        vec![format!("I={calls}"), out("filtered.vcf.gz")],
+    );
+    args.insert(
         "MakeVcfSampleNameMap",
         vec![format!("I={calls}"), out("cohort.sample_map")],
     );

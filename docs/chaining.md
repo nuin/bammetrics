@@ -2464,6 +2464,15 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
 - `make-sites-only-vcf` exits 2 under the chain's `--validation-stringency` other than
   `STRICT`: alone the tool writes keys the header lacks there, and the steps after it check
   every key (D254).
+- `filter-vcf` (wave W17) is a transform that leaves the stream `vcf-filtered`: every line
+  kept, its `FILTER` and genotype filters set as `FilterVcf` sets them, the header with the
+  tool's five lines. It exits 2 under the chain's `--validation-stringency` other than
+  `STRICT`, as `make-sites-only-vcf` does, and on `--output`, `--create-index` and
+  `--compression-level`, which belong to the `write` step. The tool's own `.vcf.gz` gets a
+  `.tbi` of the record contigs alone, as Picard's writer, given no dictionary for such a
+  name, writes it; the `.tbi` of a chain's `write` step takes the header's `##contig` lines.
+  The two indexes differ for a header that names a contig with no record; the VCFs are
+  equal.
 - On a BAM stream all three exit 2 naming the stream's kind; `make-vcf-sample-name-map`
   exits 2 on either kind: it reads the headers of several files.
 - The manifest records the split's files as kinds `vcf` and `index`; `--resume` skips the
@@ -2478,4 +2487,6 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
 | `tests/concordance/test_make_sites_only_vcf.py` | the same inputs with every `SAMPLE` shape (each, all, a missing name, `null`), haploid no-calls, lazy and eager genotypes, 6 error cases; `chain X make-sites-only-vcf -o r.vcf.gz` equals Picard |
 | `tests/concordance/test_update_vcf_sequence_dictionary.py` | every VCF of the corpus and the calls3 shards under every dictionary type (`.dict`, FASTA, SAM, BAM, CRAM, VCF, interval list), the lenient `.dict` reader, `CREATE_INDEX` (`.tbi` queries, `.idx` masked), error parity; `chain X update-vcf-sequence-dictionary -o r.vcf.gz` equals Picard, also after `make-sites-only-vcf` |
 | `tests/concordance/test_make_vcf_sample_name_map.py` | the map byte for byte for relative, absolute, `file://`, repeated and 40 inputs; the duplicate-sample warning; 10 error cases |
+| `tests/concordance/test_filter_vcf.py` | every VCF of `variant_vcfs.py` and `types.vcf`, the calls3 shards and the FilterVcf corners, plain and `.vcf.gz` outputs, default and inventory thresholds, each option: header and record lines equal to Picard's, the `.tbi` equal after inflation with offsets read in the inflated file, the `.idx` equal masked; 20 error cases; `chain X filter-vcf write r.vcf --index` equals Picard byte for byte |
+| `crates/cli/tests/filter_vcf.rs` | `filter-vcf` chained equals staged at the first, a middle and the last position, `.vcf` and `.vcf.gz`; the verb equals the Picard face; a BAM source and the write options refused |
 | `crates/cli/tests/vcf_tools_chain.rs` | chained equals staged for both steps, `--resume` over a split with the transform in front rerun, a strict split with no file left, the refusals |

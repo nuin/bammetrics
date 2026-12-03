@@ -331,6 +331,7 @@ the sizes and a Chrome recipe for a build without the feature.
 | MakeSitesOnlyVcf (every record of a VCF without its genotypes, or with those of `SAMPLE` only, the site columns and `INFO` as read; `CREATE_INDEX`; a transform of a VCF chain) | | `make_sites_only_vcf()` |
 | RenameSampleInVcf (a one-sample VCF written with a new sample column, the records as read; an input with no sample gets `GT ./.`; `OLD_SAMPLE_NAME`, `CREATE_INDEX` default false; a transform of a VCF chain) | | `rename_sample_in_vcf()` |
 | UpdateVcfSequenceDictionary (every record of a VCF under the `##contig` lines of `SEQUENCE_DICTIONARY`: a `.dict`, FASTA, SAM, BAM, CRAM, VCF or interval list; `CREATE_INDEX` default false; a transform of a VCF chain) | | `update_vcf_sequence_dictionary()` |
+| FilterVcf (every record of a VCF kept, its `FILTER` set from `MIN_AB`, `MAX_FS` and `MIN_QD`, each genotype filtered `LowGQ` or `LowDP` in `FT` by `MIN_GQ` and `MIN_DP`, `AllGtsFiltered`; `CREATE_INDEX`; `JAVASCRIPT_FILE` refused; a transform of a VCF chain) | | `filter_vcf()` |
 | MakeVcfSampleNameMap (one line per input VCF: the input as given, a tab, its one sample, in Picard's order; not a chain step) | | `make_vcf_sample_name_map()` |
 | the first four in one pass | | `collect()` |
 | CRAM input (3.0, 3.1) for every tool above that reads a BAM, with `R=` the reference | | `reference_sequence=` |

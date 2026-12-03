@@ -30,7 +30,7 @@ pub(crate) fn is_tap(verb: &Verb) -> bool {
 }
 
 /// The role of a verb on a variant stream: a tap, a transform
-/// (`make-sites-only-vcf`) or a split (`split-vcfs`); `None` for a verb
+/// (`make-sites-only-vcf`, `filter-vcf`) or a split (`split-vcfs`); `None` for a verb
 /// that is no step of one.
 pub(super) fn role_of(verb: &Verb) -> Option<Role> {
     let tool = verb.tool();

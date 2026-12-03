@@ -227,6 +227,9 @@ pub struct VcfWriter {
     /// The dictionary of the `.tbi` when it is not the header's
     /// (`SplitVcfs SEQUENCE_DICTIONARY`).
     dictionary: Option<Arc<crate::vcf::Dictionary>>,
+    /// The index takes no contig from the header's `##contig` lines
+    /// ([`VcfWriter::index_without_dictionary`]).
+    no_header_dictionary: bool,
     line: String,
     records: u64,
 }
@@ -305,6 +308,7 @@ impl VcfWriter {
             header,
             options,
             dictionary,
+            no_header_dictionary: false,
             line: String::new(),
             records: 0,
         })
@@ -318,6 +322,27 @@ impl VcfWriter {
     /// ([`Encoder::allow_missing_fields`]).
     pub fn allow_missing_fields(&mut self, allow: bool) {
         self.encoder.allow_missing_fields(allow);
+    }
+
+    /// Build the `.tbi` without a dictionary even when the header has
+    /// `##contig` lines: the record contigs in file order, each of length 0,
+    /// as `TabixIndexCreator` writes it for a builder given no reference
+    /// dictionary (`FilterVcf` on a `.vcf.gz`).
+    pub fn index_without_dictionary(&mut self) {
+        self.no_header_dictionary = true;
+    }
+
+    /// Write one record line already encoded under the writer's header (no
+    /// line end), as a tool that builds the record itself hands it on.
+    pub fn write_encoded(&mut self, encoded: &str) -> Result<()> {
+        self.records += 1;
+        let out = self.out.writer();
+        out.write_all(&iso_8859_1(encoded))
+            .and_then(|()| out.write_all(b"\n"))
+            .map_err(|source| Error::Output {
+                path: self.path.clone(),
+                source,
+            })
     }
 
     /// The records written so far.
@@ -373,7 +398,12 @@ impl VcfWriter {
             }
         };
         self.out.finish().map_err(output(&self.path))?;
-        let dictionary = self.dictionary.as_deref().or(self.header.dictionary());
+        let header_dictionary = if self.no_header_dictionary {
+            None
+        } else {
+            self.header.dictionary()
+        };
+        let dictionary = self.dictionary.as_deref().or(header_dictionary);
         let index = match (self.options.index, self.format) {
             (false, _) => None,
             (true, VcfFormat::Bgzf) => Some(write_tabix(

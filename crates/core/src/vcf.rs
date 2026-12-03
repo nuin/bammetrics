@@ -35,6 +35,7 @@ use noodles::vcf;
 mod bit_set;
 mod encode;
 mod encode_genotypes;
+pub mod filter_record;
 mod full_header;
 mod header;
 mod line_cap;

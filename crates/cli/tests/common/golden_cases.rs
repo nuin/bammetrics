@@ -118,6 +118,8 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VT_TYPES", "tests/data/vcf_tools/types.vcf"),
     ("VT_ONE", "tests/data/vcf_tools/u.vcf"),
     ("VT_DICT", "tests/data/vcf_tools/updated.dict"),
+    ("VT_EDGES", "tests/data/vcf_tools/filter_edges.vcf"),
+    ("VT_NOCONTIG", "tests/data/vcf_tools/filter_nocontig.vcf"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1389,6 +1391,22 @@ pub const VCF_TOOLS_CASES: &[Case] = &[
     case!("error_update_vcf_sequence_dictionary_bad_length", "update-vcf-sequence-dictionary", "VW_CALLS", "-o", "OUT/updated.vcf", "--sequence-dictionary", "tests/data/vcf_tools/bad_length.dict"),
 ];
 
+/// `FilterVcf` (wave W17) on tests/data/vcf_tools/filter_edges.vcf
+/// (tests/data/make_vcf_tools_fixtures.py): the Picard face with every
+/// threshold, a plain output with its `.idx`, a `.vcf.gz` of a header with
+/// no `##contig` line, the verb, the chain transform and the errors.
+#[rustfmt::skip]
+pub const FILTER_VCF_CASES: &[Case] = &[
+    case!("picard_filter_vcf", "FilterVcf", "I=VT_EDGES", "O=OUT/f.vcf.gz", "MIN_GQ=10", "MIN_DP=5", "MIN_AB=0.3", "MAX_FS=60", "MIN_QD=2"),
+    case!("picard_filter_vcf_plain", "FilterVcf", "I=VW_CALLS", "O=OUT/f.vcf"),
+    case!("picard_filter_vcf_no_contigs", "FilterVcf", "I=VT_NOCONTIG", "O=OUT/f.vcf.gz"),
+    case!("verb_filter_vcf", "filter-vcf", "VT_EDGES", "-o", "OUT/f.vcf", "--create-index", "false", "--min-gq", "10", "--max-fs", "8"),
+    case!("error_filter_vcf_no_contigs", "FilterVcf", "I=VT_NOCONTIG", "O=OUT/f.vcf", "CREATE_INDEX=false"),
+    case!("error_filter_vcf_javascript", "FilterVcf", "I=VT_EDGES", "O=OUT/f.vcf.gz", "JS=filter.js"),
+    case!("chain_vcf_filter", "chain", "VT_EDGES", "filter-vcf", "--min-dp", "5", "--min-ab", "0.3", "-o", "OUT/f.vcf.gz"),
+    case!("error_chain_filter_vcf_on_bam", "chain", "MD", "filter-vcf", "-o", "OUT/r"),
+];
+
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
 /// verb, and the errors Picard gives or bammetrics adds.
 #[rustfmt::skip]
@@ -2206,6 +2224,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         COMPARE_TERMINATOR_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
+        FILTER_VCF_CASES,
     ]
     .into_iter()
     .flatten()

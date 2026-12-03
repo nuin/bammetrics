@@ -340,6 +340,12 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
         label: "dictionary",
         strict_only: false,
     },
+    VariantTransformRow {
+        tool: "FilterVcf",
+        build: crate::filter_vcf::variant_transform,
+        label: "vcf-filtered",
+        strict_only: true,
+    },
 ];
 
 /// The row of `tool` as a transform of a variant stream; `None` for a

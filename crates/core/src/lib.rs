@@ -42,6 +42,7 @@ pub mod error;
 pub mod exon_coverage;
 pub mod fifo_buffer;
 pub mod filter_sam_reads;
+pub mod filter_vcf;
 pub mod filters;
 pub mod fix_mate_information;
 pub mod gather_bam_files;

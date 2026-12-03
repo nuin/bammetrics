@@ -386,6 +386,7 @@ table.
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
 | `update-vcf-sequence-dictionary` | UpdateVcfSequenceDictionary (a VCF; `--sequence-dictionary`) | `-o` VCF, block-compressed for a name ending in `.gz`; a `.tbi` or `.idx` only with `--create-index` |
+| `filter-vcf` | FilterVcf (a VCF; `--min-ab`, `--min-dp`, `--min-gq`, `--max-fs`, `--min-qd`) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz`, else plain with an `.idx` |
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
@@ -2480,6 +2481,44 @@ lines are dropped.
   The step takes no `-o`, `--create-index` or `--compression-level`; `write` does.
 - Python `update_vcf_sequence_dictionary(vcf, output=..., sequence_dictionary=...)` returns
   one row: `records`.
+
+### filter-vcf
+
+```bash
+bammetrics filter-vcf calls.vcf.gz -o filtered.vcf.gz
+bammetrics filter-vcf calls.vcf.gz -o filtered.vcf --min-gq 10 --min-dp 5 --min-ab 0.2
+bammetrics FilterVcf I=calls.vcf.gz O=filtered.vcf.gz MAX_FS=60 MIN_QD=2
+```
+
+Picard 3.5.0's `FilterVcf`: every record kept, its `FILTER` replaced and its genotypes
+written anew with their filters in `FT`.
+
+- Site filters: `AlleleBalance` when the het genotypes with `AD` of one allele list (`0/1`
+  and `1/0` are two lists) have a smaller summed depth over the total under `--min-ab`
+  (default 0); `StrandBias` when `FS` is over `--max-fs` (default the largest double);
+  `LowQD` when `QD` is at least 0 and under `--min-qd` (default 0). The input `FILTER`
+  is dropped: a record with none of these is `PASS`.
+- Genotype filters: `LowGQ` when `GQ` is under `--min-gq`, `LowDP` when `DP` is under
+  `--min-dp`. A missing `GQ` or `DP` counts as -1, so a genotype without one is filtered
+  at the defaults of 0, as in Picard. Two filters print `LowDP;LowGQ`.
+- `AllGtsFiltered` when every genotype that is called and not hom-ref is filtered.
+- The genotypes of every record are written anew as htsjdk writes decoded genotypes:
+  `GT` first, the other keys sorted, `FT` only in a record with a filtered genotype, `GQ`
+  over 99 as 99, `GL` as `PL`.
+- The header gains `##FILTER` lines `AllGtsFiltered`, `AlleleBalance`, `StrandBias`,
+  `LowQD` and `##FORMAT` `FT`, each only when the input has no line of that `ID`.
+- `FS` or `QD` that is a list, a flag or no number exits 1, and so does an `AD` shorter
+  than a het genotype's allele index, whatever the thresholds, as in Picard.
+- A plain `.vcf` `-o` needs the input's `##contig` lines (exit 1 without, whatever
+  `--create-index`) and gets an `.idx`; a `.vcf.gz` needs none and gets a `.tbi` of the
+  contigs with records, as Picard writes it. A VCF 4.3 input exits 1.
+- `--validation-stringency LENIENT` or `SILENT` writes a key the header lacks as read.
+- `JAVASCRIPT_FILE` (`JS`) is an unknown option (exit 2): no JavaScript filter is run
+  (docs/07 decision D16).
+- In a chain it is a transform of a VCF stream that leaves the stream `vcf-filtered`:
+  `bammetrics chain calls.vcf.gz filter-vcf --min-gq 10 -o filtered.vcf.gz`. The `.tbi`
+  of a chain's `write` step takes the header's `##contig` lines.
+- Python `filter_vcf(vcf, output=..., min_gq=10)` returns one row: `records`.
 
 ### make-vcf-sample-name-map
 
