@@ -147,7 +147,7 @@ Role counts on a BAM stream: 14 transforms, 20 taps, 2 splits, 17 materialized, 
 | EstimateLibraryComplexity | `ElcHashBasedDuplicatesFinder` for groups of 100 or more. No spill past `MAX_RECORDS_IN_RAM`. |
 | All collectors | `FLOW_MODE=true` exits 1. `CHART` and `HISTOGRAM_FILE` draw no plot. |
 | CRAM output | CRAM 3.1, `CREATE_INDEX`, `.crai`. Block copies refuse a `.cram` name. |
-| VCF writer, SplitVcfs, MakeSitesOnlyVcf | Tribble `.idx` for a plain `.vcf` (D238), CSI index, BCF, `.md5` from the two tools. |
+| VCF writer, SplitVcfs, MakeSitesOnlyVcf | CSI index, BCF, `.md5` from the two tools. The tribble `.idx` of a plain `.vcf` is written since W17 (D238 as amended). |
 | Picard face | `--arguments_file` is not read. |
 
 Tools never built: FindMendelianViolations and the 51 others of section 4.

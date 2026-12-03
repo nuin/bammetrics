@@ -177,8 +177,10 @@ fn names_pick_the_kind() {
         index: true,
         ..VcfOptions::default()
     };
-    assert!(index.check(Path::new("a.vcf")).is_err());
+    assert!(index.check(Path::new("a.vcf")).is_ok());
     assert!(index.check(Path::new("a.vcf.gz")).is_ok());
+    assert_eq!(index_path(Path::new("a.vcf")), Path::new("a.vcf.idx"));
+    assert_eq!(index_path(Path::new("a.vcf.gz")), Path::new("a.vcf.gz.tbi"));
 }
 
 #[test]
@@ -317,5 +319,68 @@ fn tbi_without_dictionary_lists_record_contigs() {
             .count();
         assert_eq!(found, expected, "{contig}:{start}-{end}");
     }
+    fs::remove_dir_all(dir).expect("clean");
+}
+
+/// A plain VCF with the index asked for gets tribble's `.idx` beside it,
+/// renamed with it as one set; its header names the file's size.
+#[test]
+fn plain_output_gets_its_idx() {
+    let dir = scratch("idx");
+    let out = dir.join("out.vcf");
+    let options = VcfOptions {
+        index: true,
+        md5: true,
+        ..VcfOptions::default()
+    };
+    let written = write(&out, &records(), options).expect("writes");
+    let idx = dir.join("out.vcf.idx");
+    assert_eq!(written, [out.clone(), idx.clone(), md5_path(&out)]);
+    let bytes = fs::read(&idx).expect("the .idx");
+    assert_eq!(&bytes[..4], b"TIDX");
+    let uri = crate::create_sequence_dictionary::file_uri(&out).expect("a URI");
+    let size_at = 12 + uri.len() + 1;
+    let size = i64::from_le_bytes(bytes[size_at..size_at + 8].try_into().unwrap());
+    assert_eq!(size, fs::metadata(&out).expect("the VCF").len() as i64);
+    assert_eq!(&bytes[12..12 + uri.len()], uri.as_bytes());
+    fs::remove_dir_all(dir).expect("clean");
+}
+
+/// htsjdk's builder refuses the `.idx` of a plain VCF with no dictionary
+/// before the file is made.
+#[test]
+fn plain_index_without_dictionary_fails_before_any_file() {
+    let dir = scratch("idx-no-dictionary");
+    let out = dir.join("out.vcf");
+    let text = HEADER
+        .replace("##contig=<ID=c1,length=50000>\n", "")
+        .replace("##contig=<ID=c2,length=3000>\n", "");
+    let header = VcfHeader::read(&mut text.as_bytes()).expect("a header");
+    let options = VcfOptions {
+        index: true,
+        ..VcfOptions::default()
+    };
+    let error = VcfWriter::create(&out, &header, options)
+        .err()
+        .expect("refused");
+    assert!(
+        error
+            .to_string()
+            .contains("A reference dictionary is required for creating Tribble indices on the fly"),
+        "{error}"
+    );
+    assert_eq!(fs::read_dir(&dir).expect("dir").count(), 0);
+    let dictionary = Arc::new(vec![crate::vcf::Contig {
+        name: "c1".to_owned(),
+        length: Some(50000),
+    }]);
+    let mut writer =
+        VcfWriter::create_indexed_by(&out, Arc::new(header), options, Some(dictionary))
+            .expect("a dictionary given");
+    writer
+        .write_line("c1\t1\t.\tA\tC\t.\t.\t.\tGT\t0/1")
+        .expect("writes");
+    writer.finish().expect("finishes");
+    assert!(dir.join("out.vcf.idx").exists());
     fs::remove_dir_all(dir).expect("clean");
 }

@@ -14,11 +14,9 @@
 //!   or an interval list), which only the index reads. Without one the run
 //!   fails before any record, as Picard's does, even when no output takes
 //!   an index.
-//! - A `.vcf.gz` output (any name htsjdk writes as BGZF) gets its `.tbi`.
-//!   A plain `.vcf` gets no index: Picard writes tribble's `.idx` there,
-//!   which this writer does not (docs/07 decision D238). `CREATE_INDEX`
-//!   left at its default then writes the VCF alone with a note on standard
-//!   error; `CREATE_INDEX=true` given on the command line is refused.
+//! - A `.vcf.gz` output (any name htsjdk writes as BGZF) gets its `.tbi`,
+//!   a plain `.vcf` tribble's `.idx` (docs/07 decision D238, as amended in
+//!   wave W17), each with the dictionary's contigs.
 //! - Both outputs and their companions are written under temporary names
 //!   and renamed into place as one set after the last record: a failed run
 //!   leaves none of them (Picard leaves both files written so far).
@@ -149,38 +147,22 @@ impl WriterOptions {
     }
 
     /// The options of the VCF written to `path` (named `option` in
-    /// messages): a `.tbi` for a block-compressed name when the index is
-    /// asked for. A plain name with `CREATE_INDEX` given true is refused
-    /// (decision D238); with the default it gets no index and a note.
-    pub fn for_output(&self, option: &str, path: &Path) -> Result<(VcfOptions, Option<String>)> {
-        let plain = VcfFormat::of(path)? == VcfFormat::Plain;
-        if plain && self.create_index && self.index_given {
-            return Err(Error::Usage(format!(
-                "{option}={}: CREATE_INDEX=true asks for tribble's .idx beside a plain VCF, \
-                 which bammetrics does not write (docs/07 decision D238): name the output \
-                 .vcf.gz for its .tbi, or give CREATE_INDEX=false",
-                path.display()
-            )));
-        }
-        let note = (plain && self.create_index).then(|| {
-            format!(
-                "{option}={}: no .idx is written beside a plain VCF (docs/07 decision D238); \
-                 Picard writes one. A .vcf.gz name gets its .tbi",
-                path.display()
-            )
-        });
-        let options = VcfOptions {
+    /// messages): with `CREATE_INDEX`, a `.tbi` beside a block-compressed
+    /// name and an `.idx` beside a plain one. A name htsjdk cannot write is
+    /// a usage error.
+    pub fn for_output(&self, _option: &str, path: &Path) -> Result<VcfOptions> {
+        VcfFormat::of(path)?;
+        Ok(VcfOptions {
             compression_level: self.compression_level,
             threads: self.threads,
-            index: self.create_index && !plain,
+            index: self.create_index,
             md5: false,
-        };
-        Ok((options, note))
+        })
     }
 
     /// The files written for `path`, named `option` in messages.
     pub fn files(&self, option: &str, path: &Path) -> Result<Vec<PathBuf>> {
-        Ok(self.for_output(option, path)?.0.files(path))
+        Ok(self.for_output(option, path)?.files(path))
     }
 }
 
@@ -297,8 +279,7 @@ pub struct Writers {
 
 impl Writers {
     /// Check the outputs against each other and the inputs, and start both
-    /// under `header`. `notes` gets the note of each plain output that
-    /// takes no index.
+    /// under `header`.
     pub fn create(
         snp: &Path,
         indel: &Path,
@@ -306,10 +287,9 @@ impl Writers {
         writer: &WriterOptions,
         dictionary: Option<vcf::Dictionary>,
         strict: bool,
-        notes: &mut Vec<String>,
     ) -> Result<Self> {
-        let (snp_options, snp_note) = writer.for_output("SNP_OUTPUT", snp)?;
-        let (indel_options, indel_note) = writer.for_output("INDEL_OUTPUT", indel)?;
+        let snp_options = writer.for_output("SNP_OUTPUT", snp)?;
+        let indel_options = writer.for_output("INDEL_OUTPUT", indel)?;
         refuse_shared_files(&snp_options.files(snp), &indel_options.files(indel))?;
         if dictionary.is_none() {
             header.check_contig_names().map_err(Error::Metric)?;
@@ -325,8 +305,6 @@ impl Writers {
                 header.minor()
             )));
         }
-        notes.extend(snp_note);
-        notes.extend(indel_note);
         // One dictionary for both indexes: it may hold millions of contigs.
         let dictionary = dictionary.map(Arc::new);
         let snp =
@@ -617,7 +595,6 @@ pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
         Error::Metric(message) => Error::Metric(format!("{}: {message}", opts.input.display())),
         other => other,
     };
-    let mut notes = Vec::new();
     let mut writers = Writers::create(
         &opts.snp_output,
         &opts.indel_output,
@@ -625,14 +602,8 @@ pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
         &opts.writer,
         dictionary,
         opts.strict,
-        &mut notes,
     )
     .map_err(place)?;
-    if !opts.quiet {
-        for note in &notes {
-            crate::note!("bammetrics: {note}");
-        }
-    }
     let encoder = Encoder::new(&header);
     let mut line = String::new();
     while lines.next_line(&mut line)? {
@@ -673,7 +644,6 @@ pub fn variant_split(inv: &Invocation) -> Result<BuildVariantSink> {
             .as_deref()
             .map(read_sequence_dictionary)
             .transpose()?;
-        let mut notes = Vec::new();
         let writers = Writers::create(
             &opts.snp_output,
             &opts.indel_output,
@@ -681,12 +651,10 @@ pub fn variant_split(inv: &Invocation) -> Result<BuildVariantSink> {
             &opts.writer,
             dictionary,
             opts.strict,
-            &mut notes,
         )?;
         Ok(Box::new(SplitSink {
             encoder: Encoder::new(header),
             writers,
-            notes,
         }) as Box<dyn VariantSink>)
     }))
 }
@@ -695,7 +663,6 @@ pub fn variant_split(inv: &Invocation) -> Result<BuildVariantSink> {
 struct SplitSink {
     encoder: Encoder,
     writers: Writers,
-    notes: Vec<String>,
 }
 
 impl VariantSink for SplitSink {
@@ -707,7 +674,7 @@ impl VariantSink for SplitSink {
 
     fn finish(self: Box<Self>) -> Result<Products> {
         let counts = self.writers.counts();
-        let mut notes = self.notes;
+        let mut notes = Vec::new();
         if counts.others > 0 {
             notes.push(format!(
                 "{} records neither SNP nor indel were dropped (STRICT false)",

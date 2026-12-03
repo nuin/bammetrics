@@ -2332,7 +2332,6 @@ Refused before the first read, exit 2:
 | `chain in.bam write c.vcf.gz` | `step 1 (write): c.vcf.gz names a VCF, and this chain's source is no VCF: its stream holds alignments`; also `.vcf`, `.vcf.bgz`, `.vcf.gzip` and `.vcf.bgzf` in any case (decision D256) |
 | `chain cut.vcf.gz -o r.vcf.gz`, `chain cut.vcf.gz split-vcfs` | `the source cut.vcf.gz is truncated or damaged gzip or BGZF data: it inflates to no BAM, SAM text or VCF header`, for a file that starts with the gzip magic and fails to inflate |
 | `chain calls.vcf -o r.bam` | `-o r.bam names a BAM, SAM or CRAM, and this chain's source is a VCF: its stream holds VCF records` |
-| `chain calls.vcf write r.vcf --index` | the index of a plain VCF is tribble's `.idx`, which this writer does not write (decision D238) |
 | `chain calls.vcf write -` | a VCF is written to a file |
 | `chain calls.vcf ... qc` | qc reads the metrics of the taps of a BAM |
 | `chain notes.txt -o r.vcf` | `-o r.vcf names a VCF, and the source notes.txt is no VCF: its text does not start with #, as a VCF header does`; an empty file `it is empty`, a BCF `it is a BCF, and bammetrics reads VCF text only` |
@@ -2407,7 +2406,8 @@ Golden records: the 17 of `VCF_WRITER_CASES` on `tests/data/vcf_writer`
 The decision rows D236 to D245 of docs/07 section 7. In short: the variant stream runs
 on an executor of the same shape beside `exec.rs` (no barrier yet); its item is the
 record line, which the writer needs to pass genotypes through as htsjdk does; the
-plain VCF's `.idx` is refused; `-o r.vcf.gz` copies a VCF with no transform; the `.tbi`
+plain VCF's `.idx` was refused until W17, which writes it for `write r.vcf --index`
+(D238 as amended); `-o r.vcf.gz` copies a VCF with no transform; the `.tbi`
 is built from the finished file read back.
 
 ## 34. W16: the VCF tools as steps of a variant stream

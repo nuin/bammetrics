@@ -2040,8 +2040,11 @@ The writer (`crates/core/src/vcf_writer.rs`, docs/chaining.md section 33) is hel
 Picard `VcfFormatConverter` line for line (`tests/concordance/test_vcf_writer.py`).
 Where it differs:
 
-- A plain `.vcf` gets no index. Picard writes tribble's `.idx` beside it
-  (`CREATE_INDEX`); `write out.vcf --index` exits 2 (docs/07 D238).
+- A plain `.vcf` gets tribble's `.idx` beside it, as Picard's does (`write out.vcf
+  --index`, `CREATE_INDEX`). It differs from Picard's only in the file URI, size and time
+  it names, which are each side's own; `-o r.vcf` writes no index (docs/07 D238 as
+  amended in W17). When the two index kinds score the same, htsjdk picks one by a
+  `HashMap` order that changes between runs; BAMmetrics picks the interval tree.
 - The `.tbi` of a `.vcf.gz` differs from Picard's in its bytes: its offsets are those
   of this writer's BGZF blocks. Every whole-contig and 200-base `tabix` query returns
   the same records (D240).
@@ -2053,9 +2056,8 @@ Where it differs:
 - A record that starts or ends past 536,903,680 fails the `.tbi` in both tools; Picard
   with an `ArrayIndexOutOfBoundsException`, BAMmetrics naming the record. Neither writes
   a CSI index.
-- `SplitVcfs` and `MakeSitesOnlyVcf` write no `.idx` beside a plain output. With
-  `CREATE_INDEX` at its default (true) a note says so; `CREATE_INDEX=true` given for a
-  plain name exits 1 (docs/07 D246). The VCFs are Picard's byte for byte.
+- `SplitVcfs` and `MakeSitesOnlyVcf` write the `.idx` beside a plain output as Picard
+  does (docs/07 D246 as amended in W17). The VCFs are Picard's byte for byte.
 - A failed `SplitVcfs` or `MakeSitesOnlyVcf` leaves no file; Picard leaves the VCFs it
   began (D249). `SNP_OUTPUT` and `INDEL_OUTPUT` naming one file exits 1.
 - `MakeVcfSampleNameMap` exits 1 when more than 8 inputs fall into one bin of Picard's

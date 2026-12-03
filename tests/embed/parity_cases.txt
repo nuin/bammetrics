@@ -87,6 +87,7 @@ chain_vcf_concordance
 chain_vcf_corners
 chain_vcf_out_gz
 chain_vcf_out_plain
+chain_vcf_plain_index
 chain_vcf_sites_samples
 chain_vcf_sites_split
 chain_vcf_taps
@@ -218,7 +219,6 @@ error_chain_unknown_step_help
 error_chain_vcf_bam_step
 error_chain_vcf_out_cut_gzip
 error_chain_vcf_out_on_bam
-error_chain_vcf_plain_index
 error_chain_vcf_qc
 error_chain_vcf_sample_map
 error_chain_vcf_sites_keep
@@ -355,7 +355,6 @@ error_split_sam_by_library_missing_directory
 error_split_sam_by_library_no_library
 error_split_sam_by_number_of_reads_both
 error_split_sam_by_number_of_reads_none
-error_split_vcfs_plain_index
 error_split_vcfs_strict
 error_telomere_ends
 error_umi_prevalence_assume_sorted
@@ -536,6 +535,7 @@ picard_split_sam_by_number_of_reads_reads
 picard_split_sam_by_number_of_reads_total
 picard_split_vcfs
 picard_split_vcfs_plain_debug
+picard_split_vcfs_plain_index
 picard_telomere
 picard_telomere_multiple_metrics
 picard_telomere_stdout_duplicates

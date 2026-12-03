@@ -103,7 +103,8 @@ fn snps_and_indels_go_to_their_files_and_others_are_dropped() {
         [
             dir.join("s.vcf.gz"),
             dir.join("s.vcf.gz.tbi"),
-            dir.join("i.vcf")
+            dir.join("i.vcf"),
+            dir.join("i.vcf.idx")
         ]
     );
     assert_eq!(
@@ -147,7 +148,9 @@ fn outputs_and_indexes_are_checked_first() {
     assert!(matches!(split(&onto_input), Err(Error::Usage(_))));
     let mut plain_index = options(&dir, &input, false, "s.vcf", "i.vcf");
     plain_index.writer.index_given = true;
-    assert!(matches!(split(&plain_index), Err(Error::Usage(_))));
+    let (_, written) = split(&plain_index).expect("a plain output takes its .idx");
+    assert_eq!(written.len(), 4);
+    assert!(dir.join("s.vcf.idx").exists() && dir.join("i.vcf.idx").exists());
     let no_contigs = dir.join("nocontigs.vcf");
     std::fs::write(
         &no_contigs,
@@ -317,10 +320,17 @@ fn the_index_default_is_the_tools() {
     assert!(default_true.create_index && !default_true.index_given);
     let default_false = WriterOptions::from_invocation_with(&plain, false).expect("options");
     assert!(!default_false.create_index && !default_false.index_given);
-    let (options, note) = default_false
+    let options = default_false
         .for_output("OUTPUT", Path::new("o.vcf"))
         .expect("options");
-    assert!(!options.index && note.is_none());
+    assert!(!options.index);
+    let options = default_true
+        .for_output("OUTPUT", Path::new("o.vcf"))
+        .expect("options");
+    assert_eq!(
+        options.files(Path::new("o.vcf")),
+        [Path::new("o.vcf"), Path::new("o.vcf.idx")]
+    );
     let given = inv(&[
         "I=in.vcf",
         "SNP_OUTPUT=s.vcf.gz",

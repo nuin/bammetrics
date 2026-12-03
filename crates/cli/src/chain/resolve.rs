@@ -123,7 +123,8 @@ fn source_is_vcf(spec: &Spec) -> bool {
 
 /// `-o r.vcf.gz` on a chain whose source is a VCF (docs/chaining.md
 /// section 33): `write r.vcf.gz --index` as the last step when the chain
-/// has no `write` (a plain `.vcf` gets no index, decision D238), with or
+/// has no `write` (a plain `.vcf` gets no index here; `write r.vcf --index`
+/// writes its `.idx`, decision D238), with or
 /// without other steps, and the prefix `r`. A VCF name on a chain of
 /// alignments, or a BAM name on a chain of VCF records, is refused.
 fn vcf_output(spec: &mut Spec, text: &str) -> Result<bool, VerbError> {

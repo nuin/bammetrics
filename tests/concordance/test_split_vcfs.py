@@ -3,8 +3,8 @@
 Truth: compare_vcf's rule with the header rule of vcf_headers.json, on every VCF of
 variant_vcfs.py and types.vcf (vcf_tool_cases.py), plain and gzip input, plain and
 .vcf.gz output, every option. A .vcf.gz output's .tbi answers every tabix query as
-Picard's does. A plain output gets no .idx (docs/07 decision D238): Picard writes one
-under the default CREATE_INDEX, and CREATE_INDEX=true given for a plain name exits 2 here.
+Picard's does. A plain output gets tribble's .idx (docs/07 decision D238 as amended in
+W17), equal to Picard's with its URI, size and time masked (compare_idx).
 Error parity: both fail, and bammetrics leaves no output (Picard leaves the files it
 began). The chain's split step writes the files the tool writes.
 """
@@ -15,7 +15,7 @@ import pytest
 
 from conftest import RESULTS
 from test_vcf_writer import contigs_of, tabix_regions
-from compare import vcf_lines
+from compare import compare_idx, vcf_lines
 from vcf_tool_cases import (BAD_OUTPUT_SUFFIXES, BGZF_OUTPUT_SUFFIXES, INPUTS,
                             REVIEW_CONTIGS, bammetrics, compare_files, corpus, files_in, ours,
                             picard, review_inputs)
@@ -86,18 +86,22 @@ def test_strict(data, tmp_path, name):
     RESULTS.append((f"SplitVcfs STRICT {name}", lines, lines, "every line equal"))
 
 
-def test_plain_outputs_take_no_idx(data, tmp_path):
-    """The default CREATE_INDEX: Picard writes .idx beside plain outputs; bammetrics
-    writes the same VCFs, no .idx, and says so on standard error."""
-    sides = run_split(data, tmp_path, "truth.vcf.gz", ".vcf", "STRICT=false")
-    lines = assert_equal_split(sides, ".vcf", "default index, plain")
-    assert (sides["picard"][1] / "snp.vcf.idx").exists()
-    assert files_in(sides["ours"][1]) == ["indel.vcf", "snp.vcf"]
-    assert "D238" in sides["ours"][0].stderr
-    refused = ours("SplitVcfs", f"I={data / 'truth.vcf'}", f"SNP_OUTPUT={tmp_path / 'x.vcf'}",
-                   f"INDEL_OUTPUT={tmp_path / 'y.vcf'}", "STRICT=false", "CREATE_INDEX=true")
-    assert refused.returncode == 1 and not (tmp_path / "x.vcf").exists(), refused.stderr
-    RESULTS.append(("SplitVcfs plain outputs", lines, lines, "VCFs equal, no .idx"))
+def test_plain_outputs_take_an_idx(data, tmp_path):
+    """The default CREATE_INDEX and CREATE_INDEX=true: both sides write an .idx beside each
+    plain output, equal with the URI, size and time masked."""
+    for args in ([], ["CREATE_INDEX=true"]):
+        run_dir = tmp_path / ("given" if args else "default")
+        run_dir.mkdir()
+        sides = run_split(data, run_dir, "truth.vcf.gz", ".vcf", "STRICT=false", *args)
+        lines = assert_equal_split(sides, ".vcf", "plain outputs " + " ".join(args))
+        assert files_in(sides["ours"][1]) == ["indel.vcf", "indel.vcf.idx", "snp.vcf",
+                                              "snp.vcf.idx"]
+        assert "D238" not in sides["ours"][0].stderr
+        for kind in ("snp", "indel"):
+            problems = compare_idx(sides["picard"][1] / f"{kind}.vcf.idx",
+                                   sides["ours"][1] / f"{kind}.vcf.idx")
+            assert not problems, problems
+    RESULTS.append(("SplitVcfs plain outputs", lines, lines, "VCFs equal, .idx equal masked"))
 
 
 def test_mixed_output_kinds(data, tmp_path):

@@ -1336,7 +1336,7 @@ pub const VCF_WRITER_CASES: &[Case] = &[
     case!("error_chain_vcf_out_cut_gzip", "chain", "VW_CUT", "-o", "OUT/r.vcf.gz"),
     case!("error_chain_split_vcfs_cut_gzip", "chain", "VW_CUT", "split-vcfs", "-o", "OUT/s"),
     case!("error_chain_bam_out_on_vcf", "chain", "VW_CALLS", "-o", "OUT/r.bam"),
-    case!("error_chain_vcf_plain_index", "chain", "VW_CALLS", "write", "OUT/r.vcf", "--index"),
+    case!("chain_vcf_plain_index", "chain", "VW_CALLS", "write", "OUT/r.vcf", "--index"),
     case!("error_chain_vcf_undeclared_filter", "chain", "VW_BAD", "-o", "OUT/r.vcf"),
     case!("error_chain_vcf_qc", "chain", "VW_CALLS", "-o", "OUT/s", "+", "qc"),
 ];
@@ -1348,11 +1348,11 @@ pub const VCF_WRITER_CASES: &[Case] = &[
 #[rustfmt::skip]
 pub const VCF_TOOLS_CASES: &[Case] = &[
     case!("picard_split_vcfs", "SplitVcfs", "I=VW_CALLS", "SNP_OUTPUT=OUT/snp.vcf.gz", "INDEL_OUTPUT=OUT/indel.vcf.gz", "STRICT=false"),
-    // Plain outputs under the default CREATE_INDEX: no .idx, a note; Picard's DEBUG line.
+    // Plain outputs under the default CREATE_INDEX: each with its .idx; Picard's DEBUG line.
     case!("picard_split_vcfs_plain_debug", "SplitVcfs", "I=VT_TYPES", "SNP_OUTPUT=OUT/snp.vcf", "INDEL_OUTPUT=OUT/indel.vcf", "STRICT=false", "VERBOSITY=DEBUG", "CREATE_MD5_FILE=true"),
     case!("verb_split_vcfs", "split-vcfs", "VT_TYPES", "-o", "OUT/t", "--strict", "false"),
     case!("error_split_vcfs_strict", "SplitVcfs", "I=VT_TYPES", "SNP_OUTPUT=OUT/snp.vcf.gz", "INDEL_OUTPUT=OUT/indel.vcf.gz"),
-    case!("error_split_vcfs_plain_index", "SplitVcfs", "I=VT_TYPES", "SNP_OUTPUT=OUT/snp.vcf", "INDEL_OUTPUT=OUT/indel.vcf.gz", "STRICT=false", "CREATE_INDEX=true"),
+    case!("picard_split_vcfs_plain_index", "SplitVcfs", "I=VT_TYPES", "SNP_OUTPUT=OUT/snp.vcf", "INDEL_OUTPUT=OUT/indel.vcf.gz", "STRICT=false", "CREATE_INDEX=true"),
     case!("error_split_vcfs_one_file", "split-vcfs", "VT_TYPES", "--snp-output", "OUT/x.vcf.gz", "--indel-output", "OUT/x.vcf.gz"),
     case!("picard_make_sites_only_vcf", "MakeSitesOnlyVcf", "I=VW_CALLS", "O=OUT/sites.vcf.gz"),
     case!("picard_make_sites_only_vcf_samples", "MakeSitesOnlyVcf", "I=VT_TYPES", "O=OUT/sites.vcf", "SAMPLE=S1", "SAMPLE=NOPE", "CREATE_INDEX=false"),
@@ -1707,7 +1707,10 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
             text.push_str(&bgzf_text(&path));
             continue;
         }
-        if name.ends_with(".tbi") {
+        // A tribble .idx names the VCF's absolute URI and time;
+        // tests/concordance/test_tribble_index.py and crates/cli/tests/
+        // vcf_idx.rs hold its other bytes to Picard's.
+        if name.ends_with(".tbi") || name.ends_with(".vcf.idx") {
             text.push_str("<index not recorded>\n");
             continue;
         }

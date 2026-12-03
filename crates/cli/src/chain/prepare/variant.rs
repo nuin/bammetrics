@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use bammetrics_core::split_vcfs;
 use bammetrics_core::stage::{self, Kind};
-use bammetrics_core::vcf_writer::{VcfFormat, VcfOptions};
+use bammetrics_core::vcf_writer::VcfOptions;
 
 use super::{
     COMPRESSION_LEVEL, Context, Draft, INDEX, MD5, OUTPUT_FORMAT, Planned, PlannedFile, Position,
@@ -179,17 +179,16 @@ pub(super) fn split_step(
     argv.retain(|arg| !arg.starts_with("OUTPUT=") && !arg.starts_with("O="));
     stage::variant::VariantStep::tool_split(tool, &inv).map_err(|e| draft.core(verb, &e))?;
     let options = split_vcfs::Options::from_invocation(&inv).map_err(|e| draft.core(verb, &e))?;
-    let mut notes = inv.notes;
+    let notes = inv.notes;
     let mut files = Vec::new();
     for (option, path) in [
         ("SNP_OUTPUT", &options.snp_output),
         ("INDEL_OUTPUT", &options.indel_output),
     ] {
-        let (vcf, note) = options
+        let vcf = options
             .writer
             .for_output(option, path)
             .map_err(|e| draft.core(verb, &e))?;
-        notes.extend(note);
         for file in vcf.files(path) {
             let kind = if file == *path {
                 KIND
@@ -342,17 +341,9 @@ pub(super) fn write_step(
                     .from(given.spelled.clone())
             })?;
     }
-    options.check(&path).map_err(|e| {
-        let error = draft.error(VerbError::core(super::VERB, &e));
-        if VcfFormat::of(&path).is_ok_and(|f| f == VcfFormat::Plain) && options.index {
-            error.hint(format!(
-                "write {}.gz --index writes a block-compressed VCF and its .tbi",
-                path.display()
-            ))
-        } else {
-            error
-        }
-    })?;
+    options
+        .check(&path)
+        .map_err(|e| draft.error(VerbError::core(super::VERB, &e)))?;
     let kinds = [KIND, "index", "md5"];
     let mut files = vec![PlannedFile {
         path: path.clone(),

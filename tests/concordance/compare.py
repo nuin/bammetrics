@@ -533,3 +533,41 @@ def compare_vcf(tool, inputs, picard_args=(), bam_args=None, workdir=None, outco
     assert not problems, f"{what}:\n  " + "\n  ".join(problems[:20])
     return Written("equal", vcf_header_lines(lines, drop), vcf_records(lines))
 
+
+
+def idx_header(data):
+    """The fields of a tribble .idx header (htsjdk AbstractIndex.writeHeader) and the
+    offset where the URI, size and time end: magic, type, version, URI, size, time."""
+    if data[:4] != b"TIDX":
+        raise ValueError("not a tribble index: no TIDX magic")
+    end = data.index(b"\0", 12)
+    size, time = struct.unpack_from("<qq", data, end + 1)
+    kind, version = struct.unpack_from("<ii", data, 4)
+    return {"type": kind, "version": version, "uri": data[12:end].decode("latin-1"),
+            "size": size, "time": time, "rest": end + 17}
+
+
+def compare_idx(picard_idx, ours_idx):
+    """The tribble .idx of each side with its URI, file size and time masked (they name
+    each side's own file), every other byte equal. Returns the problems, and checks the
+    size and URI ours names are its own VCF's."""
+    picard_bytes, ours_bytes = Path(picard_idx).read_bytes(), Path(ours_idx).read_bytes()
+    problems = []
+    try:
+        p, o = idx_header(picard_bytes), idx_header(ours_bytes)
+    except ValueError as error:
+        return [f"{ours_idx}: {error}"]
+    vcf = Path(str(ours_idx)[:-len(".idx")])
+    if o["size"] != vcf.stat().st_size:
+        problems.append(f"size {o['size']} is not the VCF's {vcf.stat().st_size}")
+    if o["uri"] != vcf.resolve().as_uri() and o["uri"] != vcf.absolute().as_uri():
+        problems.append(f"URI {o['uri']} is not the VCF's")
+    if (p["type"], p["version"]) != (o["type"], o["version"]):
+        problems.append(f"type and version {o['type']}, {o['version']}: Picard's are "
+                        f"{p['type']}, {p['version']}")
+    if picard_bytes[p["rest"]:] != ours_bytes[o["rest"]:]:
+        a, b = picard_bytes[p["rest"]:], ours_bytes[o["rest"]:]
+        at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        problems.append(f"the index differs after the header at byte {at} "
+                        f"(Picard {len(a)} bytes, ours {len(b)})")
+    return problems
