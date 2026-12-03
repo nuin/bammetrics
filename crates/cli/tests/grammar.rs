@@ -78,8 +78,13 @@ fn bodies(dir: &Path) -> BTreeMap<String, String> {
             }
             continue;
         }
-        // A BGZF VCF and its .tbi are bytes: compared as they are.
-        let bytes = fs::read(&path).expect("read");
+        // A BGZF VCF and its .tbi are bytes: compared as they are. A tribble
+        // .idx names its VCF's path and time: those are cut out.
+        let mut bytes = fs::read(&path).expect("read");
+        if path.extension().is_some_and(|e| e == "idx") && bytes.starts_with(b"TIDX") {
+            let uri_end = 12 + bytes[12..].iter().position(|&b| b == 0).expect("a URI");
+            bytes.drain(12..uri_end + 17);
+        }
         let text =
             String::from_utf8(bytes).unwrap_or_else(|binary| format!("{:?}", binary.into_bytes()));
         let body: Vec<&str> = text.lines().filter(|l| !l.starts_with("# ")).collect();
