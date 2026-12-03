@@ -83,6 +83,7 @@ check-terminator-block                             CheckTerminatorBlock
 split-vcfs                                         SplitVcfs
 make-sites-only-vcf                                MakeSitesOnlyVcf
 make-vcf-sample-name-map                           MakeVcfSampleNameMap
+filter-vcf                                         FilterVcf
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

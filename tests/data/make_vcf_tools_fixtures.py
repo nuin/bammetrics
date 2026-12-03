@@ -5,6 +5,11 @@ MakeSitesOnlyVcf and MakeVcfSampleNameMap (wave W16).
               NO_VARIATION, `*` alleles, lower-case bases), samples S2 and S1
               (tests/concordance/vcf_tool_cases.py TYPES)
   u.vcf       tests/data/vcf_writer/truth.vcf with its one sample named U
+  filter_edges.vcf    the FilterVcf corners (wave W17): samples B and A out of sorted
+              order, FS and QD in INFO, a flag, haploid, mixed, triploid and no-call
+              genotypes, GQ 150, GQ and DP absent, PL, GL, PS and an input FT, every
+              FILTER form, records on c1 of c1 and c2
+  filter_nocontig.vcf filter_edges.vcf without its ##contig lines
 
 With --idx it also writes tests/data/vcf_tools/idx (wave W17, docs/07 D238): each VCF
 below as Picard VcfFormatConverter CREATE_INDEX=true writes it, with Picard's tribble
@@ -41,6 +46,62 @@ def types_text():
 
 SITES_HEADER = ("##fileformat=VCFv4.2\n##contig=<ID=c1,length=5000>\n"
                 "##contig=<ID=c2,length=3000>\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n")
+
+
+FILTER_HEADER = """##fileformat=VCFv4.2
+##contig=<ID=c1,length=5000>
+##contig=<ID=c2,length=3000>
+##FILTER=<ID=LowQual,Description="Low quality">
+##FILTER=<ID=a,Description="a">
+##FILTER=<ID=b,Description="b">
+##INFO=<ID=FS,Number=1,Type=Float,Description="Fisher strand">
+##INFO=<ID=QD,Number=1,Type=Float,Description="Quality by depth">
+##INFO=<ID=FL,Number=0,Type=Flag,Description="A flag">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Likelihoods">
+##FORMAT=<ID=GL,Number=G,Type=Float,Description="Log likelihoods">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">
+#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tB\tA
+"""
+
+# (POS, ALT, FILTER, INFO, FORMAT, B, A) on c1, REF A, QUAL 50.
+FILTER_RECORDS = [
+    (100, "C", "PASS", "FS=3.5;QD=1.5", "GT:AD:DP:GQ", "0/1:10,10:20:30", "0/0:20,0:20:30"),
+    (110, "C", "LowQual", "FS=70", "GT:AD:DP:GQ", "0/1:10,10:20:30", "0/1:12,8:20:30"),
+    (120, "C", ".", "QD=2.5", "GT:AD:DP:GQ", "0/1:2,18:20:30", "0/1:3,17:20:30"),
+    (130, "C", "PASS", ".", "GT:AD:DP:GQ", "1/0:2,18:20:30", "0/0:20,0:20:30"),
+    (140, "C,G", "a;b", ".", "GT:AD:DP:GQ", "1/2:2,18,5:20:30", "0/1:5,5,0:20:30"),
+    (150, "C", "PASS", "FL", "GT:DP:GQ", "0:20:30", "1:20:30"),
+    (160, "C", "PASS", ".", "GT:DP:GQ", "./1:20:30", "./.:.:."),
+    (170, "C", "PASS", ".", "GT:DP:GQ", "./.:.:.", "./.:.:."),
+    (180, "C", "PASS", ".", "GT:AD:DP:GQ", "0/0/1:10,10:20:30", "0/0:20,0:20:30"),
+    (190, "C", "PASS", ".", "GT:DP:GQ", "0/1:20:150", "0/0:20:150"),
+    (200, "C", "PASS", ".", "GT", "0/1", "0/0"),
+    (210, "C", "PASS", ".", "GT:PL:GQ:DP", "0/1:30,0,40:30:20", "0/0:0,30,300:30:20"),
+    (220, "C", "PASS", ".", "GT:GL:GQ:DP", "0/1:-3,0,-4:30:20", "0/0:0,-3,-30:30:20"),
+    (230, "C", "PASS", ".", "GT:PS:GQ:DP", "0|1:230:30:20", "0|0:230:30:20"),
+    (240, "C", "PASS", ".", "GT:FT:GQ:DP", "0/1:q1;q2:30:20", "0/0:PASS:30:20"),
+    (250, "C", "PASS", "FS=Infinity", "GT:GQ:DP", "0/1:30:20", "0/0:30:20"),
+    (260, "C", "PASS", "FS=-inf", "GT:GQ:DP", "0/1:30:20", "0/0:30:20"),
+    (270, "C", "PASS", "FS=1e2", "GT:GQ:DP", "0/1:30:20", "0/0:30:20"),
+    (280, "C", "PASS", "QD=nan", "GT:GQ:DP", "0/1:30:20", "0/0:30:20"),
+    (290, "C", "PASS", "FS=0x1p3", "GT:GQ:DP", "0/1:30:20", "0/0:30:20"),
+    (300, "C", "PASS", ".", "GT:GQ:DP", "0/0:3:3", "0/0:3:3"),
+    (310, "C", "PASS", ".", "GT:GQ:DP", "0/1:3:20", "0/0:30:20"),
+    (320, "C", "PASS", ".", "GT:GQ:DP", "0/1:3:20", "1/1:30:20"),
+]
+
+
+def filter_edges(contigs=True):
+    text = FILTER_HEADER + "".join(
+        "\t".join(["c1", str(pos), ".", "A", alt, "50", *rest]) + "\n"
+        for pos, alt, *rest in FILTER_RECORDS)
+    if not contigs:
+        text = "".join(l for l in text.splitlines(keepends=True) if not l.startswith("##contig"))
+    return text
 
 
 def site(contig, pos, ref="A", alt="G"):
@@ -87,6 +148,8 @@ def main():
     (OUT / "types.vcf").write_text(types_text())
     truth = (HERE / "vcf_writer" / "truth.vcf").read_text()
     (OUT / "u.vcf").write_text(truth.replace("\tFORMAT\tT\n", "\tFORMAT\tU\n", 1))
+    (OUT / "filter_edges.vcf").write_text(filter_edges())
+    (OUT / "filter_nocontig.vcf").write_text(filter_edges(contigs=False))
     for path in sorted(OUT.iterdir()):
         print(path.relative_to(HERE.parent.parent))
     return 0

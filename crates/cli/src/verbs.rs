@@ -834,6 +834,16 @@ pub const VERBS: &[Verb] = &[
             Files::Bam,
         )
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes a VCF as Picard's FilterVcf does: every record kept, its FILTER set from              the allele balance (--min-ab), strand bias (--max-fs) and QD (--min-qd) filters,              each genotype filtered LowGQ or LowDP (--min-gq, --min-dp) in FT, and              AllGtsFiltered when every variant genotype is; -o gets a .tbi beside a .vcf.gz,              an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("filter-vcf", "FilterVcf", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
