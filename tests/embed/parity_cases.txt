@@ -1,4 +1,4 @@
-# 569 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 575 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -150,6 +150,8 @@ error_chain_filter_sam_reads_reads_files
 error_chain_fix_mate_information_assume_sorted
 error_chain_format_first
 error_chain_free_space
+error_chain_gather_vcfs
+error_chain_gather_vcfs_on_bam
 error_chain_interval_list_to_bed
 error_chain_interval_list_tools
 error_chain_keep_and_write
@@ -273,6 +275,8 @@ error_fix_mate_information_two_inputs_in_place
 error_gather_bam_files_cram_name
 error_gather_bam_files_missing
 error_gather_bam_files_sam_name
+error_gather_vcfs_order
+error_gather_vcfs_output
 error_hs_no_targets
 error_index_depth_cram
 error_index_depth_stop_after
@@ -435,6 +439,8 @@ picard_fix_mate_information_queryname
 picard_fix_mate_information_sam
 picard_gather_bam_files
 picard_gather_bam_files_sam
+picard_gather_vcfs
+picard_gather_vcfs_reorder
 picard_gc_bias_no_reference
 picard_gc_bias_stdout
 picard_hs_metrics
