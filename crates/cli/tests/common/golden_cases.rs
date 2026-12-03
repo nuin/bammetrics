@@ -1372,6 +1372,14 @@ pub const VCF_TOOLS_CASES: &[Case] = &[
     case!("error_chain_vcf_sites_keep", "chain", "VW_CALLS", "make-sites-only-vcf", "--keep", "-o", "OUT/r.vcf.gz"),
     case!("error_chain_vcf_sample_map", "chain", "VW_CALLS", "make-vcf-sample-name-map", "-o", "OUT/r"),
     case!("error_chain_split_vcfs_on_bam", "chain", "MD", "split-vcfs", "-o", "OUT/r"),
+    // Wave W17: RenameSampleInVcf. CREATE_INDEX defaults to false.
+    case!("picard_rename_sample_in_vcf", "RenameSampleInVcf", "I=VT_ONE", "O=OUT/renamed.vcf", "NEW_SAMPLE_NAME=RENAMED"),
+    case!("picard_rename_sample_in_vcf_index", "RenameSampleInVcf", "I=VW_TRUTH", "O=OUT/renamed.vcf.gz", "NEW_SAMPLE_NAME=RENAMED", "OLD_SAMPLE_NAME=T", "CREATE_INDEX=true"),
+    case!("verb_rename_sample_in_vcf", "rename-sample-in-vcf", "VT_ONE", "-o", "OUT/renamed.vcf", "--new-sample-name", "X"),
+    case!("error_rename_sample_in_vcf_two_samples", "RenameSampleInVcf", "I=VW_CALLS", "O=OUT/renamed.vcf", "NEW_SAMPLE_NAME=X"),
+    case!("error_rename_sample_in_vcf_old_name", "rename-sample-in-vcf", "VT_ONE", "-o", "OUT/renamed.vcf", "--new-sample-name", "X", "--old-sample-name", "T"),
+    case!("chain_vcf_rename_sites", "chain", "VT_ONE", "rename-sample-in-vcf", "--new-sample-name", "X", "make-sites-only-vcf", "rename-sample-in-vcf", "--new-sample-name", "Y", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_rename_on_bam", "chain", "MD", "rename-sample-in-vcf", "--new-sample-name", "X", "-o", "OUT/r"),
 ];
 
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
