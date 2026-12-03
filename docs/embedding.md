@@ -331,7 +331,7 @@ job.free()
 
 ### R
 
-An extendr package over the Rust job API. `bm_version`, `bm_tools`, `bm_run_tool`, `bm_chain`, `bm_read_table`, `bm_job_start`, `bm_job_cancel`, `bm_job_wait`, and one function per registry tool (77, snake case of the Picard name, generated into `R/tools.R` by `UPDATE_R=1 cargo test -p bammetrics-core r_functions`).
+An extendr package over the Rust job API. `bm_version`, `bm_tools`, `bm_run_tool`, `bm_chain`, `bm_read_table`, `bm_job_start`, `bm_job_cancel`, `bm_job_wait`, and one function per registry tool (82, snake case of the Picard name, generated into `R/tools.R` by `UPDATE_R=1 cargo test -p bammetrics-core r_functions`).
 
 ```sh
 scripts/embed-r.sh mac       # R CMD INSTALL bindings/r, testthat
@@ -390,7 +390,7 @@ A skipped step in manifest 2 has `status` `ok` and `skipped` `true`, so a script
 # insert-size
 # alignment-summary
 # quality-yield
-# 77
+# 82
 # 22
 ```
 

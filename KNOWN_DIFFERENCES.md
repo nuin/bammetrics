@@ -2072,6 +2072,28 @@ Where it differs:
   exits 2 (D254). The tool alone writes keys the header lacks there, as Picard does.
 - The verb `make-sites-only-vcf` exits 2 for an output name htsjdk cannot type (`o.txt`,
   `o.VCF`); the Picard face exits 1, as Picard does.
+- `UpdateVcfSequenceDictionary`, `FilterVcf`, `FixVcfHeader` and `GatherVcfs` refuse an
+  `OUTPUT` that is an input by device and inode before any byte (Picard truncates or
+  empties it), and a failed run leaves no file and keeps an earlier `OUTPUT` (Picard
+  leaves a partial VCF, a partial `.idx` or 0 bytes; `GatherVcfs` deletes the earlier
+  file) (D262, D265, D266, D268). `FixVcfHeader` also refuses `HEADER` as `OUTPUT`.
+- `UpdateVcfSequenceDictionary SEQUENCE_DICTIONARY` holds at most 256 MiB of text and
+  4,000,000 `@SQ` lines (D263); a `.bcf` dictionary exits 2 (W20).
+- `FilterVcf` rejects `JAVASCRIPT_FILE` (`JS`) as an unknown option (D16).
+- After `filter-vcf` in a chain, `write r.vcf.gz --index` writes a `.tbi` that lists the
+  header's contigs; the tool alone lists only the contigs with records, as Picard (D264).
+  The VCF text is the same.
+- After `fix-vcf-header` in a chain, a bare INFO flag reads back as `FLG=.` in the next
+  step (D260). `fix-vcf-header` without `--header` is not a chain step (D258), and the
+  verb refuses standard input.
+- `FixVcfHeader` on a `.vcf.gz` with a record on a contig the new dictionary lacks exits
+  1 with its own message; Picard throws a `NullPointerException` (D266). Its log lines
+  are not printed.
+- `GatherVcfs` in block-copy mode deflates again the one block of each later input that
+  holds both header and records; its bytes are zlib-rs bytes, Picard's are the JDK's.
+  Every other block is copied as Picard copies it, and the file inflates to the same
+  text (D268). A non-numeric `##contig` `length` matches any length; Picard throws.
+  `gather-vcfs` is not a chain step (D259).
 
 ## Not in Picard
 

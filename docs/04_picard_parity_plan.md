@@ -141,17 +141,17 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | VcfToAdpc | Arrays | out | Array export. | none |
 | FifoBuffer | Other | out | Stream buffer. Shipped in 0.22.0 (wave W04 of docs/07): standard input to standard output, Picard's log lines. S | mbuffer, pv |
 | SortGff | Other | out | GFF sort. | gff3sort |
-| FilterVcf | Variant | out | Hard filtering. | bcftools filter |
-| FixVcfHeader | Variant | out | Header edit. | bcftools reheader |
-| GatherVcfs | Variant | out | Scatter-gather. | bcftools concat |
+| FilterVcf | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): `MIN_AB`, `MIN_DP`, `MIN_GQ`, `MAX_FS`, `MIN_QD`, `AllGtsFiltered`, the `.vcf.gz` `.tbi` without a dictionary; `JAVASCRIPT_FILE` rejected (D16); a transform of a VCF chain. M | bcftools filter |
+| FixVcfHeader | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): the header of `HEADER` (`ENFORCE_SAME_SAMPLES`) or the input's header with the lines it lacks, the index always written; a transform of a VCF chain with `HEADER` only (D258). M | bcftools reheader |
+| GatherVcfs | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): the conventional gather and the BGZF block copy, `REORDER_INPUT_BY_FIRST_VARIANT`, list files; not a chain step (D259). M | bcftools concat |
 | LiftoverVcf | Variant | out | Liftover. | CrossMap |
 | MakeSitesOnlyVcf | Variant | core | Shipped in wave W16 of docs/07 (0.34.0) over the VCF writer: genotypes dropped or cut to `SAMPLE`, a transform of a VCF chain. S | bcftools view -G |
 | MakeVcfSampleNameMap | Variant | core | Shipped in wave W16 of docs/07 (0.34.0): the sample map byte for byte, input then sample, in the order of Picard's `HashMap`. S | bcftools query -l |
 | MergeVcfs | Variant | out | VCF merge. | bcftools merge |
-| RenameSampleInVcf | Variant | out | Rename. | bcftools reheader -s |
+| RenameSampleInVcf | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): the one sample renamed, records as read, `CREATE_INDEX` default false (D257); a transform of a VCF chain. S | bcftools reheader -s |
 | SortVcf | Variant | out | Sort. | bcftools sort |
 | SplitVcfs | Variant | core | Shipped in wave W16 of docs/07 (0.34.0) over the VCF writer: SNP and indel files renamed as one set, `STRICT`, a split step of a VCF chain. S | bcftools view -v |
-| UpdateVcfSequenceDictionary | Variant | out | Header contig update. | bcftools reheader |
+| UpdateVcfSequenceDictionary | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): the `##contig` lines of any `SEQUENCE_DICTIONARY` htsjdk reads (`.dict`, FASTA, SAM, BAM, CRAM, VCF, interval list), `CREATE_INDEX` default false; a transform of a VCF chain. S | bcftools reheader |
 | VcfFormatConverter | Variant | out | VCF/BCF conversion. | bcftools view |
 | VcfToIntervalList | Variant | core | Shipped in 0.30.0 (wave W12 of docs/07) over `interval_ops`: each record checked as htsjdk's codec checks its site, neighbours merged in file order, `INCLUDE_FILTERED`, `VARIANT_ID_METHOD`. S | bcftools query plus BedToIntervalList |
 
