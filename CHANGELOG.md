@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.35.0
+
+Wave W17: five Picard VCF tools (`RenameSampleInVcf`, `UpdateVcfSequenceDictionary`, `FixVcfHeader`, `FilterVcf`, `GatherVcfs`) and the tribble `.idx` of a plain VCF. Filled by the last task of the wave.
+
 ## 0.34.7
 
 Wave E7: language bindings over `bammetrics-embed` (Go, Java, Nim, R, Elixir), built and tested locally, none published (EQ9). No registry tool (77 tools). No change in metric output. The C ABI stays `BM_ABI_VERSION` 1 with 13 exports.

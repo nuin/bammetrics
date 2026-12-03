@@ -1,6 +1,6 @@
 [package]
 name = "bammetrics"
-version = "0.34.7"
+version = "0.35.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.91"
