@@ -1471,3 +1471,18 @@ make_sites_only_vcf <- function(input, output, sample = NULL, create_index = NUL
 make_vcf_sample_name_map <- function(input, output) {
   .bm_tool("MakeVcfSampleNameMap", list(INPUT = input, OUTPUT = output))
 }
+
+#' GatherVcfs: no rows; OUTPUT gets the records of every INPUT VCF in the order given
+#' under the header of the first, after checking their dictionaries, samples and first
+#' records; BGZF inputs into a .vcf.gz OUTPUT are block copied as Picard copies them.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param comment character vector (Picard COMMENT)
+#' @param reorder_input_by_first_variant logical (Picard REORDER_INPUT_BY_FIRST_VARIANT)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+gather_vcfs <- function(input, output, comment = NULL, reorder_input_by_first_variant = NULL, create_index = NULL, compression_level = NULL) {
+  .bm_tool("GatherVcfs", list(INPUT = input, OUTPUT = output, COMMENT = comment, REORDER_INPUT_BY_FIRST_VARIANT = reorder_input_by_first_variant, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level))
+}

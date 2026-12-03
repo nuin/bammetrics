@@ -844,6 +844,17 @@ fn cases(built: &Built) -> Vec<Case> {
             option: None,
             picard_outputs: single,
         },
+        Case {
+            verb: "gather-vcfs",
+            class: "GatherVcfs",
+            verb_args: strings(&[&built.vcf, &built.vcf]),
+            picard_args: strings(&[
+                &format!("I={}", built.vcf),
+                &format!("I={}", built.vcf),
+            ]),
+            option: Some(("REORDER_INPUT_BY_FIRST_VARIANT", "true")),
+            picard_outputs: sites_vcf,
+        },
     ]
 }
 
@@ -889,7 +900,7 @@ fn named_output(verb: &str) -> Option<&'static str> {
         "add-comments-to-bam" | "gather-bam-files" | "merge-sam-files" | "reorder-sam" => {
             Some("bam")
         }
-        "make-sites-only-vcf" => Some("vcf"),
+        "make-sites-only-vcf" | "gather-vcfs" => Some("vcf"),
         _ => None,
     }
 }
@@ -1005,7 +1016,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 77);
+    assert_eq!(classes.len(), 78);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

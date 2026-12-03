@@ -1786,6 +1786,19 @@ def make_vcf_sample_name_map(
     """MakeVcfSampleNameMap: writes OUTPUT, a TSV of one line per input VCF: the input as
     given, a tab, and the one sample its header names. Returns one row per line."""
 
+def gather_vcfs(
+    input: _Paths,
+    *,
+    output: _Path,
+    comment: str | Sequence[str] | None = None,
+    reorder_input_by_first_variant: bool | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+) -> list[dict[str, Any]]:
+    """GatherVcfs: no rows; OUTPUT gets the records of every INPUT VCF in the order given
+    under the header of the first, after checking their dictionaries, samples and first
+    records; BGZF inputs into a .vcf.gz OUTPUT are block copied as Picard copies them."""
+
 # END registry tools
 
 def alignment_summary(

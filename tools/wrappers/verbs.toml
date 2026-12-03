@@ -304,6 +304,10 @@ out = ".vcf.gz"
 group = "vcf"
 out = ".txt"
 
+[verb.gather-vcfs]
+group = "vcf"
+out = ".vcf.gz"
+
 [verb.accumulate-quality-yield]
 group = "formats"
 out = ".quality_yield_metrics"
