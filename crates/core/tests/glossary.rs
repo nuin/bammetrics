@@ -336,6 +336,14 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         vec![format!("I={calls}"), out("sites.vcf.gz")],
     );
     args.insert(
+        "UpdateVcfSequenceDictionary",
+        vec![
+            format!("I={calls}"),
+            out("updated.vcf.gz"),
+            format!("SD={DATA}/chr1.dict"),
+        ],
+    );
+    args.insert(
         "MakeVcfSampleNameMap",
         vec![format!("I={calls}"), out("cohort.sample_map")],
     );

@@ -818,6 +818,24 @@ pub const VERBS: &[Verb] = &[
     Verb {
         input: "VCF",
         about: Some(
+            "writes a VCF as Picard's UpdateVcfSequenceDictionary does: every record as read \
+             under a header whose ##contig lines are those of --sequence-dictionary (a .dict, \
+             a FASTA with its .dict, a SAM, BAM or CRAM, a VCF or an interval list); -o gets a \
+             .tbi beside a .vcf.gz with --create-index.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        reads: &["SEQUENCE_DICTIONARY"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb(
+            "update-vcf-sequence-dictionary",
+            "UpdateVcfSequenceDictionary",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
             "writes a sample map as Picard's MakeVcfSampleNameMap does: one line per input VCF, \
              the input as given, a tab, and the one sample its header names, in Picard's \
              order.",

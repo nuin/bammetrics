@@ -384,6 +384,7 @@ table.
 | `check-terminator-block` | CheckTerminatorBlock (a BGZF file: a BAM, a bgzip VCF; its last 64 KiB are read) | `HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` on standard output; exit 100 on `DEFECTIVE` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
+| `update-vcf-sequence-dictionary` | UpdateVcfSequenceDictionary (a VCF; `--sequence-dictionary`) | `-o` VCF, block-compressed for a name ending in `.gz`; a `.tbi` or `.idx` only with `--create-index` |
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
@@ -2414,6 +2415,41 @@ and `INFO` as read (`AN` and `AF` stay). The header keeps every line; its sample
 - In a chain it is a transform of a VCF stream that leaves the stream `sites`:
   `bammetrics chain calls.vcf.gz make-sites-only-vcf -o sites.vcf.gz`.
 - Python `make_sites_only_vcf(vcf, output=..., sample=[...])` returns one row: `records`.
+
+### update-vcf-sequence-dictionary
+
+```bash
+bammetrics update-vcf-sequence-dictionary calls.vcf.gz -o updated.vcf.gz --sequence-dictionary ref.dict
+bammetrics update-vcf-sequence-dictionary calls.vcf -o updated.vcf --sequence-dictionary ref.fa --create-index
+bammetrics UpdateVcfSequenceDictionary I=calls.vcf.gz O=updated.vcf.gz SD=ref.dict
+```
+
+Picard 3.5.0's `UpdateVcfSequenceDictionary`: every record as read, under a header whose
+`##contig` lines are those of `--sequence-dictionary`, in the dictionary's order. A contig
+line keeps its `ID`, its `length` (0 when the source has none) and its `assembly` (`AS` of
+an `@SQ` line, `assembly=` of a VCF); `M5`, `SP`, `UR`, `AN` and the input's own contig
+lines are dropped.
+
+- The dictionary's type comes from its name, as htsjdk tells it: a FASTA (`.fa`, `.fasta`,
+  `.fna`, `.fas`, `.txt`, each also `.gz`; its `.dict` is read), `.dict`, `.cram`, `.sam`,
+  `.bam`, a VCF (`.vcf`, `.vcf.gz`, `.vcf.bgz`; a `.bcf` exits 2) or `.interval_list`
+  (also `.gz`). Another name exits 1 with htsjdk's list of types.
+- A text dictionary is read as `SAMTextHeaderCodec` reads it at `SILENT`: an `@SQ` line
+  without `SN` or `LN` is dropped, `LN` is a Java `int`, the name stops at the first
+  whitespace, a name outside the SAM pattern or given twice exits 1. An empty dictionary
+  writes no `##contig` line. A VCF with no `##contig` line exits 1 (Picard's
+  `NullPointerException`). `--validation-stringency` reaches only a `.sam` dictionary.
+- `--create-index` defaults to false. With it a `.vcf.gz` gets its `.tbi` and a plain
+  `.vcf` its `.idx`; a record on a contig the new dictionary lacks, or past its length,
+  exits 1 with no file. Without it no record is checked against the dictionary.
+- The input's contig names are not checked. `--validation-stringency` does not let a key
+  the header lacks through, at any level. `--create-md5-file` is accepted and ignored.
+- A failed run leaves no file and keeps an earlier `-o`; Picard leaves a partial one.
+- In a chain it is a transform of a VCF stream that leaves the stream `dictionary`:
+  `bammetrics chain calls.vcf.gz update-vcf-sequence-dictionary --sequence-dictionary ref.dict -o r.vcf.gz`.
+  The step takes no `-o`, `--create-index` or `--compression-level`; `write` does.
+- Python `update_vcf_sequence_dictionary(vcf, output=..., sequence_dictionary=...)` returns
+  one row: `records`.
 
 ### make-vcf-sample-name-map
 

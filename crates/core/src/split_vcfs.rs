@@ -493,7 +493,7 @@ fn read_text_dictionary(path: &Path) -> Result<vcf::Dictionary> {
 /// byte occurs inside a UTF-8 sequence, so these cuts are the cuts of the
 /// decoded text. `after_cr` carries a `\r` that ended the last line. Gives
 /// the bytes consumed, 0 at the end.
-fn read_any_line(
+pub(crate) fn read_any_line(
     reader: &mut impl std::io::BufRead,
     line: &mut Vec<u8>,
     after_cr: &mut bool,
