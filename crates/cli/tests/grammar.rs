@@ -848,10 +848,7 @@ fn cases(built: &Built) -> Vec<Case> {
             verb: "gather-vcfs",
             class: "GatherVcfs",
             verb_args: strings(&[&built.vcf, &built.vcf]),
-            picard_args: strings(&[
-                &format!("I={}", built.vcf),
-                &format!("I={}", built.vcf),
-            ]),
+            picard_args: strings(&[&format!("I={}", built.vcf), &format!("I={}", built.vcf)]),
             option: Some(("REORDER_INPUT_BY_FIRST_VARIANT", "true")),
             picard_outputs: sites_vcf,
         },
