@@ -300,19 +300,23 @@ group = "vcf"
 group = "vcf"
 out = ".vcf.gz"
 
-[verb.filter-vcf]
-group = "vcf"
-out = ".vcf.gz"
-
-[verb.fix-vcf-header]
-group = "vcf"
-out = ".vcf.gz"
-
 [verb.make-vcf-sample-name-map]
 group = "vcf"
 out = ".txt"
 
 [verb.rename-sample-in-vcf]
+group = "vcf"
+out = ".vcf.gz"
+
+[verb.update-vcf-sequence-dictionary]
+group = "vcf"
+out = ".vcf.gz"
+
+[verb.filter-vcf]
+group = "vcf"
+out = ".vcf.gz"
+
+[verb.fix-vcf-header]
 group = "vcf"
 out = ".vcf.gz"
 

@@ -244,7 +244,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
         return super::usage(format!(
             "{place}: {} reads a {} file of its own: it cannot be a step; a VCF stream takes \
              write, the taps variant-calling and genotype-concordance, the transforms \
-             make-sites-only-vcf and rename-sample-in-vcf and the split split-vcfs",
+             make-sites-only-vcf, rename-sample-in-vcf, update-vcf-sequence-dictionary, \
+             filter-vcf and fix-vcf-header, and the split split-vcfs",
             verb.class, verb.input
         ))
         .hint(format!(
@@ -265,8 +266,9 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     ));
     match kind {
         Kind::Variants => error.hint(
-            "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf and rename-sample-in-vcf are transforms, \
-             split-vcfs a split, variant-calling and \
+            "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf, \
+             rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf and \
+             fix-vcf-header are transforms, split-vcfs a split, variant-calling and \
              genotype-concordance are taps",
         ),
         Kind::Alignments => error.hint(format!(

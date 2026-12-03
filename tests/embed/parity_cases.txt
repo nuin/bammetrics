@@ -1,4 +1,4 @@
-# 574 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 595 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -85,6 +85,7 @@ chain_two_mark_duplicates
 chain_umi_prevalence
 chain_vcf_concordance
 chain_vcf_corners
+chain_vcf_filter
 chain_vcf_fix_header
 chain_vcf_out_gz
 chain_vcf_out_plain
@@ -150,6 +151,7 @@ error_chain_empty_prefix
 error_chain_empty_step
 error_chain_fifo_buffer
 error_chain_filter_sam_reads_reads_files
+error_chain_filter_vcf_on_bam
 error_chain_fix_mate_information_assume_sorted
 error_chain_format_first
 error_chain_free_space
@@ -274,6 +276,8 @@ error_filter_sam_reads_intervals_without_mc
 error_filter_sam_reads_javascript
 error_filter_sam_reads_no_list
 error_filter_sam_reads_pairs_on_coordinate
+error_filter_vcf_javascript
+error_filter_vcf_no_contigs
 error_fix_mate_information_index_order
 error_fix_mate_information_missing_mate
 error_fix_mate_information_two_inputs_in_place
@@ -441,6 +445,9 @@ picard_exon_coverage_bed12_stdout
 picard_filter_sam_reads_aligned
 picard_filter_sam_reads_read_list
 picard_filter_sam_reads_tags
+picard_filter_vcf
+picard_filter_vcf_no_contigs
+picard_filter_vcf_plain
 picard_fix_mate_information
 picard_fix_mate_information_merged
 picard_fix_mate_information_queryname

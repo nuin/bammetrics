@@ -1778,19 +1778,6 @@ def make_sites_only_vcf(
     with those of the SAMPLE names only, the site columns and INFO as read. Returns one
     row: the records written."""
 
-def update_vcf_sequence_dictionary(
-    input: _Path,
-    *,
-    output: _Path,
-    sequence_dictionary: _Path,
-    create_index: bool | None = None,
-    compression_level: int | None = None,
-    validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
-    """UpdateVcfSequenceDictionary: writes OUTPUT: every record of the VCF under a header
-    whose ##contig lines are those of SEQUENCE_DICTIONARY (ID, length and assembly
-    only). Returns one row: the records written."""
-
 def make_vcf_sample_name_map(
     input: _Paths,
     *,
@@ -1811,6 +1798,36 @@ def rename_sample_in_vcf(
 ) -> list[dict[str, Any]]:
     """RenameSampleInVcf: writes OUTPUT: the VCF with its one sample renamed to
     NEW_SAMPLE_NAME, records as read. Returns one row: the records written."""
+
+def update_vcf_sequence_dictionary(
+    input: _Path,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """UpdateVcfSequenceDictionary: writes OUTPUT: every record of the VCF under a header
+    whose ##contig lines are those of SEQUENCE_DICTIONARY (ID, length and assembly
+    only). Returns one row: the records written."""
+
+def filter_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    min_ab: float | None = None,
+    min_dp: int | None = None,
+    min_gq: int | None = None,
+    max_fs: float | None = None,
+    min_qd: float | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """FilterVcf: writes OUTPUT: every record of the VCF with its FILTER set from the
+    allele balance, strand bias and QD filters and its genotypes filtered by GQ and DP
+    (FT). Returns one row: the records written."""
 
 def fix_vcf_header(
     input: _Path,
@@ -2106,8 +2123,9 @@ _StepVerb = Literal[
     "position_based_downsample_sam",
     "split_vcfs",
     "make_sites_only_vcf",
-    "rename_sample_in_vcf",
     "update_vcf_sequence_dictionary",
+    "rename_sample_in_vcf",
+    "filter_vcf",
     "fix_vcf_header",
     "write",
     "qc",

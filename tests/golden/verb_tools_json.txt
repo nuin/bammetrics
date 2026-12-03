@@ -24815,7 +24815,7 @@ json
     {
       "verb": "filter-vcf",
       "class": "FilterVcf",
-      "summary": "writes a VCF as Picard's FilterVcf does: every record kept, its FILTER set from              the allele balance (--min-ab), strand bias (--max-fs) and QD (--min-qd) filters,              each genotype filtered LowGQ or LowDP (--min-gq, --min-dp) in FT, and              AllGtsFiltered when every variant genotype is; -o gets a .tbi beside a .vcf.gz,              an .idx beside a .vcf.",
+      "summary": "writes a VCF as Picard's FilterVcf does: every record kept, its FILTER set from the allele balance (--min-ab), strand bias (--max-fs) and QD (--min-qd) filters, each genotype filtered LowGQ or LowDP (--min-gq, --min-dp) in FT, and AllGtsFiltered when every variant genotype is; -o gets a .tbi beside a .vcf.gz, an .idx beside a .vcf.",
       "input": "VCF",
       "reads_stdin": true,
       "files": "bam",
