@@ -5,8 +5,9 @@
 mod common;
 
 use std::process::Command;
+use std::time::Duration;
 
-use bammetrics_embed::api;
+use bammetrics_embed::api::{self, Call, Job};
 use bammetrics_formats::json::Json;
 use common::{data, error, fresh_dir, int, ok, parse, quoted, root, valid};
 
@@ -34,7 +35,7 @@ fn without_commit(json: &Json) -> Vec<(String, Json)> {
 
 #[test]
 fn version_matches_cli() {
-    let reply = parse(&api::version().render());
+    let reply = parse(&api::version().to_json());
     assert!(ok(&reply));
     assert_eq!(int(&reply, "exit_code"), 0);
     let rows = reply.get("rows").expect("rows");
@@ -65,7 +66,7 @@ fn version_matches_cli() {
 
 #[test]
 fn tools_lists_77() {
-    let reply = parse(&api::tools().render());
+    let reply = parse(&api::tools().to_json());
     assert!(ok(&reply));
     let tools = reply
         .get("rows")
@@ -84,7 +85,7 @@ fn bad_json_is_usage() {
         api::qc("{}"),
         api::check("[1, 2]"),
     ] {
-        let reply = parse(&reply.render());
+        let reply = parse(&reply.to_json());
         assert!(!ok(&reply), "{reply:?}");
         assert_eq!(error(&reply).0, "usage");
         assert_eq!(int(&reply, "exit_code"), 2);
@@ -103,7 +104,7 @@ fn a_tool_status_of_2_is_usage() {
         quoted(&data("insert_size.bam")),
         quoted(&dir.display().to_string())
     );
-    let reply = parse(&api::run_tool("SplitSamByLibrary", &options).render());
+    let reply = parse(&api::run_tool("SplitSamByLibrary", &options).to_json());
     valid(&reply, "SplitSamByLibrary with no library");
     assert!(!ok(&reply), "{reply:?}");
     assert_eq!(int(&reply, "exit_code"), 2);
@@ -122,7 +123,7 @@ fn pdf_is_usage() {
         quoted(&data("insert_size.bam")),
         quoted(&prefix)
     );
-    let reply = parse(&api::qc(&argv).render());
+    let reply = parse(&api::qc(&argv).to_json());
     assert_eq!(int(&reply, "exit_code"), 2);
     let (kind, message) = error(&reply);
     assert_eq!(kind, "usage");
@@ -185,22 +186,106 @@ fn schema() {
         api::read_table("/no/such/file"),
     ];
     for (i, reply) in replies.iter().enumerate() {
-        let text = reply.render();
+        let text = reply.to_json();
         let json = parse(&text);
         valid(&json, &format!("reply {i}: {text}"));
         assert_eq!(ok(&json), reply.error.is_none(), "reply {i}");
     }
     for at in [2, 5, 7, 8, 9, 10] {
-        assert!(replies[at].ok(), "reply {at}: {}", replies[at].render());
+        assert!(replies[at].ok(), "reply {at}: {}", replies[at].to_json());
     }
     assert!(replies[9].stdout.is_some());
-    let table = parse(&replies[11].render());
+    let table = parse(&replies[11].to_json());
     assert_eq!(
         table.get("rows").and_then(|r| r.get("schema")),
         Some(&Json::text("bammetrics.metrics/1"))
     );
-    let tool = parse(&replies[2].render());
+    let tool = parse(&replies[2].to_json());
     let log = tool.get("log").and_then(Json::as_array).expect("log");
     assert!(!log.is_empty(), "{tool:?}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The steps of the fixture chain of the language bindings: mark
+/// duplicates, two taps and the marked BAM with its index.
+fn fixture_steps(prefix: &str) -> String {
+    format!(
+        "[\"mark-duplicates\", \"insert-size\", \"quality-yield\", {{\"verb\": \"write\", \
+         \"options\": {{\"output\": {}, \"index\": true}}}}]",
+        quoted(&format!("{prefix}.marked.bam"))
+    )
+}
+
+/// Every file of `dir` with its bytes, the `# Started on:` lines dropped.
+fn contents(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    common::listing(dir)
+        .into_iter()
+        .map(|name| {
+            let bytes = std::fs::read(dir.join(&name)).expect("read a file");
+            let kept = match String::from_utf8(bytes.clone()) {
+                Ok(text) => text
+                    .split_inclusive('\n')
+                    .filter(|line| !line.starts_with("# Started on:"))
+                    .collect::<String>()
+                    .into_bytes(),
+                Err(_) => bytes,
+            };
+            (name, kept)
+        })
+        .collect()
+}
+
+/// A job's reply equals the synchronous call's: `Version`, then the
+/// fixture chain run twice into the same prefix.
+#[test]
+fn job_start_then_wait_equals_the_sync_call() {
+    assert_eq!(Job::start(Call::Version).wait(), api::version());
+    let dir = fresh_dir("job-equals-sync");
+    let prefix = dir.join("s").display().to_string();
+    let options = format!("{{\"output\": {}}}", quoted(&prefix));
+    let sync = api::chain(&data("markdup.bam"), &fixture_steps(&prefix), &options);
+    assert!(sync.ok(), "{}", sync.to_json());
+    let written = contents(&dir);
+    assert_eq!(written.len(), 5, "{written:?}");
+    std::fs::remove_dir_all(&dir).expect("empty the directory");
+    std::fs::create_dir_all(&dir).expect("the directory again");
+    let job = Job::start(Call::Chain {
+        source: data("markdup.bam"),
+        steps: fixture_steps(&prefix),
+        options,
+    });
+    let reply = job.wait();
+    assert_eq!(reply, sync);
+    assert_eq!(contents(&dir), written);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `wait_timeout` gives nothing while the call runs and the reply once
+/// it ended; `is_finished` follows.
+#[test]
+fn wait_timeout_is_none_then_some() {
+    let input = fresh_dir("wait-timeout-input");
+    let dir = fresh_dir("wait-timeout");
+    let sam = common::big_sam(&input, 600_000);
+    let job = Job::start(Call::RunTool {
+        tool: "CollectWgsMetrics".to_owned(),
+        args: format!(
+            "{{\"I\": {}, \"O\": {}, \"R\": {}}}",
+            quoted(&sam.display().to_string()),
+            quoted(&dir.join("wgs.txt").display().to_string()),
+            quoted(&data("ref_100k.fa"))
+        ),
+    });
+    assert_eq!(job.wait_timeout(Duration::from_millis(20)), None);
+    assert!(!job.is_finished());
+    job.cancel();
+    let reply = job
+        .wait_timeout(Duration::from_secs(60))
+        .expect("the reply after the cancel");
+    assert!(job.is_finished());
+    assert_eq!(reply.exit_code, 130, "{}", reply.to_json());
+    assert_eq!(job.wait_timeout(Duration::ZERO), Some(reply.clone()));
+    assert_eq!(job.wait(), reply);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&input);
 }

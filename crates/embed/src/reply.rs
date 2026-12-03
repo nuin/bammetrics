@@ -140,12 +140,13 @@ impl Reply {
         self
     }
 
-    /// The reply as one line of `embed-1` JSON.
-    pub fn render(&self) -> String {
-        self.to_json().render_line()
+    /// The reply as one line of `embed-1` JSON: the text the C exports
+    /// return.
+    pub fn to_json(&self) -> String {
+        self.value().render_line()
     }
 
-    fn to_json(&self) -> Json {
+    fn value(&self) -> Json {
         let member = |key: &str, value: Json| (key.to_owned(), value);
         let error = self.error.as_ref().map_or(Json::Null, |failure| {
             Json::Object(vec![
@@ -190,7 +191,7 @@ mod tests {
     fn ok_is_false_exactly_when_error_is_set() {
         assert!(Reply::done(10).ok());
         assert!(!Reply::usage("x").ok());
-        let line = Reply::failed(130, "cancelled").render();
+        let line = Reply::failed(130, "cancelled").to_json();
         assert!(line.contains("\"kind\":\"cancelled\""), "{line}");
         assert!(line.contains("\"exit_code\":130"), "{line}");
         assert!(line.starts_with("{\"schema\":\"bammetrics.embed/1\",\"abi\":1,"));
