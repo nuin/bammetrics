@@ -199,3 +199,27 @@ embed-check: header
 # glibc 2.17): target/embed/<triple>/libbammetrics.so and libbammetrics.a for both gnu triples.
 embed-gnu:
 	scripts/embed-gnu.sh
+
+# The five language bindings under bindings/ (docs/embedding.md), each built and tested on
+# this host, then on linux/arm64 in Docker (images pinned in scripts/release.env). Nothing
+# is published. Local gates only: none runs in .github/workflows/ci.yml.
+.PHONY: embed-release embed-go embed-java embed-nim embed-r embed-elixir embed-langs
+embed-release:
+	cargo build --release --locked -p bammetrics-cli -p bammetrics-embed
+
+embed-go: embed-release
+	BAMMETRICS_PREBUILT=1 scripts/embed-go.sh
+
+embed-java: embed-release embed-gnu
+	scripts/embed-java.sh
+
+embed-nim: embed-release
+	scripts/embed-nim.sh
+
+embed-r: embed-release
+	scripts/embed-r.sh
+
+embed-elixir: embed-release
+	scripts/embed-elixir.sh
+
+embed-langs: embed-go embed-java embed-nim embed-r embed-elixir
