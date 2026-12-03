@@ -1,0 +1,10 @@
+## argv
+RenameSampleInVcf
+I=tests/data/vcf_writer/calls.vcf
+O=OUT/renamed.vcf
+NEW_SAMPLE_NAME=X
+## exit
+1
+## stdout
+## stderr
+bammetrics: Input VCF must be single-sample.
