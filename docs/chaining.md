@@ -2438,6 +2438,13 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
   failure while a split or writer closes its files, after the others finished, leaves
   theirs. Its
   note counts the records `--strict false` dropped.
+- `rename-sample-in-vcf` (W17) is a transform that leaves the stream `renamed`
+  (`--new-sample-name`, `--old-sample-name`). A one-sample stream passes unchanged under
+  the header's new sample column; a stream with no sample gets `GT ./.` in each line. Two
+  or more samples exit 2 before the first read; `-o`, `--create-index` and
+  `--compression-level` on the step exit 2, as for `make-sites-only-vcf`. A name with a
+  tab or a carriage return exits 2 (the next step reads the header back and would see
+  several columns). It runs under any chain `--validation-stringency` (decision D257).
 - `--keep` on a step of a variant stream exits 2: a kept stream is a BAM.
 - After a transform each step but `write` reads the stream as a reader of the transform's
   own file would read it: each line encoded as the writer encodes it, the header and the

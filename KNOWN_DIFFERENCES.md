@@ -2060,6 +2060,9 @@ Where it differs:
   does (docs/07 D246 as amended in W17). The VCFs are Picard's byte for byte.
 - A failed `SplitVcfs` or `MakeSitesOnlyVcf` leaves no file; Picard leaves the VCFs it
   began (D249). `SNP_OUTPUT` and `INDEL_OUTPUT` naming one file exits 1.
+- `RenameSampleInVcf` refuses an `OUTPUT` that is the `INPUT` (Picard truncates it) and a
+  failed run leaves no file (D257). A chain step refuses a `NEW_SAMPLE_NAME` with a tab or
+  a carriage return, which the Picard face and the verb write verbatim as Picard does.
 - `MakeVcfSampleNameMap` exits 1 when more than 8 inputs fall into one bin of Picard's
   `HashMap` of 64 slots or more, whose order BAMmetrics does not model (D250); no real
   set of paths is known to do so.

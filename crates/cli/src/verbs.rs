@@ -834,6 +834,17 @@ pub const VERBS: &[Verb] = &[
             Files::Bam,
         )
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes the one-sample VCF with its sample renamed as Picard's RenameSampleInVcf \
+             does: the header's sample column changes, the records are as read.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        ignores: &[(Key::Sample, "--new-sample-name names the sample")],
+        ..verb("rename-sample-in-vcf", "RenameSampleInVcf", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

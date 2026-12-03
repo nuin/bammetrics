@@ -321,12 +321,20 @@ pub struct VariantTransformRow {
 }
 
 /// The tools that edit a variant stream, one row each.
-const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[VariantTransformRow {
-    tool: "MakeSitesOnlyVcf",
-    build: crate::make_sites_only_vcf::variant_transform,
-    label: "sites",
-    strict_only: true,
-}];
+const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
+    VariantTransformRow {
+        tool: "MakeSitesOnlyVcf",
+        build: crate::make_sites_only_vcf::variant_transform,
+        label: "sites",
+        strict_only: true,
+    },
+    VariantTransformRow {
+        tool: "RenameSampleInVcf",
+        build: crate::rename_sample_in_vcf::variant_transform,
+        label: "renamed",
+        strict_only: false,
+    },
+];
 
 /// The row of `tool` as a transform of a variant stream; `None` for a
 /// tool that is none.
