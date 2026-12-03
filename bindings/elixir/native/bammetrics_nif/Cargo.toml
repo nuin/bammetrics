@@ -1,0 +1,33 @@
+[package]
+name = "bammetrics_nif"
+version = "0.34.7"
+edition = "2024"
+rust-version = "1.91"
+license = "MIT OR Apache-2.0"
+description = "The Rustler NIF of the BAMmetrics Elixir binding, over bammetrics-embed"
+publish = false
+
+[lib]
+name = "bammetrics_nif"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+rustler = "0.39.0"
+bammetrics-embed = { path = "../../../../crates/embed", default-features = false }
+
+# Outside the root workspace: `cargo test --workspace` runs on a host
+# without Erlang.
+[workspace]
+
+# The root profile and patch, repeated: a crate outside the workspace takes
+# neither from the root Cargo.toml.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[profile.release.package.parquet]
+opt-level = "z"
+
+[patch.crates-io]
+noodles-cram = { path = "../../../../vendor/noodles-cram" }
