@@ -866,12 +866,29 @@ pub const VERBS: &[Verb] = &[
     Verb {
         input: "VCF",
         about: Some(
-            "writes a VCF as Picard's FilterVcf does: every record kept, its FILTER set from              the allele balance (--min-ab), strand bias (--max-fs) and QD (--min-qd) filters,              each genotype filtered LowGQ or LowDP (--min-gq, --min-dp) in FT, and              AllGtsFiltered when every variant genotype is; -o gets a .tbi beside a .vcf.gz,              an .idx beside a .vcf.",
+            "writes a VCF as Picard's FilterVcf does: every record kept, its FILTER set from \
+             the allele balance (--min-ab), strand bias (--max-fs) and QD (--min-qd) filters, \
+             each genotype filtered LowGQ or LowDP (--min-gq, --min-dp) in FT, and \
+             AllGtsFiltered when every variant genotype is; -o gets a .tbi beside a .vcf.gz, \
+             an .idx beside a .vcf.",
         ),
         writes: "VCF",
         reads_stdin: true,
         ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
         ..verb("filter-vcf", "FilterVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes a VCF as Picard's FixVcfHeader does: every record under the header of \
+             --header, or under its own header with a line added for each FILTER, INFO and \
+             FORMAT key it lacks; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["HEADER"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("fix-vcf-header", "FixVcfHeader", Files::Bam)
     },
 ];
 

@@ -120,6 +120,7 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VT_DICT", "tests/data/vcf_tools/updated.dict"),
     ("VT_EDGES", "tests/data/vcf_tools/filter_edges.vcf"),
     ("VT_NOCONTIG", "tests/data/vcf_tools/filter_nocontig.vcf"),
+    ("VT_FIX", "tests/data/vcf_tools/fix_header.vcf"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1407,6 +1408,20 @@ pub const FILTER_VCF_CASES: &[Case] = &[
     case!("error_chain_filter_vcf_on_bam", "chain", "MD", "filter-vcf", "-o", "OUT/r"),
 ];
 
+/// FixVcfHeader (wave W17) on tests/data/vcf_tools/fix_header.vcf and the
+/// writer's fixtures: rebuild and replace mode on the Picard face, the verb,
+/// the chain transform, and the errors.
+#[rustfmt::skip]
+pub const FIX_VCF_HEADER_CASES: &[Case] = &[
+    case!("picard_fix_vcf_header", "FixVcfHeader", "I=VT_FIX", "O=OUT/fixed.vcf.gz"),
+    case!("picard_fix_vcf_header_replace", "FixVcfHeader", "I=VT_TYPES", "H=VW_TRUTH", "ENFORCE_SAME_SAMPLES=false", "O=OUT/fixed.vcf"),
+    case!("verb_fix_vcf_header", "fix-vcf-header", "VW_CALLS_GZ", "--header", "VW_CALLS", "-o", "OUT/fixed.vcf"),
+    case!("error_fix_vcf_header_samples", "FixVcfHeader", "I=VW_CALLS", "H=VW_TRUTH", "O=OUT/fixed.vcf.gz"),
+    case!("error_fix_vcf_header_first_n", "fix-vcf-header", "VT_FIX", "--header", "VW_CALLS", "-N", "1", "-o", "OUT/fixed.vcf.gz"),
+    case!("chain_vcf_fix_header", "chain", "VT_TYPES", "fix-vcf-header", "--header", "VW_TRUTH", "--enforce-same-samples", "false", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_vcf_fix_header_rebuild", "chain", "VT_FIX", "fix-vcf-header", "-o", "OUT/r.vcf.gz"),
+];
+
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
 /// verb, and the errors Picard gives or bammetrics adds.
 #[rustfmt::skip]
@@ -2225,6 +2240,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,
+        FIX_VCF_HEADER_CASES,
     ]
     .into_iter()
     .flatten()

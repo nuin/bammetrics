@@ -333,6 +333,7 @@ the sizes and a Chrome recipe for a build without the feature.
 | UpdateVcfSequenceDictionary (every record of a VCF under the `##contig` lines of `SEQUENCE_DICTIONARY`: a `.dict`, FASTA, SAM, BAM, CRAM, VCF or interval list; `CREATE_INDEX` default false; a transform of a VCF chain) | | `update_vcf_sequence_dictionary()` |
 | FilterVcf (every record of a VCF kept, its `FILTER` set from `MIN_AB`, `MAX_FS` and `MIN_QD`, each genotype filtered `LowGQ` or `LowDP` in `FT` by `MIN_GQ` and `MIN_DP`, `AllGtsFiltered`; `CREATE_INDEX`; `JAVASCRIPT_FILE` refused; a transform of a VCF chain) | | `filter_vcf()` |
 | MakeVcfSampleNameMap (one line per input VCF: the input as given, a tab, its one sample, in Picard's order; not a chain step) | | `make_vcf_sample_name_map()` |
+| FixVcfHeader (every record of a VCF under the header of `HEADER`, or under its own header with a line added for each `FILTER`, `INFO` and `FORMAT` key it lacks (`CHECK_FIRST_N_RECORDS`); `ENFORCE_SAME_SAMPLES`; always a `.tbi` or `.idx`; a transform of a VCF chain with `HEADER`) | | `fix_vcf_header()` |
 | the first four in one pass | | `collect()` |
 | CRAM input (3.0, 3.1) for every tool above that reads a BAM, with `R=` the reference | | `reference_sequence=` |
 | CRAM output (3.0) for an `OUTPUT` ending in `.cram`, with `R=` the reference: SortSam, MarkDuplicates, the record-editing tools that rewrite their records, and the chain `write` step with `-R` | | `reference_sequence=` |

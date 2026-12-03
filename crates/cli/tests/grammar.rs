@@ -860,6 +860,14 @@ fn cases(built: &Built) -> Vec<Case> {
             option: None,
             picard_outputs: single,
         },
+        Case {
+            verb: "fix-vcf-header",
+            class: "FixVcfHeader",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("CHECK_FIRST_N_RECORDS", "0")),
+            picard_outputs: sites_vcf,
+        },
     ]
 }
 
@@ -905,9 +913,10 @@ fn named_output(verb: &str) -> Option<&'static str> {
         "add-comments-to-bam" | "gather-bam-files" | "merge-sam-files" | "reorder-sam" => {
             Some("bam")
         }
-        "make-sites-only-vcf" | "rename-sample-in-vcf" | "update-vcf-sequence-dictionary" => {
-            Some("vcf")
-        }
+        "make-sites-only-vcf"
+        | "rename-sample-in-vcf"
+        | "update-vcf-sequence-dictionary"
+        | "fix-vcf-header" => Some("vcf"),
         _ => None,
     }
 }

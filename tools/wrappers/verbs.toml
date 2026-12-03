@@ -304,6 +304,10 @@ out = ".vcf.gz"
 group = "vcf"
 out = ".vcf.gz"
 
+[verb.fix-vcf-header]
+group = "vcf"
+out = ".vcf.gz"
+
 [verb.make-vcf-sample-name-map]
 group = "vcf"
 out = ".txt"

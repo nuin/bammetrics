@@ -69,6 +69,10 @@ process BAMMETRICS_VCF {
         inputs = "${input}"
         flags = "--threads ${task.cpus} --no-config"
         output = "-o ${prefix}.vcf.gz"
+    } else if (verb == 'fix-vcf-header') {
+        inputs = "${input}"
+        flags = "--threads ${task.cpus} --no-config"
+        output = "-o ${prefix}.vcf.gz"
     } else if (verb == 'make-vcf-sample-name-map') {
         inputs = [input].flatten().collect { f -> "--input ${f}" }.join(' ')
         flags = "--threads ${task.cpus} --no-config"

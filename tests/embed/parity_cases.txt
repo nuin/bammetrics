@@ -85,6 +85,7 @@ chain_two_mark_duplicates
 chain_umi_prevalence
 chain_vcf_concordance
 chain_vcf_corners
+chain_vcf_fix_header
 chain_vcf_out_gz
 chain_vcf_out_plain
 chain_vcf_plain_index
@@ -220,6 +221,7 @@ error_chain_unknown_option
 error_chain_unknown_step
 error_chain_unknown_step_help
 error_chain_vcf_bam_step
+error_chain_vcf_fix_header_rebuild
 error_chain_vcf_out_cut_gzip
 error_chain_vcf_out_on_bam
 error_chain_vcf_qc
@@ -273,6 +275,7 @@ error_filter_sam_reads_pairs_on_coordinate
 error_fix_mate_information_index_order
 error_fix_mate_information_missing_mate
 error_fix_mate_information_two_inputs_in_place
+error_fix_vcf_header_samples
 error_gather_bam_files_cram_name
 error_gather_bam_files_missing
 error_gather_bam_files_sam_name
@@ -438,6 +441,8 @@ picard_fix_mate_information
 picard_fix_mate_information_merged
 picard_fix_mate_information_queryname
 picard_fix_mate_information_sam
+picard_fix_vcf_header
+picard_fix_vcf_header_replace
 picard_gather_bam_files
 picard_gather_bam_files_sam
 picard_gc_bias_no_reference

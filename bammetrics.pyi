@@ -1812,6 +1812,19 @@ def rename_sample_in_vcf(
     """RenameSampleInVcf: writes OUTPUT: the VCF with its one sample renamed to
     NEW_SAMPLE_NAME, records as read. Returns one row: the records written."""
 
+def fix_vcf_header(
+    input: _Path,
+    *,
+    output: _Path,
+    header: _Path | None = None,
+    enforce_same_samples: bool | None = None,
+    check_first_n_records: int | None = None,
+    compression_level: int | None = None,
+) -> list[dict[str, Any]]:
+    """FixVcfHeader: writes OUTPUT: every record of the VCF under the header of HEADER, or
+    under its own header with a line added for each FILTER, INFO and FORMAT key it
+    lacks, and an index beside it. Returns one row: the records written."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2082,6 +2095,7 @@ _StepVerb = Literal[
     "make_sites_only_vcf",
     "rename_sample_in_vcf",
     "update_vcf_sequence_dictionary",
+    "fix_vcf_header",
     "write",
     "qc",
 ]

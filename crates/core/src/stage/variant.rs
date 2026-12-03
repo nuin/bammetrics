@@ -346,6 +346,13 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
         label: "vcf-filtered",
         strict_only: true,
     },
+    // Replace mode only: without HEADER the tool reads the VCF twice.
+    VariantTransformRow {
+        tool: "FixVcfHeader",
+        build: crate::fix_vcf_header::variant_transform,
+        label: "header-fixed",
+        strict_only: false,
+    },
 ];
 
 /// The row of `tool` as a transform of a variant stream; `None` for a

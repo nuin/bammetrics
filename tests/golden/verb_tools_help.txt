@@ -85,6 +85,7 @@ update-vcf-sequence-dictionary                     UpdateVcfSequenceDictionary
 make-vcf-sample-name-map                           MakeVcfSampleNameMap
 rename-sample-in-vcf                               RenameSampleInVcf
 filter-vcf                                         FilterVcf
+fix-vcf-header                                     FixVcfHeader
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

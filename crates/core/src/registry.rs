@@ -438,6 +438,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::make_vcf_sample_name_map::TOOL,
     &crate::rename_sample_in_vcf::TOOL,
     &crate::filter_vcf::TOOL,
+    &crate::fix_vcf_header::TOOL,
 ];
 
 /// The tool named `name`.

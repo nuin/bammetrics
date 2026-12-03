@@ -236,6 +236,11 @@ fn documented_filter_vcf_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_fix_vcf_header_commands_on_the_fixtures() {
+    check(FIX_VCF_HEADER_CASES);
+}
+
+#[test]
 fn documented_sam_format_converter_commands_on_the_fixtures() {
     check(SAM_FORMAT_CONVERTER_CASES);
 }
@@ -375,6 +380,7 @@ fn case_names_are_unique() {
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)
+        .chain(FIX_VCF_HEADER_CASES)
         .chain(pdf_cases)
         .map(|c| c.name)
         .chain(RESUME_CASES.iter().map(|s| s.name))

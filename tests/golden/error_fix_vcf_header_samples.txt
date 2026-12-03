@@ -1,0 +1,10 @@
+## argv
+FixVcfHeader
+I=tests/data/vcf_writer/calls.vcf
+H=tests/data/vcf_writer/truth.vcf
+O=OUT/fixed.vcf.gz
+## exit
+1
+## stdout
+## stderr
+bammetrics: The input VCF had a different # of samples than the input VCF header.

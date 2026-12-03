@@ -474,6 +474,61 @@ task make_sites_only_vcf {
   }
 }
 
+task fix_vcf_header {
+  meta {
+    description: "writes a VCF as Picard's FixVcfHeader does: every record under the header of --header, or under its own header with a line added for each FILTER, INFO and FORMAT key it lacks; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf."
+    outputs: {
+      vcf_gz: "the vcf gz the verb wrote"
+    }
+  }
+  parameter_meta {
+    vcf_input: "the input file"
+    prefix: "the prefix of every file the task writes"
+    cpu: "cores for the task and for --threads"
+    memory: "memory of the task"
+    header: "input file for --header"
+    enforce_same_samples: "With HEADER: require its sample names to be the input's (default true); false takes its lines with the input's samples."
+    check_first_n_records: "Without HEADER: read only this many records for missing keys (default -1, every record; 0 and below read every record)."
+    compression_level: "BGZF compression level of a .vcf.gz output, 0 to 9 (default 5)."
+    format: "picard only: the VCF has no other form."
+  }
+  input {
+    File vcf_input
+    String prefix
+    Int cpu = 1
+    String memory = "4 GiB"
+    File? header
+    Boolean? enforce_same_samples
+    Int? check_first_n_records
+    Int? compression_level
+    String? format
+  }
+  command <<<
+    set -euo pipefail
+    args=()
+    args+=(~{"'" + sub(vcf_input, "'", "'\"'\"'") + "'"})
+    ~{if defined(header) then "args+=(--header " + "'" + sub(select_first([header]), "'", "'\"'\"'") + "'" + ")" else ""}
+    args+=(--no-config)
+    args+=(--threads ~{cpu})
+    args+=(-o ~{"'" + sub(prefix + ".vcf.gz", "'", "'\"'\"'") + "'"})
+    ~{if select_first([enforce_same_samples, false]) then "args+=(--enforce-same-samples)" else ""}
+    ~{if defined(check_first_n_records) then "args+=(--check-first-n-records " + "'~{select_first([check_first_n_records])}'" + ")" else ""}
+    ~{if defined(compression_level) then "args+=(--compression-level " + "'~{select_first([compression_level])}'" + ")" else ""}
+    ~{if defined(format) then "args+=(--format " + "'" + sub(select_first([format]), "'", "'\"'\"'") + "'" + ")" else ""}
+    rc=0
+    bammetrics fix-vcf-header "${args[@]}" || rc=$?
+    exit $rc
+  >>>
+  output {
+    File vcf_gz = "~{prefix}.vcf.gz"
+  }
+  runtime {
+    cpu: cpu
+    memory: memory
+    returnCodes: [0, 10, 11]
+  }
+}
+
 task make_vcf_sample_name_map {
   meta {
     description: "writes a sample map as Picard's MakeVcfSampleNameMap does: one line per input VCF, the input as given, a tab, and the one sample its header names, in Picard's order."

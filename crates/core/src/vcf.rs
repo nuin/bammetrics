@@ -47,7 +47,7 @@ pub use bit_set::MAX_DBSNP_PAGES;
 use bit_set::PAGE_BITS;
 use bit_set::{BitSet, OverBudget};
 pub use encode::{
-    Encoder, InfoMap, InfoValue, format_quality, parse_info, write_filters, write_info,
+    Encoder, InfoMap, InfoValue, RecordKeys, format_quality, parse_info, write_filters, write_info,
     write_site_columns,
 };
 pub use full_header::{Count, Definition, StructuredLine, VcfHeader, java_compare};

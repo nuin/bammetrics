@@ -527,6 +527,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "rename-sample-in-vcf",
         "reads VCF records",
     ),
+    ("FixVcfHeader", "fix-vcf-header", "reads VCF records"),
 ];
 
 fn root() -> PathBuf {

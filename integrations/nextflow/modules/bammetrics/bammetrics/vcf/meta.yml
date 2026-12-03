@@ -37,6 +37,7 @@ input:
         - `create-verify-i-d-intensity-contamination-file`: one VerifyIDIntensityContaminationMetrics row per result line of the VerifyIDIntensity output INPUT; the file is OUTPUT.verifyidintensity_metrics. Python returns one row per file: file and rows.
         - `split-vcfs`: splits a VCF as Picard's SplitVcfs does: its SNP records to PREFIX.snp.vcf.gz (or --snp-output), its indel records to PREFIX.indel.vcf.gz (or --indel-output), both under the input header with a .tbi each. Any other record type fails the run unless --strict false drops it.
         - `make-sites-only-vcf`: writes a VCF as Picard's MakeSitesOnlyVcf does: every record without its genotypes, or with those of the --sample names only, the site columns and INFO as read; -o gets a .tbi beside a .vcf.gz.
+        - `fix-vcf-header`: writes a VCF as Picard's FixVcfHeader does: every record under the header of --header, or under its own header with a line added for each FILTER, INFO and FORMAT key it lacks; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.
         - `make-vcf-sample-name-map`: writes a sample map as Picard's MakeVcfSampleNameMap does: one line per input VCF, the input as given, a tab, and the one sample its header names, in Picard's order.
         - `rename-sample-in-vcf`: writes the one-sample VCF with its sample renamed as Picard's RenameSampleInVcf does: the header's sample column changes, the records are as read.
   - - meta2:

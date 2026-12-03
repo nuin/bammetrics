@@ -1,0 +1,11 @@
+## argv
+FixVcfHeader
+I=tests/data/vcf_tools/types.vcf
+H=tests/data/vcf_writer/truth.vcf
+ENFORCE_SAME_SAMPLES=false
+O=OUT/fixed.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: OUT/fixed.vcf: record 1: Key AC found in VariantContext field INFO at c1:10 but this key isn't defined in the VCFHeader.  We require all VCFs to have complete VCF headers by default.
