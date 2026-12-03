@@ -45,6 +45,7 @@ pub mod filter_sam_reads;
 pub mod filters;
 pub mod fix_mate_information;
 pub mod gather_bam_files;
+pub mod gather_vcfs;
 pub mod gc_bias;
 pub mod gene_model;
 pub mod genome_build;

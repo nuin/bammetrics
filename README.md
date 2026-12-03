@@ -330,6 +330,7 @@ the sizes and a Chrome recipe for a build without the feature.
 | SplitVcfs (the SNP records of a VCF to `SNP_OUTPUT`, its indel records to `INDEL_OUTPUT`, both under the input header; `STRICT` fails on any other type, false drops it; `SEQUENCE_DICTIONARY`, `CREATE_INDEX` (a `.tbi` beside a `.vcf.gz`); a split step of a VCF chain) | | `split_vcfs()` |
 | MakeSitesOnlyVcf (every record of a VCF without its genotypes, or with those of `SAMPLE` only, the site columns and `INFO` as read; `CREATE_INDEX`; a transform of a VCF chain) | | `make_sites_only_vcf()` |
 | MakeVcfSampleNameMap (one line per input VCF: the input as given, a tab, its one sample, in Picard's order; not a chain step) | | `make_vcf_sample_name_map()` |
+| GatherVcfs (the records of several VCFs, in the order given or by first record with `REORDER_INPUT_BY_FIRST_VARIANT`, under the header of the first: contigs, samples and first records checked; BGZF blocks copied when every name is block-compressed, else every record written again with `COMMENT`, `CREATE_INDEX` (a `.tbi` or `.idx`); a list file of paths; not a chain step) | | `gather_vcfs()` |
 | the first four in one pass | | `collect()` |
 | CRAM input (3.0, 3.1) for every tool above that reads a BAM, with `R=` the reference | | `reference_sequence=` |
 | CRAM output (3.0) for an `OUTPUT` ending in `.cram`, with `R=` the reference: SortSam, MarkDuplicates, the record-editing tools that rewrite their records, and the chain `write` step with `-R` | | `reference_sequence=` |

@@ -435,6 +435,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::split_vcfs::TOOL,
     &crate::make_sites_only_vcf::TOOL,
     &crate::make_vcf_sample_name_map::TOOL,
+    &crate::gather_vcfs::TOOL,
 ];
 
 /// The tool named `name`.

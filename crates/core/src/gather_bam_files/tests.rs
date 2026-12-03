@@ -97,9 +97,11 @@ fn the_lists_of_a_run_stop_at_the_total_budget() {
     std::fs::write(&first, "a.bam\n").expect("list");
     std::fs::write(&second, "b.bam\n").expect("list");
     let given = strings(&[&first, &second]);
-    let (inputs, _) = unroll_within(&given, 12).expect("at the budget");
+    let (inputs, _) = unroll_within(&given, &EXTENSIONS, 12).expect("at the budget");
     assert_eq!(inputs.len(), 2);
-    let message = unroll_within(&given, 11).expect_err("over").to_string();
+    let message = unroll_within(&given, &EXTENSIONS, 11)
+        .expect_err("over")
+        .to_string();
     assert!(message.contains("hold over 11 bytes together"), "{message}");
     assert_eq!(MAX_TOTAL_LIST_BYTES, 256 << 20);
     std::fs::remove_dir_all(&dir).expect("scratch");
