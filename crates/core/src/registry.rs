@@ -1268,6 +1268,136 @@ pub fn python_stubs() -> String {
     text
 }
 
+/// The functions of the R package that `bindings/r/R/bammetrics.R` writes
+/// by hand; [`r_namespace`] exports them beside the tool functions.
+pub const R_EXPORTS: &[&str] = &[
+    "bm_chain",
+    "bm_job_cancel",
+    "bm_job_start",
+    "bm_job_wait",
+    "bm_read_table",
+    "bm_run_tool",
+    "bm_tools",
+    "bm_version",
+];
+
+/// First line of `bindings/r/R/tools.R` and `bindings/r/NAMESPACE`.
+pub const R_HEADER: &str = "# Generated from crates/core/src/registry.rs (UPDATE_R=1 cargo test -p bammetrics-core r_functions); do not edit.";
+
+/// R's reserved words, which an argument name may not be.
+const R_RESERVED: &[&str] = &[
+    "if", "else", "repeat", "while", "function", "for", "next", "break", "in", "TRUE", "FALSE",
+    "NULL", "Inf", "NaN", "NA",
+];
+
+/// An R argument name: the Python name, `_` added to a reserved word.
+fn r_argument(name: &str) -> String {
+    if R_RESERVED.contains(&name) {
+        format!("{name}_")
+    } else {
+        name.to_owned()
+    }
+}
+
+/// The R type of a Python annotation, for the `@param` line.
+fn r_type(annotation: &str) -> &'static str {
+    let one = annotation.split(" | ").next().unwrap_or(annotation);
+    let base = match one {
+        "bool" => "logical",
+        "int" => "integer",
+        "float" => "numeric",
+        _ => "character",
+    };
+    if annotation.contains("Sequence[") {
+        match base {
+            "logical" => "logical vector",
+            "integer" => "integer vector",
+            "numeric" => "numeric vector",
+            _ => "character vector",
+        }
+    } else {
+        base
+    }
+}
+
+/// The R function of one tool: the positional inputs of its Python
+/// function, then one argument per [`python_keywords`] row, `NULL` for an
+/// option left out. It returns the data.frame of the first metrics file.
+pub fn r_function(tool: &Tool) -> String {
+    let positional = python_positional(tool);
+    let keywords = python_keywords(tool);
+    let mut text = String::new();
+    for line in wrap(&format!("{}: {}", tool.name, tool.summary), "#' ", 90) {
+        text.push_str(&line);
+        text.push('\n');
+    }
+    let mut params = Vec::new();
+    let mut items = Vec::new();
+    for opt in &positional {
+        let name = r_argument(&opt.kwarg());
+        let ty = if opt.repeated {
+            r_type(&format!("{} | Sequence[x]", opt.ty.python()))
+        } else {
+            r_type(opt.ty.python())
+        };
+        text.push_str(&format!(
+            "#' @param {name} {ty} (Picard {})\n",
+            opt.picard()
+        ));
+        items.push(format!("{} = {name}", opt.picard()));
+        params.push(name);
+    }
+    for keyword in &keywords {
+        let name = r_argument(&keyword.name);
+        text.push_str(&format!(
+            "#' @param {name} {} (Picard {})\n",
+            r_type(&keyword.annotation),
+            keyword.picard
+        ));
+        items.push(format!("{} = {name}", keyword.picard));
+        params.push(if keyword.required {
+            name
+        } else {
+            format!("{name} = NULL")
+        });
+    }
+    text.push_str(
+        "#' @return the data.frame of the first metrics file; attribute `documents` holds every \
+         file, `reply` the call's reply.\n#' @export\n",
+    );
+    text.push_str(&format!(
+        "{} <- function({}) {{\n  .bm_tool(\"{}\", list({}))\n}}\n",
+        snake_case(tool.name),
+        params.join(", "),
+        tool.name,
+        items.join(", ")
+    ));
+    text
+}
+
+/// `bindings/r/R/tools.R`: one R function per tool of [`TOOLS`], in order.
+pub fn r_functions() -> String {
+    let mut text = format!("{R_HEADER}\n");
+    for tool in TOOLS {
+        text.push('\n');
+        text.push_str(&r_function(tool));
+    }
+    text
+}
+
+/// `bindings/r/NAMESPACE`: the hand-written functions of [`R_EXPORTS`],
+/// then one `export()` line per tool function.
+pub fn r_namespace() -> String {
+    let mut text = format!("{R_HEADER}\nuseDynLib(bammetrics, .registration = TRUE)\n");
+    for name in R_EXPORTS {
+        text.push_str(&format!("export({name})\n"));
+    }
+    for tool in TOOLS {
+        text.push_str(&format!("export({})\n", snake_case(tool.name)));
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1424,6 +1554,42 @@ mod tests {
             generated,
             "bammetrics.pyi is stale: UPDATE_PYI=1 cargo test -p bammetrics-core python_stubs"
         );
+    }
+
+    /// `bindings/r/R/tools.R` and `bindings/r/NAMESPACE` hold
+    /// [`r_functions`] and [`r_namespace`], so the R package and the
+    /// option table cannot disagree. `UPDATE_R=1` rewrites both.
+    #[test]
+    fn r_functions() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bindings/r");
+        let files = [
+            (root.join("R/tools.R"), super::r_functions()),
+            (root.join("NAMESPACE"), super::r_namespace()),
+        ];
+        for (path, generated) in files {
+            if std::env::var_os("UPDATE_R").is_some() {
+                std::fs::write(&path, &generated).expect("write the R file");
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            assert!(
+                text == generated,
+                "{} is stale: UPDATE_R=1 cargo test -p bammetrics-core r_functions",
+                path.display()
+            );
+        }
+    }
+
+    #[test]
+    fn r_functions_cover_every_tool_once() {
+        let text = super::r_functions();
+        assert_eq!(text.matches(" <- function(").count(), TOOLS.len());
+        let namespace = super::r_namespace();
+        assert_eq!(
+            namespace.matches("export(").count(),
+            TOOLS.len() + R_EXPORTS.len()
+        );
+        assert!(text.contains("collect_insert_size_metrics <- function(input, "));
     }
 
     #[test]
