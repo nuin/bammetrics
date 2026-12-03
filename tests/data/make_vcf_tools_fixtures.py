@@ -5,6 +5,9 @@ MakeSitesOnlyVcf and MakeVcfSampleNameMap (wave W16).
               NO_VARIATION, `*` alleles, lower-case bases), samples S2 and S1
               (tests/concordance/vcf_tool_cases.py TYPES)
   u.vcf       tests/data/vcf_writer/truth.vcf with its one sample named U
+  updated.dict  the dictionary of the UpdateVcfSequenceDictionary golden cases: c1
+              longer than calls.vcf declares it and one contig more, with an assembly
+  bad_length.dict  an @SQ line whose LN is no number
 
 With --idx it also writes tests/data/vcf_tools/idx (wave W17, docs/07 D238): each VCF
 below as Picard VcfFormatConverter CREATE_INDEX=true writes it, with Picard's tribble
@@ -87,6 +90,10 @@ def main():
     (OUT / "types.vcf").write_text(types_text())
     truth = (HERE / "vcf_writer" / "truth.vcf").read_text()
     (OUT / "u.vcf").write_text(truth.replace("\tFORMAT\tT\n", "\tFORMAT\tU\n", 1))
+    (OUT / "updated.dict").write_text(
+        "@HD\tVN:1.6\n@SQ\tSN:c1\tLN:6000\tAS:GRCh99\tM5:abc\n@SQ\tSN:c2\tLN:3000\n"
+        "@SQ\tSN:c3\tLN:1000\n@SQ\tSN:c4\tLN:500\n")
+    (OUT / "bad_length.dict").write_text("@HD\tVN:1.6\n@SQ\tSN:c1\tLN:abc\n")
     for path in sorted(OUT.iterdir()):
         print(path.relative_to(HERE.parent.parent))
     return 0
