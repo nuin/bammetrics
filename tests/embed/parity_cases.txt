@@ -1,4 +1,4 @@
-# 569 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 574 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -88,6 +88,7 @@ chain_vcf_corners
 chain_vcf_out_gz
 chain_vcf_out_plain
 chain_vcf_plain_index
+chain_vcf_rename_sites
 chain_vcf_sites_samples
 chain_vcf_sites_split
 chain_vcf_taps
@@ -185,6 +186,7 @@ error_chain_qc_not_last
 error_chain_qc_output
 error_chain_qc_preset
 error_chain_qc_strand
+error_chain_rename_on_bam
 error_chain_result_cram
 error_chain_result_cram_case
 error_chain_result_sam_upper
@@ -319,6 +321,7 @@ error_quality_yield_snvq_secondary
 error_recipe_and_steps
 error_recipe_twice
 error_recipe_unknown
+error_rename_sample_in_vcf_two_samples
 error_reorder_sam_dropped
 error_reorder_sam_fasta_without_dict
 error_reorder_sam_no_reference
@@ -497,6 +500,8 @@ picard_quality_yield_no_oq
 picard_quality_yield_snvq
 picard_quality_yield_snvq_histogram_stdout
 picard_quality_yield_stdout
+picard_rename_sample_in_vcf
+picard_rename_sample_in_vcf_index
 picard_reorder_sam
 picard_reorder_sam_dropped
 picard_replace_sam_header

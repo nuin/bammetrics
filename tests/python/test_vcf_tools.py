@@ -61,3 +61,26 @@ def test_the_steps_of_a_variant_chain(tmp_path):
         "r.snp.vcf.gz", "r.snp.vcf.gz.tbi", "r.indel.vcf.gz", "r.indel.vcf.gz.tbi"]
     with pytest.raises(bm.UsageError, match="sample map"):
         bm.chain(CALLS, ["make_vcf_sample_name_map"], output=tmp_path / "x")
+
+
+def test_rename_sample_in_vcf_returns_its_count_and_renames(tmp_path):
+    truth = DATA / "vcf_writer" / "truth.vcf"
+    rows = bm.rename_sample_in_vcf(truth, output=tmp_path / "r.vcf", new_sample_name="X",
+                                   old_sample_name="T")
+    assert rows == [{"records": len(records(truth))}]
+    header = [line for line in (tmp_path / "r.vcf").read_text().splitlines()
+              if line.startswith("#CHROM")][0]
+    assert header.endswith("\tFORMAT\tX")
+    assert not (tmp_path / "r.vcf.idx").exists()
+    with pytest.raises(bm.BammetricsError, match="single-sample"):
+        bm.rename_sample_in_vcf(CALLS, output=tmp_path / "b.vcf", new_sample_name="X")
+    assert not (tmp_path / "b.vcf").exists()
+
+
+def test_rename_is_a_transform_of_a_variant_chain(tmp_path):
+    truth = DATA / "vcf_writer" / "truth.vcf"
+    run = bm.chain(truth, [bm.step("rename_sample_in_vcf", new_sample_name="X")],
+                   output=tmp_path / "r.vcf")
+    assert [(s.verb, s.role, s.status) for s in run.stages][0] == (
+        "rename-sample-in-vcf", "transform", "ok")
+    assert (tmp_path / "r.vcf").read_text().count("\tX\n") == 1

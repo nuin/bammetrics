@@ -1786,6 +1786,19 @@ def make_vcf_sample_name_map(
     """MakeVcfSampleNameMap: writes OUTPUT, a TSV of one line per input VCF: the input as
     given, a tab, and the one sample its header names. Returns one row per line."""
 
+def rename_sample_in_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    old_sample_name: str | None = None,
+    new_sample_name: str,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """RenameSampleInVcf: writes OUTPUT: the VCF with its one sample renamed to
+    NEW_SAMPLE_NAME, records as read. Returns one row: the records written."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2054,6 +2067,7 @@ _StepVerb = Literal[
     "position_based_downsample_sam",
     "split_vcfs",
     "make_sites_only_vcf",
+    "rename_sample_in_vcf",
     "write",
     "qc",
 ]

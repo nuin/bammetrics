@@ -383,6 +383,7 @@ table.
 | `compare-s-a-ms` | CompareSAMs (two SAM, BAM or CRAM files as positionals, the left then the right; `--lenient-header`, `--lenient-dup`, `--lenient-low-mq-alignment`, `--lenient-unknown-mq-alignment`, `--low-mq-threshold`, `--compare-mq`) | one SamComparisonMetric file; the header differences and the verdict on standard error; exit 1 when the files differ |
 | `check-terminator-block` | CheckTerminatorBlock (a BGZF file: a BAM, a bgzip VCF; its last 64 KiB are read) | `HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` on standard output; exit 100 on `DEFECTIVE` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
+| `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 
@@ -2414,6 +2415,35 @@ and `INFO` as read (`AN` and `AF` stay). The header keeps every line; its sample
 - In a chain it is a transform of a VCF stream that leaves the stream `sites`:
   `bammetrics chain calls.vcf.gz make-sites-only-vcf -o sites.vcf.gz`.
 - Python `make_sites_only_vcf(vcf, output=..., sample=[...])` returns one row: `records`.
+
+### rename-sample-in-vcf
+
+```bash
+bammetrics rename-sample-in-vcf u.vcf.gz -o renamed.vcf.gz --new-sample-name RENAMED
+bammetrics rename-sample-in-vcf u.vcf -o renamed.vcf --old-sample-name U --new-sample-name RENAMED
+bammetrics RenameSampleInVcf I=u.vcf O=renamed.vcf NEW_SAMPLE_NAME=RENAMED
+```
+
+Picard 3.5.0's `RenameSampleInVcf`: the header's one sample column becomes `NEW_SAMPLE_NAME`,
+and the records stay as read (a genotype is not decoded, so `0/7` passes). The header is
+written as every W16 VCF tool writes it: `##fileformat=VCFv4.2` for a 4.3 input, the lines
+sorted, the `FT` line repaired.
+
+- Two or more samples exit 1 (`Input VCF must be single-sample.`). `--old-sample-name`
+  must equal the sample (`Input VCF did not contain expected sample. Contained: X`); with no
+  sample it exits 1 as Picard's `get(0)` does.
+- An input with no sample gets `FORMAT` and the new name, and `GT ./.` in every record;
+  without a `##FORMAT=<ID=GT>` line that fails under `STRICT`, as in Picard.
+- `--create-index` defaults to **false**. A `.vcf.gz` gets a `.tbi` (the record contigs in
+  file order at length 0 when the header has no `##contig` line), a plain `.vcf` an `.idx`
+  (which needs the lines). `--create-md5-file` is accepted and ignored.
+- `--new-sample-name` with a line feed exits 2; a tab or carriage return passes on the
+  Picard face and the verb, and a chain step refuses them (the next step would read several
+  columns).
+- `-o` that is the input exits 2 before any byte is written (Picard truncates the input); a
+  failed run leaves no file and keeps an earlier `-o`.
+- In a chain it is a transform of a VCF stream that leaves the stream `renamed`.
+- Python `rename_sample_in_vcf(vcf, output=..., new_sample_name=...)` returns one row: `records`.
 
 ### make-vcf-sample-name-map
 

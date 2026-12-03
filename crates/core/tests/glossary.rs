@@ -336,6 +336,14 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         vec![format!("I={calls}"), out("sites.vcf.gz")],
     );
     args.insert(
+        "RenameSampleInVcf",
+        vec![
+            format!("I={calls}"),
+            "NEW_SAMPLE_NAME=RENAMED".to_owned(),
+            out("renamed.vcf.gz"),
+        ],
+    );
+    args.insert(
         "MakeVcfSampleNameMap",
         vec![format!("I={calls}"), out("cohort.sample_map")],
     );

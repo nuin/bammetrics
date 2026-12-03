@@ -1471,3 +1471,18 @@ make_sites_only_vcf <- function(input, output, sample = NULL, create_index = NUL
 make_vcf_sample_name_map <- function(input, output) {
   .bm_tool("MakeVcfSampleNameMap", list(INPUT = input, OUTPUT = output))
 }
+
+#' RenameSampleInVcf: writes OUTPUT: the VCF with its one sample renamed to
+#' NEW_SAMPLE_NAME, records as read. Returns one row: the records written.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param old_sample_name character (Picard OLD_SAMPLE_NAME)
+#' @param new_sample_name character (Picard NEW_SAMPLE_NAME)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+rename_sample_in_vcf <- function(input, output, old_sample_name = NULL, new_sample_name, create_index = NULL, compression_level = NULL, validation_stringency = NULL) {
+  .bm_tool("RenameSampleInVcf", list(INPUT = input, OUTPUT = output, OLD_SAMPLE_NAME = old_sample_name, NEW_SAMPLE_NAME = new_sample_name, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
+}

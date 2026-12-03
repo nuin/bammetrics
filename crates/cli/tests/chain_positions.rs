@@ -517,6 +517,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "make-vcf-sample-name-map",
         "writes a sample map",
     ),
+    (
+        "RenameSampleInVcf",
+        "rename-sample-in-vcf",
+        "reads VCF records",
+    ),
 ];
 
 fn root() -> PathBuf {
@@ -805,7 +810,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 24));
+    assert_eq!((CASES.len(), REFUSED.len()), (53, 25));
 }
 
 #[test]
