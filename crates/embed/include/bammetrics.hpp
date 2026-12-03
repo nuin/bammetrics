@@ -17,6 +17,7 @@
 #include "bammetrics.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -58,7 +59,13 @@ inline long number_after(std::string_view reply, std::string_view key) {
                      nullptr, 10);
 }
 
-// The string that starts at `pos` (after its opening quote), unescaped.
+// The four hexadecimal digits at `pos` as a number.
+inline unsigned long hex4(std::string_view reply, std::size_t pos) {
+  return std::strtoul(std::string(reply.substr(pos, 4)).c_str(), nullptr, 16);
+}
+
+// The string that starts at `pos` (after its opening quote), unescaped. A
+// `\u` surrogate pair becomes one four-byte UTF-8 character.
 inline std::string string_at(std::string_view reply, std::size_t pos) {
   std::string text;
   for (; pos < reply.size() && reply[pos] != '"'; ++pos) {
@@ -73,17 +80,29 @@ inline std::string string_at(std::string_view reply, std::size_t pos) {
       case 'b': text += '\b'; break;
       case 'f': text += '\f'; break;
       case 'u': {
-        const unsigned long code =
-            std::strtoul(std::string(reply.substr(pos + 1, 4)).c_str(),
-                         nullptr, 16);
+        unsigned long code = hex4(reply, pos + 1);
         pos += 4;
+        // A high surrogate and the low one after it are one character.
+        if (code >= 0xD800 && code < 0xDC00 && pos + 6 < reply.size() &&
+            reply[pos + 1] == '\\' && reply[pos + 2] == 'u') {
+          const unsigned long low = hex4(reply, pos + 3);
+          if (low >= 0xDC00 && low < 0xE000) {
+            code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+            pos += 6;
+          }
+        }
         if (code < 0x80) {
           text += static_cast<char>(code);
         } else if (code < 0x800) {
           text += static_cast<char>(0xC0 | (code >> 6));
           text += static_cast<char>(0x80 | (code & 0x3F));
-        } else {
+        } else if (code < 0x10000) {
           text += static_cast<char>(0xE0 | (code >> 12));
+          text += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+          text += static_cast<char>(0x80 | (code & 0x3F));
+        } else {
+          text += static_cast<char>(0xF0 | (code >> 18));
+          text += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
           text += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
           text += static_cast<char>(0x80 | (code & 0x3F));
         }
@@ -106,6 +125,15 @@ inline std::string error_member(std::string_view reply, std::string_view key) {
 
 }  // namespace detail
 
+// True when `reply` says ok: every reply starts with the same members in the
+// same order, so the top-level `ok` is read at its fixed place and a nested
+// `"ok":true` (in `rows`) never counts.
+inline bool reply_ok(std::string_view reply) noexcept {
+  constexpr std::string_view prefix =
+      "{\"schema\":\"bammetrics.embed/1\",\"abi\":1,\"ok\":true";
+  return reply.substr(0, prefix.size()) == prefix;
+}
+
 // One reply of the library, owned. Move only.
 class Result {
  public:
@@ -123,9 +151,7 @@ class Result {
   std::string str() const { return std::string(view()); }
 
   // False exactly when `error` is set.
-  bool ok() const noexcept {
-    return view().find("\"ok\":true") != std::string_view::npos;
-  }
+  bool ok() const noexcept { return reply_ok(view()); }
   // The call's exit code: the command's own, 130 for a cancel.
   int exit_code() const noexcept {
     return static_cast<int>(detail::number_after(view(), "\"exit_code\":"));

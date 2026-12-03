@@ -7,6 +7,7 @@ mod common;
 use std::process::Command;
 use std::time::Duration;
 
+use bammetrics_embed::Reply;
 use bammetrics_embed::api::{self, Call, Job};
 use bammetrics_formats::json::Json;
 use common::{data, error, fresh_dir, int, ok, parse, quoted, root, valid};
@@ -288,4 +289,70 @@ fn wait_timeout_is_none_then_some() {
     assert_eq!(job.wait(), reply);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&input);
+}
+
+/// The paths and kinds of a reply's `files`.
+fn listed_files(reply: &Reply) -> Vec<(String, String)> {
+    reply
+        .files
+        .iter()
+        .map(|file| {
+            let name = std::path::Path::new(&file.path)
+                .file_name()
+                .expect("a file name")
+                .to_string_lossy()
+                .into_owned();
+            (name, file.kind.clone())
+        })
+        .collect()
+}
+
+/// A tool whose `OUTPUT` is a value option lists that file and the
+/// companions on disk: the BAM, `.bai` and `.md5` of `MarkDuplicates`,
+/// the index of `BuildBamIndex`.
+#[test]
+fn run_tool_lists_the_bam_outputs() {
+    let dir = fresh_dir("run-tool-bam");
+    let out = |name: &str| dir.join(name).display().to_string();
+    let reply = api::run_tool(
+        "MarkDuplicates",
+        &format!(
+            "{{\"I\": {}, \"O\": {}, \"M\": {}, \"CREATE_INDEX\": true, \
+             \"CREATE_MD5_FILE\": true}}",
+            quoted(&data("markdup.bam")),
+            quoted(&out("md.bam")),
+            quoted(&out("md.txt"))
+        ),
+    );
+    assert!(reply.ok(), "{}", reply.to_json());
+    let pairs = |names: &[(&str, &str)]| -> Vec<(String, String)> {
+        names
+            .iter()
+            .map(|(name, kind)| ((*name).to_owned(), (*kind).to_owned()))
+            .collect()
+    };
+    assert_eq!(
+        listed_files(&reply),
+        pairs(&[
+            ("md.txt", "metrics"),
+            ("md.bam", "bam"),
+            ("md.bai", "index"),
+            ("md.bam.md5", "md5"),
+        ])
+    );
+    assert_eq!(
+        common::listing(&dir),
+        ["md.bai", "md.bam", "md.bam.md5", "md.txt"]
+    );
+    let reply = api::run_tool(
+        "BuildBamIndex",
+        &format!(
+            "{{\"I\": {}, \"O\": {}}}",
+            quoted(&out("md.bam")),
+            quoted(&out("ix.bai"))
+        ),
+    );
+    assert!(reply.ok(), "{}", reply.to_json());
+    assert_eq!(listed_files(&reply), pairs(&[("ix.bai", "index")]));
+    let _ = std::fs::remove_dir_all(&dir);
 }

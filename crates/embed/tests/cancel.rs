@@ -240,3 +240,72 @@ fn a_cancel_after_the_call_finished_keeps_the_reply() {
     assert_eq!(listing(&dir), ["s.quality_yield_metrics"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// ER1, M2: a metrics file plans no `.bai` beside it, so a cancelled
+/// chain with the prefix `s` leaves the `s.bai` another writer made.
+#[test]
+fn a_metrics_path_plans_no_bai() {
+    let dir = fresh_dir("api-cancel-bai");
+    let input = fresh_dir("api-cancel-bai-input");
+    let sam = big_sam(&input, READS);
+    let job = Job::start(Call::Chain {
+        source: sam.display().to_string(),
+        steps: "[\"quality-yield\", \"insert-size\"]".to_owned(),
+        options: format!(
+            "{{\"output\": {}}}",
+            quoted(&dir.join("s").display().to_string())
+        ),
+    });
+    std::thread::sleep(Duration::from_millis(100));
+    std::fs::write(dir.join("s.bai"), "another writer's index").expect("write s.bai");
+    job.cancel();
+    let reply = job.wait();
+    assert_eq!(reply.exit_code, 130, "{}", reply.to_json());
+    assert_eq!(listing(&dir), ["s.bai"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&input);
+}
+
+/// M4: a chain whose tap failed (exit 1, kind input) keeps that reply
+/// and its files when the cancel comes after it returned.
+#[test]
+fn a_late_cancel_does_not_relabel_a_step_failure() {
+    let dir = fresh_dir("api-cancel-failure");
+    let job = Job::start(Call::Chain {
+        source: data("duplicate_marking.bam"),
+        steps: "[\"insert-size\", {\"verb\": \"quality-yield\", \"options\": \
+                {\"assume_sorted\": false}}]"
+            .to_owned(),
+        options: format!(
+            "{{\"output\": {}}}",
+            quoted(&dir.join("s").display().to_string())
+        ),
+    });
+    let reply = job.wait();
+    assert_eq!(reply.exit_code, 1, "{}", reply.to_json());
+    assert_eq!(reply.error.as_ref().map(|e| e.kind), Some(Kind::Input));
+    assert_eq!(reply.files.len(), 1, "{}", reply.to_json());
+    job.cancel();
+    assert_eq!(job.wait(), reply);
+    assert_eq!(listing(&dir), ["s.insert_size_metrics"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// M4: a call that fails on its own while its flag is set keeps its kind:
+/// only a reply built from the cancel is relabelled.
+#[test]
+fn a_cancel_does_not_relabel_a_failure_of_its_own() {
+    let dir = fresh_dir("api-cancel-own-failure");
+    let job = Job::start(Call::RunTool {
+        tool: "CollectInsertSizeMetrics".to_owned(),
+        args: format!(
+            "{{\"I\": \"/no/such.bam\", \"O\": {}}}",
+            quoted(&dir.join("is.txt").display().to_string())
+        ),
+    });
+    job.cancel();
+    let reply = job.wait();
+    assert_eq!(reply.exit_code, 1, "{}", reply.to_json());
+    assert_eq!(reply.error.as_ref().map(|e| e.kind), Some(Kind::Input));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -419,6 +419,14 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
     } else if let Some(path) = output.as_deref().filter(|p| p.is_file()) {
         files.push(file(path, "output"));
     }
+    if let Some(written) = value_output(tool, &args) {
+        for path in with_companions(&written) {
+            let text = path_text(&path);
+            if !files.iter().any(|f| f.path == text) {
+                files.push(file(&path, output_kind(&path)));
+            }
+        }
+    }
     for (path, extra) in &status.output.extra {
         files.push(file(path, "metrics"));
         let doc = bammetrics_formats::Document::from_output(tool.name, Vec::new(), extra);
@@ -431,6 +439,55 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
         .with_files(files)
         .with_rows(&Json::Array(rows))
         .with_stdout(status.stdout)
+}
+
+/// The `OUTPUT` of a tool whose `OUTPUT` is a value option of its own
+/// (the BAM of `MarkDuplicates`, the index of `BuildBamIndex`), as given.
+fn value_output(tool: &bammetrics_core::registry::Tool, args: &[String]) -> Option<PathBuf> {
+    if !tool.value_options().any(|name| name == "OUTPUT") {
+        return None;
+    }
+    let inv = tool.parse(args).ok()?;
+    inv.get("OUTPUT").map(PathBuf::from)
+}
+
+/// `path` and the companions a writer puts beside it (`x.bai` for
+/// `x.bam` or `x.cram`, `x.bam.bai`, `x.bam.md5`, `x.vcf.gz.tbi`), each
+/// one that is a regular file after the run.
+fn with_companions(path: &Path) -> Vec<PathBuf> {
+    let mut paths = vec![path.to_path_buf()];
+    if is_alignment(path) {
+        paths.push(path.with_extension("bai"));
+    }
+    for suffix in [".bai", ".md5", ".tbi"] {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        paths.push(PathBuf::from(name));
+    }
+    paths.retain(|p| p.symlink_metadata().is_ok_and(|m| m.is_file()));
+    paths
+}
+
+/// True for a path whose extension is `bam` or `cram`: a file an index
+/// named `x.bai` belongs to.
+fn is_alignment(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|e| e.to_str()),
+        Some("bam" | "cram")
+    )
+}
+
+/// The kind of a file a tool wrote at its `OUTPUT`, by its extension (the
+/// kinds of a chain's `write`).
+fn output_kind(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("bai" | "tbi" | "csi") => "index",
+        Some("md5") => "md5",
+        Some("bam") => "bam",
+        Some("sam") => "sam",
+        Some("cram") => "cram",
+        _ => "output",
+    }
 }
 
 /// `__panic_worker`: a thread that carries the call's sink panics, as a
@@ -550,7 +607,9 @@ impl Before {
                 name.push(suffix);
                 with(PathBuf::from(name));
             }
-            with(path.with_extension("bai"));
+            if is_alignment(&path) {
+                with(path.with_extension("bai"));
+            }
             with(path);
         }
         Self { planned }

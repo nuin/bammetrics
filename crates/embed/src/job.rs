@@ -103,9 +103,14 @@ impl Drop for InCall {
 }
 
 /// `call` on this thread under `flag`: the frame of every call.
+///
+/// A reply of kind `cancelled` (built from `Error::Cancelled`, exit code
+/// 130) gets the one cancel message and no files. Any other reply stays as
+/// the call built it, whatever the flag says by then: a failure of the
+/// call's own, or a cancel that came after the call returned, keeps its
+/// kind and its files.
 pub(crate) fn run_here(call: Work, flag: Option<Flag>) -> Reply {
     install_hook();
-    let watched = flag.clone();
     let _cancel = cancel::enter(flag);
     let capture = log::capture();
     let _config = config::enter(Mode::Ignore);
@@ -119,12 +124,9 @@ pub(crate) fn run_here(call: Work, flag: Option<Flag>) -> Reply {
             .unwrap_or_else(|| panic_text(payload.as_ref()));
         Reply::internal(format!("bammetrics: internal error: {message}"))
     });
-    let cancelled = watched.is_some_and(|flag| flag.load(Ordering::Relaxed));
-    if cancelled
-        && let Some(failure) = reply.error.as_mut()
-        && failure.kind != Kind::Internal
+    if let Some(failure) = reply.error.as_mut()
+        && failure.kind == Kind::Cancelled
     {
-        failure.kind = Kind::Cancelled;
         failure.message = "bammetrics: cancelled".to_owned();
         reply.exit_code = bammetrics_cli::error::CANCELLED;
         reply.files.clear();

@@ -51,5 +51,18 @@ int main(int argc, char** argv) {
         "{\"output\": " + bammetrics::quote(prefix + ".dropped") + "}");
   }
   std::cout << "dropped=ok\n";
+
+  // A failed reply whose rows hold `"ok":true` is not ok.
+  const char* nested =
+      "{\"schema\":\"bammetrics.embed/1\",\"abi\":1,\"ok\":false,"
+      "\"exit_code\":1,\"error\":{\"kind\":\"input\",\"message\":\"x\"},"
+      "\"files\":[],\"rows\":{\"ok\":true},\"stdout\":null,\"log\":[]}";
+  std::cout << "nested_ok=" << bammetrics::reply_ok(nested) << "\n";
+
+  // A surrogate pair is one character of four UTF-8 bytes.
+  const std::string pair =
+      bammetrics::detail::string_at("\\ud83d\\ude00\"", 0);
+  std::cout << "pair=" << pair.size() << " "
+            << (pair == "\xF0\x9F\x98\x80" ? "U+1F600" : "wrong") << "\n";
   return 0;
 }

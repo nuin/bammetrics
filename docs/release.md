@@ -25,6 +25,7 @@ Output goes to `dist/<version>-<shortsha>/` for a snapshot and `dist/v<version>/
 | `bammetrics.rb` | Homebrew formula with the three tarball urls and sums |
 
 Each `libbammetrics-<ver>-<target>.tar.gz` is checked after its build: the macOS libraries hold both slices and the dylib has its install name; `crates/embed/tests/c/smoke.c` is linked against the unpacked `libbammetrics.a` with the `Libs.private` libraries and run on the fixture (in a container of the target's architecture for the musl targets, with Alpine's `llvm-libunwind-static` for `-lunwind`; natively and as x86_64 for macOS). docs/embedding.md "Native library" says how to use the tarball.
+The `apk` packages the musl self-check installs (`gcc`, `musl-dev`, `llvm-libunwind-static`) are not pinned to a version; they only build and run the smoke program, and nothing from them goes into a tarball.
 
 The container image is not a file of the output directory. `scripts/build-image.sh DIST_DIR` builds it locally from the two musl tarballs (see Image).
 
