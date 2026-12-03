@@ -28,15 +28,27 @@ fail() { echo "embed-java.sh: $*" >&2; exit 1; }
 
 # The natives of the jar: the dylib for macOS (one file; a universal one serves both macOS dirs),
 # the glibc .so for each Linux architecture.
-rm -rf "$native"
-mkdir -p "$native/macos-aarch64"
-/bin/cp "$dylib" "$native/macos-aarch64/libbammetrics.dylib"
-if lipo -archs "$dylib" | grep -q x86_64; then
-  mkdir -p "$native/macos-x86_64"
-  /bin/cp "$dylib" "$native/macos-x86_64/libbammetrics.dylib"
-else
-  echo "embed-java.sh: $dylib has no x86_64 slice; the jar gets no macos-x86_64 library" >&2
+# A dylib with no x86_64 slice gets one built here (MAC_TOOLCHAIN, both Apple targets) and joined
+# with lipo, so Intel macOS has a native; a failed build fails the script.
+universal="$dylib"
+if ! lipo -archs "$dylib" | grep -q x86_64; then
+  sysroot="$(rustup run "$MAC_TOOLCHAIN" rustc --print sysroot)"
+  xdir="$repo/target/java-x86"
+  env PATH="$sysroot/bin:$PATH" RUSTC="$sysroot/bin/rustc" CARGO_TARGET_DIR="$xdir" \
+    MACOSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+    rustup run "$MAC_TOOLCHAIN" cargo build --release --locked -p bammetrics-embed --lib --target x86_64-apple-darwin \
+    || fail "x86_64-apple-darwin build of bammetrics-embed failed"
+  universal="$xdir/libbammetrics.dylib"
+  lipo -create -output "$universal" "$dylib" "$xdir/x86_64-apple-darwin/release/libbammetrics_embed.dylib"
+  install_name_tool -id @rpath/libbammetrics.dylib "$universal"
+  codesign --force --sign - "$universal"
 fi
+lipo -archs "$universal" | grep -q x86_64 || fail "$universal has no x86_64 slice"
+
+rm -rf "$native"
+mkdir -p "$native/macos-aarch64" "$native/macos-x86_64"
+/bin/cp "$universal" "$native/macos-aarch64/libbammetrics.dylib"
+/bin/cp "$universal" "$native/macos-x86_64/libbammetrics.dylib"
 for pair in aarch64:linux-aarch64 x86_64:linux-x86_64; do
   so="$gnu/${pair%%:*}-unknown-linux-gnu/libbammetrics.so"
   [ -f "$so" ] || fail "no $so (scripts/embed-gnu.sh)"
@@ -48,8 +60,7 @@ cd "$java_dir"
 mvn -q -B verify
 jar_file="target/bammetrics-0.34.7.jar"
 listing="$(jar tf "$jar_file")"
-want="macos-aarch64/libbammetrics.dylib linux-aarch64/libbammetrics.so linux-x86_64/libbammetrics.so"
-if [ -d "$native/macos-x86_64" ]; then want="$want macos-x86_64/libbammetrics.dylib"; fi
+want="macos-aarch64/libbammetrics.dylib macos-x86_64/libbammetrics.dylib linux-aarch64/libbammetrics.so linux-x86_64/libbammetrics.so"
 for entry in $want; do
   echo "$listing" | grep -qx "META-INF/native/$entry" || fail "$jar_file lacks META-INF/native/$entry"
 done
