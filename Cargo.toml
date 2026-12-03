@@ -4,19 +4,19 @@ members = ["crates/core", "crates/verdict", "crates/report", "crates/formats", "
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.34.6"
+version = "0.34.7"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.91"
 
 [workspace.dependencies]
-bammetrics-core = { path = "crates/core", version = "0.34.6" }
-bammetrics-verdict = { path = "crates/verdict", version = "0.34.6" }
-bammetrics-report = { path = "crates/report", version = "0.34.6" }
-bammetrics-formats = { path = "crates/formats", version = "0.34.6" }
-bammetrics-pdf = { path = "crates/pdf", version = "0.34.6" }
-bammetrics-cli = { path = "crates/cli", version = "0.34.6", default-features = false }
-bammetrics-embed = { path = "crates/embed", version = "0.34.6" }
+bammetrics-core = { path = "crates/core", version = "0.34.7" }
+bammetrics-verdict = { path = "crates/verdict", version = "0.34.7" }
+bammetrics-report = { path = "crates/report", version = "0.34.7" }
+bammetrics-formats = { path = "crates/formats", version = "0.34.7" }
+bammetrics-pdf = { path = "crates/pdf", version = "0.34.7" }
+bammetrics-cli = { path = "crates/cli", version = "0.34.7", default-features = false }
+bammetrics-embed = { path = "crates/embed", version = "0.34.7" }
 clap = { version = "4", features = ["derive", "string"] }
 libc = "0.2"
 hashbrown = { version = "0.17", default-features = false }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.34.7
+
+Wave E7: language bindings over `bammetrics-embed` (Go, Java, Nim, R, Elixir). Filled by the last task of the wave.
+
 ## 0.34.6
 
 Wave E6: native library, `bammetrics-embed`. No registry tool (77 tools). No change in metric output.
