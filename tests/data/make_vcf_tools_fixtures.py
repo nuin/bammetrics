@@ -5,6 +5,9 @@ MakeSitesOnlyVcf and MakeVcfSampleNameMap (wave W16).
               NO_VARIATION, `*` alleles, lower-case bases), samples S2 and S1
               (tests/concordance/vcf_tool_cases.py TYPES)
   u.vcf       tests/data/vcf_writer/truth.vcf with its one sample named U
+  fix_header.vcf  records with keys their header lacks (a FILTER, INFO keys, a bare
+              flag, an empty entry, a FORMAT key), samples S2 and S1, for the golden
+              cases of FixVcfHeader (wave W17)
 
 With --idx it also writes tests/data/vcf_tools/idx (wave W17, docs/07 D238): each VCF
 below as Picard VcfFormatConverter CREATE_INDEX=true writes it, with Picard's tribble
@@ -80,6 +83,16 @@ def write_idx_fixtures():
                            env=picard_env(), check=True, capture_output=True)
 
 
+FIX_HEADER = (
+    "##fileformat=VCFv4.2\n##contig=<ID=c1,length=5000>\n"
+    '##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">\n'
+    '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+    "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS2\tS1\n"
+    "c1\t100\t.\tA\tC\t30\tf1;f2;f1\tDP=10;NEWK=3;FLG\tGT:GQ:PS:PQ\t0/1:20:7:.\t1/1:30\n"
+    "c1\t200\t.\tA\tG\t.\tPASS\tA=0;;B=\tGT:GQ\t./.:.\t0/0:5\n"
+)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     if "--idx" in sys.argv[1:]:
@@ -87,6 +100,7 @@ def main():
     (OUT / "types.vcf").write_text(types_text())
     truth = (HERE / "vcf_writer" / "truth.vcf").read_text()
     (OUT / "u.vcf").write_text(truth.replace("\tFORMAT\tT\n", "\tFORMAT\tU\n", 1))
+    (OUT / "fix_header.vcf").write_text(FIX_HEADER)
     for path in sorted(OUT.iterdir()):
         print(path.relative_to(HERE.parent.parent))
     return 0

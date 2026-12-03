@@ -539,6 +539,55 @@ pub(super) fn write_decoded(
     write_keys(header, &decoding.0, &names, site, allow_missing, out)
 }
 
+/// [`write_decoded`] with the genotypes in the order of `picks`: the
+/// genotype written in column `i` is the one read in column `picks[i]`, as
+/// `VCFEncoder` writes a decoded record by the names of the header it
+/// writes under.
+pub(super) fn write_decoded_picked(
+    header: &VcfHeader,
+    decoding: Decoding<'_>,
+    picks: &[usize],
+    site: &Site,
+    allow_missing: bool,
+    out: &mut String,
+) -> Result<(), String> {
+    let mut genotypes = decoding.0;
+    let mut all: Vec<Option<Decoded<'_>>> = std::mem::take(&mut genotypes.samples)
+        .into_iter()
+        .map(Some)
+        .collect();
+    genotypes.samples = picks
+        .iter()
+        .map(|&at| all.get_mut(at).and_then(Option::take).unwrap_or_default())
+        .collect();
+    let names = genotype_keys(&genotypes.samples);
+    write_keys(header, &genotypes, &names, site, allow_missing, out)
+}
+
+/// The keys of `getExtendedAttributes` over every genotype of `text`, each
+/// once in the order first met: the keys whose value is not `.` and not
+/// cut off, other than `GT`, `FT`, `GQ`, `DP`, `AD`, `PL` and `GL`. Every
+/// genotype is decoded, so the codec's errors come here.
+pub(super) fn extended_keys(
+    text: &str,
+    samples: usize,
+    alleles: usize,
+    percent: bool,
+    site: &Site,
+) -> Result<Vec<String>, String> {
+    let place = format!(" at {}:{}", site.contig, site.start);
+    let genotypes = decode_all(text, samples, alleles, percent, &place)?;
+    let mut keys: Vec<String> = Vec::new();
+    for genotype in &genotypes.samples {
+        for (key, _) in &genotype.attributes {
+            if !keys.iter().any(|k| k == key) {
+                keys.push((*key).to_owned());
+            }
+        }
+    }
+    Ok(keys)
+}
+
 /// `GenotypesContext.subsetToSamples` over the genotypes of `text`, then
 /// `appendGenotypeData` under `output`: every sample of `input` decoded
 /// (their errors come first: the lazy context decodes them all), then one

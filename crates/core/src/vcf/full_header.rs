@@ -243,6 +243,20 @@ pub enum StructuredLine {
 }
 
 impl StructuredLine {
+    /// The standard `##FORMAT` line of `id` (`VCFStandardHeaderLines`),
+    /// as `addStandardFormatLines` adds it; `None` for an `id` with none.
+    pub fn standard_format(id: &str) -> Option<Self> {
+        STANDARD
+            .iter()
+            .find(|(key, standard, ..)| *key == "FORMAT" && *standard == id)
+            .map(|(_, id, number, ty, description)| Self::Format {
+                id: (*id).to_owned(),
+                number: *number,
+                ty: (*ty).to_owned(),
+                description: (*description).to_owned(),
+            })
+    }
+
     fn line(&self) -> Line {
         let compound =
             |key, id: &String, number: &Count, ty: &String, description: &String| Line::Compound {

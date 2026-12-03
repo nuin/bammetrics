@@ -1786,6 +1786,19 @@ def make_vcf_sample_name_map(
     """MakeVcfSampleNameMap: writes OUTPUT, a TSV of one line per input VCF: the input as
     given, a tab, and the one sample its header names. Returns one row per line."""
 
+def fix_vcf_header(
+    input: _Path,
+    *,
+    output: _Path,
+    header: _Path | None = None,
+    enforce_same_samples: bool | None = None,
+    check_first_n_records: int | None = None,
+    compression_level: int | None = None,
+) -> list[dict[str, Any]]:
+    """FixVcfHeader: writes OUTPUT: every record of the VCF under the header of HEADER, or
+    under its own header with a line added for each FILTER, INFO and FORMAT key it
+    lacks, and an index beside it. Returns one row: the records written."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2054,6 +2067,7 @@ _StepVerb = Literal[
     "position_based_downsample_sam",
     "split_vcfs",
     "make_sites_only_vcf",
+    "fix_vcf_header",
     "write",
     "qc",
 ]

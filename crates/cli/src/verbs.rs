@@ -834,6 +834,19 @@ pub const VERBS: &[Verb] = &[
             Files::Bam,
         )
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes a VCF as Picard's FixVcfHeader does: every record under the header of \
+             --header, or under its own header with a line added for each FILTER, INFO and \
+             FORMAT key it lacks; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["HEADER"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("fix-vcf-header", "FixVcfHeader", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

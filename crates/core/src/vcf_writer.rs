@@ -320,6 +320,17 @@ impl VcfWriter {
         self.encoder.allow_missing_fields(allow);
     }
 
+    /// Read each line under `input`, a header other than the one written
+    /// ([`Encoder::new_for`]), with decoded genotypes written in the order
+    /// of `picks` ([`Encoder::reorder`]). It resets the missing-key rule:
+    /// call [`VcfWriter::allow_missing_fields`] after it.
+    pub fn read_under(&mut self, input: &VcfHeader, picks: Option<Vec<usize>>) {
+        self.encoder = Encoder::new_for(input, &self.header);
+        if let Some(picks) = picks {
+            self.encoder.reorder(picks);
+        }
+    }
+
     /// The records written so far.
     pub fn records(&self) -> u64 {
         self.records

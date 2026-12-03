@@ -49,6 +49,19 @@ pub struct Encoder {
     /// `Options.ALLOW_MISSING_FIELDS_IN_HEADER`: an `INFO`, `FILTER` or
     /// `FORMAT` key the header lacks is written as read.
     allow_missing: bool,
+    /// Decoded genotypes written in this order of the columns read
+    /// ([`Encoder::reorder`]).
+    picks: Option<Arc<[usize]>>,
+}
+
+/// The keys of one record that `FixVcfHeader` looks up in a header: the
+/// filter names, the `INFO` keys and the extended `FORMAT` keys, as the
+/// codec reads them ([`Encoder::keys`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RecordKeys {
+    pub filters: Vec<String>,
+    pub info: Vec<String>,
+    pub format: Vec<String>,
 }
 
 /// A key of the INFO map, ordered as Java's `TreeMap<String, _>` orders it.
@@ -223,6 +236,7 @@ impl Encoder {
             rules: Rules::of(header.site()),
             input: None,
             allow_missing: false,
+            picks: None,
         }
     }
 
@@ -240,7 +254,49 @@ impl Encoder {
             rules: Rules::of(input.site()),
             input: (!same).then(|| Arc::new(input.clone())),
             allow_missing: false,
+            picks: None,
         }
+    }
+
+    /// Write decoded genotypes in the order of `picks`: column `i` takes
+    /// the genotype read in column `picks[i]`. Text that is not decoded
+    /// (the input's samples in sorted order) goes through as read, as
+    /// htsjdk's lazy genotypes do.
+    pub fn reorder(&mut self, picks: Vec<usize>) {
+        self.picks = Some(picks.into());
+    }
+
+    /// The keys of `line` read under `header`, the header of this
+    /// encoder's rules; `None` for a line that starts with `#`. Every
+    /// genotype is decoded, as `VariantContext.getGenotypes` decodes them,
+    /// so a bad one fails here.
+    pub fn keys(&self, header: &VcfHeader, line: &str) -> Result<Option<RecordKeys>, String> {
+        let Some((site, allele_count, genotype_text)) = site::parse_fixed(line, &self.rules)?
+        else {
+            return Ok(None);
+        };
+        let max = if self.rules.samples > 0 { 9 } else { 8 };
+        let parts = split_condensed(line, max);
+        let mut keys = RecordKeys::default();
+        if !matches!(parts[6], "." | "PASS") {
+            for name in java_split(parts[6], ';') {
+                if !keys.filters.iter().any(|f| f == name) {
+                    keys.filters.push(name.to_owned());
+                }
+            }
+        }
+        let info = parse_info(parts[7], header, self.rules.percent_decoded);
+        keys.info = info.iter().map(|(key, _)| key.to_owned()).collect();
+        if max == 9 {
+            keys.format = encode_genotypes::extended_keys(
+                genotype_text,
+                header.samples().len(),
+                allele_count,
+                header.minor() >= 3,
+                &site,
+            )?;
+        }
+        Ok(Some(keys))
     }
 
     /// Write a key the header lacks as read in place of failing
@@ -286,14 +342,24 @@ impl Encoder {
         write_info(&info, header, &site, self.allow_missing, out)?;
         if max == 9 {
             out.push('\t');
-            match &decoded {
-                Some(decoded) => encode_genotypes::write_decoded(
-                    header,
-                    decoded,
-                    &site,
-                    self.allow_missing,
-                    out,
-                )?,
+            match decoded {
+                Some(decoded) => match &self.picks {
+                    Some(picks) => encode_genotypes::write_decoded_picked(
+                        header,
+                        decoded,
+                        picks,
+                        &site,
+                        self.allow_missing,
+                        out,
+                    )?,
+                    None => encode_genotypes::write_decoded(
+                        header,
+                        &decoded,
+                        &site,
+                        self.allow_missing,
+                        out,
+                    )?,
+                },
                 None => out.push_str(parts[8]),
             }
         }

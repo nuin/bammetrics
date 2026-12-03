@@ -1,0 +1,7 @@
+##fileformat=VCFv4.2
+##contig=<ID=c1,length=5000>
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S2	S1
+c1	100	.	A	C	30	f1;f2;f1	DP=10;NEWK=3;FLG	GT:GQ:PS:PQ	0/1:20:7:.	1/1:30
+c1	200	.	A	G	.	PASS	A=0;;B=	GT:GQ	./.:.	0/0:5

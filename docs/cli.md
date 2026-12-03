@@ -385,6 +385,7 @@ table.
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
+| `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2414,6 +2415,43 @@ and `INFO` as read (`AN` and `AF` stay). The header keeps every line; its sample
 - In a chain it is a transform of a VCF stream that leaves the stream `sites`:
   `bammetrics chain calls.vcf.gz make-sites-only-vcf -o sites.vcf.gz`.
 - Python `make_sites_only_vcf(vcf, output=..., sample=[...])` returns one row: `records`.
+
+### fix-vcf-header
+
+```bash
+bammetrics fix-vcf-header calls.vcf.gz -o fixed.vcf.gz
+bammetrics fix-vcf-header calls.vcf.gz -o fixed.vcf --header new_header.vcf
+bammetrics FixVcfHeader I=calls.vcf.gz O=fixed.vcf.gz CHECK_FIRST_N_RECORDS=1000
+```
+
+Picard 3.5.0's `FixVcfHeader`: every record written under another header. Each record is
+read under the input's header and written under the new one, so a key alone that the input
+does not declare stays a flag.
+
+- `--header FILE` (replace mode): the header of that VCF. `--enforce-same-samples` (default
+  true) keeps it whole after checking that its sample names, sorted, equal the input's,
+  sorted (`The input VCF had a different # of samples ...`, `Mismatch in the 1th sample:
+  ...`, exit 1); false takes its lines with the input's sample names in sorted order. A
+  `VCFv4.3` header kept whole exits 1 (`Writing VCF version VCF4_3 is not implemented`).
+- Without `--header` (rebuild mode) the input is read twice: the first read adds a line for
+  each `FILTER` name, `INFO` key and extended `FORMAT` key the header lacks (`Number=.`,
+  `Type=String`, a description saying Picard's FixVCFHeader added it), plus the standard
+  `FT`, `GT`, `GQ`, `DP`, `AD` and `PL` lines beside any line of the same `ID` and other
+  text, as Picard does. `--check-first-n-records N` above 0 reads only `N` records then; a
+  key of a later record exits 1. Given with `--header`, `N` of 0 or more exits 2. The
+  sample columns are sorted. Standard input is refused.
+- Genotypes the codec decodes (the input names its samples out of sorted order) are written
+  under the new header's names; otherwise the text goes through as read, so a `--header`
+  with the same names in another order puts each genotype under another name, as in
+  Picard.
+- The index is always written, whatever `--create-index`: a `.tbi` beside a `.vcf.gz` (the
+  record contigs at length 0 without `##contig` lines), an `.idx` beside a `.vcf` (exit 1
+  without `##contig` lines). `--create-md5-file` is accepted and ignored.
+- In a chain it is a transform with `--header` that leaves the stream `header-fixed`:
+  `bammetrics chain calls.vcf.gz fix-vcf-header --header h.vcf -o fixed.vcf.gz`. The steps
+  after it read what a reader of its file reads, so a bare key the new header declares
+  with a value reads back as `KEY=.`. Rebuild mode exits 2 in a chain.
+- Python `fix_vcf_header(vcf, output=..., header=...)` returns one row: `records`.
 
 ### make-vcf-sample-name-map
 

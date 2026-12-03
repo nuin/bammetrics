@@ -44,6 +44,7 @@ pub mod fifo_buffer;
 pub mod filter_sam_reads;
 pub mod filters;
 pub mod fix_mate_information;
+pub mod fix_vcf_header;
 pub mod gather_bam_files;
 pub mod gc_bias;
 pub mod gene_model;
