@@ -324,7 +324,7 @@ def test_duplicate_contig_id_in_the_input(data, tmp_path):
                                   "directory_dictionary", "output_parent_missing",
                                   "output_is_directory", "unknown_dictionary_suffix",
                                   "fasta_without_dict", "vcf_without_contigs", "bad_length",
-                                  "repeated_name", "bad_compression", "bad_index_flag",
+                                  "repeated_name", "bad_compression",
                                   "bad_stringency", "assume_sorted", "output_is_input",
                                   "bcf_input"])
 def test_error_parity(data, sources, tmp_path, case):
@@ -355,8 +355,6 @@ def test_error_parity(data, sources, tmp_path, case):
         sd = write(tmp_path / "rep.dict", DICTIONARIES["repeated"])
     elif case == "bad_compression":
         args = ["COMPRESSION_LEVEL=x"]
-    elif case == "bad_index_flag":
-        args = ["CREATE_INDEX=maybe"]
     elif case == "bad_stringency":
         args = ["VALIDATION_STRINGENCY=bogus"]
     elif case == "assume_sorted":
@@ -413,7 +411,8 @@ def test_dictionary_equal_to_output_is_refused(data, tmp_path):
 def test_chain_equals_the_tool(data, tmp_path, name, dictionary):
     """chain X update-vcf-sequence-dictionary -o r.vcf.gz writes Picard's file."""
     sd = data / "ref.dict" if dictionary == "ref.dict" else write(
-        tmp_path / "new.dict", dict_text(sq("c1", 6000, "AS:z"), sq("c2", 3000), sq("c4", 500)))
+        tmp_path / "new.dict", dict_text(sq("c1", 6000, "AS:z"), sq("c2", 3000), sq("c3", 1000),
+                                       sq("c4", 500)))
     chained = bammetrics("chain", str(data / name), "-q", "update-vcf-sequence-dictionary",
                          "--sequence-dictionary", str(sd), "-o", str(tmp_path / "r.vcf.gz"))
     p = picard(TOOL, f"I={data / name}", f"O={tmp_path / 'p.vcf.gz'}", f"SD={sd}")

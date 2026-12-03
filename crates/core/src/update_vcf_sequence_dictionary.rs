@@ -381,6 +381,18 @@ fn missing_dictionary(path: &Path) -> Error {
     ))
 }
 
+/// `VCFWriter.rejectVCFV43Headers`: htsjdk 5.0.0 writes the header of the input as it
+/// is, and cannot write a `VCFv4.3` one.
+fn refuse_version(header: &VcfHeader) -> Result<()> {
+    if header.minor() >= 3 {
+        return Err(Error::Metric(format!(
+            "Writing VCF version VCF4_{} is not implemented",
+            header.minor()
+        )));
+    }
+    Ok(())
+}
+
 /// Run the tool: the records written.
 pub fn update(opts: &Options) -> Result<u64> {
     split_vcfs::refuse_bcf(&opts.input)?;
@@ -395,10 +407,17 @@ pub fn update(opts: &Options) -> Result<u64> {
     let dictionary = extract_dictionary(&opts.sequence_dictionary, opts.stringency)?
         .ok_or_else(|| missing_dictionary(&opts.sequence_dictionary))?;
     let mut lines = VcfLines::open(&opts.input)?;
+    refuse_version(lines.header())?;
     Arc::make_mut(lines.header_mut())
         .set_sequence_dictionary(&dictionary)
         .map_err(Error::Metric)?;
-    let mut writer = VcfWriter::create_shared(&opts.output, lines.shared_header(), options)?;
+    // An empty dictionary is not a missing one: htsjdk builds a plain VCF's `.idx` with no
+    // `DICT:` line, and a `.tbi` fails on the first record, whose contig it cannot find.
+    let given = dictionary
+        .is_empty()
+        .then(|| Arc::new(crate::vcf::Dictionary::new()));
+    let mut writer =
+        VcfWriter::create_indexed_by(&opts.output, lines.shared_header(), options, given)?;
     let mut line = String::new();
     while lines.next_line(&mut line)? {
         writer.write_line(&line)?;
@@ -435,6 +454,7 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
     let dictionary =
         extract_dictionary(&path, inv.stringency()?)?.ok_or_else(|| missing_dictionary(&path))?;
     Ok(Box::new(move |header: &mut Arc<VcfHeader>| {
+        refuse_version(header)?;
         Arc::make_mut(header)
             .set_sequence_dictionary(&dictionary)
             .map_err(Error::Metric)?;

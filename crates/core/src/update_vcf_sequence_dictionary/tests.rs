@@ -197,3 +197,40 @@ fn an_index_fails_on_a_contig_the_dictionary_lacks() {
     assert_eq!(update(&opts).expect("no index, no check"), 2);
     assert!(!dir.join("o.vcf.gz.tbi").exists());
 }
+
+#[test]
+fn a_tabix_index_with_an_empty_dictionary_fails_on_the_first_record() {
+    let dir = scratch("tabix-empty");
+    let input = dir.join("in.vcf");
+    std::fs::write(&input, TEXT).expect("input");
+    let dict = dir.join("e.dict");
+    std::fs::write(&dict, "").expect("dict");
+    let mut opts = options(&input, &dir.join("o.vcf.gz"), &dict);
+    opts.writer.create_index = true;
+    let message = update(&opts).expect_err("fails").to_string();
+    assert!(!message.is_empty());
+    assert!(!dir.join("o.vcf.gz").exists());
+    // A plain output's tribble index needs no length.
+    let mut plain = options(&input, &dir.join("o.vcf"), &dict);
+    plain.writer.create_index = true;
+    assert_eq!(update(&plain).expect("writes"), 2);
+    assert!(dir.join("o.vcf.idx").exists());
+}
+
+#[test]
+fn a_version_4_3_input_fails_as_the_writer_does() {
+    let dir = scratch("v43");
+    let input = dir.join("in.vcf");
+    std::fs::write(&input, TEXT.replace("VCFv4.2", "VCFv4.3")).expect("input");
+    let dict = dir.join("d.dict");
+    std::fs::write(&dict, "@SQ\tSN:c1\tLN:7\n").expect("dict");
+    let out = dir.join("o.vcf");
+    let message = update(&options(&input, &out, &dict))
+        .expect_err("fails")
+        .to_string();
+    assert!(
+        message.contains("Writing VCF version VCF4_3 is not implemented"),
+        "{message}"
+    );
+    assert!(!out.exists());
+}
