@@ -527,6 +527,118 @@ impl Source {
     }
 }
 
+/// How the block-compressed VCF at `path` ends, refused with Picard's
+/// `PicardException` sentence when htsjdk finds it
+/// [`Termination::Defective`]: `GatherVcfs` checks it before each copy.
+pub fn check_vcf_end(path: &Path) -> Result<(File, u64, Termination)> {
+    let input = |source| Error::Input {
+        path: path.to_path_buf(),
+        source,
+    };
+    let mut file = File::open(path).map_err(input)?;
+    let meta = file.metadata().map_err(input)?;
+    if !meta.is_file() {
+        return Err(input(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a pipe or a device: a VCF is block copied from a regular file",
+        )));
+    }
+    let size = meta.len();
+    let termination = termination(&mut file, size).map_err(input)?;
+    if termination == Termination::Defective {
+        return Err(input(invalid(
+            "does not have a valid GZIP block at the end of the file",
+        )));
+    }
+    Ok((file, size, termination))
+}
+
+/// Picard 3.5.0 `GatherVcfs.gatherWithBlockCopying` for one input: the
+/// first input (`first`) from byte 0; a later one from its first data
+/// byte. htsjdk reads the later input a block at a time and scans the
+/// inflated bytes for the first byte after a line end (`\n` or `\r`, a
+/// line end assumed before the first byte) that is neither a line end nor
+/// `#`; the rest of that block is deflated again at `level` as a
+/// `BlockCompressedOutputStream` flushes it, and every block after it is
+/// copied as bytes. An empty block ends the scan, and the blocks after it
+/// are copied as bytes. The 28-byte end-of-file block is left out.
+pub fn copy_vcf(out: &mut dyn Write, path: &Path, first: bool, level: u8) -> Result<CopyStats> {
+    let input = |source| Error::Input {
+        path: path.to_path_buf(),
+        source,
+    };
+    let (mut file, size, termination) = check_vcf_end(path)?;
+    file.seek(SeekFrom::Start(0)).map_err(input)?;
+    let mut stats = CopyStats::default();
+    let from = if first {
+        0
+    } else {
+        let reader = BufReader::new(file.try_clone().map_err(input)?);
+        let mut stream = Inflating::new(reader, size);
+        let mut after_line_end = true;
+        loop {
+            let available = stream.available().map_err(input)?;
+            if available == 0 {
+                break;
+            }
+            let block = stream.current.as_ref().expect("available reads a block");
+            let data = &block.data[stream.offset..];
+            let found = data.iter().position(|&byte| {
+                let line_end = byte == b'\n' || byte == b'\r';
+                let starts = after_line_end && !line_end && byte != b'#';
+                after_line_end = line_end;
+                starts
+            });
+            stream.offset += available;
+            if let Some(at) = found {
+                stats.deflated_blocks +=
+                    write_blocks(out, &data[at..], level).map_err(output_error)?;
+                break;
+            }
+        }
+        stream.next
+    };
+    let end = match termination {
+        Termination::Terminator => size - EOF_BLOCK.len() as u64,
+        _ => size,
+    };
+    stats.copied_blocks = copy_raw_blocks(out, file, from, end).map_err(|e| match e {
+        Error::Input { source, .. } => input(source),
+        other => other,
+    })?;
+    Ok(stats)
+}
+
+/// The BGZF blocks of `file` from byte `from` to byte `end` as bytes, each
+/// block header checked; nothing when `from` is at or past `end`.
+fn copy_raw_blocks(out: &mut dyn Write, mut file: File, from: u64, end: u64) -> Result<u64> {
+    let input = |source| Error::Input {
+        path: PathBuf::new(),
+        source,
+    };
+    if from >= end {
+        return Ok(0);
+    }
+    file.seek(SeekFrom::Start(from)).map_err(input)?;
+    let mut reader = BufReader::with_capacity(COPY_BUFFER, file).take(end - from);
+    let mut raw = Vec::with_capacity(MAX_BLOCK_BYTES);
+    let mut at = from;
+    let mut blocks = 0;
+    while read_raw_block(&mut reader, &mut raw)
+        .map_err(|e| input(invalid(format!("at byte {at}: {e}"))))?
+    {
+        out.write_all(&raw).map_err(output_error)?;
+        at += raw.len() as u64;
+        blocks += 1;
+    }
+    if at != end {
+        return Err(input(invalid(format!(
+            "the BGZF blocks end at byte {at}, not at byte {end}"
+        ))));
+    }
+    Ok(blocks)
+}
+
 /// What one [`Source::copy`] wrote.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CopyStats {

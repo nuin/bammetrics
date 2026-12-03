@@ -389,6 +389,7 @@ table.
 | `filter-vcf` | FilterVcf (a VCF; `--min-ab`, `--min-dp`, `--min-gq`, `--max-fs`, `--min-qd`) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz`, else plain with an `.idx` |
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
+| `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2582,6 +2583,42 @@ summary says; this file is byte for byte Picard's.
 - Not a chain step: it reads the headers of several files and the stream holds one.
 - Python `make_vcf_sample_name_map(["a.vcf.gz", "b.vcf.gz"], output=...)` returns one row
   per line: `input`, `sample`.
+
+### gather-vcfs
+
+```bash
+bammetrics gather-vcfs c1.vcf.gz c2.vcf.gz -o all.vcf.gz
+bammetrics gather-vcfs shards.list --reorder-input-by-first-variant true -o all.vcf
+bammetrics GatherVcfs I=c1.vcf I=c2.vcf O=all.vcf COMMENT="joined"
+```
+
+Picard 3.5.0's `GatherVcfs`: the records of every input VCF, in the order given, in one VCF
+under the header of the first.
+
+- An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` is a list of
+  paths, one per line, blank lines skipped; a list may name lists. A `file:` URI names its
+  path. A BCF exits 2 (wave W20).
+- Before any file is written, each input's `##contig` lines must equal the first input's
+  (a missing or 0 length matches any), its samples the first's in order, and its first record
+  must come after the first record of the input before (contig by the first input's
+  `##contig` order, then position). An input without `##contig` lines exits 1.
+- `--reorder-input-by-first-variant true` gathers the inputs in the order of their first
+  records, the inputs with none last.
+- When every input and `-o` end in `.gz`, `.bgz`, `.gzip` or `.bgzf`, the BGZF blocks are
+  copied as Picard copies them: the first input whole, each later one from its first record,
+  one end-of-file block. The header is the first input's as written; `--comment` and
+  `--create-index` do nothing and a note says so; overlap between files is not checked. The
+  block deflated again per later input holds other bytes than Picard's (zlib-rs) and the
+  same data.
+- Otherwise every record is read under its input's header and written under the first's, as
+  htsjdk writes it. The first `--comment` becomes `##GatherVcfs.comment`, unless the first
+  header has one. The first record of each input must come after the last record of the input
+  before, or the run exits 1. `--create-index` (default true) writes the `.tbi` of a `.vcf.gz`
+  and the `.idx` of a plain `.vcf`. A key the first header lacks exits 1.
+- A failed run leaves no new file and keeps an earlier `-o`; Picard deletes it on most
+  failures. An `-o` that is an input exits 2.
+- Not a chain step: it reads several VCF files.
+- Python `gather_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
 
 ### report
 

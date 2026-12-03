@@ -307,6 +307,11 @@ impl Encoder {
         self.allow_missing = allow;
     }
 
+    /// True when a key the header lacks is written as read.
+    pub fn allows_missing_fields(&self) -> bool {
+        self.allow_missing
+    }
+
     /// Append the encoded form of `line` (no line end) to `out` under
     /// `header`, the header it is written under; `None` for a line that
     /// starts with `#`, which the codec skips.

@@ -235,7 +235,9 @@ fn holds(kind: Kind) -> &'static str {
 /// The refusal of `verb` as a step on a stream of `kind`: a step reads
 /// one kind of record, and a chain hands on one kind.
 pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
-    if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name {
+    if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name
+        || verb.class == bammetrics_core::gather_vcfs::TOOL.name
+    {
         return super::not_a_step(verb, place);
     }
     if kind == Kind::Variants && !super::is_step(verb) {

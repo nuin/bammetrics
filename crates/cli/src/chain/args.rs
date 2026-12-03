@@ -408,6 +408,17 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
             verb.name
         ));
     }
+    if verb.class == bammetrics_core::gather_vcfs::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads several VCFs, whose blocks it copies from the files, and a \
+             chain hands on the records of one stream: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on the VCF files: bammetrics {} a.vcf.gz b.vcf.gz -o all.vcf.gz",
+            verb.name
+        ));
+    }
     if matches!(verb.input, "TEXT" | "VCF" | "LIST" | "FASTA") {
         return usage(format!(
             "{place}: {} reads a {} file and no BAM, and a chain hands on the records of a BAM: \

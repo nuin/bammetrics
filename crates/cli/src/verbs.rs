@@ -890,6 +890,20 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
         ..verb("fix-vcf-header", "FixVcfHeader", Files::Bam)
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "gathers several VCFs, in the order given, under the header of the first, as \
+             Picard's GatherVcfs does: their contigs, samples and first records checked, then \
+             BGZF blocks copied when every name ends in .gz, else every record written again \
+             with a .tbi or .idx. A text file of paths, one per line, is read as Picard reads \
+             it.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("gather-vcfs", "GatherVcfs", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

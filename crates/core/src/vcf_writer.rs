@@ -356,6 +356,17 @@ impl VcfWriter {
         }
     }
 
+    /// Read the lines written from now on by the rules of `input`, the
+    /// header of the file they come from, and write them under this
+    /// writer's header ([`Encoder::new_for`]): `GatherVcfs` decodes each
+    /// input's records under its own header and writes them under the
+    /// first's.
+    pub fn read_by(&mut self, input: &VcfHeader) {
+        let allow = self.encoder.allows_missing_fields();
+        self.encoder = Encoder::new_for(input, &self.header);
+        self.encoder.allow_missing_fields(allow);
+    }
+
     /// The records written so far.
     pub fn records(&self) -> u64 {
         self.records

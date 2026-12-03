@@ -439,6 +439,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::rename_sample_in_vcf::TOOL,
     &crate::filter_vcf::TOOL,
     &crate::fix_vcf_header::TOOL,
+    &crate::gather_vcfs::TOOL,
 ];
 
 /// The tool named `name`.

@@ -121,6 +121,14 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VT_EDGES", "tests/data/vcf_tools/filter_edges.vcf"),
     ("VT_NOCONTIG", "tests/data/vcf_tools/filter_nocontig.vcf"),
     ("VT_FIX", "tests/data/vcf_tools/fix_header.vcf"),
+    ("VG_C1_GZ", "tests/data/vcf_gather/c1.vcf.gz"),
+    ("VG_C2_GZ", "tests/data/vcf_gather/c2.vcf.gz"),
+    ("VG_C3_GZ", "tests/data/vcf_gather/c3.vcf.gz"),
+    ("VG_C1", "tests/data/vcf_gather/c1.vcf"),
+    ("VG_C2", "tests/data/vcf_gather/c2.vcf"),
+    ("VG_C3", "tests/data/vcf_gather/c3.vcf"),
+    ("VG_LIST", "tests/data/vcf_gather/shards.list"),
+    ("VG_NOCONTIGS", "tests/data/vcf_gather/nocontigs.vcf"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1422,6 +1430,23 @@ pub const FIX_VCF_HEADER_CASES: &[Case] = &[
     case!("error_chain_vcf_fix_header_rebuild", "chain", "VT_FIX", "fix-vcf-header", "-o", "OUT/r.vcf.gz"),
 ];
 
+/// `GatherVcfs` (wave W17) on tests/data/vcf_gather
+/// (tests/data/make_vcf_gather_fixtures.py): the Picard face and the verb,
+/// a record gather and a block copy, a list file, `RI`, `COMMENT`, the
+/// errors and the chain refusal on both stream kinds.
+#[rustfmt::skip]
+pub const VCF_GATHER_CASES: &[Case] = &[
+    case!("picard_gather_vcfs", "GatherVcfs", "I=VG_C1", "I=VG_C3", "I=VG_C2", "O=OUT/all.vcf", "COMMENT=joined", "COMMENT=dropped"),
+    case!("picard_gather_vcfs_reorder", "GatherVcfs", "I=VG_C2", "I=VG_C1", "RI=true", "O=OUT/all.vcf.gz"),
+    case!("verb_gather_vcfs_blocks", "gather-vcfs", "VG_C1_GZ", "VG_C3_GZ", "VG_C2_GZ", "-o", "OUT/all.vcf.gz"),
+    case!("verb_gather_vcfs_list", "gather-vcfs", "VG_LIST", "--reorder-input-by-first-variant", "true", "-o", "OUT/all.vcf.gz", "-q"),
+    case!("error_gather_vcfs_order", "GatherVcfs", "I=VG_C2", "I=VG_C1", "O=OUT/all.vcf"),
+    case!("error_gather_vcfs_contigs", "gather-vcfs", "VG_NOCONTIGS", "VG_C2", "-o", "OUT/all.vcf"),
+    case!("error_gather_vcfs_output", "GatherVcfs", "I=VG_C1", "O=OUT/all.txt"),
+    case!("error_chain_gather_vcfs", "chain", "VW_CALLS", "gather-vcfs", "-o", "OUT/r"),
+    case!("error_chain_gather_vcfs_on_bam", "chain", "MD", "gather-vcfs", "-o", "OUT/r"),
+];
+
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
 /// verb, and the errors Picard gives or bammetrics adds.
 #[rustfmt::skip]
@@ -2241,6 +2266,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,
         FIX_VCF_HEADER_CASES,
+        VCF_GATHER_CASES,
     ]
     .into_iter()
     .flatten()

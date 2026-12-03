@@ -868,6 +868,14 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("CHECK_FIRST_N_RECORDS", "0")),
             picard_outputs: sites_vcf,
         },
+        Case {
+            verb: "gather-vcfs",
+            class: "GatherVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("REORDER_INPUT_BY_FIRST_VARIANT", "true")),
+            picard_outputs: sites_vcf,
+        },
     ]
 }
 
@@ -916,7 +924,8 @@ fn named_output(verb: &str) -> Option<&'static str> {
         "make-sites-only-vcf"
         | "rename-sample-in-vcf"
         | "update-vcf-sequence-dictionary"
-        | "fix-vcf-header" => Some("vcf"),
+        | "fix-vcf-header"
+        | "gather-vcfs" => Some("vcf"),
         _ => None,
     }
 }
