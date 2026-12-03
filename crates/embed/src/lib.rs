@@ -20,12 +20,18 @@ pub mod reply;
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::panic::{self, AssertUnwindSafe};
 
-pub use job::bm_job;
 pub use reply::Reply;
 
 /// The version of the C interface: the exports and the `embed-1` members.
 /// A new member in a reply keeps it.
 pub const BM_ABI_VERSION: u32 = 1;
+
+/// The job of `bm_start`: the call's flag and its thread, or its reply.
+///
+/// The flag is read without the lock, so `bm_cancel` on one thread never
+/// waits for a `bm_wait` that holds the lock on another.
+#[allow(non_camel_case_types)]
+pub struct bm_job(api::Job);
 
 /// The reply of a reply that cannot be a C text (it held a NUL byte).
 const NUL_REPLY: &CStr = c"{\"schema\":\"bammetrics.embed/1\",\"abi\":1,\"ok\":false,\"exit_code\":1,\"error\":{\"kind\":\"internal\",\"message\":\"bammetrics: a reply held a NUL byte\"},\"files\":[],\"rows\":null,\"stdout\":null,\"log\":[]}";
@@ -33,7 +39,7 @@ const NUL_REPLY: &CStr = c"{\"schema\":\"bammetrics.embed/1\",\"abi\":1,\"ok\":f
 /// A reply as a C text the caller frees with [`bm_free`].
 fn into_c(reply: &Reply) -> *mut c_char {
     // JSON escapes every control character, so the text has no NUL.
-    CString::new(reply.render())
+    CString::new(reply.to_json())
         .unwrap_or_else(|_| NUL_REPLY.to_owned())
         .into_raw()
 }
@@ -201,14 +207,14 @@ pub unsafe extern "C" fn bm_start(call_json: *const c_char) -> *mut bm_job {
     let job = panic::catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: the caller's contract above.
         let call =
-            unsafe { text_arg(call_json, "call_json") }.and_then(|text| api::Call::decode(&text));
+            unsafe { text_arg(call_json, "call_json") }.and_then(|text| api::Work::decode(&text));
         match call {
-            Ok(call) => bm_job::start(call),
-            Err(reply) => bm_job::done(*reply),
+            Ok(work) => api::Job::start_work(work),
+            Err(reply) => api::Job::done(*reply),
         }
     }))
-    .unwrap_or_else(|_| bm_job::done(Reply::internal("bammetrics: internal error")));
-    Box::into_raw(Box::new(job))
+    .unwrap_or_else(|_| api::Job::done(Reply::internal("bammetrics: internal error")));
+    Box::into_raw(Box::new(bm_job(job)))
 }
 
 /// Wait for the job to end and return its reply, a new text each call. The
@@ -223,7 +229,7 @@ pub unsafe extern "C" fn bm_start(call_json: *const c_char) -> *mut bm_job {
 pub unsafe extern "C" fn bm_wait(job: *mut bm_job) -> *mut c_char {
     // SAFETY: the caller's contract above.
     match unsafe { job.as_ref() } {
-        Some(job) => guarded(|| job.wait()),
+        Some(job) => guarded(|| job.0.wait()),
         None => into_c(&Reply::usage("bammetrics: job is NULL")),
     }
 }
@@ -241,7 +247,7 @@ pub unsafe extern "C" fn bm_job_free(job: *mut bm_job) {
     }
     // SAFETY: the caller's contract above: the box of bm_start, taken once.
     let job = unsafe { Box::from_raw(job) };
-    drop(panic::catch_unwind(AssertUnwindSafe(|| job.stop())));
+    drop(panic::catch_unwind(AssertUnwindSafe(|| drop(job))));
 }
 
 /// Set the job's cancel flag and return 0 at once; -1 for a null job. The
@@ -257,7 +263,7 @@ pub unsafe extern "C" fn bm_cancel(job: *mut bm_job) -> c_int {
     // SAFETY: the caller's contract above.
     match unsafe { job.as_ref() } {
         Some(job) => {
-            job.cancel();
+            job.0.cancel();
             0
         }
         None => -1,

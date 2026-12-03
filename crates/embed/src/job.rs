@@ -1,4 +1,4 @@
-//! The frame every call runs in, and the jobs of `bm_start`.
+//! The frame every call runs in, and the jobs of `bm_start` ([`Job`]).
 //!
 //! A call runs on a thread of its own (`fresh_thread`), under its cancel
 //! flag (`bammetrics_core::cancel`), with its notes captured
@@ -22,14 +22,15 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, Once, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use bammetrics_cli::config::{self, Mode};
 use bammetrics_core::cancel::{self, Flag};
 use bammetrics_core::log;
 
-use crate::api::Call;
+use crate::api::{Call, Work};
 use crate::fresh_thread;
 use crate::reply::{Kind, Reply};
 
@@ -102,9 +103,14 @@ impl Drop for InCall {
 }
 
 /// `call` on this thread under `flag`: the frame of every call.
-pub(crate) fn run_here(call: Call, flag: Option<Flag>) -> Reply {
+///
+/// A reply of kind `cancelled` (built from `Error::Cancelled`, exit code
+/// 130) gets the one cancel message and no files. Any other reply stays as
+/// the call built it, whatever the flag says by then: a failure of the
+/// call's own, or a cancel that came after the call returned, keeps its
+/// kind and its files.
+pub(crate) fn run_here(call: Work, flag: Option<Flag>) -> Reply {
     install_hook();
-    let watched = flag.clone();
     let _cancel = cancel::enter(flag);
     let capture = log::capture();
     let _config = config::enter(Mode::Ignore);
@@ -118,12 +124,9 @@ pub(crate) fn run_here(call: Call, flag: Option<Flag>) -> Reply {
             .unwrap_or_else(|| panic_text(payload.as_ref()));
         Reply::internal(format!("bammetrics: internal error: {message}"))
     });
-    let cancelled = watched.is_some_and(|flag| flag.load(Ordering::Relaxed));
-    if cancelled
-        && let Some(failure) = reply.error.as_mut()
-        && failure.kind != Kind::Internal
+    if let Some(failure) = reply.error.as_mut()
+        && failure.kind == Kind::Cancelled
     {
-        failure.kind = Kind::Cancelled;
         failure.message = "bammetrics: cancelled".to_owned();
         reply.exit_code = bammetrics_cli::error::CANCELLED;
         reply.files.clear();
@@ -134,40 +137,79 @@ pub(crate) fn run_here(call: Call, flag: Option<Flag>) -> Reply {
 
 /// `call` on a thread of its own, with no cancel flag: the synchronous
 /// exports.
-pub(crate) fn run(call: Call) -> Reply {
+pub(crate) fn run(call: Work) -> Reply {
     fresh_thread::run(move || run_here(call, None)).unwrap_or_else(Reply::internal)
 }
 
-/// The job of `bm_start`: the call's flag and its thread, or its reply.
+/// One call running on a thread of its own, with a cancel flag: the Rust
+/// form of `bm_start`, `bm_cancel`, `bm_wait` and `bm_job_free`.
 ///
-/// The flag is read without the lock, so `bm_cancel` on one thread never
-/// waits for a `bm_wait` that holds the lock on another.
-#[allow(non_camel_case_types)]
-pub struct bm_job {
+/// Every method takes `&self` and may run on any thread: share the job
+/// through an `Arc` to wait on one thread and cancel on another. The flag
+/// is read without a lock, so [`Job::cancel`] never waits. The call's
+/// thread stores its reply and wakes the waiters; a waiter then joins the
+/// thread. Dropping the job cancels the call and joins its thread, so
+/// nothing of the call runs, and no file of a cancelled call is left, once
+/// the drop returns.
+pub struct Job {
     flag: Flag,
-    state: Mutex<State>,
+    ended: Arc<Ended>,
+    thread: Mutex<Option<JoinHandle<()>>>,
 }
 
-enum State {
-    Running(JoinHandle<Reply>),
-    Done(Box<Reply>),
+/// The reply of a job's call, once the call returned, and the waiters'
+/// wake-up.
+#[derive(Default)]
+struct Ended {
+    reply: Mutex<Option<Reply>>,
+    signal: Condvar,
 }
 
-impl bm_job {
-    /// Start `call` on its own thread; a refused thread is a job that is
-    /// done with an `internal` reply.
-    pub(crate) fn start(call: Call) -> Self {
-        let flag: Flag = std::sync::Arc::new(AtomicBool::new(false));
-        let handed = flag.clone();
-        let state = match fresh_thread::builder().spawn(move || run_here(call, Some(handed))) {
-            Ok(handle) => State::Running(handle),
-            Err(e) => State::Done(Box::new(Reply::internal(format!(
-                "the OS refused a thread for the call: {e}"
-            )))),
-        };
+impl Ended {
+    fn holding(reply: Reply) -> Self {
         Self {
-            flag,
-            state: Mutex::new(state),
+            reply: Mutex::new(Some(reply)),
+            signal: Condvar::new(),
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Option<Reply>> {
+        self.reply.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn put(&self, reply: Reply) {
+        *self.lock() = Some(reply);
+        self.signal.notify_all();
+    }
+}
+
+impl Job {
+    /// Start `call` on its own thread. A thread the OS refuses gives a job
+    /// whose reply is an `internal` error.
+    pub fn start(call: Call) -> Self {
+        Self::start_work(call.into())
+    }
+
+    /// Start `work` on its own thread (the decoded call of `bm_start`).
+    pub(crate) fn start_work(work: Work) -> Self {
+        let flag: Flag = Arc::new(AtomicBool::new(false));
+        let handed = flag.clone();
+        let ended = Arc::new(Ended::default());
+        let filled = Arc::clone(&ended);
+        let spawned = fresh_thread::builder().spawn(move || {
+            let reply = panic::catch_unwind(AssertUnwindSafe(|| run_here(work, Some(handed))))
+                .unwrap_or_else(|payload| Reply::internal(panic_text(payload.as_ref())));
+            filled.put(reply);
+        });
+        match spawned {
+            Ok(handle) => Self {
+                flag,
+                ended,
+                thread: Mutex::new(Some(handle)),
+            },
+            Err(e) => Self::done(Reply::internal(format!(
+                "the OS refused a thread for the call: {e}"
+            ))),
         }
     }
 
@@ -175,41 +217,96 @@ impl bm_job {
     pub(crate) fn done(reply: Reply) -> Self {
         Self {
             flag: Flag::default(),
-            state: Mutex::new(State::Done(Box::new(reply))),
+            ended: Arc::new(Ended::holding(reply)),
+            thread: Mutex::new(None),
         }
     }
 
-    /// Set the cancel flag; never blocks.
-    pub(crate) fn cancel(&self) {
+    /// Set the cancel flag; never blocks. The call stops at its next read
+    /// of a block or batch and replies with exit code 130; a call that
+    /// already returned keeps its reply.
+    pub fn cancel(&self) {
         self.flag.store(true, Ordering::Relaxed);
     }
 
-    /// The reply, once the job's thread has ended. The first wait joins
-    /// the thread and keeps the reply; a later wait, on any thread, gets a
-    /// copy of it.
-    pub(crate) fn wait(&self) -> Reply {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if matches!(*state, State::Running(_)) {
-            let joining = Reply::internal("bammetrics: the job's thread was lost");
-            if let State::Running(handle) =
-                std::mem::replace(&mut *state, State::Done(Box::new(joining)))
-            {
-                let reply = handle
-                    .join()
-                    .unwrap_or_else(|panic| Reply::internal(panic_text(panic.as_ref())));
-                *state = State::Done(Box::new(reply));
-            }
-        }
-        match &*state {
-            State::Done(reply) => (**reply).clone(),
-            State::Running(_) => Reply::internal("bammetrics: the job's thread was lost"),
-        }
+    /// True once the call returned: [`Job::wait`] then does not block.
+    pub fn is_finished(&self) -> bool {
+        self.ended.lock().is_some()
     }
 
-    /// Cancel the call and wait for its thread, so nothing of the job runs
-    /// once it is freed.
-    pub(crate) fn stop(&self) {
+    /// The reply, once the call returned. The first wait joins the call's
+    /// thread; every wait, on any thread, returns a copy of the one reply.
+    pub fn wait(&self) -> Reply {
+        let reply = {
+            let held = self
+                .ended
+                .signal
+                .wait_while(self.ended.lock(), |reply| reply.is_none())
+                .unwrap_or_else(PoisonError::into_inner);
+            held.clone().unwrap_or_else(lost)
+        };
+        self.join();
+        reply
+    }
+
+    /// The reply when the call returns within `timeout`, else `None` (the
+    /// call goes on). A host that polls for its own interrupt waits with
+    /// this.
+    pub fn wait_timeout(&self, timeout: Duration) -> Option<Reply> {
+        let reply = {
+            let (held, _) = self
+                .ended
+                .signal
+                .wait_timeout_while(self.ended.lock(), timeout, |reply| reply.is_none())
+                .unwrap_or_else(PoisonError::into_inner);
+            held.clone()?
+        };
+        self.join();
+        Some(reply)
+    }
+
+    /// Cancel the call and drop the job without blocking the caller. A
+    /// cancel takes hold at the next read of a block or batch, so a call in
+    /// a phase with no read (the `MarkDuplicates` write, a sort merge, the
+    /// CRAM encoders) runs that phase to its end first. A job whose call
+    /// still runs is dropped on a thread of its own, which joins the call.
+    /// A host whose free must not block (a BEAM scheduler, R's finalizer)
+    /// frees a job with this. Returns that thread, or `None` when the call
+    /// had returned and the job dropped here; when the OS refuses the
+    /// thread, the job drops here too.
+    pub fn release(self) -> Option<JoinHandle<()>> {
+        self.cancel();
+        if self.is_finished() {
+            return None;
+        }
+        std::thread::Builder::new()
+            .name("bammetrics-release".to_owned())
+            .spawn(move || drop(self))
+            .ok()
+    }
+
+    /// Join the call's thread, once; a later call finds no thread.
+    fn join(&self) {
+        let handle = self
+            .thread
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(handle) = handle {
+            // The thread catches the call's panic, so its join is Ok.
+            drop(handle.join());
+        }
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
         self.cancel();
         drop(self.wait());
     }
+}
+
+/// The reply of a job whose thread ended without one.
+fn lost() -> Reply {
+    Reply::internal("bammetrics: the job's thread was lost")
 }

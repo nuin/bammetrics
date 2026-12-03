@@ -4,6 +4,8 @@
 # toolchain pinned in release.env), one tarball each, the C library of
 # bammetrics-embed per target (libbammetrics-<version>-<target>.tar.gz: the
 # headers, the static library, on macOS the universal dylib, a pkg-config file),
+# glibc libraries per Linux architecture (libbammetrics-<version>-<arch>-unknown-linux-gnu.tar.gz:
+# libbammetrics.so and .a built by scripts/embed-gnu.sh with zig, symbols up to glibc 2.17),
 # three cp311-abi3 wheels
 # (macOS universal2, manylinux2014 x86_64 and aarch64 through zig) and the sdist
 # (maturin pinned in release.env, in target/release-venv), the source tarball
@@ -99,10 +101,20 @@ for a in $BLOCKED_ARTIFACTS; do
   esac
 done
 blocked_artifact() { case " $BLOCKED_ARTIFACTS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+blocked() { case " $BLOCKED_TARGETS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+# The glibc libraries of bammetrics-embed (no CLI binary comes with them), built with zig.
+gnu_targets=()
+for t in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+  if blocked "$t"; then
+    echo "release.sh: skipping libbammetrics $t (blocked in release.env)" >&2
+  else
+    gnu_targets+=("$t")
+  fi
+done
 
 need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1"; }
 for tool in docker lipo install_name_tool codesign shasum python3 file arch; do need "$tool"; done
-if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64; then
+if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64 || [ "${#gnu_targets[@]}" -gt 0 ]; then
   need zig
   zig_found="$(zig version 2>/dev/null || true)"
   [ "$zig_found" = "$ZIG_VERSION" ] || die "zig is '${zig_found:-unknown}', release.env pins ZIG_VERSION=$ZIG_VERSION"
@@ -121,9 +133,9 @@ installed="$("$rustup" target list --toolchain "$MAC_TOOLCHAIN" --installed 2>/d
 for t in aarch64-apple-darwin x86_64-apple-darwin; do
   echo "$installed" | grep -qx "$t" || die "rustup toolchain $MAC_TOOLCHAIN lacks target $t"
 done
-# The Linux wheels link with zig against glibc targets of the same pinned toolchain.
+# The Linux wheels and the glibc libraries link with zig against glibc targets of the same pinned toolchain.
 for t in x86_64 aarch64; do
-  blocked_artifact "wheel-linux-$t" && continue
+  if blocked_artifact "wheel-linux-$t" && blocked "$t-unknown-linux-gnu"; then continue; fi
   echo "$installed" | grep -qx "$t-unknown-linux-gnu" \
     || die "rustup toolchain $MAC_TOOLCHAIN lacks target $t-unknown-linux-gnu (rustup target add --toolchain $MAC_TOOLCHAIN $t-unknown-linux-gnu)"
 done
@@ -175,7 +187,6 @@ pin_tool() {
   printf "grep -q '^\"%s %s (' /tools/.crates.toml 2>/dev/null || cargo install --locked %s@%s; grep -q '^\"%s %s (' /tools/.crates.toml || { echo 'tool %s %s is not installed' >&2; exit 1; }" \
     "$1" "$2" "$1" "$2" "$1" "$2" "$1" "$2"
 }
-blocked() { case " $BLOCKED_TARGETS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 fail() { echo "release.sh: self-check failed: $*" >&2; exit 1; }
 
 targets=()
@@ -190,6 +201,10 @@ has() { local t; for t in "${targets[@]}"; do [ "$t" = "$1" ] && return 0; done;
 arch_of() { case "$1" in x86_64-*) echo amd64 ;; *) echo arm64 ;; esac; }
 name_of() { echo "bammetrics-$version-$1"; }
 lib_name_of() { echo "libbammetrics-$version-$1"; }
+# Libs.private of the glibc libraries: what `rustc --print native-static-libs` names for a gnu staticlib.
+GNU_LIBS="-lgcc_s -lutil -lrt -lpthread -lm -ldl -lc"
+lib_targets=("${targets[@]}")
+for t in ${gnu_targets[@]+"${gnu_targets[@]}"}; do lib_targets+=("$t"); done
 
 # --- builds ----------------------------------------------------------------
 if [ "$clean" = 1 ]; then
@@ -337,9 +352,31 @@ embed_universal() {
 # The `Libs.private` line of a target: what rustc printed for the static library.
 embed_libs() {
   local libs
+  case "$1" in *-linux-gnu) printf '%s\n' "$GNU_LIBS"; return ;; esac
   libs="$(grep -h 'native-static-libs:' "$work/native-libs-$1.txt" | head -n 1 | /usr/bin/sed 's/.*native-static-libs: *//')"
   [ -n "$libs" ] || fail "no native-static-libs in $work/native-libs-$1.txt"
   printf '%s\n' "$libs"
+}
+
+# The glibc libraries: scripts/embed-gnu.sh builds both files with zig, then the same script
+# inside the glibc image of the architecture checks the SONAME, the glibc symbol versions and
+# the 13 exports and runs smoke.c against the .so and the .a.
+embed_build_gnu() {
+  local target="$1" dest="$repo/$work/embed-$1"
+  run env RUSTFLAGS="$mac_rustflags" SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" scripts/embed-gnu.sh "$target"
+  if [ "$dry" = 0 ]; then
+    mkdir -p "$dest"
+    cp "$repo/target/embed/$target/libbammetrics.so" "$repo/target/embed/$target/libbammetrics.a" "$dest/"
+  fi
+}
+
+embed_check_gnu() {
+  local target="$1" dir="$repo/$work/embed-$1"
+  [ "$dry" = 0 ] || echo "+ self-check libbammetrics $target: libbammetrics.so (SONAME, glibc 2.17, 13 exports) and libbammetrics.a, smoke.c linked and run"
+  run docker run --rm --platform "linux/$(arch_of "$target")" -v "$repo:$repo" -w "$repo" "$RUST_GLIBC_IMAGE" \
+    bash scripts/embed-gnu.sh --check "$dir" "$GNU_LIBS" \
+    || fail "libbammetrics $target: the glibc check failed"
+  [ "$dry" = 1 ] || echo "self-check libbammetrics $target: libbammetrics.so and libbammetrics.a link and run; libs: $GNU_LIBS"
 }
 
 # macOS: both slices, the install name, a program linked against the static library and run
@@ -422,6 +459,12 @@ if has universal-apple-darwin; then
   embed_check universal-apple-darwin
   echo "release.sh: universal-apple-darwin built in $((SECONDS - start)) s" >&2
 fi
+for t in ${gnu_targets[@]+"${gnu_targets[@]}"}; do
+  start=$SECONDS
+  embed_build_gnu "$t"
+  embed_check_gnu "$t"
+  echo "release.sh: libbammetrics $t built in $((SECONDS - start)) s" >&2
+done
 
 # --- tarballs, SBOM, sums, formula, build info ------------------------------
 tarball() {
@@ -446,6 +489,7 @@ embed_tarball() {
   name="$(lib_name_of "$target")"
   dir="$work/$name"
   src="embed-$target"
+  case "$target" in *-linux-gnu) [ "$dry" = 0 ] || echo "+ write $work/$name/lib/pkgconfig/libbammetrics.pc (Libs.private: $GNU_LIBS)" ;; esac
   if [ "$dry" = 0 ]; then
     mkdir -p "$dir/include" "$dir/lib/pkgconfig"
     cp crates/embed/include/bammetrics.h crates/embed/include/bammetrics.hpp "$dir/include/"
@@ -461,7 +505,7 @@ embed_tarball() {
   tar_script+="; chown $(id -u):$(id -g) $name.tar.gz"
   run docker run --rm -v "$repo/$out:/out" "$RUNNER_IMAGE" sh -euc "$tar_script"
 }
-for t in "${targets[@]}"; do embed_tarball "$t"; done
+for t in "${lib_targets[@]}"; do embed_tarball "$t"; done
 
 sbom="bammetrics-$version.cdx.json"
 sbom_build() {
@@ -634,7 +678,7 @@ else
     [ -f "$work/musl-dev.txt" ] && echo "apk $(cat "$work/musl-dev.txt")"
     echo "macosx_deployment_target $MACOSX_DEPLOYMENT_TARGET"
     [ "${#py_artifacts[@]}" -gt 0 ] && echo "maturin $MATURIN_VERSION"
-    if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64; then echo "zig $(zig version)"; fi
+    if ! blocked_artifact wheel-linux-x86_64 || ! blocked_artifact wheel-linux-aarch64 || [ "${#gnu_targets[@]}" -gt 0 ]; then echo "zig $(zig version)"; fi
     for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
       has "$t" && echo "rustc $t $(cat "$work/rustc-$t.txt")"
     done
@@ -668,7 +712,8 @@ leak_check() {
 }
 
 artifacts=()
-for t in "${targets[@]}"; do artifacts+=("$out/$(name_of "$t").tar.gz" "$out/$(lib_name_of "$t").tar.gz"); done
+for t in "${targets[@]}"; do artifacts+=("$out/$(name_of "$t").tar.gz"); done
+for t in "${lib_targets[@]}"; do artifacts+=("$out/$(lib_name_of "$t").tar.gz"); done
 for f in ${wheel_names[@]+"${wheel_names[@]}"}; do artifacts+=("$out/$f"); done
 for f in ${recipe_files[@]+"${recipe_files[@]}"}; do artifacts+=("$out/$f"); done
 artifacts+=("$out/$sbom" "$out/BUILDINFO")
@@ -677,7 +722,8 @@ leak_check ${artifacts[@]+"${artifacts[@]}"}
 # SHA256SUMS lists what this run made: the tarballs of the unblocked targets, the SBOM,
 # the wheels, the sdist, the source tarball and the recipe files.
 listed=()
-for t in "${targets[@]}"; do listed+=("$(name_of "$t").tar.gz" "$(lib_name_of "$t").tar.gz"); done
+for t in "${targets[@]}"; do listed+=("$(name_of "$t").tar.gz"); done
+for t in "${lib_targets[@]}"; do listed+=("$(lib_name_of "$t").tar.gz"); done
 listed+=("$sbom")
 for f in ${recipe_files[@]+"${recipe_files[@]}"}; do listed+=("$f"); done
 for f in ${wheel_names[@]+"${wheel_names[@]}"}; do listed+=("$f"); done
@@ -707,7 +753,8 @@ if [ "$publish" = 1 ]; then
   notes="$work/notes.md"
   if [ "$dry" = 0 ]; then printf '%s\n' "$notes_text" > "$notes"; fi
   files=()
-  for t in "${targets[@]}"; do files+=("$out/$(name_of "$t").tar.gz" "$out/$(lib_name_of "$t").tar.gz"); done
+  for t in "${targets[@]}"; do files+=("$out/$(name_of "$t").tar.gz"); done
+  for t in "${lib_targets[@]}"; do files+=("$out/$(lib_name_of "$t").tar.gz"); done
   files+=("$out/$sbom")
   for f in ${wheel_names[@]+"${wheel_names[@]}"}; do files+=("$out/$f"); done
   for f in ${recipe_files[@]+"${recipe_files[@]}"}; do files+=("$out/$f"); done

@@ -1,0 +1,1473 @@
+# Generated from crates/core/src/registry.rs (UPDATE_R=1 cargo test -p bammetrics-core r_functions); do not edit.
+
+#' CollectInsertSizeMetrics: one row per pair orientation and accumulation unit, keyed by
+#' Picard's column names; the metrics file adds the insert size histogram.
+#' @param input character (Picard INPUT)
+#' @param deviations numeric (Picard DEVIATIONS)
+#' @param histogram_width integer (Picard HISTOGRAM_WIDTH)
+#' @param minimum_histogram_width integer (Picard MINIMUM_HISTOGRAM_WIDTH)
+#' @param minimum_pct numeric (Picard MINIMUM_PCT)
+#' @param include_duplicates logical (Picard INCLUDE_DUPLICATES)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_insert_size_metrics <- function(input, deviations = NULL, histogram_width = NULL, minimum_histogram_width = NULL, minimum_pct = NULL, include_duplicates = NULL, metric_accumulation_level = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectInsertSizeMetrics", list(INPUT = input, DEVIATIONS = deviations, HISTOGRAM_WIDTH = histogram_width, MINIMUM_HISTOGRAM_WIDTH = minimum_histogram_width, MINIMUM_PCT = minimum_pct, INCLUDE_DUPLICATES = include_duplicates, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectAlignmentSummaryMetrics: one row per CATEGORY of each accumulation unit, keyed
+#' by Picard's column names; the metrics file adds the read length histograms.
+#' @param input character (Picard INPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param max_insert_size integer (Picard MAX_INSERT_SIZE)
+#' @param expected_pair_orientations character vector (Picard EXPECTED_PAIR_ORIENTATIONS)
+#' @param adapter_sequence character vector (Picard ADAPTER_SEQUENCE)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param is_bisulfite_sequenced logical (Picard IS_BISULFITE_SEQUENCED)
+#' @param collect_alignment_information logical (Picard COLLECT_ALIGNMENT_INFORMATION)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_alignment_summary_metrics <- function(input, reference_sequence = NULL, max_insert_size = NULL, expected_pair_orientations = NULL, adapter_sequence = NULL, metric_accumulation_level = NULL, is_bisulfite_sequenced = NULL, collect_alignment_information = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL) {
+  .bm_tool("CollectAlignmentSummaryMetrics", list(INPUT = input, REFERENCE_SEQUENCE = reference_sequence, MAX_INSERT_SIZE = max_insert_size, EXPECTED_PAIR_ORIENTATIONS = expected_pair_orientations, ADAPTER_SEQUENCE = adapter_sequence, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, IS_BISULFITE_SEQUENCED = is_bisulfite_sequenced, COLLECT_ALIGNMENT_INFORMATION = collect_alignment_information, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted))
+}
+
+#' CollectQualityYieldMetrics: one row of read, base and Q20/Q30 totals.
+#' @param input character (Picard INPUT)
+#' @param use_original_qualities logical (Picard USE_ORIGINAL_QUALITIES)
+#' @param include_secondary_alignments logical (Picard INCLUDE_SECONDARY_ALIGNMENTS)
+#' @param include_supplemental_alignments logical (Picard INCLUDE_SUPPLEMENTAL_ALIGNMENTS)
+#' @param flow_mode logical (Picard FLOW_MODE)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_quality_yield_metrics <- function(input, use_original_qualities = NULL, include_secondary_alignments = NULL, include_supplemental_alignments = NULL, flow_mode = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectQualityYieldMetrics", list(INPUT = input, USE_ORIGINAL_QUALITIES = use_original_qualities, INCLUDE_SECONDARY_ALIGNMENTS = include_secondary_alignments, INCLUDE_SUPPLEMENTAL_ALIGNMENTS = include_supplemental_alignments, FLOW_MODE = flow_mode, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' QualityScoreDistribution: the histogram, one row per quality: QUALITY, COUNT_OF_Q and
+#' COUNT_OF_OQ (only when a counted base has OQ).
+#' @param input character (Picard INPUT)
+#' @param aligned_reads_only logical (Picard ALIGNED_READS_ONLY)
+#' @param pf_reads_only logical (Picard PF_READS_ONLY)
+#' @param include_no_calls logical (Picard INCLUDE_NO_CALLS)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+quality_score_distribution <- function(input, aligned_reads_only = NULL, pf_reads_only = NULL, include_no_calls = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("QualityScoreDistribution", list(INPUT = input, ALIGNED_READS_ONLY = aligned_reads_only, PF_READS_ONLY = pf_reads_only, INCLUDE_NO_CALLS = include_no_calls, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' MeanQualityByCycle: the histogram, one row per cycle: CYCLE, MEAN_QUALITY and
+#' MEAN_ORIGINAL_QUALITY (only when a record has OQ; 0 at a cycle without an OQ mean).
+#' @param input character (Picard INPUT)
+#' @param aligned_reads_only logical (Picard ALIGNED_READS_ONLY)
+#' @param pf_reads_only logical (Picard PF_READS_ONLY)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+mean_quality_by_cycle <- function(input, aligned_reads_only = NULL, pf_reads_only = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("MeanQualityByCycle", list(INPUT = input, ALIGNED_READS_ONLY = aligned_reads_only, PF_READS_ONLY = pf_reads_only, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectBaseDistributionByCycle: one row per read end and cycle (READ_END, CYCLE, PCT_A,
+#' PCT_C, PCT_G, PCT_T, PCT_N on a 0 to 100 scale).
+#' @param input character (Picard INPUT)
+#' @param aligned_reads_only logical (Picard ALIGNED_READS_ONLY)
+#' @param pf_reads_only logical (Picard PF_READS_ONLY)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_base_distribution_by_cycle <- function(input, aligned_reads_only = NULL, pf_reads_only = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectBaseDistributionByCycle", list(INPUT = input, ALIGNED_READS_ONLY = aligned_reads_only, PF_READS_ONLY = pf_reads_only, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectDuplicateMetrics: one row per library, from the duplicate flags already in the
+#' file; the metrics file goes to METRICS_FILE.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard METRICS_FILE)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_duplicate_metrics <- function(input, output = NULL, stop_after = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectDuplicateMetrics", list(INPUT = input, METRICS_FILE = output, STOP_AFTER = stop_after, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' AccumulateQualityYieldMetrics: QualityYieldMetrics files (a list of paths) merged into
+#' one row.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+accumulate_quality_yield_metrics <- function(input, output = NULL) {
+  .bm_tool("AccumulateQualityYieldMetrics", list(INPUT = input, OUTPUT = output))
+}
+
+#' CollectGcBiasMetrics: the detail rows (Picard's OUTPUT file), one row per GC bin,
+#' accumulation unit and READS_USED value; SUMMARY_OUTPUT gets the GcBiasSummaryMetrics
+#' file.
+#' @param input character (Picard INPUT)
+#' @param summary_output character (Picard SUMMARY_OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param scan_window_size integer (Picard SCAN_WINDOW_SIZE)
+#' @param minimum_genome_fraction numeric (Picard MINIMUM_GENOME_FRACTION)
+#' @param is_bisulfite_sequenced logical (Picard IS_BISULFITE_SEQUENCED)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param also_ignore_duplicates logical (Picard ALSO_IGNORE_DUPLICATES)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_gc_bias_metrics <- function(input, summary_output, reference_sequence, scan_window_size = NULL, minimum_genome_fraction = NULL, is_bisulfite_sequenced = NULL, metric_accumulation_level = NULL, also_ignore_duplicates = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL) {
+  .bm_tool("CollectGcBiasMetrics", list(INPUT = input, SUMMARY_OUTPUT = summary_output, REFERENCE_SEQUENCE = reference_sequence, SCAN_WINDOW_SIZE = scan_window_size, MINIMUM_GENOME_FRACTION = minimum_genome_fraction, IS_BISULFITE_SEQUENCED = is_bisulfite_sequenced, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, ALSO_IGNORE_DUPLICATES = also_ignore_duplicates, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted))
+}
+
+#' CollectMultipleMetrics: every PROGRAM on one read of the BAM, each written to OUTPUT
+#' plus its Picard extension (plus FILE_EXTENSION); Python returns one row per file: file
+#' and rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param file_extension character (Picard FILE_EXTENSION)
+#' @param program character vector (Picard PROGRAM)
+#' @param extra_argument character vector (Picard EXTRA_ARGUMENT)
+#' @param intervals character (Picard INTERVALS)
+#' @param db_snp character (Picard DB_SNP)
+#' @param include_unpaired logical (Picard INCLUDE_UNPAIRED)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_multiple_metrics <- function(input, output, reference_sequence = NULL, stop_after = NULL, metric_accumulation_level = NULL, file_extension = NULL, program = NULL, extra_argument = NULL, intervals = NULL, db_snp = NULL, include_unpaired = NULL, validation_stringency = NULL, assume_sorted = NULL) {
+  .bm_tool("CollectMultipleMetrics", list(INPUT = input, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, STOP_AFTER = stop_after, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, FILE_EXTENSION = file_extension, PROGRAM = program, EXTRA_ARGUMENT = extra_argument, INTERVALS = intervals, DB_SNP = db_snp, INCLUDE_UNPAIRED = include_unpaired, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted))
+}
+
+#' EstimateLibraryComplexity: one row per library (DuplicationMetrics columns) from read
+#' sequences alone; the input may be unaligned, or several files. The metrics file adds
+#' the duplication_group_count histogram.
+#' @param input character vector (Picard INPUT)
+#' @param min_identical_bases integer (Picard MIN_IDENTICAL_BASES)
+#' @param max_diff_rate numeric (Picard MAX_DIFF_RATE)
+#' @param min_mean_quality integer (Picard MIN_MEAN_QUALITY)
+#' @param max_group_ratio integer (Picard MAX_GROUP_RATIO)
+#' @param barcode_tag character (Picard BARCODE_TAG)
+#' @param read_one_barcode_tag character (Picard READ_ONE_BARCODE_TAG)
+#' @param read_two_barcode_tag character (Picard READ_TWO_BARCODE_TAG)
+#' @param max_read_length integer (Picard MAX_READ_LENGTH)
+#' @param min_group_count integer (Picard MIN_GROUP_COUNT)
+#' @param read_name_regex character (Picard READ_NAME_REGEX)
+#' @param optical_duplicate_pixel_distance integer (Picard OPTICAL_DUPLICATE_PIXEL_DISTANCE)
+#' @param max_optical_duplicate_set_size integer (Picard MAX_OPTICAL_DUPLICATE_SET_SIZE)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+estimate_library_complexity <- function(input, min_identical_bases = NULL, max_diff_rate = NULL, min_mean_quality = NULL, max_group_ratio = NULL, barcode_tag = NULL, read_one_barcode_tag = NULL, read_two_barcode_tag = NULL, max_read_length = NULL, min_group_count = NULL, read_name_regex = NULL, optical_duplicate_pixel_distance = NULL, max_optical_duplicate_set_size = NULL, output = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("EstimateLibraryComplexity", list(INPUT = input, MIN_IDENTICAL_BASES = min_identical_bases, MAX_DIFF_RATE = max_diff_rate, MIN_MEAN_QUALITY = min_mean_quality, MAX_GROUP_RATIO = max_group_ratio, BARCODE_TAG = barcode_tag, READ_ONE_BARCODE_TAG = read_one_barcode_tag, READ_TWO_BARCODE_TAG = read_two_barcode_tag, MAX_READ_LENGTH = max_read_length, MIN_GROUP_COUNT = min_group_count, READ_NAME_REGEX = read_name_regex, OPTICAL_DUPLICATE_PIXEL_DISTANCE = optical_duplicate_pixel_distance, MAX_OPTICAL_DUPLICATE_SET_SIZE = max_optical_duplicate_set_size, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectWgsMetrics: one row of the 32 WgsMetrics columns; the metrics file adds the
+#' coverage histogram.
+#' @param input character (Picard INPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param coverage_cap integer (Picard COVERAGE_CAP)
+#' @param locus_accumulation_cap integer (Picard LOCUS_ACCUMULATION_CAP)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param include_bq_histogram logical (Picard INCLUDE_BQ_HISTOGRAM)
+#' @param count_unpaired logical (Picard COUNT_UNPAIRED)
+#' @param sample_size integer (Picard SAMPLE_SIZE)
+#' @param intervals character (Picard INTERVALS)
+#' @param use_fast_algorithm logical (Picard USE_FAST_ALGORITHM)
+#' @param read_length integer (Picard READ_LENGTH)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_wgs_metrics <- function(input, reference_sequence, minimum_mapping_quality = NULL, minimum_base_quality = NULL, coverage_cap = NULL, locus_accumulation_cap = NULL, stop_after = NULL, include_bq_histogram = NULL, count_unpaired = NULL, sample_size = NULL, intervals = NULL, use_fast_algorithm = NULL, read_length = NULL, output = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectWgsMetrics", list(INPUT = input, REFERENCE_SEQUENCE = reference_sequence, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_BASE_QUALITY = minimum_base_quality, COVERAGE_CAP = coverage_cap, LOCUS_ACCUMULATION_CAP = locus_accumulation_cap, STOP_AFTER = stop_after, INCLUDE_BQ_HISTOGRAM = include_bq_histogram, COUNT_UNPAIRED = count_unpaired, SAMPLE_SIZE = sample_size, INTERVALS = intervals, USE_FAST_ALGORITHM = use_fast_algorithm, READ_LENGTH = read_length, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CollectRawWgsMetrics: CollectWgsMetrics with MINIMUM_MAPPING_QUALITY 0,
+#' MINIMUM_BASE_QUALITY 3, COVERAGE_CAP 100000 and LOCUS_ACCUMULATION_CAP 200000 as
+#' defaults, and the RawWgsMetrics class name.
+#' @param input character (Picard INPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param coverage_cap integer (Picard COVERAGE_CAP)
+#' @param locus_accumulation_cap integer (Picard LOCUS_ACCUMULATION_CAP)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param include_bq_histogram logical (Picard INCLUDE_BQ_HISTOGRAM)
+#' @param count_unpaired logical (Picard COUNT_UNPAIRED)
+#' @param sample_size integer (Picard SAMPLE_SIZE)
+#' @param intervals character (Picard INTERVALS)
+#' @param use_fast_algorithm logical (Picard USE_FAST_ALGORITHM)
+#' @param read_length integer (Picard READ_LENGTH)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_raw_wgs_metrics <- function(input, reference_sequence, minimum_mapping_quality = NULL, minimum_base_quality = NULL, coverage_cap = NULL, locus_accumulation_cap = NULL, stop_after = NULL, include_bq_histogram = NULL, count_unpaired = NULL, sample_size = NULL, intervals = NULL, use_fast_algorithm = NULL, read_length = NULL, output = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectRawWgsMetrics", list(INPUT = input, REFERENCE_SEQUENCE = reference_sequence, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_BASE_QUALITY = minimum_base_quality, COVERAGE_CAP = coverage_cap, LOCUS_ACCUMULATION_CAP = locus_accumulation_cap, STOP_AFTER = stop_after, INCLUDE_BQ_HISTOGRAM = include_bq_histogram, COUNT_UNPAIRED = count_unpaired, SAMPLE_SIZE = sample_size, INTERVALS = intervals, USE_FAST_ALGORITHM = use_fast_algorithm, READ_LENGTH = read_length, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CollectWgsMetricsWithNonZeroCoverage: two rows, CATEGORY WHOLE_GENOME and
+#' NON_ZERO_REGIONS (the zero-depth loci left out), with the WgsMetrics columns.
+#' @param input character (Picard INPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param coverage_cap integer (Picard COVERAGE_CAP)
+#' @param locus_accumulation_cap integer (Picard LOCUS_ACCUMULATION_CAP)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param include_bq_histogram logical (Picard INCLUDE_BQ_HISTOGRAM)
+#' @param count_unpaired logical (Picard COUNT_UNPAIRED)
+#' @param sample_size integer (Picard SAMPLE_SIZE)
+#' @param intervals character (Picard INTERVALS)
+#' @param use_fast_algorithm logical (Picard USE_FAST_ALGORITHM)
+#' @param read_length integer (Picard READ_LENGTH)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_wgs_metrics_with_non_zero_coverage <- function(input, reference_sequence, minimum_mapping_quality = NULL, minimum_base_quality = NULL, coverage_cap = NULL, locus_accumulation_cap = NULL, stop_after = NULL, include_bq_histogram = NULL, count_unpaired = NULL, sample_size = NULL, intervals = NULL, use_fast_algorithm = NULL, read_length = NULL, output = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectWgsMetricsWithNonZeroCoverage", list(INPUT = input, REFERENCE_SEQUENCE = reference_sequence, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_BASE_QUALITY = minimum_base_quality, COVERAGE_CAP = coverage_cap, LOCUS_ACCUMULATION_CAP = locus_accumulation_cap, STOP_AFTER = stop_after, INCLUDE_BQ_HISTOGRAM = include_bq_histogram, COUNT_UNPAIRED = count_unpaired, SAMPLE_SIZE = sample_size, INTERVALS = intervals, USE_FAST_ALGORITHM = use_fast_algorithm, READ_LENGTH = read_length, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' BedToIntervalList: one row per interval written (contig, start, end, strand, name);
+#' OUTPUT gets the interval list.
+#' @param input character (Picard INPUT)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param sort logical (Picard SORT)
+#' @param unique logical (Picard UNIQUE)
+#' @param drop_missing_contigs logical (Picard DROP_MISSING_CONTIGS)
+#' @param keep_length_zero_intervals logical (Picard KEEP_LENGTH_ZERO_INTERVALS)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+bed_to_interval_list <- function(input, sequence_dictionary, sort = NULL, unique = NULL, drop_missing_contigs = NULL, keep_length_zero_intervals = NULL, output = NULL) {
+  .bm_tool("BedToIntervalList", list(INPUT = input, SEQUENCE_DICTIONARY = sequence_dictionary, SORT = sort, UNIQUE = unique, DROP_MISSING_CONTIGS = drop_missing_contigs, KEEP_LENGTH_ZERO_INTERVALS = keep_length_zero_intervals, OUTPUT = output))
+}
+
+#' CollectHsMetrics: one row of the 69 HsMetrics columns per accumulation unit; the
+#' metrics file adds the coverage and base quality histograms.
+#' @param input character (Picard INPUT)
+#' @param target_intervals character vector (Picard TARGET_INTERVALS)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param per_target_coverage character (Picard PER_TARGET_COVERAGE)
+#' @param per_base_coverage character (Picard PER_BASE_COVERAGE)
+#' @param near_distance integer (Picard NEAR_DISTANCE)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param clip_overlapping_reads logical (Picard CLIP_OVERLAPPING_READS)
+#' @param include_indels logical (Picard INCLUDE_INDELS)
+#' @param coverage_cap integer (Picard COVERAGE_CAP)
+#' @param sample_size integer (Picard SAMPLE_SIZE)
+#' @param theoretical_sensitivity_output character (Picard THEORETICAL_SENSITIVITY_OUTPUT)
+#' @param allele_fraction numeric vector (Picard ALLELE_FRACTION)
+#' @param bait_intervals character vector (Picard BAIT_INTERVALS)
+#' @param bait_set_name character (Picard BAIT_SET_NAME)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_hs_metrics <- function(input, target_intervals, reference_sequence = NULL, metric_accumulation_level = NULL, per_target_coverage = NULL, per_base_coverage = NULL, near_distance = NULL, minimum_mapping_quality = NULL, minimum_base_quality = NULL, clip_overlapping_reads = NULL, include_indels = NULL, coverage_cap = NULL, sample_size = NULL, theoretical_sensitivity_output = NULL, allele_fraction = NULL, bait_intervals, bait_set_name = NULL, output = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectHsMetrics", list(INPUT = input, TARGET_INTERVALS = target_intervals, REFERENCE_SEQUENCE = reference_sequence, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, PER_TARGET_COVERAGE = per_target_coverage, PER_BASE_COVERAGE = per_base_coverage, NEAR_DISTANCE = near_distance, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_BASE_QUALITY = minimum_base_quality, CLIP_OVERLAPPING_READS = clip_overlapping_reads, INCLUDE_INDELS = include_indels, COVERAGE_CAP = coverage_cap, SAMPLE_SIZE = sample_size, THEORETICAL_SENSITIVITY_OUTPUT = theoretical_sensitivity_output, ALLELE_FRACTION = allele_fraction, BAIT_INTERVALS = bait_intervals, BAIT_SET_NAME = bait_set_name, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CollectTargetedPcrMetrics: one row of the 62 TargetedPcrMetrics columns per
+#' accumulation unit, from the CollectHsMetrics collector with MINIMUM_MAPPING_QUALITY 1,
+#' MINIMUM_BASE_QUALITY 0 and CLIP_OVERLAPPING_READS false as defaults.
+#' @param input character (Picard INPUT)
+#' @param target_intervals character vector (Picard TARGET_INTERVALS)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param per_target_coverage character (Picard PER_TARGET_COVERAGE)
+#' @param per_base_coverage character (Picard PER_BASE_COVERAGE)
+#' @param near_distance integer (Picard NEAR_DISTANCE)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param clip_overlapping_reads logical (Picard CLIP_OVERLAPPING_READS)
+#' @param include_indels logical (Picard INCLUDE_INDELS)
+#' @param coverage_cap integer (Picard COVERAGE_CAP)
+#' @param sample_size integer (Picard SAMPLE_SIZE)
+#' @param theoretical_sensitivity_output character (Picard THEORETICAL_SENSITIVITY_OUTPUT)
+#' @param allele_fraction numeric vector (Picard ALLELE_FRACTION)
+#' @param amplicon_intervals character (Picard AMPLICON_INTERVALS)
+#' @param custom_amplicon_set_name character (Picard CUSTOM_AMPLICON_SET_NAME)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_targeted_pcr_metrics <- function(input, target_intervals, reference_sequence = NULL, metric_accumulation_level = NULL, per_target_coverage = NULL, per_base_coverage = NULL, near_distance = NULL, minimum_mapping_quality = NULL, minimum_base_quality = NULL, clip_overlapping_reads = NULL, include_indels = NULL, coverage_cap = NULL, sample_size = NULL, theoretical_sensitivity_output = NULL, allele_fraction = NULL, amplicon_intervals, custom_amplicon_set_name = NULL, output = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectTargetedPcrMetrics", list(INPUT = input, TARGET_INTERVALS = target_intervals, REFERENCE_SEQUENCE = reference_sequence, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, PER_TARGET_COVERAGE = per_target_coverage, PER_BASE_COVERAGE = per_base_coverage, NEAR_DISTANCE = near_distance, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_BASE_QUALITY = minimum_base_quality, CLIP_OVERLAPPING_READS = clip_overlapping_reads, INCLUDE_INDELS = include_indels, COVERAGE_CAP = coverage_cap, SAMPLE_SIZE = sample_size, THEORETICAL_SENSITIVITY_OUTPUT = theoretical_sensitivity_output, ALLELE_FRACTION = allele_fraction, AMPLICON_INTERVALS = amplicon_intervals, CUSTOM_AMPLICON_SET_NAME = custom_amplicon_set_name, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CollectRnaSeqMetrics: one row of the 30 RnaSeqMetrics columns per accumulation unit;
+#' the metrics file adds the normalized_position histogram, one normalized_coverage column
+#' per unit.
+#' @param input character (Picard INPUT)
+#' @param ref_flat character (Picard REF_FLAT)
+#' @param ribosomal_intervals character (Picard RIBOSOMAL_INTERVALS)
+#' @param strand_specificity character (Picard STRAND_SPECIFICITY)
+#' @param minimum_length integer (Picard MINIMUM_LENGTH)
+#' @param ignore_sequence character vector (Picard IGNORE_SEQUENCE)
+#' @param rrna_fragment_percentage numeric (Picard RRNA_FRAGMENT_PERCENTAGE)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param end_bias_bases integer (Picard END_BIAS_BASES)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_rna_seq_metrics <- function(input, ref_flat, ribosomal_intervals = NULL, strand_specificity, minimum_length = NULL, ignore_sequence = NULL, rrna_fragment_percentage = NULL, metric_accumulation_level = NULL, end_bias_bases = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectRnaSeqMetrics", list(INPUT = input, REF_FLAT = ref_flat, RIBOSOMAL_INTERVALS = ribosomal_intervals, STRAND_SPECIFICITY = strand_specificity, MINIMUM_LENGTH = minimum_length, IGNORE_SEQUENCE = ignore_sequence, RRNA_FRAGMENT_PERCENTAGE = rrna_fragment_percentage, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, END_BIAS_BASES = end_bias_bases, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectVariantCallingMetrics: the input is a VCF (plain or bgzip). OUTPUT is a prefix:
+#' PREFIX.variant_calling_summary_metrics and PREFIX.variant_calling_detail_metrics;
+#' Python returns one row per file: file and rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param dbsnp character (Picard DBSNP)
+#' @param target_intervals character (Picard TARGET_INTERVALS)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param gvcf_input logical (Picard GVCF_INPUT)
+#' @param thread_count integer (Picard THREAD_COUNT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_variant_calling_metrics <- function(input, output, dbsnp, target_intervals = NULL, sequence_dictionary = NULL, gvcf_input = NULL, thread_count = NULL) {
+  .bm_tool("CollectVariantCallingMetrics", list(INPUT = input, OUTPUT = output, DBSNP = dbsnp, TARGET_INTERVALS = target_intervals, SEQUENCE_DICTIONARY = sequence_dictionary, GVCF_INPUT = gvcf_input, THREAD_COUNT = thread_count))
+}
+
+#' AccumulateVariantCallingMetrics: the prefixes of CollectVariantCallingMetrics shards
+#' merged as Picard merges them; OUTPUT is the prefix of the two files. Python returns one
+#' row per file: file and rows.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+accumulate_variant_calling_metrics <- function(input, output) {
+  .bm_tool("AccumulateVariantCallingMetrics", list(INPUT = input, OUTPUT = output))
+}
+
+#' GenotypeConcordance: the truth and call VCFs compared by position. OUTPUT is a prefix:
+#' PREFIX.genotype_concordance_summary_metrics, _detail_metrics and _contingency_metrics;
+#' Python returns one row per file: file and rows.
+#' @param truth_vcf character (Picard TRUTH_VCF)
+#' @param call_vcf character (Picard CALL_VCF)
+#' @param output character (Picard OUTPUT)
+#' @param truth_sample character (Picard TRUTH_SAMPLE)
+#' @param call_sample character (Picard CALL_SAMPLE)
+#' @param intervals character vector (Picard INTERVALS)
+#' @param intersect_intervals logical (Picard INTERSECT_INTERVALS)
+#' @param min_gq integer (Picard MIN_GQ)
+#' @param min_dp integer (Picard MIN_DP)
+#' @param output_all_rows logical (Picard OUTPUT_ALL_ROWS)
+#' @param use_vcf_index logical (Picard USE_VCF_INDEX)
+#' @param missing_sites_hom_ref logical (Picard MISSING_SITES_HOM_REF)
+#' @param ignore_filter_status logical (Picard IGNORE_FILTER_STATUS)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+genotype_concordance <- function(truth_vcf, call_vcf, output, truth_sample = NULL, call_sample = NULL, intervals = NULL, intersect_intervals = NULL, min_gq = NULL, min_dp = NULL, output_all_rows = NULL, use_vcf_index = NULL, missing_sites_hom_ref = NULL, ignore_filter_status = NULL) {
+  .bm_tool("GenotypeConcordance", list(TRUTH_VCF = truth_vcf, CALL_VCF = call_vcf, OUTPUT = output, TRUTH_SAMPLE = truth_sample, CALL_SAMPLE = call_sample, INTERVALS = intervals, INTERSECT_INTERVALS = intersect_intervals, MIN_GQ = min_gq, MIN_DP = min_dp, OUTPUT_ALL_ROWS = output_all_rows, USE_VCF_INDEX = use_vcf_index, MISSING_SITES_HOM_REF = missing_sites_hom_ref, IGNORE_FILTER_STATUS = ignore_filter_status))
+}
+
+#' CompareMetrics: one row per difference Picard reports between two metrics files: KEY,
+#' METRIC, VALUE1 and VALUE2 for a value, DIFFERENCE (the line Picard logs) for every one;
+#' no row when the files are equal. The command line exits 1 when they are not.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param output_table character (Picard OUTPUT_TABLE)
+#' @param metrics_to_ignore character vector (Picard METRICS_TO_IGNORE)
+#' @param metrics_not_required character vector (Picard METRICS_NOT_REQUIRED)
+#' @param metric_allowable_relative_change character vector (Picard METRIC_ALLOWABLE_RELATIVE_CHANGE)
+#' @param ignore_histogram_differences logical (Picard IGNORE_HISTOGRAM_DIFFERENCES)
+#' @param key character vector (Picard KEY)
+#' @param verbosity character (Picard VERBOSITY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+compare_metrics <- function(input, output = NULL, output_table = NULL, metrics_to_ignore = NULL, metrics_not_required = NULL, metric_allowable_relative_change = NULL, ignore_histogram_differences = NULL, key = NULL, verbosity = NULL) {
+  .bm_tool("CompareMetrics", list(INPUT = input, OUTPUT = output, OUTPUT_TABLE = output_table, METRICS_TO_IGNORE = metrics_to_ignore, METRICS_NOT_REQUIRED = metrics_not_required, METRIC_ALLOWABLE_RELATIVE_CHANGE = metric_allowable_relative_change, IGNORE_HISTOGRAM_DIFFERENCES = ignore_histogram_differences, KEY = key, VERBOSITY = verbosity))
+}
+
+#' CreateSequenceDictionary: one row per FASTA sequence (name, length, md5, assembly, uri,
+#' species, alternate_names); OUTPUT gets the .dict.
+#' @param reference character (Picard REFERENCE)
+#' @param genome_assembly character (Picard GENOME_ASSEMBLY)
+#' @param uri character (Picard URI)
+#' @param species character (Picard SPECIES)
+#' @param truncate_names_at_whitespace logical (Picard TRUNCATE_NAMES_AT_WHITESPACE)
+#' @param num_sequences integer (Picard NUM_SEQUENCES)
+#' @param alt_names character (Picard ALT_NAMES)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+create_sequence_dictionary <- function(reference, genome_assembly = NULL, uri = NULL, species = NULL, truncate_names_at_whitespace = NULL, num_sequences = NULL, alt_names = NULL, create_md5_file = NULL, output = NULL) {
+  .bm_tool("CreateSequenceDictionary", list(REFERENCE = reference, GENOME_ASSEMBLY = genome_assembly, URI = uri, SPECIES = species, TRUNCATE_NAMES_AT_WHITESPACE = truncate_names_at_whitespace, NUM_SEQUENCES = num_sequences, ALT_NAMES = alt_names, CREATE_MD5_FILE = create_md5_file, OUTPUT = output))
+}
+
+#' MarkDuplicates: one row per library (DuplicationMetrics) plus the set_size histograms;
+#' OUTPUT gets every record with the duplicate flag set or cleared, METRICS_FILE the
+#' metrics.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param metrics_file character (Picard METRICS_FILE)
+#' @param remove_duplicates logical (Picard REMOVE_DUPLICATES)
+#' @param remove_sequencing_duplicates logical (Picard REMOVE_SEQUENCING_DUPLICATES)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param assume_sort_order character (Picard ASSUME_SORT_ORDER)
+#' @param duplicate_scoring_strategy character (Picard DUPLICATE_SCORING_STRATEGY)
+#' @param program_record_id character (Picard PROGRAM_RECORD_ID)
+#' @param program_group_version character (Picard PROGRAM_GROUP_VERSION)
+#' @param program_group_command_line character (Picard PROGRAM_GROUP_COMMAND_LINE)
+#' @param program_group_name character (Picard PROGRAM_GROUP_NAME)
+#' @param add_pg_tag_to_reads logical (Picard ADD_PG_TAG_TO_READS)
+#' @param comment character vector (Picard COMMENT)
+#' @param barcode_tag character (Picard BARCODE_TAG)
+#' @param read_one_barcode_tag character (Picard READ_ONE_BARCODE_TAG)
+#' @param read_two_barcode_tag character (Picard READ_TWO_BARCODE_TAG)
+#' @param tag_duplicate_set_members logical (Picard TAG_DUPLICATE_SET_MEMBERS)
+#' @param tagging_policy character (Picard TAGGING_POLICY)
+#' @param clear_dt logical (Picard CLEAR_DT)
+#' @param duplex_umi logical (Picard DUPLEX_UMI)
+#' @param molecular_identifier_tag character (Picard MOLECULAR_IDENTIFIER_TAG)
+#' @param read_name_regex character (Picard READ_NAME_REGEX)
+#' @param optical_duplicate_pixel_distance integer (Picard OPTICAL_DUPLICATE_PIXEL_DISTANCE)
+#' @param max_optical_duplicate_set_size integer (Picard MAX_OPTICAL_DUPLICATE_SET_SIZE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param flow_mode logical (Picard FLOW_MODE)
+#' @param flow_dup_strategy character (Picard FLOW_DUP_STRATEGY)
+#' @param flow_effective_quality_threshold integer (Picard FLOW_EFFECTIVE_QUALITY_THRESHOLD)
+#' @param flow_q_is_known_end logical (Picard FLOW_Q_IS_KNOWN_END)
+#' @param flow_skip_first_n_flows integer (Picard FLOW_SKIP_FIRST_N_FLOWS)
+#' @param flow_unpaired_end_uncertainty integer (Picard FLOW_UNPAIRED_END_UNCERTAINTY)
+#' @param flow_unpaired_start_uncertainty integer (Picard FLOW_UNPAIRED_START_UNCERTAINTY)
+#' @param flow_use_end_in_unpaired_reads logical (Picard FLOW_USE_END_IN_UNPAIRED_READS)
+#' @param flow_use_unpaired_clipped_end logical (Picard FLOW_USE_UNPAIRED_CLIPPED_END)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+mark_duplicates <- function(input, output, metrics_file, remove_duplicates = NULL, remove_sequencing_duplicates = NULL, assume_sorted = NULL, assume_sort_order = NULL, duplicate_scoring_strategy = NULL, program_record_id = NULL, program_group_version = NULL, program_group_command_line = NULL, program_group_name = NULL, add_pg_tag_to_reads = NULL, comment = NULL, barcode_tag = NULL, read_one_barcode_tag = NULL, read_two_barcode_tag = NULL, tag_duplicate_set_members = NULL, tagging_policy = NULL, clear_dt = NULL, duplex_umi = NULL, molecular_identifier_tag = NULL, read_name_regex = NULL, optical_duplicate_pixel_distance = NULL, max_optical_duplicate_set_size = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, tmp_dir = NULL, max_records_in_ram = NULL, flow_mode = NULL, flow_dup_strategy = NULL, flow_effective_quality_threshold = NULL, flow_q_is_known_end = NULL, flow_skip_first_n_flows = NULL, flow_unpaired_end_uncertainty = NULL, flow_unpaired_start_uncertainty = NULL, flow_use_end_in_unpaired_reads = NULL, flow_use_unpaired_clipped_end = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("MarkDuplicates", list(INPUT = input, OUTPUT = output, METRICS_FILE = metrics_file, REMOVE_DUPLICATES = remove_duplicates, REMOVE_SEQUENCING_DUPLICATES = remove_sequencing_duplicates, ASSUME_SORTED = assume_sorted, ASSUME_SORT_ORDER = assume_sort_order, DUPLICATE_SCORING_STRATEGY = duplicate_scoring_strategy, PROGRAM_RECORD_ID = program_record_id, PROGRAM_GROUP_VERSION = program_group_version, PROGRAM_GROUP_COMMAND_LINE = program_group_command_line, PROGRAM_GROUP_NAME = program_group_name, ADD_PG_TAG_TO_READS = add_pg_tag_to_reads, COMMENT = comment, BARCODE_TAG = barcode_tag, READ_ONE_BARCODE_TAG = read_one_barcode_tag, READ_TWO_BARCODE_TAG = read_two_barcode_tag, TAG_DUPLICATE_SET_MEMBERS = tag_duplicate_set_members, TAGGING_POLICY = tagging_policy, CLEAR_DT = clear_dt, DUPLEX_UMI = duplex_umi, MOLECULAR_IDENTIFIER_TAG = molecular_identifier_tag, READ_NAME_REGEX = read_name_regex, OPTICAL_DUPLICATE_PIXEL_DISTANCE = optical_duplicate_pixel_distance, MAX_OPTICAL_DUPLICATE_SET_SIZE = max_optical_duplicate_set_size, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, TMP_DIR = tmp_dir, MAX_RECORDS_IN_RAM = max_records_in_ram, FLOW_MODE = flow_mode, FLOW_DUP_STRATEGY = flow_dup_strategy, FLOW_EFFECTIVE_QUALITY_THRESHOLD = flow_effective_quality_threshold, FLOW_Q_IS_KNOWN_END = flow_q_is_known_end, FLOW_SKIP_FIRST_N_FLOWS = flow_skip_first_n_flows, FLOW_UNPAIRED_END_UNCERTAINTY = flow_unpaired_end_uncertainty, FLOW_UNPAIRED_START_UNCERTAINTY = flow_unpaired_start_uncertainty, FLOW_USE_END_IN_UNPAIRED_READS = flow_use_end_in_unpaired_reads, FLOW_USE_UNPAIRED_CLIPPED_END = flow_use_unpaired_clipped_end, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CollectSequencingArtifactMetrics: OUTPUT is a prefix:
+#' PREFIX.pre_adapter_detail_metrics, .pre_adapter_summary_metrics,
+#' .bait_bias_detail_metrics, .bait_bias_summary_metrics and .error_summary_metrics (plus
+#' FILE_EXTENSION); Python returns one row per file: file and rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param intervals character (Picard INTERVALS)
+#' @param db_snp character (Picard DB_SNP)
+#' @param minimum_quality_score integer (Picard MINIMUM_QUALITY_SCORE)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_insert_size integer (Picard MINIMUM_INSERT_SIZE)
+#' @param maximum_insert_size integer (Picard MAXIMUM_INSERT_SIZE)
+#' @param include_unpaired logical (Picard INCLUDE_UNPAIRED)
+#' @param include_duplicates logical (Picard INCLUDE_DUPLICATES)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param tandem_reads logical (Picard TANDEM_READS)
+#' @param use_oq logical (Picard USE_OQ)
+#' @param context_size integer (Picard CONTEXT_SIZE)
+#' @param contexts_to_print character vector (Picard CONTEXTS_TO_PRINT)
+#' @param file_extension character (Picard FILE_EXTENSION)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_sequencing_artifact_metrics <- function(input, output, reference_sequence, intervals = NULL, db_snp = NULL, minimum_quality_score = NULL, minimum_mapping_quality = NULL, minimum_insert_size = NULL, maximum_insert_size = NULL, include_unpaired = NULL, include_duplicates = NULL, include_non_pf_reads = NULL, tandem_reads = NULL, use_oq = NULL, context_size = NULL, contexts_to_print = NULL, file_extension = NULL, stop_after = NULL, validation_stringency = NULL, assume_sorted = NULL) {
+  .bm_tool("CollectSequencingArtifactMetrics", list(INPUT = input, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, INTERVALS = intervals, DB_SNP = db_snp, MINIMUM_QUALITY_SCORE = minimum_quality_score, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_INSERT_SIZE = minimum_insert_size, MAXIMUM_INSERT_SIZE = maximum_insert_size, INCLUDE_UNPAIRED = include_unpaired, INCLUDE_DUPLICATES = include_duplicates, INCLUDE_NON_PF_READS = include_non_pf_reads, TANDEM_READS = tandem_reads, USE_OQ = use_oq, CONTEXT_SIZE = context_size, CONTEXTS_TO_PRINT = contexts_to_print, FILE_EXTENSION = file_extension, STOP_AFTER = stop_after, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted))
+}
+
+#' ConvertSequencingArtifactToOxoG: one CpcgMetrics row per library and C-centred context,
+#' read from the CollectSequencingArtifactMetrics detail files of INPUT_BASE; the file is
+#' OUTPUT_BASE.oxog_metrics. Python returns one row per file: file and rows.
+#' @param output character (Picard OUTPUT_BASE)
+#' @param input_base character (Picard INPUT_BASE)
+#' @param pre_adapter_in character (Picard PRE_ADAPTER_IN)
+#' @param bait_bias_in character (Picard BAIT_BIAS_IN)
+#' @param oxog_out character (Picard OXOG_OUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+convert_sequencing_artifact_to_oxo_g <- function(output = NULL, input_base = NULL, pre_adapter_in = NULL, bait_bias_in = NULL, oxog_out = NULL) {
+  .bm_tool("ConvertSequencingArtifactToOxoG", list(OUTPUT_BASE = output, INPUT_BASE = input_base, PRE_ADAPTER_IN = pre_adapter_in, BAIT_BIAS_IN = bait_bias_in, OXOG_OUT = oxog_out))
+}
+
+#' CollectOxoGMetrics: one CpcgMetrics row per sequence context and library: reference and
+#' alternate base counts at C and G sites split by read and strand, the oxidation error
+#' rate and its Phred score.
+#' @param input character (Picard INPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param intervals character (Picard INTERVALS)
+#' @param db_snp character (Picard DB_SNP)
+#' @param minimum_quality_score integer (Picard MINIMUM_QUALITY_SCORE)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_insert_size integer (Picard MINIMUM_INSERT_SIZE)
+#' @param maximum_insert_size integer (Picard MAXIMUM_INSERT_SIZE)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param use_oq logical (Picard USE_OQ)
+#' @param context_size integer (Picard CONTEXT_SIZE)
+#' @param contexts character vector (Picard CONTEXTS)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_oxo_g_metrics <- function(input, reference_sequence, intervals = NULL, db_snp = NULL, minimum_quality_score = NULL, minimum_mapping_quality = NULL, minimum_insert_size = NULL, maximum_insert_size = NULL, include_non_pf_reads = NULL, use_oq = NULL, context_size = NULL, contexts = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectOxoGMetrics", list(INPUT = input, REFERENCE_SEQUENCE = reference_sequence, INTERVALS = intervals, DB_SNP = db_snp, MINIMUM_QUALITY_SCORE = minimum_quality_score, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_INSERT_SIZE = minimum_insert_size, MAXIMUM_INSERT_SIZE = maximum_insert_size, INCLUDE_NON_PF_READS = include_non_pf_reads, USE_OQ = use_oq, CONTEXT_SIZE = context_size, CONTEXTS = contexts, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CollectCoverageGaps: one row of the 10 CoverageGapMetrics columns: the target bases
+#' under MIN_DEPTH as maximal runs, with the depth CollectHsMetrics writes per base; the
+#' metrics file adds a histogram of gap lengths, and GAPS_FILE a BED of the gaps. Not a
+#' Picard tool (docs/06).
+#' @param input character (Picard INPUT)
+#' @param target_intervals character vector (Picard TARGET_INTERVALS)
+#' @param gaps_file character (Picard GAPS_FILE)
+#' @param min_depth integer (Picard MIN_DEPTH)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param clip_overlapping_reads logical (Picard CLIP_OVERLAPPING_READS)
+#' @param include_indels logical (Picard INCLUDE_INDELS)
+#' @param count_unpaired logical (Picard COUNT_UNPAIRED)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_coverage_gaps <- function(input, target_intervals, gaps_file = NULL, min_depth = NULL, minimum_mapping_quality = NULL, minimum_base_quality = NULL, clip_overlapping_reads = NULL, include_indels = NULL, count_unpaired = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectCoverageGaps", list(INPUT = input, TARGET_INTERVALS = target_intervals, GAPS_FILE = gaps_file, MIN_DEPTH = min_depth, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_BASE_QUALITY = minimum_base_quality, CLIP_OVERLAPPING_READS = clip_overlapping_reads, INCLUDE_INDELS = include_indels, COUNT_UNPAIRED = count_unpaired, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectSexCheckMetrics: one row of the 12 SexCheckMetrics columns: reads per base on
+#' the X contig, the Y contig and the autosomes, their ratios, the sex they imply (FEMALE,
+#' MALE or UNKNOWN) and whether it matches EXPECTED_SEX. Not a Picard tool (docs/06).
+#' @param input character (Picard INPUT)
+#' @param expected_sex character (Picard EXPECTED_SEX)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param target_intervals character vector (Picard TARGET_INTERVALS)
+#' @param x_contig character (Picard X_CONTIG)
+#' @param y_contig character (Picard Y_CONTIG)
+#' @param autosomes character vector (Picard AUTOSOMES)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_sex_check_metrics <- function(input, expected_sex = NULL, minimum_mapping_quality = NULL, target_intervals = NULL, x_contig = NULL, y_contig = NULL, autosomes = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectSexCheckMetrics", list(INPUT = input, EXPECTED_SEX = expected_sex, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, TARGET_INTERVALS = target_intervals, X_CONTIG = x_contig, Y_CONTIG = y_contig, AUTOSOMES = autosomes, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' BamIndexStats: one row per reference of the BAM header (reference, length, aligned,
+#' unaligned) read from the .bai or .csi beside INPUT, then a * row whose unaligned count
+#' is the NoCoordinateCount; the command prints the text Picard prints.
+#' @param input character (Picard INPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+bam_index_stats <- function(input, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("BamIndexStats", list(INPUT = input, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CheckDuplicateMarking: one row per record whose duplicate flag differs from the first
+#' record of its queryname (read_name, contig, start); no row when every queryname agrees.
+#' OUTPUT gets the queryname of each such record, one per line. The command line exits 1
+#' when any is found.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param mode character (Picard MODE)
+#' @param verbosity character (Picard VERBOSITY)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+check_duplicate_marking <- function(input, output = NULL, mode = NULL, verbosity = NULL, tmp_dir = NULL, max_records_in_ram = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("CheckDuplicateMarking", list(INPUT = input, OUTPUT = output, MODE = mode, VERBOSITY = verbosity, TMP_DIR = tmp_dir, MAX_RECORDS_IN_RAM = max_records_in_ram, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectJumpingLibraryMetrics: one row over every input: outward-facing (jump) and
+#' inward-facing (non-jump) pairs with their duplicate fraction, library size and insert
+#' size mean and SD, chimeric pairs, fragments and the three fractions; the inputs may be
+#' several coordinate-sorted BAMs, read in turn.
+#' @param input character vector (Picard INPUT)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param tail_limit integer (Picard TAIL_LIMIT)
+#' @param chimera_kb_min integer (Picard CHIMERA_KB_MIN)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_jumping_library_metrics <- function(input, minimum_mapping_quality = NULL, tail_limit = NULL, chimera_kb_min = NULL, output = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectJumpingLibraryMetrics", list(INPUT = input, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, TAIL_LIMIT = tail_limit, CHIMERA_KB_MIN = chimera_kb_min, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' FifoBuffer: standard input copied to standard output through a memory buffer of
+#' BUFFER_SIZE bytes, so a producer and a consumer that work in bursts do not wait for
+#' each other. A command only: it returns no rows, and the Python function raises
+#' UsageError, because a Python call has no pipe to buffer.
+#' @param buffer_size integer (Picard BUFFER_SIZE)
+#' @param io_size integer (Picard IO_SIZE)
+#' @param debug_frequency integer (Picard DEBUG_FREQUENCY)
+#' @param name character (Picard NAME)
+#' @param verbosity character (Picard VERBOSITY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+fifo_buffer <- function(buffer_size = NULL, io_size = NULL, debug_frequency = NULL, name = NULL, verbosity = NULL) {
+  .bm_tool("FifoBuffer", list(BUFFER_SIZE = buffer_size, IO_SIZE = io_size, DEBUG_FREQUENCY = debug_frequency, NAME = name, VERBOSITY = verbosity))
+}
+
+#' ViewSam: the header and each record of a SAM, BAM or CRAM as SAM text, as htsjdk writes
+#' it; one row per record, the 11 SAM fields and the tags.
+#' @param input character (Picard INPUT)
+#' @param alignment_status character (Picard ALIGNMENT_STATUS)
+#' @param pf_status character (Picard PF_STATUS)
+#' @param header_only logical (Picard HEADER_ONLY)
+#' @param records_only logical (Picard RECORDS_ONLY)
+#' @param interval_list character (Picard INTERVAL_LIST)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+view_sam <- function(input, alignment_status = NULL, pf_status = NULL, header_only = NULL, records_only = NULL, interval_list = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("ViewSam", list(INPUT = input, ALIGNMENT_STATUS = alignment_status, PF_STATUS = pf_status, HEADER_ONLY = header_only, RECORDS_ONLY = records_only, INTERVAL_LIST = interval_list, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' SortSam: no rows; OUTPUT gets every record in SORT_ORDER (queryname, coordinate or
+#' duplicate) under the input header with SO set: a BAM, SAM text for a name ending in
+#' .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+sort_sam <- function(input, output, sort_order, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("SortSam", list(INPUT = input, OUTPUT = output, SORT_ORDER = sort_order, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' BuildBamIndex: writes the .bai of a coordinate-sorted BAM, byte for byte the index
+#' Picard writes for the same file: to OUTPUT, or beside INPUT as x.bai for x.bam (the
+#' BuildBamIndex command without OUTPUT writes that name into the current directory, as
+#' Picard does). Returns one row per reference of the header (reference, length, aligned,
+#' unaligned), then a * row whose unaligned count is the records without a coordinate.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+build_bam_index <- function(input, output = NULL) {
+  .bm_tool("BuildBamIndex", list(INPUT = input, OUTPUT = output))
+}
+
+#' CollectMtCopyNumberMetrics: one row of the 12 MtCopyNumberMetrics columns per
+#' accumulation unit: mean depth over the mitochondrial contig and over the autosomes from
+#' aligned bases, and MT_COPY_NUMBER, 2 x their ratio. Not a Picard tool (docs/06).
+#' @param input character (Picard INPUT)
+#' @param mt_contig character (Picard MT_CONTIG)
+#' @param autosomes character vector (Picard AUTOSOMES)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param target_intervals character vector (Picard TARGET_INTERVALS)
+#' @param exclude_intervals character vector (Picard EXCLUDE_INTERVALS)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_mt_copy_number_metrics <- function(input, mt_contig = NULL, autosomes = NULL, minimum_mapping_quality = NULL, minimum_base_quality = NULL, target_intervals = NULL, exclude_intervals = NULL, metric_accumulation_level = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectMtCopyNumberMetrics", list(INPUT = input, MT_CONTIG = mt_contig, AUTOSOMES = autosomes, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_BASE_QUALITY = minimum_base_quality, TARGET_INTERVALS = target_intervals, EXCLUDE_INTERVALS = exclude_intervals, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectExonCoverageMetrics: one ExonCoverageMetrics row per exon of each selected
+#' transcript: mean, median, minimum and maximum depth and the bases and fraction at or
+#' above each MIN_DEPTH, with the depth CollectHsMetrics writes per base; SUMMARY_OUTPUT
+#' adds one GeneCoverageMetrics row per gene and per transcript. Not a Picard tool
+#' (docs/07 W07).
+#' @param input character (Picard INPUT)
+#' @param annotation character (Picard ANNOTATION)
+#' @param gene character vector (Picard GENE)
+#' @param gene_list character (Picard GENE_LIST)
+#' @param transcript character vector (Picard TRANSCRIPT)
+#' @param canonical logical (Picard CANONICAL)
+#' @param feature character (Picard FEATURE)
+#' @param min_depth integer vector (Picard MIN_DEPTH)
+#' @param summary_output character (Picard SUMMARY_OUTPUT)
+#' @param minimum_mapping_quality integer (Picard MINIMUM_MAPPING_QUALITY)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param clip_overlapping_reads logical (Picard CLIP_OVERLAPPING_READS)
+#' @param include_indels logical (Picard INCLUDE_INDELS)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_exon_coverage_metrics <- function(input, annotation, gene = NULL, gene_list = NULL, transcript = NULL, canonical = NULL, feature = NULL, min_depth = NULL, summary_output = NULL, minimum_mapping_quality = NULL, minimum_base_quality = NULL, clip_overlapping_reads = NULL, include_indels = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectExonCoverageMetrics", list(INPUT = input, ANNOTATION = annotation, GENE = gene, GENE_LIST = gene_list, TRANSCRIPT = transcript, CANONICAL = canonical, FEATURE = feature, MIN_DEPTH = min_depth, SUMMARY_OUTPUT = summary_output, MINIMUM_MAPPING_QUALITY = minimum_mapping_quality, MINIMUM_BASE_QUALITY = minimum_base_quality, CLIP_OVERLAPPING_READS = clip_overlapping_reads, INCLUDE_INDELS = include_indels, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectAdapterContentMetrics: one row of the 12 AdapterContentMetrics columns per
+#' adapter, read end and accumulation unit (reads, reads with the adapter's first
+#' ADAPTER_KMER bases, their mean start, PAIR_READ_THROUGH from TLEN), and a by-cycle
+#' histogram of the cumulative percent of reads with the adapter, as FastQC's Adapter
+#' Content module. Not a Picard tool (docs/06).
+#' @param input character (Picard INPUT)
+#' @param adapter_sequence character vector (Picard ADAPTER_SEQUENCE)
+#' @param adapter_kmer integer (Picard ADAPTER_KMER)
+#' @param pf_reads_only logical (Picard PF_READS_ONLY)
+#' @param include_duplicates logical (Picard INCLUDE_DUPLICATES)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_adapter_content_metrics <- function(input, adapter_sequence = NULL, adapter_kmer = NULL, pf_reads_only = NULL, include_duplicates = NULL, metric_accumulation_level = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectAdapterContentMetrics", list(INPUT = input, ADAPTER_SEQUENCE = adapter_sequence, ADAPTER_KMER = adapter_kmer, PF_READS_ONLY = pf_reads_only, INCLUDE_DUPLICATES = include_duplicates, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectDuplicateByTileMetrics: one DuplicateByTileMetrics row per flowcell lane and
+#' tile from the read names, one per lane, one for names without a tile and one for all:
+#' reads, pairs and duplicates from the duplicate flags in the file, optical duplicates
+#' from MarkDuplicates' DT:Z:SQ tags, and TILE_OUTLIER for a tile whose duplication is far
+#' above its lane's median. Not a Picard tool (docs/06).
+#' @param input character (Picard INPUT)
+#' @param read_name_regex character (Picard READ_NAME_REGEX)
+#' @param outlier_sd numeric (Picard OUTLIER_SD)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_duplicate_by_tile_metrics <- function(input, read_name_regex = NULL, outlier_sd = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectDuplicateByTileMetrics", list(INPUT = input, READ_NAME_REGEX = read_name_regex, OUTLIER_SD = outlier_sd, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectTelomereMetrics: one row of the 10 TelomereMetrics columns per accumulation
+#' unit: reads holding at least TELOMERE_REPEAT_THRESHOLD copies of TTAGGG or CCCTAA,
+#' reads of 48 to 52 percent GC, and TelSeq's telomere length estimate in kb; the
+#' histogram counts reads by repeat count. Not a Picard tool (docs/telomere.md).
+#' @param input character (Picard INPUT)
+#' @param telomere_repeat_threshold integer (Picard TELOMERE_REPEAT_THRESHOLD)
+#' @param repeat_ character (Picard REPEAT)
+#' @param count_duplicates logical (Picard COUNT_DUPLICATES)
+#' @param telomere_ends integer (Picard TELOMERE_ENDS)
+#' @param genome_length_at_gc integer (Picard GENOME_LENGTH_AT_GC)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_telomere_metrics <- function(input, telomere_repeat_threshold = NULL, repeat_ = NULL, count_duplicates = NULL, telomere_ends = NULL, genome_length_at_gc = NULL, metric_accumulation_level = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectTelomereMetrics", list(INPUT = input, TELOMERE_REPEAT_THRESHOLD = telomere_repeat_threshold, REPEAT = repeat_, COUNT_DUPLICATES = count_duplicates, TELOMERE_ENDS = telomere_ends, GENOME_LENGTH_AT_GC = genome_length_at_gc, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectIndexDepthMetrics: one row of the 12 IndexDepthMetrics columns per reference,
+#' per contig group (AUTOSOME, X, Y, MT, ALT, DECOY, HLA, OTHER) and for ALL: the mapped
+#' and placed unmapped counts of the .bai or .csi, MAPPED x READ_LENGTH / LENGTH as the
+#' depth, the ratio to the autosomes, and on ALL the sex call, MT_COPY_NUMBER and
+#' NO_COORDINATE. No whole read. Not a Picard tool (docs/06).
+#' @param input character (Picard INPUT)
+#' @param read_length integer (Picard READ_LENGTH)
+#' @param read_length_sample integer (Picard READ_LENGTH_SAMPLE)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_index_depth_metrics <- function(input, read_length = NULL, read_length_sample = NULL, output = NULL) {
+  .bm_tool("CollectIndexDepthMetrics", list(INPUT = input, READ_LENGTH = read_length, READ_LENGTH_SAMPLE = read_length_sample, OUTPUT = output))
+}
+
+#' AddCommentsToBam: no rows; OUTPUT gets the input BAM with one @CO line per COMMENT
+#' after the header's own, every record copied unchanged.
+#' @param input character (Picard INPUT)
+#' @param comment character vector (Picard COMMENT)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+add_comments_to_bam <- function(input, comment = NULL, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("AddCommentsToBam", list(INPUT = input, COMMENT = comment, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' ReplaceSamHeader: no rows; OUTPUT gets the header of HEADER, then every record of the
+#' input: a BAM; when the input name does not end in .bam, SAM text for a name ending in
+#' .sam or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param header character (Picard HEADER)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+replace_sam_header <- function(input, header, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("ReplaceSamHeader", list(INPUT = input, HEADER = header, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' AddOATag: no rows; OUTPUT gets every record of the input with its alignment appended to
+#' its OA tag (RNAME,POS,STRAND,CIGAR,MAPQ,NM;), or only the records over INTERVAL_LIST: a
+#' BAM, SAM text for a name ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one
+#' ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param interval_list character (Picard INTERVAL_LIST)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+add_o_a_tag <- function(input, interval_list = NULL, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("AddOATag", list(INPUT = input, INTERVAL_LIST = interval_list, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CleanSam: no rows; OUTPUT gets every record of the input, a mapped record past the end
+#' of its reference soft-clipped at its end, the MC of a mate past the end clipped the
+#' same way, an unmapped record at MAPQ 0: a BAM, SAM text for a name ending in .sam, or a
+#' CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+clean_sam <- function(input, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("CleanSam", list(INPUT = input, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' SetNmMdAndUqTags: no rows; OUTPUT gets every record of a coordinate-sorted input, each
+#' mapped one with MD, NM and UQ computed against REFERENCE_SEQUENCE.
+#' @param input character (Picard INPUT)
+#' @param is_bisulfite_sequence logical (Picard IS_BISULFITE_SEQUENCE)
+#' @param set_only_uq logical (Picard SET_ONLY_UQ)
+#' @param output character (Picard OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+set_nm_md_and_uq_tags <- function(input, is_bisulfite_sequence = NULL, set_only_uq = NULL, output, reference_sequence, compression_level = NULL, create_index = NULL, create_md5_file = NULL, validation_stringency = NULL) {
+  .bm_tool("SetNmMdAndUqTags", list(INPUT = input, IS_BISULFITE_SEQUENCE = is_bisulfite_sequence, SET_ONLY_UQ = set_only_uq, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' SetNmAndUqTags: deprecated name of SetNmMdAndUqTags, the same options and output: no
+#' rows; OUTPUT gets every record, each mapped one with MD, NM and UQ.
+#' @param input character (Picard INPUT)
+#' @param is_bisulfite_sequence logical (Picard IS_BISULFITE_SEQUENCE)
+#' @param set_only_uq logical (Picard SET_ONLY_UQ)
+#' @param output character (Picard OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+set_nm_and_uq_tags <- function(input, is_bisulfite_sequence = NULL, set_only_uq = NULL, output, reference_sequence, compression_level = NULL, create_index = NULL, create_md5_file = NULL, validation_stringency = NULL) {
+  .bm_tool("SetNmAndUqTags", list(INPUT = input, IS_BISULFITE_SEQUENCE = is_bisulfite_sequence, SET_ONLY_UQ = set_only_uq, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' AddOrReplaceReadGroups: no rows; OUTPUT gets every record of the input with its RG tag
+#' set to RGID under the input header whose @RG lines are replaced by the one read group
+#' the options give, sorted when SORT_ORDER differs from the input's: a BAM, SAM text for
+#' a name ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param rgid character (Picard RGID)
+#' @param rglb character (Picard RGLB)
+#' @param rgpl character (Picard RGPL)
+#' @param rgpu character (Picard RGPU)
+#' @param rgsm character (Picard RGSM)
+#' @param rgcn character (Picard RGCN)
+#' @param rgds character (Picard RGDS)
+#' @param rgdt character (Picard RGDT)
+#' @param rgpi integer (Picard RGPI)
+#' @param rgpg character (Picard RGPG)
+#' @param rgpm character (Picard RGPM)
+#' @param rgks character (Picard RGKS)
+#' @param rgfo character (Picard RGFO)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+add_or_replace_read_groups <- function(input, rgid = NULL, rglb, rgpl, rgpu, rgsm, rgcn = NULL, rgds = NULL, rgdt = NULL, rgpi = NULL, rgpg = NULL, rgpm = NULL, rgks = NULL, rgfo = NULL, sort_order = NULL, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("AddOrReplaceReadGroups", list(INPUT = input, RGID = rgid, RGLB = rglb, RGPL = rgpl, RGPU = rgpu, RGSM = rgsm, RGCN = rgcn, RGDS = rgds, RGDT = rgdt, RGPI = rgpi, RGPG = rgpg, RGPM = rgpm, RGKS = rgks, RGFO = rgfo, SORT_ORDER = sort_order, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' RevertOriginalBaseQualitiesAndAddMateCigar: no rows; OUTPUT gets every record with QUAL
+#' restored from OQ, a CIGAR past the end of its reference soft-clipped, and MC, MQ and
+#' the mate fields set from each mate, in SORT_ORDER: a BAM, SAM text for a name ending in
+#' .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram. A file whose first
+#' records need nothing is skipped and OUTPUT is not written.
+#' @param input character (Picard INPUT)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param restore_original_qualities logical (Picard RESTORE_ORIGINAL_QUALITIES)
+#' @param max_records_to_examine integer (Picard MAX_RECORDS_TO_EXAMINE)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+revert_original_base_qualities_and_add_mate_cigar <- function(input, sort_order = NULL, restore_original_qualities = NULL, max_records_to_examine = NULL, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("RevertOriginalBaseQualitiesAndAddMateCigar", list(INPUT = input, SORT_ORDER = sort_order, RESTORE_ORIGINAL_QUALITIES = restore_original_qualities, MAX_RECORDS_TO_EXAMINE = max_records_to_examine, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' SplitSamByLibrary: no rows; OUTPUT (a directory) gets one BAM, or SAM text for SAM
+#' input, per library of the header, and unknown.bam for the records without a library.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+split_sam_by_library <- function(input, output = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("SplitSamByLibrary", list(INPUT = input, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' SplitSamByNumberOfReads: no rows; OUTPUT (a directory) gets the records in file order
+#' over files of about the same size, OUT_PREFIX_0001.bam and on, a template never cut.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param split_to_n_reads integer (Picard SPLIT_TO_N_READS)
+#' @param split_to_n_files integer (Picard SPLIT_TO_N_FILES)
+#' @param total_reads_in_input integer (Picard TOTAL_READS_IN_INPUT)
+#' @param out_prefix character (Picard OUT_PREFIX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+split_sam_by_number_of_reads <- function(input, output, split_to_n_reads = NULL, split_to_n_files = NULL, total_reads_in_input = NULL, out_prefix = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("SplitSamByNumberOfReads", list(INPUT = input, OUTPUT = output, SPLIT_TO_N_READS = split_to_n_reads, SPLIT_TO_N_FILES = split_to_n_files, TOTAL_READS_IN_INPUT = total_reads_in_input, OUT_PREFIX = out_prefix, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' GatherBamFiles: no rows; OUTPUT gets the records of every INPUT in the order given
+#' under the header of the first: BAM inputs block copied as Picard copies them, byte for
+#' byte at COMPRESSION_LEVEL=0; with a SAM or CRAM input every record read and written
+#' again.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+gather_bam_files <- function(input, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("GatherBamFiles", list(INPUT = input, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CalculateReadGroupChecksum: writes the MD5 of the header's read groups as Picard
+#' computes it (32 hex digits, no line end) to OUTPUT, or beside INPUT as
+#' INPUT.read_group_md5. Returns one row: the checksum.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+calculate_read_group_checksum <- function(input, output = NULL, validation_stringency = NULL) {
+  .bm_tool("CalculateReadGroupChecksum", list(INPUT = input, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CollectQualityYieldMetricsSNVQ: one row of read, base and Q20/Q30/Q40 totals, and the
+#' same for the SNV qualities of the qa, qc, qg and qt tags (three per A, C, G or T base,
+#' four per other base); INCLUDE_BQ_HISTOGRAM adds the quality histograms and the mean by
+#' read index.
+#' @param input character (Picard INPUT)
+#' @param alternate_quality_attribute character (Picard ALTERNATE_QUALITY_ATTRIBUTE)
+#' @param include_bq_histogram logical (Picard INCLUDE_BQ_HISTOGRAM)
+#' @param include_secondary_alignments logical (Picard INCLUDE_SECONDARY_ALIGNMENTS)
+#' @param include_supplemental_alignments logical (Picard INCLUDE_SUPPLEMENTAL_ALIGNMENTS)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_quality_yield_metrics_s_n_v_q <- function(input, alternate_quality_attribute = NULL, include_bq_histogram = NULL, include_secondary_alignments = NULL, include_supplemental_alignments = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectQualityYieldMetricsSNVQ", list(INPUT = input, ALTERNATE_QUALITY_ATTRIBUTE = alternate_quality_attribute, INCLUDE_BQ_HISTOGRAM = include_bq_histogram, INCLUDE_SECONDARY_ALIGNMENTS = include_secondary_alignments, INCLUDE_SUPPLEMENTAL_ALIGNMENTS = include_supplemental_alignments, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectUmiPrevalenceMetrics: a histogram of duplicate sets by the number of distinct
+#' UMIs they hold (numUmis, duplicateSets), over mapped primary records with a UMI; no
+#' metrics row.
+#' @param input character (Picard INPUT)
+#' @param minimum_mq integer (Picard MINIMUM_MQ)
+#' @param barcode_tag character (Picard BARCODE_TAG)
+#' @param barcode_bq character (Picard BARCODE_BQ)
+#' @param minimum_barcode_bq integer (Picard MINIMUM_BARCODE_BQ)
+#' @param filter_unpaired_reads logical (Picard FILTER_UNPAIRED_READS)
+#' @param progress_step_interval integer (Picard PROGRESS_STEP_INTERVAL)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_umi_prevalence_metrics <- function(input, minimum_mq = NULL, barcode_tag = NULL, barcode_bq = NULL, minimum_barcode_bq = NULL, filter_unpaired_reads = NULL, progress_step_interval = NULL, tmp_dir = NULL, max_records_in_ram = NULL, output = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectUmiPrevalenceMetrics", list(INPUT = input, MINIMUM_MQ = minimum_mq, BARCODE_TAG = barcode_tag, BARCODE_BQ = barcode_bq, MINIMUM_BARCODE_BQ = minimum_barcode_bq, FILTER_UNPAIRED_READS = filter_unpaired_reads, PROGRESS_STEP_INTERVAL = progress_step_interval, TMP_DIR = tmp_dir, MAX_RECORDS_IN_RAM = max_records_in_ram, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectRrbsMetrics: METRICS_FILE_PREFIX is a prefix: PREFIX.rrbs_summary_metrics, one
+#' row per accumulation unit, and PREFIX.rrbs_detail_metrics, one row per CpG site and
+#' unit; Python returns one row per file: file and rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard METRICS_FILE_PREFIX)
+#' @param reference character (Picard REFERENCE)
+#' @param c_quality_threshold integer (Picard C_QUALITY_THRESHOLD)
+#' @param next_base_quality_threshold integer (Picard NEXT_BASE_QUALITY_THRESHOLD)
+#' @param minimum_read_length integer (Picard MINIMUM_READ_LENGTH)
+#' @param max_mismatch_rate numeric (Picard MAX_MISMATCH_RATE)
+#' @param sequence_names character vector (Picard SEQUENCE_NAMES)
+#' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_rrbs_metrics <- function(input, output, reference, c_quality_threshold = NULL, next_base_quality_threshold = NULL, minimum_read_length = NULL, max_mismatch_rate = NULL, sequence_names = NULL, metric_accumulation_level = NULL, assume_sorted = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectRrbsMetrics", list(INPUT = input, METRICS_FILE_PREFIX = output, REFERENCE = reference, C_QUALITY_THRESHOLD = c_quality_threshold, NEXT_BASE_QUALITY_THRESHOLD = next_base_quality_threshold, MINIMUM_READ_LENGTH = minimum_read_length, MAX_MISMATCH_RATE = max_mismatch_rate, SEQUENCE_NAMES = sequence_names, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, ASSUME_SORTED = assume_sorted, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CreateBafRegressMetricsFile: one BafRegressMetrics row per sample line of the
+#' bafRegress output INPUT; the file is OUTPUT.bafregress_metrics. Python returns one row
+#' per file: file and rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+create_baf_regress_metrics_file <- function(input, output) {
+  .bm_tool("CreateBafRegressMetricsFile", list(INPUT = input, OUTPUT = output))
+}
+
+#' CreateVerifyIDIntensityContaminationMetricsFile: one
+#' VerifyIDIntensityContaminationMetrics row per result line of the VerifyIDIntensity
+#' output INPUT; the file is OUTPUT.verifyidintensity_metrics. Python returns one row per
+#' file: file and rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+create_verify_i_d_intensity_contamination_metrics_file <- function(input, output) {
+  .bm_tool("CreateVerifyIDIntensityContaminationMetricsFile", list(INPUT = input, OUTPUT = output))
+}
+
+#' CollectArraysVariantCallingMetrics: the input is an arrays VCF as GtcToVcf writes it,
+#' with its index. OUTPUT is a prefix: PREFIX.arrays_variant_calling_detail_metrics (one
+#' row per sample), PREFIX.arrays_variant_calling_summary_metrics and
+#' PREFIX.arrays_control_code_summary_metrics; Python returns one row per file: file and
+#' rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param dbsnp character (Picard DBSNP)
+#' @param call_rate_pf_threshold numeric (Picard CALL_RATE_PF_THRESHOLD)
+#' @param num_processors integer (Picard NUM_PROCESSORS)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_arrays_variant_calling_metrics <- function(input, output, dbsnp, call_rate_pf_threshold = NULL, num_processors = NULL, sequence_dictionary = NULL) {
+  .bm_tool("CollectArraysVariantCallingMetrics", list(INPUT = input, OUTPUT = output, DBSNP = dbsnp, CALL_RATE_PF_THRESHOLD = call_rate_pf_threshold, NUM_PROCESSORS = num_processors, SEQUENCE_DICTIONARY = sequence_dictionary))
+}
+
+#' IntervalListTools: one row per interval written (list, contig, start, end, strand,
+#' name; list counts the scatter lists from 1); OUTPUT gets the interval list, or the
+#' scatter directory when SCATTER_COUNT is above 1.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param padding integer (Picard PADDING)
+#' @param unique logical (Picard UNIQUE)
+#' @param dont_merge_abutting logical (Picard DONT_MERGE_ABUTTING)
+#' @param sort logical (Picard SORT)
+#' @param action character (Picard ACTION)
+#' @param second_input character vector (Picard SECOND_INPUT)
+#' @param comment character vector (Picard COMMENT)
+#' @param scatter_count integer (Picard SCATTER_COUNT)
+#' @param scatter_content integer (Picard SCATTER_CONTENT)
+#' @param include_filtered logical (Picard INCLUDE_FILTERED)
+#' @param break_bands_at_multiples_of integer (Picard BREAK_BANDS_AT_MULTIPLES_OF)
+#' @param subdivision_mode character (Picard SUBDIVISION_MODE)
+#' @param invert logical (Picard INVERT)
+#' @param output_value character (Picard OUTPUT_VALUE)
+#' @param count_output character (Picard COUNT_OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+interval_list_tools <- function(input, output = NULL, padding = NULL, unique = NULL, dont_merge_abutting = NULL, sort = NULL, action = NULL, second_input = NULL, comment = NULL, scatter_count = NULL, scatter_content = NULL, include_filtered = NULL, break_bands_at_multiples_of = NULL, subdivision_mode = NULL, invert = NULL, output_value = NULL, count_output = NULL) {
+  .bm_tool("IntervalListTools", list(INPUT = input, OUTPUT = output, PADDING = padding, UNIQUE = unique, DONT_MERGE_ABUTTING = dont_merge_abutting, SORT = sort, ACTION = action, SECOND_INPUT = second_input, COMMENT = comment, SCATTER_COUNT = scatter_count, SCATTER_CONTENT = scatter_content, INCLUDE_FILTERED = include_filtered, BREAK_BANDS_AT_MULTIPLES_OF = break_bands_at_multiples_of, SUBDIVISION_MODE = subdivision_mode, INVERT = invert, OUTPUT_VALUE = output_value, COUNT_OUTPUT = count_output))
+}
+
+#' IntervalListToBed: writes OUTPUT as a BED: one line per interval of the interval list
+#' (contig, 0-based start, end, name, SCORE, strand). Returns one row per line.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param score integer (Picard SCORE)
+#' @param sort logical (Picard SORT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+interval_list_to_bed <- function(input, output, score = NULL, sort = NULL) {
+  .bm_tool("IntervalListToBed", list(INPUT = input, OUTPUT = output, SCORE = score, SORT = sort))
+}
+
+#' VcfToIntervalList: writes OUTPUT as an interval list: the VCF's ##contig lines as @SQ
+#' lines, then one interval per record (POS to END), neighbours that overlap or abut
+#' merged. Returns one row per interval.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param include_filtered logical (Picard INCLUDE_FILTERED)
+#' @param variant_id_method character (Picard VARIANT_ID_METHOD)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+vcf_to_interval_list <- function(input, output, include_filtered = NULL, variant_id_method = NULL) {
+  .bm_tool("VcfToIntervalList", list(INPUT = input, OUTPUT = output, INCLUDE_FILTERED = include_filtered, VARIANT_ID_METHOD = variant_id_method))
+}
+
+#' ScatterIntervalsByNs: writes the reference as an interval list of ACGTmer and Nmer runs
+#' (N, n and . are N; an N run of at most MAX_TO_MERGE bases stays inside the ACGTmer
+#' around it) to OUTPUT. Returns one row per contig: length, then the ACGTmer and Nmer
+#' intervals and bases.
+#' @param reference character (Picard REFERENCE)
+#' @param output character (Picard OUTPUT)
+#' @param output_type character (Picard OUTPUT_TYPE)
+#' @param max_to_merge integer (Picard MAX_TO_MERGE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+scatter_intervals_by_ns <- function(reference, output = NULL, output_type = NULL, max_to_merge = NULL) {
+  .bm_tool("ScatterIntervalsByNs", list(REFERENCE = reference, OUTPUT = output, OUTPUT_TYPE = output_type, MAX_TO_MERGE = max_to_merge))
+}
+
+#' NonNFastaSize: counts the bases of a FASTA that are not N or n (IUPAC codes and .
+#' count), inside INTERVALS when given, and writes the number and a line end. Returns one
+#' row: the count.
+#' @param input character (Picard INPUT)
+#' @param intervals character (Picard INTERVALS)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+non_n_fasta_size <- function(input, intervals = NULL, output = NULL) {
+  .bm_tool("NonNFastaSize", list(INPUT = input, INTERVALS = intervals, OUTPUT = output))
+}
+
+#' MergeSamFiles: no rows; OUTPUT gets the records of every INPUT under one merged header,
+#' merged in SORT_ORDER when the inputs are in it, else sorted: a BAM, SAM text for a name
+#' ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param merge_sequence_dictionaries logical (Picard MERGE_SEQUENCE_DICTIONARIES)
+#' @param comment character vector (Picard COMMENT)
+#' @param intervals character (Picard INTERVALS)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+merge_sam_files <- function(input, output, sort_order = NULL, assume_sorted = NULL, merge_sequence_dictionaries = NULL, comment = NULL, intervals = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("MergeSamFiles", list(INPUT = input, OUTPUT = output, SORT_ORDER = sort_order, ASSUME_SORTED = assume_sorted, MERGE_SEQUENCE_DICTIONARIES = merge_sequence_dictionaries, COMMENT = comment, INTERVALS = intervals, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' ReorderSam: no rows; OUTPUT gets every record of the input under the sequence
+#' dictionary of SEQUENCE_DICTIONARY, references matched by name, a record on a contig the
+#' dictionary lacks made unplaced, sorted again in the input's order: a BAM, SAM text for
+#' a name ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param allow_incomplete_dict_concordance logical (Picard ALLOW_INCOMPLETE_DICT_CONCORDANCE)
+#' @param allow_contig_length_discordance logical (Picard ALLOW_CONTIG_LENGTH_DISCORDANCE)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+reorder_sam <- function(input, sequence_dictionary, allow_incomplete_dict_concordance = NULL, allow_contig_length_discordance = NULL, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("ReorderSam", list(INPUT = input, SEQUENCE_DICTIONARY = sequence_dictionary, ALLOW_INCOMPLETE_DICT_CONCORDANCE = allow_incomplete_dict_concordance, ALLOW_CONTIG_LENGTH_DISCORDANCE = allow_contig_length_discordance, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' FixMateInformation: no rows; OUTPUT gets every record of every INPUT with the mate
+#' fields, MQ, MC and TLEN of each pair set from its mate, in SORT_ORDER: a BAM, SAM text
+#' for a name ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' Without OUTPUT the one INPUT is rewritten in place.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param add_mate_cigar logical (Picard ADD_MATE_CIGAR)
+#' @param ignore_missing_mates logical (Picard IGNORE_MISSING_MATES)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+fix_mate_information <- function(input, output = NULL, sort_order = NULL, assume_sorted = NULL, add_mate_cigar = NULL, ignore_missing_mates = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("FixMateInformation", list(INPUT = input, OUTPUT = output, SORT_ORDER = sort_order, ASSUME_SORTED = assume_sorted, ADD_MATE_CIGAR = add_mate_cigar, IGNORE_MISSING_MATES = ignore_missing_mates, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' FilterSamReads: no rows; OUTPUT gets the records of INPUT that FILTER keeps (aligned or
+#' unmapped reads, a read name list, tag values, pairs over intervals), in SORT_ORDER: a
+#' BAM, SAM text for a name ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one
+#' ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param filter character (Picard FILTER)
+#' @param read_list_file character (Picard READ_LIST_FILE)
+#' @param interval_list character (Picard INTERVAL_LIST)
+#' @param tag character (Picard TAG)
+#' @param tag_value character vector (Picard TAG_VALUE)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param write_reads_files logical (Picard WRITE_READS_FILES)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+filter_sam_reads <- function(input, filter, read_list_file = NULL, interval_list = NULL, tag = NULL, tag_value = NULL, sort_order = NULL, write_reads_files = NULL, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("FilterSamReads", list(INPUT = input, FILTER = filter, READ_LIST_FILE = read_list_file, INTERVAL_LIST = interval_list, TAG = tag, TAG_VALUE = tag_value, SORT_ORDER = sort_order, WRITE_READS_FILES = write_reads_files, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' DownsampleSam: no rows, or the QualityYieldMetrics row of the records kept with
+#' METRICS_FILE; OUTPUT gets the records of a random part of the templates (a template's
+#' records kept or dropped together) with a @PG line: a BAM, SAM text for a name ending in
+#' .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param metrics_file character (Picard METRICS_FILE)
+#' @param strategy character (Picard STRATEGY)
+#' @param random_seed character (Picard RANDOM_SEED)
+#' @param probability numeric (Picard PROBABILITY)
+#' @param accuracy numeric (Picard ACCURACY)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+downsample_sam <- function(input, output, metrics_file = NULL, strategy = NULL, random_seed = NULL, probability = NULL, accuracy = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("DownsampleSam", list(INPUT = input, OUTPUT = output, METRICS_FILE = metrics_file, STRATEGY = strategy, RANDOM_SEED = random_seed, PROBABILITY = probability, ACCURACY = accuracy, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' PositionBasedDownsampleSam: no rows; OUTPUT gets the records whose read name places
+#' them in a circle of area FRACTION on each tile of the flow cell (outside one of area 1
+#' - FRACTION above 0.5), duplicate flags cleared, with a @PG line: a BAM, SAM text for a
+#' name ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param fraction numeric (Picard FRACTION)
+#' @param remove_duplicate_information logical (Picard REMOVE_DUPLICATE_INFORMATION)
+#' @param read_name_regex character (Picard READ_NAME_REGEX)
+#' @param stop_after character (Picard STOP_AFTER)
+#' @param allow_multiple_downsampling_despite_warnings logical (Picard ALLOW_MULTIPLE_DOWNSAMPLING_DESPITE_WARNINGS)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+position_based_downsample_sam <- function(input, output, fraction, remove_duplicate_information = NULL, read_name_regex = NULL, stop_after = NULL, allow_multiple_downsampling_despite_warnings = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("PositionBasedDownsampleSam", list(INPUT = input, OUTPUT = output, FRACTION = fraction, REMOVE_DUPLICATE_INFORMATION = remove_duplicate_information, READ_NAME_REGEX = read_name_regex, STOP_AFTER = stop_after, ALLOW_MULTIPLE_DOWNSAMPLING_DESPITE_WARNINGS = allow_multiple_downsampling_despite_warnings, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' SamFormatConverter: no rows; OUTPUT gets every record of INPUT unchanged, as SAM text
+#' for a name ending in .sam, a CRAM for one ending in .cram, else a BAM.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+sam_format_converter <- function(input, output, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("SamFormatConverter", list(INPUT = input, OUTPUT = output, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CompareSAMs: one SamComparisonMetric row for two SAM, BAM or CRAM files: the pairs of
+#' primary records that map to the same place, differ, are unmapped or missing on a side,
+#' the duplicate flags that differ, and ARE_EQUAL. The command line prints each header
+#' difference and exits 1 when the files differ.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param lenient_header logical (Picard LENIENT_HEADER)
+#' @param lenient_dup logical (Picard LENIENT_DUP)
+#' @param lenient_low_mq_alignment logical (Picard LENIENT_LOW_MQ_ALIGNMENT)
+#' @param lenient_unknown_mq_alignment logical (Picard LENIENT_UNKNOWN_MQ_ALIGNMENT)
+#' @param low_mq_threshold integer (Picard LOW_MQ_THRESHOLD)
+#' @param compare_mq logical (Picard COMPARE_MQ)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+compare_s_a_ms <- function(input, output = NULL, lenient_header = NULL, lenient_dup = NULL, lenient_low_mq_alignment = NULL, lenient_unknown_mq_alignment = NULL, low_mq_threshold = NULL, compare_mq = NULL, tmp_dir = NULL, max_records_in_ram = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("CompareSAMs", list(INPUT = input, OUTPUT = output, LENIENT_HEADER = lenient_header, LENIENT_DUP = lenient_dup, LENIENT_LOW_MQ_ALIGNMENT = lenient_low_mq_alignment, LENIENT_UNKNOWN_MQ_ALIGNMENT = lenient_unknown_mq_alignment, LOW_MQ_THRESHOLD = low_mq_threshold, COMPARE_MQ = compare_mq, TMP_DIR = tmp_dir, MAX_RECORDS_IN_RAM = max_records_in_ram, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CheckTerminatorBlock: one row (file, termination) saying how a BGZF file ends:
+#' HAS_TERMINATOR_BLOCK, HAS_HEALTHY_LAST_BLOCK or DEFECTIVE, from its last 64 KiB; the
+#' command prints the name and exits 100 on DEFECTIVE.
+#' @param input character (Picard INPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+check_terminator_block <- function(input) {
+  .bm_tool("CheckTerminatorBlock", list(INPUT = input))
+}
+
+#' SplitVcfs: writes the SNP records of a VCF to SNP_OUTPUT and its indel records to
+#' INDEL_OUTPUT, both under the input header; STRICT fails on any other type. Returns one
+#' row: the records written to each file and those dropped.
+#' @param input character (Picard INPUT)
+#' @param snp_output character (Picard SNP_OUTPUT)
+#' @param indel_output character (Picard INDEL_OUTPUT)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param strict logical (Picard STRICT)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param verbosity character (Picard VERBOSITY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+split_vcfs <- function(input, snp_output, indel_output, sequence_dictionary = NULL, strict = NULL, create_index = NULL, compression_level = NULL, verbosity = NULL) {
+  .bm_tool("SplitVcfs", list(INPUT = input, SNP_OUTPUT = snp_output, INDEL_OUTPUT = indel_output, SEQUENCE_DICTIONARY = sequence_dictionary, STRICT = strict, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VERBOSITY = verbosity))
+}
+
+#' MakeSitesOnlyVcf: writes OUTPUT: every record of the VCF without its genotypes, or with
+#' those of the SAMPLE names only, the site columns and INFO as read. Returns one row: the
+#' records written.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sample character vector (Picard SAMPLE)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+make_sites_only_vcf <- function(input, output, sample = NULL, create_index = NULL, compression_level = NULL, validation_stringency = NULL) {
+  .bm_tool("MakeSitesOnlyVcf", list(INPUT = input, OUTPUT = output, SAMPLE = sample, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' MakeVcfSampleNameMap: writes OUTPUT, a TSV of one line per input VCF: the input as
+#' given, a tab, and the one sample its header names. Returns one row per line.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+make_vcf_sample_name_map <- function(input, output) {
+  .bm_tool("MakeVcfSampleNameMap", list(INPUT = input, OUTPUT = output))
+}

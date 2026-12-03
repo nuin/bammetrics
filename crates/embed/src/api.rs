@@ -3,6 +3,10 @@
 //! call on a thread of its own in the frame of [`crate::job`]: no flag, the
 //! notes captured, the config file ignored unless `"config": true`, a panic
 //! caught. The parity tests of Task 5 call these.
+//!
+//! [`Job`] runs a [`Call`] the same way with a cancel flag: the job API of
+//! `bm_start`, `bm_cancel`, `bm_wait` and `bm_job_free` for a Rust host
+//! (the R and Elixir bindings).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,10 +20,69 @@ use bammetrics_core::cancel;
 use bammetrics_formats::json::Json;
 
 use crate::job;
+pub use crate::job::Job;
 use crate::reply::{File, Refused, Reply, refused};
 
+/// One call of a [`Job`], its arguments the texts of the export of the
+/// same name: `RunTool` is `bm_run_tool(tool, args)` with `args` the JSON
+/// object of Picard keys, `Chain` is `bm_chain(source, steps, options)`,
+/// `Qc`, `Check` and `Report` take the JSON array of the command's
+/// arguments, `ReadTable` the path of a metrics file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Call {
+    Version,
+    Tools,
+    RunTool {
+        tool: String,
+        args: String,
+    },
+    Chain {
+        source: String,
+        steps: String,
+        options: String,
+    },
+    Qc {
+        args: String,
+    },
+    Check {
+        args: String,
+    },
+    Report {
+        args: String,
+    },
+    ReadTable {
+        path: String,
+    },
+}
+
+impl From<Call> for Work {
+    fn from(call: Call) -> Self {
+        match call {
+            Call::Version => Work::Version,
+            Call::Tools => Work::Tools,
+            Call::RunTool { tool, args } => Work::RunTool {
+                name: tool,
+                options: args,
+            },
+            Call::Chain {
+                source,
+                steps,
+                options,
+            } => Work::Chain {
+                source: Some(source),
+                steps,
+                options,
+            },
+            Call::Qc { args } => Work::Qc(args),
+            Call::Check { args } => Work::Check(args),
+            Call::Report { args } => Work::Report(args),
+            Call::ReadTable { path } => Work::ReadTable(path),
+        }
+    }
+}
+
 /// One call, its arguments as the export took them.
-pub(crate) enum Call {
+pub(crate) enum Work {
     Version,
     Tools,
     RunTool {
@@ -38,23 +101,23 @@ pub(crate) enum Call {
     ReadTable(String),
 }
 
-impl Call {
+impl Work {
     /// The call's body, inside the frame.
     pub(crate) fn body(self) -> Reply {
         match self {
-            Call::Version => Reply::done(0).with_rows(&info::version_object()),
-            Call::Tools => Reply::done(0).with_rows(&info::tools_listing()),
-            Call::RunTool { name, options } => run_tool_body(&name, &options),
-            Call::Chain {
+            Work::Version => Reply::done(0).with_rows(&info::version_object()),
+            Work::Tools => Reply::done(0).with_rows(&info::tools_listing()),
+            Work::RunTool { name, options } => run_tool_body(&name, &options),
+            Work::Chain {
                 source,
                 steps,
                 options,
             } => chain_body(source.as_deref(), &steps, &options),
-            Call::ChainArgv(argv) => chain_argv_body(&argv),
-            Call::Qc(argv) => qc_body(&argv),
-            Call::Check(argv) => check_body(&argv),
-            Call::Report(argv) => report_body(&argv),
-            Call::ReadTable(path) => read_table_body(&path),
+            Work::ChainArgv(argv) => chain_argv_body(&argv),
+            Work::Qc(argv) => qc_body(&argv),
+            Work::Check(argv) => check_body(&argv),
+            Work::Report(argv) => report_body(&argv),
+            Work::ReadTable(path) => read_table_body(&path),
         }
     }
 
@@ -101,17 +164,17 @@ impl Call {
             )));
         }
         Ok(match name {
-            "version" => Call::Version,
-            "tools" => Call::Tools,
-            "run_tool" => Call::RunTool {
+            "version" => Work::Version,
+            "tools" => Work::Tools,
+            "run_tool" => Work::RunTool {
                 name: text(0, "the tool name")?,
                 options: json(1, "{}"),
             },
-            "read_table" => Call::ReadTable(text(0, "the path")?),
-            "qc" => Call::Qc(json(0, "[]")),
-            "check" => Call::Check(json(0, "[]")),
-            "report" => Call::Report(json(0, "[]")),
-            _ => Call::Chain {
+            "read_table" => Work::ReadTable(text(0, "the path")?),
+            "qc" => Work::Qc(json(0, "[]")),
+            "check" => Work::Check(json(0, "[]")),
+            "report" => Work::Report(json(0, "[]")),
+            _ => Work::Chain {
                 source: match arg(0) {
                     Some(Json::Null) => None,
                     _ => Some(text(0, "the source")?),
@@ -125,19 +188,19 @@ impl Call {
 
 /// `bm_version`: the `--version --json` object in `rows`.
 pub fn version() -> Reply {
-    job::run(Call::Version)
+    job::run(Work::Version)
 }
 
 /// `bm_tools`: the `tools-1` listing in `rows`.
 pub fn tools() -> Reply {
-    job::run(Call::Tools)
+    job::run(Work::Tools)
 }
 
 /// `bm_run_tool`: `bammetrics NAME KEY=VALUE ...` with each member of the
 /// `options_json` object a `KEY=VALUE` (a list gives the key once per
 /// item, `null` leaves it out; `"config": true` reads the config file).
 pub fn run_tool(name: &str, options_json: &str) -> Reply {
-    job::run(Call::RunTool {
+    job::run(Work::RunTool {
         name: name.to_owned(),
         options: options_json.to_owned(),
     })
@@ -152,7 +215,7 @@ pub fn chain(source: &str, steps_json: &str, options_json: &str) -> Reply {
 
 /// [`chain`] with no source (a plan file names it).
 pub fn chain_from(source: Option<&str>, steps_json: &str, options_json: &str) -> Reply {
-    job::run(Call::Chain {
+    job::run(Work::Chain {
         source: source.map(str::to_owned),
         steps: steps_json.to_owned(),
         options: options_json.to_owned(),
@@ -162,28 +225,28 @@ pub fn chain_from(source: Option<&str>, steps_json: &str, options_json: &str) ->
 /// The body of `bm_chain` after its argv is built: `bammetrics chain
 /// ARGV`.
 pub fn chain_argv(argv: &[String]) -> Reply {
-    job::run(Call::ChainArgv(argv.to_vec()))
+    job::run(Work::ChainArgv(argv.to_vec()))
 }
 
 /// `bm_qc`: `bammetrics qc ARGV`, `argv_json` an array of strings.
 pub fn qc(argv_json: &str) -> Reply {
-    job::run(Call::Qc(argv_json.to_owned()))
+    job::run(Work::Qc(argv_json.to_owned()))
 }
 
 /// `bm_check`: `bammetrics check ARGV`.
 pub fn check(argv_json: &str) -> Reply {
-    job::run(Call::Check(argv_json.to_owned()))
+    job::run(Work::Check(argv_json.to_owned()))
 }
 
 /// `bm_report`: `bammetrics report ARGV`.
 pub fn report(argv_json: &str) -> Reply {
-    job::run(Call::Report(argv_json.to_owned()))
+    job::run(Work::Report(argv_json.to_owned()))
 }
 
 /// `bm_read_table`: the `metrics-1` document of a Picard text, JSON or
 /// Parquet metrics file in `rows`.
 pub fn read_table(path: &str) -> Reply {
-    job::run(Call::ReadTable(path.to_owned()))
+    job::run(Work::ReadTable(path.to_owned()))
 }
 
 fn parse_json(what: &str, text: &str) -> Result<Json, Refused> {
@@ -356,6 +419,14 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
     } else if let Some(path) = output.as_deref().filter(|p| p.is_file()) {
         files.push(file(path, "output"));
     }
+    if let Some(written) = value_output(tool, &args) {
+        for path in with_companions(&written) {
+            let text = path_text(&path);
+            if !files.iter().any(|f| f.path == text) {
+                files.push(file(&path, output_kind(&path)));
+            }
+        }
+    }
     for (path, extra) in &status.output.extra {
         files.push(file(path, "metrics"));
         let doc = bammetrics_formats::Document::from_output(tool.name, Vec::new(), extra);
@@ -370,7 +441,55 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
         .with_stdout(status.stdout)
 }
 
-/// The `metrics-1` document of `doc` as a JSON value.
+/// The `OUTPUT` of a tool whose `OUTPUT` is a value option of its own
+/// (the BAM of `MarkDuplicates`, the index of `BuildBamIndex`), as given.
+fn value_output(tool: &bammetrics_core::registry::Tool, args: &[String]) -> Option<PathBuf> {
+    if !tool.value_options().any(|name| name == "OUTPUT") {
+        return None;
+    }
+    let inv = tool.parse(args).ok()?;
+    inv.get("OUTPUT").map(PathBuf::from)
+}
+
+/// `path` and the companions a writer puts beside it (`x.bai` for
+/// `x.bam` or `x.cram`, `x.bam.bai`, `x.bam.md5`, `x.vcf.gz.tbi`), each
+/// one that is a regular file after the run.
+fn with_companions(path: &Path) -> Vec<PathBuf> {
+    let mut paths = vec![path.to_path_buf()];
+    if is_alignment(path) {
+        paths.push(path.with_extension("bai"));
+    }
+    for suffix in [".bai", ".md5", ".tbi"] {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        paths.push(PathBuf::from(name));
+    }
+    paths.retain(|p| p.symlink_metadata().is_ok_and(|m| m.is_file()));
+    paths
+}
+
+/// True for a path whose extension is `bam` or `cram`: a file an index
+/// named `x.bai` belongs to.
+fn is_alignment(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|e| e.to_str()),
+        Some("bam" | "cram")
+    )
+}
+
+/// The kind of a file a tool wrote at its `OUTPUT`, by its extension (the
+/// kinds of a chain's `write`).
+fn output_kind(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("bai" | "tbi" | "csi") => "index",
+        Some("md5") => "md5",
+        Some("bam") => "bam",
+        Some("sam") => "sam",
+        Some("cram") => "cram",
+        _ => "output",
+    }
+}
+
 /// `__panic_worker`: a thread that carries the call's sink panics, as a
 /// step thread or a CRAM decoder would, then a thread with no sink, as a
 /// BGZF worker of noodles would; the call itself returns.
@@ -392,6 +511,7 @@ fn panic_on_workers() -> Reply {
     }
 }
 
+/// The `metrics-1` document of `doc` as a JSON value.
 fn metrics_json(doc: &bammetrics_formats::Document) -> Json {
     let text = bammetrics_formats::metrics_json::write(doc);
     Json::parse(&text).unwrap_or(Json::Null)
@@ -487,7 +607,9 @@ impl Before {
                 name.push(suffix);
                 with(PathBuf::from(name));
             }
-            with(path.with_extension("bai"));
+            if is_alignment(&path) {
+                with(path.with_extension("bai"));
+            }
             with(path);
         }
         Self { planned }

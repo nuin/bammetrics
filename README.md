@@ -232,6 +232,8 @@ under the failing check it explains. The presets, the rule language and `verdict
 
 A workflow engine or wrapper generator reads `bammetrics tools --format json`, the exit codes and the frozen schemas ([docs/embedding.md](docs/embedding.md)).
 
+Go, Java, Nim, R and Elixir call the library in process through the packages under `bindings/` ([docs/embedding.md](docs/embedding.md#language-bindings)).
+
 ## Workflow systems
 
 `integrations/` holds generated wrappers for Nextflow (nf-core module style), Snakemake, Galaxy, WDL 1.1 and CWL v1.2, one per tool group, from `tools/gen_wrappers.py`. Each passes its system's linter and gives the CLI's bytes on a fixture. Nothing is submitted upstream yet. Regeneration, validators and results: [docs/integrations.md](docs/integrations.md).
