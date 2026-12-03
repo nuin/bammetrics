@@ -88,6 +88,13 @@ pub(crate) const INDEX_OPTION: Opt = Opt::bool(
     "Write a .tbi beside each .vcf.gz output (default true; a plain .vcf gets no index, and \
      true given for one is refused).",
 );
+/// `CREATE_INDEX` of a Picard VCF tool whose default is false
+/// ([`WriterOptions::from_invocation_with`] with `false`).
+pub const INDEX_OPTION_FALSE: Opt = Opt::bool(
+    &["CREATE_INDEX"],
+    "Write a .tbi beside a .vcf.gz output (default false; a plain .vcf gets no index, and \
+     true given for one is refused).",
+);
 /// `CREATE_MD5_FILE`, which Picard's VCF writers do not read: no `.md5` is
 /// written beside a VCF (`VariantContextWriterBuilder` takes `Defaults`).
 pub(crate) const MD5_OPTION: Opt =
@@ -106,8 +113,8 @@ const VERBOSITY_OPTION: Opt = Opt::text(
 /// The columns of the one row the tool returns.
 pub const COLUMNS: [&str; 3] = ["snp_records", "indel_records", "other_records"];
 
-/// The writer options of a Picard VCF tool: `CREATE_INDEX` (default true),
-/// `COMPRESSION_LEVEL`.
+/// The writer options of a Picard VCF tool: `CREATE_INDEX` (default true
+/// unless the tool says otherwise), `COMPRESSION_LEVEL`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WriterOptions {
     pub create_index: bool,
@@ -118,14 +125,23 @@ pub struct WriterOptions {
 }
 
 impl WriterOptions {
+    /// The options of a tool whose `CREATE_INDEX` defaults to true.
     pub fn from_invocation(inv: &Invocation) -> Result<Self> {
+        Self::from_invocation_with(inv, true)
+    }
+
+    /// The options of a tool whose `CREATE_INDEX` defaults to
+    /// `index_default` (false for `RenameSampleInVcf` and
+    /// `UpdateVcfSequenceDictionary`, whose writer keeps Picard's common
+    /// default).
+    pub fn from_invocation_with(inv: &Invocation, index_default: bool) -> Result<Self> {
         let level: i64 = inv.parse("COMPRESSION_LEVEL", 5)?;
         let compression_level = u8::try_from(level)
             .ok()
             .filter(|level| *level <= 9)
             .ok_or_else(|| Error::Usage(format!("COMPRESSION_LEVEL={level}: expected 0 to 9")))?;
         Ok(Self {
-            create_index: inv.flag("CREATE_INDEX", true)?,
+            create_index: inv.flag("CREATE_INDEX", index_default)?,
             index_given: inv.get("CREATE_INDEX").is_some(),
             compression_level,
             threads: inv.threads.max(1),

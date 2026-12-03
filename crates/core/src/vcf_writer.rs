@@ -14,9 +14,11 @@
 //!   (`out.vcf.gz.tbi`), built as `TabixIndexCreator` builds it
 //!   ([`tabix`]) from the finished file read back, so each record's offset
 //!   is where the file holds it. The records must be sorted by contig and
-//!   start, and the header needs `##contig` lines, as Picard's VCF writers
-//!   ask (`A sequence dictionary must be available in the input file when
-//!   creating indexed output`). Picard also writes a tribble `.idx` beside a plain `.vcf`
+//!   start. A contig takes its length from its `##contig` line; a header
+//!   without any gives an index of the record contigs in file order, each
+//!   of length 0, as `TabixIndexCreator` without a dictionary writes it.
+//!   Tools that refuse that case (`A sequence dictionary must be available
+//!   ...`, [`no_dictionary_refusal`]) check before the writer. Picard also writes a tribble `.idx` beside a plain `.vcf`
 //!   (`DynamicIndexCreator`); this writer refuses that index (docs/07
 //!   decision D238) and writes the `.vcf` alone.
 //! - `md5` writes `OUTPUT.md5`, the hex MD5 of the file.
@@ -171,6 +173,16 @@ pub fn plain_index_refusal(path: &Path) -> String {
     )
 }
 
+/// `VcfFormatConverter`'s refusal of an index of `path` under a header with
+/// no `##contig` line, before any file is made.
+pub fn no_dictionary_refusal(path: &Path) -> Error {
+    Error::Usage(format!(
+        "{}: A sequence dictionary must be available in the input file when creating indexed \
+         output (the header has no ##contig line)",
+        path.display()
+    ))
+}
+
 /// The open output.
 enum Output {
     Plain(BufWriter<File>),
@@ -231,6 +243,9 @@ impl VcfWriter {
     /// [`VcfWriter::create_shared`] whose `.tbi` takes its contig lengths
     /// from `dictionary` when one is given (Picard's
     /// `setReferenceDictionary`), else from the header's `##contig` lines.
+    /// With neither, the `.tbi` is `TabixIndexCreator`'s without a
+    /// dictionary: the record contigs in file order, each of length 0. A
+    /// tool that refuses an index without a dictionary checks before.
     pub fn create_indexed_by(
         path: &Path,
         header: Arc<VcfHeader>,
@@ -238,14 +253,6 @@ impl VcfWriter {
         dictionary: Option<Arc<crate::vcf::Dictionary>>,
     ) -> Result<Self> {
         options.check(path)?;
-        if options.index && dictionary.is_none() && header.dictionary().is_none() {
-            // Picard's VCF writers refuse it before the first record.
-            return Err(Error::Usage(format!(
-                "{}: A sequence dictionary must be available in the input file when creating \
-                 indexed output (the header has no ##contig line)",
-                path.display()
-            )));
-        }
         let format = VcfFormat::of(path)?;
         let output = |source| Error::Output {
             path: path.to_path_buf(),

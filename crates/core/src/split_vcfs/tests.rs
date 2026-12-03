@@ -303,3 +303,32 @@ fn version_4_3_and_bad_contig_names_fail_before_any_file() {
     split(&opts).expect("a dictionary given");
     std::fs::remove_dir_all(dir).expect("clean");
 }
+
+/// `CREATE_INDEX` takes the tool's default when not given, and the value
+/// given otherwise.
+#[test]
+fn the_index_default_is_the_tools() {
+    let inv = |args: &[&str]| {
+        TOOL.parse(&args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>())
+            .expect("parses")
+    };
+    let plain = inv(&["I=in.vcf", "SNP_OUTPUT=s.vcf.gz", "INDEL_OUTPUT=i.vcf.gz"]);
+    let default_true = WriterOptions::from_invocation(&plain).expect("options");
+    assert!(default_true.create_index && !default_true.index_given);
+    let default_false = WriterOptions::from_invocation_with(&plain, false).expect("options");
+    assert!(!default_false.create_index && !default_false.index_given);
+    let (options, note) = default_false
+        .for_output("OUTPUT", Path::new("o.vcf"))
+        .expect("options");
+    assert!(!options.index && note.is_none());
+    let given = inv(&[
+        "I=in.vcf",
+        "SNP_OUTPUT=s.vcf.gz",
+        "INDEL_OUTPUT=i.vcf.gz",
+        "CREATE_INDEX=true",
+    ]);
+    let asked = WriterOptions::from_invocation_with(&given, false).expect("options");
+    assert!(asked.create_index && asked.index_given);
+    assert!(INDEX_OPTION_FALSE.help.contains("default false"));
+    assert_eq!(INDEX_OPTION_FALSE.names, INDEX_OPTION.names);
+}

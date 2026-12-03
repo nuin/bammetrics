@@ -37,7 +37,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
 
 use super::site_header::{self, RawHeader, SiteHeader, after, column_samples, parse_fields};
-use super::{Contig, Dictionary};
+use super::{Contig, Dictionary, SequenceRecord};
 
 /// The `Number` of an `##INFO` or `##FORMAT` line (`VCFHeaderLineCount`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,6 +214,67 @@ impl Line {
                 format!("{key}={}", encode_fields(&pairs))
             }
             Self::Other { key, value } => format!("{key}={value}"),
+        }
+    }
+}
+
+/// A `##FILTER`, `##INFO` or `##FORMAT` line a tool adds to a header it
+/// read ([`VcfHeader::add_if_absent`], [`VcfHeader::with_added`]). The
+/// text is written as htsjdk writes a line it made: no `Source`, no
+/// `Version`, no repair to the standard line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StructuredLine {
+    Filter {
+        id: String,
+        description: String,
+    },
+    Info {
+        id: String,
+        number: Count,
+        ty: String,
+        description: String,
+    },
+    Format {
+        id: String,
+        number: Count,
+        ty: String,
+        description: String,
+    },
+}
+
+impl StructuredLine {
+    fn line(&self) -> Line {
+        let compound =
+            |key, id: &String, number: &Count, ty: &String, description: &String| Line::Compound {
+                key,
+                id: id.clone(),
+                count: *number,
+                ty: ty.clone(),
+                description: description.clone(),
+                source: None,
+                version: None,
+            };
+        match self {
+            Self::Filter { id, description } => Line::Structured {
+                key: "FILTER".to_owned(),
+                fields: vec![
+                    ("ID".to_owned(), id.clone()),
+                    ("Description".to_owned(), description.clone()),
+                ],
+                contig: None,
+            },
+            Self::Info {
+                id,
+                number,
+                ty,
+                description,
+            } => compound("INFO", id, number, ty, description),
+            Self::Format {
+                id,
+                number,
+                ty,
+                description,
+            } => compound("FORMAT", id, number, ty, description),
         }
     }
 }
@@ -562,6 +623,120 @@ impl VcfHeader {
         &self.text[line.start as usize..line.end as usize]
     }
 
+    /// Keep `text` as one more line, `contig` its place among the contig
+    /// lines from 1 (0 for any other line).
+    fn push_text(&mut self, contig: u32, text: &str) -> Result<(), String> {
+        let offset =
+            |at: usize| u32::try_from(at).map_err(|_| "the VCF header is over 4 GiB".to_owned());
+        let start = offset(self.text.len())?;
+        self.text.push_str(text);
+        let end = offset(self.text.len())?;
+        self.lines.push(Written { contig, start, end });
+        Ok(())
+    }
+
+    /// Keep `line`: its lookups when its `ID` is new, its text as one more
+    /// line.
+    fn push_line(&mut self, line: &Line) -> Result<(), String> {
+        self.index(line);
+        self.push_text(0, &line.text())
+    }
+
+    /// `VCFHeader.setSequenceDictionary`: every `##contig` line dropped,
+    /// then one per record in order (`ID`, `length`, and `assembly` when
+    /// the record has one, quoted as `toStringEncoding` quotes), ranked by
+    /// their place, so they are written in the dictionary's order. The
+    /// dictionary and the site reader's contigs become the records'.
+    pub fn set_sequence_dictionary(&mut self, contigs: &[SequenceRecord]) -> Result<(), String> {
+        let old_text = std::mem::take(&mut self.text);
+        let old_lines = std::mem::take(&mut self.lines);
+        self.text.reserve(old_text.len());
+        for written in old_lines.into_iter().filter(|w| w.contig == 0) {
+            self.push_text(0, &old_text[written.start as usize..written.end as usize])?;
+        }
+        drop(old_text);
+        self.dictionary.clear();
+        self.site.contigs.clear();
+        for (rank, record) in contigs.iter().enumerate() {
+            let length = record.length.to_string();
+            let mut fields = vec![
+                ("ID".to_owned(), record.name.clone()),
+                ("length".to_owned(), length.clone()),
+            ];
+            if let Some(assembly) = &record.assembly {
+                fields.push(("assembly".to_owned(), assembly.clone()));
+            }
+            let line = Line::Structured {
+                key: "contig".to_owned(),
+                fields,
+                contig: Some(rank + 1),
+            };
+            let rank = u32::try_from(rank + 1).unwrap_or(u32::MAX);
+            self.push_text(rank, &line.text())?;
+            self.dictionary.push(Contig {
+                name: record.name.clone(),
+                length: Some(i64::from(record.length)),
+            });
+            self.site.contigs.push(site_header::ContigLine {
+                id: record.name.clone(),
+                length: Some(length),
+                assembly: record.assembly.clone(),
+            });
+        }
+        Ok(())
+    }
+
+    /// `VCFHeader.addMetaDataLine` for a line made by a tool: added only
+    /// when no line of its kind holds its `ID` (the first line of an `ID`
+    /// wins). True when it was added.
+    pub fn add_if_absent(&mut self, line: StructuredLine) -> bool {
+        let present = match &line {
+            StructuredLine::Filter { id, .. } => self.filters.contains(id),
+            StructuredLine::Info { id, .. } => self.infos.contains_key(id),
+            StructuredLine::Format { id, .. } => self.formats.contains_key(id),
+        };
+        !present && self.push_line(&line.line()).is_ok()
+    }
+
+    /// `new VCFHeader(lines, samples)` over a `HashSet` of this header's
+    /// lines and `lines`: a line whose text this header holds is held
+    /// once; one of a held `ID` with other text is one more line, the
+    /// lookups keeping the first.
+    pub fn with_added(&self, lines: &[StructuredLine]) -> Self {
+        let mut header = self.clone();
+        for line in lines {
+            let line = line.line();
+            let text = line.text();
+            let held = header
+                .lines
+                .iter()
+                .any(|w| w.contig == 0 && header.line(*w) == text);
+            if !held {
+                // The text of a header is far under 4 GiB.
+                let _ = header.push_line(&line);
+            }
+        }
+        header
+    }
+
+    /// `VCFHeader.addMetaDataLine(new VCFHeaderLine(key, value))`: a
+    /// `##key=value` line, added only when no kept line has `key`. True
+    /// when it was added.
+    pub fn add_other_if_absent(&mut self, key: &str, value: &str) -> bool {
+        let prefix = format!("{key}=");
+        let held = self
+            .lines
+            .iter()
+            .any(|w| w.contig == 0 && self.line(*w).starts_with(&prefix));
+        !held
+            && self
+                .push_line(&Line::Other {
+                    key: key.to_owned(),
+                    value: value.to_owned(),
+                })
+                .is_ok()
+    }
+
     /// The lookups of the encoder: the first line of each `ID`.
     fn index(&mut self, line: &Line) {
         match line {
@@ -902,6 +1077,194 @@ mod tests {
              ##contig=<ID=c2,length=1>\n##k=v\n##source=x y\n\
              #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
         );
+    }
+
+    /// The input and output headers of the inventory's
+    /// `UpdateVcfSequenceDictionary` run `changed_dictionary`
+    /// (`tests/concordance/vcf_headers.json`, Picard 3.5.0).
+    const CALLS3_META: &str = "##fileformat=VCFv4.2\n\
+        ##contig=<ID=c1,length=5000>\n##contig=<ID=c2,length=3000>\n##contig=<ID=c3,length=1000>\n\
+        ##FILTER=<ID=LowQual,Description=\"Low quality\">\n\
+        ##FILTER=<ID=q10,Description=\"Quality below 10\">\n\
+        ##INFO=<ID=END,Number=1,Type=Integer,Description=\"End position\">\n\
+        ##INFO=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">\n\
+        ##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">\n\
+        ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"Genotype quality\">\n\
+        ##FORMAT=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">\n\
+        ##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allele depths\">\n\
+        ##FORMAT=<ID=FT,Number=1,Type=String,Description=\"Genotype filter\">\n\
+        #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\tS2\tS3\n";
+
+    fn record(name: &str, length: i32, assembly: Option<&str>) -> SequenceRecord {
+        SequenceRecord {
+            name: name.to_owned(),
+            length,
+            assembly: assembly.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn set_sequence_dictionary_rewrites_contig_lines() {
+        let mut read = header(CALLS3_META);
+        read.set_sequence_dictionary(&[
+            record("c1", 6000, None),
+            record("c2", 3000, None),
+            record("c3", 1000, None),
+            record("c4", 500, None),
+        ])
+        .expect("set");
+        assert_eq!(
+            read.text(),
+            "##fileformat=VCFv4.2\n\
+             ##FILTER=<ID=LowQual,Description=\"Low quality\">\n\
+             ##FILTER=<ID=q10,Description=\"Quality below 10\">\n\
+             ##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allele depths\">\n\
+             ##FORMAT=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">\n\
+             ##FORMAT=<ID=FT,Number=.,Type=String,Description=\"Genotype-level filter\">\n\
+             ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"Genotype quality\">\n\
+             ##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">\n\
+             ##INFO=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">\n\
+             ##INFO=<ID=END,Number=1,Type=Integer,Description=\"End position\">\n\
+             ##contig=<ID=c1,length=6000>\n##contig=<ID=c2,length=3000>\n\
+             ##contig=<ID=c3,length=1000>\n##contig=<ID=c4,length=500>\n\
+             #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\tS2\tS3\n"
+        );
+        let names: Vec<(&str, Option<i64>)> = read
+            .dictionary()
+            .expect("a dictionary")
+            .iter()
+            .map(|c| (c.name.as_str(), c.length))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("c1", Some(6000)),
+                ("c2", Some(3000)),
+                ("c3", Some(1000)),
+                ("c4", Some(500))
+            ]
+        );
+        assert_eq!(read.site().contigs.len(), 4);
+        assert_eq!(read.site().contigs[3].length.as_deref(), Some("500"));
+        // Dictionary order, an assembly quoted when it holds a space, and
+        // contig lines sorted among the others by text.
+        read.set_sequence_dictionary(&[
+            record("c3", 0, Some("GRC h 37")),
+            record("ALT", 7, Some("b37")),
+        ])
+        .expect("set");
+        let text = read.text();
+        assert!(
+            text.contains(
+                "##contig=<ID=c3,length=0,assembly=\"GRC h 37\">\n\
+                 ##contig=<ID=ALT,length=7,assembly=b37>\n#CHROM"
+            ),
+            "{text}"
+        );
+        assert_eq!(text.matches("##contig").count(), 2);
+        // An empty dictionary leaves no contig line.
+        read.set_sequence_dictionary(&[]).expect("set");
+        assert!(read.dictionary().is_none());
+        assert!(!read.text().contains("##contig"));
+        // The written header reads back as written.
+        let reread = read.reread().expect("reads back");
+        assert_eq!(reread.text(), read.text());
+    }
+
+    #[test]
+    fn add_if_absent_keeps_the_first() {
+        let mut read = header(&format!(
+            "##fileformat=VCFv4.2\n##FILTER=<ID=AlleleBalance,Description=\"mine\">\n{COLUMNS}"
+        ));
+        assert!(!read.add_if_absent(StructuredLine::Filter {
+            id: "AlleleBalance".to_owned(),
+            description: "Heterozygote allele balance below required threshold.".to_owned(),
+        }));
+        assert!(read.add_if_absent(StructuredLine::Filter {
+            id: "LowQD".to_owned(),
+            description: "Site exhibits QD value below a hard limit.".to_owned(),
+        }));
+        assert!(read.add_if_absent(StructuredLine::Format {
+            id: "FT".to_owned(),
+            number: Count::Unbounded,
+            ty: "String".to_owned(),
+            description: "Genotype filters.".to_owned(),
+        }));
+        assert!(!read.add_if_absent(StructuredLine::Format {
+            id: "FT".to_owned(),
+            number: Count::Fixed(1),
+            ty: "String".to_owned(),
+            description: "again".to_owned(),
+        }));
+        assert!(read.add_if_absent(StructuredLine::Info {
+            id: "FL".to_owned(),
+            number: Count::Fixed(0),
+            ty: "Flag".to_owned(),
+            description: "a flag".to_owned(),
+        }));
+        assert!(read.has_filter("LowQD"));
+        assert_eq!(read.format("FT").map(|d| d.count), Some(Count::Unbounded));
+        assert_eq!(read.info("FL").map(|d| d.flag), Some(true));
+        assert_eq!(
+            read.text(),
+            format!(
+                "##fileformat=VCFv4.2\n\
+                 ##FILTER=<ID=AlleleBalance,Description=\"mine\">\n\
+                 ##FILTER=<ID=LowQD,Description=\"Site exhibits QD value below a hard limit.\">\n\
+                 ##FORMAT=<ID=FT,Number=.,Type=String,Description=\"Genotype filters.\">\n\
+                 ##INFO=<ID=FL,Number=0,Type=Flag,Description=\"a flag\">\n{COLUMNS}"
+            )
+        );
+        assert!(read.add_other_if_absent("GatherVcfs.comment", "b"));
+        assert!(!read.add_other_if_absent("GatherVcfs.comment", "a"));
+        assert!(read.text().contains("##GatherVcfs.comment=b\n"));
+        assert!(!read.text().contains("comment=a"));
+        let mut kept = header(&format!(
+            "##fileformat=VCFv4.2\n##GatherVcfs.comment=old\n{COLUMNS}"
+        ));
+        assert!(!kept.add_other_if_absent("GatherVcfs.comment", "new"));
+        assert!(kept.text().contains("##GatherVcfs.comment=old\n"));
+    }
+
+    /// `new VCFHeader(HashSet of lines, samples)` as FixVcfHeader builds it:
+    /// a line whose text is already held is held once; one of the same
+    /// `ID` with other text is a second line, the lookups keeping the first.
+    #[test]
+    fn with_added_keeps_each_text_once() {
+        let read = header(CALLS3_META);
+        let standard_gq = StructuredLine::Format {
+            id: "GQ".to_owned(),
+            number: Count::Fixed(1),
+            ty: "Integer".to_owned(),
+            description: "Genotype Quality".to_owned(),
+        };
+        let same_gt = StructuredLine::Format {
+            id: "GT".to_owned(),
+            number: Count::Fixed(1),
+            ty: "String".to_owned(),
+            description: "Genotype".to_owned(),
+        };
+        let new_info = StructuredLine::Info {
+            id: "FLG".to_owned(),
+            number: Count::Unbounded,
+            ty: "String".to_owned(),
+            description: "Missing description: this INFO field was added by Picard's FixVCFHeader"
+                .to_owned(),
+        };
+        let added = read.with_added(&[standard_gq, same_gt, new_info]);
+        let text = added.text();
+        assert!(text.contains(
+            "##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"Genotype Quality\">\n\
+             ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"Genotype quality\">\n"
+        ));
+        assert_eq!(text.matches("##FORMAT=<ID=GT,").count(), 1);
+        assert!(text.contains(
+            "##INFO=<ID=FLG,Number=.,Type=String,Description=\"Missing description: this INFO \
+             field was added by Picard's FixVCFHeader\">\n"
+        ));
+        assert_eq!(added.info("FLG").map(|d| d.flag), Some(false));
+        // The header it was made from is unchanged.
+        assert_eq!(read.text(), header(CALLS3_META).text());
     }
 
     #[test]

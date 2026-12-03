@@ -264,3 +264,58 @@ fn only_names_htsjdk_types_are_written() {
         assert_eq!(VcfFormat::of(Path::new(name)).ok(), format, "{name}");
     }
 }
+
+/// `TabixIndexCreator` without a dictionary: a `.vcf.gz` whose header has
+/// no `##contig` line gets a `.tbi` naming the record contigs in file
+/// order, each indexed as a contig of length 0, and every record found.
+#[test]
+fn tbi_without_dictionary_lists_record_contigs() {
+    use noodles::core::Region;
+    use noodles::csi::BinningIndex as _;
+    let dir = scratch("tabix-no-contigs");
+    let gz = dir.join("out.vcf.gz");
+    let text: String = HEADER
+        .lines()
+        .filter(|line| !line.starts_with("##contig"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let header = VcfHeader::read(&mut text.as_bytes()).expect("a header");
+    assert!(header.dictionary().is_none());
+    let options = VcfOptions {
+        index: true,
+        ..VcfOptions::default()
+    };
+    let mut lines = records();
+    // c2 first: the names follow the records, not a sort.
+    lines.rotate_left(3001);
+    let mut writer =
+        VcfWriter::create_indexed_by(&gz, Arc::new(header), options, None).expect("creates");
+    for line in &lines {
+        writer.write_line(line).expect("writes");
+    }
+    writer.finish().expect("finishes");
+    let index = noodles::tabix::fs::read(index_path(&gz)).expect("reads the index");
+    let names: Vec<&[u8]> = index
+        .header()
+        .expect("a header")
+        .reference_sequence_names()
+        .iter()
+        .map(|n| n.as_ref())
+        .collect();
+    assert_eq!(names, [b"c2".as_slice(), b"c1".as_slice()]);
+    let mut reader = noodles::vcf::io::indexed_reader::Builder::default()
+        .set_index(index)
+        .build_from_path(&gz)
+        .expect("opens");
+    let read = reader.read_header().expect("header");
+    for (contig, start, end, expected) in [("c1", 1, 50000, 3001), ("c2", 1, 3000, 200)] {
+        let region: Region = format!("{contig}:{start}-{end}").parse().expect("region");
+        let found = reader
+            .query(&read, &region)
+            .expect("query")
+            .records()
+            .count();
+        assert_eq!(found, expected, "{contig}:{start}-{end}");
+    }
+    fs::remove_dir_all(dir).expect("clean");
+}

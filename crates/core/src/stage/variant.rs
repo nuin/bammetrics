@@ -180,12 +180,17 @@ impl VariantStep {
     }
 
     /// The `write` step: the lines of its position into a VCF at `path`,
-    /// as htsjdk writes them.
+    /// as htsjdk writes them. An index asked for under a header with no
+    /// `##contig` line is refused before the file is made, as Picard's
+    /// `VcfFormatConverter` refuses it.
     pub fn write(path: &Path, options: VcfOptions) -> Self {
         let path = path.to_path_buf();
         Self {
             label: "write".to_owned(),
             kind: VariantStepKind::Write(Box::new(move |header| {
+                if options.index && header.dictionary().is_none() {
+                    return Err(crate::vcf_writer::no_dictionary_refusal(&path));
+                }
                 let writer = VcfWriter::create_shared(&path, Arc::clone(header), options)?;
                 Ok(Box::new(WriteSink { writer }) as Box<dyn VariantSink>)
             })),
@@ -279,7 +284,7 @@ impl VariantStep {
     /// The registry tool `tool` as a transform of a variant stream; `None`
     /// for a tool that is none. Its options are checked here.
     pub fn tool_transform(tool: &'static Tool, inv: &Invocation) -> Result<Option<Self>> {
-        let Some(row) = VARIANT_TRANSFORMS.iter().find(|row| row.tool == tool.name) else {
+        let Some(row) = transform_row(tool) else {
             return Ok(None);
         };
         Ok(Some(Self::transform(tool.name, (row.build)(inv)?)))
@@ -303,11 +308,16 @@ impl VariantStep {
 pub type VariantTransformFn = fn(&Invocation) -> Result<BuildVariantTransform>;
 
 /// One tool that is a transform of a variant stream.
-struct VariantTransformRow {
-    tool: &'static str,
-    build: VariantTransformFn,
+#[derive(Clone, Copy, Debug)]
+pub struct VariantTransformRow {
+    pub tool: &'static str,
+    pub build: VariantTransformFn,
     /// The default name of the stream it leaves (docs/07 section 2.2).
-    label: &'static str,
+    pub label: &'static str,
+    /// The step is refused under a chain `--validation-stringency` other
+    /// than `STRICT`: the tool writes keys the header lacks there
+    /// (`MakeSitesOnlyVcf`), and the steps after it check every key.
+    pub strict_only: bool,
 }
 
 /// The tools that edit a variant stream, one row each.
@@ -315,7 +325,14 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[VariantTransformRow {
     tool: "MakeSitesOnlyVcf",
     build: crate::make_sites_only_vcf::variant_transform,
     label: "sites",
+    strict_only: true,
 }];
+
+/// The row of `tool` as a transform of a variant stream; `None` for a
+/// tool that is none.
+pub fn transform_row(tool: &Tool) -> Option<&'static VariantTransformRow> {
+    VARIANT_TRANSFORMS.iter().find(|row| row.tool == tool.name)
+}
 
 /// A registry tool's variant split: its sink builder from its options.
 pub type VariantSplitFn = fn(&Invocation) -> Result<BuildVariantSink>;
@@ -335,10 +352,7 @@ const VARIANT_SPLITS: &[VariantSplitRow] = &[VariantSplitRow {
 /// The default name of the stream a variant transform leaves; `None` for
 /// a tool that is none.
 pub fn transform_label(tool: &Tool) -> Option<&'static str> {
-    VARIANT_TRANSFORMS
-        .iter()
-        .find(|row| row.tool == tool.name)
-        .map(|row| row.label)
+    transform_row(tool).map(|row| row.label)
 }
 
 /// True for a tool that splits a variant stream into files.

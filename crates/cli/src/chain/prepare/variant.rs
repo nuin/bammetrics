@@ -90,20 +90,13 @@ pub(super) fn transform_step(
     position: Position,
 ) -> Result<(Planned, bool), VerbError> {
     let tool = verb.tool();
-    if cx.stringency != bammetrics_core::sam_text::Stringency::Strict {
-        // Picard's MakeSitesOnlyVcf writes a key the header lacks under a
-        // stringency other than STRICT; the write step and split-vcfs check
-        // every key as SplitVcfs does.
-        return Err(draft
-            .usage(format!(
-                "{} writes keys the header lacks under --validation-stringency other than \
-                 STRICT, and the steps after it check every key",
-                tool.name
-            ))
-            .hint(format!(
-                "run it on its own: bammetrics {} IN.vcf --validation-stringency LENIENT -o OUT.vcf.gz",
-                verb.name
-            )));
+    let refusal =
+        stage::variant::transform_row(tool).and_then(|row| stringency_refusal(row, cx.stringency));
+    if let Some(refusal) = refusal {
+        return Err(draft.usage(refusal).hint(format!(
+            "run it on its own: bammetrics {} IN.vcf --validation-stringency LENIENT -o OUT.vcf.gz",
+            verb.name
+        )));
     }
     let (argv, inv) = step_invocation(cx, &mut draft, verb, &[])?;
     stage::variant::VariantStep::tool_transform(tool, &inv).map_err(|e| draft.core(verb, &e))?;
@@ -129,6 +122,23 @@ pub(super) fn transform_step(
         inputs: inv.inputs,
     };
     Ok((planned, false))
+}
+
+/// The refusal of the transform of `row` under the chain's `stringency`:
+/// a tool that writes a key the header lacks under a stringency other than
+/// `STRICT` (Picard's MakeSitesOnlyVcf) cannot be followed by the write
+/// step and split-vcfs, which check every key as SplitVcfs does.
+fn stringency_refusal(
+    row: &stage::variant::VariantTransformRow,
+    stringency: bammetrics_core::sam_text::Stringency,
+) -> Option<String> {
+    (row.strict_only && stringency != bammetrics_core::sam_text::Stringency::Strict).then(|| {
+        format!(
+            "{} writes keys the header lacks under --validation-stringency other than STRICT, \
+             and the steps after it check every key",
+            row.tool
+        )
+    })
 }
 
 /// A split of a variant stream (`split-vcfs`): its two VCFs are the step's
@@ -491,4 +501,39 @@ pub(super) fn tap_step(
         inputs: inv.inputs,
     };
     Ok((planned, uses_prefix))
+}
+
+#[cfg(test)]
+mod tests {
+    use bammetrics_core::sam_text::Stringency;
+    use bammetrics_core::stage::variant::{VariantTransformRow, transform_row};
+
+    use super::stringency_refusal;
+
+    /// A row with `strict_only: false` (RenameSampleInVcf and the other W17
+    /// transforms) runs under any stringency; MakeSitesOnlyVcf keeps its
+    /// refusal, worded as before.
+    #[test]
+    fn rename_row_allows_lenient_stringency() {
+        let sites = transform_row(&bammetrics_core::make_sites_only_vcf::TOOL)
+            .expect("MakeSitesOnlyVcf is a transform");
+        assert!(sites.strict_only);
+        let rename = VariantTransformRow {
+            tool: "RenameSampleInVcf",
+            label: "renamed",
+            strict_only: false,
+            ..*sites
+        };
+        for stringency in [Stringency::Strict, Stringency::Lenient, Stringency::Silent] {
+            assert_eq!(stringency_refusal(&rename, stringency), None);
+        }
+        assert_eq!(stringency_refusal(sites, Stringency::Strict), None);
+        assert_eq!(
+            stringency_refusal(sites, Stringency::Lenient).as_deref(),
+            Some(
+                "MakeSitesOnlyVcf writes keys the header lacks under --validation-stringency \
+                 other than STRICT, and the steps after it check every key"
+            )
+        );
+    }
 }

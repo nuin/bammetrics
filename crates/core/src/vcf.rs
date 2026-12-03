@@ -45,8 +45,11 @@ mod subset;
 pub use bit_set::MAX_DBSNP_PAGES;
 use bit_set::PAGE_BITS;
 use bit_set::{BitSet, OverBudget};
-pub use encode::{Encoder, format_quality};
-pub use full_header::{Count, Definition, VcfHeader, java_compare};
+pub use encode::{
+    Encoder, InfoMap, InfoValue, format_quality, parse_info, write_filters, write_info,
+    write_site_columns,
+};
+pub use full_header::{Count, Definition, StructuredLine, VcfHeader, java_compare};
 use line_cap::LineCap;
 pub use site_header::{ContigLine, MAX_HEADER_BYTES, RawHeader, SiteHeader};
 pub use subset::{SampleSubset, tree_set};
@@ -64,6 +67,16 @@ pub struct Contig {
 
 /// A sequence dictionary in file order.
 pub type Dictionary = Vec<Contig>;
+
+/// One `SAMSequenceRecord` as a VCF header writes it
+/// (`VCFContigHeaderLine(record, record.getAssembly())`): the name, the
+/// length (0 when unknown) and the `AS` assembly.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SequenceRecord {
+    pub name: String,
+    pub length: i32,
+    pub assembly: Option<String>,
+}
 
 /// `SequenceDictionaryUtils.assertSequenceDictionariesEqual`: both absent is
 /// fine, one absent is Picard's `NullPointerException`, both present must
