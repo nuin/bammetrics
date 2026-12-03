@@ -21,6 +21,7 @@ build(out) writes into `out` and returns {name: path}:
   extra_c1.vcf, extra_c2.vcf       c1 declaring one more INFO key; c2 declaring it and
                                    using it
   comment_c1.vcf                   c1 whose header holds ##GatherVcfs.comment=old
+  ooo_c1.vcf                       the c1 shard with its records in reverse order
   inputs.list                      c1.vcf, a blank line, c2.vcf (absolute paths)
   relative.list                    the same as paths relative to `out`
 """
@@ -95,6 +96,7 @@ def build(out):
     write("extra_c2.vcf", c2_head.replace("#CHROM", xx + "#CHROM") + "".join(extra))
     write("comment_c1.vcf", c1_head.replace("#CHROM", "##GatherVcfs.comment=old\n#CHROM")
           + "".join(c1))
+    write("ooo_c1.vcf", c1_head + "".join(reversed(c1)))
     write("inputs.list", f"{out / 'c1.vcf'}\n\n  {out / 'c2.vcf'}  \n")
     write("relative.list", "c1.vcf\n\nc2.vcf\n")
     return files

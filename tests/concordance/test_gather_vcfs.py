@@ -145,6 +145,8 @@ EQUAL = {
     "halves_comment": (["gather_a.vcf"], ["COMMENT=inventory comment"], ".vcf"),
     "unknown_contig_alone": (["unk_c2.vcf"], ["CREATE_INDEX=false"], ".vcf"),
     "big_plain": (["big.c1.vcf", "big.c2.vcf"], [], ".vcf.gz"),
+    # Records out of order in a file: tribble's .idx takes them, as Picard's does.
+    "unsorted_idx": (["ooo_c1.vcf", "c2.vcf"], [], ".vcf"),
 }
 
 BLOCKS = {
@@ -184,6 +186,8 @@ FAIL = {
     "cut": (["c1.vcf.gz", "cut_c2.vcf.gz"], [], ".vcf.gz"),
     "extra_key_later": (["c1.vcf", "extra_c2.vcf"], [], ".vcf"),
     "missing_list": (["c1.vcf", "absent.list"], [], ".vcf"),
+    # Records out of order in a file: the .tbi fails (Features added out of order).
+    "unsorted_tbi": (["ooo_c1.vcf", "c2.vcf"], [], ".vcf.gz"),
 }
 
 
