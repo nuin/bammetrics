@@ -1778,6 +1778,19 @@ def make_sites_only_vcf(
     with those of the SAMPLE names only, the site columns and INFO as read. Returns one
     row: the records written."""
 
+def update_vcf_sequence_dictionary(
+    input: _Path,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """UpdateVcfSequenceDictionary: writes OUTPUT: every record of the VCF under a header
+    whose ##contig lines are those of SEQUENCE_DICTIONARY (ID, length and assembly
+    only). Returns one row: the records written."""
+
 def make_vcf_sample_name_map(
     input: _Paths,
     *,
@@ -2054,6 +2067,7 @@ _StepVerb = Literal[
     "position_based_downsample_sam",
     "split_vcfs",
     "make_sites_only_vcf",
+    "update_vcf_sequence_dictionary",
     "write",
     "qc",
 ]
