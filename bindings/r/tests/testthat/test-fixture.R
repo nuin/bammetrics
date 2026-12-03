@@ -72,6 +72,24 @@ test_that("a job dropped while another thread holds it", {
   expect_length(list.files(out, all.files = TRUE, no.. = TRUE), 0)
 })
 
+test_that("a collected running job frees on a library thread", {
+  skip_without_fixture()
+  dir <- new_dir()
+  sam <- big_sam(dir)
+  out <- file.path(dir, "out")
+  dir.create(out)
+  job <- bm_job_start("chain", sam, c("mark-duplicates", "quality-yield"), list(output = file.path(out, "s")))
+  Sys.sleep(0.1)
+  expect_false(bammetrics:::.bm_finished(job))
+  rm(job)
+  started <- Sys.time()
+  invisible(gc())
+  # The finalizer hands the job to a library thread, which joins the call.
+  expect_lt(as.numeric(difftime(Sys.time(), started, units = "secs")), 0.5)
+  Sys.sleep(1.5)
+  expect_length(list.files(out, all.files = TRUE, no.. = TRUE), 0)
+})
+
 test_that("an interrupt cancels the call", {
   skip_without_fixture()
   skip_on_os("windows")

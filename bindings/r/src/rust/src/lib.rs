@@ -10,9 +10,13 @@
 //! A job handle is an external pointer holding an `Arc<Job>`. R's
 //! finalizer drops its `Arc`; a thread that still holds one (the canceller
 //! of `.bm_cancel_after`) keeps the job alive, and the last drop cancels
-//! the call and joins its thread.
+//! the call and joins its thread. When R's finalizer holds the last share,
+//! it hands the job to `Job::release`, which joins the call on a thread of
+//! its own, so a collection never waits for a write phase with no cancel
+//! point.
 
 use std::ffi::c_void;
+use std::mem::ManuallyDrop;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -384,7 +388,20 @@ fn json_text(value: &Robj) -> std::result::Result<String, String> {
 // ---- jobs -----------------------------------------------------------------
 
 /// The value of a job's external pointer: a share of the job.
-struct Handle(Arc<Job>);
+struct Handle(ManuallyDrop<Arc<Job>>);
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        // SAFETY: `drop` runs once and nothing reads the field after it.
+        let share = unsafe { ManuallyDrop::take(&mut self.0) };
+        // The last share releases the job: R's finalizer never joins the
+        // call. Another holder (a canceller) drops its share on its own
+        // thread.
+        if let Some(job) = Arc::into_inner(share) {
+            drop(job.release());
+        }
+    }
+}
 
 fn job_of(handle: &ExternalPtr<Handle>) -> Arc<Job> {
     Arc::clone(&handle.0)
@@ -430,7 +447,7 @@ fn call_of(name: &str, texts: &[String]) -> std::result::Result<Call, String> {
 #[extendr]
 fn bm_start_(name: &str, texts: Vec<String>) -> extendr_api::Result<Robj> {
     let call = call_of(name, &texts).map_err(|e| Error::Other(format!("bammetrics: {e}")))?;
-    let mut ptr = ExternalPtr::new(Handle(Arc::new(Job::start(call))));
+    let mut ptr = ExternalPtr::new(Handle(ManuallyDrop::new(Arc::new(Job::start(call)))));
     ptr.set_attrib("class", "bm_job")?;
     Ok(ptr.into())
 }

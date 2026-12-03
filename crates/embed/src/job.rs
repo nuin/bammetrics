@@ -265,6 +265,26 @@ impl Job {
         Some(reply)
     }
 
+    /// Cancel the call and drop the job without blocking the caller. A
+    /// cancel takes hold at the next read of a block or batch, so a call in
+    /// a phase with no read (the `MarkDuplicates` write, a sort merge, the
+    /// CRAM encoders) runs that phase to its end first. A job whose call
+    /// still runs is dropped on a thread of its own, which joins the call.
+    /// A host whose free must not block (a BEAM scheduler, R's finalizer)
+    /// frees a job with this. Returns that thread, or `None` when the call
+    /// had returned and the job dropped here; when the OS refuses the
+    /// thread, the job drops here too.
+    pub fn release(self) -> Option<JoinHandle<()>> {
+        self.cancel();
+        if self.is_finished() {
+            return None;
+        }
+        std::thread::Builder::new()
+            .name("bammetrics-release".to_owned())
+            .spawn(move || drop(self))
+            .ok()
+    }
+
     /// Join the call's thread, once; a later call finds no thread.
     fn join(&self) {
         let handle = self

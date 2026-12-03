@@ -3,8 +3,10 @@
 //! name and its texts and starts it on the job's own thread, `await` blocks
 //! a dirty CPU scheduler until the reply, `cancel` and `finished` return at
 //! once on a normal scheduler. The BEAM drops the resource when the last
-//! process holding it lets go, and `Job`'s drop then cancels the call and
-//! joins its thread; an `await` holds the resource, so a job is never
+//! process holding it lets go; its destructor cancels the call and hands
+//! the job to `Job::release`, which joins the call on a thread of its own,
+//! so the scheduler that frees the resource never waits for a write phase
+//! with no cancel point. An `await` holds the resource, so a job is never
 //! dropped under a waiter.
 
 use bammetrics_embed::api::{Call, Job};
@@ -15,8 +17,23 @@ mod atoms {
 }
 
 /// A job as a BEAM resource. `Job` is `Send + Sync`: `await` and `cancel`
-/// may run on two schedulers at once.
-pub struct JobResource(Job);
+/// may run on two schedulers at once. The job is `None` only inside the
+/// destructor, after the last holder let go.
+pub struct JobResource(Option<Job>);
+
+impl JobResource {
+    fn job(&self) -> NifResult<&Job> {
+        self.0.as_ref().ok_or(Error::BadArg)
+    }
+}
+
+impl Drop for JobResource {
+    fn drop(&mut self) {
+        if let Some(job) = self.0.take() {
+            drop(job.release());
+        }
+    }
+}
 
 #[rustler::resource_impl]
 impl Resource for JobResource {}
@@ -52,27 +69,27 @@ fn call_of(name: &str, args: Vec<String>) -> Option<Call> {
 #[rustler::nif]
 fn start(name: String, args: Vec<String>) -> NifResult<ResourceArc<JobResource>> {
     let call = call_of(&name, args).ok_or(Error::BadArg)?;
-    Ok(ResourceArc::new(JobResource(Job::start(call))))
+    Ok(ResourceArc::new(JobResource(Some(Job::start(call)))))
 }
 
 /// The reply as one line of `embed-1` JSON. Every await returns the same
 /// reply.
 #[rustler::nif(schedule = "DirtyCpu")]
-fn await_reply(job: ResourceArc<JobResource>) -> String {
-    job.0.wait().to_json()
+fn await_reply(job: ResourceArc<JobResource>) -> NifResult<String> {
+    Ok(job.job()?.wait().to_json())
 }
 
 /// Set the job's cancel flag; never blocks.
 #[rustler::nif]
-fn cancel(job: ResourceArc<JobResource>) -> Atom {
-    job.0.cancel();
-    atoms::ok()
+fn cancel(job: ResourceArc<JobResource>) -> NifResult<Atom> {
+    job.job()?.cancel();
+    Ok(atoms::ok())
 }
 
 /// True once the call returned.
 #[rustler::nif]
-fn finished(job: ResourceArc<JobResource>) -> bool {
-    job.0.is_finished()
+fn finished(job: ResourceArc<JobResource>) -> NifResult<bool> {
+    Ok(job.job()?.is_finished())
 }
 
 rustler::init!("Elixir.Bammetrics.Native");

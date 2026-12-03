@@ -207,6 +207,37 @@ class BammetricsTest {
         }
     }
 
+    /**
+     * {@code start(...).await()} holds no reference to the job but {@code this} during the native wait. Under a
+     * collector run every millisecond and after enough calls for the JIT to compile {@code await}, the job stays
+     * reachable until the wait returns: every reply is whole and the process does not crash.
+     */
+    @Test
+    void awaitOnAnUnreferencedJobUnderCollection(@TempDir Path tmp) throws Exception {
+        Thread collector = Thread.ofPlatform().daemon().start(() -> {
+            while (!Thread.currentThread().isInterrupted()) {
+                System.gc();
+                try {
+                    Thread.sleep(1);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        });
+        try {
+            for (int i = 0; i < 20_000; i++) {
+                Reply r = Bammetrics.start("version", List.of()).await();
+                assertTrue(r.ok(), r.json());
+            }
+            Reply chain = Bammetrics.start("chain", List.of(MARKDUP.toString(), List.of("quality-yield"),
+                    Map.of("output", tmp.resolve("s").toString()))).await();
+            assertTrue(chain.ok(), chain.json());
+        } finally {
+            collector.interrupt();
+            collector.join();
+        }
+    }
+
     @Test
     void cancelAfterFinishKeepsTheReply() throws Exception {
         try (Job job = Bammetrics.start("version", List.of())) {

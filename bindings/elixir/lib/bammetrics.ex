@@ -10,7 +10,7 @@ defmodule Bammetrics do
   A call runs on a thread of the library; `await/1` blocks a dirty CPU
   scheduler until it returns, so more concurrent awaits than dirty CPU
   schedulers queue. `cancel/1` runs on a normal scheduler and returns at
-  once. A job whose last holder exits is cancelled and its thread joined,
+  once. A job whose last holder exits is cancelled and joined on a library thread,
   which leaves no file of the call. A crash inside the library takes the
   VM with it; `Bammetrics.Port` runs the CLI as an OS process instead.
   """

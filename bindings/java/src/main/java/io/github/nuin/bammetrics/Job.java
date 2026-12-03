@@ -2,13 +2,16 @@ package io.github.nuin.bammetrics;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.ref.Cleaner;
+import java.lang.ref.Reference;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * A call running on its own thread in the library. {@link #cancel()} may run on any thread, also during
  * {@link #await()}. {@link #close()} cancels, waits for the calls in flight and frees the native job once; a job
- * never closed is freed by a {@link Cleaner} after it becomes unreachable, which no waiter can be holding.
+ * never closed is freed by a {@link Cleaner} after it becomes unreachable. {@link #await()} and {@link #cancel()}
+ * end with {@link Reference#reachabilityFence(Object)} on the job, so it stays reachable until the native call
+ * returns, also when the caller drops its last reference during the call.
  */
 public final class Job implements AutoCloseable {
     private static final Cleaner CLEANER = Cleaner.create();
@@ -46,6 +49,7 @@ public final class Job implements AutoCloseable {
             return Bammetrics.waitFor(nativeJob.job);
         } finally {
             lock.readLock().unlock();
+            Reference.reachabilityFence(this);
         }
     }
 
@@ -56,6 +60,7 @@ public final class Job implements AutoCloseable {
             if (!closed) Bammetrics.cancel(nativeJob.job);
         } finally {
             lock.readLock().unlock();
+            Reference.reachabilityFence(this);
         }
     }
 

@@ -218,6 +218,34 @@ fn dropping_a_running_job_leaves_no_thread_and_no_file() {
     let _ = std::fs::remove_dir_all(&input);
 }
 
+/// `release` of a running job returns at once and hands the drop to a
+/// thread of its own; that thread joins the cancelled call, which leaves
+/// no file. `release` of a finished job drops it in place.
+#[test]
+fn releasing_a_running_job_hands_the_drop_to_a_thread() {
+    let dir = fresh_dir("api-cancel-release");
+    let input = fresh_dir("api-cancel-release-input");
+    let sam = big_sam(&input, READS);
+    let job = Job::start(cancel_chain(&sam, &dir));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(!job.is_finished(), "the call ended before the release");
+    let started = Instant::now();
+    let dropping = job.release().expect("a running job drops on a thread");
+    assert!(
+        started.elapsed() < Duration::from_millis(50),
+        "release blocked for {:?}",
+        started.elapsed()
+    );
+    dropping.join().expect("the dropping thread");
+    assert_eq!(listing(&dir), Vec::<String>::new());
+
+    let done = Job::start(Call::Version);
+    assert!(done.wait().ok());
+    assert!(done.release().is_none(), "a finished job drops in place");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&input);
+}
+
 /// A cancel after the call finished keeps the finished reply and its
 /// files.
 #[test]
