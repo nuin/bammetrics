@@ -184,7 +184,7 @@ wrappers-check: release
 # the source with cbindgen 0.29.4, installed under target/tools when absent
 # (cbindgen is MPL-2.0: a tool, never a dependency). The file is committed.
 CBINDGEN := target/tools/bin/cbindgen
-.PHONY: header embed-check
+.PHONY: header embed-check embed-gnu
 header:
 	@[ "`$(CBINDGEN) --version 2>/dev/null`" = "cbindgen 0.29.4" ] || cargo install --locked cbindgen@0.29.4 --root target/tools
 	$(CBINDGEN) --config crates/embed/cbindgen.toml --output crates/embed/include/bammetrics.h crates/embed
@@ -194,3 +194,8 @@ header:
 embed-check: header
 	git diff --exit-code crates/embed/include/bammetrics.h
 	cargo test --release -p bammetrics-embed --test c_programs
+
+# The glibc libraries of bammetrics-embed for Linux (scripts/embed-gnu.sh, zig as the linker,
+# glibc 2.17): target/embed/<triple>/libbammetrics.so and libbammetrics.a for both gnu triples.
+embed-gnu:
+	scripts/embed-gnu.sh

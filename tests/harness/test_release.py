@@ -99,6 +99,8 @@ exit 0
 """
 TOKEN = "pypi-secret-123"
 LINUX = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl")
+GNU = ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu")
+GNU_LIBS = "-lgcc_s -lutil -lrt -lpthread -lm -ldl -lc"
 
 
 def git(repo, *args):
@@ -108,6 +110,16 @@ def git(repo, *args):
     )
 
 
+# Stands in for scripts/embed-gnu.sh: writes the two files the real one writes.
+EMBED_GNU_STUB = """#!/bin/sh
+for t in "$@"; do
+  mkdir -p "$(dirname "$0")/../target/embed/$t"
+  echo so > "$(dirname "$0")/../target/embed/$t/libbammetrics.so"
+  echo a > "$(dirname "$0")/../target/embed/$t/libbammetrics.a"
+done
+"""
+
+
 @pytest.fixture
 def release_repo(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
@@ -115,6 +127,8 @@ def release_repo(tmp_path, monkeypatch):
     for name in ("release.sh", "release.env", "sbom_pin.py", "bioconda_recipe.py", "maturin-requirements.txt"):
         (repo / "scripts" / name).write_text((ROOT / "scripts" / name).read_text())
     shutil.copytree(ROOT / "packaging", repo / "packaging")
+    (repo / "scripts" / "embed-gnu.sh").write_text(EMBED_GNU_STUB)
+    (repo / "scripts" / "embed-gnu.sh").chmod(0o755)
     (repo / "scripts" / "release.sh").chmod(0o755)
     (repo / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
     (repo / "vendor" / "noodles-cram").mkdir(parents=True)
@@ -316,7 +330,7 @@ def test_sums_list_only_planned_files(release_repo, tmp_path):
     (out / "bammetrics-0.0.1.cdx.json").write_text("stale")
     result = release(
         release_repo, "--snapshot",
-        env={"BLOCKED_TARGETS": " ".join((*LINUX, "universal-apple-darwin")), "SBOM_STUB": str(touch)},
+        env={"BLOCKED_TARGETS": " ".join((*LINUX, *GNU, "universal-apple-darwin")), "SBOM_STUB": str(touch)},
     )
     assert result.returncode == 0, result.stderr
     assert not list(out.glob("*.tar.gz"))
@@ -432,7 +446,7 @@ def stub_sbom(release_repo, tmp_path, text):
     out.mkdir(parents=True)
     (tmp_path / "bin" / "docker").write_text(
         f'#!/bin/sh\ncase "$*" in *cyclonedx*) echo \'{text}\' > "$SBOM_STUB" ;; esac\nexit 0\n')
-    env = {"BLOCKED_TARGETS": " ".join((*LINUX, "universal-apple-darwin")),
+    env = {"BLOCKED_TARGETS": " ".join((*LINUX, *GNU, "universal-apple-darwin")),
            "SBOM_STUB": str(out / "bammetrics-1.2.3.cdx.json")}
     return out, env
 
@@ -611,7 +625,7 @@ WHEELS = (
     "bammetrics-1.2.3-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
     "bammetrics-1.2.3.tar.gz",
 )
-ALL_BLOCKED = " ".join((*LINUX, "universal-apple-darwin"))
+ALL_BLOCKED = " ".join((*LINUX, *GNU, "universal-apple-darwin"))
 
 
 @pytest.fixture
@@ -676,7 +690,7 @@ def test_missing_linux_gnu_target_refused(release_repo, tmp_path):
     assert result.returncode == 2
     assert "x86_64-unknown-linux-gnu" in result.stderr
     ok = release(release_repo, "--snapshot", "--dry-run",
-                 env={"BLOCKED_ARTIFACTS": "wheel-linux-x86_64 wheel-linux-aarch64"})
+                 env={"BLOCKED_ARTIFACTS": "wheel-linux-x86_64 wheel-linux-aarch64", "BLOCKED_TARGETS": " ".join(GNU)})
     assert ok.returncode == 0, ok.stderr
 
 
@@ -1139,3 +1153,142 @@ def test_wheel_check_preflight_names_corpus_and_binary(tmp_path):
     assert result.returncode == 2
     assert "tests/corpus/out" in result.stderr and "target/release/bammetrics" in result.stderr
     assert not (repo / "target").exists()
+
+
+# glibc libraries for Linux (scripts/embed-gnu.sh, E7).
+
+
+def test_dry_run_lists_the_gnu_builds_checks_and_tarballs(release_repo):
+    """Both gnu triples are built by scripts/embed-gnu.sh after the macOS libraries,
+    checked in the glibc image of their architecture, packed with the glibc Libs.private
+    and listed in SHA256SUMS, the leak check and the draft release."""
+    lines = planned(release_repo, "--snapshot")
+    mac = index_of(lines, "codesign --force --sign -")
+    glibc = release_env()["RUST_GLIBC_IMAGE"]
+    for target, platform in zip(GNU, ("linux/amd64", "linux/arm64")):
+        built = index_of(lines, "scripts/embed-gnu.sh", target)
+        assert built > mac
+        check = lines[index_of(lines, f"self-check libbammetrics {target}")]
+        assert "libbammetrics.so" in check and "libbammetrics.a" in check
+        docker = lines[index_of(lines, "--platform " + platform, glibc)]
+        assert "embed-gnu.sh --check" in docker
+        pc = lines[index_of(lines, "libbammetrics.pc", target)]
+        assert f"Libs.private: {GNU_LIBS}" in pc
+        tar = index_of(lines, "tar ", f"libbammetrics-1.2.3-{target}.tar.gz")
+        assert tar > built
+    sums = lines[index_of(lines, "shasum -a 256")]
+    scan = "\n".join(lines[index_of(lines, "leak check"):])
+    for target in GNU:
+        assert f"libbammetrics-1.2.3-{target}.tar.gz" in sums
+        assert f"libbammetrics-1.2.3-{target}.tar.gz" in scan
+
+
+def test_the_glibc_tarballs_are_published_and_need_zig(release_repo, tmp_path):
+    git(release_repo, "tag", "v1.2.3")
+    lines = planned(release_repo, "--tag", "--publish")
+    create = lines[index_of(lines, "gh release create v1.2.3")]
+    for target in GNU:
+        assert f"libbammetrics-1.2.3-{target}.tar.gz" in create
+    (tmp_path / "bin" / "zig").write_text("#!/bin/sh\necho 0.0.1\n")
+    wheels = "wheel-linux-x86_64 wheel-linux-aarch64"
+    blocked = release(release_repo, "--snapshot", "--dry-run", env={"BLOCKED_ARTIFACTS": wheels})
+    assert blocked.returncode == 2 and "ZIG_VERSION" in blocked.stderr
+    off = release(release_repo, "--snapshot", "--dry-run",
+                  env={"BLOCKED_ARTIFACTS": wheels, "BLOCKED_TARGETS": " ".join(GNU)})
+    assert off.returncode == 0, off.stderr
+
+
+def test_a_blocked_gnu_target_skips_its_build_and_tarball(release_repo):
+    result = release(release_repo, "--snapshot", "--dry-run",
+                     env={"BLOCKED_TARGETS": "aarch64-unknown-linux-gnu"})
+    assert result.returncode == 0, result.stderr
+    plan = [l for l in result.stdout.splitlines() if "brew_formula.py" not in l]
+    assert not any("aarch64-unknown-linux-gnu.tar.gz" in l and "libbammetrics" in l for l in plan)
+    assert not any("embed-gnu.sh" in l and "aarch64" in l for l in plan)
+    assert any("embed-gnu.sh" in l and "x86_64-unknown-linux-gnu" in l for l in plan)
+
+
+def test_the_gnu_libs_are_the_ones_the_spike_measured():
+    assert GNU_LIBS in (ROOT / "scripts" / "release.sh").read_text()
+
+
+FAKE_ZIG = """#!/bin/sh
+[ "$1" = version ] && { echo 0.17.1; exit 0; }
+echo "zig $*" >> "$STUB_LOG"
+"""
+FAKE_CARGO = r"""#!/bin/sh
+echo "cargo $*" >> "$STUB_LOG"
+case "$*" in *cdylib*) kind=cdylib ;; *) kind=staticlib ;; esac
+[ "$kind" = cdylib ] && for v in $(env | grep '^CARGO_TARGET_.*_LINKER=' | cut -d= -f2); do
+  "$v" --target=x -Wl,--fix-cortex-a53-843419 -Wl,-soname,libbammetrics.so a.o
+done
+triple=$(echo "$*" | /usr/bin/sed 's/.*--target \([^ ]*\).*/\1/')
+dir="$CARGO_TARGET_DIR/$triple/release"
+mkdir -p "$dir"
+if [ "$kind" = cdylib ]; then echo so > "$dir/libbammetrics_embed.so"; else echo a > "$dir/libbammetrics_embed.a"; fi
+"""
+FAKE_RUSTUP = """#!/bin/sh
+case "$*" in
+  "target list"*) printf 'x86_64-unknown-linux-gnu\naarch64-unknown-linux-gnu\n' ;;
+  *"rustc --print sysroot") echo "$STUB_SYSROOT" ;;
+  run*cargo*) shift 3; exec "$STUB_SYSROOT/bin/cargo" "$@" ;;
+esac
+"""
+
+
+@pytest.fixture
+def gnu_script(tmp_path):
+    repo = tmp_path / "gnu"
+    (repo / "scripts").mkdir(parents=True)
+    for name in ("embed-gnu.sh", "release.env"):
+        (repo / "scripts" / name).write_text((ROOT / "scripts" / name).read_text())
+    (repo / "scripts" / "embed-gnu.sh").chmod(0o755)
+    sysroot = tmp_path / "sysroot"
+    (sysroot / "bin").mkdir(parents=True)
+    bins = tmp_path / "bins"
+    bins.mkdir()
+    for name, text in (("zig", FAKE_ZIG), ("rustup", FAKE_RUSTUP)):
+        (bins / name).write_text(text)
+        (bins / name).chmod(0o755)
+    for name, text in (("cargo", FAKE_CARGO), ("rustc", "#!/bin/sh\n")):
+        (sysroot / "bin" / name).write_text(text)
+        (sysroot / "bin" / name).chmod(0o755)
+    log = tmp_path / "log"
+    env = {**os.environ, "PATH": f"{bins}{os.pathsep}{os.environ['PATH']}", "STUB_LOG": str(log),
+           "STUB_SYSROOT": str(sysroot)}
+    return repo, env, log
+
+
+def run_embed_gnu(repo, env, *args):
+    return subprocess.run([str(repo / "scripts" / "embed-gnu.sh"), *args], cwd=repo, env=env,
+                          capture_output=True, text=True)
+
+
+def test_embed_gnu_builds_both_libraries_per_architecture(gnu_script):
+    repo, env, log = gnu_script
+    result = run_embed_gnu(repo, env, *GNU)
+    assert result.returncode == 0, result.stderr
+    for target in GNU:
+        assert (repo / "target" / "embed" / target / "libbammetrics.so").read_text() == "so\n"
+        assert (repo / "target" / "embed" / target / "libbammetrics.a").read_text() == "a\n"
+    text = log.read_text()
+    for target in GNU:
+        assert f"cargo rustc --release --locked -p bammetrics-embed --lib --crate-type cdylib --target {target}" in text
+        assert f"cargo rustc --release --locked -p bammetrics-embed --lib --crate-type staticlib --target {target}" in text
+    assert "-C link-arg=-Wl,-soname,libbammetrics.so" in text
+
+
+def test_embed_gnu_linker_wrapper_filters_and_targets_glibc_2_17(gnu_script):
+    repo, env, log = gnu_script
+    assert run_embed_gnu(repo, env, GNU[1]).returncode == 0
+    zigs = [l for l in log.read_text().splitlines() if l.startswith("zig ")]
+    assert zigs == ["zig cc -target aarch64-linux-gnu.2.17 -Wl,-soname,libbammetrics.so a.o"]
+
+
+def test_embed_gnu_refuses_the_wrong_zig_and_an_unknown_target(gnu_script, tmp_path):
+    repo, env, _ = gnu_script
+    bad = run_embed_gnu(repo, env, "x86_64-unknown-linux-musl")
+    assert bad.returncode == 2 and "x86_64-unknown-linux-musl" in bad.stderr
+    (tmp_path / "bins" / "zig").write_text("#!/bin/sh\necho 0.0.1\n")
+    old = run_embed_gnu(repo, env, GNU[0])
+    assert old.returncode == 2 and "ZIG_VERSION" in old.stderr
