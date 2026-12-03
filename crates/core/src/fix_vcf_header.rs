@@ -36,7 +36,7 @@ use crate::registry::{self, Invocation, Opt, Tool};
 use crate::split_vcfs::{self, WriterOptions};
 use crate::stage::Counters;
 use crate::stage::variant::{BuildVariantTransform, VariantTransform, VcfLine};
-use crate::vcf::{Count, Encoder, StructuredLine, VcfHeader, VcfLines, java_compare};
+use crate::vcf::{Count, Dictionary, Encoder, StructuredLine, VcfHeader, VcfLines, java_compare};
 use crate::vcf_writer::{self, VcfFormat, VcfOptions, VcfWriter};
 
 pub use crate::vcf_writer::index_path;
@@ -268,6 +268,42 @@ fn rebuilt(path: &Path, input: &VcfHeader, n: i64) -> Result<VcfHeader> {
         .with_samples(sorted(input.samples())))
 }
 
+/// The dictionary of the index of a rebuilt header: its contigs in the
+/// order `new VCFHeader(HashSet, samples)` holds them, the iteration order
+/// of Picard's `HashSet` of the header lines. The set starts as
+/// `new HashSet<>(input lines)` (JDK 21: room for `max(n, 12)` lines at
+/// load factor 0.75) and doubles while it holds more than three quarters
+/// of its slots; the contig lines come out by slot, two in one slot in
+/// file order. `None` when the header has no `##contig` line.
+fn java_dictionary(input: &VcfHeader, out: &VcfHeader) -> Option<Dictionary> {
+    let contigs = out.dictionary()?;
+    let first = input.java_line_count().max(12);
+    let mut slots = first.saturating_mul(4).div_ceil(3).next_power_of_two();
+    while out.java_line_count() > slots / 4 * 3 {
+        slots *= 2;
+    }
+    let mask = (slots - 1) as u32;
+    let mut hashes = out.contig_hashes();
+    let mut order: Vec<usize> = (0..hashes.len()).collect();
+    order.sort_by_key(|&i| {
+        let hash = hashes[i].1 as u32;
+        (hash ^ (hash >> 16)) & mask
+    });
+    let mut dictionary = Dictionary::with_capacity(contigs.len());
+    for at in order {
+        let name = std::mem::take(&mut hashes[at].0);
+        // The dictionary keeps the first line of each name.
+        if dictionary
+            .iter()
+            .all(|c: &crate::vcf::Contig| c.name != name)
+            && let Some(contig) = contigs.iter().find(|c| c.name == name)
+        {
+            dictionary.push(contig.clone());
+        }
+    }
+    Some(dictionary)
+}
+
 /// The column of `input` each sample of `output` takes its genotype from,
 /// when the codec decodes the genotypes (the input's names out of sorted
 /// order) and the two orders differ; `None` when the text goes through.
@@ -334,7 +370,15 @@ pub fn fix_vcf_header(opts: &Options) -> Result<u64> {
     }
     check_version(&out, keeps_version)?;
     let picks = picks(&input, &out);
-    let mut writer = VcfWriter::create_shared(&opts.output, Arc::new(out), options)?;
+    // A rebuilt header is a new VCFHeader over a HashSet of lines: its
+    // dictionary, which the index names, is in the set's order.
+    let dictionary = if opts.header.is_none() {
+        java_dictionary(&input, &out).map(Arc::new)
+    } else {
+        None
+    };
+    let mut writer =
+        VcfWriter::create_indexed_by(&opts.output, Arc::new(out), options, dictionary)?;
     writer.read_under(&input, picks);
     let mut line = String::new();
     while lines.next_line(&mut line)? {

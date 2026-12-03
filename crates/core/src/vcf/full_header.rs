@@ -954,6 +954,58 @@ impl VcfHeader {
         }
     }
 
+    /// The lines a `java.util.HashSet` of this header's lines holds: each
+    /// kept line once (two lines of one text are one), the
+    /// `##fileformat` line among them, as `getMetaDataInInputOrder` gives
+    /// them.
+    pub fn java_line_count(&self) -> usize {
+        self.written_lines().len() + 1
+    }
+
+    /// Each `##contig` line in file order: its name (the `ID`) and
+    /// `VCFContigHeaderLine.hashCode` of the line as the codec read it, the
+    /// `n`th line numbered `n - 1`: `VCFHeaderLine` of key `contig` and an
+    /// empty value, the name, the hash of the `LinkedHashMap` of its
+    /// fields (the sum of `key.hashCode() ^ value.hashCode()`, a repeated
+    /// key holding its last value), the number.
+    pub fn contig_hashes(&self) -> Vec<(String, i32)> {
+        let hash = crate::java::string_hash_code;
+        let mut lines: Vec<Written> = self
+            .lines
+            .iter()
+            .copied()
+            .filter(|w| w.contig > 0)
+            .collect();
+        lines.sort_by_key(|w| w.contig);
+        lines
+            .iter()
+            .enumerate()
+            .filter_map(|(index, written)| {
+                let line = format!("##{}", self.line(*written));
+                let fields = parse_fields(after(&line, 9).ok()?, None, &[]).ok()?;
+                let mut map: Vec<(&str, &str)> = Vec::with_capacity(fields.len());
+                for (key, value) in &fields {
+                    match map.iter_mut().find(|(k, _)| *k == key.as_str()) {
+                        Some(held) => held.1 = value.as_str(),
+                        None => map.push((key.as_str(), value.as_str())),
+                    }
+                }
+                let name = value(&fields, "ID").unwrap_or_default();
+                let fields_hash = map
+                    .iter()
+                    .fold(0i32, |sum, (k, v)| sum.wrapping_add(hash(k) ^ hash(v)));
+                let line_hash = hash("contig").wrapping_mul(31);
+                let simple = line_hash
+                    .wrapping_mul(31)
+                    .wrapping_add(hash(&name))
+                    .wrapping_mul(31)
+                    .wrapping_add(fields_hash);
+                let index = i32::try_from(index).unwrap_or(i32::MAX);
+                Some((name, simple.wrapping_mul(31).wrapping_add(index)))
+            })
+            .collect()
+    }
+
     pub fn info(&self, id: &str) -> Option<&Definition> {
         self.infos.get(id)
     }

@@ -1471,3 +1471,18 @@ make_sites_only_vcf <- function(input, output, sample = NULL, create_index = NUL
 make_vcf_sample_name_map <- function(input, output) {
   .bm_tool("MakeVcfSampleNameMap", list(INPUT = input, OUTPUT = output))
 }
+
+#' FixVcfHeader: writes OUTPUT: every record of the VCF under the header of HEADER, or
+#' under its own header with a line added for each FILTER, INFO and FORMAT key it lacks,
+#' and an index beside it. Returns one row: the records written.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param header character (Picard HEADER)
+#' @param enforce_same_samples logical (Picard ENFORCE_SAME_SAMPLES)
+#' @param check_first_n_records integer (Picard CHECK_FIRST_N_RECORDS)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+fix_vcf_header <- function(input, output, header = NULL, enforce_same_samples = NULL, check_first_n_records = NULL, compression_level = NULL) {
+  .bm_tool("FixVcfHeader", list(INPUT = input, OUTPUT = output, HEADER = header, ENFORCE_SAME_SAMPLES = enforce_same_samples, CHECK_FIRST_N_RECORDS = check_first_n_records, COMPRESSION_LEVEL = compression_level))
+}

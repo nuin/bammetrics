@@ -408,3 +408,46 @@ fn a_transform_needs_header_and_leaves_its_files_to_the_write_step() {
     assert!(refused(&["I=in.vcf", "H=h.vcf", "O=o.vcf"]).contains("OUTPUT belongs to the VCF"));
     assert!(refused(&["I=in.vcf", "H=h.vcf", "COMPRESSION_LEVEL=1"]).contains("COMPRESSION_LEVEL"));
 }
+
+/// The index of a rebuilt header names its contigs in the order of
+/// Picard's `HashSet` of header lines (Picard 3.5.0 on these headers).
+#[test]
+fn a_rebuilt_dictionary_is_in_java_hash_set_order() {
+    let names = |contigs: &[(&str, u32)], extra: usize| {
+        let mut text = String::from("##fileformat=VCFv4.2\n");
+        for (name, length) in contigs {
+            text.push_str(&format!("##contig=<ID={name},length={length}>\n"));
+        }
+        for i in 0..extra {
+            text.push_str(&format!("##x{i}=y\n"));
+        }
+        text.push_str(
+            "##INFO=<ID=DP,Number=1,Type=Integer,Description=\"d\">\n\
+             #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n",
+        );
+        let input = VcfHeader::read(&mut text.as_bytes()).expect("header");
+        let added: Vec<StructuredLine> = PRIMARY_KEYS
+            .iter()
+            .filter_map(|id| StructuredLine::standard_format(id))
+            .collect();
+        let out = input.with_added(&added);
+        java_dictionary(&input, &out)
+            .expect("contigs")
+            .into_iter()
+            .map(|c| c.name)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(&[("c1", 5000), ("c2", 3000), ("c3", 1000)], 0),
+        ["c3", "c1", "c2"]
+    );
+    let five: Vec<(String, u32)> = (0..5).map(|i| (format!("chr{i}"), 1000 + i)).collect();
+    let five: Vec<(&str, u32)> = five.iter().map(|(n, l)| (n.as_str(), *l)).collect();
+    assert_eq!(names(&five, 0), ["chr1", "chr2", "chr3", "chr4", "chr0"]);
+    let nine: Vec<(String, u32)> = (0..9).map(|i| (format!("chr{i}"), 1000 + i)).collect();
+    let nine: Vec<(&str, u32)> = nine.iter().map(|(n, l)| (n.as_str(), *l)).collect();
+    assert_eq!(
+        names(&nine, 3)[..6],
+        ["chr1", "chr7", "chr2", "chr8", "chr3", "chr4"]
+    );
+}
