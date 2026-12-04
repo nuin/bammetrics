@@ -1,0 +1,4 @@
+@HD	VN:1.6
+@SQ	SN:t1	LN:5000	M5:674bf5f46679722210424555df17025a	AS:tgt	SP:synthetic	UR:tgt.fa
+@SQ	SN:t2	LN:3000	M5:974de54e0ca8e2f75e93488523100f1c	AS:tgt	SP:synthetic	UR:tgt.fa
+@SQ	SN:t3	LN:800	M5:3d270fe6a87e8ad3e8e60f65dad9e9bb	AS:tgt	SP:synthetic	UR:tgt.fa
