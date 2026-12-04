@@ -1077,6 +1077,8 @@ fn every_registry_tool_is_in_the_matrix() {
     // the two.
     // MergePedIntoVcf needs a PED, a MAP and a thresholds file beside the VCF:
     // tests/merge_ped_into_vcf.rs compares its spellings.
+    // LiftoverVcf needs a chain, a target FASTA and a reject file:
+    // tests/liftover_vcf.rs compares its spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
         "FifoBuffer",
@@ -1085,13 +1087,14 @@ fn every_registry_tool_is_in_the_matrix() {
         "PositionBasedDownsampleSam",
         "CheckTerminatorBlock",
         "MergePedIntoVcf",
+        "LiftoverVcf",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 87);
+    assert_eq!(classes.len(), 88);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

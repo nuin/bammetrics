@@ -120,6 +120,55 @@ fn the_verb_lifts_and_rejects() {
     fs::remove_dir_all(dir).expect("clean");
 }
 
+/// The verb's spellings and the Picard face's write the same files.
+#[test]
+fn the_verb_and_the_picard_face_write_the_same_files() {
+    let dir = fresh_dir("faces");
+    let d = |name: &str| dir.join(name).display().to_string();
+    ok(&[
+        "LiftoverVcf",
+        &format!("I={CALLS_GZ}"),
+        &format!("O={}", d("p.vcf")),
+        &format!("REJECT={}", d("p_rej.vcf")),
+        &format!("C={CHAIN}"),
+        &format!("R={TARGET}"),
+        "WRITE_ORIGINAL_POSITION=true",
+        "RECOVER_SWAPPED_REF_ALT=true",
+        "TAGS_TO_REVERSE=AF2",
+        "LIFTOVER_MIN_MATCH=0.5",
+        "VERBOSITY=ERROR",
+    ]);
+    ok(&[
+        "liftover-vcf",
+        "-i",
+        CALLS_GZ,
+        "-C",
+        CHAIN,
+        "--reference",
+        TARGET,
+        "--reject",
+        &d("v_rej.vcf"),
+        "--write-original-position",
+        "--recover-swapped-ref-alt=true",
+        "--TAGS_TO_REVERSE",
+        "AF2",
+        "LIFTOVER_MIN_MATCH=0.5",
+        "-q",
+        "-o",
+        &d("v.vcf"),
+    ]);
+    assert_eq!(text(Path::new(&d("p.vcf"))), text(Path::new(&d("v.vcf"))));
+    assert_eq!(
+        text(Path::new(&d("p_rej.vcf"))),
+        text(Path::new(&d("v_rej.vcf")))
+    );
+    assert_eq!(
+        fs::read(d("p.vcf.idx")).map(|b| b.len()).ok(),
+        fs::read(d("v.vcf.idx")).map(|b| b.len()).ok()
+    );
+    fs::remove_dir_all(dir).expect("clean");
+}
+
 #[test]
 fn chained_equals_staged_at_every_position() {
     let dir = fresh_dir("positions");

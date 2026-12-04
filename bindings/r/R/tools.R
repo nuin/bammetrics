@@ -1636,3 +1636,33 @@ combine_genotyping_array_vcfs <- function(input, output, create_index = NULL, co
 merge_ped_into_vcf <- function(original_vcf, ped_file, map_file, zcall_thresholds_file, zcall_version, output, compression_level = NULL) {
   .bm_tool("MergePedIntoVcf", list(ORIGINAL_VCF = original_vcf, PED_FILE = ped_file, MAP_FILE = map_file, ZCALL_THRESHOLDS_FILE = zcall_thresholds_file, ZCALL_VERSION = zcall_version, OUTPUT = output, COMPRESSION_LEVEL = compression_level))
 }
+
+#' LiftoverVcf: no rows; OUTPUT gets the records of INPUT lifted over CHAIN onto
+#' REFERENCE_SEQUENCE, sorted by the target dictionary, and REJECT the records that did
+#' not lift, each with its reason as a filter.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param chain character (Picard CHAIN)
+#' @param reject character (Picard REJECT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param warn_on_missing_contig logical (Picard WARN_ON_MISSING_CONTIG)
+#' @param log_failed_intervals logical (Picard LOG_FAILED_INTERVALS)
+#' @param write_original_position logical (Picard WRITE_ORIGINAL_POSITION)
+#' @param write_original_alleles logical (Picard WRITE_ORIGINAL_ALLELES)
+#' @param liftover_min_match numeric (Picard LIFTOVER_MIN_MATCH)
+#' @param allow_missing_fields_in_header logical (Picard ALLOW_MISSING_FIELDS_IN_HEADER)
+#' @param recover_swapped_ref_alt logical (Picard RECOVER_SWAPPED_REF_ALT)
+#' @param tags_to_reverse character vector (Picard TAGS_TO_REVERSE)
+#' @param tags_to_drop character vector (Picard TAGS_TO_DROP)
+#' @param disable_sort logical (Picard DISABLE_SORT)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param verbosity character (Picard VERBOSITY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+liftover_vcf <- function(input, output, chain, reject, reference_sequence, warn_on_missing_contig = NULL, log_failed_intervals = NULL, write_original_position = NULL, write_original_alleles = NULL, liftover_min_match = NULL, allow_missing_fields_in_header = NULL, recover_swapped_ref_alt = NULL, tags_to_reverse = NULL, tags_to_drop = NULL, disable_sort = NULL, max_records_in_ram = NULL, create_index = NULL, compression_level = NULL, tmp_dir = NULL, validation_stringency = NULL, verbosity = NULL) {
+  .bm_tool("LiftoverVcf", list(INPUT = input, OUTPUT = output, CHAIN = chain, REJECT = reject, REFERENCE_SEQUENCE = reference_sequence, WARN_ON_MISSING_CONTIG = warn_on_missing_contig, LOG_FAILED_INTERVALS = log_failed_intervals, WRITE_ORIGINAL_POSITION = write_original_position, WRITE_ORIGINAL_ALLELES = write_original_alleles, LIFTOVER_MIN_MATCH = liftover_min_match, ALLOW_MISSING_FIELDS_IN_HEADER = allow_missing_fields_in_header, RECOVER_SWAPPED_REF_ALT = recover_swapped_ref_alt, TAGS_TO_REVERSE = tags_to_reverse, TAGS_TO_DROP = tags_to_drop, DISABLE_SORT = disable_sort, MAX_RECORDS_IN_RAM = max_records_in_ram, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency, VERBOSITY = verbosity))
+}

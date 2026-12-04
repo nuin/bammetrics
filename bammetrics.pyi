@@ -1931,6 +1931,34 @@ def merge_ped_into_vcf(
     the zCall alleles of PED_FILE (GT, GTZ), the original one kept as GTA, and zthresh_X
     and zthresh_Y from the thresholds file. Returns one row: the records written."""
 
+def liftover_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    chain: _Path,
+    reject: _Path,
+    reference_sequence: _Path,
+    warn_on_missing_contig: bool | None = None,
+    log_failed_intervals: bool | None = None,
+    write_original_position: bool | None = None,
+    write_original_alleles: bool | None = None,
+    liftover_min_match: float | None = None,
+    allow_missing_fields_in_header: bool | None = None,
+    recover_swapped_ref_alt: bool | None = None,
+    tags_to_reverse: str | Sequence[str] | None = None,
+    tags_to_drop: str | Sequence[str] | None = None,
+    disable_sort: bool | None = None,
+    max_records_in_ram: int | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    validation_stringency: str | None = None,
+    verbosity: str | None = None,
+) -> list[dict[str, Any]]:
+    """LiftoverVcf: no rows; OUTPUT gets the records of INPUT lifted over CHAIN onto
+    REFERENCE_SEQUENCE, sorted by the target dictionary, and REJECT the records that did
+    not lift, each with its reason as a filter."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2204,6 +2232,7 @@ _StepVerb = Literal[
     "filter_vcf",
     "fix_vcf_header",
     "sort_vcf",
+    "liftover_vcf",
     "find_mendelian_violations",
     "merge_ped_into_vcf",
     "write",
