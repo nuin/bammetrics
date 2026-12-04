@@ -17,9 +17,16 @@
 //!   sample.
 //! - The output header is `smartMergeHeaders` of the input headers
 //!   ([`crate::vcf::merge_header`]), written as `VCFv4.2`.
-//! - Records sort by the merged header's `##contig` order, then `POS`,
-//!   stably: records of one place keep their input order, then file order.
-//!   A record on a contig the header lacks fails once there are two
+//! - Records sort by the merged header's `##contig` order, then `POS`.
+//!   Records of one place come in Picard's order: its sort takes the
+//!   records in runs of `MAX_RECORDS_IN_RAM` (inputs in the order given,
+//!   each in file order), sorts each run with `Arrays.parallelSort` and
+//!   merges the runs, ties to the earlier run. `parallelSort` keeps the
+//!   input order of at most 8,192 records; past that, on a machine of more
+//!   than two processors, it moves some equal records
+//!   ([`crate::java_parallel_sort`]), and so does this sort, for the
+//!   processors of the machine it runs on.
+//! - A record on a contig the header lacks fails once there are two
 //!   records (Picard's `NullPointerException` in its comparator); one
 //!   record alone is written, unless a `.tbi` is asked for.
 //! - At most `MAX_RECORDS_IN_RAM` records (default 500,000) Picard writes
@@ -39,6 +46,7 @@
 //! In a chain, one VCF stream is sorted ([`variant_transform`], stream
 //! `sorted`): the lines are held until the stream ends.
 
+use std::io::{BufReader, BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -46,7 +54,7 @@ use crate::error::{Error, Result};
 use crate::metric::ToolOutput;
 use crate::registry::{self, Invocation, Opt, Tool};
 use crate::sam_text::Stringency;
-use crate::spill::TempDir;
+use crate::spill::{DirRef, Spill as _, TempDir};
 use crate::split_vcfs::{self, WriterOptions};
 use crate::stage::Counters;
 use crate::stage::variant::{BuildVariantTransform, VariantTransform, VcfLine};
@@ -514,15 +522,61 @@ fn sort_checks(headers: &Headers, records_in_ram: i64) -> Result<Comparator> {
     Ok(comparator)
 }
 
-/// Records pushed by contig index, with the first contig the comparator
-/// lacks.
+/// The most records of a Picard run held in memory before they go to a
+/// file: `parallelSort` keeps the input order of up to this many.
+const HELD_RUN: usize = 8192;
+
+/// Records pushed by contig index in the order htsjdk's sort leaves them,
+/// with the first contig the comparator lacks.
+///
+/// Picard's `SortingCollection` sorts each run of `MAX_RECORDS_IN_RAM`
+/// records (all of them when fewer) with `Arrays.parallelSort`
+/// ([`crate::java_parallel_sort`]) and merges the runs, ties to the
+/// earlier run. Each item's `tie` is its run's first record number plus
+/// its place in that run's sorted order, so the sort here, by (contig,
+/// start, tie), gives Picard's order whatever its own runs are. A run of
+/// more than [`HELD_RUN`] records waits in a file until its order is
+/// known.
 struct Pushing<'d> {
     sorter: VcfSorter<'d>,
+    dir: DirRef<'d>,
     comparator: Comparator,
     unknown: Option<String>,
+    /// Picard's `MAX_RECORDS_IN_RAM`.
+    run_size: u64,
+    parallelism: usize,
+    /// The records of the current run while they are few.
+    held: Vec<SortItem>,
+    /// The records of the current run once they are many.
+    waiting: Option<(PathBuf, BufWriter<std::fs::File>)>,
+    /// The key of each record of the current run.
+    keys: Vec<(u32, i32)>,
+    pushed: u64,
+    scratch: Vec<u8>,
 }
 
-impl Pushing<'_> {
+impl<'d> Pushing<'d> {
+    fn new(
+        sorter: VcfSorter<'d>,
+        dir: DirRef<'d>,
+        comparator: Comparator,
+        records_in_ram: i64,
+    ) -> Self {
+        Self {
+            sorter,
+            dir,
+            comparator,
+            unknown: None,
+            run_size: u64::try_from(records_in_ram).unwrap_or(u64::MAX).max(1),
+            parallelism: crate::java_parallel_sort::common_parallelism(),
+            held: Vec::new(),
+            waiting: None,
+            keys: Vec::new(),
+            pushed: 0,
+            scratch: Vec::new(),
+        }
+    }
+
     /// Push the record `line` of input `input`; a line the codec skips is
     /// not one.
     fn push(&mut self, input: u16, line: &str) -> Result<()> {
@@ -537,12 +591,99 @@ impl Pushing<'_> {
                 u32::MAX
             }
         };
-        self.sorter.push(SortItem {
+        let item = SortItem {
             contig,
             start: place.start as i32,
+            tie: 0,
             input,
             line: line.into(),
-        })
+        };
+        self.keys.push((item.contig, item.start));
+        self.pushed += 1;
+        match &mut self.waiting {
+            Some((path, out)) => {
+                self.scratch.clear();
+                item.encode(&mut self.scratch);
+                out.write_all(&self.scratch)
+                    .map_err(|source| Error::Output {
+                        path: path.clone(),
+                        source,
+                    })?;
+            }
+            None => {
+                self.held.push(item);
+                if self.held.len() > HELD_RUN && self.parallelism > 1 {
+                    self.wait_in_file()?;
+                }
+            }
+        }
+        if self.keys.len() as u64 == self.run_size {
+            self.end_run()?;
+        }
+        Ok(())
+    }
+
+    /// Move the held records of the run to a file.
+    fn wait_in_file(&mut self) -> Result<()> {
+        let (path, file) = self.dir.create_file("sort-vcf-run")?;
+        let mut out = BufWriter::with_capacity(1 << 20, file);
+        for item in self.held.drain(..) {
+            self.scratch.clear();
+            item.encode(&mut self.scratch);
+            out.write_all(&self.scratch)
+                .map_err(|source| Error::Output {
+                    path: path.clone(),
+                    source,
+                })?;
+        }
+        self.waiting = Some((path, out));
+        Ok(())
+    }
+
+    /// The run is whole: each record goes to the sort with its place.
+    fn end_run(&mut self) -> Result<()> {
+        let first = self.pushed - self.keys.len() as u64;
+        let keys = std::mem::take(&mut self.keys);
+        let Some((path, out)) = self.waiting.take() else {
+            // At most `HELD_RUN` records, or one thread: a stable sort.
+            for (at, mut item) in self.held.drain(..).enumerate() {
+                item.tie = first + at as u64;
+                self.sorter.push(item)?;
+            }
+            return Ok(());
+        };
+        let comparator = &self.comparator;
+        let order = crate::java_parallel_sort::order(&keys, self.parallelism, |a, b| {
+            comparator.compare_keys(*a, *b)
+        });
+        drop(keys);
+        let mut place = vec![0u32; order.len()];
+        for (at, &record) in order.iter().enumerate() {
+            place[record as usize] = at as u32;
+        }
+        drop(order);
+        let read = |source| Error::Input {
+            path: path.clone(),
+            source,
+        };
+        out.into_inner().map_err(|e| read(e.into_error()))?;
+        let mut input =
+            BufReader::with_capacity(1 << 20, std::fs::File::open(&path).map_err(read)?);
+        for &at in &place {
+            let mut item = SortItem::decode(&mut input)
+                .map_err(read)?
+                .ok_or_else(|| read(std::io::ErrorKind::UnexpectedEof.into()))?;
+            item.tie = first + u64::from(at);
+            self.sorter.push(item)?;
+        }
+        drop(input);
+        self.dir.remove(&path);
+        Ok(())
+    }
+
+    /// The records pushed so far.
+    fn count(&self) -> u64 {
+        self.pushed
     }
 
     /// The failure Picard meets at the sort: a contig the header lacks
@@ -551,13 +692,21 @@ impl Pushing<'_> {
         let Some(contig) = &self.unknown else {
             return Ok(());
         };
-        if self.sorter.count() >= 2 {
+        if self.pushed >= 2 {
             return Err(unknown_contig(contig));
         }
         if index_bgzf {
             return Err(unknown_contig_index(contig));
         }
         Ok(())
+    }
+
+    /// Every record in Picard's order.
+    fn finish(mut self) -> Result<SortedItems<'d>> {
+        if !self.keys.is_empty() {
+            self.end_run()?;
+        }
+        self.sorter.finish()
     }
 }
 
@@ -594,11 +743,12 @@ pub fn sort(opts: &Options) -> Result<u64> {
     let limit = usize::try_from(opts.records_in_ram)
         .unwrap_or(SORT_RECORDS)
         .min(SORT_RECORDS);
-    let mut pushing = Pushing {
-        sorter: VcfSorter::new(&dir, limit, opts.writer.threads),
+    let mut pushing = Pushing::new(
+        VcfSorter::new(&dir, limit, opts.writer.threads),
+        DirRef::Borrowed(&dir),
         comparator,
-        unknown: None,
-    };
+        opts.records_in_ram,
+    );
     let mut line = String::new();
     for (at, path) in opts.inputs.iter().enumerate() {
         let mut lines = VcfLines::open(path)?;
@@ -610,7 +760,7 @@ pub fn sort(opts: &Options) -> Result<u64> {
         }
     }
     pushing.check(vcf_options.index && format == VcfFormat::Bgzf)?;
-    let records = pushing.sorter.count();
+    let records = pushing.count();
     let mut encoding = Encoding::new(
         &headers,
         records,
@@ -620,7 +770,7 @@ pub fn sort(opts: &Options) -> Result<u64> {
     let mut writer =
         VcfWriter::create_shared(&opts.output, Arc::clone(&headers.output), vcf_options)?;
     let mut text = String::new();
-    for (n, item) in pushing.sorter.finish()?.enumerate() {
+    for (n, item) in pushing.finish()?.enumerate() {
         let item = item?;
         encoding.encode(&item, &mut text).map_err(|message| {
             Error::Metric(format!(
@@ -686,11 +836,12 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
             .unwrap_or(SORT_RECORDS)
             .min(SORT_RECORDS);
         Ok(Box::new(SortTransform {
-            pushing: Some(Pushing {
-                sorter: VcfSorter::shared(Arc::clone(&dir), limit, threads),
+            pushing: Some(Pushing::new(
+                VcfSorter::shared(Arc::clone(&dir), limit, threads),
+                DirRef::Shared(Arc::clone(&dir)),
                 comparator,
-                unknown: None,
-            }),
+                records_in_ram,
+            )),
             sorted: None,
             encoding: None,
             headers,
@@ -737,14 +888,14 @@ impl VariantTransform for SortTransform {
     fn finish(&mut self, out: &mut Vec<VcfLine>) -> Result<()> {
         if let Some(pushing) = self.pushing.take() {
             pushing.check(false)?;
-            let records = pushing.sorter.count();
+            let records = pushing.count();
             self.encoding = Some(Encoding::new(
                 &self.headers,
                 records,
                 self.records_in_ram,
                 self.lenient,
             ));
-            self.sorted = Some(pushing.sorter.finish()?);
+            self.sorted = Some(pushing.finish()?);
         }
         let (Some(sorted), Some(encoding)) = (&mut self.sorted, &mut self.encoding) else {
             return Ok(());

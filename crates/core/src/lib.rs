@@ -67,6 +67,7 @@ pub mod intervals;
 pub mod java;
 pub mod java_date;
 pub mod java_hash_set;
+pub mod java_parallel_sort;
 pub mod java_priority_queue;
 pub mod java_random;
 pub mod jumping_library;

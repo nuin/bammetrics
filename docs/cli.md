@@ -2649,10 +2649,16 @@ in one VCF under the merged header.
   an `INFO` or `FORMAT` line of the same type and another `Number` turned to `Number=.`,
   `Integer` against `Float` keeping the first, any other type pair exiting 1. It is written
   as `VCFv4.2`.
-- Records sort by the header's `##contig` order, then `POS`. Records of one place keep
-  their order: the inputs in the order given, then the file order. With two or more
-  records, a record on a contig the header lacks exits 1 (Picard's `NullPointerException`);
-  one record alone is written, except into a `.vcf.gz` with its `.tbi`.
+- Records sort by the header's `##contig` order, then `POS`. Records of one place come in
+  Picard's order: the inputs in the order given, each in file order, cut in runs of
+  `--max-records-in-ram`; each run sorted by Java's `Arrays.parallelSort`, then the runs
+  merged, ties to the earlier run. `parallelSort` keeps the input order of a run of at most
+  8,192 records; past that, on a machine of more than two processors, it moves some
+  records of one place, by a rule that depends on the processor count. bammetrics takes
+  the same order for the processors of the machine it runs on.
+- With two or more records, a record on a contig the header lacks exits 1 (Picard's
+  `NullPointerException`); one record alone is written, except into a `.vcf.gz` with its
+  `.tbi`.
 - `--max-records-in-ram N` (default 500000, 1 or more) is Picard's: past N records each
   record is written under the output header and read back before it is written, as Picard's
   sort does. The sort itself holds at most 500000 records and 256 MiB, BGZF level 1 runs

@@ -4,9 +4,9 @@
 //! merged ties-earlier).
 //!
 //! Each record goes in as a [`SortItem`]: the contig index and start the
-//! caller read from it, the input it came from and its line. The order is
-//! (contig, start) and nothing else, so records of one place come back in
-//! the order they were pushed, across spills too ([`crate::spill::Sorter`]
+//! caller read from it, its place among records of one (contig, start),
+//! the input it came from and its line. Items of one key come back in the
+//! order they were pushed, across spills too ([`crate::spill::Sorter`]
 //! merges ties to the earlier run). The buffer holds at most the
 //! `MAX_RECORDS_IN_RAM` given and at most [`SORT_BYTES`] of lines; runs are
 //! BGZF level 1 under the first `TMP_DIR`.
@@ -36,6 +36,9 @@ pub struct SortItem {
     pub contig: u32,
     /// `POS` as a Java `int`.
     pub start: i32,
+    /// The place among records of one (contig, start): the order htsjdk's
+    /// sort leaves them in ([`crate::sort_vcf`] gives it).
+    pub tie: u64,
     /// The index of the input the line came from.
     pub input: u16,
     /// The record line, without its line end.
@@ -43,11 +46,11 @@ pub struct SortItem {
 }
 
 impl Ord for SortItem {
-    /// Contig, then start. The comparator compares with Java `int`
-    /// subtraction; both are the same order for starts of one sign, which
-    /// is every start the codec reads (`POS` of 0 or more).
+    /// Contig, then start, then the tie. The comparator compares with Java
+    /// `int` subtraction; both are the same order for starts of one sign,
+    /// which is every start the codec reads (`POS` of 0 or more).
     fn cmp(&self, other: &Self) -> Ordering {
-        (self.contig, self.start).cmp(&(other.contig, other.start))
+        (self.contig, self.start, self.tie).cmp(&(other.contig, other.start, other.tie))
     }
 }
 
@@ -61,6 +64,7 @@ impl Spill for SortItem {
     fn encode(&self, out: &mut Vec<u8>) {
         put_u64(out, u64::from(self.contig));
         put_i64(out, i64::from(self.start));
+        put_u64(out, self.tie);
         put_u64(out, u64::from(self.input));
         put_bytes(out, self.line.as_bytes());
     }
@@ -73,12 +77,14 @@ impl Spill for SortItem {
             |what: &str| io::Error::new(io::ErrorKind::InvalidData, format!("spill file: {what}"));
         let contig = u32::try_from(contig).map_err(|_| bad("a contig index past 32 bits"))?;
         let start = i32::try_from(need_i64(input)?).map_err(|_| bad("a start past 32 bits"))?;
+        let tie = need_u64(input)?;
         let from =
             u16::try_from(need_u64(input)?).map_err(|_| bad("an input index past 16 bits"))?;
         let line = String::from_utf8(need_bytes(input)?).map_err(|_| bad("a line not UTF-8"))?;
         Ok(Some(Self {
             contig,
             start,
+            tie,
             input: from,
             line: line.into_boxed_str(),
         }))
@@ -110,7 +116,8 @@ impl<'d> VcfSorter<'d> {
         Self::in_dir(DirRef::Borrowed(dir), records, threads)
     }
 
-    fn in_dir(dir: DirRef<'d>, records: usize, threads: usize) -> Self {
+    /// [`VcfSorter::new`] in a directory given borrowed or shared.
+    pub fn in_dir(dir: DirRef<'d>, records: usize, threads: usize) -> Self {
         Self {
             sorter: Sorter::in_dir(dir, "sort-vcf", records)
                 .byte_limit(SORT_BYTES)
@@ -177,6 +184,7 @@ mod tests {
         SortItem {
             contig,
             start,
+            tie: 0,
             input,
             line: line.into(),
         }
@@ -288,7 +296,8 @@ mod tests {
 
     #[test]
     fn items_round_trip_through_a_run() {
-        let one = item(u32::MAX, i32::MIN, u16::MAX, "x\ty\u{e9}");
+        let mut one = item(u32::MAX, i32::MIN, u16::MAX, "x\ty\u{e9}");
+        one.tie = u64::MAX;
         let mut bytes = Vec::new();
         one.encode(&mut bytes);
         let mut input = &bytes[..];
