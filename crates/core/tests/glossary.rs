@@ -95,6 +95,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a VCF gathered from several: no metrics file, no row, no column",
     ),
     (
+        "MergePedIntoVcf",
+        "writes a VCF with zCall genotypes: no metrics file, no row, no column",
+    ),
+    (
         "MergeSamFiles",
         "writes a BAM merged from several: no metrics file, no row, no column",
     ),

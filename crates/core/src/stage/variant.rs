@@ -380,6 +380,13 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
         strict_only: false,
         tabix_without_dictionary: true,
     },
+    VariantTransformRow {
+        tool: "MergePedIntoVcf",
+        build: crate::merge_ped_into_vcf::variant_transform,
+        label: "zcalled",
+        strict_only: false,
+        tabix_without_dictionary: true,
+    },
 ];
 
 /// The row of `tool` as a transform of a variant stream; `None` for a

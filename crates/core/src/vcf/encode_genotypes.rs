@@ -622,6 +622,47 @@ pub(super) fn extended_keys(
     Ok(keys)
 }
 
+/// The first genotype of a record as `MergePedIntoVcf` reads it: its
+/// allele indexes (`None` a no-call; empty when there is no `GT`) and its
+/// extended attributes, a repeated key holding its last value.
+pub struct Original {
+    pub alleles: Vec<Option<usize>>,
+    pub extended: Vec<(String, String)>,
+}
+
+/// Decode `text` (`FORMAT` and the samples) of a record with `alleles`
+/// alleles and give the first genotype; `None` when the header has no
+/// sample. Every genotype is decoded, so the codec's errors come here.
+pub(super) fn original(
+    header: &VcfHeader,
+    text: &str,
+    alleles: usize,
+    site: &Site,
+) -> Result<Option<Original>, String> {
+    let place = format!(" at {}:{}", site.contig, site.start);
+    let genotypes = decode_all(
+        text,
+        header.samples().len(),
+        alleles,
+        header.minor() >= 3,
+        &place,
+    )?;
+    let Some(first) = genotypes.samples.first() else {
+        return Ok(None);
+    };
+    let mut extended: Vec<(String, String)> = Vec::new();
+    for (key, value) in &first.attributes {
+        match extended.iter_mut().find(|(k, _)| k == key) {
+            Some(slot) => slot.1 = value.to_string(),
+            None => extended.push(((*key).to_owned(), value.to_string())),
+        }
+    }
+    Ok(Some(Original {
+        alleles: first.alleles.in_(&genotypes.alleles).to_vec(),
+        extended,
+    }))
+}
+
 /// `GenotypesContext.subsetToSamples` over the genotypes of `text`, then
 /// `appendGenotypeData` under `output`: every sample of `input` decoded
 /// (their errors come first: the lazy context decodes them all), then one

@@ -219,6 +219,10 @@ fn zcall_allele_of_two_characters_fails() {
         error,
         "java.lang.ArrayIndexOutOfBoundsException: Index 9 out of bounds for length 9"
     );
+    // A wide first allele fails before the missing second is looked up.
+    let error =
+        message(zcall(b"F S 0 0 1 -9 A B CD\n", b"1 rs1 0 1\n1 rs2 0 2\n").expect_err("wide"));
+    assert_eq!(error, malformed);
     let error = message(zcall(b"", b"1 rs1 0 1\n").expect_err("empty PED"));
     assert_eq!(
         error,

@@ -103,6 +103,16 @@ impl InfoMap {
         self.0.is_empty()
     }
 
+    /// Set `key` to `value`, replacing an earlier value.
+    pub fn set(&mut self, key: &str, value: InfoValue) {
+        self.0.insert(JavaKey(key.to_owned()), value);
+    }
+
+    /// Drop `key`.
+    pub fn remove(&mut self, key: &str) {
+        self.0.remove(&JavaKey(key.to_owned()));
+    }
+
     /// The keys and values in written order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &InfoValue)> {
         self.0
@@ -183,6 +193,7 @@ pub fn write_info(
         }
         out.push_str(key);
         if let InfoValue::Text(value) = value
+            && !value.is_empty()
             && definition.is_none_or(|d| d.count != Count::Fixed(0))
         {
             out.push('=');
@@ -385,7 +396,7 @@ impl Encoder {
 
 /// The alternates `parseAlleles` keeps, as `Allele.getDisplayString`
 /// prints them.
-fn alternates(text: &str) -> Vec<String> {
+pub(super) fn alternates(text: &str) -> Vec<String> {
     let alts = if text.contains(',') {
         java_split(text, ',')
     } else {
@@ -465,6 +476,12 @@ pub fn format_quality(quality: f64) -> String {
 /// up at the second decimal (`FormattedFloatingDecimal.applyPrecision`
 /// looks at the first digit dropped).
 pub fn format_fixed2(value: f64) -> String {
+    format_fixed(value, 2)
+}
+
+/// Java's `%.Nf` for `decimals` fraction digits, rounded as
+/// [`format_fixed2`] is.
+pub fn format_fixed(value: f64, decimals: usize) -> String {
     if value.is_nan() {
         return "NaN".to_owned();
     }
@@ -480,7 +497,7 @@ pub fn format_fixed2(value: f64) -> String {
         .map(|b| b - b'0')
         .collect();
     // The digits before the point of `value * 100`.
-    let whole = exponent + 1 + 2;
+    let whole = exponent + 1 + decimals as i64;
     let mut kept: Vec<u8> = if whole <= 0 {
         Vec::new()
     } else {
@@ -509,13 +526,13 @@ pub fn format_fixed2(value: f64) -> String {
             kept.insert(0, 1);
         }
     }
-    while kept.len() < 3 {
+    while kept.len() < decimals + 1 {
         kept.insert(0, 0);
     }
-    while kept.len() > 3 && kept[0] == 0 {
+    while kept.len() > decimals + 1 && kept[0] == 0 {
         kept.remove(0);
     }
-    let split = kept.len() - 2;
+    let split = kept.len() - decimals;
     let mut out = String::with_capacity(kept.len() + 2);
     if value.is_sign_negative() {
         out.push('-');
@@ -526,9 +543,88 @@ pub fn format_fixed2(value: f64) -> String {
     out
 }
 
+/// Java's `%.3e`: four significant digits of the shortest decimal form,
+/// rounded half up, the exponent signed with at least two digits.
+fn format_exponent3(value: f64) -> String {
+    let scientific = format!("{:e}", value.abs());
+    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
+    let mut exponent: i64 = exponent.parse().unwrap_or(0);
+    let digits: Vec<u8> = mantissa
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .map(|b| b - b'0')
+        .collect();
+    let mut kept: Vec<u8> = (0..4)
+        .map(|i| digits.get(i).copied().unwrap_or(0))
+        .collect();
+    if digits.get(4).is_some_and(|d| *d >= 5) {
+        let mut carry = true;
+        for digit in kept.iter_mut().rev() {
+            if *digit == 9 {
+                *digit = 0;
+            } else {
+                *digit += 1;
+                carry = false;
+                break;
+            }
+        }
+        if carry {
+            kept = vec![1, 0, 0, 0];
+            exponent += 1;
+        }
+    }
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    let (exponent_sign, magnitude) = if exponent < 0 {
+        ('-', -exponent)
+    } else {
+        ('+', exponent)
+    };
+    format!(
+        "{sign}{}.{}{}{}e{exponent_sign}{magnitude:02}",
+        kept[0], kept[1], kept[2], kept[3]
+    )
+}
+
+/// `VCFEncoder.formatVCFDouble`: `%.2f` from 1 up, `%.3f` from 0.01,
+/// `%.3e` below that down to 1e-20, else `0.00`.
+pub fn format_vcf_double(value: f64) -> String {
+    if value < 1.0 {
+        if value < 0.01 {
+            if value.abs() >= 1e-20 {
+                return format_exponent3(value);
+            }
+            return "0.00".to_owned();
+        }
+        return format_fixed(value, 3);
+    }
+    format_fixed(value, 2)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vcf_doubles_print_as_the_encoder_prints_them() {
+        let cases = [
+            (0.0, "0.00"),
+            (1.0, "1.00"),
+            (0.5, "0.500"),
+            (1.0 / 3.0, "0.333"),
+            (2.0 / 3.0, "0.667"),
+            (0.005, "5.000e-03"),
+            (0.0049995, "5.000e-03"),
+            (0.00012345, "1.235e-04"),
+            (0.01, "0.010"),
+            (1e-21, "0.00"),
+            (1e-20, "1.000e-20"),
+            (2.5, "2.50"),
+            (0.9995, "1.000"),
+        ];
+        for (value, expected) in cases {
+            assert_eq!(format_vcf_double(value), expected, "{value}");
+        }
+    }
 
     #[test]
     fn qualities_print_as_java_formats_them() {

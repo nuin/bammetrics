@@ -390,6 +390,7 @@ table.
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
+| `merge-ped-into-vcf` | MergePedIntoVcf (a one-sample VCF; `--ped-file`, `--map-file`, `--zcall-thresholds-file`, `--zcall-version`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf`: the zCall genotype of each record |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2619,6 +2620,50 @@ under the header of the first.
   failures. An `-o` that is an input exits 2.
 - Not a chain step: it reads several VCF files.
 - Python `gather_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
+
+### merge-ped-into-vcf
+
+```bash
+bammetrics merge-ped-into-vcf sample.vcf.gz --ped-file z.ped --map-file z.map \
+    --zcall-thresholds-file z.thresholds --zcall-version 1.0 -o zcalled.vcf.gz
+bammetrics MergePedIntoVcf VCF=sample.vcf PED=z.ped MAP=z.map ZCALL_T_FILE=z.thresholds \
+    ZCALL_VERSION=1.0 O=zcalled.vcf
+```
+
+Picard 3.5.0's `MergePedIntoVcf`: the one genotype of each record replaced by the zCall
+alleles of its marker. All six options are required.
+
+- The PED has one line: six ignored fields, then two characters per `MAP` line, `A`, `B` or
+  `0` (no-call), in MAP order. The MAP's second field names the marker; the VCF record's ID
+  must be one of them (`No zCall alleles found for snp ID` exits 1). `A` and `B` are the
+  record's `ALLELE_A` and `ALLELE_B` INFO values; a `*` marks the reference allele
+  (`C*` against `REF=C`), and an allele that is no allele of the record exits 1
+  (`Allele in genotype C not in the variant context [C*, A]`).
+- `GT` and `GTZ` hold the zCall alleles as indexes of the record's alleles; `GTA` holds the
+  original genotype's first two alleles the same way. `GQ`, `DP`, `AD`, `PL`, `FT`, phase and
+  a third allele are lost; the other FORMAT fields (`IGC`) stay. A genotype with no such
+  field exits 1 (`java.lang.UnsupportedOperationException`), as does a haploid or missing
+  `GT`.
+- `AN` counts the called zCall alleles; with an ALT allele `AC` and `AF` follow, `AF` as
+  htsjdk prints it (`1.00`, `0.500`, `5.000e-03`); with none they are removed. `zthresh_X`
+  and `zthresh_Y` come from the thresholds file (tab separated: marker, X, Y; `NA` in both
+  is `.`; the text is kept as read). `AC`, `AF` and `AN` must be declared in the input
+  header.
+- The header gains `##zcallVersion`, `##zcallThresholds` (the thresholds file's name), the
+  INFO lines `zthresh_X` and `zthresh_Y` and the FORMAT lines `GTA` and `GTZ`; a line of
+  the same key or ID already there stays.
+- Records are written in input order. The index is always written, whatever
+  `--create-index`: a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` (exit 1 without
+  `##contig` lines). No `.md5`. A BCF exits 2 (wave W20).
+- Picard catches every failure after its file checks, prints the stack trace, exits 0 and
+  leaves the records written so far. Here a failure exits 1 with the exception's class and
+  message, writes no file and keeps an earlier `-o`. An `-o` that is an input exits 2.
+- In a chain it is a transform that leaves the stream `zcalled`: `bammetrics chain
+  sample.vcf.gz merge-ped-into-vcf --ped-file z.ped --map-file z.map
+  --zcall-thresholds-file z.thr --zcall-version 1.0 -o zcalled.vcf.gz`. Its three files are
+  inputs no step may write.
+- Python `merge_ped_into_vcf(vcf, ped_file, map_file, zcall_thresholds_file, zcall_version,
+  output=...)` returns one row: `records`.
 
 ### report
 

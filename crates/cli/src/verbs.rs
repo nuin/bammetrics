@@ -904,6 +904,17 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
         ..verb("gather-vcfs", "GatherVcfs", Files::Bam)
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes the single-sample VCF with each genotype replaced by the zCall alleles of              --ped-file (GT and GTZ), the original genotype kept as GTA, AN, AC and AF              recomputed and zthresh_X and zthresh_Y set from --zcall-thresholds-file, as              Picard's MergePedIntoVcf does; -o gets a .tbi beside a .vcf.gz, an .idx beside a              .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["PED_FILE", "MAP_FILE", "ZCALL_THRESHOLDS_FILE"],
+        ignores: &[(Key::Sample, "the VCF keeps its one sample column")],
+        ..verb("merge-ped-into-vcf", "MergePedIntoVcf", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -2062,7 +2073,7 @@ impl Verb {
             names.extend(
                 tool.table()
                     .iter()
-                    .filter(|o| o.required && o.kind == Kind::Value)
+                    .filter(|o| o.required && o.kind == Kind::Value && !o.written)
                     .map(|o| o.picard()),
             );
         }
