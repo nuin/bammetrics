@@ -390,6 +390,7 @@ table.
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
+| `liftover-vcf` | LiftoverVcf (a VCF, positional or `-i`; `--chain`, `--reference-sequence`, `--reject`) | `-o` VCF: the lifted records sorted by the target dictionary with a `.tbi` or `.idx`; `--reject` VCF: the others, each reason a filter |
 | `sort-vcf` | SortVcf (VCFs, as positionals or `-i`; `--sequence-dictionary`, `--max-records-in-ram`, `--tmp-dir`) | `-o` VCF: every record sorted by contig and position, a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `merge-vcfs` | MergeVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input merged by contig and start under the merged header |
 | `find-mendelian-violations` | FindMendelianViolations (a VCF, no index needed; `--trios` a PED file; `--min-gq`, `--min-dp`, `--min-het-fraction`, `--skip-chroms`, `--male-chroms`, `--female-chroms`, `--pseudo-autosomal-regions`, `--tab-mode`) | `-o` the MendelianViolationMetrics file; `--vcf-dir` one VCF of violations per family |
@@ -2677,6 +2678,58 @@ in one VCF under the merged header.
   chain's one VCF: `bammetrics chain calls.vcf.gz sort-vcf -o sorted.vcf.gz`. The lines are
   held (spilled past the limits above) until the stream ends. A second input exits 2.
 - Python `sort_vcf(["c2.vcf", "c1.vcf"], output=...)` returns no rows.
+
+### liftover-vcf
+
+```bash
+bammetrics liftover-vcf calls.vcf.gz --chain hg19ToHg38.over.chain.gz -R hg38.fa \
+  --reject rejected.vcf -o lifted.vcf.gz
+bammetrics LiftoverVcf I=calls.vcf O=lifted.vcf CHAIN=a_to_b.chain REJECT=rejected.vcf \
+  R=b.fa RECOVER_SWAPPED_REF_ALT=true
+bammetrics chain calls.vcf.gz -o lifted.vcf.gz + liftover-vcf --chain a_to_b.chain \
+  --reference-sequence b.fa --reject rejected.vcf
+```
+
+Picard 3.5.0's `LiftoverVcf`: each record of a VCF lifted over a UCSC chain file onto the
+target reference, the lifted records sorted into `-o`, the others into `--reject`.
+
+- The record's span (`POS` to `END`, else to the end of `REF`) is lifted at
+  `--liftover-min-match` (default 1.0). No chain, or two, rejects it `NoTarget`; a lifted span
+  of another length than `REF` `IndelStraddlesMultipleIntervals`. A lift onto a contig the
+  target's `.dict` lacks rejects the record `NoTarget` and exits 1 unless
+  `--warn-on-missing-contig`.
+- On a minus-strand chain every allele that is not symbolic or `*` is reverse-complemented
+  (only `A`, `C`, `G`, `T`); an indel whose reverse complement is not the target's bases is
+  rejected `CannotLiftOver`, else it is left-aligned on the target. Its genotypes are written
+  anew: `FORMAT` keys in sorted order, `GQ` over 99 as 99, `FT` `PASS` for none.
+- The target's `REF` must equal the record's in any case, else `MismatchedRefAllele` with
+  `AttemptedLocus` and `AttemptedAlleles`. A biallelic SNP whose `ALT` is the target's base
+  is lifted with `REF` and `ALT` swapped under `--recover-swapped-ref-alt` (`SwappedAlleles`,
+  `GT` 0 and 1 exchanged, `AD` and `PL` reversed, each `--tags-to-reverse` key as `1 - x`,
+  each `--tags-to-drop` key removed); the two lists add to their defaults `AF` and `MAX_AF`,
+  `null` clears.
+- The header is the input's less `##reference`, with the target's `##contig` lines,
+  `SwappedAlleles`, `ReverseComplementedAlleles`, the `Original*` lines with
+  `--write-original-position`, and `##reference=file:` and the target's absolute path. The
+  sample columns are in sorted order. The reject file has the input's header with the four
+  filters and the two `Attempted` keys, and its records in input order.
+- The lifted records are sorted by the target dictionary, then `POS`, records of one place
+  in Picard's order (`--max-records-in-ram`, as `sort-vcf`), with a `.tbi` beside a
+  `.vcf.gz` and an `.idx` beside a `.vcf`. `--disable-sort` writes them as lifted, with no
+  index; `--create-index` with it exits 1 as in Picard.
+- The target needs its `.dict`. With a `.fai` one contig is read at a time, two held at
+  most; without one the FASTA is read whole, as Picard reads it.
+- Picard's summary lines go to standard error as `LEVEL<tab>LiftoverVcf<tab>text`, below
+  `--verbosity`.
+- `-o`, its index and `--reject` are renamed into place together after the last record: a
+  failed run leaves no new file (Picard leaves a header-only `OUTPUT` and a partial
+  `REJECT`). An output that is an input, or `-o` and `--reject` on one file, exits 2.
+- In a chain it is a transform of a VCF stream that leaves the stream `lifted`: the lines
+  are held until the stream ends (streamed with `--disable-sort`), and `--reject` is a file
+  of the step. The target is the step's own `--reference-sequence`, given after
+  `+ liftover-vcf`: the chain's `-R` is never used for it.
+- Python `liftover_vcf("calls.vcf", output=..., chain=..., reject=..., reference_sequence=...)`
+  returns no rows.
 
 ### merge-vcfs
 

@@ -111,6 +111,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a sorted VCF: no metrics file, no row, no column",
     ),
     (
+        "LiftoverVcf",
+        "writes a lifted VCF and a reject VCF: no metrics file, no row, no column",
+    ),
+    (
         "MergeVcfs",
         "writes a VCF merged from several: no metrics file, no row, no column",
     ),

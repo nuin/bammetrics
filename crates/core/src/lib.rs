@@ -79,6 +79,7 @@ pub mod jumping_library;
 pub mod levels;
 pub mod library_complexity;
 pub mod liftover;
+pub mod liftover_vcf;
 pub mod locus;
 pub mod log;
 pub mod make_sites_only_vcf;

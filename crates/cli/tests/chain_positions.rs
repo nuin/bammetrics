@@ -531,6 +531,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("FixVcfHeader", "fix-vcf-header", "reads VCF records"),
     ("GatherVcfs", "gather-vcfs", "reads several VCFs"),
     ("SortVcf", "sort-vcf", "reads VCF records"),
+    ("LiftoverVcf", "liftover-vcf", "reads VCF records"),
     ("MergeVcfs", "merge-vcfs", "reads several VCFs"),
     (
         "FindMendelianViolations",

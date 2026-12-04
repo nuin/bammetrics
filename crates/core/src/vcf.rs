@@ -39,6 +39,7 @@ mod encode_genotypes;
 pub mod filter_record;
 mod full_header;
 mod header;
+pub mod lift;
 mod line_cap;
 pub mod merge_header;
 pub mod merging;

@@ -921,6 +921,22 @@ pub const VERBS: &[Verb] = &[
     Verb {
         input: "VCF",
         about: Some(
+            "lifts a VCF over a UCSC chain file onto the target --reference-sequence, as \
+             Picard's LiftoverVcf does: each record moved (reverse-complemented and left-aligned \
+             on a minus-strand chain), its REF checked against the target, the lifted records \
+             sorted by the target dictionary into -o with a .tbi or .idx, the others into \
+             --reject, each with its reason as a filter.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["CHAIN", "REFERENCE_SEQUENCE"],
+        also_writes: &["REJECT"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("liftover-vcf", "LiftoverVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
             "merges several sorted VCFs by contig and start into one, as Picard's MergeVcfs \
              does: the headers merged (the first line of a key kept, a differing Number made \
              `.`), the sample columns sorted by name, each record written under the merged \

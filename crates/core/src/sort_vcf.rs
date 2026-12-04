@@ -489,9 +489,9 @@ fn unknown_contig_index(contig: &str) -> Error {
 }
 
 /// The checks Picard makes before the sort holds a record: the
-/// comparator of the output header, then `MAX_RECORDS_IN_RAM`.
-fn sort_checks(headers: &Headers, records_in_ram: i64) -> Result<Comparator> {
-    let comparator = Comparator::of_header(&headers.output);
+/// comparator of the output header `output`, then `MAX_RECORDS_IN_RAM`.
+pub(crate) fn sort_checks_of(output: &VcfHeader, records_in_ram: i64) -> Result<Comparator> {
+    let comparator = Comparator::of_header(output);
     if comparator.is_empty() {
         return Err(Error::Metric(
             "java.lang.IllegalArgumentException: One or more header lines must be in the header \
@@ -505,6 +505,10 @@ fn sort_checks(headers: &Headers, records_in_ram: i64) -> Result<Comparator> {
         ));
     }
     Ok(comparator)
+}
+
+fn sort_checks(headers: &Headers, records_in_ram: i64) -> Result<Comparator> {
+    sort_checks_of(&headers.output, records_in_ram)
 }
 
 /// The most records of a Picard run held in memory before they go to a
@@ -535,7 +539,7 @@ type KeyOrder = fn(&(u32, i32), &(u32, i32)) -> std::cmp::Ordering;
 /// more than [`HELD_RUN`] records waits in a file until its order is
 /// known. With one thread, or runs of at most [`HELD_RUN`] records, no
 /// record is held ([`RunKeys::direct`]).
-struct Pushing<'d> {
+pub(crate) struct Pushing<'d> {
     sorter: VcfSorter<'d>,
     dir: DirRef<'d>,
     comparator: Comparator,
@@ -554,7 +558,7 @@ struct Pushing<'d> {
 }
 
 impl<'d> Pushing<'d> {
-    fn new(
+    pub(crate) fn new(
         sorter: VcfSorter<'d>,
         dir: DirRef<'d>,
         comparator: Comparator,
@@ -577,7 +581,7 @@ impl<'d> Pushing<'d> {
 
     /// Push the record `line` of input `input`; a line the codec skips is
     /// not one.
-    fn push(&mut self, input: u16, line: &str) -> Result<()> {
+    pub(crate) fn push(&mut self, input: u16, line: &str) -> Result<()> {
         let place = Place::of(line).map_err(Error::Metric)?;
         let Some(place) = place else {
             return Ok(());
@@ -689,13 +693,13 @@ impl<'d> Pushing<'d> {
     }
 
     /// The records pushed so far.
-    fn count(&self) -> u64 {
+    pub(crate) fn count(&self) -> u64 {
         self.pushed
     }
 
     /// The failure Picard meets at the sort: a contig the header lacks
     /// once two records are compared.
-    fn check(&self, index_bgzf: bool) -> Result<()> {
+    pub(crate) fn check(&self, index_bgzf: bool) -> Result<()> {
         let Some(contig) = &self.unknown else {
             return Ok(());
         };
@@ -709,7 +713,7 @@ impl<'d> Pushing<'d> {
     }
 
     /// Every record in Picard's order.
-    fn finish(mut self) -> Result<SortedItems<'d>> {
+    pub(crate) fn finish(mut self) -> Result<SortedItems<'d>> {
         if let Some(closed) = self.keys.as_mut().and_then(RunKeys::finish) {
             self.end_run(&closed)?;
         }

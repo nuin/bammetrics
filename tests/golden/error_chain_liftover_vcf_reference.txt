@@ -1,0 +1,18 @@
+## argv
+chain
+tests/data/liftover/calls.vcf
+liftover-vcf
+--chain
+tests/data/liftover/chain.txt
+--reject
+OUT/rejected.vcf
+-R
+tests/data/liftover/tgt.fa
+-o
+OUT/r.vcf.gz
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (liftover-vcf): the target reference is the step's own --reference-sequence FASTA
+  give it after + liftover-vcf: bammetrics chain IN.vcf -o OUT.vcf.gz + liftover-vcf --chain C --reject R.vcf --reference-sequence FASTA
