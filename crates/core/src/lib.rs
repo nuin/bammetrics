@@ -25,6 +25,7 @@ pub mod check_terminator_block;
 pub mod clean_sam;
 pub mod cleanup;
 pub mod collect;
+pub mod combine_genotyping_array_vcfs;
 pub mod commons_math;
 pub mod compare_metrics;
 pub mod compare_sams;

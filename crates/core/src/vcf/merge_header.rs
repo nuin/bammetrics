@@ -75,12 +75,22 @@ fn check_versions(versions: &mut Vec<u8>, minor: u8) -> Result<()> {
 
 /// `smartMergeHeaders(headers, false)`.
 pub fn smart_merge(headers: &[&VcfHeader]) -> Result<MergedLines> {
+    smart_merge_with(headers, true)
+}
+
+/// [`smart_merge`] with the version policy only when `versions`: Picard
+/// 3.5.0 `CombineGenotypingArrayVcfs` merges a `VCFv4.3` header with a
+/// `VCFv4.2` one, as `getVCFHeaderVersion` is null for the headers its
+/// `VCFFileReader`s read.
+pub fn smart_merge_with(headers: &[&VcfHeader], versions: bool) -> Result<MergedLines> {
     let mut lines: Vec<HeaderLine> = Vec::new();
     let mut keys: HashMap<String, usize> = HashMap::new();
-    let mut versions = Vec::with_capacity(2);
+    let mut seen = Vec::with_capacity(2);
     for header in headers {
         // Every header holds its version line, so each is checked.
-        check_versions(&mut versions, header.minor())?;
+        if versions {
+            check_versions(&mut seen, header.minor())?;
+        }
         for line in header.sorted_lines().map_err(Error::Metric)? {
             let key = map_key(&line);
             let Some(&at) = keys.get(&key) else {

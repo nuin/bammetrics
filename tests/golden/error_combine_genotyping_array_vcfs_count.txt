@@ -1,0 +1,10 @@
+## argv
+CombineGenotypingArrayVcfs
+I=tests/data/vcf_combine/well_1.vcf
+I=tests/data/vcf_combine/short.vcf
+O=OUT/all.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: Mismatch in number of variants among input VCFs
