@@ -87,6 +87,11 @@ rename-sample-in-vcf                               RenameSampleInVcf
 filter-vcf                                         FilterVcf
 fix-vcf-header                                     FixVcfHeader
 gather-vcfs                                        GatherVcfs
+sort-vcf                                           SortVcf
+merge-vcfs                                         MergeVcfs
+find-mendelian-violations                          FindMendelianViolations
+combine-genotyping-array-vcfs                      CombineGenotypingArrayVcfs
+merge-ped-into-vcf                                 MergePedIntoVcf
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

@@ -30,6 +30,9 @@ HEADER = "text"
 INPUT_BASE = "prefix"
 INTERVALS = "interval"
 INTERVAL_LIST = "interval"
+MAP_FILE = "text"
+ORIGINAL_VCF = "vcf"
+PED_FILE = "text"
 PRE_ADAPTER_IN = "metrics"
 READ_LIST_FILE = "text"
 REFERENCE = "fasta"
@@ -38,7 +41,9 @@ RIBOSOMAL_INTERVALS = "interval"
 SECOND_INPUT = "interval"
 SEQUENCE_DICTIONARY = "text"
 TARGET_INTERVALS = "interval"
+TRIOS = "text"
 TRUTH_VCF = "vcf"
+ZCALL_THRESHOLDS_FILE = "text"
 
 [verb.insert-size]
 group = "metrics"
@@ -321,6 +326,26 @@ group = "vcf"
 out = ".vcf.gz"
 
 [verb.gather-vcfs]
+group = "vcf"
+out = ".vcf.gz"
+
+[verb.sort-vcf]
+group = "vcf"
+out = ".vcf.gz"
+
+[verb.merge-vcfs]
+group = "vcf"
+out = ".vcf.gz"
+
+[verb.find-mendelian-violations]
+group = "vcf"
+out = ".mendelian_violation_metrics"
+
+[verb.combine-genotyping-array-vcfs]
+group = "vcf"
+out = ".vcf.gz"
+
+[verb.merge-ped-into-vcf]
 group = "vcf"
 out = ".vcf.gz"
 

@@ -390,6 +390,11 @@ table.
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
+| `sort-vcf` | SortVcf (VCFs, as positionals or `-i`; `--sequence-dictionary`, `--max-records-in-ram`, `--tmp-dir`) | `-o` VCF: every record sorted by contig and position, a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
+| `merge-vcfs` | MergeVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input merged by contig and start under the merged header |
+| `find-mendelian-violations` | FindMendelianViolations (a VCF, no index needed; `--trios` a PED file; `--min-gq`, `--min-dp`, `--min-het-fraction`, `--skip-chroms`, `--male-chroms`, `--female-chroms`, `--pseudo-autosomal-regions`, `--tab-mode`) | `-o` the MendelianViolationMetrics file; `--vcf-dir` one VCF of violations per family |
+| `combine-genotyping-array-vcfs` | CombineGenotypingArrayVcfs (arrays VCFs of one site list or lists of them, as positionals or `-i`) | `-o` VCF: one record per site with every sample, always a `.tbi` or `.idx` |
+| `merge-ped-into-vcf` | MergePedIntoVcf (a one-sample VCF; `--ped-file`, `--map-file`, `--zcall-thresholds-file`, `--zcall-version`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf`: the zCall genotype of each record |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -1388,7 +1393,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 53 of the 82 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 53 of the 87 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -2619,6 +2624,230 @@ under the header of the first.
   failures. An `-o` that is an input exits 2.
 - Not a chain step: it reads several VCF files.
 - Python `gather_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
+
+### sort-vcf
+
+```bash
+bammetrics sort-vcf shuffled.vcf.gz -o sorted.vcf.gz
+bammetrics sort-vcf c2.vcf c1.vcf --sequence-dictionary ref.dict -o all.vcf
+bammetrics SortVcf I=c2.vcf I=c1.vcf O=all.vcf.gz MAX_RECORDS_IN_RAM=100000
+```
+
+Picard 3.5.0's `SortVcf`: the records of one or more VCFs sorted by contig, then position,
+in one VCF under the merged header.
+
+- Every input is a VCF (plain, gzip or BGZF); no list of paths is read. A BCF exits 2 (wave
+  W20). Every header is read before the first record.
+- An input with `##contig` lines keeps them. They must be the same dictionary as
+  `--sequence-dictionary` or the first input's: the names in order (or one in the other's `AN`
+  alternate names), lengths equal unless either is 0; else the run exits 1 with htsjdk's
+  `SAM dictionaries are not the same` sentence. An input without them takes the dictionary of
+  `--sequence-dictionary` (a `.dict`, a SAM, BAM or CRAM header, or an interval list), else
+  the first input's; with neither the run exits 1. A contig line written from the dictionary
+  keeps `ID`, `length` and `AS` as `assembly`.
+- Every input must name the same samples as the first input that names any, in any column
+  order. The output's sample columns are the names in sorted order (`String.compareTo`),
+  each genotype written under its name. A record of an input with no samples gets `GT` and
+  `./.` per sample.
+- The header is htsjdk's `smartMergeHeaders` of the inputs: the first line of a key kept,
+  an `INFO` or `FORMAT` line of the same type and another `Number` turned to `Number=.`,
+  `Integer` against `Float` keeping the first, any other type pair exiting 1. It is written
+  as `VCFv4.2`.
+- Records sort by the header's `##contig` order, then `POS`. Records of one place come in
+  Picard's order: the inputs in the order given, each in file order, cut in runs of
+  `--max-records-in-ram`; each run sorted by Java's `Arrays.parallelSort`, then the runs
+  merged, ties to the earlier run. `parallelSort` keeps the input order of a run of at most
+  8,192 records; past that, on a machine of more than two processors, it moves some
+  records of one place, by a rule that depends on the processor count. bammetrics takes
+  the same order for the processors of the machine it runs on.
+- With two or more records, a record on a contig the header lacks exits 1 (Picard's
+  `NullPointerException`); one record alone is written, except into a `.vcf.gz` with its
+  `.tbi`.
+- `--max-records-in-ram N` (default 500000, 1 or more) is Picard's: past N records each
+  record is written under the output header and read back before it is written, as Picard's
+  sort does. The sort itself holds at most 500000 records and 256 MiB, BGZF level 1 runs
+  under the first `--tmp-dir`.
+- A key the merged header lacks exits 1 at every `--validation-stringency`: Picard's writer
+  drops the option that would allow it.
+- `--create-index` (default true) writes the `.tbi` of a `.vcf.gz` and the `.idx` of a plain
+  `.vcf`. `--create-md5-file` is accepted and ignored.
+- A failed run leaves no new file and keeps an earlier `-o`; Picard leaves a header-only
+  file when its sort fails. An `-o` that is an input exits 2; Picard overwrites it.
+- In a chain it is a transform of a VCF stream that leaves the stream `sorted`, on the
+  chain's one VCF: `bammetrics chain calls.vcf.gz sort-vcf -o sorted.vcf.gz`. The lines are
+  held (spilled past the limits above) until the stream ends. A second input exits 2.
+- Python `sort_vcf(["c2.vcf", "c1.vcf"], output=...)` returns no rows.
+
+### merge-vcfs
+
+```bash
+bammetrics merge-vcfs c1.vcf.gz c2.vcf.gz -o merged.vcf.gz
+bammetrics merge-vcfs shards.list -D ref.dict -o merged.vcf
+bammetrics MergeVcfs I=a.vcf I=b.vcf O=merged.vcf COMMENT="merged"
+```
+
+Picard 3.5.0's `MergeVcfs`: the records of several sorted VCFs merged by contig and start
+into one VCF.
+
+- An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` is a list of
+  paths, one per line; a `file:` URI names its path; a BCF exits 2 (wave W20). At most 1,000
+  inputs are open at once.
+- Each input in turn must have `##contig` lines, or take `--sequence-dictionary` (a `.dict`,
+  SAM, BAM, CRAM or interval list), else the first input's dictionary; none exits 1. Its
+  contigs must be a subset of the first input's, each at the same index (lengths are not
+  compared). Its sorted sample names must equal the first input's that has samples; an
+  input without samples may come first, and not after one.
+- The header is htsjdk's `smartMergeHeaders`: the first line of each key is kept, a later
+  `INFO` or `FORMAT` line of another `Number` and one `Type` makes it `Number=.`, an
+  `Integer` and a `Float` keep the first, other types exit 1 with htsjdk's sentence. A
+  repeated plain key (`##source`) keeps one line, even inside one input. The version line is
+  `VCFv4.2`; a 4.3 header merges with any other version, as in Picard 3.5.0. The sample
+  columns are sorted by name and each genotype follows its name. The first `--comment` becomes `##MergeVcfs.comment`.
+- The records come out in the order of a `java.util.PriorityQueue` of the inputs, by contig
+  and start alone: records at one place come out in the queue's order, not the input's. An
+  input out of order exits 1 when its record is handed out; the records before it are
+  already written, and no file is left.
+- `--create-index` (default true) writes the `.tbi` of a `.vcf.gz` and the `.idx` of a plain
+  `.vcf`, with the dictionary of `--sequence-dictionary` or of the first input.
+- A failed run leaves no new file and keeps an earlier `-o`; Picard leaves a partial one. An
+  `-o` that is an input or a list exits 2.
+- Not a chain step on either stream kind: it reads several VCF files.
+- Python `merge_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
+
+### find-mendelian-violations
+
+```bash
+bammetrics find-mendelian-violations calls.vcf.gz --trios family.ped -o mv.txt
+bammetrics find-mendelian-violations calls.vcf.gz --trios family.ped --vcf-dir violations -o mv.txt
+bammetrics FindMendelianViolations I=calls.vcf.gz TRIOS=family.ped O=mv.txt MIN_GQ=20
+bammetrics chain calls.vcf.gz filter-vcf find-mendelian-violations --trios family.ped -o out.vcf.gz
+```
+
+Picard 3.5.0's `FindMendelianViolations`: per trio of the PED file, the variant sites where
+the trio could be judged (`NUM_VARIANT_SITES`) and the violations of Mendelian inheritance by
+type, one `MendelianViolationMetrics` row per trio.
+
+- The PED is read as Picard reads it: six fields split at whitespace (each tab with
+  `--tab-mode`), a line with another count skipped with Picard's `ERROR` line, a later line of
+  an individual replacing the earlier, rows in `String.compareTo` order of the individual. A
+  trio whose mother, father or offspring is not a sample of the VCF is dropped with Picard's
+  `WARNING` line; a founder row (`0 0`) is one. A sex that is not an integer exits 1.
+- A trio is judged at a record that is not filtered, has an alternate and is not on
+  `--skip-chroms` (`MT`, `chrM`), when its three genotypes hold no no-call, only one-base
+  alleles, at most two alleles in all and a variant; a het offspring needs an allele balance
+  of `--min-het-fraction` (0.3); the parents a `GQ` of `--min-gq` (30), a de novo offspring
+  `PL[0]` of it and any other offspring its `GQ`; all three a `DP` of `--min-dp` (0; a
+  missing `DP` is -1). A male offspring is haploid on `--female-chroms` (`X`, `chrX`) outside
+  `--pseudo-autosomal-regions` (GRCh37 and GRCh38 regions of X) and on `--male-chroms` (`Y`,
+  `chrY`), where an offspring of another sex is skipped. A de novo candidate without `PL`
+  (or `GL`), a one-allele call of a diploid offspring and an `AD` shorter than the
+  offspring's allele exit 1, as Picard's run fails.
+- The VCF is read whole and needs no index (Picard needs one). Only records on a `##contig`
+  line with a length, at a position from 1 to that length, are judged, as Picard's queries
+  find them; a VCF without `##contig` lines exits 1. `--thread-count` must be at least 1 and
+  changes nothing.
+- Rows come in the order of the `HashMap` Picard groups them in, keyed
+  `FAMILY|FATHER|MOTHER|OFFSPRING`.
+- `--vcf-dir DIR` (an existing directory) gets `FAMILY.vcf` (the name made safe as htsjdk
+  makes it) per family: the violations of its trios in contig and position order, the first
+  of two at one place kept, `MV`, `AC_Orig`, `AF_Orig`, `AN_Orig` added, under the input's
+  header lines and four `##INFO` lines, the samples mother, father and offspring of the last
+  trio of the family. A file is written only for a trio whose three samples are in the VCF and
+  differ; Picard 3.5.0 also writes one for every other row and fails on a founder row after
+  the metrics file. A key the header lacks exits 1 under `--validation-stringency STRICT`.
+  Every byte is computed before the first file is written; the family files are renamed into
+  place as one set, then the metrics file is written.
+- A failed run keeps an earlier `-o`. An `-o` that is an input exits 1.
+- A tap of a VCF chain: `PREFIX.mendelian_violation_metrics`; `--vcf-dir` exits 2 there.
+- Python `find_mendelian_violations("calls.vcf.gz", trios="family.ped", output=...)` returns
+  the rows.
+
+### combine-genotyping-array-vcfs
+
+```bash
+bammetrics combine-genotyping-array-vcfs a.vcf.gz b.vcf.gz -o all.vcf.gz
+bammetrics combine-genotyping-array-vcfs wells.list -o all.vcf
+bammetrics CombineGenotypingArrayVcfs I=a.vcf I=b.vcf O=all.vcf
+```
+
+Picard 3.5.0's `CombineGenotypingArrayVcfs`: arrays VCFs of different samples, each holding
+the same sites in the same order (as `GtcToVcf` writes them), combined into one VCF.
+
+- An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` (case counts)
+  is a list of paths, one per line, blank lines skipped; a list may name lists. A `file:`
+  URI names its path on a line of a list; given as an input it is a relative path, as Picard
+  reads it. A BCF exits 2 (wave W20).
+- The samples are each input's names in sorted order, input after input. A sample in two
+  inputs exits 1.
+- The header is the input headers merged as htsjdk merges them, first input first, less the
+  37 lines that describe one chip well (`sampleAlias`, `autocallDate`, `p95Red`, `fileDate`,
+  the 23 control lines, ...). Picard merges them in an order that changes with the JVM's
+  object hashes; where two inputs hold one key with different lines, bammetrics keeps the
+  first input's and Picard the line of an input it picks.
+- The records are read one per input per round. Each site must agree with the first
+  input's (contig, position, `ID`, `REF`, each `ALT`), and every `INFO` key of a later input
+  but `AC`, `AF`, `AN`, `devX_AB`, `devY_AB`, `SOURCE` and `refSNP` must be in the first
+  with the same value, else the run exits 1 with Picard's sentence. Inputs of different
+  record counts exit 1 (`Mismatch in number of variants among input VCFs`). An `INFO` `DP`
+  above 0 exits 1, as Picard fails on it.
+- Each record is the first input's site with the first `QUAL` that is not missing, the
+  filters of every input, the genotypes of every input and `AC`, `AF` and `AN` counted over
+  them (a genotype with a filter counts nowhere). `FORMAT` is written anew for every record:
+  `GT`, then every key a genotype holds, sorted.
+- The index is written whatever `--create-index` says, as Picard writes it: a `.tbi` beside
+  a `.vcf.gz`, an `.idx` beside a `.vcf`, by the first input's `##contig` lines. Without them
+  `--create-index true` (the default) exits 1, and so does a plain `-o`.
+- A key the merged header lacks exits 1 unless `--validation-stringency` is `LENIENT` or
+  `SILENT`.
+- A failed run leaves no new file and keeps an earlier `-o`; Picard leaves a partial file.
+  An `-o` or index that is an input or a list exits 2.
+- Not a chain step: it reads several VCF files.
+- Python `combine_genotyping_array_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no
+  rows.
+
+### merge-ped-into-vcf
+
+```bash
+bammetrics merge-ped-into-vcf sample.vcf.gz --ped-file z.ped --map-file z.map \
+    --zcall-thresholds-file z.thresholds --zcall-version 1.0 -o zcalled.vcf.gz
+bammetrics MergePedIntoVcf VCF=sample.vcf PED=z.ped MAP=z.map ZCALL_T_FILE=z.thresholds \
+    ZCALL_VERSION=1.0 O=zcalled.vcf
+```
+
+Picard 3.5.0's `MergePedIntoVcf`: the one genotype of each record replaced by the zCall
+alleles of its marker. All six options are required.
+
+- The PED has one line: six ignored fields, then two characters per `MAP` line, `A`, `B` or
+  `0` (no-call), in MAP order. The MAP's second field names the marker; the VCF record's ID
+  must be one of them (`No zCall alleles found for snp ID` exits 1). `A` and `B` are the
+  record's `ALLELE_A` and `ALLELE_B` INFO values; a `*` marks the reference allele
+  (`C*` against `REF=C`), and an allele that is no allele of the record exits 1
+  (`Allele in genotype C not in the variant context [C*, A]`).
+- `GT` and `GTZ` hold the zCall alleles as indexes of the record's alleles; `GTA` holds the
+  original genotype's first two alleles the same way. `GQ`, `DP`, `AD`, `PL`, `FT`, phase and
+  a third allele are lost; the other FORMAT fields (`IGC`) stay. A genotype with no such
+  field exits 1 (`java.lang.UnsupportedOperationException`), as does a haploid or missing
+  `GT`.
+- `AN` counts the called zCall alleles; with an ALT allele `AC` and `AF` follow, `AF` as
+  htsjdk prints it (`1.00`, `0.500`, `5.000e-03`); with none they are removed. `zthresh_X`
+  and `zthresh_Y` come from the thresholds file (tab separated: marker, X, Y; `NA` in both
+  is `.`; the text is kept as read). `AC`, `AF` and `AN` must be declared in the input
+  header.
+- The header gains `##zcallVersion`, `##zcallThresholds` (the thresholds file's name), the
+  INFO lines `zthresh_X` and `zthresh_Y` and the FORMAT lines `GTA` and `GTZ`; a line of
+  the same key or ID already there stays.
+- Records are written in input order. The index is always written, whatever
+  `--create-index`: a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` (exit 1 without
+  `##contig` lines). No `.md5`. A BCF exits 2 (wave W20).
+- Picard catches every failure after its file checks, prints the stack trace, exits 0 and
+  leaves the records written so far. Here a failure exits 1 with the exception's class and
+  message, writes no file and keeps an earlier `-o`. An `-o` that is an input exits 2.
+- In a chain it is a transform that leaves the stream `zcalled`: `bammetrics chain
+  sample.vcf.gz merge-ped-into-vcf --ped-file z.ped --map-file z.map
+  --zcall-thresholds-file z.thr --zcall-version 1.0 -o zcalled.vcf.gz`. Its three files are
+  inputs no step may write.
+- Python `merge_ped_into_vcf(vcf, ped_file, map_file, zcall_thresholds_file, zcall_version,
+  output=...)` returns one row: `records`.
 
 ### report
 

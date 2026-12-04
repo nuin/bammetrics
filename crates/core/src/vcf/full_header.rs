@@ -111,7 +111,7 @@ pub struct Definition {
 
 /// One kept header line.
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Line {
+pub(super) enum Line {
     /// `##INFO` or `##FORMAT`.
     Compound {
         key: &'static str,
@@ -180,7 +180,7 @@ fn encode_fields(fields: &[(&str, &str)]) -> String {
 
 impl Line {
     /// `toString`: the line without its `##`.
-    fn text(&self) -> String {
+    pub(super) fn text(&self) -> String {
         match self {
             Self::Compound {
                 key,
@@ -438,6 +438,12 @@ const NO_DESCRIPTION: &str = "Not provided in original VCF header";
 /// `##INFO` or `##FORMAT` (`VCFCompoundHeaderLine`): the checks are
 /// [`site_header::parse_without_contigs`]'s, made before.
 fn compound(key: &'static str, text: &str, minor: u8) -> Result<Line, String> {
+    compound_as_given(key, text, minor).map(repair)
+}
+
+/// [`compound`] without the repair to the standard line: a line read back
+/// from the text it is written as.
+fn compound_as_given(key: &'static str, text: &str, minor: u8) -> Result<Line, String> {
     let recommended: &[&str] = if minor >= 2 {
         &["Source", "Version"]
     } else {
@@ -462,7 +468,7 @@ fn compound(key: &'static str, text: &str, minor: u8) -> Result<Line, String> {
     if ty == "Flag" && matches!(count, Count::Fixed(_)) {
         count = Count::Fixed(0);
     }
-    Ok(repair(Line::Compound {
+    Ok(Line::Compound {
         key,
         id: get("ID").unwrap_or_default(),
         count,
@@ -471,7 +477,75 @@ fn compound(key: &'static str, text: &str, minor: u8) -> Result<Line, String> {
         // htsjdk keeps `Source` and `Version` from VCF 4.2 on.
         source: get("Source").filter(|_| minor >= 2),
         version: get("Version").filter(|_| minor >= 2),
-    }))
+    })
+}
+
+/// A kept line read back from the text it is written as (`text`, without
+/// its `##`): `contig` is its place among the contig lines from 1, 0 for
+/// any other line. No standard line is put in its place.
+fn parse_written(text: &str, contig: u32, minor: u8) -> Result<Line, String> {
+    let line = format!("##{text}");
+    if contig > 0 {
+        return Ok(Line::Structured {
+            key: "contig".to_owned(),
+            fields: parse_fields(after(&line, 9)?, None, &[])?,
+            contig: Some(contig as usize),
+        });
+    }
+    if line.starts_with("##INFO") {
+        return compound_as_given("INFO", after(&line, 7)?, 2);
+    }
+    if line.starts_with("##FORMAT") {
+        return compound_as_given("FORMAT", after(&line, 9)?, 2);
+    }
+    if let Some((key, skip)) = structured_key(&line, minor) {
+        return Ok(Line::Structured {
+            key: key.to_owned(),
+            fields: parse_fields(after(&line, skip)?, None, &[])?,
+            contig: None,
+        });
+    }
+    let (key, value) = text.split_once('=').unwrap_or((text, ""));
+    Ok(Line::Other {
+        key: key.to_owned(),
+        value: value.to_owned(),
+    })
+}
+
+/// One line of a header as `VCFUtils.smartMergeHeaders` takes it
+/// ([`VcfHeader::sorted_lines`]): the line and its place among the contig
+/// lines of its header (0 for another line), which it keeps in the
+/// merged header.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeaderLine {
+    pub(super) line: Line,
+    pub(super) contig: u32,
+}
+
+impl HeaderLine {
+    /// `toString`: the line without its `##`.
+    pub fn text(&self) -> String {
+        self.line.text()
+    }
+
+    /// `VCFHeaderLine.getKey`: `INFO`, `FORMAT`, `contig`, `FILTER`, the
+    /// key of another line.
+    pub fn key(&self) -> &str {
+        match &self.line {
+            Line::Compound { key, .. } => key,
+            Line::Structured { key, .. } | Line::Other { key, .. } => key,
+        }
+    }
+
+    /// The `ID` of a line of `<...>` pairs (`VCFIDHeaderLine`), `None` for
+    /// a `##key=value` line.
+    pub fn id(&self) -> Option<String> {
+        match &self.line {
+            Line::Compound { id, .. } => Some(id.clone()),
+            Line::Structured { fields, .. } => Some(value(fields, "ID").unwrap_or_default()),
+            Line::Other { .. } => None,
+        }
+    }
 }
 
 /// One kept line as written, without its `##`: its bytes in
@@ -1010,6 +1084,131 @@ impl VcfHeader {
         self.infos.get(id)
     }
 
+    /// The `contigIndex` htsjdk's codec gives each `##contig` line, its
+    /// place among them from 0, for the first line of each `ID`, in that
+    /// order: what `VariantContextComparator` is built from.
+    pub fn contig_ranks(&self) -> Vec<(String, u32)> {
+        let mut lines: Vec<Written> = self
+            .lines
+            .iter()
+            .copied()
+            .filter(|w| w.contig > 0)
+            .collect();
+        lines.sort_by_key(|w| w.contig);
+        let mut seen = HashSet::with_capacity(lines.len());
+        lines
+            .iter()
+            .filter_map(|written| {
+                let line = format!("##{}", self.line(*written));
+                let fields = parse_fields(after(&line, 9).ok()?, None, &[]).ok()?;
+                let name = value(&fields, "ID").unwrap_or_default();
+                seen.insert(name.clone())
+                    .then(|| (name, written.contig - 1))
+            })
+            .collect()
+    }
+
+    /// The `##contig` lines as [`VcfHeader::contig_ranks`] orders them,
+    /// each with its `length` text and `assembly`: what
+    /// `getSequenceDictionary` builds its records from.
+    pub fn contig_lines(&self) -> Vec<site_header::ContigLine> {
+        let mut lines: Vec<Written> = self
+            .lines
+            .iter()
+            .copied()
+            .filter(|w| w.contig > 0)
+            .collect();
+        lines.sort_by_key(|w| w.contig);
+        let mut seen = HashSet::with_capacity(lines.len());
+        lines
+            .iter()
+            .filter_map(|written| {
+                let line = format!("##{}", self.line(*written));
+                let fields = parse_fields(after(&line, 9).ok()?, None, &[]).ok()?;
+                let id = value(&fields, "ID").unwrap_or_default();
+                seen.insert(id.clone()).then(|| site_header::ContigLine {
+                    id,
+                    length: value(&fields, "length"),
+                    assembly: value(&fields, "assembly"),
+                })
+            })
+            .collect()
+    }
+
+    /// `getMetaDataInSortedOrder` without its version line: each kept line
+    /// once, in the order [`VcfHeader::each_line`] writes them, as
+    /// `smartMergeHeaders` reads them.
+    pub fn sorted_lines(&self) -> Result<Vec<HeaderLine>, String> {
+        self.written_lines()
+            .into_iter()
+            .map(|written| {
+                Ok(HeaderLine {
+                    line: parse_written(self.line(written), written.contig, self.minor)?,
+                    contig: written.contig,
+                })
+            })
+            .collect()
+    }
+
+    /// `new VCFHeader(lines, samples)`: a header of no version (written as
+    /// `VCFv4.2`, read by its rules) holding `lines` in order, each line
+    /// as given (no standard line put in its place), a contig line at the
+    /// place it held in its own header. The lookups take the first line
+    /// of each `ID`, the dictionary the first contig line of each name.
+    pub fn from_lines(lines: Vec<HeaderLine>, samples: Vec<String>) -> Result<Self, String> {
+        let mut header = Self {
+            text: String::new(),
+            lines: Vec::with_capacity(lines.len()),
+            samples: Vec::new(),
+            minor: 2,
+            site: SiteHeader {
+                minor: 2,
+                ..SiteHeader::default()
+            },
+            infos: HashMap::new(),
+            formats: HashMap::new(),
+            filters: HashSet::new(),
+            dictionary: Vec::new(),
+        };
+        let mut dictionary = Vec::new();
+        for HeaderLine { line, contig } in &lines {
+            header.index(line);
+            header.push_text(*contig, &line.text())?;
+            if let Line::Structured {
+                fields,
+                contig: Some(_),
+                ..
+            } = line
+            {
+                let id = value(fields, "ID").unwrap_or_default();
+                let length = value(fields, "length");
+                dictionary.push(Contig {
+                    name: id.clone(),
+                    length: length.as_deref().and_then(|l| l.parse().ok()),
+                });
+                if !header.site.contigs.iter().any(|c| c.id == id) {
+                    header.site.contigs.push(site_header::ContigLine {
+                        id,
+                        length,
+                        assembly: value(fields, "assembly"),
+                    });
+                }
+            }
+        }
+        first_of_each_name(&mut dictionary);
+        header.dictionary = dictionary;
+        header.site.end_is_flag = header.infos.get("END").is_some_and(|d| d.flag);
+        header.set_samples(samples);
+        // `checkForDeprecatedGenotypeLikelihoodsKey`: a `GL` format line with
+        // no `PL` one gets the standard `PL` line.
+        if header.formats.contains_key("GL")
+            && let Some(pl) = StructuredLine::standard_format("PL")
+        {
+            header.add_if_absent(pl);
+        }
+        Ok(header)
+    }
+
     pub fn format(&self, id: &str) -> Option<&Definition> {
         self.formats.get(id)
     }
@@ -1045,6 +1244,9 @@ impl VcfHeader {
             }
         });
         let mut written: Vec<Written> = Vec::with_capacity(order.len());
+        // Two contig lines of one place are one in the `TreeSet`: only a
+        // header merged from several ([`VcfHeader::from_lines`]) has them.
+        let mut places = HashSet::new();
         for at in order {
             let line = self.lines[at as usize];
             if let Some(before) = written.last()
@@ -1052,6 +1254,9 @@ impl VcfHeader {
                 && line.contig == 0
                 && self.line(*before) == self.line(line)
             {
+                continue;
+            }
+            if line.contig > 0 && !places.insert(line.contig) {
                 continue;
             }
             written.push(line);

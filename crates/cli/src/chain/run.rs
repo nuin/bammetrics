@@ -624,7 +624,12 @@ fn read_variant_stream(
                 VariantStep::write(path, *options)
             }
             (None, Some(tool)) => {
-                let mut inv = tool.parse(&step.argv).map_err(failed)?;
+                let argv = super::prepare::variant::with_tmp_dir(
+                    tool,
+                    &step.argv,
+                    chain.tmp_dir.as_deref(),
+                );
+                let mut inv = tool.parse(&argv).map_err(failed)?;
                 inv.threads = chain.threads;
                 inv.quiet = chain.quiet;
                 let built = match step.role {

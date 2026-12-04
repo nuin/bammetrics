@@ -1,0 +1,13 @@
+## argv
+find-mendelian-violations
+tests/data/mendelian/no_pl.vcf.gz
+--trios
+tests/data/mendelian/families.ped
+-o
+OUT/mv.txt
+## exit
+1
+## stdout
+## stderr
+WARNING FindMendelianViolations Removing trio due to the following missing samples in VCF: [absent_mom, absent_dad, absent_kid]
+bammetrics find-mendelian-violations: tests/data/mendelian/no_pl.vcf.gz: 1:100: java.lang.NullPointerException: the offspring's genotype has no PL (Picard reads PL[0] of a de novo candidate)

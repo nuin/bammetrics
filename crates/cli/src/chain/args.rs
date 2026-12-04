@@ -408,6 +408,17 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
             verb.name
         ));
     }
+    if verb.class == bammetrics_core::combine_genotyping_array_vcfs::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads several arrays VCFs in lock step, and a chain hands on the \
+             records of one stream: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on the VCF files: bammetrics {} a.vcf.gz b.vcf.gz -o all.vcf.gz",
+            verb.name
+        ));
+    }
     if verb.class == bammetrics_core::gather_vcfs::TOOL.name {
         return usage(format!(
             "{place}: {} reads several VCFs, whose blocks it copies from the files, and a \
@@ -416,6 +427,17 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
         ))
         .hint(format!(
             "run it on the VCF files: bammetrics {} a.vcf.gz b.vcf.gz -o all.vcf.gz",
+            verb.name
+        ));
+    }
+    if verb.class == bammetrics_core::merge_vcfs::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads several VCFs and merges their records, and a chain hands on the \
+             records of one stream: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on the VCF files: bammetrics {} a.vcf.gz b.vcf.gz -o merged.vcf.gz",
             verb.name
         ));
     }
@@ -602,8 +624,9 @@ pub fn help() -> String {
          qc         the last step: the verdict and report over the taps of its stream, \
          as bammetrics qc writes them; it adds the taps its --preset needs\n\n\
          A VCF source (a file whose text starts with ##fileformat) carries VCF records: \
-         write writes a VCF (.vcf.gz is BGZF, --index its .tbi), variant-calling and \
-         genotype-concordance are its taps, and -o out.vcf.gz adds write out.vcf.gz \
+         write writes a VCF (.vcf.gz is BGZF, --index its .tbi), variant-calling, \
+         genotype-concordance and find-mendelian-violations are its taps, and -o out.vcf.gz \
+         adds write out.vcf.gz \
          --index. A step of the other kind exits 2.\n\n\
          A step takes its verb's own options in every spelling (--minimum-pct 0.1, \
          --MINIMUM_PCT 0.1, MINIMUM_PCT=0.1); bammetrics chain BAM + VERB --help lists them. \

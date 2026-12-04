@@ -904,6 +904,83 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
         ..verb("gather-vcfs", "GatherVcfs", Files::Bam)
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "sorts one or more VCFs as Picard's SortVcf does: every record by contig, then \
+             position, records of one place in Picard's order, under the merged header with \
+             the samples in sorted order; the inputs share their ##contig lines or take \
+             --sequence-dictionary; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["SEQUENCE_DICTIONARY"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("sort-vcf", "SortVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "merges several sorted VCFs by contig and start into one, as Picard's MergeVcfs \
+             does: the headers merged (the first line of a key kept, a differing Number made \
+             `.`), the sample columns sorted by name, each record written under the merged \
+             header, with a .tbi beside a .vcf.gz and an .idx beside a .vcf. A text file of \
+             paths, one per line, is read as Picard reads it.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("merge-vcfs", "MergeVcfs", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "counts, per trio of --trios (a PED file), the variant sites of a VCF where the \
+             trio could be judged and the Mendelian violations by type, as Picard's \
+             FindMendelianViolations does; --vcf-dir gets one VCF of violations per family. \
+             The VCF needs no index.",
+        ),
+        reads: &["TRIOS"],
+        ignores: &[(Key::Sample, "the trios come from --trios")],
+        ..verb(
+            "find-mendelian-violations",
+            "FindMendelianViolations",
+            Files::Single,
+        )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "combines arrays VCFs of different samples and one site list, as Picard's \
+             CombineGenotypingArrayVcfs does: the records read in lock step, the headers merged \
+             less the sample-specific lines, the genotypes pooled and AC, AF and AN counted \
+             anew, with a .tbi or .idx always. A text file of paths, one per line, is read as \
+             Picard reads it.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb(
+            "combine-genotyping-array-vcfs",
+            "CombineGenotypingArrayVcfs",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes the single-sample VCF with each genotype replaced by the zCall alleles of \
+             --ped-file (GT and GTZ), the original genotype kept as GTA, AN, AC and AF \
+             recomputed and zthresh_X and zthresh_Y set from --zcall-thresholds-file, as \
+             Picard's MergePedIntoVcf does; -o gets a .tbi beside a .vcf.gz, an .idx beside a \
+             .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["PED_FILE", "MAP_FILE", "ZCALL_THRESHOLDS_FILE"],
+        ignores: &[(Key::Sample, "the VCF keeps its one sample column")],
+        ..verb("merge-ped-into-vcf", "MergePedIntoVcf", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -2062,7 +2139,7 @@ impl Verb {
             names.extend(
                 tool.table()
                     .iter()
-                    .filter(|o| o.required && o.kind == Kind::Value)
+                    .filter(|o| o.required && o.kind == Kind::Value && !o.written)
                     .map(|o| o.picard()),
             );
         }

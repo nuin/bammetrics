@@ -121,6 +121,13 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VT_EDGES", "tests/data/vcf_tools/filter_edges.vcf"),
     ("VT_NOCONTIG", "tests/data/vcf_tools/filter_nocontig.vcf"),
     ("VT_FIX", "tests/data/vcf_tools/fix_header.vcf"),
+    ("ZC_VCF", "tests/data/zcall/sample.vcf"),
+    ("ZC_VCF_GZ", "tests/data/zcall/sample.vcf.gz"),
+    ("ZC_TWO", "tests/data/zcall/two_samples.vcf"),
+    ("ZC_PED", "tests/data/zcall/z.ped"),
+    ("ZC_BAD_PED", "tests/data/zcall/bad.ped"),
+    ("ZC_MAP", "tests/data/zcall/z.map"),
+    ("ZC_THR", "tests/data/zcall/z.thresholds"),
     ("VG_C1_GZ", "tests/data/vcf_gather/c1.vcf.gz"),
     ("VG_C2_GZ", "tests/data/vcf_gather/c2.vcf.gz"),
     ("VG_C3_GZ", "tests/data/vcf_gather/c3.vcf.gz"),
@@ -129,6 +136,24 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VG_C3", "tests/data/vcf_gather/c3.vcf"),
     ("VG_LIST", "tests/data/vcf_gather/shards.list"),
     ("VG_NOCONTIGS", "tests/data/vcf_gather/nocontigs.vcf"),
+    ("VS_SHUFFLED_GZ", "tests/data/vcf_sort/shuffled.vcf.gz"),
+    ("VS_SHUFFLED", "tests/data/vcf_sort/shuffled.vcf"),
+    ("VS_PART_A", "tests/data/vcf_sort/part_a.vcf"),
+    ("VS_PART_B", "tests/data/vcf_sort/part_b.vcf"),
+    ("VS_NOCONTIGS", "tests/data/vcf_sort/nocontigs.vcf"),
+    ("VS_DICT", "tests/data/vcf_sort/ref.dict"),
+    ("MV_TRIO_GZ", "tests/data/mendelian/trio.vcf.gz"),
+    ("MV_TRIO", "tests/data/mendelian/trio.vcf"),
+    ("MV_NO_PL", "tests/data/mendelian/no_pl.vcf.gz"),
+    ("MV_FAMILIES", "tests/data/mendelian/families.ped"),
+    ("MV_PRESENT", "tests/data/mendelian/present.ped"),
+    ("MV_FOUNDERS", "tests/data/mendelian/founders.ped"),
+    ("VC_WELL0", "tests/data/vcf_combine/well_0.vcf"),
+    ("VC_WELL1_GZ", "tests/data/vcf_combine/well_1.vcf.gz"),
+    ("VC_WELL1", "tests/data/vcf_combine/well_1.vcf"),
+    ("VC_LIST", "tests/data/vcf_combine/wells.list"),
+    ("VC_SHORT", "tests/data/vcf_combine/short.vcf"),
+    ("VC_NOCONTIGS", "tests/data/vcf_combine/nocontigs.vcf"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1449,6 +1474,70 @@ pub const VCF_GATHER_CASES: &[Case] = &[
     case!("error_chain_gather_vcfs_on_bam", "chain", "MD", "gather-vcfs", "-o", "OUT/r"),
 ];
 
+/// `SortVcf` (wave W18) on tests/data/vcf_sort
+/// (tests/data/make_vcf_sort_fixtures.py): the Picard face and the verb,
+/// two inputs with ties, a dictionary file, the round trip past
+/// `MAX_RECORDS_IN_RAM`, two errors, a chain step and its refusal on a BAM.
+#[rustfmt::skip]
+pub const SORT_VCF_CASES: &[Case] = &[
+    case!("picard_sort_vcf", "SortVcf", "I=VS_SHUFFLED", "O=OUT/sorted.vcf"),
+    case!("picard_sort_vcf_two", "SortVcf", "I=VS_PART_B", "I=VS_PART_A", "O=OUT/sorted.vcf.gz", "MAX_RECORDS_IN_RAM=40"),
+    case!("verb_sort_vcf", "sort-vcf", "VS_SHUFFLED_GZ", "-o", "OUT/sorted.vcf.gz"),
+    case!("verb_sort_vcf_dictionary", "sort-vcf", "VS_NOCONTIGS", "VS_PART_A", "--sequence-dictionary", "VS_DICT", "--create-index", "false", "-o", "OUT/sorted.vcf"),
+    case!("error_sort_vcf_no_dictionary", "SortVcf", "I=VS_NOCONTIGS", "O=OUT/sorted.vcf"),
+    case!("error_sort_vcf_records_in_ram", "sort-vcf", "VS_SHUFFLED", "--max-records-in-ram", "0", "-o", "OUT/sorted.vcf"),
+    case!("chain_vcf_sort", "chain", "VS_SHUFFLED", "sort-vcf", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_sort_vcf_on_bam", "chain", "MD", "sort-vcf", "-o", "OUT/r"),
+];
+
+/// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
+/// verb, shards given out of order, a list, `COMMENT`, the errors and the
+/// chain refusal on both stream kinds.
+#[rustfmt::skip]
+pub const MERGE_VCFS_CASES: &[Case] = &[
+    case!("picard_merge_vcfs", "MergeVcfs", "I=VG_C2", "I=VG_C3", "I=VG_C1", "O=OUT/all.vcf", "COMMENT=merged", "COMMENT=dropped"),
+    case!("picard_merge_vcfs_no_index", "MergeVcfs", "I=VG_C1_GZ", "I=VG_C2_GZ", "O=OUT/all.vcf.gz", "CREATE_INDEX=false"),
+    case!("verb_merge_vcfs_list", "merge-vcfs", "VG_LIST", "-o", "OUT/all.vcf.gz"),
+    case!("verb_merge_vcfs_one", "merge-vcfs", "VG_C1", "-o", "OUT/one.vcf"),
+    case!("error_merge_vcfs_missing", "MergeVcfs", "I=VG_C1", "I=tests/data/vcf_gather/absent.vcf", "O=OUT/all.vcf"),
+    case!("error_merge_vcfs_contigs", "merge-vcfs", "VG_NOCONTIGS", "VG_C2", "-o", "OUT/all.vcf"),
+    case!("error_merge_vcfs_output", "MergeVcfs", "I=VG_C1", "O=OUT/all.txt"),
+    case!("error_chain_merge_vcfs", "chain", "VW_CALLS", "merge-vcfs", "-o", "OUT/r"),
+    case!("error_chain_merge_vcfs_on_bam", "chain", "MD", "merge-vcfs", "-o", "OUT/r"),
+];
+
+/// `FindMendelianViolations` (wave W18, `tests/data/make_mendelian_fixtures.py`):
+/// the Picard face, the verb, `VCF_DIR`, the tap of a VCF chain and the errors.
+#[rustfmt::skip]
+pub const MENDELIAN_CASES: &[Case] = &[
+    case!("picard_find_mendelian_violations", "FindMendelianViolations", "I=MV_TRIO_GZ", "TRIOS=MV_FAMILIES", "O=OUT/mv.txt"),
+    case!("picard_find_mendelian_violations_vcf_dir", "FindMendelianViolations", "I=MV_TRIO_GZ", "TRIOS=MV_PRESENT", "VCF_DIR=OUT", "MIN_GQ=20", "O=OUT/mv.txt"),
+    case!("picard_find_mendelian_violations_founders", "FindMendelianViolations", "I=MV_TRIO", "PED=MV_FOUNDERS", "VCF_DIR=OUT", "O=OUT/mv.txt"),
+    case!("verb_find_mendelian_violations", "find-mendelian-violations", "MV_TRIO", "--trios", "MV_PRESENT", "--skip-chroms", "null", "--min-het-fraction", "0.5", "-o", "OUT/mv.txt"),
+    case!("error_find_mendelian_violations_sex_chroms", "FindMendelianViolations", "I=MV_TRIO_GZ", "TRIOS=MV_FAMILIES", "MALE_CHROMS=X", "O=OUT/mv.txt"),
+    case!("error_find_mendelian_violations_no_pl", "find-mendelian-violations", "MV_NO_PL", "--trios", "MV_FAMILIES", "-o", "OUT/mv.txt"),
+    case!("chain_find_mendelian_violations", "chain", "MV_TRIO_GZ", "filter-vcf", "--min-dp", "25", "find-mendelian-violations", "--trios", "MV_FAMILIES", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_find_mendelian_violations_vcf_dir", "chain", "MV_TRIO_GZ", "find-mendelian-violations", "--trios", "MV_FAMILIES", "--vcf-dir", "OUT", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_find_mendelian_violations_on_bam", "chain", "MD", "find-mendelian-violations", "--trios", "MV_FAMILIES", "-o", "OUT/r"),
+];
+
+/// `CombineGenotypingArrayVcfs` (wave W18) on tests/data/vcf_combine
+/// (tests/data/make_combine_arrays_fixtures.py): the Picard face and the
+/// verb, a list file into a `.vcf.gz`, the errors and the chain refusal on
+/// both stream kinds.
+#[rustfmt::skip]
+pub const COMBINE_ARRAYS_CASES: &[Case] = &[
+    case!("picard_combine_genotyping_array_vcfs", "CombineGenotypingArrayVcfs", "I=VC_WELL0", "I=VC_WELL1_GZ", "O=OUT/all.vcf"),
+    case!("picard_combine_genotyping_array_vcfs_one", "CombineGenotypingArrayVcfs", "I=VC_WELL1", "O=OUT/one.vcf", "CREATE_INDEX=false"),
+    case!("verb_combine_genotyping_array_vcfs_list", "combine-genotyping-array-vcfs", "VC_LIST", "-o", "OUT/all.vcf.gz"),
+    case!("error_combine_genotyping_array_vcfs_count", "CombineGenotypingArrayVcfs", "I=VC_WELL1", "I=VC_SHORT", "O=OUT/all.vcf"),
+    case!("error_combine_genotyping_array_vcfs_sample", "combine-genotyping-array-vcfs", "VC_WELL0", "VC_SHORT", "-o", "OUT/all.vcf"),
+    case!("error_combine_genotyping_array_vcfs_contigs", "CombineGenotypingArrayVcfs", "I=VC_NOCONTIGS", "O=OUT/all.vcf.gz"),
+    case!("error_combine_genotyping_array_vcfs_output", "CombineGenotypingArrayVcfs", "I=VC_WELL0", "O=OUT/all.txt"),
+    case!("error_chain_combine_genotyping_array_vcfs", "chain", "VW_CALLS", "combine-genotyping-array-vcfs", "-o", "OUT/r"),
+    case!("error_chain_combine_genotyping_array_vcfs_on_bam", "chain", "MD", "combine-genotyping-array-vcfs", "-o", "OUT/r"),
+];
+
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
 /// verb, and the errors Picard gives or bammetrics adds.
 #[rustfmt::skip]
@@ -2269,8 +2358,32 @@ pub fn all_cases() -> Vec<&'static Case> {
         FILTER_VCF_CASES,
         FIX_VCF_HEADER_CASES,
         VCF_GATHER_CASES,
+        SORT_VCF_CASES,
+        MERGE_VCFS_CASES,
+        COMBINE_ARRAYS_CASES,
+        MENDELIAN_CASES,
+        ZCALL_CASES,
     ]
     .into_iter()
     .flatten()
     .collect()
 }
+
+/// `MergePedIntoVcf` (wave W18) on tests/data/zcall
+/// (tests/data/make_zcall_fixtures.py): the Picard face with both spellings of
+/// its options, the verb, the chain transform and its plan, and the errors
+/// (a swallowed Picard exception exits 1 here).
+#[rustfmt::skip]
+pub const ZCALL_CASES: &[Case] = &[
+    case!("picard_merge_ped_into_vcf", "MergePedIntoVcf", "ORIGINAL_VCF=ZC_VCF", "PED_FILE=ZC_PED", "MAP_FILE=ZC_MAP", "ZCALL_THRESHOLDS_FILE=ZC_THR", "ZCALL_VERSION=1.0", "O=OUT/z.vcf"),
+    case!("picard_merge_ped_into_vcf_gz", "MergePedIntoVcf", "VCF=ZC_VCF_GZ", "PED=ZC_PED", "MAP=ZC_MAP", "ZCALL_T_FILE=ZC_THR", "ZCALL_VERSION=2 beta", "O=OUT/z.vcf.gz"),
+    case!("verb_merge_ped_into_vcf", "merge-ped-into-vcf", "ZC_VCF", "-o", "OUT/z.vcf.gz", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0"),
+    case!("error_merge_ped_into_vcf_two_samples", "MergePedIntoVcf", "ORIGINAL_VCF=ZC_TWO", "PED_FILE=ZC_PED", "MAP_FILE=ZC_MAP", "ZCALL_THRESHOLDS_FILE=ZC_THR", "ZCALL_VERSION=1.0", "O=OUT/z.vcf"),
+    case!("error_merge_ped_into_vcf_illegal_allele", "merge-ped-into-vcf", "ZC_VCF", "-o", "OUT/z.vcf", "--ped-file", "ZC_BAD_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0"),
+    case!("error_merge_ped_into_vcf_missing_ped", "MergePedIntoVcf", "ORIGINAL_VCF=ZC_VCF", "PED_FILE=tests/data/zcall/none.ped", "MAP_FILE=ZC_MAP", "ZCALL_THRESHOLDS_FILE=ZC_THR", "ZCALL_VERSION=1.0", "O=OUT/z.vcf"),
+    case!("error_merge_ped_into_vcf_output_is_input", "MergePedIntoVcf", "ORIGINAL_VCF=ZC_VCF", "PED_FILE=ZC_PED", "MAP_FILE=ZC_MAP", "ZCALL_THRESHOLDS_FILE=ZC_THR", "ZCALL_VERSION=1.0", "O=ZC_VCF"),
+    case!("error_merge_ped_into_vcf_missing_option", "merge-ped-into-vcf", "ZC_VCF", "-o", "OUT/z.vcf", "--ped-file", "ZC_PED"),
+    case!("chain_vcf_merge_ped", "chain", "ZC_VCF", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "-o", "OUT/r.vcf.gz"),
+    case!("plan_chain_vcf_merge_ped", "chain", "ZC_VCF", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "variant-calling", "-o", "OUT/r", "--dry-run"),
+    case!("error_chain_merge_ped_on_bam", "chain", "MD", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "-o", "OUT/r"),
+];

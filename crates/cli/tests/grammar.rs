@@ -20,6 +20,8 @@ const MD: &str = "tests/data/markdup.bam";
 const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
+const TRIO: &str = "tests/data/mendelian/trio.vcf.gz";
+const PED: &str = "tests/data/mendelian/families.ped";
 const MT: &str = "tests/data/mt_copy_number.bam";
 const INDEX_DEPTH: &str = "tests/data/index_depth.bam";
 
@@ -884,6 +886,39 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("REORDER_INPUT_BY_FIRST_VARIANT", "true")),
             picard_outputs: sites_vcf,
         },
+        Case {
+            verb: "sort-vcf",
+            class: "SortVcf",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("MAX_RECORDS_IN_RAM", "2")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "merge-vcfs",
+            class: "MergeVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("CREATE_INDEX", "false")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "find-mendelian-violations",
+            class: "FindMendelianViolations",
+            verb_args: strings(&[TRIO, "--trios", PED]),
+            picard_args: strings(&[&format!("I={TRIO}"), &format!("TRIOS={PED}")]),
+            option: Some(("MIN_GQ", "20")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "combine-genotyping-array-vcfs",
+            class: "CombineGenotypingArrayVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            // The VCF declares no AC, AF or AN, which the tool writes.
+            option: Some(("VALIDATION_STRINGENCY", "LENIENT")),
+            picard_outputs: sites_vcf,
+        },
     ]
 }
 
@@ -934,7 +969,10 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "update-vcf-sequence-dictionary"
         | "filter-vcf"
         | "fix-vcf-header"
-        | "gather-vcfs" => Some("vcf"),
+        | "gather-vcfs"
+        | "sort-vcf"
+        | "merge-vcfs"
+        | "combine-genotyping-array-vcfs" => Some("vcf"),
         _ => None,
     }
 }
@@ -1037,6 +1075,8 @@ fn every_registry_tool_is_in_the_matrix() {
     // CheckTerminatorBlock prints on standard error on the Picard face and
     // on standard output on the verb: tests/compare_terminator.rs compares
     // the two.
+    // MergePedIntoVcf needs a PED, a MAP and a thresholds file beside the VCF:
+    // tests/merge_ped_into_vcf.rs compares its spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
         "FifoBuffer",
@@ -1044,13 +1084,14 @@ fn every_registry_tool_is_in_the_matrix() {
         "IntervalListTools",
         "PositionBasedDownsampleSam",
         "CheckTerminatorBlock",
+        "MergePedIntoVcf",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 82);
+    assert_eq!(classes.len(), 87);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

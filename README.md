@@ -168,12 +168,13 @@ verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
 `split-sam-by-number-of-reads`), a materialized tool (17 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 53 of the 82, but four with a
+Every tool that reads a BAM is a step at any position, 53 of the 87, but four with a
 reason of their own: `build-bam-index`, `sam-format-converter` (`write` does each), and
 `compare-s-a-ms` and `check-terminator-block`, which read whole files. A chain whose source
 is a VCF carries its records to `write`, `variant-calling`, `genotype-concordance`,
 `make-sites-only-vcf`, `rename-sample-in-vcf`, `update-vcf-sequence-dictionary`,
-`filter-vcf`, `fix-vcf-header --header` and `split-vcfs` (docs/chaining.md sections 33 and 34). Transforms may follow
+`filter-vcf`, `fix-vcf-header --header`, `sort-vcf`, `merge-ped-into-vcf`,
+`find-mendelian-violations` and `split-vcfs` (docs/chaining.md sections 33 to 35). Transforms may follow
 one another:
 `+ sort-sam --sort-order queryname + mark-duplicates + sort-sam --sort-order coordinate +
 write out.bam --index` sorts, marks and sorts back in one process, a sort holding at most
@@ -335,7 +336,12 @@ the sizes and a Chrome recipe for a build without the feature.
 | FilterVcf (every record of a VCF kept, its `FILTER` set from `MIN_AB`, `MAX_FS` and `MIN_QD`, each genotype filtered `LowGQ` or `LowDP` in `FT` by `MIN_GQ` and `MIN_DP`, `AllGtsFiltered`; `CREATE_INDEX`; `JAVASCRIPT_FILE` refused; a transform of a VCF chain) | | `filter_vcf()` |
 | MakeVcfSampleNameMap (one line per input VCF: the input as given, a tab, its one sample, in Picard's order; not a chain step) | | `make_vcf_sample_name_map()` |
 | FixVcfHeader (every record of a VCF under the header of `HEADER`, or under its own header with a line added for each `FILTER`, `INFO` and `FORMAT` key it lacks (`CHECK_FIRST_N_RECORDS`); `ENFORCE_SAME_SAMPLES`; always a `.tbi` or `.idx`; a transform of a VCF chain with `HEADER`) | | `fix_vcf_header()` |
+| CombineGenotypingArrayVcfs (arrays VCFs of one site list and different samples, read in lock step: the headers merged less the sample-specific lines, the samples of each input sorted, the genotypes pooled with `AC`, `AF` and `AN` counted anew, `FORMAT` written anew; Picard's site and `INFO` checks; always a `.tbi` or `.idx`; a list file of paths; not a chain step) | | `combine_genotyping_array_vcfs()` |
 | GatherVcfs (the records of several VCFs, in the order given or by first record with `REORDER_INPUT_BY_FIRST_VARIANT`, under the header of the first: contigs, samples and first records checked; BGZF blocks copied when every name is block-compressed, else every record written again with `COMMENT`, `CREATE_INDEX` (a `.tbi` or `.idx`); a list file of paths; not a chain step) | | `gather_vcfs()` |
+| SortVcf (the records of one or more VCFs sorted by contig and position, records of one place in Picard's order, under the merged header with the samples sorted; `SEQUENCE_DICTIONARY` for an input without `##contig` lines, `MAX_RECORDS_IN_RAM`, `CREATE_INDEX` (a `.tbi` or `.idx`); a transform of a VCF chain on one input) | | `sort_vcf()` |
+| MergeVcfs (the records of several sorted VCFs merged by contig and start under the merged header: `smartMergeHeaders`, sorted sample columns, a `SEQUENCE_DICTIONARY` for inputs without `##contig` lines, `COMMENT`, `CREATE_INDEX` (a `.tbi` or `.idx`); a list file of paths; not a chain step) | | `merge_vcfs()` |
+| FindMendelianViolations (per trio of a PED file, the variant sites where it was judged and the Mendelian violations by type: diploid de novo, hom-var parents and het offspring, hom-ref and hom-var parents and hom offspring, hom and het parents and hom offspring, haploid de novo and other on X and Y, other; `MIN_GQ`, `MIN_DP`, `MIN_HET_FRACTION`, `SKIP_CHROMS`, `MALE_CHROMS`, `FEMALE_CHROMS`, `PSEUDO_AUTOSOMAL_REGIONS`, `TAB_MODE`; `VCF_DIR` one VCF of violations per family; no index needed; a tap of a VCF chain) | | `find_mendelian_violations()` |
+| MergePedIntoVcf (a single-sample arrays VCF with each genotype replaced by the zCall alleles of a one-line `PED_FILE` over its `MAP_FILE`: `GT` and `GTZ` the zCall alleles, `GTA` the original genotype, `AN`, `AC`, `AF` recomputed, `zthresh_X` and `zthresh_Y` from `ZCALL_THRESHOLDS_FILE`; `##zcallVersion`, `##zcallThresholds` and the four header lines added unless held; always a `.tbi` or `.idx`; a transform of a VCF chain) | | `merge_ped_into_vcf()` |
 | the first four in one pass | | `collect()` |
 | CRAM input (3.0, 3.1) for every tool above that reads a BAM, with `R=` the reference | | `reference_sequence=` |
 | CRAM output (3.0) for an `OUTPUT` ending in `.cram`, with `R=` the reference: SortSam, MarkDuplicates, the record-editing tools that rewrite their records, and the chain `write` step with `-R` | | `reference_sequence=` |

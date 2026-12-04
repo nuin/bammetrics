@@ -76,9 +76,33 @@ fn step_invocation(
     argv.extend(own.iter().cloned());
     verb.check_inputs(&draft.parsed, &argv)
         .map_err(|e| draft.error(e))?;
-    let mut inv = verb.tool().parse(&argv).map_err(|e| draft.core(verb, &e))?;
+    let mut inv = verb
+        .tool()
+        .parse(&with_tmp_dir(verb.tool(), &argv, cx.tmp_dir))
+        .map_err(|e| draft.core(verb, &e))?;
     inv.threads = cx.threads;
     Ok((argv, inv))
+}
+
+/// `argv` with `TMP_DIR` set to the chain's `--tmp-dir` for a tool that
+/// spills (`sort-vcf`), unless the step names its own, as
+/// `stage::materialize` does for a materialized step. The planned argv
+/// keeps no `TMP_DIR`, so the manifest keys of a run do not depend on it.
+pub(in crate::chain) fn with_tmp_dir(
+    tool: &'static bammetrics_core::registry::Tool,
+    argv: &[String],
+    tmp_dir: Option<&std::path::Path>,
+) -> Vec<String> {
+    let mut argv = argv.to_vec();
+    let spills = tool
+        .option("TMP_DIR")
+        .is_some_and(|opt| opt.kind == bammetrics_core::registry::Kind::Value);
+    if let (true, Some(dir)) = (spills, tmp_dir)
+        && !argv.iter().any(|arg| arg.starts_with("TMP_DIR="))
+    {
+        argv.push(format!("TMP_DIR={}", dir.display()));
+    }
+    argv
 }
 
 /// A transform of a variant stream (`make-sites-only-vcf`): it writes no
@@ -237,15 +261,18 @@ fn holds(kind: Kind) -> &'static str {
 pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name
         || verb.class == bammetrics_core::gather_vcfs::TOOL.name
+        || verb.class == bammetrics_core::merge_vcfs::TOOL.name
+        || verb.class == bammetrics_core::combine_genotyping_array_vcfs::TOOL.name
     {
         return super::not_a_step(verb, place);
     }
     if kind == Kind::Variants && !super::is_step(verb) {
         return super::usage(format!(
             "{place}: {} reads a {} file of its own: it cannot be a step; a VCF stream takes \
-             write, the taps variant-calling and genotype-concordance, the transforms \
+             write, the taps variant-calling, genotype-concordance and \
+             find-mendelian-violations, the transforms \
              make-sites-only-vcf, rename-sample-in-vcf, update-vcf-sequence-dictionary, \
-             filter-vcf and fix-vcf-header, and the split split-vcfs",
+             filter-vcf, fix-vcf-header, sort-vcf and merge-ped-into-vcf, and the split split-vcfs",
             verb.class, verb.input
         ))
         .hint(format!(
@@ -267,9 +294,9 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     match kind {
         Kind::Variants => error.hint(
             "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf, \
-             rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf and \
-             fix-vcf-header are transforms, split-vcfs a split, variant-calling and \
-             genotype-concordance are taps",
+             rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf, fix-vcf-header, \
+             sort-vcf and merge-ped-into-vcf are transforms, split-vcfs a split, variant-calling, \
+             genotype-concordance and find-mendelian-violations are taps",
         ),
         Kind::Alignments => error.hint(format!(
             "give the chain a VCF source: bammetrics chain calls.vcf.gz {} ...",

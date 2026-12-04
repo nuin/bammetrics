@@ -1,4 +1,4 @@
-"""The VCF tools of waves W16 and W17 from Python: the registry functions, their rows,
+"""The VCF tools of waves W16, W17 and W18 from Python: the registry functions, their rows,
 and the steps of a variant chain."""
 from pathlib import Path
 
@@ -127,3 +127,71 @@ def test_gather_vcfs_writes_every_input_in_order(tmp_path):
     assert (tmp_path / "g.vcf.idx").exists()
     with pytest.raises(bm.UsageError, match="several VCFs"):
         bm.chain(shards[0], ["gather_vcfs"], output=tmp_path / "x")
+
+
+def positions(path):
+    return [(line.split("\t")[0], int(line.split("\t")[1])) for line in records(path)]
+
+
+def test_sort_vcf_sorts_and_is_a_transform_of_a_variant_chain(tmp_path):
+    shuffled = DATA / "vcf_sort" / "shuffled.vcf"
+    rows = bm.sort_vcf([str(shuffled)], output=tmp_path / "s.vcf.gz")
+    assert rows == []
+    got = positions(tmp_path / "s.vcf.gz")
+    assert len(got) == len(records(shuffled)) == 300
+    contigs = [c for c, _ in got]
+    order = list(dict.fromkeys(contigs))
+    assert got == sorted(got, key=lambda p: (order.index(p[0]), p[1]))
+    assert (tmp_path / "s.vcf.gz.tbi").exists()
+    run = bm.chain(shuffled, [bm.step("sort_vcf"), bm.step("write", output=str(tmp_path / "c.vcf.gz"))],
+                   output=tmp_path / "r")
+    assert [(s.verb, s.role, s.status) for s in run.stages][0] == ("sort-vcf", "transform", "ok")
+    assert records(tmp_path / "c.vcf.gz") == records(tmp_path / "s.vcf.gz")
+
+
+def test_merge_vcfs_merges_by_place_and_is_no_step(tmp_path):
+    shards = [DATA / "vcf_gather" / name for name in ("c2.vcf", "c1.vcf")]
+    rows = bm.merge_vcfs([str(s) for s in shards], output=tmp_path / "m.vcf")
+    assert rows == []
+    assert records(tmp_path / "m.vcf") == records(shards[1]) + records(shards[0])
+    assert (tmp_path / "m.vcf.idx").exists()
+    with pytest.raises(bm.UsageError, match="several VCFs"):
+        bm.chain(shards[0], ["merge_vcfs"], output=tmp_path / "x")
+
+
+def test_find_mendelian_violations_rows_and_tap(tmp_path):
+    trio = DATA / "mendelian" / "trio.vcf.gz"
+    ped = DATA / "mendelian" / "present.ped"
+    rows = bm.find_mendelian_violations(trio, trios=ped, output=tmp_path / "mv.txt")
+    assert [(r["FAMILY_ID"], r["OFFSPRING"], r["TOTAL_MENDELIAN_VIOLATIONS"]) for r in rows] == [
+        ("F2", "sib1", 1), ("F1", "kid", 46), ("F2", "sib2", 11)]
+    run = bm.chain(trio, [bm.step("find_mendelian_violations", trios=str(ped))],
+                   output=tmp_path / "r")
+    assert [(s.verb, s.role, s.status) for s in run.stages] == [
+        ("find-mendelian-violations", "tap", "ok")]
+    with pytest.raises(bm.UsageError, match="VCF_DIR|vcf-dir"):
+        bm.chain(trio, [bm.step("find_mendelian_violations", trios=str(ped),
+                                vcf_dir=str(tmp_path))], output=tmp_path / "y")
+
+
+def test_combine_genotyping_array_vcfs_pools_the_samples(tmp_path):
+    wells = [DATA / "vcf_combine" / name for name in ("well_0.vcf.gz", "well_1.vcf.gz")]
+    rows = bm.combine_genotyping_array_vcfs([str(w) for w in wells], output=tmp_path / "c.vcf.gz")
+    assert rows == []
+    assert len(records(tmp_path / "c.vcf.gz")) == len(records(wells[0]))
+    assert (tmp_path / "c.vcf.gz.tbi").exists()
+    with pytest.raises(bm.UsageError):
+        bm.chain(wells[0], ["combine_genotyping_array_vcfs"], output=tmp_path / "x")
+
+
+def test_merge_ped_into_vcf_sets_the_zcall_genotypes(tmp_path):
+    z = DATA / "zcall"
+    rows = bm.merge_ped_into_vcf(z / "sample.vcf", z / "z.ped", z / "z.map", z / "z.thresholds",
+                                 "1.0", tmp_path / "z.vcf.gz")
+    text = records(tmp_path / "z.vcf.gz")
+    assert rows == [{"records": len(text)}] and len(text) == len(records(z / "sample.vcf"))
+    assert all("GTA" in line.split("\t")[8] for line in text)
+    with pytest.raises(bm.BammetricsError, match="IllegalArgument|allele"):
+        bm.merge_ped_into_vcf(z / "sample.vcf", z / "bad.ped", z / "z.map", z / "z.thresholds",
+                              "1.0", tmp_path / "bad.vcf")
+    assert not (tmp_path / "bad.vcf").exists()

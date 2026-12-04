@@ -1,0 +1,47 @@
+## argv
+chain
+tests/data/zcall/sample.vcf
+merge-ped-into-vcf
+--ped-file
+tests/data/zcall/z.ped
+--map-file
+tests/data/zcall/z.map
+--zcall-thresholds-file
+tests/data/zcall/z.thresholds
+--zcall-version
+1.0
+-o
+OUT/r.vcf.gz
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: step 1 (merge-ped-into-vcf): 6 records in, 6 out, 6 changed
+bammetrics chain: 2 steps finished, 2 files written
+## file r.vcf.gz
+##fileformat=VCFv4.2
+##FILTER=<ID=DUPE,Description="Duplicate assays at position">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=GTA,Number=1,Type=String,Description="Illumina Autocall Genotype">
+##FORMAT=<ID=GTZ,Number=1,Type=String,Description="zCall Genotype">
+##FORMAT=<ID=IGC,Number=1,Type=Float,Description="Illumina GenCall Confidence Score">
+##INFO=<ID=AC,Number=A,Type=Integer,Description="Allele count">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##INFO=<ID=ALLELE_A,Number=1,Type=String,Description="A allele">
+##INFO=<ID=ALLELE_B,Number=1,Type=String,Description="B allele">
+##INFO=<ID=AN,Number=1,Type=Integer,Description="Allele number">
+##INFO=<ID=zthresh_X,Number=1,Type=Float,Description="zCall X threshold">
+##INFO=<ID=zthresh_Y,Number=1,Type=Float,Description="zCall Y threshold">
+##contig=<ID=c1,length=5000>
+##contig=<ID=c2,length=3000>
+##zcallThresholds=z.thresholds
+##zcallVersion=1.0
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S
+c1	100	rs1	C	A	.	PASS	AC=1;AF=0.500;ALLELE_A=C*;ALLELE_B=A;AN=2;zthresh_X=0.5;zthresh_Y=0.25	GT:GTA:GTZ:IGC	0/1:0/1:0/1:0.9
+c1	200	rs2	G	T	.	DUPE	AC=2;AF=1.00;ALLELE_A=G*;ALLELE_B=T;AN=2	GT:GTA:GTZ:IGC	1/1:1/1:1/1:0.8
+c1	300	rs3	A	C,G	.	.	AC=0,1;AF=0.00,0.500;ALLELE_A=A*;ALLELE_B=G;AN=2;zthresh_X=.;zthresh_Y=.	GT:GTA:GTZ:IGC	0/2:1/2:0/2:0.7
+c1	400	rs4	T	.	.	.	ALLELE_A=T*;ALLELE_B=T*;AN=2	GT:GTA:GTZ:IGC	0/0:0/0:0/0:0.6
+c2	50	rs5	AC	A	.	PASS	AC=1;AF=1.00;ALLELE_A=AC*;ALLELE_B=A;AN=1	GT:GTA:GTZ:IGC	./1:./.:./1:0.1
+c2	60	.	G	T	.	PASS	AC=0;AF=0.00;ALLELE_A=G*;ALLELE_B=T;AN=2;zthresh_X=0.1;zthresh_Y=0.2	GT:GTA:GTZ:IGC	0/0:0/1:0/0:0.5
+## file r.vcf.gz.tbi
+<index not recorded>

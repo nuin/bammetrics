@@ -33,25 +33,32 @@ use std::path::{Path, PathBuf};
 use noodles::vcf;
 
 mod bit_set;
+pub mod combine;
 mod encode;
 mod encode_genotypes;
 pub mod filter_record;
 mod full_header;
 mod header;
 mod line_cap;
+pub mod merge_header;
+pub mod merging;
+pub mod order;
 mod site;
 mod site_header;
+pub mod sort;
 mod subset;
+pub mod zcall;
 
 pub use bit_set::MAX_DBSNP_PAGES;
 use bit_set::PAGE_BITS;
 use bit_set::{BitSet, OverBudget};
 pub use encode::{
-    Encoder, InfoMap, InfoValue, RecordKeys, format_quality, parse_info, write_filters, write_info,
-    write_site_columns,
+    Encoder, InfoMap, InfoValue, RecordKeys, format_quality, format_vcf_double, parse_info,
+    write_filters, write_info, write_site_columns,
 };
-pub use full_header::{Count, Definition, StructuredLine, VcfHeader, java_compare};
+pub use full_header::{Count, Definition, HeaderLine, StructuredLine, VcfHeader, java_compare};
 use line_cap::LineCap;
+pub use order::{Wrap, same_dictionary, sequence_record};
 pub use site_header::{ContigLine, MAX_HEADER_BYTES, RawHeader, SiteHeader};
 pub use subset::{SampleSubset, tree_set};
 
@@ -259,8 +266,13 @@ pub struct Genotype {
     pub gq: i64,
     /// `DP`; -1 when absent or `.`.
     pub dp: i64,
-    /// `AD`; `None` when absent, `.` or not all integers.
+    /// `AD`; `None` when absent, `.` or not all Java `int`s
+    /// (`decodeInts`).
     pub ad: Option<Vec<i64>>,
+    /// `PL` as `decodeInts` reads it; else the `GL` values turned into
+    /// phred-scaled likelihoods when the record has no `PL` key; `None`
+    /// when absent, `.` or not all Java `int`s.
+    pub pl: Option<Vec<i64>>,
     /// `FT` present and neither `.` nor `PASS`.
     pub filtered: bool,
 }
@@ -940,8 +952,10 @@ fn parse_genotype(
         gq: -1,
         dp: -1,
         ad: None,
+        pl: None,
         filtered: false,
     };
+    let has_pl = keys.contains(&"PL");
     for (i, key) in keys.iter().enumerate() {
         let value = values.get(i).copied();
         if *key == "GT" {
@@ -992,16 +1006,44 @@ fn parse_genotype(
                     .parse()
                     .map_err(|_| format!("DP {value:?} is not an integer"))?;
             }
-            "AD" => {
-                genotype.ad = value
-                    .split(',')
-                    .map(|v| v.parse::<i64>().ok())
-                    .collect::<Option<Vec<i64>>>();
-            }
+            "AD" => genotype.ad = decode_ints(value),
+            "PL" => genotype.pl = decode_ints(value),
+            "GL" if !has_pl => genotype.pl = Some(gls_to_pls(value)?),
             _ => {}
         }
     }
     Ok(genotype)
+}
+
+/// `AbstractVCFCodec.decodeInts`: each value through `Integer.parseInt`,
+/// `None` when any is not a Java `int`.
+fn decode_ints(value: &str) -> Option<Vec<i64>> {
+    value
+        .split(',')
+        .map(|v| crate::java::parse_integer(v, 32).ok())
+        .collect()
+}
+
+/// `GenotypeLikelihoods.fromGLField(value).getAsPLs()`: each value through
+/// `Double.parseDouble`, then `GLsToPLs`, `round(min(-10 (GL - max),
+/// Integer.MAX_VALUE))`.
+fn gls_to_pls(value: &str) -> std::result::Result<Vec<i64>, String> {
+    let gls = value
+        .split(',')
+        .map(|v| {
+            crate::java::parse_double(v)
+                .map_err(|message| format!("java.lang.NumberFormatException: {message}"))
+        })
+        .collect::<std::result::Result<Vec<f64>, String>>()?;
+    let best = gls.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    Ok(gls
+        .iter()
+        .map(|gl| {
+            let pl = (-10.0 * (gl - best)).min(f64::from(i32::MAX));
+            // `Math.round(double)` then the `(int)` cast.
+            ((pl + 0.5).floor() as i64).clamp(i64::from(i32::MIN), i64::from(i32::MAX))
+        })
+        .collect())
 }
 
 /// The longest line of a dbSNP or dictionary VCF, in bytes.
@@ -1288,6 +1330,7 @@ mod tests {
                 gq: -1,
                 dp: -1,
                 ad: None,
+                pl: None,
                 filtered: false,
             }],
         }

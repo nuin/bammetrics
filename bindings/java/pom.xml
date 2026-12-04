@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.nuin</groupId>
   <artifactId>bammetrics</artifactId>
-  <version>0.35.0</version>
+  <version>0.36.0</version>
   <packaging>jar</packaging>
   <name>bammetrics</name>
   <description>Picard-identical BAM QC metrics: the bammetrics C library through the Java 25 foreign function API.</description>

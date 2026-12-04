@@ -103,6 +103,16 @@ impl InfoMap {
         self.0.is_empty()
     }
 
+    /// `Map.put`: `value` under `key`, in place of any value it had.
+    pub fn insert(&mut self, key: &str, value: InfoValue) {
+        self.0.insert(JavaKey(key.to_owned()), value);
+    }
+
+    /// `Map.remove`.
+    pub fn remove(&mut self, key: &str) {
+        self.0.remove(&JavaKey(key.to_owned()));
+    }
+
     /// The keys and values in written order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &InfoValue)> {
         self.0
@@ -183,6 +193,7 @@ pub fn write_info(
         }
         out.push_str(key);
         if let InfoValue::Text(value) = value
+            && !value.is_empty()
             && definition.is_none_or(|d| d.count != Count::Fixed(0))
         {
             out.push('=');
@@ -367,6 +378,14 @@ impl Encoder {
                 },
                 None => out.push_str(parts[8]),
             }
+        } else if !header.samples().is_empty() {
+            // A record of a file with no samples under a header with some
+            // (`MergeVcfs`): `VCFEncoder` writes `GT` and a no-call of
+            // ploidy 2 per sample, "in case all samples are no-calls".
+            out.push_str("\tGT");
+            for _ in header.samples() {
+                out.push_str("\t./.");
+            }
         }
         Ok(Some(site))
     }
@@ -385,7 +404,7 @@ impl Encoder {
 
 /// The alternates `parseAlleles` keeps, as `Allele.getDisplayString`
 /// prints them.
-fn alternates(text: &str) -> Vec<String> {
+pub(super) fn alternates(text: &str) -> Vec<String> {
     let alts = if text.contains(',') {
         java_split(text, ',')
     } else {
@@ -465,22 +484,101 @@ pub fn format_quality(quality: f64) -> String {
 /// up at the second decimal (`FormattedFloatingDecimal.applyPrecision`
 /// looks at the first digit dropped).
 pub fn format_fixed2(value: f64) -> String {
+    format_fixed(value, 2)
+}
+
+/// `NaN` and the infinities as Java's `Formatter` prints them.
+fn non_finite(value: f64) -> Option<String> {
     if value.is_nan() {
-        return "NaN".to_owned();
+        return Some("NaN".to_owned());
     }
     if value.is_infinite() {
-        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+        return Some(if value > 0.0 { "Infinity" } else { "-Infinity" }.to_owned());
     }
+    None
+}
+
+/// The shortest decimal digits of `|value|` and the exponent of the first,
+/// as `Double.toString` finds them: `0.0625` is `[6, 2, 5]` and `-2`.
+fn shortest_digits(value: f64) -> (Vec<u8>, i64) {
     let scientific = format!("{:e}", value.abs());
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i64 = exponent.parse().unwrap_or(0);
-    let digits: Vec<u8> = mantissa
+    let digits = mantissa
         .bytes()
         .filter(u8::is_ascii_digit)
         .map(|b| b - b'0')
         .collect();
-    // The digits before the point of `value * 100`.
-    let whole = exponent + 1 + 2;
+    (digits, exponent.parse().unwrap_or(0))
+}
+
+/// Add one at the last of `kept`, carrying; true when the carry runs out
+/// past the first digit (a `1` is then put in front).
+fn round_up(kept: &mut Vec<u8>) -> bool {
+    for digit in kept.iter_mut().rev() {
+        if *digit == 9 {
+            *digit = 0;
+        } else {
+            *digit += 1;
+            return false;
+        }
+    }
+    kept.insert(0, 1);
+    true
+}
+
+/// `VCFEncoder.formatVCFDouble`: `%.3e` under 0.01 (`0.00` for a value
+/// whose magnitude is under 1e-20), `%.3f` under 1, else `%.2f`.
+pub fn format_vcf_double(value: f64) -> String {
+    if value < 1.0 {
+        if value < 0.01 {
+            if value.abs() >= 1e-20 {
+                format_scientific3(value)
+            } else {
+                "0.00".to_owned()
+            }
+        } else {
+            format_fixed(value, 3)
+        }
+    } else {
+        format_fixed(value, 2)
+    }
+}
+
+/// Java's `%.3e`: four significant digits of the shortest decimal form,
+/// rounded half up, then `e`, the exponent's sign and at least two digits.
+fn format_scientific3(value: f64) -> String {
+    if let Some(text) = non_finite(value) {
+        return text;
+    }
+    let (digits, mut exponent) = shortest_digits(value);
+    let mut kept: Vec<u8> = digits.iter().take(4).copied().collect();
+    kept.resize(4, 0);
+    if digits.get(4).is_some_and(|&d| d >= 5) && round_up(&mut kept) {
+        kept.truncate(4);
+        exponent += 1;
+    }
+    let mut out = String::with_capacity(11);
+    if value.is_sign_negative() {
+        out.push('-');
+    }
+    out.push(char::from(b'0' + kept[0]));
+    out.push('.');
+    out.extend(kept[1..].iter().map(|d| char::from(b'0' + d)));
+    out.push('e');
+    out.push(if exponent < 0 { '-' } else { '+' });
+    out.push_str(&format!("{:02}", exponent.abs()));
+    out
+}
+
+/// Java's `%.Nf` for `decimals` N: the shortest decimal digits of the
+/// double rounded half up at the last decimal kept.
+pub fn format_fixed(value: f64, decimals: usize) -> String {
+    if let Some(text) = non_finite(value) {
+        return text;
+    }
+    let (digits, exponent) = shortest_digits(value);
+    // The digits before the point of `value * 10^decimals`.
+    let whole = exponent + 1 + decimals as i64;
     let mut kept: Vec<u8> = if whole <= 0 {
         Vec::new()
     } else {
@@ -495,27 +593,15 @@ pub fn format_fixed2(value: f64) -> String {
         digits.get(whole as usize).copied()
     };
     if next.is_some_and(|d| d >= 5) {
-        let mut carry = true;
-        for digit in kept.iter_mut().rev() {
-            if *digit == 9 {
-                *digit = 0;
-            } else {
-                *digit += 1;
-                carry = false;
-                break;
-            }
-        }
-        if carry {
-            kept.insert(0, 1);
-        }
+        round_up(&mut kept);
     }
-    while kept.len() < 3 {
+    while kept.len() < decimals + 1 {
         kept.insert(0, 0);
     }
-    while kept.len() > 3 && kept[0] == 0 {
+    while kept.len() > decimals + 1 && kept[0] == 0 {
         kept.remove(0);
     }
-    let split = kept.len() - 2;
+    let split = kept.len() - decimals;
     let mut out = String::with_capacity(kept.len() + 2);
     if value.is_sign_negative() {
         out.push('-');
@@ -529,6 +615,28 @@ pub fn format_fixed2(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vcf_doubles_print_as_the_encoder_prints_them() {
+        let cases = [
+            (0.0, "0.00"),
+            (1.0, "1.00"),
+            (0.5, "0.500"),
+            (1.0 / 3.0, "0.333"),
+            (2.0 / 3.0, "0.667"),
+            (0.005, "5.000e-03"),
+            (0.0049995, "5.000e-03"),
+            (0.00012345, "1.235e-04"),
+            (0.01, "0.010"),
+            (1e-21, "0.00"),
+            (1e-20, "1.000e-20"),
+            (2.5, "2.50"),
+            (0.9995, "1.000"),
+        ];
+        for (value, expected) in cases {
+            assert_eq!(format_vcf_double(value), expected, "{value}");
+        }
+    }
 
     #[test]
     fn qualities_print_as_java_formats_them() {
@@ -554,6 +662,34 @@ mod tests {
         for (value, expected) in cases {
             assert_eq!(format_quality(value), expected, "{value}");
         }
+    }
+
+    #[test]
+    fn vcf_doubles_print_as_format_vcf_double_prints_them() {
+        let cases = [
+            (0.0, "0.00"),
+            (0.5, "0.500"),
+            (0.25, "0.250"),
+            (1.0 / 3.0, "0.333"),
+            (2.0 / 3.0, "0.667"),
+            (1.0 / 6.0, "0.167"),
+            (0.0625, "0.063"),
+            (0.01, "0.010"),
+            (0.005, "5.000e-03"),
+            (0.0005, "5.000e-04"),
+            (1.0 / 2000.0, "5.000e-04"),
+            (0.009_999_96, "1.000e-02"),
+            (1e-21, "0.00"),
+            (1.0, "1.00"),
+            (2.5, "2.50"),
+            (0.999_9, "1.000"),
+            (123.456, "123.46"),
+        ];
+        for (value, expected) in cases {
+            assert_eq!(format_vcf_double(value), expected, "{value}");
+        }
+        assert_eq!(format_fixed(0.0625, 3), "0.063");
+        assert_eq!(format_fixed(2.675, 2), format_fixed2(2.675));
     }
 
     fn header(meta: &str, samples: &str) -> VcfHeader {

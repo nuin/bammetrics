@@ -1,0 +1,10 @@
+## argv
+MergeVcfs
+I=tests/data/vcf_gather/c1.vcf
+I=tests/data/vcf_gather/absent.vcf
+O=OUT/all.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/vcf_gather/absent.vcf: No such file or directory (os error 2)

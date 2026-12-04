@@ -36,7 +36,6 @@
 //!   before the first read; Picard empties it.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -146,7 +145,7 @@ impl Options {
 
 /// The path of one `INPUT` value: a `file:` URI is the path it names,
 /// anything else the text as given (`HtsPath`).
-fn given_path(input: &str) -> Result<String> {
+pub(crate) fn given_path(input: &str) -> Result<String> {
     if input
         .get(..5)
         .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file:"))
@@ -159,7 +158,7 @@ fn given_path(input: &str) -> Result<String> {
 
 /// A path as `Path.toAbsolutePath` prints it: joined to the current
 /// directory, not normalised.
-fn absolute(path: &Path) -> String {
+pub(crate) fn absolute(path: &Path) -> String {
     if path.is_absolute() {
         return path.display().to_string();
     }
@@ -170,71 +169,7 @@ fn absolute(path: &Path) -> String {
         .to_string()
 }
 
-/// A record's place: its contig and start.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
-    pub contig: String,
-    pub start: i64,
-}
-
-impl Place {
-    /// The `CHROM` and `POS` of a record line, `None` for a line the codec
-    /// skips (a `#` line or an empty one).
-    pub fn of(line: &str) -> std::result::Result<Option<Self>, String> {
-        if line.is_empty() || line.starts_with('#') {
-            return Ok(None);
-        }
-        let mut fields = line.splitn(3, '\t');
-        let contig = fields.next().unwrap_or_default();
-        let pos = fields.next().unwrap_or_default();
-        let start = pos
-            .parse::<i64>()
-            .map_err(|_| format!("a record whose POS is not a number: {pos:?}"))?;
-        Ok(Some(Self {
-            contig: contig.to_owned(),
-            start,
-        }))
-    }
-}
-
-impl std::fmt::Display for Place {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}:{}", self.contig, self.start)
-    }
-}
-
-/// htsjdk's `VariantContextComparator` over the first input's `##contig`
-/// lines: contig by line order, then start. A contig the lines lack is
-/// Picard's `NullPointerException`.
-pub struct Comparator {
-    order: HashMap<String, usize>,
-}
-
-impl Comparator {
-    pub fn new(dictionary: &vcf::Dictionary) -> Self {
-        let mut order = HashMap::with_capacity(dictionary.len());
-        for (at, contig) in dictionary.iter().enumerate() {
-            order.entry(contig.name.clone()).or_insert(at);
-        }
-        Self { order }
-    }
-
-    fn index(&self, contig: &str) -> Result<usize> {
-        self.order.get(contig).copied().ok_or_else(|| {
-            Error::Metric(format!(
-                "a record on {contig}, a contig the ##contig lines of the first input lack \
-                 (Picard fails with a NullPointerException comparing it)"
-            ))
-        })
-    }
-
-    pub fn compare(&self, a: &Place, b: &Place) -> Result<Ordering> {
-        Ok(self
-            .index(&a.contig)?
-            .cmp(&self.index(&b.contig)?)
-            .then(a.start.cmp(&b.start)))
-    }
-}
+pub use crate::vcf::order::{Comparator, Place};
 
 /// What the checks read of one input: its header's dictionary and samples
 /// (compared with the first input's as read) and its first record.
@@ -243,51 +178,6 @@ struct Probe {
     first: Option<Place>,
     /// The dictionary or sample failure Picard meets at this input.
     problem: Option<Error>,
-}
-
-/// `SAMSequenceRecord.toString` of a `##contig` entry.
-fn sequence_record(contig: &vcf::Contig, at: usize) -> String {
-    format!(
-        "SAMSequenceRecord(name={},length={},dict_index={at},assembly=null,alternate_names=[])",
-        contig.name,
-        contig.length.unwrap_or(0)
-    )
-}
-
-/// `SAMSequenceDictionary.assertSameDictionary` of `first` against
-/// `other`: the same count, and at each place the same name and length,
-/// a length of 0 (or none) matching any.
-fn same_dictionary(first: &vcf::Dictionary, other: &vcf::Dictionary, path: &Path) -> Result<()> {
-    for (at, expected) in first.iter().enumerate() {
-        let Some(found) = other.get(at) else {
-            return Err(Error::Metric(format!(
-                "SAM dictionaries are not the same: {} is present in only one dictionary \
-                 ({} lacks it)",
-                sequence_record(expected, at),
-                path.display()
-            )));
-        };
-        let lengths = match (expected.length.unwrap_or(0), found.length.unwrap_or(0)) {
-            (0, _) | (_, 0) => true,
-            (a, b) => a == b,
-        };
-        if expected.name != found.name || !lengths {
-            return Err(Error::Metric(format!(
-                "SAM dictionaries are not the same: {} was found when {} was expected.",
-                sequence_record(found, at),
-                sequence_record(expected, at)
-            )));
-        }
-    }
-    if let Some(extra) = other.get(first.len()) {
-        return Err(Error::Metric(format!(
-            "SAM dictionaries are not the same: {} is present in only one dictionary \
-             ({} adds it)",
-            sequence_record(extra, first.len()),
-            path.display()
-        )));
-    }
-    Ok(())
 }
 
 /// The names of `names` that `others` lacks, as a `TreeSet` prints them.
@@ -349,7 +239,7 @@ fn probe(inputs: &[PathBuf], create_index: bool) -> Result<(vcf::Dictionary, Vec
                  NullPointerException)",
                 path.display()
             ))),
-            Some(other) => same_dictionary(&dictionary, other, path).err(),
+            Some(other) => vcf::same_dictionary(&dictionary, other, vcf::Wrap::Gather(path)).err(),
         }
         .or_else(|| {
             (header.samples() != samples.as_slice()).then(|| {

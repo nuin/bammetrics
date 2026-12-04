@@ -118,7 +118,8 @@ pub trait VariantTransform {
     /// Edit, drop or add lines of `batch` in place, in stream order.
     fn apply(&mut self, batch: &mut Vec<VcfLine>) -> Result<()>;
 
-    /// After the last batch: the lines still held, into `out`.
+    /// After the last batch: the lines still held, into `out`, at most a
+    /// batch per call; called until a call leaves `out` empty.
     fn finish(&mut self, _out: &mut Vec<VcfLine>) -> Result<()> {
         Ok(())
     }
@@ -264,6 +265,11 @@ const VARIANT_TAPS: &[VariantTapRow] = &[
             crate::genotype_concordance::CONTINGENCY_EXTENSION,
         ],
     },
+    VariantTapRow {
+        tool: "FindMendelianViolations",
+        build: crate::find_mendelian_violations::variant_tap,
+        extensions: &[crate::find_mendelian_violations::EXTENSION],
+    },
 ];
 
 fn tap_row(tool: &Tool) -> Option<&'static VariantTapRow> {
@@ -377,6 +383,21 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
         tool: "FixVcfHeader",
         build: crate::fix_vcf_header::variant_transform,
         label: "header-fixed",
+        strict_only: false,
+        tabix_without_dictionary: true,
+    },
+    // One INPUT, the chain's: the lines are held until the stream ends.
+    VariantTransformRow {
+        tool: "SortVcf",
+        build: crate::sort_vcf::variant_transform,
+        label: "sorted",
+        strict_only: false,
+        tabix_without_dictionary: false,
+    },
+    VariantTransformRow {
+        tool: "MergePedIntoVcf",
+        build: crate::merge_ped_into_vcf::variant_transform,
+        label: "zcalled",
         strict_only: false,
         tabix_without_dictionary: true,
     },
@@ -830,12 +851,23 @@ fn drive(
         flow(positions, transforms, batch, 0)?;
     }
     for k in 0..transforms.len() {
-        let mut tail = Vec::new();
-        let (step, transform, _) = &mut transforms[k];
-        transform
-            .finish(&mut tail)
-            .map_err(|e| Failure::Step(*step, e))?;
-        flow(positions, transforms, tail, k + 1)?;
+        // A transform that held its lines (a sort) hands them on a batch
+        // per call, until a call leaves none.
+        loop {
+            let mut tail = Vec::new();
+            let (step, transform, _) = &mut transforms[k];
+            transform
+                .finish(&mut tail)
+                .map_err(|e| Failure::Step(*step, e))?;
+            if tail.is_empty() {
+                break;
+            }
+            if let Some(step) = writer_failed(positions) {
+                return Err(Failure::Sink(step));
+            }
+            crate::cancel::check().map_err(Failure::Source)?;
+            flow(positions, transforms, tail, k + 1)?;
+        }
     }
     if let Some(step) = writer_failed(positions) {
         return Err(Failure::Sink(step));
