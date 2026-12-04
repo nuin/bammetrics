@@ -93,8 +93,13 @@ fn a_reference_without_a_dictionary_skips_the_comparison() {
     let list = "@HD\tVN:1.6\n@SQ\tSN:c2\tLN:16\nc2\t1\t4\t+\tx\n";
     assert_eq!(run(&dir, &fasta, list, &[]).expect("runs"), ">x\nTTTT\n");
     let missing = "@HD\tVN:1.6\n@SQ\tSN:zz\tLN:16\nzz\t1\t4\t+\tx\n";
-    let failure = run(&dir, &fasta, missing, &[]).expect_err("fails").to_string();
-    assert!(failure.contains("Unable to find entry for contig: zz"), "{failure}");
+    let failure = run(&dir, &fasta, missing, &[])
+        .expect_err("fails")
+        .to_string();
+    assert!(
+        failure.contains("Unable to find entry for contig: zz"),
+        "{failure}"
+    );
 }
 
 #[test]
@@ -102,7 +107,10 @@ fn an_interval_past_the_contig_fails_and_leaves_no_file() {
     let (dir, fasta) = setup("extract-past");
     let list = "@HD\tVN:1.6\n@SQ\tSN:c1\tLN:0\n@SQ\tSN:c2\tLN:0\nc1\t20\t23\t+\tx\n";
     let failure = run(&dir, &fasta, list, &[]).expect_err("fails").to_string();
-    assert!(failure.contains("Query asks for data past end of contig"), "{failure}");
+    assert!(
+        failure.contains("Query asks for data past end of contig"),
+        "{failure}"
+    );
     assert!(!dir.join("out.fa").exists());
 }
 
@@ -113,8 +121,13 @@ fn an_unindexed_reference_fails_at_the_first_interval_only() {
     let empty = HEADER.to_owned();
     assert_eq!(run(&dir, &fasta, &empty, &[]).expect("runs"), "");
     let list = format!("{HEADER}c1\t1\t3\t+\tx\n");
-    let failure = run(&dir, &fasta, &list, &[]).expect_err("fails").to_string();
-    assert!(failure.contains("Index does not appear to exist"), "{failure}");
+    let failure = run(&dir, &fasta, &list, &[])
+        .expect_err("fails")
+        .to_string();
+    assert!(
+        failure.contains("Index does not appear to exist"),
+        "{failure}"
+    );
 }
 
 #[test]
@@ -122,7 +135,11 @@ fn bytes_above_0x7f_come_out_as_three_utf8_bytes() {
     let dir = scratch("extract-high");
     let fasta = write_fasta(&dir, "a.fa", &[("c1", b"AC\xe9T")], 10, "\n");
     let il = dir.join("l.interval_list");
-    std::fs::write(&il, "@HD\tVN:1.6\n@SQ\tSN:c1\tLN:4\nc1\t1\t4\t+\tna\u{ef}ve\n").expect("list");
+    std::fs::write(
+        &il,
+        "@HD\tVN:1.6\n@SQ\tSN:c1\tLN:4\nc1\t1\t4\t+\tna\u{ef}ve\n",
+    )
+    .expect("list");
     let out = dir.join("out.fa");
     TOOL.execute(&[
         format!("INTERVAL_LIST={}", il.display()),
@@ -147,11 +164,14 @@ fn the_output_may_not_be_an_input() {
             format!("R={}", fasta.display()),
             format!("O={}", il.display()),
         ])
-        .err()
-        .expect("refused")
+        .expect_err("refused")
         .to_string();
     assert!(failure.contains("is an input"), "{failure}");
-    assert!(std::fs::read_to_string(&il).expect("list").starts_with("@HD"));
+    assert!(
+        std::fs::read_to_string(&il)
+            .expect("list")
+            .starts_with("@HD")
+    );
 }
 
 #[test]

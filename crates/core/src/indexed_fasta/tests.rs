@@ -274,9 +274,21 @@ fn piece(
 #[test]
 fn a_subsequence_is_the_walk_cut_at_its_bounds() {
     let dir = scratch("subsequence");
-    let long: Vec<u8> = (0..CHUNK * 2 + 4321).map(|i| b"ACGTNacgtR"[i * 7 % 10]).collect();
-    for (name, width, end) in [("lf.fa", 7, "\n"), ("crlf.fa", 61, "\r\n"), ("one.fa", 9999999, "\n")] {
-        let path = write_fasta(&dir, name, &[("c1", b"ACGTNNacgtRYKM"), ("c2", &long)], width, end);
+    let long: Vec<u8> = (0..CHUNK * 2 + 4321)
+        .map(|i| b"ACGTNacgtR"[i * 7 % 10])
+        .collect();
+    for (name, width, end) in [
+        ("lf.fa", 7, "\n"),
+        ("crlf.fa", 61, "\r\n"),
+        ("one.fa", 9999999, "\n"),
+    ] {
+        let path = write_fasta(
+            &dir,
+            name,
+            &[("c1", b"ACGTNNacgtRYKM"), ("c2", &long)],
+            width,
+            end,
+        );
         let mut fasta = indexed(&path);
         assert_eq!(fasta.find("c2"), Some(1));
         assert_eq!(fasta.find("c9"), None);
@@ -316,8 +328,18 @@ fn a_subsequence_past_the_contig_or_before_its_start_fails() {
     let path = write_fasta(&dir, "a.fa", &[("c1", b"ACGTACGT")], 3, "\n");
     let mut fasta = indexed(&path);
     let message = |r: Result<Vec<Vec<u8>>>| r.expect_err("fails").to_string();
-    assert!(message(piece(&mut fasta, 0, 5, 9, false)).contains("Query asks for data past end of contig"));
+    assert!(
+        message(piece(&mut fasta, 0, 5, 9, false))
+            .contains("Query asks for data past end of contig")
+    );
     assert!(message(piece(&mut fasta, 0, 9, 9, false)).contains("past end"));
-    assert!(message(piece(&mut fasta, 0, 5, 3, false)).contains("Malformed query; start point 5 lies after end point 3"));
-    assert!(piece(&mut fasta, 0, 9, 8, false).expect("empty at size + 1").is_empty());
+    assert!(
+        message(piece(&mut fasta, 0, 5, 3, false))
+            .contains("Malformed query; start point 5 lies after end point 3")
+    );
+    assert!(
+        piece(&mut fasta, 0, 9, 8, false)
+            .expect("empty at size + 1")
+            .is_empty()
+    );
 }

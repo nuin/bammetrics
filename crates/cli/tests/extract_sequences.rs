@@ -49,9 +49,15 @@ fn the_verb_and_the_picard_face_write_the_same_file() {
     let list = format!("INTERVAL_LIST={LIST}");
     let reference = format!("R={FASTA}");
     assert!(
-        bammetrics(&["ExtractSequences", &list, &reference, &face_arg, "LINE_LENGTH=20"])
-            .status
-            .success()
+        bammetrics(&[
+            "ExtractSequences",
+            &list,
+            &reference,
+            &face_arg,
+            "LINE_LENGTH=20"
+        ])
+        .status
+        .success()
     );
     let output = bammetrics(&[
         "extract-sequences",
@@ -168,15 +174,12 @@ fn it_is_refused_as_a_step_on_both_stream_kinds() {
     for source in ["tests/data/markdup.bam", "tests/data/zcall/sample.vcf"] {
         let dir = fresh_dir("chain");
         let prefix = dir.join("s").display().to_string();
-        let output = bammetrics(&[
-            "chain",
-            source,
-            "-o",
-            &prefix,
-            "+",
-            "extract-sequences",
-        ]);
+        let output = bammetrics(&["chain", source, "-o", &prefix, "+", "extract-sequences"]);
         assert_eq!(output.status.code(), Some(2), "{source}");
-        assert!(stderr(&output).contains("extract-sequences"), "{}", stderr(&output));
+        assert!(
+            stderr(&output).contains("extract-sequences"),
+            "{}",
+            stderr(&output)
+        );
     }
 }
