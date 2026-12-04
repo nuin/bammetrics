@@ -249,7 +249,7 @@ pub const MAX_FAI_BYTES: u64 = 64 << 20;
 
 /// The sequences of a FASTA index: the name and length of each line, no
 /// other field.
-fn read_fai(path: &Path) -> Result<Vec<Sequence>> {
+pub(crate) fn read_fai(path: &Path) -> Result<Vec<Sequence>> {
     use std::io::Read as _;
     let input = |kind, message: String| Error::Input {
         path: path.to_path_buf(),

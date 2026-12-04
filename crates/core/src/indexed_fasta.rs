@@ -44,8 +44,9 @@ use std::path::{Path, PathBuf};
 
 use noodles::bgzf;
 
-use crate::create_sequence_dictionary::{FASTA_EXTENSIONS, default_dictionary};
+use crate::create_sequence_dictionary::default_dictionary;
 use crate::error::{Error, Result};
+use crate::fasta_reader::FASTA_EXTENSIONS;
 use crate::interval_ops::Header;
 
 /// Bytes of FASTA read at a time.

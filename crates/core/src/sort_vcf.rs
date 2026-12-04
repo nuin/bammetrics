@@ -54,11 +54,12 @@ use crate::error::{Error, Result};
 use crate::metric::ToolOutput;
 use crate::registry::{self, Invocation, Opt, Tool};
 use crate::sam_text::Stringency;
+use crate::sorting_collection::{Closed, Push, RunKeys};
 use crate::spill::{DirRef, Spill as _, TempDir};
 use crate::split_vcfs::{self, WriterOptions};
 use crate::stage::Counters;
 use crate::stage::variant::{BuildVariantTransform, VariantTransform, VcfLine};
-use crate::vcf::order::{Comparator, Place};
+use crate::vcf::order::{Comparator, Place, key_order};
 use crate::vcf::sort::{SortItem, SortedItems, VcfSorter};
 use crate::vcf::{self, Encoder, SequenceRecord, VcfHeader, VcfLines};
 use crate::vcf_writer::{VcfFormat, VcfWriter};
@@ -508,7 +509,7 @@ fn sort_checks(headers: &Headers, records_in_ram: i64) -> Result<Comparator> {
 
 /// The most records of a Picard run held in memory before they go to a
 /// file: `parallelSort` keeps the input order of up to this many.
-pub const HELD_RUN: usize = 8192;
+pub use crate::sorting_collection::HELD_RUN;
 
 /// Bytes a record takes in a wait file beside its line: the five 8-byte
 /// fields of `SortItem::encode`.
@@ -519,22 +520,21 @@ pub const WAIT_FIELD_BYTES: u64 = 40;
 /// records and more than one thread. The file holds the run's records,
 /// [`WAIT_FIELD_BYTES`] plus the line each, until the run ends.
 pub fn run_waits_in_file(records_in_ram: u64, parallelism: usize) -> bool {
-    parallelism > 1 && records_in_ram > HELD_RUN as u64
+    crate::sorting_collection::run_is_held(records_in_ram, parallelism)
 }
+
+type KeyOrder = fn(&(u32, i32), &(u32, i32)) -> std::cmp::Ordering;
 
 /// Records pushed by contig index in the order htsjdk's sort leaves them,
 /// with the first contig the comparator lacks.
 ///
 /// Picard's `SortingCollection` sorts each run of `MAX_RECORDS_IN_RAM`
-/// records (all of them when fewer) with `Arrays.parallelSort`
-/// ([`crate::java_parallel_sort`]) and merges the runs, ties to the
-/// earlier run. Each item's `tie` is its run's first record number plus
-/// its place in that run's sorted order, so the sort here, by (contig,
-/// start, tie), gives Picard's order whatever its own runs are. A run of
+/// records and merges the runs, ties to the earlier run
+/// ([`crate::sorting_collection`]). The sort here is by (contig, start,
+/// tie), so it gives Picard's order whatever its own runs are. A run of
 /// more than [`HELD_RUN`] records waits in a file until its order is
-/// known. With one thread, or runs of at most [`HELD_RUN`] records,
-/// `parallelSort` is TimSort, stable, so no record is held
-/// ([`Pushing::direct`]).
+/// known. With one thread, or runs of at most [`HELD_RUN`] records, no
+/// record is held ([`RunKeys::direct`]).
 struct Pushing<'d> {
     sorter: VcfSorter<'d>,
     dir: DirRef<'d>,
@@ -543,12 +543,12 @@ struct Pushing<'d> {
     /// Picard's `MAX_RECORDS_IN_RAM`.
     run_size: u64,
     parallelism: usize,
+    /// The keys of the current run, built at the first push.
+    keys: Option<RunKeys<(u32, i32), KeyOrder>>,
     /// The records of the current run while they are few.
     held: Vec<SortItem>,
     /// The records of the current run once they are many.
     waiting: Option<(PathBuf, BufWriter<std::fs::File>)>,
-    /// The key of each record of the current run.
-    keys: Vec<(u32, i32)>,
     pushed: u64,
     scratch: Vec<u8>,
 }
@@ -567,9 +567,9 @@ impl<'d> Pushing<'d> {
             unknown: None,
             run_size: u64::try_from(records_in_ram).unwrap_or(u64::MAX).max(1),
             parallelism: crate::java_parallel_sort::common_parallelism(),
+            keys: None,
             held: Vec::new(),
             waiting: None,
-            keys: Vec::new(),
             pushed: 0,
             scratch: Vec::new(),
         }
@@ -589,22 +589,40 @@ impl<'d> Pushing<'d> {
                 u32::MAX
             }
         };
-        let item = SortItem {
+        let mut item = SortItem {
             contig,
             start: place.start as i32,
             tie: 0,
             input,
             line: line.into(),
         };
-        if self.direct() {
-            // A stable sort of each run: push order breaks the ties.
-            let mut item = item;
-            item.tie = self.pushed;
-            self.pushed += 1;
-            return self.sorter.push(item);
-        }
-        self.keys.push((item.contig, item.start));
         self.pushed += 1;
+        let (run_size, parallelism) = (self.run_size, self.parallelism);
+        let keys = self
+            .keys
+            .get_or_insert_with(|| RunKeys::new(run_size, parallelism, key_order));
+        match keys.push((item.contig, item.start)) {
+            Push::Now(tie) => {
+                item.tie = tie;
+                self.sorter.push(item)
+            }
+            Push::Held => self.hold(item),
+            Push::Closed(closed) => {
+                self.hold(item)?;
+                self.end_run(&closed)
+            }
+        }
+    }
+
+    /// The records of the current run held in memory or in its file.
+    #[cfg(test)]
+    fn held(&self) -> usize {
+        self.held.len() + self.keys.as_ref().map_or(0, RunKeys::waiting)
+    }
+
+    /// One record of a run that waits: in memory while the run is short,
+    /// then in a file.
+    fn hold(&mut self, item: SortItem) -> Result<()> {
         match &mut self.waiting {
             Some((path, out)) => {
                 self.scratch.clear();
@@ -622,24 +640,7 @@ impl<'d> Pushing<'d> {
                 }
             }
         }
-        if self.keys.len() as u64 == self.run_size {
-            self.end_run()?;
-        }
         Ok(())
-    }
-
-    /// True when `parallelSort` sorts every run of Picard's with TimSort:
-    /// one thread, or runs of at most [`HELD_RUN`] records. TimSort is
-    /// stable, so each record goes to the sort as it comes, its tie its
-    /// push number, and nothing is held.
-    fn direct(&self) -> bool {
-        !run_waits_in_file(self.run_size, self.parallelism)
-    }
-
-    /// The records of the current run held in memory.
-    #[cfg(test)]
-    fn held(&self) -> usize {
-        self.held.len() + self.keys.len()
     }
 
     /// Move the held records of the run to a file.
@@ -659,28 +660,15 @@ impl<'d> Pushing<'d> {
         Ok(())
     }
 
-    /// The run is whole: each record goes to the sort with its place.
-    fn end_run(&mut self) -> Result<()> {
-        let first = self.pushed - self.keys.len() as u64;
-        let keys = std::mem::take(&mut self.keys);
+    /// The run is whole: each record goes to the sort with its tie.
+    fn end_run(&mut self, closed: &Closed) -> Result<()> {
         let Some((path, out)) = self.waiting.take() else {
-            // At most `HELD_RUN` records: a stable sort.
-            for (at, mut item) in self.held.drain(..).enumerate() {
-                item.tie = first + at as u64;
+            for (tie, mut item) in closed.ties().zip(self.held.drain(..)) {
+                item.tie = tie;
                 self.sorter.push(item)?;
             }
             return Ok(());
         };
-        let comparator = &self.comparator;
-        let order = crate::java_parallel_sort::order(&keys, self.parallelism, |a, b| {
-            comparator.compare_keys(*a, *b)
-        });
-        drop(keys);
-        let mut place = vec![0u32; order.len()];
-        for (at, &record) in order.iter().enumerate() {
-            place[record as usize] = at as u32;
-        }
-        drop(order);
         let read = |source| Error::Input {
             path: path.clone(),
             source,
@@ -688,11 +676,11 @@ impl<'d> Pushing<'d> {
         out.into_inner().map_err(|e| read(e.into_error()))?;
         let mut input =
             BufReader::with_capacity(1 << 20, std::fs::File::open(&path).map_err(read)?);
-        for &at in &place {
+        for tie in closed.ties() {
             let mut item = SortItem::decode(&mut input)
                 .map_err(read)?
                 .ok_or_else(|| read(std::io::ErrorKind::UnexpectedEof.into()))?;
-            item.tie = first + u64::from(at);
+            item.tie = tie;
             self.sorter.push(item)?;
         }
         drop(input);
@@ -722,8 +710,8 @@ impl<'d> Pushing<'d> {
 
     /// Every record in Picard's order.
     fn finish(mut self) -> Result<SortedItems<'d>> {
-        if !self.keys.is_empty() {
-            self.end_run()?;
+        if let Some(closed) = self.keys.as_mut().and_then(RunKeys::finish) {
+            self.end_run(&closed)?;
         }
         self.sorter.finish()
     }

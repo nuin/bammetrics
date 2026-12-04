@@ -130,7 +130,7 @@ fn bad_dictionaries_fail_as_picard_does() {
         path
     };
     let message = |path: &Path| {
-        extract_dictionary(path, Stringency::Strict)
+        extract_dictionary(path, Stringency::Strict, false)
             .expect_err("fails")
             .to_string()
     };
@@ -143,7 +143,7 @@ fn bad_dictionaries_fail_as_picard_does() {
     assert!(message(&write("d.zzz", "")).contains("Cannot figure out type of file file://"));
     assert!(message(&write("e.sam", "@SQ\tSN:c1\n")).contains("missing"));
     assert!(
-        extract_dictionary(&dir.join("e.sam"), Stringency::Silent)
+        extract_dictionary(&dir.join("e.sam"), Stringency::Silent, false)
             .expect("silent")
             .expect("some")
             .is_empty()
@@ -157,7 +157,7 @@ fn a_fasta_reads_its_dict_and_crlf_ends_a_line() {
     let dir = scratch("fasta");
     std::fs::write(dir.join("r.fa"), ">c1\nA\n").expect("fa");
     std::fs::write(dir.join("r.dict"), "@HD\tVN:1.6\r\n@SQ\tSN:c1\tLN:1\r\n").expect("dict");
-    let records = extract_dictionary(&dir.join("r.fa"), Stringency::Strict)
+    let records = extract_dictionary(&dir.join("r.fa"), Stringency::Strict, false)
         .expect("reads")
         .expect("some");
     assert_eq!(records.len(), 1);
@@ -233,4 +233,63 @@ fn a_version_4_3_input_fails_as_the_writer_does() {
         "{message}"
     );
     assert!(!out.exists());
+}
+
+/// Every field of an `@SQ` line after `SN` and `LN`, the first of a
+/// repeated key, in the order read; a `.fai` only when asked for, as names
+/// and lengths; a VCF contig line gives its assembly.
+#[test]
+fn extract_dictionary_keeps_every_field() {
+    let dir = scratch("fields");
+    let dict = dir.join("d.dict");
+    std::fs::write(
+        &dict,
+        "@HD\tVN:1.6\n@SQ\tSN:c1\tM5:abc\tLN:10\tUR:file:///x\tAS:hg\tSP:Homo sapiens\tM5:dup\tXX\n\
+         @SQ\tSN:c2\tLN:3\n",
+    )
+    .expect("dict");
+    let read = extract_dictionary(&dict, Stringency::Strict, false)
+        .expect("reads")
+        .expect("some");
+    assert_eq!(read.len(), 2);
+    assert_eq!((read[0].name.as_str(), read[0].length), ("c1", 10));
+    assert_eq!(
+        read[0].other_fields,
+        ["M5:abc", "UR:file:///x", "AS:hg", "SP:Homo sapiens"]
+    );
+    assert!(read[1].other_fields.is_empty());
+    let records = sequence_records(&read);
+    assert_eq!(records[0].assembly.as_deref(), Some("hg"));
+    assert_eq!((records[1].name.as_str(), records[1].length), ("c2", 3));
+
+    let fai = dir.join("r.fa.fai");
+    std::fs::write(&fai, "c1\t10\t4\t60\t61\nc2\t3\t20\t60\t61\n").expect("fai");
+    let refused = extract_dictionary(&fai, Stringency::Strict, false).expect_err("Picard's table");
+    assert!(
+        refused
+            .to_string()
+            .contains("Cannot figure out type of file"),
+        "{refused}"
+    );
+    let read = extract_dictionary(&fai, Stringency::Strict, true)
+        .expect("reads")
+        .expect("some");
+    assert_eq!(
+        read.iter()
+            .map(|s| (s.name.as_str(), s.length))
+            .collect::<Vec<_>>(),
+        [("c1", 10), ("c2", 3)]
+    );
+
+    let vcf = dir.join("v.vcf");
+    std::fs::write(
+        &vcf,
+        "##fileformat=VCFv4.2\n##contig=<ID=c1,length=9,assembly=b37,md5=x>\n\
+         #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n",
+    )
+    .expect("vcf");
+    let read = extract_dictionary(&vcf, Stringency::Strict, false)
+        .expect("reads")
+        .expect("some");
+    assert_eq!(read[0].other_fields, ["AS:b37"]);
 }

@@ -21,6 +21,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::bed_to_interval_list::Sequence;
 use crate::error::{Error, Result};
 use crate::metric::{MetricsOutput, ToolOutput, Value};
 use crate::registry::{self, Invocation, Opt, Tool};
@@ -116,6 +117,8 @@ enum Kind {
     Sam,
     Vcf,
     IntervalList,
+    /// A FASTA index, read only when the caller accepts one.
+    Fai,
 }
 
 const KINDS: &[(Kind, &[&str])] = &[
@@ -141,8 +144,11 @@ const KINDS: &[(Kind, &[&str])] = &[
     (Kind::IntervalList, &[".interval_list", ".interval_list.gz"]),
 ];
 
-fn kind_of(path: &Path) -> Result<Kind> {
+fn kind_of(path: &Path, accept_fai: bool) -> Result<Kind> {
     let name = path.to_string_lossy();
+    if accept_fai && name.ends_with(".fai") {
+        return Ok(Kind::Fai);
+    }
     for (kind, suffixes) in KINDS {
         if suffixes.iter().any(|s| name.ends_with(s)) {
             return Ok(*kind);
@@ -157,13 +163,17 @@ fn kind_of(path: &Path) -> Result<Kind> {
     )))
 }
 
-/// `SAMSequenceDictionaryExtractor.extractDictionary`: the records of the
-/// dictionary at `path`; `None` only for a VCF with no `##contig` line.
+/// `SAMSequenceDictionaryExtractor.extractDictionary`: the `@SQ` records
+/// of the dictionary at `path`, each with its name, length and every other
+/// field; `None` only for a VCF with no `##contig` line. With
+/// `accept_fai` a `.fai` gives names and lengths; Picard's extractor
+/// refuses one.
 pub fn extract_dictionary(
     path: &Path,
     stringency: Stringency,
-) -> Result<Option<Vec<SequenceRecord>>> {
-    let records = match kind_of(path)? {
+    accept_fai: bool,
+) -> Result<Option<Vec<Sequence>>> {
+    let records = match kind_of(path, accept_fai)? {
         Kind::Fasta => {
             let dict = crate::indexed_fasta::dictionary_path(path)?.ok_or_else(|| {
                 Error::Metric(format!(
@@ -176,6 +186,7 @@ pub fn extract_dictionary(
         Kind::Dictionary | Kind::IntervalList => read_text(path, Stringency::Silent)?,
         Kind::Sam if path.to_string_lossy().ends_with(".sam") => read_text(path, stringency)?,
         Kind::Sam | Kind::Cram => from_binary_header(path)?,
+        Kind::Fai => crate::reorder_sam::read_fai(path)?,
         Kind::Vcf => match from_vcf(path)? {
             Some(records) => records,
             None => return Ok(None),
@@ -185,29 +196,41 @@ pub fn extract_dictionary(
     Ok(Some(records))
 }
 
-/// A BAM or CRAM header's `@SQ` lines.
-fn from_binary_header(path: &Path) -> Result<Vec<SequenceRecord>> {
-    crate::bed_to_interval_list::read_sequences(path)?
-        .into_iter()
-        .map(|s| {
-            let length =
-                i32::try_from(s.length).map_err(|_| number_error(&s.length.to_string()))?;
-            let assembly = s
+/// The name, length and assembly (`AS`) of each record: what a VCF
+/// `##contig` line keeps.
+pub fn sequence_records(sequences: &[Sequence]) -> Vec<SequenceRecord> {
+    sequences
+        .iter()
+        .map(|s| SequenceRecord {
+            name: s.name.clone(),
+            length: i32::try_from(s.length).unwrap_or(i32::MAX),
+            assembly: s
                 .other_fields
                 .iter()
                 .find_map(|f| f.strip_prefix("AS:"))
-                .map(str::to_owned);
-            Ok(SequenceRecord {
+                .map(str::to_owned),
+        })
+        .collect()
+}
+
+/// A BAM or CRAM header's `@SQ` lines.
+fn from_binary_header(path: &Path) -> Result<Vec<Sequence>> {
+    crate::bed_to_interval_list::read_sequences(path)?
+        .into_iter()
+        .map(|s| {
+            i32::try_from(s.length).map_err(|_| number_error(&s.length.to_string()))?;
+            Ok(Sequence {
                 name: truncate(&s.name).to_owned(),
-                length,
-                assembly,
+                length: s.length,
+                other_fields: s.other_fields,
             })
         })
         .collect()
 }
 
-/// A VCF's `##contig` lines as `getSAMSequenceRecord` makes them.
-fn from_vcf(path: &Path) -> Result<Option<Vec<SequenceRecord>>> {
+/// A VCF's `##contig` lines as `getSAMSequenceRecord` makes them: the
+/// name, the length (0 when absent) and the assembly.
+fn from_vcf(path: &Path) -> Result<Option<Vec<Sequence>>> {
     if path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("bcf"))
@@ -232,10 +255,10 @@ fn from_vcf(path: &Path) -> Result<Option<Vec<SequenceRecord>>> {
                     .map_err(|_| number_error(text))
                     .and_then(|n| i32::try_from(n).map_err(|_| number_error(text)))?,
             };
-            Ok(SequenceRecord {
+            Ok(Sequence {
                 name: c.id.clone(),
-                length,
-                assembly: c.assembly.clone(),
+                length: i64::from(length),
+                other_fields: c.assembly.iter().map(|a| format!("AS:{a}")).collect(),
             })
         })
         .collect::<Result<Vec<_>>>()
@@ -259,7 +282,7 @@ fn truncate(name: &str) -> &str {
 /// reading stops at the first line that does not start with `@`; a line
 /// without `SN` or `LN` is dropped (at `STRICT` it fails), `LN` is a Java
 /// `int`.
-fn read_text(path: &Path, stringency: Stringency) -> Result<Vec<SequenceRecord>> {
+fn read_text(path: &Path, stringency: Stringency) -> Result<Vec<Sequence>> {
     let input = |source| Error::Input {
         path: path.to_path_buf(),
         source,
@@ -312,12 +335,12 @@ fn read_text(path: &Path, stringency: Stringency) -> Result<Vec<SequenceRecord>>
     Ok(records)
 }
 
-/// One `@SQ` line: `SN`, `LN` and `AS`, the first of a repeated key.
-fn sq_line(
-    line: &str,
-    stringency: Stringency,
-) -> std::result::Result<Option<SequenceRecord>, String> {
-    let (mut name, mut length, mut assembly) = (None, None, None);
+/// One `@SQ` line: `SN`, `LN`, then every other `TAG:value` field in the
+/// order read; the first of a repeated tag counts, a field without a colon
+/// is dropped (`SAMTextHeaderCodec.ParsedHeaderLine` reports both).
+fn sq_line(line: &str, stringency: Stringency) -> std::result::Result<Option<Sequence>, String> {
+    let (mut name, mut length) = (None, None);
+    let mut other: Vec<String> = Vec::new();
     for field in line[4..].split('\t') {
         if let Some(value) = field.strip_prefix("SN:") {
             name.get_or_insert(value);
@@ -332,15 +355,19 @@ fn sq_line(
                         })?,
                 );
             }
-        } else if let Some(value) = field.strip_prefix("AS:") {
-            assembly.get_or_insert(value);
+        } else if let Some((tag, _)) = field.split_once(':')
+            && !other
+                .iter()
+                .any(|f| f.split_once(':').is_some_and(|(t, _)| t == tag))
+        {
+            other.push(field.to_owned());
         }
     }
     match (name, length) {
-        (Some(name), Some(length)) => Ok(Some(SequenceRecord {
+        (Some(name), Some(length)) => Ok(Some(Sequence {
             name: truncate(name).to_owned(),
-            length,
-            assembly: assembly.map(str::to_owned),
+            length: i64::from(length),
+            other_fields: other,
         })),
         _ if stringency == Stringency::Strict => {
             Err(format!("@SQ line is missing its SN or LN tag: {line}"))
@@ -351,7 +378,7 @@ fn sq_line(
 
 /// `new SAMSequenceRecord` and `SAMSequenceDictionary.addSequence`: each
 /// name legal, none twice.
-fn check_records(records: &[SequenceRecord]) -> Result<()> {
+fn check_records(records: &[Sequence]) -> Result<()> {
     let mut seen = HashSet::with_capacity(records.len());
     for record in records {
         if !crate::create_sequence_dictionary::legal_name(&record.name) {
@@ -404,7 +431,8 @@ pub fn update(opts: &Options) -> Result<u64> {
         files.iter().map(PathBuf::as_path),
         &[opts.input.clone(), opts.sequence_dictionary.clone()],
     )?;
-    let dictionary = extract_dictionary(&opts.sequence_dictionary, opts.stringency)?
+    let dictionary = extract_dictionary(&opts.sequence_dictionary, opts.stringency, false)?
+        .map(|sequences| sequence_records(&sequences))
         .ok_or_else(|| missing_dictionary(&opts.sequence_dictionary))?;
     let mut lines = VcfLines::open(&opts.input)?;
     refuse_version(lines.header())?;
@@ -451,8 +479,9 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
         .get("SEQUENCE_DICTIONARY")
         .map(PathBuf::from)
         .ok_or_else(|| Error::Usage("SEQUENCE_DICTIONARY is required".to_owned()))?;
-    let dictionary =
-        extract_dictionary(&path, inv.stringency()?)?.ok_or_else(|| missing_dictionary(&path))?;
+    let dictionary = extract_dictionary(&path, inv.stringency()?, false)?
+        .map(|sequences| sequence_records(&sequences))
+        .ok_or_else(|| missing_dictionary(&path))?;
     Ok(Box::new(move |header: &mut Arc<VcfHeader>| {
         refuse_version(header)?;
         Arc::make_mut(header)

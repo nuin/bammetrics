@@ -164,7 +164,8 @@ fn read_dictionary(path: &Path, stringency: Stringency) -> Result<Vec<SequenceRe
     // The first read refuses a VCF and a repeated name as the other VCF
     // tools do; the second keeps the `AS` assembly.
     split_vcfs::read_sequence_dictionary(path)?;
-    crate::update_vcf_sequence_dictionary::extract_dictionary(path, stringency)?
+    crate::update_vcf_sequence_dictionary::extract_dictionary(path, stringency, false)?
+        .map(|sequences| crate::update_vcf_sequence_dictionary::sequence_records(&sequences))
         .ok_or_else(|| Error::Metric(NO_DICTIONARY.to_owned()))
 }
 
