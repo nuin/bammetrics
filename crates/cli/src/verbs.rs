@@ -675,6 +675,19 @@ pub const VERBS: &[Verb] = &[
         ..verb("non-n-fasta-size", "NonNFastaSize", Files::Single)
     },
     Verb {
+        input: "FASTA",
+        about: Some(
+            "rewrites a FASTA with every sequence in lines of --line-length bases (default \
+             100), as Picard's NormalizeFasta does: case kept, -o gzip under .gz, .gzip or \
+             .bfq. --truncate-sequence-names-at-whitespace cuts each name at its first \
+             whitespace (with a .fai beside the FASTA, the .fai's names and sequences). A \
+             .dict beside the FASTA sets each sequence's length as Picard reads it.",
+        ),
+        writes: "FASTA",
+        ignores: &[(Key::Threads, "no record is read")],
+        ..verb("normalize-fasta", "NormalizeFasta", Files::Bam)
+    },
+    Verb {
         about: Some(
             "merges the records of several SAM, BAM or CRAM files under one header, as \
              Picard's MergeSamFiles does: read group and program IDs that collide renamed, \

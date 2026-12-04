@@ -94,6 +94,7 @@ pub mod metrics_file;
 pub mod mt_copy_number;
 pub mod multiple_metrics;
 pub mod non_n_fasta_size;
+pub mod normalize_fasta;
 pub mod optical;
 pub mod oxog_metrics;
 pub mod pass;

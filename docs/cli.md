@@ -373,6 +373,7 @@ table.
 | `interval-list-tools` | IntervalListTools (interval lists as positionals or `-i`; `--second-input` for SUBTRACT, SYMDIFF and OVERLAPS) | `-o` interval list, or with `--scatter-count` above 1 the directory `-o` of `temp_NNNN_of_N/scattered.interval_list`; the `--output-value` count on standard output or in `--count-output`; no file without `-o` |
 | `scatter-intervals-by-ns` | ScatterIntervalsByNs (a FASTA with its `.fai` and `.dict`; `--max-to-merge`, `--output-type`) | `-o` interval list of `ACGTmer` and `Nmer` runs, `-o -` standard output |
 | `non-n-fasta-size` | NonNFastaSize (a FASTA with its `.fai` and `.dict`; `--intervals`) | the count and a line end, in `-o` or on standard output |
+| `normalize-fasta` | NormalizeFasta (a FASTA; `--line-length`, `--truncate-sequence-names-at-whitespace`) | the FASTA in `-o`, gzip under `.gz`, `.gzip` or `.bfq` |
 | `merge-sam-files` | MergeSamFiles (SAM, BAM or CRAM files as positionals or `-i`; `--sort-order`, `--merge-sequence-dictionaries`, `--comment`, `--intervals`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `reorder-sam` | ReorderSam (a SAM, BAM or CRAM; `--sequence-dictionary` required, `-S`, `-U`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `fix-mate-information` | FixMateInformation (SAM, BAM or CRAM, several merged; `--sort-order`, `--add-mate-cigar`, `--ignore-missing-mates`, `--assume-sorted`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`); without `-o` the one input BAM rewritten in place |
@@ -1765,6 +1766,27 @@ fixtures from `tests/concordance/n_run_refs.py`).
   or `.dict`, or the `--intervals` file; a failed run writes no file, and with `-o -` prints
   nothing: the list is copied to standard output once it is whole.
 - Neither reads a BAM, so neither is a step of `chain` (exit 2).
+
+### normalize-fasta
+
+```bash
+bammetrics normalize-fasta ref.fa -o ref.norm.fa --line-length 60
+bammetrics NormalizeFasta I=ref.fa O=ref.norm.fa.gz TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE=true
+```
+
+Writes `>NAME`, then the bases in lines of `--line-length` (default 100), the last line
+shorter, case kept (`tests/concordance/test_normalize_fasta.py`). A sequence of no base
+writes its name line alone and logs `WARNING NormalizeFasta Sequence NAME contains 0
+bases.` A negative length wraps at its absolute value; 0 fails at the second base of a
+sequence (`java.lang.ArithmeticException: / by zero`). A byte above `0x7F` is written as
+the JVM writes it: 2 UTF-8 bytes in a name, 3 in the bases. The FASTA is read one of two
+ways, as Picard's `getReferenceSequenceFile` picks: with
+`--truncate-sequence-names-at-whitespace` and a `.fai` beside it, through the `.fai` (its
+names and sequences, in its order); otherwise from the text, names cut at whitespace under
+the option. In the text reader a `.dict` beside the FASTA sets each sequence's length: a
+shorter entry cuts the sequence, and a dictionary with fewer entries fails. The sequences
+are streamed; a failed run leaves no `-o`, and a gzip name is written as BGZF. Not a
+chain step. Python returns one row per sequence: its name and bases.
 
 ### merge-sam-files
 

@@ -166,6 +166,11 @@ fn documented_n_runs_and_panel_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_normalize_fasta_commands_on_the_fixtures() {
+    check(NORMALIZE_FASTA_CASES);
+}
+
+#[test]
 fn documented_merge_and_reorder_commands_on_the_fixtures() {
     check(MERGE_REORDER_CASES);
 }
@@ -394,6 +399,7 @@ fn case_names_are_unique() {
         .chain(INTERVAL_LIST_TOOLS_CASES)
         .chain(INTERVAL_CONVERT_CASES)
         .chain(N_RUNS_CASES)
+        .chain(NORMALIZE_FASTA_CASES)
         .chain(MERGE_REORDER_CASES)
         .chain(MATE_FILTER_CASES)
         .chain(DOWNSAMPLE_CASES)

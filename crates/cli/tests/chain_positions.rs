@@ -485,6 +485,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("VcfToIntervalList", "vcf-to-interval-list", "no BAM"),
     ("ScatterIntervalsByNs", "scatter-intervals-by-ns", "no BAM"),
     ("NonNFastaSize", "non-n-fasta-size", "no BAM"),
+    ("NormalizeFasta", "normalize-fasta", "no BAM"),
     (
         "BuildBamIndex",
         "build-bam-index",
@@ -831,7 +832,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 34));
+    assert_eq!((CASES.len(), REFUSED.len()), (53, 35));
 }
 
 #[test]

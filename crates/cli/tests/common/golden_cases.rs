@@ -1108,6 +1108,19 @@ pub const MATE_FILTER_CASES: &[Case] = &[
     case!("error_chain_filter_sam_reads_reads_files", "chain", "MF_QN", "+", "filter-sam-reads", "--filter", "includeAligned", "--write-reads-files", "+", "write", "OUT/out.bam"),
 ];
 
+/// Wave W19: `NormalizeFasta` on `tests/data/n_runs.fa` (with its `.fai` and
+/// `.dict`): the Picard face, the verb, a name cut at whitespace through the
+/// `.fai`, and the errors.
+#[rustfmt::skip]
+pub const NORMALIZE_FASTA_CASES: &[Case] = &[
+    case!("picard_normalize_fasta", "NormalizeFasta", "I=NR", "O=OUT/normalized.fa", "LINE_LENGTH=60"),
+    case!("verb_normalize_fasta", "normalize-fasta", "NR", "-o", "OUT/v.fa", "--line-length", "30"),
+    case!("verb_normalize_fasta_truncate", "normalize-fasta", "NR", "-o", "OUT/t.fa", "--truncate-sequence-names-at-whitespace"),
+    case!("error_normalize_fasta_line_length_zero", "NormalizeFasta", "I=NR", "O=OUT/z.fa", "LINE_LENGTH=0"),
+    case!("error_normalize_fasta_same_file", "NormalizeFasta", "I=NR", "O=NR"),
+    case!("error_chain_normalize_fasta", "chain", "MD", "-o", "OUT/s", "+", "normalize-fasta"),
+];
+
 /// Wave W12: `ScatterIntervalsByNs` and `NonNFastaSize` on
 /// `tests/data/n_runs.fa` (`tests/concordance/n_run_refs.py --fixtures`),
 /// and `qc --panel` with an interval list: gzip, and the ACGTmer list
@@ -2344,6 +2357,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         INTERVAL_LIST_TOOLS_CASES,
         INTERVAL_CONVERT_CASES,
         N_RUNS_CASES,
+        NORMALIZE_FASTA_CASES,
         MERGE_REORDER_CASES,
         MATE_FILTER_CASES,
         DOWNSAMPLE_CASES,

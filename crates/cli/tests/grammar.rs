@@ -745,6 +745,14 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: single,
         },
         Case {
+            verb: "normalize-fasta",
+            class: "NormalizeFasta",
+            verb_args: strings(&["tests/data/n_runs.fa"]),
+            picard_args: strings(&["I=tests/data/n_runs.fa"]),
+            option: Some(("LINE_LENGTH", "30")),
+            picard_outputs: single,
+        },
+        Case {
             verb: "merge-sam-files",
             class: "MergeSamFiles",
             verb_args: strings(&[
@@ -1091,7 +1099,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 87);
+    assert_eq!(classes.len(), 88);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

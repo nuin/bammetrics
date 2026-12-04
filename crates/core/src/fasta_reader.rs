@@ -255,11 +255,29 @@ impl FastaReader {
     pub fn next_sequence_with(
         &mut self,
         known_length: Option<u64>,
-        mut sink: impl FnMut(&[u8]),
+        sink: impl FnMut(&[u8]),
     ) -> Result<Option<String>> {
-        let Some(name) = self.sequence_name()? else {
+        let Some(name) = self.begin_sequence()? else {
             return Ok(None);
         };
+        self.sequence_bases(known_length, sink)?;
+        Ok(Some(name))
+    }
+
+    /// The name of the next sequence (one character per byte), `None` at
+    /// the end of the file. Its bases are read next by
+    /// [`Self::sequence_bases`], so a caller can write the name first.
+    pub fn begin_sequence(&mut self) -> Result<Option<String>> {
+        self.sequence_name()
+    }
+
+    /// The bases of the sequence [`Self::begin_sequence`] named, each kept
+    /// piece passed to `sink` in order.
+    pub fn sequence_bases(
+        &mut self,
+        known_length: Option<u64>,
+        mut sink: impl FnMut(&[u8]),
+    ) -> Result<()> {
         let mut capacity = known_length.unwrap_or(BASES_BUFFER);
         let mut length = 0u64;
         loop {
@@ -300,7 +318,7 @@ impl FastaReader {
             }
         }
         self.index += 1;
-        Ok(Some(name))
+        Ok(())
     }
 }
 
