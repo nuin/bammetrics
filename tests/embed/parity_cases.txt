@@ -1,4 +1,4 @@
-# 630 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 636 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -170,6 +170,7 @@ error_chain_interval_list_tools
 error_chain_keep_and_write
 error_chain_keep_on_chain
 error_chain_keep_on_tap
+error_chain_lift_over_interval_list
 error_chain_materialize_further_input
 error_chain_materialize_index_depth_cram
 error_chain_materialize_index_is_input
@@ -315,6 +316,9 @@ error_interval_list_tools_no_second_input
 error_interval_list_tools_padding
 error_interval_list_tools_vcf
 error_jumping_library_assume_sorted
+error_lift_over_interval_list_input_output
+error_lift_over_interval_list_missing_contig
+error_lift_over_interval_list_zero_block
 error_make_sites_only_vcf_missing
 error_make_vcf_sample_name_map_two_samples
 error_mark_duplicates_assume_both
@@ -511,6 +515,8 @@ picard_jumping_library_stdout
 picard_jumping_library_two_inputs
 picard_library_complexity
 picard_library_complexity_stdout
+picard_lift_over_interval_list
+picard_lift_over_interval_list_pct
 picard_make_sites_only_vcf
 picard_make_sites_only_vcf_lenient
 picard_make_sites_only_vcf_samples

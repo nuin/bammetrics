@@ -546,7 +546,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     (
         "LiftOverIntervalList",
         "lift-over-interval-list",
-        "reads an interval list",
+        "reads a LIST file",
     ),
 ];
 

@@ -1611,6 +1611,7 @@ mod tests {
                 let looks_written = name.contains("OUT")
                     || name.starts_with("PER_")
                     || name == "GAPS_FILE"
+                    || name == "REJECT"
                     || name == "VCF_DIR";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
