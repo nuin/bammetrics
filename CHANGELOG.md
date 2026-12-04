@@ -8,7 +8,7 @@ Wave W18: five Picard VCF tools and the shared pieces vcf-sort-merge and ped-rea
 
 ### Added
 
-- `SortVcf` (verb `sort-vcf`, tool 83): one or more VCFs sorted under the merged header, the samples in sorted order; `SEQUENCE_DICTIONARY`, `MAX_RECORDS_IN_RAM` (Picard's two write regimes, D274), `CREATE_INDEX` default true. Records of one place in the order JDK `Arrays.parallelSort` gives Picard on the same machine (D275). A transform of a VCF chain on one input (stream `sorted`). 10,000,000 records sort at 99.1 MiB peak RSS.
+- `SortVcf` (verb `sort-vcf`, tool 83): one or more VCFs sorted under the merged header, the samples in sorted order; `SEQUENCE_DICTIONARY`, `MAX_RECORDS_IN_RAM` (Picard's two write regimes, D274), `CREATE_INDEX` default true. Records of one place in the order JDK `Arrays.parallelSort` gives Picard on the same machine (D275). A transform of a VCF chain on one input (stream `sorted`). 10,000,000 records sort at 99.1 and 110.7 MiB peak RSS in two runs, 27 s.
 - `MergeVcfs` (verb `merge-vcfs`, tool 84): sorted VCFs merged by contig and start in Picard's `PriorityQueue` order, list files, `COMMENT`, `SEQUENCE_DICTIONARY`. Not a chain step.
 - `FindMendelianViolations` (verb `find-mendelian-violations`, tool 85): `MendelianViolationMetrics` per trio of the PED, every option; the input needs no index (D273); `VCF_DIR` family VCFs without the 3.5.0 founder-row failure (D270). A tap of a VCF chain.
 - `CombineGenotypingArrayVcfs` (verb `combine-genotyping-array-vcfs`, tool 86): arrays VCFs combined site by site, genotypes pooled, headers merged in input order (D272). Not a chain step.
