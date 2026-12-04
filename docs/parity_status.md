@@ -139,7 +139,7 @@ Role counts on a BAM stream: 14 transforms, 20 taps, 2 splits, 17 materialized, 
 - CRAM reader (0.17.0, CRAM 3.0 and 3.1, needs `R=`). CRAM writer (0.33.0, W15, CRAM 3.0, by `.cram` name).
 - SAM text in and out (0.23.0, W05), read as htsjdk reads it.
 - VCF writer and VCF stream of a chain (0.34.0, W16, docs/chaining.md sections 33 and 34). Four VCF transforms and `GatherVcfs`, the tribble `.idx` of a plain VCF (0.35.0, W17). The VCF sort and merge, the PED reader and five tools (0.36.0, W18).
-- Gates: golden suite (955 records at 0.34.0, 991 at 0.35.0, 1037 at 0.36.0), Picard concordance, fuzzer, `make memgate`, `make budgets`, VCF header inventory over 21 Picard VCF tools.
+- Gates: golden suite (955 records at 0.34.0, 993 at 0.35.0, 1,047 record files in `tests/golden` at 0.36.0), Picard concordance, fuzzer, `make memgate`, `make budgets`, VCF header inventory over 21 Picard VCF tools.
 
 ## 3. Gaps in shipped tools
 
