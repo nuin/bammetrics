@@ -818,7 +818,7 @@ pub fn skipped_outcome(number: usize, key: &Key, resume: &Resume) -> StepOutcome
 }
 
 /// The kinds a run writes, as the `&'static str` of [`super::run::Written`].
-const KINDS: [&str; 27] = [
+const KINDS: [&str; 28] = [
     "metrics",
     "gaps",
     "file",
@@ -826,6 +826,7 @@ const KINDS: [&str; 27] = [
     "sam",
     "cram",
     "vcf",
+    "reject",
     "index",
     "md5",
     "kept",

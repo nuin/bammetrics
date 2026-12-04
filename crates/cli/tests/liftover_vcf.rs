@@ -435,3 +435,26 @@ fn an_index_on_a_stream_left_unsorted_is_refused_before_the_read() {
     }
     fs::remove_dir_all(dir).expect("clean");
 }
+
+#[test]
+fn the_manifest_names_the_reject_file_as_a_reject_and_a_resume_keeps_it() {
+    let dir = fresh_dir("manifest-reject");
+    let reject = dir.join("rej.vcf").display().to_string();
+    let result = dir.join("r.vcf.gz").display().to_string();
+    let mut args = vec!["chain", CALLS, "-q", "-o", result.as_str(), "--resume", "+"];
+    args.extend(lift(reject.as_str()));
+    ok(&args);
+    let manifest = fs::read_to_string(dir.join("r.manifest.json")).expect("manifest");
+    let at = manifest
+        .find(&format!("\"path\": \"{reject}\""))
+        .expect("reject listed as an output");
+    let record = &manifest[at..manifest[at..]
+        .find('}')
+        .map_or(manifest.len(), |end| at + end)];
+    assert!(record.contains("\"kind\": \"reject\""), "{record}");
+    let first = fs::read(&reject).expect("reject");
+    let rerun = bammetrics(&args);
+    assert!(rerun.status.success(), "{}", stderr(&rerun));
+    assert_eq!(fs::read(&reject).expect("reject kept"), first);
+    fs::remove_dir_all(dir).expect("clean");
+}

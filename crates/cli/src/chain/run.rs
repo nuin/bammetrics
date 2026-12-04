@@ -370,10 +370,11 @@ fn finish_step(
     let piped = chain.steps[index].stdout;
     // A materialized tool's own file (a checksum, SAM text) has one form.
     let own = chain.steps[index].role == Role::Materialize;
-    // A VCF and its companions carry the kinds their step planned.
+    // A VCF, its companions and a reject file carry the kinds their step
+    // planned.
     let step = &chain.steps[index];
     let planned = |path: &PathBuf| {
-        (step.vcf.is_some() || (step.role == Role::Split && chain.stream == stage::Kind::Variants))
+        (step.vcf.is_some() || chain.stream == stage::Kind::Variants)
             .then(|| step.files.iter().find(|f| f.path == *path))
             .flatten()
             .map(|f| f.kind)
