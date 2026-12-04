@@ -131,6 +131,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes interval lists: no metrics file, no column of the glossary",
     ),
     (
+        "ExtractSequences",
+        "writes a FASTA: no metrics file, no row, no column beyond the count of sequences",
+    ),
+    (
         "MergeSamFiles",
         "writes a BAM merged from several: no metrics file, no row, no column",
     ),

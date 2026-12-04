@@ -41,6 +41,7 @@ pub mod duplicate_metrics;
 pub mod duplication;
 pub mod error;
 pub mod exon_coverage;
+pub mod extract_sequences;
 pub mod fasta_reader;
 pub mod fasta_writer;
 pub mod fifo_buffer;

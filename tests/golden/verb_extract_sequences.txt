@@ -1,0 +1,23 @@
+## argv
+extract-sequences
+--interval-list
+tests/data/extract_sequences.interval_list
+-R
+tests/data/n_runs.fa
+-o
+OUT/e.fa
+## exit
+0
+## stdout
+## stderr
+## file e.fa
+>first
+NNacgtACGTNA
+>reverse
+NNNNNNNNNNNNNNNN
+>empty
+
+>c1_tail
+NNNNNNACGTacgtNNNNacgtacgtNNNNNNNNNN
+>whole c3
+ACGTNacgtnACGTnnACGTNNNACGT-*ACGTACGTAC
