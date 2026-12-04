@@ -1139,6 +1139,20 @@ pub const N_RUNS_CASES: &[Case] = &[
     case!("error_qc_panel_bed_as_interval_list", "qc", "IS", "-o", "OUT/sample", "--panel", "BED_AS_IL"),
 ];
 
+/// Wave W19: `ExtractSequences` on `tests/data/n_runs.fa` and
+/// `tests/data/extract_sequences.interval_list` (both strands, an empty
+/// interval, a whole contig, names with spaces).
+#[rustfmt::skip]
+pub const EXTRACT_CASES: &[Case] = &[
+    case!("picard_extract_sequences", "ExtractSequences", "INTERVAL_LIST=tests/data/extract_sequences.interval_list", "R=NR", "O=OUT/e.fa", "LINE_LENGTH=20"),
+    case!("verb_extract_sequences", "extract-sequences", "--interval-list", "tests/data/extract_sequences.interval_list", "-R", "NR", "-o", "OUT/e.fa"),
+    case!("picard_extract_sequences_gz", "ExtractSequences", "INTERVAL_LIST=tests/data/extract_sequences.interval_list", "R=NR", "O=OUT/e.fa.gz", "LINE_LENGTH=-7"),
+    case!("error_verb_extract_sequences_format", "extract-sequences", "--interval-list", "tests/data/extract_sequences.interval_list", "-R", "NR", "-o", "OUT/e.fa", "--line-length", "1000", "--format", "json"),
+    case!("error_extract_sequences_dictionary", "ExtractSequences", "INTERVAL_LIST=tests/data/extract_sequences_short_dict.interval_list", "R=NR", "O=OUT/e.fa"),
+    case!("error_extract_sequences_line_length_zero", "ExtractSequences", "INTERVAL_LIST=tests/data/extract_sequences.interval_list", "R=NR", "O=OUT/e.fa", "LINE_LENGTH=0"),
+    case!("error_chain_extract_sequences", "chain", "MD", "-o", "OUT/s", "+", "extract-sequences"),
+];
+
 /// Wave W13: `MergeSamFiles` and `ReorderSam` on the fixture BAMs and the
 /// fixtures of `tests/data/make_merge_reorder_fixtures.py`.
 pub const MERGE_REORDER_CASES: &[Case] = &[
@@ -2344,6 +2358,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         INTERVAL_LIST_TOOLS_CASES,
         INTERVAL_CONVERT_CASES,
         N_RUNS_CASES,
+        EXTRACT_CASES,
         MERGE_REORDER_CASES,
         MATE_FILTER_CASES,
         DOWNSAMPLE_CASES,

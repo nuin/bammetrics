@@ -1595,3 +1595,16 @@ argv = [
 needs = ["~/data/bammetrics-scale/waves/w18/shuffled.vcf"]
 max_rss_mib = 1024
 spill_dir = "{out}/tmp"
+
+# Wave W19: ExtractSequences. One 20 Mbp interval on the negative strand of a 20 Mbp
+# contig: the bases are read last 1 MiB piece first, so no more than a piece is held
+# (a tool that held the interval would peak over 60 MiB).
+[[command]]
+name = "extract-sequences negative interval"
+argv = [
+    "sh", "-c",
+    "python3 tests/concordance/n_run_refs.py {out} --long 20000000 && printf '@HD\\tVN:1.6\\n@SQ\\tSN:long\\tLN:20000000\\nlong\\t1\\t20000000\\t-\\tall\\n' > {out}/l.interval_list && {bin} extract-sequences --interval-list {out}/l.interval_list -R {out}/long.fa -o {out}/o.fa",
+]
+needs = ["tests/concordance/n_run_refs.py"]
+max_rss_mib = 64
+max_seconds = 30
