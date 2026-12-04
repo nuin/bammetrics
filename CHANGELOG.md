@@ -4,7 +4,30 @@
 
 ## 0.36.0
 
-Wave W18: five Picard VCF tools (`SortVcf`, `MergeVcfs`, `FindMendelianViolations`, `CombineGenotypingArrayVcfs`, `MergePedIntoVcf`) and the shared pieces vcf-sort-merge and ped-reader. Filled by the last task of the wave.
+Wave W18: five Picard VCF tools and the shared pieces vcf-sort-merge and ped-reader. 87 registry tools (82 at 0.35.0). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 34 refusals); on a VCF stream two are transforms and one a tap, so Python's `step` takes 66 names. Decisions D269 to D281 in docs/07. No change in metric output of earlier tools.
+
+### Added
+
+- `SortVcf` (verb `sort-vcf`, tool 83): one or more VCFs sorted under the merged header, the samples in sorted order; `SEQUENCE_DICTIONARY`, `MAX_RECORDS_IN_RAM` (Picard's two write regimes, D274), `CREATE_INDEX` default true. Records of one place in the order JDK `Arrays.parallelSort` gives Picard on the same machine (D275). A transform of a VCF chain on one input (stream `sorted`). 10,000,000 records sort at 99.1 MiB peak RSS.
+- `MergeVcfs` (verb `merge-vcfs`, tool 84): sorted VCFs merged by contig and start in Picard's `PriorityQueue` order, list files, `COMMENT`, `SEQUENCE_DICTIONARY`. Not a chain step.
+- `FindMendelianViolations` (verb `find-mendelian-violations`, tool 85): `MendelianViolationMetrics` per trio of the PED, every option; the input needs no index (D273); `VCF_DIR` family VCFs without the 3.5.0 founder-row failure (D270). A tap of a VCF chain.
+- `CombineGenotypingArrayVcfs` (verb `combine-genotyping-array-vcfs`, tool 86): arrays VCFs combined site by site, genotypes pooled, headers merged in input order (D272). Not a chain step.
+- `MergePedIntoVcf` (verb `merge-ped-into-vcf`, tool 87): zCall genotypes from a PED and MAP as `GT` and `GTZ`, the original as `GTA`, thresholds from the zCall file. A transform of a VCF chain (stream `zcalled`); a failure exits 1 with no file (D271).
+- Shared pieces: the VCF record order (`vcf/order.rs`), `smartMergeHeaders` (`vcf/merge_header.rs`), a Java `PriorityQueue` and the merging reader (`java_priority_queue.rs`, `vcf/merging.rs`), the spilling VCF sort (`vcf/sort.rs`, `java_parallel_sort.rs`), the PED, MAP and zCall readers (`pedigree.rs`, `text_input.rs`), `Genotype.pl`, `SampleSubset::with_picks`, `java::compute_if_absent_order`.
+- Concordance modules for each tool against Picard 3.5.0 (510 cases), golden suite 46 records (1,047 record files), `tests/python/test_vcf_tools.py` covers the five functions, memgate rows `sort-vcf-10m` and `merge-vcfs 2 x 200,000 records`. Wrappers regenerated (93 CWL files, the `vcf` group holds 19 verbs).
+
+### Changed
+
+- `VariantTransform::finish` is called until it leaves its output empty, so a transform may hold lines and hand them on in batches.
+- A record of an input with no samples written under a header with samples gets `GT` and `./.` per sample in the encoder, as htsjdk's `VCFEncoder`.
+- A header built from lines with `GL` and no `PL` gains htsjdk's standard `PL` line.
+- The chain refusals on a VCF stream name the three new steps.
+
+### Known differences
+
+- An `OUTPUT` that names an input or side file is refused before any byte, and a failed run keeps an earlier `OUTPUT`, in all five tools; Picard truncates or leaves partial files (D276).
+- `VCFv4.3` merges with any other version, as Picard 3.5.0 does; the specs said it fails (D280).
+- `CombineGenotypingArrayVcfs` keeps the first input's line of a key the inputs disagree on (D272).
 
 ## 0.35.0
 

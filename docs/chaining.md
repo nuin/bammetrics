@@ -52,10 +52,10 @@ A tap or `write` does not change the stream, so the step after it sees the same 
 `in.bam + tap + mark-duplicates + tap + write` gives the first tap the source records and
 the second tap and the writer the marked records.
 
-Every registered tool that reads a BAM is a step at any position, 53 of the 82 (section
-31), but the four named below. The 25 tools that read no BAM (interval, VCF, FASTA and text tools,
-`compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; eight of them are
-steps of a chain whose source is a VCF (sections 33 and 34). So is
+Every registered tool that reads a BAM is a step at any position, 53 of the 87 (section
+31), but the four named below. The 30 tools that read no BAM (interval, VCF, FASTA and text tools,
+`compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; eleven of them are
+steps of a chain whose source is a VCF (sections 33 to 35). So is
 `build-bam-index`: it names `write --index`, which writes the `.bai` of the BAM a chain
 writes. So is `sam-format-converter` (wave W15): it writes the records it reads in the
 format its name gives, which is what `write out.sam`, `write out.bam` and `write
@@ -674,7 +674,7 @@ run.metrics["insert-size"]          # out/NA12878.insert_size_metrics, parsed
 | `step_table(name)` | A `StepTable` for a verb named in snake or kebab case, by its Picard class or by its function name: `verb`, `role`, `keywords`. An unknown name is a usage error with the closest step |
 | `StepTable::keyword(name)` | One keyword, or the usage error with the closest name. `input` (except on `merge_sam_files`, `gather_bam_files` and `jumping_library`, where it names the further inputs) and `output` of `mark_duplicates` are refused with the reason |
 | `Keyword` | `name`, `long` (the flag it spells), `ty`, `many` (`One`, `Repeated`: one occurrence per item, `Joined`: one comma list) |
-| `step_names()` | The 59 names `step` takes, snake case: the 57 tool verbs in `bammetrics tools` order (53 steps of a BAM stream, 4 of a VCF stream), then `write` and `qc` |
+| `step_names()` | The 66 names `step` takes, snake case: the 64 tool verbs in `bammetrics tools` order (53 steps of a BAM stream, 11 of a VCF stream), then `write` and `qc` |
 | `metric_key(chain, step, path)` | The key of a metrics file in `Run.metrics`: the verb, `STREAM.` in front for a tap that does not read the last stream, `.FILE` after it for a further file |
 | `stubs()` | The `bammetrics.pyi` entries: `_StepVerb`, `step`, three `chain` overloads |
 
@@ -1903,7 +1903,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2508,3 +2508,43 @@ bammetrics chain calls.vcf.gz fix-vcf-header --header new.vcf filter-vcf --min-g
 | `tests/concordance/test_gather_vcfs.py` | conventional gathers and BGZF block copies of the calls3 shards (block layout and inflated text), `REORDER_INPUT_BY_FIRST_VARIANT`, list files, `file:` inputs, 19 failure cases |
 | `crates/cli/tests/gather_vcfs.rs` | the verb equals the Picard face, failures keep an earlier output, the refusal on both stream kinds |
 | `crates/cli/tests/vcf_tools_chain.rs` | chained equals staged for both steps, `--resume` over a split with the transform in front rerun, a strict split with no file left, the refusals |
+
+## 35. W18: sort, Mendelian violations and zCall as steps of a variant stream
+
+`sort-vcf` and `merge-ped-into-vcf` are transforms and `find-mendelian-violations` a tap
+of a variant stream; `merge-vcfs` and `combine-genotyping-array-vcfs` are no step.
+
+```bash
+bammetrics chain shuffled.vcf.gz sort-vcf -o sorted.vcf.gz
+bammetrics chain trio.vcf.gz filter-vcf --min-dp 25 find-mendelian-violations --trios fam.ped -o r.vcf.gz
+bammetrics chain sample.vcf merge-ped-into-vcf --ped-file z.ped --map-file z.map \
+    --zcall-thresholds-file z.thresholds --zcall-version 1.0 -o zcalled.vcf.gz
+```
+
+- `sort-vcf` sorts the chain's one VCF and leaves the stream `sorted` (or `--as NAME`). It
+  holds every line in the spilling sort (500,000 records or 256 MiB in memory, BGZF level 1
+  runs under the chain's `--tmp-dir`) and hands them on, a batch at a time, when the stream
+  ends (`VariantTransform::finish`, called until it leaves nothing). Records of one place
+  come in Picard's order (docs/07 D275). A second `--input`, `-o`, `--create-index` and
+  `--compression-level` on the step exit 2 (D269).
+- `find-mendelian-violations` is a tap: `PREFIX.mendelian_violation_metrics`, the rows of
+  the trios of `--trios` judged on the lines at its position. `--vcf-dir` exits 2: the
+  family files depend on the PED and cannot be claimed before the read (D269).
+- `merge-ped-into-vcf` edits each line as it passes and leaves the stream `zcalled`. Its
+  `--ped-file`, `--map-file` and `--zcall-thresholds-file` are read when the step is built
+  and are inputs no step may write; `--create-index` is ignored, `-o` and
+  `--compression-level` exit 2.
+- `merge-vcfs` and `combine-genotyping-array-vcfs` exit 2 on either stream kind: each reads
+  several VCF files.
+- On a BAM stream all five exit 2 naming the stream's kind (`chain_positions.rs`: 53 steps,
+  34 refusals).
+
+### 35.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/sort_vcf.rs` | `sort-vcf` chained equals staged at the first, a middle and the last position, `.vcf` and `.vcf.gz`, with `--max-records-in-ram 50` in the middle; a tap after the sort; the misuses exit 2 before the read |
+| `tests/concordance/test_sort_vcf.py` | 106 cases against Picard: ties of two to five inputs, 600,000 records in one run and in runs of 20,000, `MAX_RECORDS_IN_RAM=2`, 23 error cases, the chain step |
+| `crates/cli/tests/find_mendelian_violations.rs` | the tap chained equals staged at the first, a middle and the last position; `--vcf-dir` refused in a chain |
+| `crates/cli/tests/merge_ped_into_vcf.rs` | the transform chained equals staged; the side files as chain inputs; the refusals |
+| `crates/cli/tests/merge_vcfs.rs`, `combine_genotyping_array_vcfs.rs` | the refusal on both stream kinds |

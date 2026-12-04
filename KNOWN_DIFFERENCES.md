@@ -2095,6 +2095,38 @@ Where it differs:
   text (D268). A non-numeric `##contig` `length` matches any length; Picard throws.
   `gather-vcfs` is not a chain step (D259).
 
+## VCF sort, merge and PED tools (wave W18)
+
+- `SortVcf`, `MergeVcfs`, `FindMendelianViolations`, `CombineGenotypingArrayVcfs` and
+  `MergePedIntoVcf` refuse an `OUTPUT` (or its index) that names an input, a list file
+  or a side file (`TRIOS`, `PED_FILE`, `MAP_FILE`, `ZCALL_THRESHOLDS_FILE`) by device and
+  inode before any byte; Picard truncates it. A failed run leaves no new file and keeps
+  an earlier `OUTPUT`; Picard leaves a header-only, partial or empty file (D276). A BCF
+  input or output exits 2 until W20 (D277).
+- `SortVcf` puts records of one place in the order of JDK `Arrays.parallelSort` for the
+  processor count of the host, as Picard on the same machine; Picard on a machine of
+  another size orders them differently (D275). The sort spills at 500,000 records or
+  256 MiB whatever `MAX_RECORDS_IN_RAM` says; that option sets only Picard's write regime
+  and run boundaries (D274). A missing input names the system's error (D278).
+- `MergeVcfs` and `CombineGenotypingArrayVcfs` take at most 1,000 inputs and read each
+  by its first bytes, so plain text named `.vcf.gz` reads (Picard fails). Repeated
+  `##contig` lines are not detected (D279). A `VCFv4.3` header merges with any other
+  version, as in Picard 3.5.0 (D280).
+- `CombineGenotypingArrayVcfs` keeps the first input's line where two inputs differ on
+  one header key; Picard's choice follows identity-hash order and varies between runs
+  (D272).
+- `FindMendelianViolations` reads its input whole and needs no index; Picard fails on a
+  plain VCF without `.idx` (D273). `THREAD_COUNT` runs one pass. Genotypes are decoded on
+  every record, so a malformed genotype on a filtered or non-variant record fails here
+  alone. `VCF_DIR` writes a family VCF only for PED rows whose three samples are in the
+  VCF and differ; Picard 3.5.0 fails on a founder row after the metrics file and leaves
+  an empty family file, and writes header-only files for absent trios (D270). In a
+  chain `--vcf-dir` exits 2.
+- `MergePedIntoVcf` exits 1 with the exception's class and message on one line and no
+  file; Picard prints the stack trace, exits 0 and leaves a partial VCF (D271).
+- A header read from a file with `GL` and no `PL` is written without the `PL` line
+  htsjdk adds; a merged header gains it (D281).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

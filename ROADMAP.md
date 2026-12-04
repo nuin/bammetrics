@@ -81,14 +81,16 @@ to D235), and the VCF writer with the variant stream of `chain`, the header inve
 77, 0.34.0, wave W16; docs/chaining.md sections 33 and 34, docs/07 D236 to D256), and
 `RenameSampleInVcf`, `UpdateVcfSequenceDictionary`, `FilterVcf`, `FixVcfHeader` and
 `GatherVcfs` with the tribble `.idx` of a plain VCF (tools 78 to 82, 0.35.0, wave W17;
-docs/07 D257 to D268).
+docs/07 D257 to D268), and the VCF sort and merge and the PED reader with `SortVcf`,
+`MergeVcfs`, `FindMendelianViolations`, `CombineGenotypingArrayVcfs` and `MergePedIntoVcf`
+(tools 83 to 87, 0.36.0, wave W18; docs/chaining.md section 35, docs/07 D269 to D281).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
 
 - bioconda recipe and a PyPI release (first push of the branch runs the CI workflow).
 - The Picard tools still to build, further formats and DOCX reports: the program plan
-  `docs/07_full_parity_program.md` (waves W17 onward);
+  `docs/07_full_parity_program.md` (waves W19 onward);
   docs/04 section 4 holds the P9 queue.
 
 Exit criterion: a `pip install`-able library that produces correct, hand-verified numbers.
