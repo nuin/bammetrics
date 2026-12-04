@@ -393,6 +393,7 @@ table.
 | `sort-vcf` | SortVcf (VCFs, as positionals or `-i`; `--sequence-dictionary`, `--max-records-in-ram`, `--tmp-dir`) | `-o` VCF: every record sorted by contig and position, a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `merge-vcfs` | MergeVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input merged by contig and start under the merged header |
 | `find-mendelian-violations` | FindMendelianViolations (a VCF, no index needed; `--trios` a PED file; `--min-gq`, `--min-dp`, `--min-het-fraction`, `--skip-chroms`, `--male-chroms`, `--female-chroms`, `--pseudo-autosomal-regions`, `--tab-mode`) | `-o` the MendelianViolationMetrics file; `--vcf-dir` one VCF of violations per family |
+| `combine-genotyping-array-vcfs` | CombineGenotypingArrayVcfs (arrays VCFs of one site list or lists of them, as positionals or `-i`) | `-o` VCF: one record per site with every sample, always a `.tbi` or `.idx` |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2759,6 +2760,49 @@ type, one `MendelianViolationMetrics` row per trio.
 - A tap of a VCF chain: `PREFIX.mendelian_violation_metrics`; `--vcf-dir` exits 2 there.
 - Python `find_mendelian_violations("calls.vcf.gz", trios="family.ped", output=...)` returns
   the rows.
+
+### combine-genotyping-array-vcfs
+
+```bash
+bammetrics combine-genotyping-array-vcfs a.vcf.gz b.vcf.gz -o all.vcf.gz
+bammetrics combine-genotyping-array-vcfs wells.list -o all.vcf
+bammetrics CombineGenotypingArrayVcfs I=a.vcf I=b.vcf O=all.vcf
+```
+
+Picard 3.5.0's `CombineGenotypingArrayVcfs`: arrays VCFs of different samples, each holding
+the same sites in the same order (as `GtcToVcf` writes them), combined into one VCF.
+
+- An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` (case counts)
+  is a list of paths, one per line, blank lines skipped; a list may name lists. A `file:`
+  URI names its path on a line of a list; given as an input it is a relative path, as Picard
+  reads it. A BCF exits 2 (wave W20).
+- The samples are each input's names in sorted order, input after input. A sample in two
+  inputs exits 1.
+- The header is the input headers merged as htsjdk merges them, first input first, less the
+  37 lines that describe one chip well (`sampleAlias`, `autocallDate`, `p95Red`, `fileDate`,
+  the 23 control lines, ...). Picard merges them in an order that changes with the JVM's
+  object hashes; where two inputs hold one key with different lines, bammetrics keeps the
+  first input's and Picard the line of an input it picks.
+- The records are read one per input per round. Each site must agree with the first
+  input's (contig, position, `ID`, `REF`, each `ALT`), and every `INFO` key of a later input
+  but `AC`, `AF`, `AN`, `devX_AB`, `devY_AB`, `SOURCE` and `refSNP` must be in the first
+  with the same value, else the run exits 1 with Picard's sentence. Inputs of different
+  record counts exit 1 (`Mismatch in number of variants among input VCFs`). An `INFO` `DP`
+  above 0 exits 1, as Picard fails on it.
+- Each record is the first input's site with the first `QUAL` that is not missing, the
+  filters of every input, the genotypes of every input and `AC`, `AF` and `AN` counted over
+  them (a genotype with a filter counts nowhere). `FORMAT` is written anew for every record:
+  `GT`, then every key a genotype holds, sorted.
+- The index is written whatever `--create-index` says, as Picard writes it: a `.tbi` beside
+  a `.vcf.gz`, an `.idx` beside a `.vcf`, by the first input's `##contig` lines. Without them
+  `--create-index true` (the default) exits 1, and so does a plain `-o`.
+- A key the merged header lacks exits 1 unless `--validation-stringency` is `LENIENT` or
+  `SILENT`.
+- A failed run leaves no new file and keeps an earlier `-o`; Picard leaves a partial file.
+  An `-o` or index that is an input or a list exits 2.
+- Not a chain step: it reads several VCF files.
+- Python `combine_genotyping_array_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no
+  rows.
 
 ### report
 

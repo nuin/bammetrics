@@ -537,6 +537,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "find-mendelian-violations",
         "reads VCF records",
     ),
+    (
+        "CombineGenotypingArrayVcfs",
+        "combine-genotyping-array-vcfs",
+        "reads several arrays VCFs",
+    ),
 ];
 
 fn root() -> PathBuf {

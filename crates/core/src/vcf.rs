@@ -33,6 +33,7 @@ use std::path::{Path, PathBuf};
 use noodles::vcf;
 
 mod bit_set;
+pub mod combine;
 mod encode;
 mod encode_genotypes;
 pub mod filter_record;

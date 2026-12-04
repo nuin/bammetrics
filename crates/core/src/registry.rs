@@ -443,6 +443,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::sort_vcf::TOOL,
     &crate::merge_vcfs::TOOL,
     &crate::find_mendelian_violations::TOOL,
+    &crate::combine_genotyping_array_vcfs::TOOL,
 ];
 
 /// The tool named `name`.

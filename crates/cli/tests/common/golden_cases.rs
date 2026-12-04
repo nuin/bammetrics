@@ -141,6 +141,12 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("MV_FAMILIES", "tests/data/mendelian/families.ped"),
     ("MV_PRESENT", "tests/data/mendelian/present.ped"),
     ("MV_FOUNDERS", "tests/data/mendelian/founders.ped"),
+    ("VC_WELL0", "tests/data/vcf_combine/well_0.vcf"),
+    ("VC_WELL1_GZ", "tests/data/vcf_combine/well_1.vcf.gz"),
+    ("VC_WELL1", "tests/data/vcf_combine/well_1.vcf"),
+    ("VC_LIST", "tests/data/vcf_combine/wells.list"),
+    ("VC_SHORT", "tests/data/vcf_combine/short.vcf"),
+    ("VC_NOCONTIGS", "tests/data/vcf_combine/nocontigs.vcf"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1506,6 +1512,23 @@ pub const MENDELIAN_CASES: &[Case] = &[
     case!("chain_find_mendelian_violations", "chain", "MV_TRIO_GZ", "filter-vcf", "--min-dp", "25", "find-mendelian-violations", "--trios", "MV_FAMILIES", "-o", "OUT/r.vcf.gz"),
     case!("error_chain_find_mendelian_violations_vcf_dir", "chain", "MV_TRIO_GZ", "find-mendelian-violations", "--trios", "MV_FAMILIES", "--vcf-dir", "OUT", "-o", "OUT/r.vcf.gz"),
     case!("error_chain_find_mendelian_violations_on_bam", "chain", "MD", "find-mendelian-violations", "--trios", "MV_FAMILIES", "-o", "OUT/r"),
+];
+
+/// `CombineGenotypingArrayVcfs` (wave W18) on tests/data/vcf_combine
+/// (tests/data/make_combine_arrays_fixtures.py): the Picard face and the
+/// verb, a list file into a `.vcf.gz`, the errors and the chain refusal on
+/// both stream kinds.
+#[rustfmt::skip]
+pub const COMBINE_ARRAYS_CASES: &[Case] = &[
+    case!("picard_combine_genotyping_array_vcfs", "CombineGenotypingArrayVcfs", "I=VC_WELL0", "I=VC_WELL1_GZ", "O=OUT/all.vcf"),
+    case!("picard_combine_genotyping_array_vcfs_one", "CombineGenotypingArrayVcfs", "I=VC_WELL1", "O=OUT/one.vcf", "CREATE_INDEX=false"),
+    case!("verb_combine_genotyping_array_vcfs_list", "combine-genotyping-array-vcfs", "VC_LIST", "-o", "OUT/all.vcf.gz"),
+    case!("error_combine_genotyping_array_vcfs_count", "CombineGenotypingArrayVcfs", "I=VC_WELL1", "I=VC_SHORT", "O=OUT/all.vcf"),
+    case!("error_combine_genotyping_array_vcfs_sample", "combine-genotyping-array-vcfs", "VC_WELL0", "VC_SHORT", "-o", "OUT/all.vcf"),
+    case!("error_combine_genotyping_array_vcfs_contigs", "CombineGenotypingArrayVcfs", "I=VC_NOCONTIGS", "O=OUT/all.vcf.gz"),
+    case!("error_combine_genotyping_array_vcfs_output", "CombineGenotypingArrayVcfs", "I=VC_WELL0", "O=OUT/all.txt"),
+    case!("error_chain_combine_genotyping_array_vcfs", "chain", "VW_CALLS", "combine-genotyping-array-vcfs", "-o", "OUT/r"),
+    case!("error_chain_combine_genotyping_array_vcfs_on_bam", "chain", "MD", "combine-genotyping-array-vcfs", "-o", "OUT/r"),
 ];
 
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the

@@ -1583,3 +1583,17 @@ sort_vcf <- function(input, output, sequence_dictionary = NULL, create_index = N
 merge_vcfs <- function(input, output, sequence_dictionary = NULL, comment = NULL, create_index = NULL, compression_level = NULL, validation_stringency = NULL) {
   .bm_tool("MergeVcfs", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, COMMENT = comment, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' CombineGenotypingArrayVcfs: no rows; OUTPUT gets the records of every INPUT arrays VCF
+#' combined site by site: one sample list, the headers merged less the sample-specific
+#' lines, genotypes pooled and AC, AF and AN counted anew.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+combine_genotyping_array_vcfs <- function(input, output, create_index = NULL, compression_level = NULL, validation_stringency = NULL) {
+  .bm_tool("CombineGenotypingArrayVcfs", list(INPUT = input, OUTPUT = output, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
+}

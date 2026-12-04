@@ -1884,6 +1884,18 @@ def merge_vcfs(
     start under the merged header, the sample columns sorted by name; an input with no
     ##contig lines takes SEQUENCE_DICTIONARY or the first input's."""
 
+def combine_genotyping_array_vcfs(
+    input: _Paths,
+    *,
+    output: _Path,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """CombineGenotypingArrayVcfs: no rows; OUTPUT gets the records of every INPUT arrays
+    VCF combined site by site: one sample list, the headers merged less the
+    sample-specific lines, genotypes pooled and AC, AF and AN counted anew."""
+
 # END registry tools
 
 def alignment_summary(

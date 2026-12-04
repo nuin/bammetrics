@@ -910,6 +910,15 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("MIN_GQ", "20")),
             picard_outputs: single,
         },
+        Case {
+            verb: "combine-genotyping-array-vcfs",
+            class: "CombineGenotypingArrayVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            // The VCF declares no AC, AF or AN, which the tool writes.
+            option: Some(("VALIDATION_STRINGENCY", "LENIENT")),
+            picard_outputs: sites_vcf,
+        },
     ]
 }
 
@@ -962,7 +971,8 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "fix-vcf-header"
         | "gather-vcfs"
         | "sort-vcf"
-        | "merge-vcfs" => Some("vcf"),
+        | "merge-vcfs"
+        | "combine-genotyping-array-vcfs" => Some("vcf"),
         _ => None,
     }
 }

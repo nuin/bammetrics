@@ -948,6 +948,24 @@ pub const VERBS: &[Verb] = &[
             Files::Single,
         )
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "combines arrays VCFs of different samples and one site list, as Picard's \
+             CombineGenotypingArrayVcfs does: the records read in lock step, the headers merged \
+             less the sample-specific lines, the genotypes pooled and AC, AF and AN counted \
+             anew, with a .tbi or .idx always. A text file of paths, one per line, is read as \
+             Picard reads it.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb(
+            "combine-genotyping-array-vcfs",
+            "CombineGenotypingArrayVcfs",
+            Files::Bam,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

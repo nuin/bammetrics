@@ -698,6 +698,87 @@ impl Subset<'_> {
     }
 }
 
+/// The genotypes of several records of one site, appended record after
+/// record as `GenotypesContext.addAll` appends them
+/// (`CombineGenotypingArrayVcfs`). Each record's alleles index the same
+/// allele list, which the caller checked.
+#[derive(Default)]
+pub(super) struct Pooled<'t>(Genotypes<'t>);
+
+impl<'t> Pooled<'t> {
+    /// Decode `text` (`FORMAT` and the samples) of a record read under a
+    /// header of `samples` samples and append its genotypes in the order of
+    /// `picks` (the genotype appended `i`-th is the one read in column
+    /// `picks[i]`).
+    pub(super) fn add(
+        &mut self,
+        text: &'t str,
+        samples: usize,
+        alleles: usize,
+        percent: bool,
+        picks: &[usize],
+        site: &Site,
+    ) -> Result<(), String> {
+        let place = format!(" at {}:{}", site.contig, site.start);
+        let read = decode_all(text, samples, alleles, percent, &place)?;
+        let pooled = &mut self.0;
+        let allele_base = pooled.alleles.len() as u32;
+        let int_base = pooled.ints.len() as u32;
+        let rebase = |span: Span, base: u32| Span {
+            start: span.start + base,
+            end: span.end + base,
+        };
+        pooled.alleles.extend_from_slice(&read.alleles);
+        pooled.ints.extend_from_slice(&read.ints);
+        let mut columns: Vec<Option<Decoded<'t>>> = read.samples.into_iter().map(Some).collect();
+        for &at in picks {
+            let Some(mut genotype) = columns.get_mut(at).and_then(Option::take) else {
+                continue;
+            };
+            genotype.alleles = rebase(genotype.alleles, allele_base);
+            genotype.ad = genotype.ad.map(|span| rebase(span, int_base));
+            genotype.pl = genotype.pl.map(|span| rebase(span, int_base));
+            pooled.samples.push(genotype);
+        }
+        Ok(())
+    }
+
+    /// `VariantContextUtils.calculateChromosomeCounts` over the genotypes:
+    /// `None` when there is none (`hasGenotypes` is false), else `AN`, the
+    /// called alleles of the genotypes without a filter, and per alternate
+    /// allele its count among them.
+    pub(super) fn counts(&self, alternates: usize) -> Option<(i32, Vec<i32>)> {
+        let genotypes = &self.0;
+        if genotypes.samples.is_empty() {
+            return None;
+        }
+        let mut called = 0i32;
+        let mut counts = vec![0i32; alternates];
+        for genotype in genotypes.samples.iter().filter(|g| g.filters.is_none()) {
+            for allele in genotype.alleles.in_(&genotypes.alleles).iter().flatten() {
+                called += 1;
+                if let Some(count) = allele.checked_sub(1).and_then(|at| counts.get_mut(at)) {
+                    *count += 1;
+                }
+            }
+        }
+        Some((called, counts))
+    }
+
+    /// Append `FORMAT` and every genotype as `VCFEncoder` writes a decoded
+    /// record under `header`: the keys from every genotype, `GT` first.
+    pub(super) fn write(
+        &self,
+        header: &VcfHeader,
+        site: &Site,
+        allow_missing: bool,
+        out: &mut String,
+    ) -> Result<(), String> {
+        let names = genotype_keys(&self.0.samples);
+        write_keys(header, &self.0, &names, site, allow_missing, out)
+    }
+}
+
 fn write_keys(
     header: &VcfHeader,
     genotypes: &Genotypes<'_>,

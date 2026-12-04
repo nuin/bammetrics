@@ -115,6 +115,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a VCF merged from several: no metrics file, no row, no column",
     ),
     (
+        "CombineGenotypingArrayVcfs",
+        "writes a VCF combined from several arrays VCFs: no metrics file, no row, no column",
+    ),
+    (
         "MergeSamFiles",
         "writes a BAM merged from several: no metrics file, no row, no column",
     ),
