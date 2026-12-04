@@ -602,8 +602,9 @@ pub fn help() -> String {
          qc         the last step: the verdict and report over the taps of its stream, \
          as bammetrics qc writes them; it adds the taps its --preset needs\n\n\
          A VCF source (a file whose text starts with ##fileformat) carries VCF records: \
-         write writes a VCF (.vcf.gz is BGZF, --index its .tbi), variant-calling and \
-         genotype-concordance are its taps, and -o out.vcf.gz adds write out.vcf.gz \
+         write writes a VCF (.vcf.gz is BGZF, --index its .tbi), variant-calling, \
+         genotype-concordance and find-mendelian-violations are its taps, and -o out.vcf.gz \
+         adds write out.vcf.gz \
          --index. A step of the other kind exits 2.\n\n\
          A step takes its verb's own options in every spelling (--minimum-pct 0.1, \
          --MINIMUM_PCT 0.1, MINIMUM_PCT=0.1); bammetrics chain BAM + VERB --help lists them. \

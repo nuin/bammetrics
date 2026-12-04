@@ -1,0 +1,28 @@
+## argv
+find-mendelian-violations
+tests/data/mendelian/trio.vcf
+--trios
+tests/data/mendelian/present.ped
+--skip-chroms
+null
+--min-het-fraction
+0.5
+-o
+OUT/mv.txt
+## exit
+0
+## stdout
+## stderr
+## file mv.txt
+## htsjdk.samtools.metrics.StringHeader
+# FindMendelianViolations INPUT=tests/data/mendelian/trio.vcf TRIOS=tests/data/mendelian/present.ped SKIP_CHROMS=null MIN_HET_FRACTION=0.5 OUTPUT=OUT/mv.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.vcf.MendelianViolations.MendelianViolationMetrics
+FAMILY_ID	MOTHER	FATHER	OFFSPRING	OFFSPRING_SEX	NUM_VARIANT_SITES	NUM_DIPLOID_DENOVO	NUM_HOMVAR_HOMVAR_HET	NUM_HOMREF_HOMVAR_HOM	NUM_HOM_HET_HOM	NUM_HAPLOID_DENOVO	NUM_HAPLOID_OTHER	NUM_OTHER	TOTAL_MENDELIAN_VIOLATIONS
+F2	mother2	father2	sib1	Female	1	1	0	0	0	0	0	0	1
+F1	mom	dad	kid	Male	62	20	2	5	7	7	2	2	45
+F2	mother2	father2	sib2	Male	12	4	0	0	0	6	1	0	11
+
+

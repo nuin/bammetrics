@@ -440,6 +440,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::filter_vcf::TOOL,
     &crate::fix_vcf_header::TOOL,
     &crate::gather_vcfs::TOOL,
+    &crate::find_mendelian_violations::TOOL,
 ];
 
 /// The tool named `name`.

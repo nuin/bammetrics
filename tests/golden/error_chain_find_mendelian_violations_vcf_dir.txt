@@ -1,0 +1,15 @@
+## argv
+chain
+tests/data/mendelian/trio.vcf.gz
+find-mendelian-violations
+--trios
+tests/data/mendelian/families.ped
+--vcf-dir
+OUT
+-o
+OUT/r.vcf.gz
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (find-mendelian-violations): VCF_DIR writes one VCF per family of the PED, which a chain cannot plan before it reads: run find-mendelian-violations on its own for VCF_DIR

@@ -1,0 +1,94 @@
+## argv
+FindMendelianViolations
+I=tests/data/mendelian/trio.vcf
+PED=tests/data/mendelian/founders.ped
+VCF_DIR=OUT
+O=OUT/mv.txt
+## exit
+0
+## stdout
+## stderr
+WARNING FindMendelianViolations Removing trio due to the following missing samples in VCF: [0]
+WARNING FindMendelianViolations Removing trio due to the following missing samples in VCF: [0]
+## file F1.vcf
+##fileformat=VCFv4.2
+##FILTER=<ID=LowQual,Description="Low quality">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=GL,Number=G,Type=Float,Description="Log likelihoods">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Likelihoods">
+##INFO=<ID=AC,Number=A,Type=Integer,Description="Allele count">
+##INFO=<ID=AC_Orig,Number=A,Type=Integer,Description="Original AC">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##INFO=<ID=AF_Orig,Number=A,Type=Float,Description="Original AF">
+##INFO=<ID=AN,Number=1,Type=Integer,Description="Allele number">
+##INFO=<ID=AN_Orig,Number=1,Type=Integer,Description="Original AN">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=MV,Number=1,Type=String,Description="Type of mendelian violation.">
+##contig=<ID=1,length=200000>
+##contig=<ID=X,length=155270560>
+##contig=<ID=Y,length=59373566>
+##contig=<ID=MT,length=16569>
+##contig=<ID=chrX,length=156040895>
+##contig=<ID=nolength>
+##contig=<ID=short,length=1000>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	mom	dad	kid
+1	110	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:5,5:20:40:40,0,300
+1	120	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=HomVar_HomVar_Het	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	1/1:0,10:20:40:300,30,0	0/1:5,5:20:40:40,0,300
+1	130	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=HomRef_HomVar_Hom	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300
+1	140	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Hom_Het_Hom	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	0/1:5,5:20:40:40,0,300	0/0:10,0:20:40:0,30,300
+1	150	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Other	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	1/1:0,10:20:40:300,30,0	0/0:10,0:20:40:0,30,300
+1	170	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:5,5:20:40:40,0,300
+1	180	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	1/1:0,10:20:40:300,30,0
+1	210	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Hom_Het_Hom	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/1:5,5:20:40:40,0,300	1/1:0,10:20:40:300,30,0
+1	220	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=HomRef_HomVar_Hom	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	1/1:0,10:20:40:300,30,0	0/0:10,0:20:40:0,30,300
+1	240	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=HomRef_HomVar_Hom	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	1/1:0,10:20:40:300,30,0	1/1:0,10:20:40:300,30,0
+1	270	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Hom_Het_Hom	GT:AD:DP:GQ:PL	0/1:5,5:20:40:40,0,300	0/0:10,0:20:40:0,30,300	1/1:0,10:20:40:300,30,0
+1	310	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Hom_Het_Hom	GT:AD:DP:GQ:PL	0/1:5,5:20:40:40,0,300	1/1:0,10:20:40:300,30,0	0/0:10,0:20:40:0,30,300
+1	340	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=HomRef_HomVar_Hom	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300
+1	360	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=HomRef_HomVar_Hom	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	0/0:10,0:20:40:0,30,300	1/1:0,10:20:40:300,30,0
+1	370	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Hom_Het_Hom	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	0/1:5,5:20:40:40,0,300	0/0:10,0:20:40:0,30,300
+1	400	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Other	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	1/1:0,10:20:40:300,30,0	0/0:10,0:20:40:0,30,300
+1	410	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=HomVar_HomVar_Het	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	1/1:0,10:20:40:300,30,0	0/1:5,5:20:40:40,0,300
+1	430	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0|0:10,0:20:40:0,30,300	0|0:10,0:20:40:0,30,300	1|0:5,5:20:40:40,0,300
+1	450	.	A	C,G	50	PASS	AC=1,1;AC_Orig=1,1;AF=0.07,0.07;AF_Orig=0.07,0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0,0:20:40:0,30,300,30,300,300	0/0:10,0,0:20:40:0,30,300,30,300,300	0/2:5,0,5:20:40:40,30,300,0,300,300
+1	470	.	A	C	50	.	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:5,5:20:40:40,0,300
+1	520	.	A	*	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:5,5:20:40:40,0,300
+1	600	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:30:0,30,300	1/1:0,10:20:40:300,30,0
+1	610	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Hom_Het_Hom	GT:AD:DP:GQ:PL	0/1:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	1/1:0,10:20:30:300,30,0
+1	620	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:31:0,30,300	1/1:0,10:20:40:300,30,0
+1	630	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Hom_Het_Hom	GT:AD:DP:GQ:PL	0/1:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	1/1:0,10:20:31:300,30,0
+1	640	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:19:40:0,30,300	0/1:5,5:20:40:40,0,300
+1	650	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:5,5:20:40:40,0,300
+1	700	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:5,5:20:10:30,0,300
+1	710	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:3,7:20:40:40,0,300
+1	730	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:0,0:20:40:40,0,300
+1	760	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:4,6:20:40:40,0,300
+X	60000	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	1:0,9:20:40:300,0
+X	60001	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	0/1:5,5:20:40:40,0,300
+X	2699520	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	0/1:5,5:20:40:40,0,300
+X	2699521	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	1:0,9:20:40:300,0
+X	3000000	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Other	GT:AD:DP:GQ:PL	1/1:0,10:20:40:300,30,0	0:10:20:40:0,300	0:10:20:40:0,300
+X	120000000	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	1:0,9:20:40:300,0
+X	154931043	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	1:0,9:20:40:300,0
+X	154931044	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	0/1:5,5:20:40:40,0,300
+X	155260560	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	0/1:5,5:20:40:40,0,300
+X	155260561	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	1:0,9:20:40:300,0
+Y	100	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	1:0,9:20:40:300,0
+Y	200	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Other	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	1:0,9:20:40:300,0	0:10:20:40:0,300
+chrX	20000	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	0/1:5,5:20:40:40,0,300
+chrX	3000000	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Haploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0:10:20:40:0,300	1:0,9:20:40:300,0
+short	999	.	A	C	50	PASS	AC=1;AC_Orig=1;AF=0.07;AF_Orig=0.07;AN=14;AN_Orig=14;MV=Diploid_Denovo	GT:AD:DP:GQ:PL	0/0:10,0:20:40:0,30,300	0/0:10,0:20:40:0,30,300	0/1:5,5:20:40:40,0,300
+## file mv.txt
+## htsjdk.samtools.metrics.StringHeader
+# FindMendelianViolations INPUT=tests/data/mendelian/trio.vcf TRIOS=tests/data/mendelian/founders.ped VCF_DIR=OUT OUTPUT=OUT/mv.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.vcf.MendelianViolations.MendelianViolationMetrics
+FAMILY_ID	MOTHER	FATHER	OFFSPRING	OFFSPRING_SEX	NUM_VARIANT_SITES	NUM_DIPLOID_DENOVO	NUM_HOMVAR_HOMVAR_HET	NUM_HOMREF_HOMVAR_HOM	NUM_HOM_HET_HOM	NUM_HAPLOID_DENOVO	NUM_HAPLOID_OTHER	NUM_OTHER	TOTAL_MENDELIAN_VIOLATIONS
+F1	mom	dad	kid	Male	63	21	2	5	7	7	2	2	46
+
+

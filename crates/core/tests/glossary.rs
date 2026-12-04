@@ -33,6 +33,18 @@ CONTIG
 chr1\t1010\trs1\tA\tG\t.\tPASS\t.
 ";
 
+/// A trio with a de novo call on chr1.
+const TRIO: &str = "##fileformat=VCFv4.2
+##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"Genotype quality\">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allele depths\">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description=\"Likelihoods\">
+CONTIG
+#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tdad\tkid\tmom
+chr1\t1010\t.\tA\tG\t50\tPASS\t.\tGT:GQ:DP:AD:PL\t0/0:40:20:10,0:0,30,300\t0/1:40:20:5,5:40,0,300\t0/0:40:20:10,0:0,30,300
+";
+
 /// One transcript with two exons over the fixture reads at 1001 to 1300.
 const REF_FLAT: &str = "g1\tt1\tchr1\t+\t900\t1500\t950\t1400\t2\t900,1150,\t1100,1500,\n";
 
@@ -366,6 +378,14 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
     args.insert(
         "MakeVcfSampleNameMap",
         vec![format!("I={calls}"), out("cohort.sample_map")],
+    );
+    args.insert(
+        "FindMendelianViolations",
+        vec![
+            format!("I={}", write(dir, "trio.vcf", TRIO)),
+            format!("TRIOS={}", write(dir, "trio.ped", "F1 kid dad mom 1 2\n")),
+            out("mendelian"),
+        ],
     );
     args.insert(
         "GenotypeConcordance",

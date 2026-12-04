@@ -904,6 +904,22 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
         ..verb("gather-vcfs", "GatherVcfs", Files::Bam)
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "counts, per trio of --trios (a PED file), the variant sites of a VCF where the \
+             trio could be judged and the Mendelian violations by type, as Picard's \
+             FindMendelianViolations does; --vcf-dir gets one VCF of violations per family. \
+             The VCF needs no index.",
+        ),
+        reads: &["TRIOS"],
+        ignores: &[(Key::Sample, "the trios come from --trios")],
+        ..verb(
+            "find-mendelian-violations",
+            "FindMendelianViolations",
+            Files::Single,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

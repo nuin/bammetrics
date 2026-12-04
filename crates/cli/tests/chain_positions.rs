@@ -530,6 +530,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("FilterVcf", "filter-vcf", "reads VCF records"),
     ("FixVcfHeader", "fix-vcf-header", "reads VCF records"),
     ("GatherVcfs", "gather-vcfs", "reads several VCFs"),
+    (
+        "FindMendelianViolations",
+        "find-mendelian-violations",
+        "reads VCF records",
+    ),
 ];
 
 fn root() -> PathBuf {
