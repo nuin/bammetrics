@@ -1550,3 +1550,20 @@ fix_vcf_header <- function(input, output, header = NULL, enforce_same_samples = 
 gather_vcfs <- function(input, output, comment = NULL, reorder_input_by_first_variant = NULL, create_index = NULL, compression_level = NULL) {
   .bm_tool("GatherVcfs", list(INPUT = input, OUTPUT = output, COMMENT = comment, REORDER_INPUT_BY_FIRST_VARIANT = reorder_input_by_first_variant, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level))
 }
+
+#' SortVcf: no rows; OUTPUT gets the records of every INPUT VCF sorted by contig and
+#' position under the merged header, the samples in sorted order; the inputs must share
+#' their dictionary (or take SEQUENCE_DICTIONARY) and their samples.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+sort_vcf <- function(input, output, sequence_dictionary = NULL, create_index = NULL, compression_level = NULL, max_records_in_ram = NULL, tmp_dir = NULL, validation_stringency = NULL) {
+  .bm_tool("SortVcf", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency))
+}
