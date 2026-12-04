@@ -394,6 +394,15 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
         strict_only: false,
         tabix_without_dictionary: false,
     },
+    // REJECT is a file of the step; the lines are held until the stream
+    // ends unless DISABLE_SORT.
+    VariantTransformRow {
+        tool: "LiftoverVcf",
+        build: crate::liftover_vcf::variant_transform,
+        label: "lifted",
+        strict_only: false,
+        tabix_without_dictionary: false,
+    },
     VariantTransformRow {
         tool: "MergePedIntoVcf",
         build: crate::merge_ped_into_vcf::variant_transform,

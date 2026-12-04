@@ -446,6 +446,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::combine_genotyping_array_vcfs::TOOL,
     &crate::merge_ped_into_vcf::TOOL,
     &crate::lift_over_interval_list::TOOL,
+    &crate::liftover_vcf::TOOL,
 ];
 
 /// The tool named `name`.

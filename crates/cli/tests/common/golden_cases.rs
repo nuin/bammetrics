@@ -144,6 +144,12 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VG_C3", "tests/data/vcf_gather/c3.vcf"),
     ("VG_LIST", "tests/data/vcf_gather/shards.list"),
     ("VG_NOCONTIGS", "tests/data/vcf_gather/nocontigs.vcf"),
+    ("LV_CALLS_GZ", "tests/data/liftover/calls.vcf.gz"),
+    ("LV_CALLS", "tests/data/liftover/calls.vcf"),
+    ("LV_MISSING", "tests/data/liftover/missing.vcf"),
+    ("LV_CHAIN_MISSING", "tests/data/liftover/chain_missing.txt"),
+    ("LV_CHAIN", "tests/data/liftover/chain.txt"),
+    ("LV_TGT", "tests/data/liftover/tgt.fa"),
     ("VS_SHUFFLED_GZ", "tests/data/vcf_sort/shuffled.vcf.gz"),
     ("VS_SHUFFLED", "tests/data/vcf_sort/shuffled.vcf"),
     ("VS_PART_A", "tests/data/vcf_sort/part_a.vcf"),
@@ -1498,6 +1504,23 @@ pub const SORT_VCF_CASES: &[Case] = &[
     case!("error_chain_sort_vcf_on_bam", "chain", "MD", "sort-vcf", "-o", "OUT/r"),
 ];
 
+/// `LiftoverVcf` (wave W19) on tests/data/liftover
+/// (tests/data/make_liftover_vcf_fixtures.py): the Picard face, the verb,
+/// the chain transform and its plan, the errors and the refusals.
+#[rustfmt::skip]
+pub const LIFTOVER_VCF_CASES: &[Case] = &[
+    case!("picard_liftover_vcf", "LiftoverVcf", "I=LV_CALLS", "O=OUT/lifted.vcf", "REJECT=OUT/rejected.vcf", "C=LV_CHAIN", "R=LV_TGT"),
+    case!("picard_liftover_vcf_recover", "LiftoverVcf", "I=LV_CALLS_GZ", "O=OUT/lifted.vcf.gz", "REJECT=OUT/rejected.vcf.gz", "C=LV_CHAIN", "R=LV_TGT", "RECOVER_SWAPPED_REF_ALT=true", "WRITE_ORIGINAL_POSITION=true", "WRITE_ORIGINAL_ALLELES=true", "MAX_RECORDS_IN_RAM=7"),
+    case!("verb_liftover_vcf", "liftover-vcf", "LV_CALLS", "--chain", "LV_CHAIN", "-R", "LV_TGT", "--reject", "OUT/rejected.vcf", "--disable-sort", "--verbosity", "WARNING", "-o", "OUT/lifted.vcf"),
+    case!("error_liftover_vcf_missing_contig", "LiftoverVcf", "I=LV_MISSING", "O=OUT/lifted.vcf", "REJECT=OUT/rejected.vcf", "C=LV_CHAIN_MISSING", "R=LV_TGT"),
+    case!("error_liftover_vcf_index_disable_sort", "liftover-vcf", "LV_CALLS", "--chain", "LV_CHAIN", "-R", "LV_TGT", "--reject", "OUT/rejected.vcf", "--disable-sort", "--create-index", "-o", "OUT/lifted.vcf"),
+    case!("error_liftover_vcf_same_files", "LiftoverVcf", "I=LV_CALLS", "O=OUT/lifted.vcf", "REJECT=OUT/lifted.vcf", "C=LV_CHAIN", "R=LV_TGT"),
+    case!("chain_vcf_liftover", "chain", "LV_CALLS", "-o", "OUT/r.vcf.gz", "+", "liftover-vcf", "--chain", "LV_CHAIN", "--reference-sequence", "LV_TGT", "--reject", "OUT/rejected.vcf", "--verbosity", "ERROR"),
+    case!("plan_chain_vcf_liftover", "chain", "LV_CALLS", "-o", "OUT/r.vcf.gz", "+", "liftover-vcf", "--chain", "LV_CHAIN", "--reference-sequence", "LV_TGT", "--reject", "OUT/rejected.vcf", "--dry-run"),
+    case!("error_chain_liftover_vcf_reference", "chain", "LV_CALLS", "liftover-vcf", "--chain", "LV_CHAIN", "--reject", "OUT/rejected.vcf", "-R", "LV_TGT", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_liftover_vcf_on_bam", "chain", "MD", "liftover-vcf", "--chain", "LV_CHAIN", "--reject", "OUT/rejected.vcf", "-o", "OUT/r"),
+];
+
 /// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
 /// verb, shards given out of order, a list, `COMMENT`, the errors and the
 /// chain refusal on both stream kinds.
@@ -2367,6 +2390,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         FIX_VCF_HEADER_CASES,
         VCF_GATHER_CASES,
         SORT_VCF_CASES,
+        LIFTOVER_VCF_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

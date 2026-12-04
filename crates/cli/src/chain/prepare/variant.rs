@@ -23,6 +23,8 @@ use crate::verbs::Verb;
 
 /// The kind of a VCF a `write` step writes.
 pub const KIND: &str = "vcf";
+/// The kind of the reject VCF of a `liftover-vcf` step.
+pub const REJECT_KIND: &str = "reject";
 
 /// True for a verb whose tool is a tap of a variant stream.
 pub(crate) fn is_tap(verb: &Verb) -> bool {
@@ -106,7 +108,8 @@ pub(in crate::chain) fn with_tmp_dir(
 }
 
 /// A transform of a variant stream (`make-sites-only-vcf`): it writes no
-/// file; the stream it leaves goes on to the steps after it.
+/// file but `liftover-vcf`'s `REJECT`; the stream it leaves goes on to the
+/// steps after it.
 pub(super) fn transform_step(
     cx: &Context,
     mut draft: Draft,
@@ -123,7 +126,32 @@ pub(super) fn transform_step(
         )));
     }
     let (argv, inv) = step_invocation(cx, &mut draft, verb, &[])?;
+    if tool.name == bammetrics_core::liftover_vcf::TOOL.name
+        && inv.get("REFERENCE_SEQUENCE").is_none()
+    {
+        // The target is not the chain's reference: the chain's -R is never
+        // taken for it, and in the short form the last step's -R is the
+        // chain's.
+        return Err(draft
+            .usage("the target reference is the step's own --reference-sequence FASTA")
+            .hint(
+                "give it after + liftover-vcf: bammetrics chain IN.vcf -o OUT.vcf.gz + \
+                 liftover-vcf --chain C --reject R.vcf --reference-sequence FASTA",
+            ));
+    }
     stage::variant::VariantStep::tool_transform(tool, &inv).map_err(|e| draft.core(verb, &e))?;
+    let files = if tool.name == bammetrics_core::liftover_vcf::TOOL.name {
+        bammetrics_core::liftover_vcf::step_files(&inv)
+            .map_err(|e| draft.core(verb, &e))?
+            .into_iter()
+            .map(|path| PlannedFile {
+                path,
+                kind: REJECT_KIND,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let planned = Planned {
         number: draft.number,
         verb: verb.name,
@@ -133,7 +161,7 @@ pub(super) fn transform_step(
         reads: position.reads,
         leaves: position.leaves,
         segment: position.segment,
-        files: Vec::new(),
+        files,
         late_prefix: None,
         stdout: false,
         command: Some(inv.command),
@@ -272,7 +300,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
              write, the taps variant-calling, genotype-concordance and \
              find-mendelian-violations, the transforms \
              make-sites-only-vcf, rename-sample-in-vcf, update-vcf-sequence-dictionary, \
-             filter-vcf, fix-vcf-header, sort-vcf and merge-ped-into-vcf, and the split split-vcfs",
+             filter-vcf, fix-vcf-header, sort-vcf, liftover-vcf and merge-ped-into-vcf, and the split \
+             split-vcfs",
             verb.class, verb.input
         ))
         .hint(format!(
@@ -295,7 +324,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
         Kind::Variants => error.hint(
             "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf, \
              rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf, fix-vcf-header, \
-             sort-vcf and merge-ped-into-vcf are transforms, split-vcfs a split, variant-calling, \
+             sort-vcf, liftover-vcf and merge-ped-into-vcf are transforms, split-vcfs a split, \
+             variant-calling, \
              genotype-concordance and find-mendelian-violations are taps",
         ),
         Kind::Alignments => error.hint(format!(

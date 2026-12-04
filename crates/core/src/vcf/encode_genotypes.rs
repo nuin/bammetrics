@@ -552,6 +552,29 @@ impl Decoding<'_> {
             .collect()
     }
 
+    /// `LiftoverUtils.swapRefAlt` on the genotypes of a biallelic record:
+    /// allele 0 becomes 1 and 1 becomes 0 (no-calls and the phase kept),
+    /// an `AD` of two values and a `PL` of three reversed, any other `AD`
+    /// or `PL` removed.
+    pub(super) fn swap_biallelic(&mut self) {
+        let genotypes = &mut self.0;
+        for index in genotypes.alleles.iter_mut().flatten() {
+            *index = match *index {
+                0 => 1,
+                1 => 0,
+                other => other,
+            };
+        }
+        let ints = &mut genotypes.ints;
+        for genotype in &mut genotypes.samples {
+            genotype.ad = genotype.ad.filter(|span| span.end - span.start == 2);
+            genotype.pl = genotype.pl.filter(|span| span.end - span.start == 3);
+            for span in [genotype.ad, genotype.pl].into_iter().flatten() {
+                ints[span.start as usize..span.end as usize].reverse();
+            }
+        }
+    }
+
     /// Replace each genotype's filters (`GenotypeBuilder.filters`), in
     /// column order: `None` unfiltered, else the names joined by `;`.
     pub(super) fn set_filters(&mut self, filters: impl IntoIterator<Item = Option<String>>) {

@@ -80,6 +80,7 @@ pub mod levels;
 pub mod library_complexity;
 pub mod lift_over_interval_list;
 pub mod liftover;
+pub mod liftover_vcf;
 pub mod locus;
 pub mod log;
 pub mod make_sites_only_vcf;

@@ -1079,6 +1079,8 @@ fn every_registry_tool_is_in_the_matrix() {
     // tests/merge_ped_into_vcf.rs compares its spellings.
     // LiftOverIntervalList needs a chain file and a dictionary beside the list:
     // tests/lift_over_interval_list.rs compares its spellings.
+    // LiftoverVcf needs a chain, a target FASTA and a reject file:
+    // tests/liftover_vcf.rs compares its spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
         "FifoBuffer",
@@ -1088,6 +1090,7 @@ fn every_registry_tool_is_in_the_matrix() {
         "CheckTerminatorBlock",
         "MergePedIntoVcf",
         "LiftOverIntervalList",
+        "LiftoverVcf",
     ];
     let missing: Vec<&&str> = classes
         .iter()

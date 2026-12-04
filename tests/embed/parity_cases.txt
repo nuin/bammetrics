@@ -89,6 +89,7 @@ chain_vcf_corners
 chain_vcf_filter
 chain_vcf_filter_no_contigs
 chain_vcf_fix_header
+chain_vcf_liftover
 chain_vcf_merge_ped
 chain_vcf_out_gz
 chain_vcf_out_plain
@@ -171,6 +172,8 @@ error_chain_keep_and_write
 error_chain_keep_on_chain
 error_chain_keep_on_tap
 error_chain_lift_over_interval_list
+error_chain_liftover_vcf_on_bam
+error_chain_liftover_vcf_reference
 error_chain_materialize_further_input
 error_chain_materialize_index_depth_cram
 error_chain_materialize_index_is_input
@@ -319,6 +322,8 @@ error_jumping_library_assume_sorted
 error_lift_over_interval_list_input_output
 error_lift_over_interval_list_missing_contig
 error_lift_over_interval_list_zero_block
+error_liftover_vcf_missing_contig
+error_liftover_vcf_same_files
 error_make_sites_only_vcf_missing
 error_make_vcf_sample_name_map_two_samples
 error_mark_duplicates_assume_both
@@ -517,6 +522,8 @@ picard_library_complexity
 picard_library_complexity_stdout
 picard_lift_over_interval_list
 picard_lift_over_interval_list_pct
+picard_liftover_vcf
+picard_liftover_vcf_recover
 picard_make_sites_only_vcf
 picard_make_sites_only_vcf_lenient
 picard_make_sites_only_vcf_samples
@@ -619,6 +626,7 @@ picard_view_sam_sam
 picard_wgs_metrics_cram
 plan_chain_materialize
 plan_chain_vcf
+plan_chain_vcf_liftover
 plan_chain_vcf_merge_ped
 plan_chain_vcf_sites_split
 qc_also
