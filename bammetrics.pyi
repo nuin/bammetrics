@@ -1855,6 +1855,21 @@ def gather_vcfs(
     under the header of the first, after checking their dictionaries, samples and first
     records; BGZF inputs into a .vcf.gz OUTPUT are block copied as Picard copies them."""
 
+def sort_vcf(
+    input: _Paths,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """SortVcf: no rows; OUTPUT gets the records of every INPUT VCF sorted by contig and
+    position under the merged header, the samples in sorted order; the inputs must share
+    their dictionary (or take SEQUENCE_DICTIONARY) and their samples."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2127,6 +2142,7 @@ _StepVerb = Literal[
     "rename_sample_in_vcf",
     "filter_vcf",
     "fix_vcf_header",
+    "sort_vcf",
     "write",
     "qc",
 ]
