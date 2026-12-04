@@ -252,3 +252,25 @@ fn a_failed_run_keeps_the_earlier_output() {
     assert_eq!(fs::read(&out).expect("kept"), b"earlier");
     fs::remove_dir_all(dir).expect("clean");
 }
+
+/// `--format json` alone writes the JSON form at `-o` and no Picard file:
+/// the registry writes the metrics, so the tool takes no `OUTPUT`.
+#[test]
+fn format_json_alone_writes_the_json_form() {
+    let dir = fresh_dir("json");
+    let out = dir.join("mv.json");
+    let run = bammetrics(&[
+        "find-mendelian-violations",
+        TRIO,
+        "--trios",
+        PRESENT,
+        "--format",
+        "json",
+        "-o",
+        out.to_str().expect("utf-8"),
+    ]);
+    assert!(run.status.success(), "{}", stderr(&run));
+    let text = fs::read_to_string(&out).expect("the JSON form");
+    assert!(text.contains("\"FAMILY_ID\""), "{text}");
+    assert!(text.contains("bammetrics.metrics/1"), "{text}");
+}

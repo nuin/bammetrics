@@ -429,11 +429,10 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     if let Some(dir) = &opts.vcf_dir {
         crate::split_sam::check_directory(dir)?;
     }
-    let output = inv
-        .output
-        .clone()
-        .ok_or_else(|| Error::Usage("OUTPUT is required".to_owned()))?;
-    registry::check_writable([output.as_path()], &inv.inputs)?;
+    // No OUTPUT under `--format json` alone: the registry writes the form.
+    if let Some(output) = &inv.output {
+        registry::check_writable([output.as_path()], &inv.inputs)?;
+    }
     let mut lines = VcfLines::open(&inv.input)?;
     let header = Arc::clone(lines.header_mut());
     let mut detector = detector(&opts, &header, opts.vcf_dir.is_some())?;
