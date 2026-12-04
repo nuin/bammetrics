@@ -76,9 +76,33 @@ fn step_invocation(
     argv.extend(own.iter().cloned());
     verb.check_inputs(&draft.parsed, &argv)
         .map_err(|e| draft.error(e))?;
-    let mut inv = verb.tool().parse(&argv).map_err(|e| draft.core(verb, &e))?;
+    let mut inv = verb
+        .tool()
+        .parse(&with_tmp_dir(verb.tool(), &argv, cx.tmp_dir))
+        .map_err(|e| draft.core(verb, &e))?;
     inv.threads = cx.threads;
     Ok((argv, inv))
+}
+
+/// `argv` with `TMP_DIR` set to the chain's `--tmp-dir` for a tool that
+/// spills (`sort-vcf`), unless the step names its own, as
+/// `stage::materialize` does for a materialized step. The planned argv
+/// keeps no `TMP_DIR`, so the manifest keys of a run do not depend on it.
+pub(in crate::chain) fn with_tmp_dir(
+    tool: &'static bammetrics_core::registry::Tool,
+    argv: &[String],
+    tmp_dir: Option<&std::path::Path>,
+) -> Vec<String> {
+    let mut argv = argv.to_vec();
+    let spills = tool
+        .option("TMP_DIR")
+        .is_some_and(|opt| opt.kind == bammetrics_core::registry::Kind::Value);
+    if let (true, Some(dir)) = (spills, tmp_dir)
+        && !argv.iter().any(|arg| arg.starts_with("TMP_DIR="))
+    {
+        argv.push(format!("TMP_DIR={}", dir.display()));
+    }
+    argv
 }
 
 /// A transform of a variant stream (`make-sites-only-vcf`): it writes no

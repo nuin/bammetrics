@@ -2526,7 +2526,12 @@ bammetrics chain sample.vcf merge-ped-into-vcf --ped-file z.ped --map-file z.map
   runs under the chain's `--tmp-dir`) and hands them on, a batch at a time, when the stream
   ends (`VariantTransform::finish`, called until it leaves nothing). Records of one place
   come in Picard's order (docs/07 D275). A second `--input`, `-o`, `--create-index` and
-  `--compression-level` on the step exit 2 (D269).
+  `--compression-level` on the step exit 2 (D269). The step takes the chain's `--tmp-dir`
+  as its `TMP_DIR` unless it names its own. The plan prints it as a barrier that holds its
+  records: past `MAX_RECORDS_IN_RAM` or 256 MiB of text it counts runs of 55 bytes per 100
+  bytes of VCF text (a gzip source as 4 bytes of text per byte), measured on the 10,000,000
+  records of the `sort-vcf-10m` memgate input (357,048,320 bytes of runs for 690,332,199
+  bytes of text), and the free-space check counts them in `--tmp-dir`.
 - `find-mendelian-violations` is a tap: `PREFIX.mendelian_violation_metrics`, the rows of
   the trios of `--trios` judged on the lines at its position. `--vcf-dir` exits 2: the
   family files depend on the PED and cannot be claimed before the read (D269).

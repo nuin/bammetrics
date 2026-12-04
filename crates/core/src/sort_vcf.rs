@@ -122,7 +122,7 @@ const INDEX_OPTION: Opt = Opt::bool(
 /// Picard's `MAX_RECORDS_IN_RAM` default.
 pub const DEFAULT_RECORDS_IN_RAM: i64 = 500_000;
 /// The most records the sort holds, whatever `MAX_RECORDS_IN_RAM` says.
-const SORT_RECORDS: usize = 500_000;
+pub const SORT_RECORDS: usize = 500_000;
 /// The most inputs read: every header is held until the last record.
 pub const MAX_INPUTS: usize = 1000;
 

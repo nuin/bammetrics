@@ -24,7 +24,8 @@ use bammetrics_core::mark_duplicates::{self, SortOrder};
 use bammetrics_core::sam_sort::ITEM_BYTES;
 use bammetrics_core::sam_text::Stringency;
 use bammetrics_core::stage::{self, WriteFormat};
-use bammetrics_core::{cram, pass};
+use bammetrics_core::vcf::sort::SORT_BYTES;
+use bammetrics_core::{cram, pass, sort_vcf};
 
 use super::prepare::{Chain, Planned, Role};
 use super::{Spec, VERB, usage};
@@ -79,6 +80,17 @@ const MARKDUP_SPILL_PER_RECORD: u64 = 59;
 const MARKDUP_MEMORY_PER_RECORD: u64 = 200;
 /// Runs one merge reads at once (`spill.rs`): more cost a further level.
 const MERGE_FAN_IN: u64 = 64;
+
+/// Bytes of VCF text per record: 690,332,199 bytes over the 10,000,000
+/// records of the `sort-vcf-10m` memgate input (three samples, 69.0).
+const VCF_TEXT_PER_RECORD: u64 = 69;
+/// Text bytes per byte of a gzip VCF: that input is 186,604,702 bytes
+/// through `bgzip` (3.70), rounded up so the estimate errs high.
+const VCF_TEXT_PER_COMPRESSED: u64 = 4;
+/// Bytes of sorted runs per 100 bytes of VCF text: the runs of `sort-vcf`
+/// on that input peaked at 357,048,320 bytes (51.7 per 100, sampled every
+/// 0.5 s), rounded up.
+const VCF_SPILL_PER_100_TEXT: u64 = 55;
 
 /// `--sort-memory` when none is given: 2 GiB (docs/07 section 2.1).
 pub const DEFAULT_SORT_MEMORY: u64 = 2 << 30;
@@ -203,6 +215,9 @@ pub struct Source {
     pub bytes: Option<u64>,
     /// The header's sort order, for a regular file.
     pub order: Option<SortOrder>,
+    /// True for a VCF in gzip members (plain gzip or BGZF), told by its
+    /// first two bytes.
+    pub compressed: bool,
 }
 
 impl Source {
@@ -210,12 +225,13 @@ impl Source {
     /// not opened.
     pub fn of(chain: &Chain) -> Result<Self, VerbError> {
         if chain.stream == bammetrics_core::stage::Kind::Variants {
-            // A VCF is told by its text; its records go through no
-            // barrier, so the planner needs no estimate of them.
+            // A VCF is told by its text; only `sort-vcf` holds its
+            // records, and its estimate needs the size and the compression.
             return Ok(Self {
                 kind: "VCF",
                 bytes: std::fs::metadata(&chain.source_path).ok().map(|m| m.len()),
                 order: None,
+                compressed: is_gzip(&chain.source_path),
             });
         }
         if !chain.replayable() {
@@ -223,6 +239,7 @@ impl Source {
                 kind: "BAM, CRAM or SAM",
                 bytes: None,
                 order: None,
+                compressed: false,
             });
         }
         let header = pass::read_header_at(&chain.source_path, chain.stringency)
@@ -237,7 +254,19 @@ impl Source {
             },
             bytes: std::fs::metadata(&chain.source_path).ok().map(|m| m.len()),
             order: Some(SortOrder::of(&header)),
+            compressed: false,
         })
+    }
+
+    /// Bytes of VCF text the source holds: its size, or for gzip members
+    /// its size times [`VCF_TEXT_PER_COMPRESSED`].
+    fn vcf_text(&self) -> Option<u64> {
+        let factor = if self.compressed {
+            VCF_TEXT_PER_COMPRESSED
+        } else {
+            1
+        };
+        self.bytes.map(|bytes| bytes.saturating_mul(factor))
     }
 
     /// The records of the source, estimated from its size. A BAM whose
@@ -248,6 +277,9 @@ impl Source {
     /// million records for its 29.3 million, and the sort spill estimate was
     /// 51 percent over the bytes spilled.
     pub fn records(&self) -> Option<u64> {
+        if self.kind == "VCF" {
+            return self.vcf_text().map(|text| text / VCF_TEXT_PER_RECORD);
+        }
         let per_record = match (self.kind, self.order) {
             ("CRAM", _) => CRAM_BYTES_PER_RECORD,
             ("SAM", _) => SAM_BYTES_PER_RECORD,
@@ -502,6 +534,22 @@ pub fn estimate(chain: &Chain) -> Result<Estimate, VerbError> {
                 order = sorted;
                 first_stage = false;
             }
+            (Role::Transform, Some(name)) if name == sort_vcf::TOOL.name => {
+                let sort = vcf_sort(step, &source);
+                let memory = held_before.map(|before| BASE_MEMORY + resident(sort.held) + before);
+                held_before = Some(resident(sort.held));
+                barriers.push(Barrier {
+                    number: step.number,
+                    verb: step.verb,
+                    how: How::Holds,
+                    order: None,
+                    records_in_ram: Some(sort.records_in_ram),
+                    spill: sort.spill,
+                    spool: Some(0),
+                    memory,
+                });
+                first_stage = false;
+            }
             (Role::Transform, _) if step.streams() => first_stage = false,
             (Role::Transform, _) => {
                 let how = match (first_stage, chain.replayable()) {
@@ -584,6 +632,62 @@ pub fn estimate(chain: &Chain) -> Result<Estimate, VerbError> {
         materialized,
         outputs,
     })
+}
+
+/// The estimate of a `sort-vcf` step.
+struct VcfSort {
+    /// The records it holds before it spills:
+    /// min(`MAX_RECORDS_IN_RAM`, [`sort_vcf::SORT_RECORDS`]).
+    records_in_ram: u64,
+    /// Bytes of text it holds at most ([`SORT_BYTES`] at most).
+    held: u64,
+    /// Bytes of its sorted runs; `None` when the source has no size.
+    spill: Option<u64>,
+}
+
+/// `sort-vcf` on a variant stream: it holds min(`MAX_RECORDS_IN_RAM`,
+/// 500,000) records or [`SORT_BYTES`] of lines, and past either writes
+/// every record to BGZF level 1 runs in the temporary directory, one merge
+/// level (64 runs of 500,000 records before a second). The source's text
+/// counts for the stream, so a transform in front that drops records makes
+/// the estimate err high.
+fn vcf_sort(step: &Planned, source: &Source) -> VcfSort {
+    let records_in_ram = picard_value(step, "MAX_RECORDS_IN_RAM")
+        .and_then(|n| n.parse::<u64>().ok())
+        .unwrap_or(sort_vcf::DEFAULT_RECORDS_IN_RAM as u64)
+        .min(sort_vcf::SORT_RECORDS as u64);
+    let text = source.vcf_text();
+    let records = source.records();
+    let cap = records_in_ram
+        .saturating_mul(VCF_TEXT_PER_RECORD)
+        .min(SORT_BYTES as u64);
+    let held = text.unwrap_or(cap).min(cap);
+    VcfSort {
+        records_in_ram,
+        held,
+        spill: vcf_spill(text, records, records_in_ram),
+    }
+}
+
+/// Bytes of the runs of a VCF sort of `text` bytes and `records` records
+/// that holds `records_in_ram`: none when both fit, else every record once.
+fn vcf_spill(text: Option<u64>, records: Option<u64>, records_in_ram: u64) -> Option<u64> {
+    text.zip(records).map(|(text, records)| {
+        if records > records_in_ram || text > SORT_BYTES as u64 {
+            text.saturating_mul(VCF_SPILL_PER_100_TEXT) / 100
+        } else {
+            0
+        }
+    })
+}
+
+/// True for a file that starts with the gzip magic.
+fn is_gzip(path: &Path) -> bool {
+    use std::io::Read as _;
+    let mut magic = [0u8; 2];
+    std::fs::File::open(path)
+        .and_then(|mut file| file.read_exact(&mut magic))
+        .is_ok_and(|()| magic == [0x1f, 0x8b])
 }
 
 /// Bytes of the file a materialized step writes of its input: none when
@@ -768,6 +872,52 @@ mod tests {
         );
     }
 
+    /// The `sort-vcf` estimate against the input it was measured on:
+    /// 10,000,000 records in 690,332,199 bytes of text (186,604,702
+    /// through `bgzip`), runs peaking at 357,048,320 bytes. Plain and gzip,
+    /// it counts the records within 10 percent and spills at least the
+    /// measured peak and at most 1.5 times it.
+    #[test]
+    fn the_vcf_sort_estimate_is_near_the_measured_runs() {
+        let step_argv: Vec<String> = Vec::new();
+        for (bytes, compressed) in [(690_332_199, false), (186_604_702, true)] {
+            let source = Source {
+                kind: "VCF",
+                bytes: Some(bytes),
+                order: None,
+                compressed,
+            };
+            let records = source.records().expect("a size");
+            assert!(records.abs_diff(10_000_000) < 1_000_000, "{records}");
+            let spill = spill_of(&source, &step_argv).expect("a size");
+            assert!(
+                (357_048_320..357_048_320 * 3 / 2).contains(&spill),
+                "{spill}"
+            );
+        }
+        // Under 500,000 records and 256 MiB nothing spills; one record in
+        // memory spills every one.
+        let small = Source {
+            kind: "VCF",
+            bytes: Some(20_305),
+            order: None,
+            compressed: false,
+        };
+        assert_eq!(spill_of(&small, &step_argv), Some(0));
+        let one = vec!["MAX_RECORDS_IN_RAM=1".to_owned()];
+        assert_eq!(spill_of(&small, &one), Some(20_305 * 55 / 100));
+    }
+
+    /// The runs `vcf_sort` counts for `argv` on `source`.
+    fn spill_of(source: &Source, argv: &[String]) -> Option<u64> {
+        let text = source.vcf_text();
+        let records_in_ram = argv
+            .iter()
+            .find_map(|a| a.strip_prefix("MAX_RECORDS_IN_RAM="))
+            .map_or(sort_vcf::SORT_RECORDS as u64, |n| n.parse().expect("n"));
+        vcf_spill(text, source.records(), records_in_ram)
+    }
+
     /// The sort estimates against the runs they came from: 8,445,233
     /// records, 573,136,551 bytes of BAM.
     #[test]
@@ -794,6 +944,7 @@ mod tests {
             kind: "BAM",
             bytes: Some(2_870_148_655),
             order: Some(SortOrder::Queryname),
+            compressed: false,
         };
         let records = source.records().expect("a size");
         assert!(records.abs_diff(29_330_868) < 29_330_868 / 4, "{records}");

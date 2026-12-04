@@ -321,3 +321,67 @@ fn each_misuse_exits_before_the_first_read() {
     assert_eq!(listing(&dir), ["copy.vcf"]);
     fs::remove_dir_all(dir).expect("clean");
 }
+
+/// The chain's `--tmp-dir` holds the runs of `sort-vcf`: a directory the
+/// sort cannot write fails the step, a writable one is left empty, and
+/// the plan counts the runs under it.
+#[cfg(unix)]
+#[test]
+fn the_sort_spills_under_the_chain_tmp_dir() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fresh_dir("tmp-dir");
+    let locked = dir.join("locked");
+    let open = dir.join("open");
+    fs::create_dir(&locked).expect("locked");
+    fs::create_dir(&open).expect("open");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o500)).expect("mode");
+    let run = |tmp: &Path, out: &str| {
+        let out = dir.join(out);
+        bammetrics(&[
+            "chain",
+            SHUFFLED,
+            "-q",
+            "--tmp-dir",
+            tmp.to_str().expect("path"),
+            "sort-vcf",
+            "--max-records-in-ram",
+            "1",
+            "-o",
+            out.to_str().expect("path"),
+        ])
+    };
+    let failed = run(&locked, "locked.vcf.gz");
+    assert_eq!(failed.status.code(), Some(1), "{}", stderr(&failed));
+    assert!(
+        stderr(&failed).contains(&format!("{}/bammetrics-sort-vcf.", locked.display())),
+        "{}",
+        stderr(&failed)
+    );
+    assert!(!dir.join("locked.vcf.gz").exists());
+    let done = run(&open, "open.vcf.gz");
+    assert!(done.status.success(), "{}", stderr(&done));
+    assert!(listing(&open).is_empty(), "{:?}", listing(&open));
+    let plan = bammetrics(&[
+        "chain",
+        SHUFFLED,
+        "--dry-run",
+        "--tmp-dir",
+        open.to_str().expect("path"),
+        "sort-vcf",
+        "--max-records-in-ram",
+        "1",
+        "-o",
+        dir.join("plan.vcf.gz").to_str().expect("path"),
+    ]);
+    let text = String::from_utf8_lossy(&plan.stdout);
+    assert!(
+        text.contains("barrier    step 1 sort-vcf: holds its records; spills about"),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("temp disk  about 10.9 KiB in {}", open.display())),
+        "{text}"
+    );
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).expect("mode");
+    fs::remove_dir_all(dir).expect("clean");
+}
