@@ -1,0 +1,14 @@
+## argv
+chain
+tests/data/markdup.bam
+-o
+OUT/s
++
+extract-sequences
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (extract-sequences): ExtractSequences reads a LIST file and no BAM, and a chain hands on the records of a BAM: it cannot be a step
+  run it on its own: bammetrics extract-sequences --help
+  the steps: bammetrics chain --help
