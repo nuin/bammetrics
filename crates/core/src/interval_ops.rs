@@ -53,8 +53,8 @@ pub use scatter::{
     MAX_SCATTER_BYTES, MAX_SCATTER_FILES, ScatterMode, Scattered, list_weight, scatter,
     scatter_bytes, scatter_count_for_content, scatter_path, write_scatter,
 };
+pub use write::{ListFile, write_list, write_lists, write_streamed, write_text};
 pub(crate) use write::{check_target, gzip_name};
-pub use write::{write_list, write_streamed, write_text};
 
 /// One interval as htsjdk's `Interval` holds it: `contig` is the index of
 /// its `@SQ` line in the list's header.

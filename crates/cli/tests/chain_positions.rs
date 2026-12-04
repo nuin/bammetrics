@@ -543,6 +543,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads several arrays VCFs",
     ),
     ("MergePedIntoVcf", "merge-ped-into-vcf", "reads VCF records"),
+    (
+        "LiftOverIntervalList",
+        "lift-over-interval-list",
+        "reads an interval list",
+    ),
 ];
 
 fn root() -> PathBuf {
@@ -831,7 +836,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 34));
+    assert_eq!((CASES.len(), REFUSED.len()), (53, 35));
 }
 
 #[test]

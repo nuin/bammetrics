@@ -246,6 +246,11 @@ fn documented_zcall_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_lift_over_commands_on_the_fixtures() {
+    check(LIFT_OVER_CASES);
+}
+
+#[test]
 fn documented_vcf_gather_commands_on_the_fixtures() {
     check(VCF_GATHER_CASES);
     check(MERGE_VCFS_CASES);
@@ -413,6 +418,7 @@ fn case_names_are_unique() {
         .chain(MENDELIAN_CASES)
         .chain(COMBINE_ARRAYS_CASES)
         .chain(ZCALL_CASES)
+        .chain(LIFT_OVER_CASES)
         .chain(pdf_cases)
         .map(|c| c.name)
         .chain(RESUME_CASES.iter().map(|s| s.name))
