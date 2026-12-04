@@ -1581,6 +1581,20 @@ def non_n_fasta_size(
     count), inside INTERVALS when given, and writes the number and a line end. Returns
     one row: the count."""
 
+def normalize_fasta(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    line_length: int | None = None,
+    truncate_sequence_names_at_whitespace: bool | None = None,
+    verbosity: str | None = None,
+) -> list[dict[str, Any]]:
+    """NormalizeFasta: rewrites a FASTA with every sequence in lines of LINE_LENGTH bases
+    (default 100), the last line shorter, case kept;
+    TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE cuts each name at its first whitespace. A
+    .dict beside INPUT sets each sequence's length as Picard reads it. Returns one row
+    per sequence: its name and bases."""
+
 def merge_sam_files(
     input: _Paths,
     *,

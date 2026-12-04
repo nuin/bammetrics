@@ -423,6 +423,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::vcf_to_interval_list::TOOL,
     &crate::scatter_intervals_by_ns::TOOL,
     &crate::non_n_fasta_size::TOOL,
+    &crate::normalize_fasta::TOOL,
     &crate::merge_sam_files::TOOL,
     &crate::reorder_sam::TOOL,
     &crate::fix_mate_information::TOOL,

@@ -745,6 +745,14 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: single,
         },
         Case {
+            verb: "normalize-fasta",
+            class: "NormalizeFasta",
+            verb_args: strings(&["tests/data/n_runs.fa"]),
+            picard_args: strings(&["I=tests/data/n_runs.fa"]),
+            option: Some(("LINE_LENGTH", "30")),
+            picard_outputs: single,
+        },
+        Case {
             verb: "merge-sam-files",
             class: "MergeSamFiles",
             verb_args: strings(&[

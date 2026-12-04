@@ -51,6 +51,10 @@ const REF_FLAT: &str = "g1\tt1\tchr1\t+\t900\t1500\t950\t1400\t2\t900,1150,\t110
 /// Registered tools this test does not run: the tool, then why.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "NormalizeFasta",
+        "writes a FASTA: no metrics file, no row, no column",
+    ),
+    (
         "FifoBuffer",
         "copies standard input to standard output: no fixture, no metrics file, no column",
     ),

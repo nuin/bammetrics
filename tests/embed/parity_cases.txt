@@ -191,6 +191,7 @@ error_chain_multiple_metrics_clash
 error_chain_no_source
 error_chain_no_step
 error_chain_non_n_fasta_size
+error_chain_normalize_fasta
 error_chain_not_a_step
 error_chain_one_file_twice
 error_chain_output_through_missing_directory
@@ -342,6 +343,8 @@ error_missing_file
 error_mt_copy_number_no_mt_contig
 error_no_input
 error_non_n_fasta_size_no_dict
+error_normalize_fasta_line_length_zero
+error_normalize_fasta_same_file
 error_oxog_contexts
 error_oxog_no_read_groups
 error_picard_threads_maximum
@@ -553,6 +556,7 @@ picard_multiple_metrics_no_output
 picard_multiple_metrics_programs
 picard_non_n_fasta_size
 picard_non_n_fasta_size_intervals
+picard_normalize_fasta
 picard_oxog_metrics
 picard_oxog_metrics_contexts_stdout
 picard_position_based_downsample_sam

@@ -486,6 +486,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("ScatterIntervalsByNs", "scatter-intervals-by-ns", "no BAM"),
     ("NonNFastaSize", "non-n-fasta-size", "no BAM"),
     ("ExtractSequences", "extract-sequences", "no BAM"),
+    ("NormalizeFasta", "normalize-fasta", "no BAM"),
     (
         "BuildBamIndex",
         "build-bam-index",

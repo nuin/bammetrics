@@ -197,7 +197,7 @@ fn read_capped(path: &Path) -> Result<Vec<u8>> {
 
 /// `loadDictionary`: the leading `@` lines of the `.dict`, decoded at
 /// `SILENT`, each line decoded as the JDK decodes UTF-8.
-fn read_dictionary(path: &Path) -> Result<Header> {
+pub(crate) fn read_dictionary(path: &Path) -> Result<Header> {
     let bytes = read_capped(path)?;
     let lines: Vec<_> = crate::interval_ops::java_lines(&bytes)
         .take_while(|l| l.starts_with('@'))
