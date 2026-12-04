@@ -969,7 +969,11 @@ pub const VERBS: &[Verb] = &[
     Verb {
         input: "VCF",
         about: Some(
-            "writes the single-sample VCF with each genotype replaced by the zCall alleles of              --ped-file (GT and GTZ), the original genotype kept as GTA, AN, AC and AF              recomputed and zthresh_X and zthresh_Y set from --zcall-thresholds-file, as              Picard's MergePedIntoVcf does; -o gets a .tbi beside a .vcf.gz, an .idx beside a              .vcf.",
+            "writes the single-sample VCF with each genotype replaced by the zCall alleles of \
+             --ped-file (GT and GTZ), the original genotype kept as GTA, AN, AC and AF \
+             recomputed and zthresh_X and zthresh_Y set from --zcall-thresholds-file, as \
+             Picard's MergePedIntoVcf does; -o gets a .tbi beside a .vcf.gz, an .idx beside a \
+             .vcf.",
         ),
         writes: "VCF",
         reads_stdin: false,
