@@ -49,7 +49,6 @@ NOT_RUN = {
     "MakeVcfSampleNameMap": "writes a TSV of sample names and paths, not a VCF",
     "VcfToAdpc": "writes an ADPC file, not a VCF",
     "CreateExtendedIlluminaManifest": "writes an Illumina manifest, not a VCF",
-    "FindMendelianViolations": "writes a text report, not a VCF",
     "VcfToIntervalList": "writes an interval list, not a VCF",
 }
 
@@ -127,6 +126,13 @@ def write_fixtures(fx):
     (fx / "zcall.map").write_text("\n".join(mapl) + "\n")
     (fx / "zcall.ped").write_text(pedf + "\n")
     (fx / "zcall_thresholds.txt").write_text("\n".join(thresholds) + "\n")
+
+    # FindMendelianViolations VCF_DIR: the trio VCF of mendelian_vcfs.py and its PEDs.
+    from mendelian_vcfs import build as build_mendelian
+    made = build_mendelian(fx / "mendelian", fill=40)
+    for name in ("trio.vcf.gz", "trio.vcf.gz.tbi", "present.ped", "founders.ped"):
+        shutil.copyfile(made[name] if name in made else fx / "mendelian" / name,
+                        fx / f"mendelian_{name}")
 
     # GatherVcfs: two pieces of calls3.vcf with one header.
     calls = (fx / "calls3.vcf").read_text().splitlines()
@@ -348,6 +354,14 @@ def cases():
         dict(tool="ConvertHaplotypeDatabaseToVcf", label="default",
              args=["I=@f/haplotypes.txt", "O=@w/haplotypes.vcf", "REFERENCE_SEQUENCE=@f/ref.fa"],
              outputs=["haplotypes.vcf"]),
+        # FindMendelianViolations: VCF_DIR gets one VCF per family; Picard 3.5.0 fails on a
+        # PED with founder rows (docs/07 W18).
+        dict(tool="FindMendelianViolations", label="vcf_dir",
+             args=["I=@f/mendelian_trio.vcf.gz", "TRIOS=@f/mendelian_present.ped", "O=@w/mv.txt",
+                   "VCF_DIR=@w/."], outputs=["F1.vcf", "F2.vcf"]),
+        dict(tool="FindMendelianViolations", label="founder_rows_fail",
+             args=["I=@f/mendelian_trio.vcf.gz", "TRIOS=@f/mendelian_founders.ped", "O=@w/mv.txt",
+                   "VCF_DIR=@w/."], outputs=["F1.vcf"]),
         # GenotypeConcordance (OUTPUT_VCF=true writes a VCF beside the metrics)
         dict(tool="GenotypeConcordance", label="output_vcf",
              args=["CALL_VCF=@f/call.vcf.gz", "CALL_SAMPLE=C", "TRUTH_VCF=@f/truth.vcf.gz",
