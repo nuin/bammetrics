@@ -485,6 +485,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("VcfToIntervalList", "vcf-to-interval-list", "no BAM"),
     ("ScatterIntervalsByNs", "scatter-intervals-by-ns", "no BAM"),
     ("NonNFastaSize", "non-n-fasta-size", "no BAM"),
+    ("ExtractSequences", "extract-sequences", "no BAM"),
     (
         "BuildBamIndex",
         "build-bam-index",

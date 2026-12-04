@@ -445,6 +445,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::find_mendelian_violations::TOOL,
     &crate::combine_genotyping_array_vcfs::TOOL,
     &crate::merge_ped_into_vcf::TOOL,
+    &crate::extract_sequences::TOOL,
 ];
 
 /// The tool named `name`.

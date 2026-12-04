@@ -373,6 +373,7 @@ table.
 | `interval-list-tools` | IntervalListTools (interval lists as positionals or `-i`; `--second-input` for SUBTRACT, SYMDIFF and OVERLAPS) | `-o` interval list, or with `--scatter-count` above 1 the directory `-o` of `temp_NNNN_of_N/scattered.interval_list`; the `--output-value` count on standard output or in `--count-output`; no file without `-o` |
 | `scatter-intervals-by-ns` | ScatterIntervalsByNs (a FASTA with its `.fai` and `.dict`; `--max-to-merge`, `--output-type`) | `-o` interval list of `ACGTmer` and `Nmer` runs, `-o -` standard output |
 | `non-n-fasta-size` | NonNFastaSize (a FASTA with its `.fai` and `.dict`; `--intervals`) | the count and a line end, in `-o` or on standard output |
+| `extract-sequences` | ExtractSequences (`--interval-list`, `-R` a FASTA with its `.fai`; `--line-length`) | `-o` FASTA: one record per interval, in file order |
 | `merge-sam-files` | MergeSamFiles (SAM, BAM or CRAM files as positionals or `-i`; `--sort-order`, `--merge-sequence-dictionaries`, `--comment`, `--intervals`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `reorder-sam` | ReorderSam (a SAM, BAM or CRAM; `--sequence-dictionary` required, `-S`, `-U`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `fix-mate-information` | FixMateInformation (SAM, BAM or CRAM, several merged; `--sort-order`, `--add-mate-cigar`, `--ignore-missing-mates`, `--assume-sorted`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`); without `-o` the one input BAM rewritten in place |
@@ -1719,6 +1720,35 @@ without `O=` writes the FASTA name with its extension replaced by `.dict`, besid
 The tools that look for a `.dict` beside a FASTA (`bed-to-interval-list --dict ref.fa`,
 `SD=ref.fa`) read the file this verb writes, and Picard's CollectWgsMetrics takes it as
 the dictionary of `R=ref.fa`.
+
+### extract-sequences
+
+```bash
+bammetrics extract-sequences --interval-list panel.interval_list -R ref.fa -o panel.fa
+bammetrics ExtractSequences INTERVAL_LIST=panel.interval_list R=ref.fa O=panel.fa LINE_LENGTH=60
+```
+
+Picard 3.5.0's `ExtractSequences`: for each interval of the list, in file order (no sort,
+no merge, duplicates repeat), `>NAME`, the interval's bases from `-R` wrapped every
+`--line-length` bases (default 80) and a line end. The header is the whole interval name,
+spaces kept. A negative-strand interval is reverse-complemented: A, C, G, T and their lower
+case change, `N`, IUPAC codes and every other byte stay, and case is kept (the bases are
+the file's, never upper-cased). A zero-length interval writes the name line and an empty
+line. A sequence of exactly `--line-length` bases gets no empty line.
+
+- `-R` needs its `.fai` (without it the run fails at the first interval; an empty list
+  still gives an empty file). With a `.dict` beside it, the list's `@SQ` lines must equal
+  it (`Sequence dictionary for (LIST) does not match sequence dictionary for (FASTA)`);
+  without one each contig is found by name in the `.fai`. An interval past the contig end
+  (a list whose `LN` is 0) fails with `Query asks for data past end of contig`.
+- `--line-length` takes a Java `int`: a negative value wraps at its absolute value, and 0
+  fails with `java.lang.ArithmeticException: / by zero` at the second base of a sequence.
+- A byte of the FASTA from 0x80 is written as the three UTF-8 bytes of the character
+  `0xFF00 | byte`, as Picard's writer does; an interval name is written as UTF-8.
+- `-o` named `.gz`, `.gzip` or `.bfq` is written as BGZF (Picard: plain gzip; the same
+  bytes inflated). A failed run leaves no file. `-o` may not be the list, the FASTA or its
+  index files. `--format` takes `picard` only; `--threads` is checked and ignored.
+  Python returns one row, `sequences`. Not a chain step: it reads no BAM and no VCF.
 
 ### scatter-intervals-by-ns and non-n-fasta-size
 

@@ -37,7 +37,7 @@
 //! Memory: one [`CHUNK`] buffer whatever the contig length, and the `.fai`
 //! and `.dict` read whole, each under [`MAX_INDEX_BYTES`].
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -96,6 +96,8 @@ pub struct IndexedFasta {
     dictionary: Option<Header>,
     source: Source,
     buffer: Vec<u8>,
+    /// Each contig's place in `entries`, by name.
+    by_name: HashMap<String, usize>,
 }
 
 /// What `getReferenceSequenceFile` returns: an indexed FASTA, or, without
@@ -397,8 +399,14 @@ pub fn open(path: &Path) -> Result<Opened> {
     } else {
         Source::Plain(file)
     };
+    let by_name = entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| (entry.name.clone(), index))
+        .collect();
     Ok(Opened::Indexed(IndexedFasta {
         path: path.to_path_buf(),
+        by_name,
         entries,
         dictionary,
         source,
@@ -410,6 +418,12 @@ impl IndexedFasta {
     /// The `.fai` entries in their order.
     pub fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    /// The place in [`Self::entries`] of the contig called `name`
+    /// (`FastaSequenceIndex.getIndexEntry`).
+    pub fn find(&self, name: &str) -> Option<usize> {
+        self.by_name.get(name).copied()
     }
 
     /// The `.dict`, when there is one.
@@ -496,6 +510,100 @@ impl IndexedFasta {
                 }
             }
             left -= n as u64;
+        }
+        Ok(())
+    }
+
+    /// `getSubsequenceAt` for bases `start` to `end` (1-based, inclusive)
+    /// of contig `index`, handed to `take` as the file holds them (case and
+    /// IUPAC codes kept), at most [`CHUNK`] bases at a time. With `reverse`
+    /// the pieces come last first, each still in file order, so a caller
+    /// that reverse-complements a piece writes the interval's reverse
+    /// complement holding one piece. `end` = `start` - 1 is an empty
+    /// interval.
+    pub fn subsequence(
+        &mut self,
+        index: usize,
+        start: i64,
+        end: i64,
+        reverse: bool,
+        mut take: impl FnMut(&[u8]),
+    ) -> Result<()> {
+        let entry = self.entries[index].clone();
+        if start > end + 1 {
+            return Err(reference_error(
+                &self.path,
+                format!("Malformed query; start point {start} lies after end point {end}"),
+            ));
+        }
+        if end > entry.length {
+            return Err(reference_error(
+                &self.path,
+                "Query asks for data past end of contig".to_owned(),
+            ));
+        }
+        let malformed = |what: &str| {
+            reference_error(
+                &self.path,
+                format!("contig {} in the .fai: {what}", entry.name),
+            )
+        };
+        if entry.line_bases == 0 {
+            return Err(malformed("0 bases per line (htsjdk fails: / by zero)"));
+        }
+        if entry.line_bases < 0 || entry.line_width < entry.line_bases || entry.offset < 0 {
+            return Err(malformed(
+                "a negative number, or fewer bytes than bases per line",
+            ));
+        }
+        if end < start {
+            return Ok(());
+        }
+        let (bases, width) = (entry.line_bases as u64, entry.line_width as u64);
+        let (first, last) = ((start - 1).max(0) as u64, end as u64);
+        let pieces = (last - first).div_ceil(CHUNK as u64);
+        let mut piece = Vec::new();
+        for n in 0..pieces {
+            let n = if reverse { pieces - 1 - n } else { n };
+            let from = first + n * CHUNK as u64;
+            let to = (from + CHUNK as u64).min(last);
+            let byte = |base: u64| entry.offset as u64 + base / bases * width + base % bases;
+            let span = (byte(to - 1) - byte(from) + 1) as usize;
+            let Self {
+                path,
+                source,
+                buffer,
+                ..
+            } = self;
+            let failed = |e: io::Error| {
+                if e.kind() == io::ErrorKind::UnexpectedEof {
+                    reference_error(
+                        path,
+                        format!(
+                            "the FASTA ends before the {} bases of contig {} its .fai gives",
+                            entry.length, entry.name
+                        ),
+                    )
+                } else {
+                    Error::Input {
+                        path: path.clone(),
+                        source: e,
+                    }
+                }
+            };
+            source.seek_to(byte(from)).map_err(failed)?;
+            buffer.resize(span, 0);
+            source.read_exact(buffer).map_err(failed)?;
+            piece.clear();
+            let mut column = from % bases;
+            let mut at = 0usize;
+            while at < span {
+                let run = ((bases - column) as usize).min(span - at);
+                piece.extend_from_slice(&buffer[at..at + run]);
+                at += run + (width - bases) as usize;
+                column = 0;
+            }
+            take(&piece);
         }
         Ok(())
     }

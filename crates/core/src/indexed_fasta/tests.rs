@@ -258,3 +258,66 @@ fn a_named_pipe_is_refused_before_it_is_opened() {
     let error = open(&fifo).err().expect("a pipe FASTA").to_string();
     assert!(error.contains("not a regular file"), "{error}");
 }
+
+fn piece(
+    fasta: &mut IndexedFasta,
+    index: usize,
+    start: i64,
+    end: i64,
+    reverse: bool,
+) -> Result<Vec<Vec<u8>>> {
+    let mut pieces = Vec::new();
+    fasta.subsequence(index, start, end, reverse, |run| pieces.push(run.to_vec()))?;
+    Ok(pieces)
+}
+
+#[test]
+fn a_subsequence_is_the_walk_cut_at_its_bounds() {
+    let dir = scratch("subsequence");
+    let long: Vec<u8> = (0..CHUNK * 2 + 4321).map(|i| b"ACGTNacgtR"[i * 7 % 10]).collect();
+    for (name, width, end) in [("lf.fa", 7, "\n"), ("crlf.fa", 61, "\r\n"), ("one.fa", 9999999, "\n")] {
+        let path = write_fasta(&dir, name, &[("c1", b"ACGTNNacgtRYKM"), ("c2", &long)], width, end);
+        let mut fasta = indexed(&path);
+        assert_eq!(fasta.find("c2"), Some(1));
+        assert_eq!(fasta.find("c9"), None);
+        let all: Vec<Vec<u8>> = vec![bases(&mut fasta, 0), bases(&mut fasta, 1)];
+        let n = long.len() as i64;
+        for (index, start, stop) in [
+            (0, 1, 14),
+            (0, 3, 9),
+            (0, 5, 5),
+            (0, 15, 14),
+            (0, 4, 3),
+            (1, 1, n),
+            (1, 2, n - 1),
+            (1, CHUNK as i64, CHUNK as i64 + 1),
+            (1, 3, CHUNK as i64 * 2 + 5),
+            (1, n, n),
+        ] {
+            let want = &all[index][(start - 1) as usize..stop as usize];
+            let forward: Vec<u8> = piece(&mut fasta, index, start, stop, false)
+                .expect("forward")
+                .concat();
+            assert_eq!(forward, want, "{name} {start}-{stop}");
+            let backward = piece(&mut fasta, index, start, stop, true).expect("reverse");
+            assert!(backward.iter().all(|p| p.len() <= CHUNK));
+            let mut joined: Vec<u8> = Vec::new();
+            for p in backward.iter().rev() {
+                joined.extend_from_slice(p);
+            }
+            assert_eq!(joined, want, "{name} {start}-{stop} reversed");
+        }
+    }
+}
+
+#[test]
+fn a_subsequence_past_the_contig_or_before_its_start_fails() {
+    let dir = scratch("subsequence-bounds");
+    let path = write_fasta(&dir, "a.fa", &[("c1", b"ACGTACGT")], 3, "\n");
+    let mut fasta = indexed(&path);
+    let message = |r: Result<Vec<Vec<u8>>>| r.expect_err("fails").to_string();
+    assert!(message(piece(&mut fasta, 0, 5, 9, false)).contains("Query asks for data past end of contig"));
+    assert!(message(piece(&mut fasta, 0, 9, 9, false)).contains("past end"));
+    assert!(message(piece(&mut fasta, 0, 5, 3, false)).contains("Malformed query; start point 5 lies after end point 3"));
+    assert!(piece(&mut fasta, 0, 9, 8, false).expect("empty at size + 1").is_empty());
+}

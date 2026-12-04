@@ -981,6 +981,25 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Sample, "the VCF keeps its one sample column")],
         ..verb("merge-ped-into-vcf", "MergePedIntoVcf", Files::Bam)
     },
+    Verb {
+        input: "LIST",
+        about: Some(
+            "writes the bases of each interval of --interval-list as a FASTA record, as \
+             Picard's ExtractSequences does: the interval's name as the header, the bases of \
+             -R wrapped every --line-length (default 80), a negative-strand interval \
+             reverse-complemented (A, C, G and T only; case and other codes kept), in file \
+             order. The FASTA needs its .fai; with a .dict beside it the list's dictionary \
+             must equal it.",
+        ),
+        writes: "FASTA",
+        reads_stdin: false,
+        reads: &["INTERVAL_LIST"],
+        ignores: &[
+            (Key::Threads, "no record is read"),
+            (Key::Sample, "a FASTA has no sample"),
+        ],
+        ..verb("extract-sequences", "ExtractSequences", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
