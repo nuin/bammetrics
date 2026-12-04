@@ -1,0 +1,4 @@
+##gff-version 3.1.25
+#café 
+#bad � byte
+c1	src	gene	1	5	.	+	.	ID=a;Note=%EF%BF%BD;Alias=caf%C3%A9

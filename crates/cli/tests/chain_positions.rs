@@ -551,6 +551,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "lift-over-interval-list",
         "reads a LIST file",
     ),
+    ("SortGff", "sort-gff", "reads a GFF file and no BAM"),
 ];
 
 fn root() -> PathBuf {

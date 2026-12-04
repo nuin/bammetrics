@@ -125,6 +125,17 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("ZC_VCF_GZ", "tests/data/zcall/sample.vcf.gz"),
     ("ZC_TWO", "tests/data/zcall/two_samples.vcf"),
     ("ZC_PED", "tests/data/zcall/z.ped"),
+    (
+        "SG_BASIC",
+        "tests/data/sort_gff/basic.unsorted.with.comments.and.directives.gff3",
+    ),
+    ("SG_BASIC_PLAIN", "tests/data/sort_gff/basic.unsorted.gff3"),
+    ("SG_REVERSE", "tests/data/sort_gff/reverse.dict"),
+    ("SG_H", "tests/data/sort_gff/h.gff3"),
+    ("SG_A", "tests/data/sort_gff/a.gff3"),
+    ("SG_WS", "tests/data/sort_gff/ws.gff3"),
+    ("SG_TRAILING", "tests/data/sort_gff/b_fail.gff3"),
+    ("SG_NO_VERSION", "tests/data/sort_gff/d_fail.gff3"),
     ("ZC_BAD_PED", "tests/data/zcall/bad.ped"),
     ("ZC_MAP", "tests/data/zcall/z.map"),
     ("ZC_THR", "tests/data/zcall/z.thresholds"),
@@ -1548,6 +1559,23 @@ pub const LIFTOVER_VCF_CASES: &[Case] = &[
     case!("error_chain_liftover_vcf_on_bam", "chain", "MD", "liftover-vcf", "--chain", "LV_CHAIN", "--reject", "OUT/rejected.vcf", "-o", "OUT/r"),
 ];
 
+/// `SortGff` (wave W19) on tests/data/sort_gff
+/// (tests/data/make_sort_gff_fixtures.py): the Picard face and the verb,
+/// a dictionary, the round trip past `nRecordsInMemory`, the errors, and
+/// the chain refusal.
+#[rustfmt::skip]
+pub const SORT_GFF_CASES: &[Case] = &[
+    case!("picard_sort_gff", "SortGff", "I=SG_BASIC", "O=OUT/sorted.gff3"),
+    case!("picard_sort_gff_spilled", "SortGff", "I=SG_A", "O=OUT/sorted.gff3", "nRecordsInMemory=1"),
+    case!("verb_sort_gff", "sort-gff", "SG_H", "-o", "OUT/sorted.gff3"),
+    case!("verb_sort_gff_dictionary", "sort-gff", "SG_BASIC_PLAIN", "--sequence-dictionary", "SG_REVERSE", "--n-records-in-memory", "2", "-o", "OUT/sorted.gff3"),
+    case!("error_sort_gff_trailing_semicolon", "SortGff", "I=SG_TRAILING", "O=OUT/sorted.gff3"),
+    case!("error_sort_gff_spilled_id", "sort-gff", "SG_WS", "--nrecordsinmemory", "1", "-o", "OUT/sorted.gff3"),
+    case!("error_sort_gff_no_version", "SortGff", "I=SG_NO_VERSION", "O=OUT/sorted.gff3"),
+    case!("error_sort_gff_extension", "SortGff", "I=SG_H", "O=OUT/sorted.txt"),
+    case!("error_chain_sort_gff", "chain", "MD", "sort-gff", "-o", "OUT/r"),
+];
+
 /// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
 /// verb, shards given out of order, a list, `COMMENT`, the errors and the
 /// chain refusal on both stream kinds.
@@ -2420,6 +2448,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         VCF_GATHER_CASES,
         SORT_VCF_CASES,
         LIFTOVER_VCF_CASES,
+        SORT_GFF_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

@@ -441,7 +441,7 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
             verb.name
         ));
     }
-    if matches!(verb.input, "TEXT" | "VCF" | "LIST" | "FASTA") {
+    if matches!(verb.input, "TEXT" | "VCF" | "LIST" | "FASTA" | "GFF") {
         return usage(format!(
             "{place}: {} reads a {} file and no BAM, and a chain hands on the records of a BAM: \
              it cannot be a step",

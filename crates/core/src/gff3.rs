@@ -175,10 +175,19 @@ pub fn check_extension(path: &Path) -> Result<(), GffError> {
 /// The feature written by [`Gff3Writer`] and read back by a fresh
 /// [`Codec`]: `SortingCollection`'s run file in `SortGff`.
 pub fn round_trip(feature: &Feature) -> Result<Feature, GffError> {
+    read_back(&feature_line(feature))
+}
+
+/// The feature a fresh [`Codec`] reads from `line`, a line [`feature_line`]
+/// wrote, after the writer's version line. A key written raw may hold a
+/// line end: the codec reads the text up to it first, as htsjdk's line
+/// reader hands it on.
+pub fn read_back(line: &str) -> Result<Feature, GffError> {
     let mut codec = Codec::new(|_| {});
     codec.decode_line(writer::VERSION_LINE)?;
+    let first = line.split(['\n', '\r']).next().unwrap_or_default();
     codec
-        .decode_line(&feature_line(feature))?
+        .decode_line(first)?
         .ok_or_else(|| GffError::Raw("no feature read back".to_owned()))
 }
 

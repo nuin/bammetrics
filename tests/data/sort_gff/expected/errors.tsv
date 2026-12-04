@@ -1,0 +1,67 @@
+b_fail.gff3	default	htsjdk.tribble.TribbleException: Attribute string ID=b; is invalid, for input source: <dir>/b_fail.gff3
+b_fail.gff3	.n1	htsjdk.tribble.TribbleException: Attribute string ID=b; is invalid, for input source: <dir>/b_fail.gff3
+m1_fail.gff3	default	htsjdk.tribble.TribbleException: Attribute has multiple values when only one expected, for input source: <dir>/m1_fail.gff3
+m1_fail.gff3	.n1	htsjdk.tribble.TribbleException: Attribute has multiple values when only one expected, for input source: <dir>/m1_fail.gff3
+m2_fail.gff3	default	htsjdk.tribble.TribbleException: Attribute has multiple values when only one expected, for input source: <dir>/m2_fail.gff3
+m2_fail.gff3	.n1	htsjdk.tribble.TribbleException: Attribute has multiple values when only one expected, for input source: <dir>/m2_fail.gff3
+m3_fail.gff3	default	htsjdk.tribble.TribbleException: Attribute string a=b=c is invalid, for input source: <dir>/m3_fail.gff3
+m3_fail.gff3	.n1	htsjdk.tribble.TribbleException: Attribute string a=b=c is invalid, for input source: <dir>/m3_fail.gff3
+m6_fail.gff3	default	htsjdk.tribble.TribbleException: Attribute has multiple values when only one expected, for input source: <dir>/m6_fail.gff3
+m6_fail.gff3	.n1	htsjdk.tribble.TribbleException: Attribute has multiple values when only one expected, for input source: <dir>/m6_fail.gff3
+m8_fail.gff3	default	htsjdk.tribble.TribbleException: Attribute string k is invalid, for input source: <dir>/m8_fail.gff3
+m8_fail.gff3	.n1	htsjdk.tribble.TribbleException: Attribute string k is invalid, for input source: <dir>/m8_fail.gff3
+c_fail.gff3	default	htsjdk.tribble.TribbleException: Found an invalid number of columns in the given Gff3 file at line + 3 - Given: 1 Expected: 9 : , for input source: <dir>/c_fail.gff3
+c_fail.gff3	.n1	htsjdk.tribble.TribbleException: Found an invalid number of columns in the given Gff3 file at line + 3 - Given: 1 Expected: 9 : , for input source: <dir>/c_fail.gff3
+d_fail.gff3	default	java.lang.IllegalArgumentException: Input file <dir>/d_fail.gff3 cannot be read by Gff3Codec
+d_fail.gff3	.n1	java.lang.IllegalArgumentException: Input file <dir>/d_fail.gff3 cannot be read by Gff3Codec
+l1_fail.gff3	default	java.lang.IllegalArgumentException: Input file <dir>/l1_fail.gff3 cannot be read by Gff3Codec
+l1_fail.gff3	.n1	java.lang.IllegalArgumentException: Input file <dir>/l1_fail.gff3 cannot be read by Gff3Codec
+l2_fail.gff3	default	htsjdk.tribble.TribbleException: Cannot read integer value for start/end position from line 3.  Line is: c1	src	gene	x	5	.	+	.	ID=b, for input source: <dir>/l2_fail.gff3
+l2_fail.gff3	.n1	htsjdk.tribble.TribbleException: Cannot read integer value for start/end position from line 3.  Line is: c1	src	gene	x	5	.	+	.	ID=b, for input source: <dir>/l2_fail.gff3
+l3_fail.gff3	default	htsjdk.tribble.TribbleException: Cannot read integer value for start/end position from line 2.  Line is: c1	src	gene	1	5	.	+	x	ID=a, for input source: <dir>/l3_fail.gff3
+l3_fail.gff3	.n1	htsjdk.tribble.TribbleException: Cannot read integer value for start/end position from line 2.  Line is: c1	src	gene	1	5	.	+	x	ID=a, for input source: <dir>/l3_fail.gff3
+l4_fail.gff3	default	htsjdk.tribble.TribbleException: Cannot read integer value for start/end position from line 2.  Line is: c1	src	gene	1	5	.f	+	.	ID=a, for input source: <dir>/l4_fail.gff3
+l4_fail.gff3	.n1	htsjdk.tribble.TribbleException: Cannot read integer value for start/end position from line 2.  Line is: c1	src	gene	1	5	.f	+	.	ID=a, for input source: <dir>/l4_fail.gff3
+e_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "z" = 122
+e_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "z" = 122
+e2_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Incomplete trailing escape (%) pattern
+e2_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Incomplete trailing escape (%) pattern
+url_2z_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "z" = 122
+url_2z_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "z" = 122
+url_z2_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "z" = 122
+url_z2_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "z" = 122
+url_plus1_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "+" = 43
+url_plus1_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "+" = 43
+url_minus1_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "-" = 45
+url_minus1_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "-" = 45
+url_pct_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Incomplete trailing escape (%) pattern
+url_pct_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Incomplete trailing escape (%) pattern
+url_pctpct_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "%" = 37
+url_pctpct_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "%" = 37
+url_contig_fail.gff3	default	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "z" = 122
+url_contig_fail.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: "z" = 122
+f2_fail.gff3	default	htsjdk.tribble.TribbleException: feature at c1:5-20 not contained in specified sequence region (c1:1-10, for input source: <dir>/f2_fail.gff3
+f2_fail.gff3	.n1	htsjdk.tribble.TribbleException: feature at c1:5-20 not contained in specified sequence region (c1:1-10, for input source: <dir>/f2_fail.gff3
+g1_fail.gff3	default	htsjdk.tribble.TribbleException: directive for sequence-region c1 included more than once., for input source: <dir>/g1_fail.gff3
+g1_fail.gff3	.n1	htsjdk.tribble.TribbleException: directive for sequence-region c1 included more than once., for input source: <dir>/g1_fail.gff3
+g5_fail.gff3	default	htsjdk.tribble.TribbleException$MalformedFeatureFile: Error parsing LineIteratorImpl(SynchronousLineReader) just after record at: c1:1-5, for input source: <dir>/g5_fail.gff3
+g5_fail.gff3	.n1	htsjdk.tribble.TribbleException$MalformedFeatureFile: Error parsing LineIteratorImpl(SynchronousLineReader) just after record at: c1:1-5, for input source: <dir>/g5_fail.gff3
+g6_fail.gff3	default	htsjdk.tribble.TribbleException$MalformedFeatureFile: Error parsing LineIteratorImpl(SynchronousLineReader) at the first record, for input source: <dir>/g6_fail.gff3
+g6_fail.gff3	.n1	htsjdk.tribble.TribbleException$MalformedFeatureFile: Error parsing LineIteratorImpl(SynchronousLineReader) at the first record, for input source: <dir>/g6_fail.gff3
+ws.gff3	.n1	java.lang.NullPointerException: Cannot invoke "java.lang.Integer.intValue()" because the return value of "java.util.Map.get(Object)" is null
+spill_keys.gff3	.n1	htsjdk.tribble.TribbleException: Attribute string a=b=1 is invalid
+v3_fail.gff3	default	java.lang.IllegalArgumentException: Input file <dir>/v3_fail.gff3 cannot be read by Gff3Codec
+v3_fail.gff3	.n1	java.lang.IllegalArgumentException: Input file <dir>/v3_fail.gff3 cannot be read by Gff3Codec
+v4_fail.gff3	default	java.lang.IllegalArgumentException: Input file <dir>/v4_fail.gff3 cannot be read by Gff3Codec
+v4_fail.gff3	.n1	java.lang.IllegalArgumentException: Input file <dir>/v4_fail.gff3 cannot be read by Gff3Codec
+empty_fail.gff3	default	java.lang.NullPointerException: Cannot invoke "java.lang.CharSequence.length()" because "this.text" is null
+empty_fail.gff3	.n1	java.lang.NullPointerException: Cannot invoke "java.lang.CharSequence.length()" because "this.text" is null
+ho_fail.gff3	default	java.lang.IllegalArgumentException: Input file <dir>/ho_fail.gff3 cannot be read by Gff3Codec
+ho_fail.gff3	.n1	java.lang.IllegalArgumentException: Input file <dir>/ho_fail.gff3 cannot be read by Gff3Codec
+hc_fail.gff3	default	java.lang.IllegalArgumentException: Input file <dir>/hc_fail.gff3 cannot be read by Gff3Codec
+hc_fail.gff3	.n1	java.lang.IllegalArgumentException: Input file <dir>/hc_fail.gff3 cannot be read by Gff3Codec
+fa_fail.gff3	default	java.lang.IllegalArgumentException: Input file <dir>/fa_fail.gff3 cannot be read by Gff3Codec
+fa_fail.gff3	.n1	java.lang.IllegalArgumentException: Input file <dir>/fa_fail.gff3 cannot be read by Gff3Codec
+keys_eq.gff3	.n1	htsjdk.tribble.TribbleException: Attribute string a=b=1 is invalid
+keys_pct.gff3	.n1	java.lang.IllegalArgumentException: URLDecoder: Incomplete trailing escape (%) pattern
+keys_tab.gff3	.n1	htsjdk.tribble.TribbleException: Found an invalid number of columns in the given Gff3 file at line + 2 - Given: 10 Expected: 9 : c1	src	gene	1	5	.	+	.	a	b=1

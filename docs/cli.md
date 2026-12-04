@@ -399,6 +399,7 @@ table.
 | `combine-genotyping-array-vcfs` | CombineGenotypingArrayVcfs (arrays VCFs of one site list or lists of them, as positionals or `-i`) | `-o` VCF: one record per site with every sample, always a `.tbi` or `.idx` |
 | `merge-ped-into-vcf` | MergePedIntoVcf (a one-sample VCF; `--ped-file`, `--map-file`, `--zcall-thresholds-file`, `--zcall-version`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf`: the zCall genotype of each record |
 | `lift-over-interval-list` | LiftOverIntervalList (an interval list; `--chain`, `--sequence-dictionary`, `--min-liftover-pct`, `--reject`, `--verbosity`) | `-o` the lifted interval list, sorted under the target dictionary; `--reject` the intervals no chain lifted; exits 1 when any was rejected |
+| `sort-gff` | SortGff (a GFF3 named `.gff3`, `.gff`, `.gff3.gz` or `.gff.gz`; `--sequence-dictionary`, `--n-records-in-memory`, `--tmp-dir`) | `-o` GFF3: comments, sequence regions, then the features sorted by contig and start with `###` flush lines |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2982,6 +2983,54 @@ and `REJECT` equal to Picard's byte for byte (a `.gz` name equal after inflation
 - An `OUTPUT` or `REJECT` that is an input or the other output exits 2 before any file is made;
   both files are renamed into place as one set, so a failed run leaves none and keeps an earlier
   file.
+
+### sort-gff
+
+```bash
+bammetrics sort-gff genes.gff3 -o sorted.gff3
+bammetrics sort-gff genes.gff3.gz --sequence-dictionary ref.dict -o sorted.gff3.gz
+bammetrics SortGff I=genes.gff3 O=sorted.gff3 SD=ref.dict nRecordsInMemory=100000
+```
+
+Picard 3.5.0's `SortGff`: the features of a GFF3 sorted by contig, then start, with `###`
+where no later feature links to an earlier one.
+
+- The input is read as htsjdk's SHALLOW `Gff3Codec` reads it. Its name must end in `.gff3`,
+  `.gff`, `.gff3.gz` or `.gff.gz` (case-sensitive), its first line must be
+  `##gff-version 3...`, and its first feature line must have 9 tab-separated fields with
+  integer start and end; else the run exits 1 with Picard's `cannot be read by Gff3Codec`.
+  A `.gz` name is read through gzip (plain or BGZF).
+- Every later line is decoded in turn: `#` comments kept, `##sequence-region` lines kept
+  (a contig twice exits 1), `###` and unknown `##` lines dropped (an unknown one noted on
+  standard error), nothing read after `##FASTA` or a line starting `>`. Contig, source,
+  type and attribute values are URL-decoded (`+` is a space); a trailing `;`, an attribute
+  without `=`, a second `ID` or `Name` value, a bad `%` escape or a number Java cannot parse
+  exits 1 with htsjdk's sentence and the input's absolute path. A repeated attribute key
+  keeps its first place and its last value.
+- Features sort by contig name in UTF-16 order, or with `--sequence-dictionary` (a `.dict`,
+  a FASTA with its `.dict`, a SAM, BAM or CRAM header, a VCF or an interval list) by its
+  order, a contig it lacks ahead of every known one; then by start. Features of one place
+  come in Picard's order: runs of `--n-records-in-memory` (default 50000) features, each
+  sorted by Java's `Arrays.parallelSort` (input order up to 8,192 features; past that an
+  order that depends on the processor count), merged ties to the earlier run.
+- Past `--n-records-in-memory` features, every feature is written and read back before it is
+  written, as Picard's run files do: a key that decoded to `=` or `%` exits 1, a key that
+  decoded to `%41` comes back as `A`, and a value with a space at its edge comes back
+  trimmed, its `ID` then unknown (exit 1, Picard's `NullPointerException`). 0 or less exits
+  1. The sort holds at most 500000 features and 256 MiB, runs under the first `--tmp-dir`.
+- The output is `##gff-version 3.1.25`, every comment, every `##sequence-region` (without
+  its circular flag), then the features: contig, source, type and values URL-encoded with
+  a space kept, keys as decoded, a score below 0 as `.`, else as Java prints a double.
+  `###` goes before a feature on a new contig, or one whose start is past the latest start
+  the features written on its contig reach through `ID` and `Parent`.
+- `-o` must end in `.gff3`, `.gff`, `.gff3.gz` or `.gff.gz`, checked after the read; a
+  `.gz` name is written BGZF. A failed run leaves no new file and keeps an earlier `-o`;
+  Picard leaves what it wrote. An `-o` that is the input or the dictionary exits 2; Picard
+  sorts in place. Picard prints `hi` on standard output for some features; bammetrics
+  does not.
+- Not a chain step: it reads a GFF file and no BAM.
+- Python `sort_gff("genes.gff3", output="sorted.gff3")` returns one row: `features`, the
+  count written.
 
 ### report
 

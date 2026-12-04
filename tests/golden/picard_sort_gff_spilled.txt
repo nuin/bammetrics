@@ -1,0 +1,16 @@
+## argv
+SortGff
+I=tests/data/sort_gff/a.gff3
+O=OUT/sorted.gff3
+nRecordsInMemory=1
+## exit
+0
+## stdout
+## stderr
+## file sorted.gff3
+##gff-version 3.1.25
+chrA	src	exon	5	20	NaN	-	2	ID=e1;Parent=a,b
+chrA	src	CDS	5	20	0.5	.	.	Parent=e1
+###
+chrB	src%7Ex	gene	10	100	.	.	.	ID=g1;Note=a%2Cb,c%3Bd;Alias=%C3%A9 x
+chrB	src	mRNA	10	90	10.0	+	0	ID=m1;Parent=g1;Z=3;A=2

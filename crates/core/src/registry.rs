@@ -449,6 +449,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::lift_over_interval_list::TOOL,
     &crate::liftover_vcf::TOOL,
     &crate::extract_sequences::TOOL,
+    &crate::sort_gff::TOOL,
 ];
 
 /// The tool named `name`.
