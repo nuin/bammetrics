@@ -4,7 +4,29 @@
 
 ## 0.37.0
 
-Wave W19: five Picard tools (`LiftOverIntervalList`, `LiftoverVcf`, `ExtractSequences`, `NormalizeFasta`, `SortGff`) and the shared pieces sorting collection, FASTA reader and writer, chain-reader and gff-io. Filled by the last task of the wave.
+Wave W19: five Picard tools and the shared pieces sorting collection, FASTA reader and writer, chain-reader and gff-io. 92 registry tools (87 at 0.36.0). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 39 refusals); on a VCF stream `liftover-vcf` is a transform, so Python's `step` takes 67 names. Decisions D282 to D300 in docs/07. No change in metric output of earlier tools.
+
+### Added
+
+- `LiftOverIntervalList` (verb `lift-over-interval-list`): intervals lifted through a UCSC chain file, `MIN_LIFTOVER_PCT`, `OUTPUT` sorted under `SEQUENCE_DICTIONARY` and `REJECT` in input order written as one set, Picard's log lines, exit 1 when any interval was rejected (D283). Not a chain step.
+- `LiftoverVcf` (verb `liftover-vcf`): records lifted onto the target `REFERENCE_SEQUENCE`, reverse-complemented and left-aligned on a minus chain, `RECOVER_SWAPPED_REF_ALT`, `TAGS_TO_REVERSE`, `TAGS_TO_DROP`, `WRITE_ORIGINAL_POSITION`, `WRITE_ORIGINAL_ALLELES`, `REJECT` with Picard's filters, sorted output in Picard's tie order or `DISABLE_SORT`. A transform of a VCF chain (stream `lifted`, D282); the target is read one contig at a time through its `.fai` (D285).
+- `ExtractSequences` (verb `extract-sequences`): each interval of `INTERVAL_LIST` as a FASTA record of `REFERENCE_SEQUENCE`, a negative-strand interval reverse-complemented and read backward one piece at a time. Not a chain step.
+- `NormalizeFasta` (verb `normalize-fasta`): a FASTA rewritten in lines of `LINE_LENGTH`, `TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE`, `.dict` lengths as Picard reads them, streamed. Not a chain step.
+- `SortGff` (verb `sort-gff`, input kind `GFF`): GFF3 features sorted by contig and start, ties in Picard's `SortingCollection` order, the spill round trip of `nRecordsInMemory`, `###` where no later feature links back. Not a chain step.
+- Shared pieces: `sorting_collection.rs` (the run order of `SortVcf`, now shared), `fasta_reader.rs` (htsjdk's FASTA reader, moved out of `CreateSequenceDictionary`), `fasta_writer.rs` (Picard's FASTA loop, the JVM's UTF-8 bytes, D287), `liftover/` (the chain reader and lifter), `gff3/` (the SHALLOW GFF3 codec, writer and URL coding), `java::format_general`, `text_input::LineReader`, `interval_ops::write_lists`.
+- Concordance modules for each tool against Picard 3.5.0 (598 cases), golden suite 41 records (1,088 record files), `tests/data/liftover` and `tests/data/sort_gff` (Picard's own 25 SortGff test files with Picard's outputs), memgate row `extract-sequences negative interval`. Wrappers regenerated (98 CWL files; the `intervals` group holds 11 verbs, the `vcf` group 20).
+
+### Changed
+
+- `CreateSequenceDictionary` trims trailing whitespace at each 131,072-byte buffer end as htsjdk does, so a line over 131,072 bytes with whitespace there gives Picard's length (D290).
+- `update_vcf_sequence_dictionary::extract_dictionary` keeps every `@SQ` field and takes a `.fai` where the caller allows it.
+- The chain refusals on a VCF stream name `liftover-vcf`; `sort-gff` is refused naming its input kind `GFF`.
+
+### Known differences
+
+- An `OUTPUT` or `REJECT` that names an input, a side file or the other output is refused before any byte, and a failed run keeps an earlier `OUTPUT`, in all five tools; Picard overwrites or leaves partial files, and `SortGff` sorts in place (D288). A gzip output name is BGZF (D289).
+- `LiftoverVcf` on a contig the target lacks exits 1 with no file; Picard leaves both files at 0 bytes (D284).
+- `SortGff` never prints htsjdk's debug `hi` (D286); errors inside a spilled run name other lines (D298).
 
 ## 0.36.0
 

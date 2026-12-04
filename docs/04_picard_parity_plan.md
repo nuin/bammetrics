@@ -85,11 +85,11 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | BedToIntervalList | Intervals | core | Hs, TargetedPcr and Wgs take interval_list. Harness needs it. | none |
 | IntervalListToBed | Intervals | core | Shipped in 0.30.0 (wave W12 of docs/07) over `interval_ops`: the list read as tribble's `IntervalListCodec` reads it, the sort with its spill of names past 500,000 intervals, `SCORE`, gzip output. S | bedtools (partial) |
 | IntervalListTools | Intervals | core | Shipped in 0.30.0 (wave W12 of docs/07, the interval layer `interval_ops.rs`): every `ACTION`, padding, sort, merge, invert, band breaks, the five scatter modes written as one set, `OUTPUT_VALUE` and `COUNT_OUTPUT`, Picard's command line in the `@PG` line. M | bedtools |
-| LiftOverIntervalList | Intervals | out | Liftover, no metrics. | UCSC liftOver, CrossMap |
+| LiftOverIntervalList | Intervals | core | Shipped in wave W19 of docs/07 (0.37.0): intervals lifted through a UCSC chain file, `MIN_LIFTOVER_PCT`, `OUTPUT` sorted and `REJECT` in input order written as one set, Picard's log lines and exit 1 when any interval was rejected (D283); not a chain step. M | UCSC liftOver, CrossMap |
 | CreateSequenceDictionary | Reference | core | Metrics need contig lengths. Harness prep. | samtools dict |
-| ExtractSequences | Reference | out | Region FASTA subsetting. | samtools faidx |
+| ExtractSequences | Reference | core | Shipped in wave W19 of docs/07 (0.37.0): each interval of `INTERVAL_LIST` as a FASTA record in file order, a negative-strand interval reverse-complemented (ACGT only), `LINE_LENGTH`, the JVM's UTF-8 bytes (D287); not a chain step. S | samtools faidx |
 | NonNFastaSize | Reference | core | Shipped in 0.30.0 (wave W12 of docs/07): the bases that are not `N` or `n`, read through the `.fai` 1 MiB at a time, `INTERVALS` matched by `@SQ` index as Picard matches them. S | seqkit stats |
-| NormalizeFasta | Reference | out | FASTA rewrap. | seqkit seq -w |
+| NormalizeFasta | Reference | core | Shipped in wave W19 of docs/07 (0.37.0): the FASTA rewritten in lines of `LINE_LENGTH`, `TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE` through the `.fai`, `.dict` lengths as Picard reads them, streamed (D296); not a chain step. S | seqkit seq -w |
 | ScatterIntervalsByNs | Reference | core | Shipped in 0.30.0 (wave W12 of docs/07): `ACGTmer` and `Nmer` runs with Picard's merge of short N runs, `OUTPUT_TYPE`, the `.dict` header; the interval list written as it is walked. S | bedtools |
 | BaitDesigner | Reference | out | Legacy bait design. | none |
 | FixMateInformation | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07; the record-editing shape `record_edit.rs`; a chain barrier): the mate fields, `MQ`, `MC` and `TLEN` from each mate after a name sort, then `SORT_ORDER`; several inputs merged; the input rewritten in place without `OUTPUT`. S | samtools fixmate -m |
@@ -140,11 +140,11 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | MergePedIntoVcf | Arrays | core | Shipped in wave W18 of docs/07 (0.36.0): the zCall genotypes of a PED and MAP set as `GT` and `GTZ`, the original kept as `GTA`, `zthresh_X` and `zthresh_Y` from the thresholds file; a failure exits 1 with no file (D271); a transform of a VCF chain. M | bcftools |
 | VcfToAdpc | Arrays | out | Array export. | none |
 | FifoBuffer | Other | out | Stream buffer. Shipped in 0.22.0 (wave W04 of docs/07): standard input to standard output, Picard's log lines. S | mbuffer, pv |
-| SortGff | Other | out | GFF sort. | gff3sort |
+| SortGff | Other | core | Shipped in wave W19 of docs/07 (0.37.0): GFF3 features sorted by contig and start, ties in Picard's `SortingCollection` order, the spill round trip of `nRecordsInMemory` with htsjdk's decode and failure sentences, `###` where no later feature links back; not a chain step. M | gff3sort |
 | FilterVcf | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): `MIN_AB`, `MIN_DP`, `MIN_GQ`, `MAX_FS`, `MIN_QD`, `AllGtsFiltered`, the `.vcf.gz` `.tbi` without a dictionary; `JAVASCRIPT_FILE` rejected (D16); a transform of a VCF chain. M | bcftools filter |
 | FixVcfHeader | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): the header of `HEADER` (`ENFORCE_SAME_SAMPLES`) or the input's header with the lines it lacks, the index always written; a transform of a VCF chain with `HEADER` only (D258). M | bcftools reheader |
 | GatherVcfs | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): the conventional gather and the BGZF block copy, `REORDER_INPUT_BY_FIRST_VARIANT`, list files; not a chain step (D259). M | bcftools concat |
-| LiftoverVcf | Variant | out | Liftover. | CrossMap |
+| LiftoverVcf | Variant | core | Shipped in wave W19 of docs/07 (0.37.0): records lifted through a chain file onto `REFERENCE_SEQUENCE`, indels reverse-complemented and left-aligned on a minus chain, `RECOVER_SWAPPED_REF_ALT`, `TAGS_TO_REVERSE`, `TAGS_TO_DROP`, `REJECT` with Picard's filters, sorted output; a transform of a VCF chain (stream `lifted`, D282). L | CrossMap |
 | MakeSitesOnlyVcf | Variant | core | Shipped in wave W16 of docs/07 (0.34.0) over the VCF writer: genotypes dropped or cut to `SAMPLE`, a transform of a VCF chain. S | bcftools view -G |
 | MakeVcfSampleNameMap | Variant | core | Shipped in wave W16 of docs/07 (0.34.0): the sample map byte for byte, input then sample, in the order of Picard's `HashMap`. S | bcftools query -l |
 | MergeVcfs | Variant | core | Shipped in wave W18 of docs/07 (0.36.0): sorted VCFs merged by contig and start in Picard's `PriorityQueue` order under `smartMergeHeaders`, list files, `COMMENT`, `SEQUENCE_DICTIONARY`; not a chain step. M | bcftools merge |

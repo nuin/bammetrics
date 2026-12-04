@@ -2130,6 +2130,42 @@ Where it differs:
 - A header read from a file with `GL` and no `PL` is written without the `PL` line
   htsjdk adds; a merged header gains it (D281).
 
+## Chain files, FASTA and GFF tools (wave W19)
+
+- `LiftOverIntervalList`, `LiftoverVcf`, `ExtractSequences`, `NormalizeFasta` and
+  `SortGff` refuse an `OUTPUT` or `REJECT` that names an input (`INPUT`, `CHAIN`,
+  `SEQUENCE_DICTIONARY`, `INTERVAL_LIST`, the reference and its index files) or the other
+  output, by device and inode, before any file is opened; Picard overwrites it, and
+  `SortGff` sorts in place. A failed run leaves no new file and keeps an earlier
+  `OUTPUT`; Picard leaves an empty, header-only or partial file (D288). A `.gz`, `.gzip`
+  or `.bfq` output is BGZF where Picard writes plain gzip; the inflated bytes are equal
+  (D289).
+- `LiftOverIntervalList` exits 1 after writing both files when any interval was rejected,
+  as Picard does; Python returns the lifted rows and does not raise (D283). A VCF
+  `SEQUENCE_DICTIONARY` with no `##contig` line fails with `NullPointerException`, a text
+  inferred from the source (D293).
+- `LiftoverVcf` without `WARN_ON_MISSING_CONTIG` exits 1 with no file on a lift to a
+  contig the target lacks; Picard leaves `OUTPUT` and `REJECT` at 0 bytes (D284). The
+  target is read one contig at a time through its `.fai`, two held at most (D285). The
+  warning of a reversed value outside 0 to 1 names the variant as `<contig>:<start>`
+  (D294). A key the header lacks past `MAX_RECORDS_IN_RAM` is named at the final write,
+  the first in sorted order (D295). In a chain the target is the step's own
+  `--reference-sequence`; the chain's `-R` exits 2 (D282).
+- `NormalizeFasta` and `ExtractSequences` write the JVM's UTF-8 bytes for a byte over
+  0x7F (2 for a name byte, 3 for a base byte). `LINE_LENGTH=0` exits 1 with Picard's
+  `ArithmeticException` text and no file (D287). Both stream: no sequence or interval is
+  held whole, so a sequence of 2^30 bases or more is written where Picard fails (D296).
+  `NormalizeFasta` refuses a plain-gzip FASTA read through its `.fai` (D297).
+- `ExtractSequences` compares contig names of the list and the `.dict` even when both
+  hold equal `M5` values (D299).
+- `SortGff` never prints htsjdk's debug `hi` on standard output (D286). Inside a spilled
+  run a column-count error names line 2, a parent miss prints the bare
+  `NullPointerException`, and the first error is the first in sorted order (D298).
+- The chain reader and the GFF3 codec stop at a line over 64 MiB (D291). A chain
+  `HashSet` bin of 9 or more colliding chains keeps list order (D292).
+- `CreateSequenceDictionary` ignores a `.dict` beside the FASTA; Picard cuts each
+  sequence at that dictionary's length (D290).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

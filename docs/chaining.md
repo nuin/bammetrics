@@ -52,10 +52,10 @@ A tap or `write` does not change the stream, so the step after it sees the same 
 `in.bam + tap + mark-duplicates + tap + write` gives the first tap the source records and
 the second tap and the writer the marked records.
 
-Every registered tool that reads a BAM is a step at any position, 53 of the 87 (section
-31), but the four named below. The 30 tools that read no BAM (interval, VCF, FASTA and text tools,
-`compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; eleven of them are
-steps of a chain whose source is a VCF (sections 33 to 35). So is
+Every registered tool that reads a BAM is a step at any position, 53 of the 92 (section
+31), but the four named below. The 35 tools that read no BAM (interval, VCF, FASTA, GFF and text tools,
+`compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; twelve of them are
+steps of a chain whose source is a VCF (sections 33 to 36). So is
 `build-bam-index`: it names `write --index`, which writes the `.bai` of the BAM a chain
 writes. So is `sam-format-converter` (wave W15): it writes the records it reads in the
 format its name gives, which is what `write out.sam`, `write out.bam` and `write
@@ -1903,7 +1903,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2556,3 +2556,40 @@ bammetrics chain sample.vcf merge-ped-into-vcf --ped-file z.ped --map-file z.map
 | `crates/cli/tests/find_mendelian_violations.rs` | the tap chained equals staged at the first, a middle and the last position; `--vcf-dir` refused in a chain |
 | `crates/cli/tests/merge_ped_into_vcf.rs` | the transform chained equals staged; the side files as chain inputs; the refusals |
 | `crates/cli/tests/merge_vcfs.rs`, `combine_genotyping_array_vcfs.rs` | the refusal on both stream kinds |
+
+## 36. W19: `liftover-vcf` as a step of a variant stream
+
+`liftover-vcf` is a transform of a variant stream; `lift-over-interval-list`,
+`extract-sequences`, `normalize-fasta` and `sort-gff` read no BAM and no VCF and are no step
+(docs/07 D282).
+
+```bash
+bammetrics chain calls.vcf.gz + liftover-vcf --chain a_to_b.chain \
+    --reference-sequence b.fa --reject rejected.vcf + write lifted.vcf.gz --index
+bammetrics chain calls.vcf.gz + liftover-vcf --chain a_to_b.chain \
+    --reference-sequence b.fa --reject rejected.vcf --disable-sort + write lifted.vcf
+```
+
+- `liftover-vcf` lifts each line through `--chain` onto the step's `--reference-sequence`
+  (a FASTA with its `.dict`; with a `.fai` one contig is read at a time, two held at most,
+  D285) and leaves the stream `lifted` (or `--as NAME`). It holds the lifted lines in the
+  sort of `sort-vcf` (section 35) and hands them on when the stream ends, a barrier in the
+  plan; under `--disable-sort` it streams them in input order and the plan counts no runs.
+- The target is the step's own `--reference-sequence`. The chain's `-R`, and the `-R` of a
+  last bare step, which the short form moves to the chain, exit 2 with a hint (D282).
+- `--reject` is a file of the step: the lines no chain lifted, each with its reason as a
+  filter, written when the stream ends. The manifest records it with kind `reject`, and no
+  other step may write it (`chain/claims.rs`). `--chain` and `--reference-sequence` are
+  inputs no step may write.
+- `-o`, `--input`, `--create-index` and `--compression-level` on the step exit 2, as on
+  `sort-vcf`; the `write` step after it names the VCF and its index.
+- On a BAM stream all five W19 tools exit 2 naming the stream's kind
+  (`chain_positions.rs`: 53 steps, 39 refusals).
+
+### 36.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/liftover_vcf.rs` | `liftover-vcf` chained equals staged at the first, a middle and the last position before `write`, `.vcf` and `.vcf.gz`, the reject file included; the misuses exit 2 before the read; a failed run keeps an earlier output |
+| `tests/concordance/test_liftover_vcf.py` | 67 cases against Picard: `OUTPUT`, `REJECT`, the index and the log lines; ties in runs of 8,000 and 20,000; 20 both-fail cases; the chain step with and without `DISABLE_SORT` |
+| `crates/cli/tests/chain_positions.rs`, `lift_over_interval_list.rs`, `extract_sequences.rs`, `sort_gff.rs` | the four other W19 tools refused as steps |
