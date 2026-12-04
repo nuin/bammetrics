@@ -1855,6 +1855,18 @@ def gather_vcfs(
     under the header of the first, after checking their dictionaries, samples and first
     records; BGZF inputs into a .vcf.gz OUTPUT are block copied as Picard copies them."""
 
+def combine_genotyping_array_vcfs(
+    input: _Paths,
+    *,
+    output: _Path,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """CombineGenotypingArrayVcfs: no rows; OUTPUT gets the records of every INPUT arrays
+    VCF combined site by site: one sample list, the headers merged less the
+    sample-specific lines, genotypes pooled and AC, AF and AN counted anew."""
+
 # END registry tools
 
 def alignment_summary(
