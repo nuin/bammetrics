@@ -907,7 +907,10 @@ pub const VERBS: &[Verb] = &[
     Verb {
         input: "VCF",
         about: Some(
-            "sorts one or more VCFs as Picard's SortVcf does: every record by contig, then              position, records of one place in input order, under the merged header with the              samples in sorted order; the inputs share their ##contig lines or take              --sequence-dictionary; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
+            "sorts one or more VCFs as Picard's SortVcf does: every record by contig, then \
+             position, records of one place in Picard's order, under the merged header with \
+             the samples in sorted order; the inputs share their ##contig lines or take \
+             --sequence-dictionary; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
         ),
         writes: "VCF",
         reads_stdin: false,
