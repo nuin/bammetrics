@@ -129,6 +129,12 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VG_C3", "tests/data/vcf_gather/c3.vcf"),
     ("VG_LIST", "tests/data/vcf_gather/shards.list"),
     ("VG_NOCONTIGS", "tests/data/vcf_gather/nocontigs.vcf"),
+    ("VS_SHUFFLED_GZ", "tests/data/vcf_sort/shuffled.vcf.gz"),
+    ("VS_SHUFFLED", "tests/data/vcf_sort/shuffled.vcf"),
+    ("VS_PART_A", "tests/data/vcf_sort/part_a.vcf"),
+    ("VS_PART_B", "tests/data/vcf_sort/part_b.vcf"),
+    ("VS_NOCONTIGS", "tests/data/vcf_sort/nocontigs.vcf"),
+    ("VS_DICT", "tests/data/vcf_sort/ref.dict"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1447,6 +1453,22 @@ pub const VCF_GATHER_CASES: &[Case] = &[
     case!("error_gather_vcfs_output", "GatherVcfs", "I=VG_C1", "O=OUT/all.txt"),
     case!("error_chain_gather_vcfs", "chain", "VW_CALLS", "gather-vcfs", "-o", "OUT/r"),
     case!("error_chain_gather_vcfs_on_bam", "chain", "MD", "gather-vcfs", "-o", "OUT/r"),
+];
+
+/// `SortVcf` (wave W18) on tests/data/vcf_sort
+/// (tests/data/make_vcf_sort_fixtures.py): the Picard face and the verb,
+/// two inputs with ties, a dictionary file, the round trip past
+/// `MAX_RECORDS_IN_RAM`, two errors, a chain step and its refusal on a BAM.
+#[rustfmt::skip]
+pub const SORT_VCF_CASES: &[Case] = &[
+    case!("picard_sort_vcf", "SortVcf", "I=VS_SHUFFLED", "O=OUT/sorted.vcf"),
+    case!("picard_sort_vcf_two", "SortVcf", "I=VS_PART_B", "I=VS_PART_A", "O=OUT/sorted.vcf.gz", "MAX_RECORDS_IN_RAM=40"),
+    case!("verb_sort_vcf", "sort-vcf", "VS_SHUFFLED_GZ", "-o", "OUT/sorted.vcf.gz"),
+    case!("verb_sort_vcf_dictionary", "sort-vcf", "VS_NOCONTIGS", "VS_PART_A", "--sequence-dictionary", "VS_DICT", "--create-index", "false", "-o", "OUT/sorted.vcf"),
+    case!("error_sort_vcf_no_dictionary", "SortVcf", "I=VS_NOCONTIGS", "O=OUT/sorted.vcf"),
+    case!("error_sort_vcf_records_in_ram", "sort-vcf", "VS_SHUFFLED", "--max-records-in-ram", "0", "-o", "OUT/sorted.vcf"),
+    case!("chain_vcf_sort", "chain", "VS_SHUFFLED", "sort-vcf", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_sort_vcf_on_bam", "chain", "MD", "sort-vcf", "-o", "OUT/r"),
 ];
 
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
