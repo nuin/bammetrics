@@ -95,6 +95,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a VCF gathered from several: no metrics file, no row, no column",
     ),
     (
+        "SortVcf",
+        "writes a sorted VCF: no metrics file, no row, no column",
+    ),
+    (
         "MergeSamFiles",
         "writes a BAM merged from several: no metrics file, no row, no column",
     ),

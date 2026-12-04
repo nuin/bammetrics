@@ -14,11 +14,12 @@
 use std::cmp::Ordering;
 use std::io::{self, BufRead};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::error::Result;
 use crate::spill::{
-    SortStats, Sorted, Sorter, Spill, TempDir, get_u64, need_bytes, need_i64, need_u64, put_bytes,
-    put_i64, put_u64,
+    DirRef, SortStats, Sorted, Sorter, Spill, TempDir, get_u64, need_bytes, need_i64, need_u64,
+    put_bytes, put_i64, put_u64,
 };
 
 /// Most bytes of records ([`Spill::memory`]) the sort buffer holds.
@@ -106,8 +107,12 @@ impl<'d> VcfSorter<'d> {
     /// [`SORT_BYTES`] bytes, spilling BGZF runs compressed on `threads`
     /// threads into `dir` ([`temp_dir`]).
     pub fn new(dir: &'d TempDir, records: usize, threads: usize) -> Self {
+        Self::in_dir(DirRef::Borrowed(dir), records, threads)
+    }
+
+    fn in_dir(dir: DirRef<'d>, records: usize, threads: usize) -> Self {
         Self {
-            sorter: Sorter::new(dir, "sort-vcf", records)
+            sorter: Sorter::in_dir(dir, "sort-vcf", records)
                 .byte_limit(SORT_BYTES)
                 .compressed(RUN_LEVEL, threads),
         }
@@ -140,6 +145,14 @@ impl<'d> VcfSorter<'d> {
         Ok(SortedItems {
             sorted: self.sorter.finish()?,
         })
+    }
+}
+
+impl VcfSorter<'static> {
+    /// [`VcfSorter::new`] in a directory it shares with its owner, so the
+    /// sort can live in a chain step that holds both.
+    pub fn shared(dir: Arc<TempDir>, records: usize, threads: usize) -> Self {
+        Self::in_dir(DirRef::Shared(dir), records, threads)
     }
 }
 

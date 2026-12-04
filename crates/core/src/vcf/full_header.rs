@@ -1108,6 +1108,33 @@ impl VcfHeader {
             .collect()
     }
 
+    /// The `##contig` lines as [`VcfHeader::contig_ranks`] orders them,
+    /// each with its `length` text and `assembly`: what
+    /// `getSequenceDictionary` builds its records from.
+    pub fn contig_lines(&self) -> Vec<site_header::ContigLine> {
+        let mut lines: Vec<Written> = self
+            .lines
+            .iter()
+            .copied()
+            .filter(|w| w.contig > 0)
+            .collect();
+        lines.sort_by_key(|w| w.contig);
+        let mut seen = HashSet::with_capacity(lines.len());
+        lines
+            .iter()
+            .filter_map(|written| {
+                let line = format!("##{}", self.line(*written));
+                let fields = parse_fields(after(&line, 9).ok()?, None, &[]).ok()?;
+                let id = value(&fields, "ID").unwrap_or_default();
+                seen.insert(id.clone()).then(|| site_header::ContigLine {
+                    id,
+                    length: value(&fields, "length"),
+                    assembly: value(&fields, "assembly"),
+                })
+            })
+            .collect()
+    }
+
     /// `getMetaDataInSortedOrder` without its version line: each kept line
     /// once, in the order [`VcfHeader::each_line`] writes them, as
     /// `smartMergeHeaders` reads them.

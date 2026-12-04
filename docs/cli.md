@@ -390,6 +390,7 @@ table.
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
+| `sort-vcf` | SortVcf (VCFs, as positionals or `-i`; `--sequence-dictionary`, `--max-records-in-ram`, `--tmp-dir`) | `-o` VCF: every record sorted by contig and position, a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2619,6 +2620,53 @@ under the header of the first.
   failures. An `-o` that is an input exits 2.
 - Not a chain step: it reads several VCF files.
 - Python `gather_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
+
+### sort-vcf
+
+```bash
+bammetrics sort-vcf shuffled.vcf.gz -o sorted.vcf.gz
+bammetrics sort-vcf c2.vcf c1.vcf --sequence-dictionary ref.dict -o all.vcf
+bammetrics SortVcf I=c2.vcf I=c1.vcf O=all.vcf.gz MAX_RECORDS_IN_RAM=100000
+```
+
+Picard 3.5.0's `SortVcf`: the records of one or more VCFs sorted by contig, then position,
+in one VCF under the merged header.
+
+- Every input is a VCF (plain, gzip or BGZF); no list of paths is read. A BCF exits 2 (wave
+  W20). Every header is read before the first record.
+- An input with `##contig` lines keeps them. They must be the same dictionary as
+  `--sequence-dictionary` or the first input's: the names in order (or one in the other's `AN`
+  alternate names), lengths equal unless either is 0; else the run exits 1 with htsjdk's
+  `SAM dictionaries are not the same` sentence. An input without them takes the dictionary of
+  `--sequence-dictionary` (a `.dict`, a SAM, BAM or CRAM header, or an interval list), else
+  the first input's; with neither the run exits 1. A contig line written from the dictionary
+  keeps `ID`, `length` and `AS` as `assembly`.
+- Every input must name the same samples as the first input that names any, in any column
+  order. The output's sample columns are the names in sorted order (`String.compareTo`),
+  each genotype written under its name. A record of an input with no samples gets `GT` and
+  `./.` per sample.
+- The header is htsjdk's `smartMergeHeaders` of the inputs: the first line of a key kept,
+  an `INFO` or `FORMAT` line of the same type and another `Number` turned to `Number=.`,
+  `Integer` against `Float` keeping the first, any other type pair exiting 1. It is written
+  as `VCFv4.2`.
+- Records sort by the header's `##contig` order, then `POS`. Records of one place keep
+  their order: the inputs in the order given, then the file order. With two or more
+  records, a record on a contig the header lacks exits 1 (Picard's `NullPointerException`);
+  one record alone is written, except into a `.vcf.gz` with its `.tbi`.
+- `--max-records-in-ram N` (default 500000, 1 or more) is Picard's: past N records each
+  record is written under the output header and read back before it is written, as Picard's
+  sort does. The sort itself holds at most 500000 records and 256 MiB, BGZF level 1 runs
+  under the first `--tmp-dir`.
+- A key the merged header lacks exits 1 at every `--validation-stringency`: Picard's writer
+  drops the option that would allow it.
+- `--create-index` (default true) writes the `.tbi` of a `.vcf.gz` and the `.idx` of a plain
+  `.vcf`. `--create-md5-file` is accepted and ignored.
+- A failed run leaves no new file and keeps an earlier `-o`; Picard leaves a header-only
+  file when its sort fails. An `-o` that is an input exits 2; Picard overwrites it.
+- In a chain it is a transform of a VCF stream that leaves the stream `sorted`, on the
+  chain's one VCF: `bammetrics chain calls.vcf.gz sort-vcf -o sorted.vcf.gz`. The lines are
+  held (spilled past the limits above) until the stream ends. A second input exits 2.
+- Python `sort_vcf(["c2.vcf", "c1.vcf"], output=...)` returns no rows.
 
 ### report
 

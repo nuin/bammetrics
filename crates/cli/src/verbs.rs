@@ -904,6 +904,17 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
         ..verb("gather-vcfs", "GatherVcfs", Files::Bam)
     },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "sorts one or more VCFs as Picard's SortVcf does: every record by contig, then              position, records of one place in input order, under the merged header with the              samples in sorted order; the inputs share their ##contig lines or take              --sequence-dictionary; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["SEQUENCE_DICTIONARY"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("sort-vcf", "SortVcf", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
