@@ -44,6 +44,7 @@ pub mod merging;
 pub mod order;
 mod site;
 mod site_header;
+pub mod sort;
 mod subset;
 
 pub use bit_set::MAX_DBSNP_PAGES;

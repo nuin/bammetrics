@@ -1,0 +1,243 @@
+//! Small text inputs read as Java reads them: the genotyping-array texts of
+//! wave W11 (`arrays`), and the PED, MAP and zCall thresholds files of wave
+//! W18 (`pedigree`).
+//!
+//! - [`read_text`] reads a file whole under a cap the caller gives, gunzipped
+//!   when asked, and decodes it as `FileReader` does ([`java_utf8`]).
+//! - [`read_lines`] splits text as `BufferedReader.readLine` does, under a
+//!   line length and a line count the caller gives.
+//! - [`split_java_spaces`], [`split_java_space`] and [`split_java_tab`] are
+//!   `String.split` with `\\s+`, `\\s` and `\t`.
+//!
+//! Each cap is an error that names it.
+
+use std::fs::File;
+use std::io::{BufReader, Read};
+use std::path::Path;
+
+use crate::error::{Error, Result};
+
+/// An error about the content of `path`.
+pub(crate) fn content_error(path: &Path, message: String) -> Error {
+    Error::Intervals {
+        path: path.to_path_buf(),
+        message,
+    }
+}
+
+/// The bytes of `path`, at most `cap`, inflated first when `gunzip` is
+/// set (gzip members in turn, as `GZIPInputStream` reads them).
+pub(crate) fn read_bytes(path: &Path, cap: u64, gunzip: bool) -> Result<Vec<u8>> {
+    let input = |source| Error::Input {
+        path: path.to_path_buf(),
+        source,
+    };
+    let file = File::open(path).map_err(input)?;
+    let mut bytes = Vec::new();
+    if gunzip {
+        crate::gzip::GzipReader::new(BufReader::new(file))
+            .take(cap + 1)
+            .read_to_end(&mut bytes)
+    } else {
+        file.take(cap + 1).read_to_end(&mut bytes)
+    }
+    .map_err(input)?;
+    if bytes.len() as u64 > cap {
+        return Err(content_error(
+            path,
+            format!("over {cap} bytes, the most a text input may hold"),
+        ));
+    }
+    Ok(bytes)
+}
+
+/// The whole of `path` as text, at most `cap` bytes, decoded as
+/// `FileReader` decodes it.
+pub(crate) fn read_text(path: &Path, cap: u64) -> Result<String> {
+    Ok(java_utf8(&read_bytes(path, cap, false)?))
+}
+
+/// `bytes` decoded as Java's UTF-8 decoder decodes them: each malformed
+/// sequence becomes one U+FFFD, as in `String::from_utf8_lossy`, except an
+/// encoded surrogate (`ED A0..BF 80..BF`), which Java reads as one
+/// malformed sequence of three bytes and Rust as three.
+pub(crate) fn java_utf8(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len());
+    let mut rest = bytes;
+    loop {
+        match std::str::from_utf8(rest) {
+            Ok(text) => {
+                out.push_str(text);
+                return out;
+            }
+            Err(error) => {
+                let (valid, bad) = rest.split_at(error.valid_up_to());
+                out.push_str(std::str::from_utf8(valid).unwrap_or_default());
+                out.push('\u{FFFD}');
+                let skip = match bad {
+                    [0xED, 0xA0..=0xBF, 0x80..=0xBF, ..] => 3,
+                    _ => error.error_len().unwrap_or(bad.len()),
+                };
+                rest = &bad[skip..];
+            }
+        }
+    }
+}
+
+/// The lines of `text` as `BufferedReader.readLine` returns them: ended by
+/// `\n`, `\r` or `\r\n`, no empty line after a final line end. A line over
+/// `max_line_bytes` or a line past `max_lines` is an error.
+pub(crate) fn read_lines<'a>(
+    path: &Path,
+    text: &'a str,
+    max_line_bytes: usize,
+    max_lines: usize,
+) -> Result<Vec<&'a str>> {
+    let mut lines = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        let (line, skip) = match rest.find(['\n', '\r']) {
+            Some(end) => (
+                &rest[..end],
+                end + 1 + usize::from(rest[end..].starts_with("\r\n")),
+            ),
+            None => (rest, rest.len()),
+        };
+        if line.len() > max_line_bytes {
+            return Err(content_error(
+                path,
+                format!("line {} is over {max_line_bytes} bytes", lines.len() + 1),
+            ));
+        }
+        if lines.len() == max_lines {
+            return Err(content_error(
+                path,
+                format!("over {max_lines} lines, the most a text input may hold"),
+            ));
+        }
+        lines.push(line);
+        rest = &rest[skip..];
+    }
+    Ok(lines)
+}
+
+/// Java's `\s`: space, tab, line feed, vertical tab, form feed, carriage
+/// return.
+pub(crate) fn is_java_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r')
+}
+
+/// `line.split("\\s+")`: the text between runs of [`is_java_space`], an
+/// empty first field when the line starts with a space, no empty field at
+/// the end, and the whole line when it holds no space.
+pub(crate) fn split_java_spaces(line: &str) -> Vec<&str> {
+    if !line.contains(is_java_space) {
+        return vec![line];
+    }
+    let mut fields = Vec::new();
+    if line.starts_with(is_java_space) {
+        fields.push("");
+    }
+    fields.extend(line.split(is_java_space).filter(|f| !f.is_empty()));
+    // Only the leading empty field can be left at the end: a line of
+    // spaces splits into no field.
+    if fields.len() == 1 && fields[0].is_empty() {
+        fields.clear();
+    }
+    fields
+}
+
+/// `String.split` on a one-character delimiter: every field, empty ones
+/// inside kept, trailing empty fields dropped, the whole text when the
+/// delimiter is absent (so `""` is one empty field).
+fn split_java_on(line: &str, delimiter: impl Fn(char) -> bool + Copy) -> Vec<&str> {
+    if !line.contains(delimiter) {
+        return vec![line];
+    }
+    let mut fields: Vec<&str> = line.split(delimiter).collect();
+    while fields.last().is_some_and(|f| f.is_empty()) {
+        fields.pop();
+    }
+    fields
+}
+
+/// `line.split("\\s")`: one field per [`is_java_space`] character.
+pub(crate) fn split_java_space(line: &str) -> Vec<&str> {
+    split_java_on(line, is_java_space)
+}
+
+/// `line.split("\t")`.
+pub(crate) fn split_java_tab(line: &str) -> Vec<&str> {
+    split_java_on(line, |c| c == '\t')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lines_end_as_read_line_ends_them() {
+        let path = Path::new("x");
+        let lines = |text| read_lines(path, text, 8, 4);
+        assert_eq!(lines("a\r\nb\rc\n").unwrap(), ["a", "b", "c"]);
+        assert_eq!(lines("a\n\nb").unwrap(), ["a", "", "b"]);
+        assert!(lines("").unwrap().is_empty());
+        let error = lines("123456789").unwrap_err().to_string();
+        assert!(error.ends_with("line 1 is over 8 bytes"), "{error}");
+        let error = lines("a\nb\nc\nd\ne").unwrap_err().to_string();
+        assert!(
+            error.ends_with("over 4 lines, the most a text input may hold"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn malformed_bytes_decode_as_java_decodes_them() {
+        assert_eq!(java_utf8(b"S\xED\xA0\x80"), "S\u{FFFD}");
+        assert_eq!(java_utf8(b"S\xED\xBF\xBFx"), "S\u{FFFD}x");
+        assert_eq!(java_utf8(b"\xC0\x80"), "\u{FFFD}\u{FFFD}");
+        assert_eq!(java_utf8(b"a\xE2\x82"), "a\u{FFFD}");
+        assert_eq!(java_utf8(b"\xFFb\xED\x9F\xBF"), "\u{FFFD}b\u{D7FF}");
+        assert_eq!(java_utf8("\u{1F600}".as_bytes()), "\u{1F600}");
+        assert_eq!(java_utf8(b"\xF0\x9F\x98"), "\u{FFFD}");
+    }
+
+    #[test]
+    fn spaces_split_as_java_splits() {
+        assert_eq!(split_java_spaces("a\tb  c "), ["a", "b", "c"]);
+        assert_eq!(split_java_spaces(" a b"), ["", "a", "b"]);
+        assert_eq!(split_java_spaces(""), [""]);
+        assert!(split_java_spaces("   ").is_empty());
+        assert_eq!(split_java_spaces("abc"), ["abc"]);
+        assert_eq!(split_java_spaces("a\u{0B}b\u{A0}c"), ["a", "b\u{A0}c"]);
+    }
+
+    #[test]
+    fn one_space_and_tab_split_as_java_splits() {
+        assert_eq!(split_java_space("a  b\t"), ["a", "", "b"]);
+        assert_eq!(split_java_space(" a"), ["", "a"]);
+        assert_eq!(split_java_space(""), [""]);
+        assert!(split_java_space(" \t").is_empty());
+        assert_eq!(split_java_space("a\u{A0}b"), ["a\u{A0}b"]);
+        assert_eq!(split_java_tab("a\t\tb\t\t"), ["a", "", "b"]);
+        assert_eq!(split_java_tab("a b"), ["a b"]);
+        assert_eq!(split_java_tab(""), [""]);
+        assert!(split_java_tab("\t").is_empty());
+    }
+
+    #[test]
+    fn text_over_its_cap_is_refused() {
+        let dir =
+            std::env::temp_dir().join(format!("bammetrics-text-input-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("scratch directory");
+        let path = dir.join("t.txt");
+        std::fs::write(&path, "abcde").expect("write");
+        assert_eq!(read_text(&path, 5).expect("five"), "abcde");
+        let error = read_text(&path, 4).unwrap_err().to_string();
+        assert!(
+            error.ends_with("over 4 bytes, the most a text input may hold"),
+            "{error}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
