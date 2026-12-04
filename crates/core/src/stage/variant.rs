@@ -265,6 +265,11 @@ const VARIANT_TAPS: &[VariantTapRow] = &[
             crate::genotype_concordance::CONTINGENCY_EXTENSION,
         ],
     },
+    VariantTapRow {
+        tool: "FindMendelianViolations",
+        build: crate::find_mendelian_violations::variant_tap,
+        extensions: &[crate::find_mendelian_violations::EXTENSION],
+    },
 ];
 
 fn tap_row(tool: &Tool) -> Option<&'static VariantTapRow> {

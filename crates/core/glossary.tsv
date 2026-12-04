@@ -857,3 +857,17 @@ picard.sam.SamComparisonMetric	DUPLICATE_MARKINGS_DIFFER	int	Pairs of primary re
 picard.sam.SamComparisonMetric	ARE_EQUAL	string	Y when the headers are equal (LENIENT_HEADER leaves out SP, AS, M5, UR and the @PG lines), MISSING_LEFT, MISSING_RIGHT, MAPPINGS_DIFFER, UNMAPPED_LEFT, UNMAPPED_RIGHT and DUPLICATE_MARKINGS_DIFFER are all 0 and the records were compared; else N.
 CompareSAMs	BIN	string	Histogram key under COMPARE_MQ: LEFT,RIGHT, the mapping qualities of one pair of primary records in the left and the right file. Rows are in text order, so 10,3 comes before 2,2.
 CompareSAMs	VALUE	float	Pairs of primary records with the mapping qualities of BIN, whatever their places and flags.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	FAMILY_ID	string	Family ID of the trio, the first field of its PED line.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	MOTHER	string	Sample name of the mother, the maternal ID of the PED line.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	FATHER	string	Sample name of the father, the paternal ID of the PED line.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	OFFSPRING	string	Sample name of the offspring, the individual ID of the PED line.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	OFFSPRING_SEX	string	Sex of the offspring from the PED sex code: Male (1), Female (2), Unknown (any other code).
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_VARIANT_SITES	int	Biallelic SNP sites where the trio passed every filter (calls, qualities, depths, allele balance) and was judged; a het offspring on a haploid region counts here and nowhere else.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_DIPLOID_DENOVO	int	Diploid sites where both parents are hom-ref and the offspring carries the alternate allele.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HOMVAR_HOMVAR_HET	int	Diploid sites where both parents are hom-var and the offspring is het.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HOMREF_HOMVAR_HOM	int	Diploid sites where one parent is hom-ref, the other hom-var, and the offspring is homozygous.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HOM_HET_HOM	int	Diploid sites where one parent is homozygous, the other het, and the offspring is homozygous for the allele neither parent shares.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HAPLOID_DENOVO	int	Haploid sites (a male offspring on X outside the pseudo-autosomal regions, or on Y) where the offspring's alternate allele is absent from the parent it inherits from.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HAPLOID_OTHER	int	Haploid sites where the offspring is hom-ref and the parent it inherits from carries no reference allele.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_OTHER	int	Diploid violations of no other type, such as two hom-var parents and a hom-ref offspring.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	TOTAL_MENDELIAN_VIOLATIONS	int	Sum of the seven violation counts.

@@ -573,8 +573,111 @@
   },
   {
     "tool": "FindMendelianViolations",
-    "run": false,
-    "reason": "writes a text report, not a VCF"
+    "run": true,
+    "picard_args": [
+      "I=mendelian_trio.vcf.gz",
+      "TRIOS=mendelian_present.ped",
+      "O=mv.txt",
+      "VCF_DIR=."
+    ],
+    "error": null,
+    "added": [
+      "##INFO=<ID=AC_Orig,Number=A,Type=Integer,Description=\"Original AC\">",
+      "##INFO=<ID=AF_Orig,Number=A,Type=Float,Description=\"Original AF\">",
+      "##INFO=<ID=AN_Orig,Number=1,Type=Integer,Description=\"Original AN\">",
+      "##INFO=<ID=MV,Number=1,Type=String,Description=\"Type of mendelian violation.\">"
+    ],
+    "removed": [],
+    "rewritten": [
+      {
+        "key": [
+          "#CHROM"
+        ],
+        "input": "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tdad\tfather2\tkid\tmom\tmother2\tsib1\tsib2",
+        "output": "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tmom\tdad\tkid"
+      }
+    ],
+    "reordered": true,
+    "volatile": [],
+    "input_header": [
+      "##fileformat=VCFv4.2",
+      "##FILTER=<ID=LowQual,Description=\"Low quality\">",
+      "##INFO=<ID=AC,Number=A,Type=Integer,Description=\"Allele count\">",
+      "##INFO=<ID=AF,Number=A,Type=Float,Description=\"Allele frequency\">",
+      "##INFO=<ID=AN,Number=1,Type=Integer,Description=\"Allele number\">",
+      "##INFO=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">",
+      "##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">",
+      "##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"Genotype quality\">",
+      "##FORMAT=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">",
+      "##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allele depths\">",
+      "##FORMAT=<ID=PL,Number=G,Type=Integer,Description=\"Likelihoods\">",
+      "##FORMAT=<ID=GL,Number=G,Type=Float,Description=\"Log likelihoods\">",
+      "##contig=<ID=1,length=200000>",
+      "##contig=<ID=X,length=155270560>",
+      "##contig=<ID=Y,length=59373566>",
+      "##contig=<ID=MT,length=16569>",
+      "##contig=<ID=chrX,length=156040895>",
+      "##contig=<ID=nolength>",
+      "##contig=<ID=short,length=1000>",
+      "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tdad\tfather2\tkid\tmom\tmother2\tsib1\tsib2"
+    ],
+    "output_header": [
+      "##fileformat=VCFv4.2",
+      "##FILTER=<ID=LowQual,Description=\"Low quality\">",
+      "##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allele depths\">",
+      "##FORMAT=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">",
+      "##FORMAT=<ID=GL,Number=G,Type=Float,Description=\"Log likelihoods\">",
+      "##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"Genotype quality\">",
+      "##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">",
+      "##FORMAT=<ID=PL,Number=G,Type=Integer,Description=\"Likelihoods\">",
+      "##INFO=<ID=AC,Number=A,Type=Integer,Description=\"Allele count\">",
+      "##INFO=<ID=AC_Orig,Number=A,Type=Integer,Description=\"Original AC\">",
+      "##INFO=<ID=AF,Number=A,Type=Float,Description=\"Allele frequency\">",
+      "##INFO=<ID=AF_Orig,Number=A,Type=Float,Description=\"Original AF\">",
+      "##INFO=<ID=AN,Number=1,Type=Integer,Description=\"Allele number\">",
+      "##INFO=<ID=AN_Orig,Number=1,Type=Integer,Description=\"Original AN\">",
+      "##INFO=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">",
+      "##INFO=<ID=MV,Number=1,Type=String,Description=\"Type of mendelian violation.\">",
+      "##contig=<ID=1,length=200000>",
+      "##contig=<ID=X,length=155270560>",
+      "##contig=<ID=Y,length=59373566>",
+      "##contig=<ID=MT,length=16569>",
+      "##contig=<ID=chrX,length=156040895>",
+      "##contig=<ID=nolength>",
+      "##contig=<ID=short,length=1000>",
+      "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tmom\tdad\tkid"
+    ],
+    "output_kind": "plain",
+    "index": null,
+    "line_ending": "LF",
+    "trailing_newline": true,
+    "input_kind": "bgzf",
+    "extra_outputs": [
+      {
+        "name": "F2.vcf",
+        "output_kind": "plain",
+        "index": null
+      }
+    ],
+    "variants": [
+      {
+        "label": "founder_rows_fail",
+        "picard_args": [
+          "I=mendelian_trio.vcf.gz",
+          "TRIOS=mendelian_founders.ped",
+          "O=mv.txt",
+          "VCF_DIR=."
+        ],
+        "error": "Exception in thread \"main\" htsjdk.tribble.TribbleException$InvalidHeader: Your input file has a malformed header: BUG: VCF header has duplicate sample names",
+        "added": [],
+        "removed": [],
+        "rewritten": [],
+        "reordered": false,
+        "volatile": [],
+        "output_kind": null,
+        "index": null
+      }
+    ]
   },
   {
     "tool": "FixVcfHeader",

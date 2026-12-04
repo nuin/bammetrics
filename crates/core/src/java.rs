@@ -925,3 +925,92 @@ mod utf8_tests {
         assert_eq!(decode_utf8(b"plain"), "plain");
     }
 }
+
+/// The iteration order of a `HashMap` whose keys (given in first-seen
+/// order by their `hashCode`, no repeats) were added by `computeIfAbsent`,
+/// as `Collectors.groupingBy` adds them: a new key goes to the head of its
+/// bin, the table doubles before an insertion once the map holds more than
+/// three quarters of it, and a bin that reaches 8 entries in a table under
+/// 64 slots doubles the table. `None` when a bin would become a tree.
+pub fn compute_if_absent_order(hashes: &[i32]) -> Option<Vec<usize>> {
+    let bin = |hash: i32, capacity: usize| (spread(hash) & (capacity as i32 - 1)) as usize;
+    // `resize`: each bin split in two, its order kept.
+    let grow = |bins: &Vec<Vec<usize>>, capacity: usize| {
+        let mut grown: Vec<Vec<usize>> = vec![Vec::new(); capacity * 2];
+        for list in bins {
+            for &i in list {
+                grown[bin(hashes[i], capacity * 2)].push(i);
+            }
+        }
+        grown
+    };
+    let mut capacity = 16;
+    let mut bins: Vec<Vec<usize>> = vec![Vec::new(); capacity];
+    for (size, &hash) in hashes.iter().enumerate() {
+        if size > capacity * 3 / 4 {
+            bins = grow(&bins, capacity);
+            capacity *= 2;
+        }
+        let at = bin(hash, capacity);
+        let before = bins[at].len();
+        bins[at].insert(0, size);
+        if before >= TREEIFY_THRESHOLD - 1 {
+            if capacity >= MIN_TREEIFY_CAPACITY {
+                return None;
+            }
+            bins = grow(&bins, capacity);
+            capacity *= 2;
+        }
+    }
+    Some(bins.into_iter().flatten().collect())
+}
+
+#[cfg(test)]
+mod compute_if_absent_tests {
+    use super::*;
+
+    /// Each expectation is the `keySet()` order OpenJDK printed for
+    /// `Stream.of(keys).collect(Collectors.groupingBy(s -> s))`.
+    #[test]
+    fn grouping_by_puts_a_new_key_first_in_its_bin() {
+        let keys = [
+            "F1|dad|mom|kid",
+            "F2|father2|mother2|sib1",
+            "F2|father2|mother2|sib2",
+        ];
+        let hashes: Vec<i32> = keys.iter().map(|k| string_hash_code(k)).collect();
+        assert_eq!(compute_if_absent_order(&hashes), Some(vec![1, 0, 2]));
+        assert_eq!(hash_map_order(&keys), [0, 1, 2]);
+        let check = |keys: Vec<String>, java: &str| {
+            let hashes: Vec<i32> = keys.iter().map(|k| string_hash_code(k)).collect();
+            let order = compute_if_absent_order(&hashes).expect("no tree");
+            let got: Vec<&str> = order.iter().map(|&i| keys[i].as_str()).collect();
+            assert_eq!(got.join(", "), java);
+        };
+        // Twenty keys: the table grows to 32 slots before the 14th.
+        check(
+            (0..20).map(|i| format!("k{i}")).collect(),
+            "k0, k1, k2, k3, k4, k11, k5, k10, k6, k13, k7, k12, k8, k15, k9, k14, k17, k16, \
+             k19, k18",
+        );
+        // Eight keys of one hash code: reversed in their bin.
+        let mut same = Vec::new();
+        for x in ["Aa", "BB"] {
+            for y in ["Aa", "BB"] {
+                for z in ["Aa", "BB"] {
+                    same.push(format!("{x}{y}{z}"));
+                }
+            }
+        }
+        check(
+            same,
+            "BBBBBB, BBBBAa, BBAaBB, BBAaAa, AaBBBB, AaBBAa, AaAaBB, AaAaAa",
+        );
+        // Thirteen keys stay in 16 slots.
+        check(
+            (0..13).map(|i| format!("t{}", i * 7)).collect(),
+            "t63, t84, t21, t42, t7, t56, t77, t14, t35, t49, t28, t70, t0",
+        );
+        assert_eq!(compute_if_absent_order(&[7; 11]), None);
+    }
+}

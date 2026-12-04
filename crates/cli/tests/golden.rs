@@ -252,6 +252,11 @@ fn documented_sort_vcf_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_find_mendelian_violations_commands_on_the_fixtures() {
+    check(MENDELIAN_CASES);
+}
+
+#[test]
 fn documented_sam_format_converter_commands_on_the_fixtures() {
     check(SAM_FORMAT_CONVERTER_CASES);
 }
@@ -395,6 +400,7 @@ fn case_names_are_unique() {
         .chain(VCF_GATHER_CASES)
         .chain(SORT_VCF_CASES)
         .chain(MERGE_VCFS_CASES)
+        .chain(MENDELIAN_CASES)
         .chain(pdf_cases)
         .map(|c| c.name)
         .chain(RESUME_CASES.iter().map(|s| s.name))

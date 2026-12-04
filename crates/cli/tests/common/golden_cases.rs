@@ -135,6 +135,12 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VS_PART_B", "tests/data/vcf_sort/part_b.vcf"),
     ("VS_NOCONTIGS", "tests/data/vcf_sort/nocontigs.vcf"),
     ("VS_DICT", "tests/data/vcf_sort/ref.dict"),
+    ("MV_TRIO_GZ", "tests/data/mendelian/trio.vcf.gz"),
+    ("MV_TRIO", "tests/data/mendelian/trio.vcf"),
+    ("MV_NO_PL", "tests/data/mendelian/no_pl.vcf.gz"),
+    ("MV_FAMILIES", "tests/data/mendelian/families.ped"),
+    ("MV_PRESENT", "tests/data/mendelian/present.ped"),
+    ("MV_FOUNDERS", "tests/data/mendelian/founders.ped"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1487,6 +1493,21 @@ pub const MERGE_VCFS_CASES: &[Case] = &[
     case!("error_chain_merge_vcfs_on_bam", "chain", "MD", "merge-vcfs", "-o", "OUT/r"),
 ];
 
+/// `FindMendelianViolations` (wave W18, `tests/data/make_mendelian_fixtures.py`):
+/// the Picard face, the verb, `VCF_DIR`, the tap of a VCF chain and the errors.
+#[rustfmt::skip]
+pub const MENDELIAN_CASES: &[Case] = &[
+    case!("picard_find_mendelian_violations", "FindMendelianViolations", "I=MV_TRIO_GZ", "TRIOS=MV_FAMILIES", "O=OUT/mv.txt"),
+    case!("picard_find_mendelian_violations_vcf_dir", "FindMendelianViolations", "I=MV_TRIO_GZ", "TRIOS=MV_PRESENT", "VCF_DIR=OUT", "MIN_GQ=20", "O=OUT/mv.txt"),
+    case!("picard_find_mendelian_violations_founders", "FindMendelianViolations", "I=MV_TRIO", "PED=MV_FOUNDERS", "VCF_DIR=OUT", "O=OUT/mv.txt"),
+    case!("verb_find_mendelian_violations", "find-mendelian-violations", "MV_TRIO", "--trios", "MV_PRESENT", "--skip-chroms", "null", "--min-het-fraction", "0.5", "-o", "OUT/mv.txt"),
+    case!("error_find_mendelian_violations_sex_chroms", "FindMendelianViolations", "I=MV_TRIO_GZ", "TRIOS=MV_FAMILIES", "MALE_CHROMS=X", "O=OUT/mv.txt"),
+    case!("error_find_mendelian_violations_no_pl", "find-mendelian-violations", "MV_NO_PL", "--trios", "MV_FAMILIES", "-o", "OUT/mv.txt"),
+    case!("chain_find_mendelian_violations", "chain", "MV_TRIO_GZ", "filter-vcf", "--min-dp", "25", "find-mendelian-violations", "--trios", "MV_FAMILIES", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_find_mendelian_violations_vcf_dir", "chain", "MV_TRIO_GZ", "find-mendelian-violations", "--trios", "MV_FAMILIES", "--vcf-dir", "OUT", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_find_mendelian_violations_on_bam", "chain", "MD", "find-mendelian-violations", "--trios", "MV_FAMILIES", "-o", "OUT/r"),
+];
+
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
 /// verb, and the errors Picard gives or bammetrics adds.
 #[rustfmt::skip]
@@ -2308,6 +2329,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         FIX_VCF_HEADER_CASES,
         VCF_GATHER_CASES,
         MERGE_VCFS_CASES,
+        MENDELIAN_CASES,
     ]
     .into_iter()
     .flatten()

@@ -392,6 +392,7 @@ table.
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
 | `sort-vcf` | SortVcf (VCFs, as positionals or `-i`; `--sequence-dictionary`, `--max-records-in-ram`, `--tmp-dir`) | `-o` VCF: every record sorted by contig and position, a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `merge-vcfs` | MergeVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input merged by contig and start under the merged header |
+| `find-mendelian-violations` | FindMendelianViolations (a VCF, no index needed; `--trios` a PED file; `--min-gq`, `--min-dp`, `--min-het-fraction`, `--skip-chroms`, `--male-chroms`, `--female-chroms`, `--pseudo-autosomal-regions`, `--tab-mode`) | `-o` the MendelianViolationMetrics file; `--vcf-dir` one VCF of violations per family |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2710,6 +2711,54 @@ into one VCF.
   `-o` that is an input or a list exits 2.
 - Not a chain step on either stream kind: it reads several VCF files.
 - Python `merge_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
+
+### find-mendelian-violations
+
+```bash
+bammetrics find-mendelian-violations calls.vcf.gz --trios family.ped -o mv.txt
+bammetrics find-mendelian-violations calls.vcf.gz --trios family.ped --vcf-dir violations -o mv.txt
+bammetrics FindMendelianViolations I=calls.vcf.gz TRIOS=family.ped O=mv.txt MIN_GQ=20
+bammetrics chain calls.vcf.gz filter-vcf find-mendelian-violations --trios family.ped -o out.vcf.gz
+```
+
+Picard 3.5.0's `FindMendelianViolations`: per trio of the PED file, the variant sites where
+the trio could be judged (`NUM_VARIANT_SITES`) and the violations of Mendelian inheritance by
+type, one `MendelianViolationMetrics` row per trio.
+
+- The PED is read as Picard reads it: six fields split at whitespace (each tab with
+  `--tab-mode`), a line with another count skipped with Picard's `ERROR` line, a later line of
+  an individual replacing the earlier, rows in `String.compareTo` order of the individual. A
+  trio whose mother, father or offspring is not a sample of the VCF is dropped with Picard's
+  `WARNING` line; a founder row (`0 0`) is one. A sex that is not an integer exits 1.
+- A trio is judged at a record that is not filtered, has an alternate and is not on
+  `--skip-chroms` (`MT`, `chrM`), when its three genotypes hold no no-call, only one-base
+  alleles, at most two alleles in all and a variant; a het offspring needs an allele balance
+  of `--min-het-fraction` (0.3); the parents a `GQ` of `--min-gq` (30), a de novo offspring
+  `PL[0]` of it and any other offspring its `GQ`; all three a `DP` of `--min-dp` (0; a
+  missing `DP` is -1). A male offspring is haploid on `--female-chroms` (`X`, `chrX`) outside
+  `--pseudo-autosomal-regions` (GRCh37 and GRCh38 regions of X) and on `--male-chroms` (`Y`,
+  `chrY`), where an offspring of another sex is skipped. A de novo candidate without `PL`
+  (or `GL`), a one-allele call of a diploid offspring and an `AD` shorter than the
+  offspring's allele exit 1, as Picard's run fails.
+- The VCF is read whole and needs no index (Picard needs one). Only records on a `##contig`
+  line with a length, at a position from 1 to that length, are judged, as Picard's queries
+  find them; a VCF without `##contig` lines exits 1. `--thread-count` must be at least 1 and
+  changes nothing.
+- Rows come in the order of the `HashMap` Picard groups them in, keyed
+  `FAMILY|FATHER|MOTHER|OFFSPRING`.
+- `--vcf-dir DIR` (an existing directory) gets `FAMILY.vcf` (the name made safe as htsjdk
+  makes it) per family: the violations of its trios in contig and position order, the first
+  of two at one place kept, `MV`, `AC_Orig`, `AF_Orig`, `AN_Orig` added, under the input's
+  header lines and four `##INFO` lines, the samples mother, father and offspring of the last
+  trio of the family. A file is written only for a trio whose three samples are in the VCF and
+  differ; Picard 3.5.0 also writes one for every other row and fails on a founder row after
+  the metrics file. A key the header lacks exits 1 under `--validation-stringency STRICT`.
+  Every byte is computed before the first file is written; the family files are renamed into
+  place as one set, then the metrics file is written.
+- A failed run keeps an earlier `-o`. An `-o` that is an input exits 1.
+- A tap of a VCF chain: `PREFIX.mendelian_violation_metrics`; `--vcf-dir` exits 2 there.
+- Python `find_mendelian_violations("calls.vcf.gz", trios="family.ped", output=...)` returns
+  the rows.
 
 ### report
 

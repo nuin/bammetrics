@@ -1,0 +1,11 @@
+## argv
+FindMendelianViolations
+I=tests/data/mendelian/trio.vcf.gz
+TRIOS=tests/data/mendelian/families.ped
+MALE_CHROMS=X
+O=OUT/mv.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: The following chromosomes were listed as both male and female sex chromosomes: [X]

@@ -244,7 +244,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     if kind == Kind::Variants && !super::is_step(verb) {
         return super::usage(format!(
             "{place}: {} reads a {} file of its own: it cannot be a step; a VCF stream takes \
-             write, the taps variant-calling and genotype-concordance, the transforms \
+             write, the taps variant-calling, genotype-concordance and \
+             find-mendelian-violations, the transforms \
              make-sites-only-vcf, rename-sample-in-vcf, update-vcf-sequence-dictionary, \
              filter-vcf, fix-vcf-header and sort-vcf, and the split split-vcfs",
             verb.class, verb.input
@@ -269,8 +270,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
         Kind::Variants => error.hint(
             "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf, \
              rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf, fix-vcf-header \
-             and sort-vcf are transforms, split-vcfs a split, variant-calling and \
-             genotype-concordance are taps",
+             and sort-vcf are transforms, split-vcfs a split, variant-calling, \
+             genotype-concordance and find-mendelian-violations are taps",
         ),
         Kind::Alignments => error.hint(format!(
             "give the chain a VCF source: bammetrics chain calls.vcf.gz {} ...",

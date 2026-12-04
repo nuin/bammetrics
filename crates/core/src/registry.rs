@@ -442,6 +442,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::gather_vcfs::TOOL,
     &crate::sort_vcf::TOOL,
     &crate::merge_vcfs::TOOL,
+    &crate::find_mendelian_violations::TOOL,
 ];
 
 /// The tool named `name`.
@@ -1604,8 +1605,10 @@ mod tests {
         for tool in TOOLS {
             for opt in tool.table() {
                 let name = opt.picard();
-                let looks_written =
-                    name.contains("OUT") || name.starts_with("PER_") || name == "GAPS_FILE";
+                let looks_written = name.contains("OUT")
+                    || name.starts_with("PER_")
+                    || name == "GAPS_FILE"
+                    || name == "VCF_DIR";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
                 }

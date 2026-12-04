@@ -1,0 +1,23 @@
+## argv
+FindMendelianViolations
+I=tests/data/mendelian/trio.vcf.gz
+TRIOS=tests/data/mendelian/families.ped
+O=OUT/mv.txt
+## exit
+0
+## stdout
+## stderr
+WARNING FindMendelianViolations Removing trio due to the following missing samples in VCF: [absent_mom, absent_dad, absent_kid]
+## file mv.txt
+## htsjdk.samtools.metrics.StringHeader
+# FindMendelianViolations INPUT=tests/data/mendelian/trio.vcf.gz TRIOS=tests/data/mendelian/families.ped OUTPUT=OUT/mv.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.vcf.MendelianViolations.MendelianViolationMetrics
+FAMILY_ID	MOTHER	FATHER	OFFSPRING	OFFSPRING_SEX	NUM_VARIANT_SITES	NUM_DIPLOID_DENOVO	NUM_HOMVAR_HOMVAR_HET	NUM_HOMREF_HOMVAR_HOM	NUM_HOM_HET_HOM	NUM_HAPLOID_DENOVO	NUM_HAPLOID_OTHER	NUM_OTHER	TOTAL_MENDELIAN_VIOLATIONS
+F2	mother2	father2	sib1	Female	2	1	0	0	0	0	0	0	1
+F1	mom	dad	kid	Male	63	21	2	5	7	7	2	2	46
+F2	mother2	father2	sib2	Male	12	4	0	0	0	6	1	0	11
+
+

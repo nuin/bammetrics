@@ -92,6 +92,25 @@ impl SampleSubset {
         }
     }
 
+    /// The edit of records read under `input` into `output`, whose sample
+    /// columns are given: column `i` of `output` takes the genotype of
+    /// input column `picks[i]`, or a no-call for `None`, as
+    /// `GenotypesContext.subsetToSamples` and then `VCFEncoder` write a
+    /// header sample the context lacks. `output` keeps its order.
+    pub fn with_picks(
+        input: &VcfHeader,
+        output: Arc<VcfHeader>,
+        picks: Vec<Option<usize>>,
+    ) -> Self {
+        Self {
+            rules: Rules::of(input.site()),
+            percent: input.minor() >= 3,
+            output,
+            picks,
+            allow_missing: false,
+        }
+    }
+
     /// Write a `FORMAT` key the header lacks as read in place of failing
     /// ([`super::Encoder::allow_missing_fields`]).
     pub fn allow_missing_fields(&mut self, allow: bool) {

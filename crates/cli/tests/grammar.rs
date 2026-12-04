@@ -20,6 +20,8 @@ const MD: &str = "tests/data/markdup.bam";
 const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
+const TRIO: &str = "tests/data/mendelian/trio.vcf.gz";
+const PED: &str = "tests/data/mendelian/families.ped";
 const MT: &str = "tests/data/mt_copy_number.bam";
 const INDEX_DEPTH: &str = "tests/data/index_depth.bam";
 
@@ -899,6 +901,14 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_args: strings(&[&format!("I={}", built.vcf)]),
             option: Some(("CREATE_INDEX", "false")),
             picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "find-mendelian-violations",
+            class: "FindMendelianViolations",
+            verb_args: strings(&[TRIO, "--trios", PED]),
+            picard_args: strings(&[&format!("I={TRIO}"), &format!("TRIOS={PED}")]),
+            option: Some(("MIN_GQ", "20")),
+            picard_outputs: single,
         },
     ]
 }
