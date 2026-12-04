@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.36.0
+
+Wave W18: five Picard VCF tools (`SortVcf`, `MergeVcfs`, `FindMendelianViolations`, `CombineGenotypingArrayVcfs`, `MergePedIntoVcf`) and the shared pieces vcf-sort-merge and ped-reader. Filled by the last task of the wave.
+
 ## 0.35.0
 
 Wave W17: five Picard VCF tools and the tribble `.idx` of a plain VCF. 82 registry tools (77 at 0.34.7). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 29 refusals); four are transforms of a VCF stream. Decisions D257 to D268 in docs/07; D238 and D246 amended. No change in metric output.
