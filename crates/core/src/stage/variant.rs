@@ -145,6 +145,10 @@ pub type BuildVariantSink = Box<dyn FnOnce(&Arc<VcfHeader>) -> Result<Box<dyn Va
 /// it only while a step in front holds it.
 pub type BuildVariantTransform =
     Box<dyn FnOnce(&mut Arc<VcfHeader>) -> Result<Box<dyn VariantTransform>>>;
+/// Builds the `write` step from the header at its position and whether the
+/// last transform in front writes a `.tbi` with no dictionary
+/// ([`VariantTransformRow::tabix_without_dictionary`]).
+pub type BuildVariantWrite = Box<dyn FnOnce(&Arc<VcfHeader>, bool) -> Result<Box<dyn VariantSink>>>;
 
 pub enum VariantStepKind {
     /// A step that reads the lines of its position and fails alone.
@@ -153,8 +157,10 @@ pub enum VariantStepKind {
     Sink(BuildVariantSink),
     /// The `write` step: a sink that stops the chain when it fails and, after
     /// a transform, takes the lines as the transform left them.
-    Write(BuildVariantSink),
-    Transform(BuildVariantTransform),
+    Write(BuildVariantWrite),
+    /// A transform, and whether its tool writes a `.tbi` with no
+    /// dictionary under a header with no `##contig` line.
+    Transform(BuildVariantTransform, bool),
 }
 
 /// One step of a variant chain.
@@ -175,20 +181,29 @@ impl VariantStep {
     pub fn transform(label: &str, build: BuildVariantTransform) -> Self {
         Self {
             label: label.to_owned(),
-            kind: VariantStepKind::Transform(build),
+            kind: VariantStepKind::Transform(build, false),
         }
     }
 
     /// The `write` step: the lines of its position into a VCF at `path`,
     /// as htsjdk writes them. An index asked for under a header with no
     /// `##contig` line is refused before the file is made, as Picard's
-    /// `VcfFormatConverter` refuses it.
+    /// `VcfFormatConverter` refuses it, unless the last transform in front
+    /// is a tool that writes such a `.tbi` itself (`FilterVcf`,
+    /// `RenameSampleInVcf`, `FixVcfHeader`) and `path` is block-compressed:
+    /// the `.tbi` then lists the record contigs at length 0, as the tool's
+    /// (docs/07 D264).
     pub fn write(path: &Path, options: VcfOptions) -> Self {
         let path = path.to_path_buf();
         Self {
             label: "write".to_owned(),
-            kind: VariantStepKind::Write(Box::new(move |header| {
-                if options.index && header.dictionary().is_none() {
+            kind: VariantStepKind::Write(Box::new(move |header, tabix_without_dictionary| {
+                let bgzf =
+                    crate::vcf_writer::VcfFormat::of(&path)? == crate::vcf_writer::VcfFormat::Bgzf;
+                if options.index
+                    && header.dictionary().is_none()
+                    && !(tabix_without_dictionary && bgzf)
+                {
                     return Err(crate::vcf_writer::no_dictionary_refusal(&path));
                 }
                 let writer = VcfWriter::create_shared(&path, Arc::clone(header), options)?;
@@ -287,7 +302,10 @@ impl VariantStep {
         let Some(row) = transform_row(tool) else {
             return Ok(None);
         };
-        Ok(Some(Self::transform(tool.name, (row.build)(inv)?)))
+        Ok(Some(Self {
+            label: tool.name.to_owned(),
+            kind: VariantStepKind::Transform((row.build)(inv)?, row.tabix_without_dictionary),
+        }))
     }
 
     /// The registry tool `tool` as a split of a variant stream: a sink that
@@ -318,6 +336,10 @@ pub struct VariantTransformRow {
     /// than `STRICT`: the tool writes keys the header lacks there
     /// (`MakeSitesOnlyVcf`), and the steps after it check every key.
     pub strict_only: bool,
+    /// The tool writes the `.tbi` of a `.vcf.gz` under a header with no
+    /// `##contig` line (the record contigs at length 0), so a `write --index`
+    /// after it does too (docs/07 D264).
+    pub tabix_without_dictionary: bool,
 }
 
 /// The tools that edit a variant stream, one row each.
@@ -327,24 +349,28 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
         build: crate::make_sites_only_vcf::variant_transform,
         label: "sites",
         strict_only: true,
+        tabix_without_dictionary: false,
     },
     VariantTransformRow {
         tool: "RenameSampleInVcf",
         build: crate::rename_sample_in_vcf::variant_transform,
         label: "renamed",
         strict_only: false,
+        tabix_without_dictionary: true,
     },
     VariantTransformRow {
         tool: "UpdateVcfSequenceDictionary",
         build: crate::update_vcf_sequence_dictionary::variant_transform,
         label: "dictionary",
         strict_only: false,
+        tabix_without_dictionary: false,
     },
     VariantTransformRow {
         tool: "FilterVcf",
         build: crate::filter_vcf::variant_transform,
         label: "vcf-filtered",
         strict_only: true,
+        tabix_without_dictionary: true,
     },
     // Replace mode only: without HEADER the tool reads the VCF twice.
     VariantTransformRow {
@@ -352,6 +378,7 @@ const VARIANT_TRANSFORMS: &[VariantTransformRow] = &[
         build: crate::fix_vcf_header::variant_transform,
         label: "header-fixed",
         strict_only: false,
+        tabix_without_dictionary: true,
     },
 ];
 
@@ -559,6 +586,8 @@ fn run<'scope>(
     // The header as the last transform left it, which a `write` step
     // writes; `header` is what the other steps read.
     let mut written: Option<Arc<VcfHeader>> = None;
+    // The last transform in front writes a `.tbi` with no dictionary.
+    let mut tabix_without_dictionary = false;
     for (step, VariantStep { kind, .. }) in steps.into_iter().enumerate() {
         let raw = matches!(kind, VariantStepKind::Write(_));
         match kind {
@@ -570,14 +599,19 @@ fn run<'scope>(
                 }
                 Err(e) => results[step] = Some(Err(e)),
             },
-            VariantStepKind::Sink(build) | VariantStepKind::Write(build) => {
-                let at = match (&written, raw) {
+            VariantStepKind::Sink(_) | VariantStepKind::Write(_) => {
+                let at = Arc::clone(match (&written, raw) {
                     (Some(written), true) => written,
                     _ => &header,
+                });
+                let built = match kind {
+                    VariantStepKind::Write(build) => build(&at, tabix_without_dictionary),
+                    VariantStepKind::Sink(build) | VariantStepKind::Tap(build) => build(&at),
+                    VariantStepKind::Transform(..) => continue,
                 };
-                match build(at) {
+                match built {
                     Ok(sink) => {
-                        let worker = Worker::spawn(scope, step, Arc::clone(at), sink, (true, raw));
+                        let worker = Worker::spawn(scope, step, at, sink, (true, raw));
                         positions.last_mut().expect("one").push(worker);
                     }
                     Err(e) => {
@@ -586,7 +620,8 @@ fn run<'scope>(
                     }
                 }
             }
-            VariantStepKind::Transform(build) => {
+            VariantStepKind::Transform(build, no_dictionary) => {
+                tabix_without_dictionary = no_dictionary;
                 // The header in front is the builder's to change in place:
                 // no copy unless a step in front holds it.
                 drop(written.take());

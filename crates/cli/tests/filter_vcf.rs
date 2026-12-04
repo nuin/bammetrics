@@ -191,3 +191,76 @@ fn a_bam_source_and_the_write_options_are_refused() {
     assert_eq!(fs::read_dir(&dir).expect("dir").count(), 0);
     fs::remove_dir_all(dir).expect("clean");
 }
+
+/// docs/07 D264: on a header with no `##contig` line, `-o r.vcf.gz` after
+/// `filter-vcf`, `rename-sample-in-vcf` or `fix-vcf-header --header` writes
+/// the VCF and the `.tbi` the staged tool writes (the record contigs at
+/// length 0). A chain with no transform in front still refuses the index,
+/// as `VcfFormatConverter` does.
+#[test]
+fn a_header_with_no_contig_line_gets_the_tools_tbi_in_a_chain() {
+    let dir = fresh_dir("nocontig");
+    let source = "tests/data/vcf_tools/filter_nocontig.vcf";
+    let one = dir.join("one.vcf");
+    let lines: String = fs::read_to_string(root().join(source))
+        .expect("fixture")
+        .lines()
+        .map(|line| {
+            let mut fields: Vec<&str> = line.split('\t').collect();
+            if !line.starts_with("##") {
+                fields.truncate(10);
+            }
+            fields.join("\t") + "\n"
+        })
+        .collect();
+    fs::write(&one, lines).expect("one-sample fixture");
+    let one = one.display().to_string();
+    // The fixture's header with the `FT` line `filter-vcf` adds, which its
+    // records use.
+    let header = dir.join("header.vcf");
+    let text_of_source = fs::read_to_string(root().join(source)).expect("fixture");
+    let ft = "##FORMAT=<ID=FT,Number=.,Type=String,Description=\"Genotype-level filter\">\n";
+    fs::write(
+        &header,
+        text_of_source.replacen("##INFO", &format!("{ft}##INFO"), 1),
+    )
+    .expect("header fixture");
+    let header = header.display().to_string();
+    let cases: [(&str, &str, &[&str]); 3] = [
+        ("filter", source, &["filter-vcf"]),
+        (
+            "rename",
+            &one,
+            &["rename-sample-in-vcf", "--new-sample-name", "Z"],
+        ),
+        ("fix", source, &["fix-vcf-header", "--header", &header]),
+    ];
+    for (name, input, step) in cases {
+        let staged = dir.join(format!("{name}.staged.vcf.gz"));
+        let chained = dir.join(format!("{name}.chained.vcf.gz"));
+        let mut argv = vec![step[0], input, "-q"];
+        if name == "rename" {
+            argv.push("--create-index");
+        }
+        argv.extend(&step[1..]);
+        let staged_text = staged.display().to_string();
+        argv.extend(["-o", &staged_text]);
+        ok(&bammetrics(&argv));
+        let chained_text = chained.display().to_string();
+        let mut argv = vec!["chain", input, "-q"];
+        argv.extend(step);
+        argv.extend(["-o", &chained_text]);
+        ok(&bammetrics(&argv));
+        assert_eq!(text(&chained), text(&staged), "{name}");
+        let tbi = |path: &Path| fs::read(format!("{}.tbi", path.display())).expect("tbi");
+        assert_eq!(tbi(&chained), tbi(&staged), "{name}");
+    }
+    let copy = dir.join("copy.vcf.gz").display().to_string();
+    let run = bammetrics(&["chain", source, "-q", "-o", &copy]);
+    assert_eq!(run.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&run.stderr).contains("A sequence dictionary must be available")
+    );
+    assert!(!Path::new(&copy).exists());
+    fs::remove_dir_all(dir).expect("clean");
+}

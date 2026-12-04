@@ -1412,6 +1412,8 @@ pub const FILTER_VCF_CASES: &[Case] = &[
     case!("verb_filter_vcf", "filter-vcf", "VT_EDGES", "-o", "OUT/f.vcf", "--create-index", "false", "--min-gq", "10", "--max-fs", "8"),
     case!("error_filter_vcf_no_contigs", "FilterVcf", "I=VT_NOCONTIG", "O=OUT/f.vcf", "CREATE_INDEX=false"),
     case!("error_filter_vcf_javascript", "FilterVcf", "I=VT_EDGES", "O=OUT/f.vcf.gz", "JS=filter.js"),
+    case!("chain_vcf_filter_no_contigs", "chain", "VT_NOCONTIG", "filter-vcf", "-o", "OUT/f.vcf.gz"),
+    case!("error_chain_vcf_no_contigs_index", "chain", "VT_NOCONTIG", "-o", "OUT/f.vcf.gz"),
     case!("chain_vcf_filter", "chain", "VT_EDGES", "filter-vcf", "--min-dp", "5", "--min-ab", "0.3", "-o", "OUT/f.vcf.gz"),
     case!("error_chain_filter_vcf_on_bam", "chain", "MD", "filter-vcf", "-o", "OUT/r"),
 ];
