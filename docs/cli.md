@@ -395,6 +395,7 @@ table.
 | `find-mendelian-violations` | FindMendelianViolations (a VCF, no index needed; `--trios` a PED file; `--min-gq`, `--min-dp`, `--min-het-fraction`, `--skip-chroms`, `--male-chroms`, `--female-chroms`, `--pseudo-autosomal-regions`, `--tab-mode`) | `-o` the MendelianViolationMetrics file; `--vcf-dir` one VCF of violations per family |
 | `combine-genotyping-array-vcfs` | CombineGenotypingArrayVcfs (arrays VCFs of one site list or lists of them, as positionals or `-i`) | `-o` VCF: one record per site with every sample, always a `.tbi` or `.idx` |
 | `merge-ped-into-vcf` | MergePedIntoVcf (a one-sample VCF; `--ped-file`, `--map-file`, `--zcall-thresholds-file`, `--zcall-version`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf`: the zCall genotype of each record |
+| `lift-over-interval-list` | LiftOverIntervalList (an interval list; `--chain`, `--sequence-dictionary`, `--min-liftover-pct`, `--reject`, `--verbosity`) | `-o` the lifted interval list, sorted under the target dictionary; `--reject` the intervals no chain lifted; exits 1 when any was rejected |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2848,6 +2849,34 @@ alleles of its marker. All six options are required.
   inputs no step may write.
 - Python `merge_ped_into_vcf(vcf, ped_file, map_file, zcall_thresholds_file, zcall_version,
   output=...)` returns one row: `records`.
+
+### lift-over-interval-list
+
+```bash
+bammetrics lift-over-interval-list in.interval_list --chain hg19ToHg38.over.chain.gz \
+    --sequence-dictionary hg38.dict -o lifted.interval_list --reject rejected.interval_list
+bammetrics LiftOverIntervalList I=in.interval_list O=lifted.interval_list SD=hg38.dict \
+    CHAIN=hg19ToHg38.over.chain.gz REJECT=rejected.interval_list
+```
+
+Picard 3.5.0's `LiftOverIntervalList`: each interval lifted through a UCSC chain file, `OUTPUT`
+and `REJECT` equal to Picard's byte for byte (a `.gz` name equal after inflation).
+
+- An interval lifts when exactly one chain maps at least `MIN_LIFTOVER_PCT` (a fraction, default
+  0.95) of its bases; two chains that pass reject it, two equal chains count as one. The lifted
+  span covers the gaps inside the interval, and a minus chain flips the interval and its strand.
+  Nothing is merged or uniqued: two inputs that lift to one place are two lines.
+- `OUTPUT` is sorted and carries the header of `SEQUENCE_DICTIONARY` (a `.dict`, a FASTA with
+  its `.dict`, SAM, BAM, CRAM, VCF or interval list; a `.fai` is refused), every `@SQ` field
+  kept, `SO:coordinate`. `REJECT` keeps the input's header and the input's order.
+- Every chain's target must be in the dictionary, or the run fails before an interval is lifted.
+- The log lines are Picard's (`LEVEL`, class, message; `VERBOSITY` drops `INFO` and `WARNING`).
+  The command line and the verb exit 1 after writing both files when any interval was
+  rejected; Python returns the rows and does not raise.
+- Not a chain step: it reads no BAM and no VCF.
+- An `OUTPUT` or `REJECT` that is an input or the other output exits 2 before any file is made;
+  both files are renamed into place as one set, so a failed run leaves none and keeps an earlier
+  file.
 
 ### report
 

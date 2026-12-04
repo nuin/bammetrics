@@ -445,6 +445,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::find_mendelian_violations::TOOL,
     &crate::combine_genotyping_array_vcfs::TOOL,
     &crate::merge_ped_into_vcf::TOOL,
+    &crate::lift_over_interval_list::TOOL,
 ];
 
 /// The tool named `name`.
@@ -1610,6 +1611,7 @@ mod tests {
                 let looks_written = name.contains("OUT")
                     || name.starts_with("PER_")
                     || name == "GAPS_FILE"
+                    || name == "REJECT"
                     || name == "VCF_DIR";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);

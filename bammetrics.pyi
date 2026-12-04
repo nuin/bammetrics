@@ -1931,6 +1931,21 @@ def merge_ped_into_vcf(
     the zCall alleles of PED_FILE (GT, GTZ), the original one kept as GTA, and zthresh_X
     and zthresh_Y from the thresholds file. Returns one row: the records written."""
 
+def lift_over_interval_list(
+    input: _Path,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path,
+    chain: _Path,
+    min_liftover_pct: float | None = None,
+    reject: _Path | None = None,
+    verbosity: str | None = None,
+) -> list[dict[str, Any]]:
+    """LiftOverIntervalList: one row per lifted interval (contig, start, end, strand,
+    name), sorted under the dictionary of SEQUENCE_DICTIONARY; OUTPUT gets the interval
+    list and REJECT the intervals no chain lifted. The command line exits 1 when any
+    interval was rejected."""
+
 # END registry tools
 
 def alignment_summary(

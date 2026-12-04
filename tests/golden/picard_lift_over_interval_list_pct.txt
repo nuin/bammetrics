@@ -1,0 +1,37 @@
+## argv
+LiftOverIntervalList
+I=tests/data/liftover/in.interval_list
+O=OUT/lifted.interval_list
+SEQUENCE_DICTIONARY=tests/data/liftover/tgt.dict
+CHAIN=tests/data/liftover/chain.txt
+MIN_LIFTOVER_PCT=0.5
+VERBOSITY=WARNING
+## exit
+1
+## stdout
+## stderr
+WARNING	LiftOverIntervalList	Liftover failed for s2:521-580	+	two_chains (len 60)
+WARNING	LiftOverIntervalList	Liftover failed for s2:2501-2600	+	in_gap (len 100)
+WARNING	LiftOverIntervalList	Liftover failed for s2:2301-2700	+	below (len 400)
+## file lifted.interval_list
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:t1	LN:5000	M5:674bf5f46679722210424555df17025a	AS:tgt	SP:synthetic	UR:tgt.fa
+@SQ	SN:t2	LN:3000	M5:974de54e0ca8e2f75e93488523100f1c	AS:tgt	SP:synthetic	UR:tgt.fa
+@SQ	SN:t3	LN:800	M5:3d270fe6a87e8ad3e8e60f65dad9e9bb	AS:tgt	SP:synthetic	UR:tgt.fa
+t1	1	10	+	contig_start
+t1	50	60	+	unsorted
+t1	101	200	+	inside
+t1	101	200	+	inside
+t1	101	200	-	inside_minus
+t1	500	500	+	one_base
+t1	981	1000	+	gap_20_of_21
+t1	982	1000	+	gap_19_of_20
+t1	983	1000	+	gap_18_of_20
+t1	995	1005	+	source_gap
+t1	1981	2005	+	target_gap
+t1	3101	3200	+	.
+t2	1	10	-	contig_end
+t2	1601	1650	-	minus_gap
+t2	2801	2900	+	minus_chain_minus
+t2	2801	2900	-	minus_chain
+t3	1	10	+	edge_minus

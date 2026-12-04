@@ -128,6 +128,14 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("ZC_BAD_PED", "tests/data/zcall/bad.ped"),
     ("ZC_MAP", "tests/data/zcall/z.map"),
     ("ZC_THR", "tests/data/zcall/z.thresholds"),
+    ("LO_IN", "tests/data/liftover/in.interval_list"),
+    ("LO_CHAIN", "tests/data/liftover/chain.txt"),
+    ("LO_CHAIN_MISSING", "tests/data/liftover/chain_missing.txt"),
+    ("LO_DICT", "tests/data/liftover/tgt.dict"),
+    (
+        "LO_ZERO_BLOCK",
+        "tests/data/liftover/zero_block.interval_list",
+    ),
     ("VG_C1_GZ", "tests/data/vcf_gather/c1.vcf.gz"),
     ("VG_C2_GZ", "tests/data/vcf_gather/c2.vcf.gz"),
     ("VG_C3_GZ", "tests/data/vcf_gather/c3.vcf.gz"),
@@ -2363,6 +2371,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,
         ZCALL_CASES,
+        LIFT_OVER_CASES,
     ]
     .into_iter()
     .flatten()
@@ -2386,4 +2395,20 @@ pub const ZCALL_CASES: &[Case] = &[
     case!("chain_vcf_merge_ped", "chain", "ZC_VCF", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "-o", "OUT/r.vcf.gz"),
     case!("plan_chain_vcf_merge_ped", "chain", "ZC_VCF", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "variant-calling", "-o", "OUT/r", "--dry-run"),
     case!("error_chain_merge_ped_on_bam", "chain", "MD", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "-o", "OUT/r"),
+];
+
+/// `LiftOverIntervalList` (wave W19) on tests/data/liftover
+/// (tests/data/make_liftover_fixtures.py): the Picard face with its log lines
+/// and exit 1, the verb, the options, the errors, the refusal as a step.
+#[rustfmt::skip]
+pub const LIFT_OVER_CASES: &[Case] = &[
+    case!("picard_lift_over_interval_list", "LiftOverIntervalList", "I=LO_IN", "O=OUT/lifted.interval_list", "SD=LO_DICT", "CHAIN=LO_CHAIN", "REJECT=OUT/rejected.interval_list"),
+    case!("picard_lift_over_interval_list_pct", "LiftOverIntervalList", "I=LO_IN", "O=OUT/lifted.interval_list", "SEQUENCE_DICTIONARY=LO_DICT", "CHAIN=LO_CHAIN", "MIN_LIFTOVER_PCT=0.5", "VERBOSITY=WARNING"),
+    case!("verb_lift_over_interval_list", "lift-over-interval-list", "LO_IN", "-o", "OUT/lifted.interval_list", "--sequence-dictionary", "LO_DICT", "--chain", "LO_CHAIN", "--reject", "OUT/rejected.interval_list"),
+    case!("verb_lift_over_interval_list_quiet", "lift-over-interval-list", "LO_IN", "-q", "-o", "-", "--sd", "LO_DICT", "--chain", "LO_CHAIN", "--min-liftover-pct", "0"),
+    case!("error_lift_over_interval_list_input_output", "LiftOverIntervalList", "I=LO_IN", "O=LO_IN", "SD=LO_DICT", "CHAIN=LO_CHAIN"),
+    case!("error_lift_over_interval_list_missing_contig", "LiftOverIntervalList", "I=LO_IN", "O=OUT/lifted.interval_list", "SD=LO_DICT", "CHAIN=LO_CHAIN_MISSING", "REJECT=OUT/rejected.interval_list"),
+    case!("error_lift_over_interval_list_zero_block", "LiftOverIntervalList", "I=LO_ZERO_BLOCK", "O=OUT/lifted.interval_list", "SD=LO_DICT", "CHAIN=LO_CHAIN"),
+    case!("error_verb_lift_over_interval_list_no_chain", "lift-over-interval-list", "LO_IN", "-o", "OUT/lifted.interval_list", "--sd", "LO_DICT"),
+    case!("error_chain_lift_over_interval_list", "chain", "MD", "-o", "OUT/s", "+", "lift-over-interval-list"),
 ];

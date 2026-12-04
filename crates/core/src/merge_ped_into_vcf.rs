@@ -142,7 +142,7 @@ impl Options {
 }
 
 /// `IOUtil.assertFileIsReadable`.
-fn assert_readable(path: &Path) -> Result<()> {
+pub(crate) fn assert_readable(path: &Path) -> Result<()> {
     let file = JavaFile::new(&path.to_string_lossy());
     let on_disk = Path::new(&file.absolute);
     let message = if !on_disk.exists() {

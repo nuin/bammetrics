@@ -1,0 +1,65 @@
+## argv
+lift-over-interval-list
+tests/data/liftover/in.interval_list
+-o
+OUT/lifted.interval_list
+--sequence-dictionary
+tests/data/liftover/tgt.dict
+--chain
+tests/data/liftover/chain.txt
+--reject
+OUT/rejected.interval_list
+## exit
+1
+## stdout
+## stderr
+bammetrics lift-over-interval-list: Lifting over 20 intervals, encompassing 1404 bases.
+bammetrics lift-over-interval-list: Interval source_gap failed to match chain 1 because intersection length 11 < minMatchSize 19.95 (0.52380955 < 0.95)
+bammetrics lift-over-interval-list: WARNING: Liftover failed for s1:995-1015	+	source_gap (len 21)
+bammetrics lift-over-interval-list: s1:995-1015	+	source_gap intersection null (len 21)=>t1:995-1005	+	source_gap(+) using chain 1 ; pct matched 0.52380955
+bammetrics lift-over-interval-list: Interval gap_18_of_20 failed to match chain 1 because intersection length 18 < minMatchSize 19.0 (0.9 < 0.95)
+bammetrics lift-over-interval-list: WARNING: Liftover failed for s1:983-1002	+	gap_18_of_20 (len 20)
+bammetrics lift-over-interval-list: s1:983-1002	+	gap_18_of_20 intersection null (len 20)=>t1:983-1000	+	gap_18_of_20(+) using chain 1 ; pct matched 0.9
+bammetrics lift-over-interval-list: Interval minus_gap failed to match chain 2 because intersection length 50 < minMatchSize 95.0 (0.5 < 0.95)
+bammetrics lift-over-interval-list: WARNING: Liftover failed for s1:4351-4450	+	minus_gap (len 100)
+bammetrics lift-over-interval-list: s1:4351-4450	+	minus_gap intersection null (len 100)=>t2:1601-1650	-	minus_gap(-) using chain 2 ; pct matched 0.5
+bammetrics lift-over-interval-list: WARNING: Liftover failed for s2:521-580	+	two_chains (len 60)
+bammetrics lift-over-interval-list: s2:521-580	+	two_chains intersection null (len 60)=>t2:2921-2980	+	two_chains(+) using chain 5 ; pct matched 1.0
+bammetrics lift-over-interval-list: s2:521-580	+	two_chains intersection null (len 60)=>t1:3521-3580	+	two_chains(+) using chain 3 ; pct matched 1.0
+bammetrics lift-over-interval-list: WARNING: Liftover failed for s2:2501-2600	+	in_gap (len 100)
+bammetrics lift-over-interval-list: s2:2501-2600	+	in_gap intersection null (len 100)=>null using chain 4
+bammetrics lift-over-interval-list: Interval below failed to match chain 4 because intersection length 100 < minMatchSize 380.0 (0.25 < 0.95)
+bammetrics lift-over-interval-list: WARNING: Liftover failed for s2:2301-2700	+	below (len 400)
+bammetrics lift-over-interval-list: s2:2301-2700	+	below intersection null (len 400)=>t3:401-500	-	below(-) using chain 4 ; pct matched 0.25
+bammetrics lift-over-interval-list: Liftover Complete. 
+6 of 20 intervals failed (30.0000%) to liftover, encompassing 701 of 1404 bases (49.9288%).
+## file lifted.interval_list
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:t1	LN:5000	M5:674bf5f46679722210424555df17025a	AS:tgt	SP:synthetic	UR:tgt.fa
+@SQ	SN:t2	LN:3000	M5:974de54e0ca8e2f75e93488523100f1c	AS:tgt	SP:synthetic	UR:tgt.fa
+@SQ	SN:t3	LN:800	M5:3d270fe6a87e8ad3e8e60f65dad9e9bb	AS:tgt	SP:synthetic	UR:tgt.fa
+t1	1	10	+	contig_start
+t1	50	60	+	unsorted
+t1	101	200	+	inside
+t1	101	200	+	inside
+t1	101	200	-	inside_minus
+t1	500	500	+	one_base
+t1	981	1000	+	gap_20_of_21
+t1	982	1000	+	gap_19_of_20
+t1	1981	2005	+	target_gap
+t1	3101	3200	+	.
+t2	1	10	-	contig_end
+t2	2801	2900	+	minus_chain_minus
+t2	2801	2900	-	minus_chain
+t3	1	10	+	edge_minus
+## file rejected.interval_list
+@HD	VN:1.6
+@SQ	SN:s1	LN:6000	M5:052f66f3912ad2fabcdebadbdd018e69	AS:src	SP:synthetic	UR:src.fa
+@SQ	SN:s2	LN:4000	M5:2bcfbadc99854639bf0c7214c0e7a87e	AS:src	SP:synthetic	UR:src.fa
+@SQ	SN:s3	LN:600	M5:9de2e0a7aceb3d9f62bba45fbb6a72b5	AS:src	SP:synthetic	UR:src.fa
+s1	995	1015	+	source_gap
+s1	983	1002	+	gap_18_of_20
+s1	4351	4450	+	minus_gap
+s2	521	580	+	two_chains
+s2	2501	2600	+	in_gap
+s2	2301	2700	+	below

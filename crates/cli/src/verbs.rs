@@ -26,7 +26,7 @@ use bammetrics_core::registry::{self, Invocation, Kind, Tool, Ty, normalize};
 use bammetrics_core::view_sam;
 use bammetrics_core::{
     bam_index_stats, build_bam_index, check_duplicate_marking, check_terminator_block,
-    compare_metrics, compare_sams, cram, index_depth, pass, split_sam,
+    compare_metrics, compare_sams, cram, index_depth, lift_over_interval_list, pass, split_sam,
 };
 
 use crate::error::VerbError;
@@ -981,6 +981,30 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Sample, "the VCF keeps its one sample column")],
         ..verb("merge-ped-into-vcf", "MergePedIntoVcf", Files::Bam)
     },
+    Verb {
+        input: "LIST",
+        about: Some(
+            "lifts the intervals of an interval list through a UCSC chain file, as Picard's \
+             LiftOverIntervalList does: an interval is lifted when exactly one chain maps at \
+             least --min-liftover-pct of its bases (default 0.95, a fraction), the span \
+             covering the gaps inside it and the strand flipped on a minus chain. -o gets the \
+             lifted list, sorted under the dictionary of --sequence-dictionary; --reject gets \
+             the intervals no chain lifted, in input order. Exits 1 when any was rejected.",
+        ),
+        writes: "interval list",
+        reads: &["CHAIN", "SEQUENCE_DICTIONARY"],
+        also_writes: &["REJECT"],
+        reads_stdin: false,
+        ignores: &[
+            (Key::Threads, "no record is read"),
+            (Key::Sample, "an interval list has no sample"),
+        ],
+        ..verb(
+            "lift-over-interval-list",
+            "LiftOverIntervalList",
+            Files::Bam,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1642,8 +1666,9 @@ impl Verb {
         Ok(status)
     }
 
-    /// `compare-s-a-ms` and `check-terminator-block`: the tool's output and
-    /// Picard's exit code (1 when the files differ, 100 for `DEFECTIVE`).
+    /// `compare-s-a-ms`, `check-terminator-block` and `lift-over-interval-list`:
+    /// the tool's output and Picard's exit code (1 when the files differ, 100
+    /// for `DEFECTIVE`, 1 when an interval was rejected).
     /// The lines Picard's CompareSAMs prints on standard output go to
     /// standard error here, where `-q` drops them. `None` for another tool.
     fn with_picard_status(
@@ -1662,6 +1687,21 @@ impl Verb {
                 say(comparison.verdict());
                 let status = comparison.status();
                 (comparison.output, status)
+            }))
+        } else if tool.name == lift_over_interval_list::TOOL.name {
+            let mut say = |level: lift_over_interval_list::Level, _: &str, line: &str| {
+                if !quiet {
+                    match level {
+                        lift_over_interval_list::Level::Info => {
+                            eprintln!("bammetrics {}: {line}", self.name);
+                        }
+                        other => eprintln!("bammetrics {}: {}: {line}", self.name, other.name()),
+                    }
+                }
+            };
+            Some(lift_over_interval_list::lift(inv, &mut say).map(|lift| {
+                let status = lift.status();
+                (lift.output, status)
             }))
         } else if tool.name == check_terminator_block::TOOL.name {
             Some(check_terminator_block::check(inv).map(|check| {

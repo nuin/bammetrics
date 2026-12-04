@@ -1636,3 +1636,20 @@ combine_genotyping_array_vcfs <- function(input, output, create_index = NULL, co
 merge_ped_into_vcf <- function(original_vcf, ped_file, map_file, zcall_thresholds_file, zcall_version, output, compression_level = NULL) {
   .bm_tool("MergePedIntoVcf", list(ORIGINAL_VCF = original_vcf, PED_FILE = ped_file, MAP_FILE = map_file, ZCALL_THRESHOLDS_FILE = zcall_thresholds_file, ZCALL_VERSION = zcall_version, OUTPUT = output, COMPRESSION_LEVEL = compression_level))
 }
+
+#' LiftOverIntervalList: one row per lifted interval (contig, start, end, strand, name),
+#' sorted under the dictionary of SEQUENCE_DICTIONARY; OUTPUT gets the interval list and
+#' REJECT the intervals no chain lifted. The command line exits 1 when any interval was
+#' rejected.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param chain character (Picard CHAIN)
+#' @param min_liftover_pct numeric (Picard MIN_LIFTOVER_PCT)
+#' @param reject character (Picard REJECT)
+#' @param verbosity character (Picard VERBOSITY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+lift_over_interval_list <- function(input, output, sequence_dictionary, chain, min_liftover_pct = NULL, reject = NULL, verbosity = NULL) {
+  .bm_tool("LiftOverIntervalList", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, CHAIN = chain, MIN_LIFTOVER_PCT = min_liftover_pct, REJECT = reject, VERBOSITY = verbosity))
+}
