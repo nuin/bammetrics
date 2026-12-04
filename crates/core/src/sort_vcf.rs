@@ -508,7 +508,19 @@ fn sort_checks(headers: &Headers, records_in_ram: i64) -> Result<Comparator> {
 
 /// The most records of a Picard run held in memory before they go to a
 /// file: `parallelSort` keeps the input order of up to this many.
-const HELD_RUN: usize = 8192;
+pub const HELD_RUN: usize = 8192;
+
+/// Bytes a record takes in a wait file beside its line: the five 8-byte
+/// fields of `SortItem::encode`.
+pub const WAIT_FIELD_BYTES: u64 = 40;
+
+/// True when a run of `records_in_ram` (`MAX_RECORDS_IN_RAM`) records
+/// waits in a plain file at `parallelism` threads: more than [`HELD_RUN`]
+/// records and more than one thread. The file holds the run's records,
+/// [`WAIT_FIELD_BYTES`] plus the line each, until the run ends.
+pub fn run_waits_in_file(records_in_ram: u64, parallelism: usize) -> bool {
+    parallelism > 1 && records_in_ram > HELD_RUN as u64
+}
 
 /// Records pushed by contig index in the order htsjdk's sort leaves them,
 /// with the first contig the comparator lacks.
@@ -520,7 +532,9 @@ const HELD_RUN: usize = 8192;
 /// its place in that run's sorted order, so the sort here, by (contig,
 /// start, tie), gives Picard's order whatever its own runs are. A run of
 /// more than [`HELD_RUN`] records waits in a file until its order is
-/// known.
+/// known. With one thread, or runs of at most [`HELD_RUN`] records,
+/// `parallelSort` is TimSort, stable, so no record is held
+/// ([`Pushing::direct`]).
 struct Pushing<'d> {
     sorter: VcfSorter<'d>,
     dir: DirRef<'d>,
@@ -582,6 +596,13 @@ impl<'d> Pushing<'d> {
             input,
             line: line.into(),
         };
+        if self.direct() {
+            // A stable sort of each run: push order breaks the ties.
+            let mut item = item;
+            item.tie = self.pushed;
+            self.pushed += 1;
+            return self.sorter.push(item);
+        }
         self.keys.push((item.contig, item.start));
         self.pushed += 1;
         match &mut self.waiting {
@@ -596,7 +617,7 @@ impl<'d> Pushing<'d> {
             }
             None => {
                 self.held.push(item);
-                if self.held.len() > HELD_RUN && self.parallelism > 1 {
+                if self.held.len() > HELD_RUN {
                     self.wait_in_file()?;
                 }
             }
@@ -605,6 +626,20 @@ impl<'d> Pushing<'d> {
             self.end_run()?;
         }
         Ok(())
+    }
+
+    /// True when `parallelSort` sorts every run of Picard's with TimSort:
+    /// one thread, or runs of at most [`HELD_RUN`] records. TimSort is
+    /// stable, so each record goes to the sort as it comes, its tie its
+    /// push number, and nothing is held.
+    fn direct(&self) -> bool {
+        !run_waits_in_file(self.run_size, self.parallelism)
+    }
+
+    /// The records of the current run held in memory.
+    #[cfg(test)]
+    fn held(&self) -> usize {
+        self.held.len() + self.keys.len()
     }
 
     /// Move the held records of the run to a file.
@@ -629,7 +664,7 @@ impl<'d> Pushing<'d> {
         let first = self.pushed - self.keys.len() as u64;
         let keys = std::mem::take(&mut self.keys);
         let Some((path, out)) = self.waiting.take() else {
-            // At most `HELD_RUN` records, or one thread: a stable sort.
+            // At most `HELD_RUN` records: a stable sort.
             for (at, mut item) in self.held.drain(..).enumerate() {
                 item.tie = first + at as u64;
                 self.sorter.push(item)?;

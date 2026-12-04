@@ -25,7 +25,7 @@ use bammetrics_core::sam_sort::ITEM_BYTES;
 use bammetrics_core::sam_text::Stringency;
 use bammetrics_core::stage::{self, WriteFormat};
 use bammetrics_core::vcf::sort::SORT_BYTES;
-use bammetrics_core::{cram, pass, sort_vcf};
+use bammetrics_core::{cram, java_parallel_sort, pass, sort_vcf};
 
 use super::prepare::{Chain, Planned, Role};
 use super::{Spec, VERB, usage};
@@ -652,10 +652,10 @@ struct VcfSort {
 /// counts for the stream, so a transform in front that drops records makes
 /// the estimate err high.
 fn vcf_sort(step: &Planned, source: &Source) -> VcfSort {
-    let records_in_ram = picard_value(step, "MAX_RECORDS_IN_RAM")
+    let run = picard_value(step, "MAX_RECORDS_IN_RAM")
         .and_then(|n| n.parse::<u64>().ok())
-        .unwrap_or(sort_vcf::DEFAULT_RECORDS_IN_RAM as u64)
-        .min(sort_vcf::SORT_RECORDS as u64);
+        .unwrap_or(sort_vcf::DEFAULT_RECORDS_IN_RAM as u64);
+    let records_in_ram = run.min(sort_vcf::SORT_RECORDS as u64);
     let text = source.vcf_text();
     let records = source.records();
     let cap = records_in_ram
@@ -665,19 +665,45 @@ fn vcf_sort(step: &Planned, source: &Source) -> VcfSort {
     VcfSort {
         records_in_ram,
         held,
-        spill: vcf_spill(text, records, records_in_ram),
+        spill: vcf_spill(
+            text,
+            records,
+            records_in_ram,
+            run,
+            java_parallel_sort::common_parallelism(),
+        ),
     }
 }
 
 /// Bytes of the runs of a VCF sort of `text` bytes and `records` records
 /// that holds `records_in_ram`: none when both fit, else every record once.
-fn vcf_spill(text: Option<u64>, records: Option<u64>, records_in_ram: u64) -> Option<u64> {
+/// Beside them, a Picard run of `run` (`MAX_RECORDS_IN_RAM`) records over
+/// [`sort_vcf::HELD_RUN`] waits in a plain file at `parallelism` above 1:
+/// min(`run`, `records`) records of [`sort_vcf::WAIT_FIELD_BYTES`] plus
+/// [`VCF_TEXT_PER_RECORD`] bytes each (109). At parallelism 1, or a run of
+/// at most 8,192 records, no file waits.
+fn vcf_spill(
+    text: Option<u64>,
+    records: Option<u64>,
+    records_in_ram: u64,
+    run: u64,
+    parallelism: usize,
+) -> Option<u64> {
     text.zip(records).map(|(text, records)| {
-        if records > records_in_ram || text > SORT_BYTES as u64 {
+        let runs = if records > records_in_ram || text > SORT_BYTES as u64 {
             text.saturating_mul(VCF_SPILL_PER_100_TEXT) / 100
         } else {
             0
-        }
+        };
+        let wait = if sort_vcf::run_waits_in_file(run, parallelism)
+            && records > sort_vcf::HELD_RUN as u64
+        {
+            run.min(records)
+                .saturating_mul(sort_vcf::WAIT_FIELD_BYTES + VCF_TEXT_PER_RECORD)
+        } else {
+            0
+        };
+        runs.saturating_add(wait)
     })
 }
 
@@ -908,6 +934,27 @@ mod tests {
         assert_eq!(spill_of(&small, &one), Some(20_305 * 55 / 100));
     }
 
+    /// A run over 8,192 records at more than one thread waits in a plain
+    /// file of 109 bytes a record; at one thread, or runs of 8,192 records
+    /// or fewer, none waits.
+    #[test]
+    fn the_vcf_sort_counts_the_wait_file() {
+        let text = 690_332_199;
+        let records = 10_000_000;
+        let runs = text * 55 / 100;
+        let at = |run, parallelism| vcf_spill(Some(text), Some(records), 500_000, run, parallelism);
+        assert_eq!(at(500_000, 8), Some(runs + 500_000 * 109));
+        assert_eq!(at(20_000_000, 8), Some(runs + records * 109));
+        assert_eq!(at(20_000_000, 1), Some(runs));
+        assert_eq!(at(8_192, 8), Some(runs));
+        assert_eq!(at(8_193, 8), Some(runs + 8_193 * 109));
+        // A source of at most 8,192 records holds its one run in memory.
+        assert_eq!(
+            vcf_spill(Some(20_305), Some(294), 500_000, 500_000, 8),
+            Some(0)
+        );
+    }
+
     /// The runs `vcf_sort` counts for `argv` on `source`.
     fn spill_of(source: &Source, argv: &[String]) -> Option<u64> {
         let text = source.vcf_text();
@@ -915,7 +962,13 @@ mod tests {
             .iter()
             .find_map(|a| a.strip_prefix("MAX_RECORDS_IN_RAM="))
             .map_or(sort_vcf::SORT_RECORDS as u64, |n| n.parse().expect("n"));
-        vcf_spill(text, source.records(), records_in_ram)
+        vcf_spill(
+            text,
+            source.records(),
+            records_in_ram,
+            records_in_ram,
+            java_parallel_sort::common_parallelism(),
+        )
     }
 
     /// The sort estimates against the runs they came from: 8,445,233

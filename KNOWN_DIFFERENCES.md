@@ -2107,7 +2107,10 @@ Where it differs:
   processor count of the host, as Picard on the same machine; Picard on a machine of
   another size orders them differently (D275). The sort spills at 500,000 records or
   256 MiB whatever `MAX_RECORDS_IN_RAM` says; that option sets only Picard's write regime
-  and run boundaries (D274). A missing input names the system's error (D278).
+  and run boundaries (D274). At common-pool parallelism over 1 a run of over 8,192 records
+  waits in a plain temporary file (109 bytes a record) until its order is known; at
+  parallelism 1, or runs of 8,192 or fewer, none waits (D275). A missing input names the
+  system's error (D278).
 - `MergeVcfs` and `CombineGenotypingArrayVcfs` take at most 1,000 inputs and read each
   by its first bytes, so plain text named `.vcf.gz` reads (Picard fails). Repeated
   `##contig` lines are not detected (D279). A `VCFv4.3` header merges with any other

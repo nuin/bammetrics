@@ -2531,7 +2531,10 @@ bammetrics chain sample.vcf merge-ped-into-vcf --ped-file z.ped --map-file z.map
   records: past `MAX_RECORDS_IN_RAM` or 256 MiB of text it counts runs of 55 bytes per 100
   bytes of VCF text (a gzip source as 4 bytes of text per byte), measured on the 10,000,000
   records of the `sort-vcf-10m` memgate input (357,048,320 bytes of runs for 690,332,199
-  bytes of text), and the free-space check counts them in `--tmp-dir`.
+  bytes of text). At common-pool parallelism over 1 and `MAX_RECORDS_IN_RAM` over 8,192, a run
+  also waits in a plain file until its order is known: min(`MAX_RECORDS_IN_RAM`, records)
+  records at 109 bytes each, which the plan adds. The free-space check counts both in
+  `--tmp-dir`.
 - `find-mendelian-violations` is a tap: `PREFIX.mendelian_violation_metrics`, the rows of
   the trios of `--trios` judged on the lines at its position. `--vcf-dir` exits 2: the
   family files depend on the PED and cannot be claimed before the read (D269).

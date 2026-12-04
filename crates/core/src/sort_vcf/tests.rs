@@ -574,3 +574,77 @@ fn records_of_one_place_take_the_order_of_picards_runs() {
     drop(temp);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Push `records` tied records through a `Pushing` with runs of `run`
+/// records at `parallelism`; the record numbers in sorted order and the
+/// most records held in memory at once.
+fn push_tied(run: usize, records: usize, parallelism: usize) -> (Vec<usize>, Vec<usize>, usize) {
+    let dir = scratch(&format!("direct-{run}-{parallelism}"));
+    let temp = TempDir::new(Some(&dir), "sort-vcf");
+    let header = VcfHeader::read(&mut header(CONTIGS, "", &["A", "B"]).as_bytes()).expect("h");
+    let comparator = Comparator::of_header(&header);
+    let mut pushing = Pushing::new(
+        VcfSorter::new(&temp, 7_000, 1),
+        DirRef::Borrowed(&temp),
+        comparator.clone(),
+        run as i64,
+    );
+    pushing.parallelism = parallelism;
+    let mut keys = Vec::new();
+    let mut most = 0;
+    let mut state = 0x2545_f491_4f6c_dd1du64;
+    for i in 0..records {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let (contig, pos) = (state % 2, 1 + (state >> 8) % 40);
+        keys.push((contig as u32, pos as i32));
+        let line = record(
+            if contig == 0 { "c1" } else { "c2" },
+            pos as u32,
+            &format!("r{i}"),
+        );
+        pushing.push(0, line.trim_end()).expect("push");
+        most = most.max(pushing.held());
+    }
+    let got: Vec<usize> = pushing
+        .finish()
+        .expect("finish")
+        .map(|item| {
+            item.expect("item").line.split('\t').nth(2).unwrap()[1..]
+                .parse()
+                .unwrap()
+        })
+        .collect();
+    let mut expected: Vec<(u32, i32, usize, usize)> = Vec::new();
+    for (r, chunk) in keys.chunks(run).enumerate() {
+        let order = crate::java_parallel_sort::order(chunk, parallelism, |a, b| {
+            comparator.compare_keys(*a, *b)
+        });
+        for (at, &i) in order.iter().enumerate() {
+            let (c, s) = chunk[i as usize];
+            expected.push((c, s, r * run + at, r * run + i as usize));
+        }
+    }
+    expected.sort();
+    drop(temp);
+    let _ = std::fs::remove_dir_all(&dir);
+    (got, expected.into_iter().map(|e| e.3).collect(), most)
+}
+
+/// With one thread `parallelSort` is TimSort, so a run of 1,000,000
+/// records holds none in memory and the order is Picard's.
+#[test]
+fn one_thread_holds_no_record_whatever_the_run() {
+    let (got, expected, most) = push_tied(1_000_000, 30_000, 1);
+    assert_eq!(got, expected);
+    assert_eq!(most, 0);
+}
+
+/// Runs of at most 8,192 records hold none in memory at any thread count.
+#[test]
+fn short_runs_hold_no_record() {
+    let (got, expected, most) = push_tied(5_000, 30_000, 19);
+    assert_eq!(got, expected);
+    assert_eq!(most, 0);
+}
