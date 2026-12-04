@@ -441,6 +441,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::fix_vcf_header::TOOL,
     &crate::gather_vcfs::TOOL,
     &crate::sort_vcf::TOOL,
+    &crate::merge_vcfs::TOOL,
 ];
 
 /// The tool named `name`.

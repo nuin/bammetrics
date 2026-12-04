@@ -243,6 +243,7 @@ fn documented_fix_vcf_header_commands_on_the_fixtures() {
 #[test]
 fn documented_vcf_gather_commands_on_the_fixtures() {
     check(VCF_GATHER_CASES);
+    check(MERGE_VCFS_CASES);
 }
 
 #[test]
@@ -393,6 +394,7 @@ fn case_names_are_unique() {
         .chain(FIX_VCF_HEADER_CASES)
         .chain(VCF_GATHER_CASES)
         .chain(SORT_VCF_CASES)
+        .chain(MERGE_VCFS_CASES)
         .chain(pdf_cases)
         .map(|c| c.name)
         .chain(RESUME_CASES.iter().map(|s| s.name))

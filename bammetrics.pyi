@@ -1870,6 +1870,20 @@ def sort_vcf(
     position under the merged header, the samples in sorted order; the inputs must share
     their dictionary (or take SEQUENCE_DICTIONARY) and their samples."""
 
+def merge_vcfs(
+    input: _Paths,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path | None = None,
+    comment: str | Sequence[str] | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """MergeVcfs: no rows; OUTPUT gets the records of every INPUT VCF merged by contig and
+    start under the merged header, the sample columns sorted by name; an input with no
+    ##contig lines takes SEQUENCE_DICTIONARY or the first input's."""
+
 # END registry tools
 
 def alignment_summary(

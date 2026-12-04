@@ -1427,6 +1427,19 @@ needs = ["tests/concordance/vcf_shards.py", "tests/concordance/variant_vcfs.py"]
 max_rss_mib = 500
 max_seconds = 120
 
+# Wave W18: MergeVcfs on the two 200,000-record shards, plain and BGZF into a plain VCF with
+# its .idx and a .vcf.gz with its .tbi. One record per input is held, so the peak follows the
+# writer's index, not the input size.
+[[command]]
+name = "merge-vcfs 2 x 200,000 records"
+argv = [
+    "sh", "-c",
+    "uv run --no-project --with pysam python tests/concordance/vcf_shards.py {out} > /dev/null && {bin} merge-vcfs {out}/big.c2.vcf {out}/big.c1.vcf -o {out}/m.vcf && {bin} merge-vcfs {out}/big.c1.vcf.gz {out}/big.c2.vcf.gz -o {out}/m.vcf.gz",
+]
+needs = ["tests/concordance/vcf_shards.py", "tests/concordance/variant_vcfs.py"]
+max_rss_mib = 500
+max_seconds = 120
+
 # The scale input is synthetic: python3 benches/vcf_scale.py ~/data/bammetrics-scale/waves/w16 1000000
 # (104 MB of text): 57.3 MiB, 6.8 s; removed after the measurement of docs/benchmarks.md.
 [[command]]

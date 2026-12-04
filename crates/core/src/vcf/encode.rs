@@ -367,6 +367,14 @@ impl Encoder {
                 },
                 None => out.push_str(parts[8]),
             }
+        } else if !header.samples().is_empty() {
+            // A record of a file with no samples under a header with some
+            // (`MergeVcfs`): `VCFEncoder` writes `GT` and a no-call of
+            // ploidy 2 per sample, "in case all samples are no-calls".
+            out.push_str("\tGT");
+            for _ in header.samples() {
+                out.push_str("\t./.");
+            }
         }
         Ok(Some(site))
     }

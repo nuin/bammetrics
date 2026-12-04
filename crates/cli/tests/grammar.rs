@@ -892,6 +892,14 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("MAX_RECORDS_IN_RAM", "2")),
             picard_outputs: sites_vcf,
         },
+        Case {
+            verb: "merge-vcfs",
+            class: "MergeVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("CREATE_INDEX", "false")),
+            picard_outputs: sites_vcf,
+        },
     ]
 }
 
@@ -943,7 +951,8 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "filter-vcf"
         | "fix-vcf-header"
         | "gather-vcfs"
-        | "sort-vcf" => Some("vcf"),
+        | "sort-vcf"
+        | "merge-vcfs" => Some("vcf"),
         _ => None,
     }
 }

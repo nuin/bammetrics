@@ -1199,6 +1199,13 @@ impl VcfHeader {
         header.dictionary = dictionary;
         header.site.end_is_flag = header.infos.get("END").is_some_and(|d| d.flag);
         header.set_samples(samples);
+        // `checkForDeprecatedGenotypeLikelihoodsKey`: a `GL` format line with
+        // no `PL` one gets the standard `PL` line.
+        if header.formats.contains_key("GL")
+            && let Some(pl) = StructuredLine::standard_format("PL")
+        {
+            header.add_if_absent(pl);
+        }
         Ok(header)
     }
 
