@@ -405,13 +405,12 @@ fn picks(input: &[String], output: &[String]) -> Option<Vec<usize>> {
 pub struct Encoding {
     output: Arc<VcfHeader>,
     /// The input's encoder under the output header, at the writer's
-    /// strictness, and whether its records get `GT` and `./.` per sample.
-    direct: Vec<(Encoder, bool)>,
+    /// strictness. A record of an input with no samples gets `GT` and
+    /// `./.` per sample from the encoder.
+    direct: Vec<Encoder>,
     /// Past `MAX_RECORDS_IN_RAM`: the spill codec's encoders (a key the
     /// header lacks passes unless `STRICT`), then the output header's own.
     round_trip: Option<(Vec<Encoder>, Encoder)>,
-    /// `\tGT` and `\t./.` per output sample.
-    no_calls: String,
     scratch: String,
 }
 
@@ -431,10 +430,7 @@ impl Encoding {
         let direct = headers
             .inputs
             .iter()
-            .map(|input| {
-                let fill = input.samples().is_empty() && !output.samples().is_empty();
-                (encoder(input, false), fill)
-            })
+            .map(|input| encoder(input, false))
             .collect();
         let spilled = u64::try_from(records_in_ram).is_ok_and(|max| records > max);
         let round_trip = spilled.then(|| {
@@ -445,15 +441,10 @@ impl Encoding {
                 .collect();
             (first, Encoder::new(&output))
         });
-        let mut no_calls = String::from("\tGT");
-        for _ in output.samples() {
-            no_calls.push_str("\t./.");
-        }
         Self {
             output,
             direct,
             round_trip,
-            no_calls,
             scratch: String::new(),
         }
     }
@@ -461,21 +452,14 @@ impl Encoding {
     /// The text of `item` as the output holds it, into `out`.
     pub fn encode(&mut self, item: &SortItem, out: &mut String) -> std::result::Result<(), String> {
         let input = usize::from(item.input);
-        let (direct, fill) = &self.direct[input];
         out.clear();
         match &self.round_trip {
             None => {
-                direct.encode(&self.output, &item.line, out)?;
-                if *fill {
-                    out.push_str(&self.no_calls);
-                }
+                self.direct[input].encode(&self.output, &item.line, out)?;
             }
             Some((first, second)) => {
                 self.scratch.clear();
                 first[input].encode(&self.output, &item.line, &mut self.scratch)?;
-                if *fill {
-                    self.scratch.push_str(&self.no_calls);
-                }
                 second.encode(&self.output, &self.scratch, out)?;
             }
         }
