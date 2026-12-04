@@ -390,6 +390,7 @@ table.
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
+| `merge-vcfs` | MergeVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input merged by contig and start under the merged header |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -2619,6 +2620,42 @@ under the header of the first.
   failures. An `-o` that is an input exits 2.
 - Not a chain step: it reads several VCF files.
 - Python `gather_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
+
+### merge-vcfs
+
+```bash
+bammetrics merge-vcfs c1.vcf.gz c2.vcf.gz -o merged.vcf.gz
+bammetrics merge-vcfs shards.list -D ref.dict -o merged.vcf
+bammetrics MergeVcfs I=a.vcf I=b.vcf O=merged.vcf COMMENT="merged"
+```
+
+Picard 3.5.0's `MergeVcfs`: the records of several sorted VCFs merged by contig and start
+into one VCF.
+
+- An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` is a list of
+  paths, one per line; a `file:` URI names its path; a BCF exits 2 (wave W20). At most 1,000
+  inputs are open at once.
+- Each input in turn must have `##contig` lines, or take `--sequence-dictionary` (a `.dict`,
+  SAM, BAM, CRAM or interval list), else the first input's dictionary; none exits 1. Its
+  contigs must be a subset of the first input's, each at the same index (lengths are not
+  compared). Its sorted sample names must equal the first input's that has samples; an
+  input without samples may come first, and not after one.
+- The header is htsjdk's `smartMergeHeaders`: the first line of each key is kept, a later
+  `INFO` or `FORMAT` line of another `Number` and one `Type` makes it `Number=.`, an
+  `Integer` and a `Float` keep the first, other types exit 1 with htsjdk's sentence. A
+  repeated plain key (`##source`) keeps one line, even inside one input. The version line is
+  `VCFv4.2`; a 4.3 header with another version exits 1. The sample columns are sorted by name
+  and each genotype follows its name. The first `--comment` becomes `##MergeVcfs.comment`.
+- The records come out in the order of a `java.util.PriorityQueue` of the inputs, by contig
+  and start alone: records at one place come out in the queue's order, not the input's. An
+  input out of order exits 1 when its record is handed out; the records before it are
+  already written, and no file is left.
+- `--create-index` (default true) writes the `.tbi` of a `.vcf.gz` and the `.idx` of a plain
+  `.vcf`, with the dictionary of `--sequence-dictionary` or of the first input.
+- A failed run leaves no new file and keeps an earlier `-o`; Picard leaves a partial one. An
+  `-o` that is an input or a list exits 2.
+- Not a chain step on either stream kind: it reads several VCF files.
+- Python `merge_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
 
 ### report
 

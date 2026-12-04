@@ -1449,6 +1449,22 @@ pub const VCF_GATHER_CASES: &[Case] = &[
     case!("error_chain_gather_vcfs_on_bam", "chain", "MD", "gather-vcfs", "-o", "OUT/r"),
 ];
 
+/// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
+/// verb, shards given out of order, a list, `COMMENT`, the errors and the
+/// chain refusal on both stream kinds.
+#[rustfmt::skip]
+pub const MERGE_VCFS_CASES: &[Case] = &[
+    case!("picard_merge_vcfs", "MergeVcfs", "I=VG_C2", "I=VG_C3", "I=VG_C1", "O=OUT/all.vcf", "COMMENT=merged", "COMMENT=dropped"),
+    case!("picard_merge_vcfs_no_index", "MergeVcfs", "I=VG_C1_GZ", "I=VG_C2_GZ", "O=OUT/all.vcf.gz", "CREATE_INDEX=false"),
+    case!("verb_merge_vcfs_list", "merge-vcfs", "VG_LIST", "-o", "OUT/all.vcf.gz"),
+    case!("verb_merge_vcfs_one", "merge-vcfs", "VG_C1", "-o", "OUT/one.vcf"),
+    case!("error_merge_vcfs_missing", "MergeVcfs", "I=VG_C1", "I=tests/data/vcf_gather/absent.vcf", "O=OUT/all.vcf"),
+    case!("error_merge_vcfs_contigs", "merge-vcfs", "VG_NOCONTIGS", "VG_C2", "-o", "OUT/all.vcf"),
+    case!("error_merge_vcfs_output", "MergeVcfs", "I=VG_C1", "O=OUT/all.txt"),
+    case!("error_chain_merge_vcfs", "chain", "VW_CALLS", "merge-vcfs", "-o", "OUT/r"),
+    case!("error_chain_merge_vcfs_on_bam", "chain", "MD", "merge-vcfs", "-o", "OUT/r"),
+];
+
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
 /// verb, and the errors Picard gives or bammetrics adds.
 #[rustfmt::skip]
@@ -2269,6 +2285,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         FILTER_VCF_CASES,
         FIX_VCF_HEADER_CASES,
         VCF_GATHER_CASES,
+        MERGE_VCFS_CASES,
     ]
     .into_iter()
     .flatten()

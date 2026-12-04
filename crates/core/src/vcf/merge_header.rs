@@ -17,9 +17,11 @@
 //!   `INFO-X`, say) fails: `Incompatible header types`.
 //! - A plain key repeated keeps one line, even inside one header: two
 //!   `##source` lines become the one written first.
-//! - A `VCFv4.3` header merged with a header of any other version fails;
-//!   other versions mix freely. The merged header has no version: it is
-//!   written as `VCFv4.2`.
+//! - Versions mix freely. htsjdk's `enforceHeaderVersionMergePolicy`
+//!   (a `VCFv4.3` header with another version fails) sees only the lines
+//!   of a header's set, which holds no version line, so Picard 3.5.0
+//!   never fails there. The merged header has no version: it is written
+//!   as `VCFv4.2`.
 //!
 //! [`MergedLines::into_header`] is `new VCFHeader(lines, samples)`; its
 //! lines are written sorted, as [`VcfHeader::each_line`] writes any.
@@ -53,34 +55,11 @@ fn map_key(line: &HeaderLine) -> String {
     }
 }
 
-/// `enforceHeaderVersionMergePolicy`: `VCFv4.3` mixes with no other
-/// version.
-fn check_versions(versions: &mut Vec<u8>, minor: u8) -> Result<()> {
-    if !versions.contains(&minor) {
-        versions.push(minor);
-    }
-    if versions.len() > 1 && versions.contains(&3) {
-        let others: Vec<String> = versions
-            .iter()
-            .filter(|&&v| v != 3)
-            .map(|v| format!("VCFv4.{v}"))
-            .collect();
-        return Err(Error::Metric(format!(
-            "Attempt to merge version VCFv4.3 header with incompatible header version {}",
-            others.join(" ")
-        )));
-    }
-    Ok(())
-}
-
 /// `smartMergeHeaders(headers, false)`.
 pub fn smart_merge(headers: &[&VcfHeader]) -> Result<MergedLines> {
     let mut lines: Vec<HeaderLine> = Vec::new();
     let mut keys: HashMap<String, usize> = HashMap::new();
-    let mut versions = Vec::with_capacity(2);
     for header in headers {
-        // Every header holds its version line, so each is checked.
-        check_versions(&mut versions, header.minor())?;
         for line in header.sorted_lines().map_err(Error::Metric)? {
             let key = map_key(&line);
             let Some(&at) = keys.get(&key) else {
@@ -284,15 +263,8 @@ mod tests {
         let four_three = header(3, "##source=a\n");
         let four_two = header(2, "##source=b\n");
         let four_one = header(1, "");
-        let error = smart_merge(&[&four_three, &four_two])
-            .unwrap_err()
-            .to_string();
-        assert!(
-            error.contains(
-                "Attempt to merge version VCFv4.3 header with incompatible header version VCFv4.2"
-            ),
-            "{error}"
-        );
+        // Picard 3.5.0 merges a 4.3 header with any other version.
+        assert!(smart_merge(&[&four_three, &four_two]).is_ok());
         assert!(smart_merge(&[&four_one, &four_two]).is_ok());
         let merged = smart_merge(&[&four_three, &four_three])
             .expect("merges")

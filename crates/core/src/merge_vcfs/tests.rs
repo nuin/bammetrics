@@ -151,7 +151,8 @@ fn a_sites_only_first_input_leaves_the_sample_list_to_the_next() {
         .lines()
         .find(|l| l.contains("\ta\t"))
         .expect("site record");
-    assert_eq!(sites.split('\t').count(), 8, "{sites}");
+    // VCFEncoder writes a no-call per sample for a record with no genotypes.
+    assert!(sites.ends_with("\tDP=3\tGT\t./."), "{sites}");
     assert!(merged(&[&b, &a], &dir.join("x.vcf"), &[]).is_err());
 }
 
@@ -331,5 +332,27 @@ fn an_empty_list_fails_with_each_index_setting() {
         error
             .to_string()
             .contains("One or more CloseableIterators must be provided.")
+    );
+}
+
+#[test]
+fn a_gl_format_line_without_pl_gets_the_standard_pl_line() {
+    let dir = scratch("gl");
+    let a = write(
+        &dir,
+        "a.vcf",
+        &(header(
+            CONTIGS,
+            "##FORMAT=<ID=GL,Number=G,Type=Float,Description=\"likelihoods\">\n",
+            &[],
+        ) + &record("c1", 3, "a", &[])),
+    );
+    let text = merged(&[&a], &dir.join("m.vcf"), &[]).expect("merges");
+    assert!(
+        text.contains(
+            "##FORMAT=<ID=PL,Number=G,Type=Integer,Description=\"Normalized, Phred-scaled \
+             likelihoods for genotypes as defined in the VCF specification\">\n"
+        ),
+        "{text}"
     );
 }
