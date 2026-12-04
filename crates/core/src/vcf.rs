@@ -39,6 +39,9 @@ pub mod filter_record;
 mod full_header;
 mod header;
 mod line_cap;
+pub mod merge_header;
+pub mod merging;
+pub mod order;
 mod site;
 mod site_header;
 mod subset;
@@ -50,8 +53,9 @@ pub use encode::{
     Encoder, InfoMap, InfoValue, RecordKeys, format_quality, parse_info, write_filters, write_info,
     write_site_columns,
 };
-pub use full_header::{Count, Definition, StructuredLine, VcfHeader, java_compare};
+pub use full_header::{Count, Definition, HeaderLine, StructuredLine, VcfHeader, java_compare};
 use line_cap::LineCap;
+pub use order::{Wrap, same_dictionary, sequence_record};
 pub use site_header::{ContigLine, MAX_HEADER_BYTES, RawHeader, SiteHeader};
 pub use subset::{SampleSubset, tree_set};
 

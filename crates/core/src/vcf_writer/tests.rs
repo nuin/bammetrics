@@ -384,3 +384,47 @@ fn plain_index_without_dictionary_fails_before_any_file() {
     assert!(dir.join("out.vcf.idx").exists());
     fs::remove_dir_all(dir).expect("clean");
 }
+
+/// Two inputs of a merge, each read by its own header: the first names
+/// its samples out of sorted order, so its genotypes are decoded and
+/// written in the order of the merged header; the second's go through as
+/// read. The two encoders are made once and used in any order.
+#[test]
+fn write_line_from_interleaves_two_headers() {
+    let dir = scratch("interleave");
+    let out = dir.join("out.vcf");
+    let unsorted = HEADER.replace("\tS1\n", "\tS2\tS1\n");
+    let sorted = HEADER.replace("\tS1\n", "\tS1\tS2\n");
+    let first = VcfHeader::read(&mut unsorted.as_bytes()).expect("a header");
+    let second = VcfHeader::read(&mut sorted.as_bytes()).expect("a header");
+    let merged = second.clone();
+    let mut writer = VcfWriter::create(&out, &merged, VcfOptions::default()).expect("creates");
+    writer.read_inputs(&[&first, &second]);
+    writer
+        .write_line_from(0, "c1\t1\t.\tA\tC\t.\t.\tDP=1\tGT\t0/1\t1/1")
+        .expect("writes");
+    writer
+        .write_line_from(1, "c1\t2\t.\tA\tG\t.\t.\tDP=2\tGT\t0/1\t1/1")
+        .expect("writes");
+    writer
+        .write_line_from(0, "c1\t3\t.\tA\tT\t.\t.\tDP=3\tGT\t0/0\t./.")
+        .expect("writes");
+    assert!(
+        writer
+            .write_line_from(2, "c1\t4\t.\tA\tT\t.\t.\t.\tGT\t0/0\t0/0")
+            .is_err()
+    );
+    assert_eq!(writer.records(), 3);
+    writer.finish().expect("finishes");
+    let text = read_text(&out);
+    let body: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
+    assert_eq!(
+        body,
+        [
+            "c1\t1\t.\tA\tC\t.\t.\tDP=1\tGT\t1/1\t0/1",
+            "c1\t2\t.\tA\tG\t.\t.\tDP=2\tGT\t0/1\t1/1",
+            "c1\t3\t.\tA\tT\t.\t.\tDP=3\tGT\t./.\t0/0",
+        ]
+    );
+    fs::remove_dir_all(dir).expect("clean");
+}

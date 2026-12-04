@@ -193,6 +193,19 @@ pub fn no_dictionary_refusal(path: &Path) -> Error {
     ))
 }
 
+/// `VCFEncoder` writes each genotype under its sample's name: the input
+/// column of each output sample when the input names the same samples in
+/// another order, `None` when the orders agree or the sets differ.
+fn picks_by_name(input: &[String], output: &[String]) -> Option<Vec<usize>> {
+    if input == output || input.len() != output.len() {
+        return None;
+    }
+    output
+        .iter()
+        .map(|name| input.iter().position(|n| n == name))
+        .collect()
+}
+
 /// The open output.
 enum Output {
     Plain(BufWriter<File>),
@@ -223,6 +236,8 @@ pub struct VcfWriter {
     format: VcfFormat,
     header: Arc<VcfHeader>,
     encoder: Encoder,
+    /// One encoder per input of a merge ([`VcfWriter::read_inputs`]).
+    encoders: Vec<Encoder>,
     options: VcfOptions,
     /// The dictionary of the `.tbi` when it is not the header's
     /// (`SplitVcfs SEQUENCE_DICTIONARY`).
@@ -305,6 +320,7 @@ impl VcfWriter {
             out,
             format,
             encoder: Encoder::new(&header),
+            encoders: Vec::new(),
             header,
             options,
             dictionary,
@@ -322,6 +338,9 @@ impl VcfWriter {
     /// ([`Encoder::allow_missing_fields`]).
     pub fn allow_missing_fields(&mut self, allow: bool) {
         self.encoder.allow_missing_fields(allow);
+        for encoder in &mut self.encoders {
+            encoder.allow_missing_fields(allow);
+        }
     }
 
     /// Build the `.tbi` without a dictionary even when the header has
@@ -367,6 +386,47 @@ impl VcfWriter {
         self.encoder.allow_missing_fields(allow);
     }
 
+    /// Read the lines of input `i` of a merge by the rules of `headers[i]`
+    /// and write them under this writer's header ([`Encoder::new_for`]),
+    /// one encoder per input made once, so records of the inputs may come
+    /// in any order ([`VcfWriter::write_line_from`]). An input that names
+    /// the writer's samples in another order has its genotypes written
+    /// under their names. The missing-key rule set so far holds for each.
+    pub fn read_inputs(&mut self, headers: &[&VcfHeader]) {
+        let allow = self.encoder.allows_missing_fields();
+        self.encoders = headers
+            .iter()
+            .map(|input| {
+                let mut encoder = Encoder::new_for(input, &self.header);
+                encoder.allow_missing_fields(allow);
+                if let Some(picks) = picks_by_name(input.samples(), self.header.samples()) {
+                    encoder.reorder(picks);
+                }
+                encoder
+            })
+            .collect();
+    }
+
+    /// [`VcfWriter::write_line`] of a line of input `input` of
+    /// [`VcfWriter::read_inputs`].
+    pub fn write_line_from(&mut self, input: usize, line: &str) -> Result<()> {
+        let Some(encoder) = self.encoders.get(input) else {
+            return Err(Error::Metric(format!(
+                "{}: no input {input} to read a record by",
+                self.path.display()
+            )));
+        };
+        Self::put(
+            encoder,
+            &self.header,
+            &self.path,
+            &mut self.out,
+            &mut self.line,
+            &mut self.records,
+            line,
+        )
+    }
+
     /// The records written so far.
     pub fn records(&self) -> u64 {
         self.records
@@ -375,27 +435,44 @@ impl VcfWriter {
     /// Write one record line (no line end) as the encoder writes it. A
     /// line that starts with `#` is skipped, as the codec skips it.
     pub fn write_line(&mut self, line: &str) -> Result<()> {
-        self.line.clear();
-        let encoded = self
-            .encoder
-            .encode(&self.header, line, &mut self.line)
-            .map_err(|message| {
-                Error::Metric(format!(
-                    "{}: record {}: {message}",
-                    self.path.display(),
-                    self.records + 1
-                ))
-            })?;
+        Self::put(
+            &self.encoder,
+            &self.header,
+            &self.path,
+            &mut self.out,
+            &mut self.line,
+            &mut self.records,
+            line,
+        )
+    }
+
+    /// Encode `line` by `encoder` under `header` into `buffer` and write it.
+    fn put(
+        encoder: &Encoder,
+        header: &VcfHeader,
+        path: &Path,
+        out: &mut Output,
+        buffer: &mut String,
+        records: &mut u64,
+        line: &str,
+    ) -> Result<()> {
+        buffer.clear();
+        let encoded = encoder.encode(header, line, buffer).map_err(|message| {
+            Error::Metric(format!(
+                "{}: record {}: {message}",
+                path.display(),
+                *records + 1
+            ))
+        })?;
         if encoded.is_none() {
             return Ok(());
         }
-        self.line.push('\n');
-        self.records += 1;
-        self.out
-            .writer()
-            .write_all(&iso_8859_1(&self.line))
+        buffer.push('\n');
+        *records += 1;
+        out.writer()
+            .write_all(&iso_8859_1(buffer))
             .map_err(|source| Error::Output {
-                path: self.path.clone(),
+                path: path.to_path_buf(),
                 source,
             })
     }
