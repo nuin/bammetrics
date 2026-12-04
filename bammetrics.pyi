@@ -1884,6 +1884,27 @@ def merge_vcfs(
     start under the merged header, the sample columns sorted by name; an input with no
     ##contig lines takes SEQUENCE_DICTIONARY or the first input's."""
 
+def find_mendelian_violations(
+    input: _Path,
+    *,
+    trios: _Path,
+    output: _Path,
+    min_gq: int | None = None,
+    min_dp: int | None = None,
+    min_het_fraction: float | None = None,
+    vcf_dir: _Path | None = None,
+    skip_chroms: str | Sequence[str] | None = None,
+    male_chroms: str | Sequence[str] | None = None,
+    female_chroms: str | Sequence[str] | None = None,
+    pseudo_autosomal_regions: str | Sequence[str] | None = None,
+    thread_count: int | None = None,
+    tab_mode: bool | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """FindMendelianViolations: one row per trio of the PED whose three samples are in the
+    VCF: the variant sites where the trio could be judged and the Mendelian violations
+    by type; VCF_DIR gets one VCF of violations per family."""
+
 def combine_genotyping_array_vcfs(
     input: _Paths,
     *,
@@ -1895,6 +1916,20 @@ def combine_genotyping_array_vcfs(
     """CombineGenotypingArrayVcfs: no rows; OUTPUT gets the records of every INPUT arrays
     VCF combined site by site: one sample list, the headers merged less the
     sample-specific lines, genotypes pooled and AC, AF and AN counted anew."""
+
+def merge_ped_into_vcf(
+    original_vcf: _Path,
+    ped_file: _Path,
+    map_file: _Path,
+    zcall_thresholds_file: _Path,
+    zcall_version: str,
+    output: _Path,
+    *,
+    compression_level: int | None = None,
+) -> list[dict[str, Any]]:
+    """MergePedIntoVcf: writes OUTPUT: the single-sample VCF with each genotype replaced by
+    the zCall alleles of PED_FILE (GT, GTZ), the original one kept as GTA, and zthresh_X
+    and zthresh_Y from the thresholds file. Returns one row: the records written."""
 
 # END registry tools
 
@@ -2169,6 +2204,8 @@ _StepVerb = Literal[
     "filter_vcf",
     "fix_vcf_header",
     "sort_vcf",
+    "find_mendelian_violations",
+    "merge_ped_into_vcf",
     "write",
     "qc",
 ]

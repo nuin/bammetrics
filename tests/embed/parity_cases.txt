@@ -1,4 +1,4 @@
-# 603 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 618 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -35,6 +35,7 @@ chain_failing_tap
 chain_failing_transform
 chain_filter_sam_reads
 chain_filter_sam_reads_sorted
+chain_find_mendelian_violations
 chain_fix_mate_information
 chain_gather_bam_files
 chain_gc_bias_and_hs
@@ -88,6 +89,7 @@ chain_vcf_corners
 chain_vcf_filter
 chain_vcf_filter_no_contigs
 chain_vcf_fix_header
+chain_vcf_merge_ped
 chain_vcf_out_gz
 chain_vcf_out_plain
 chain_vcf_plain_index
@@ -153,6 +155,8 @@ error_chain_empty_step
 error_chain_fifo_buffer
 error_chain_filter_sam_reads_reads_files
 error_chain_filter_vcf_on_bam
+error_chain_find_mendelian_violations_on_bam
+error_chain_find_mendelian_violations_vcf_dir
 error_chain_fix_mate_information_assume_sorted
 error_chain_format_first
 error_chain_free_space
@@ -171,6 +175,7 @@ error_chain_materialize_no_index
 error_chain_materialize_output
 error_chain_materialize_value
 error_chain_materialize_write_option
+error_chain_merge_ped_on_bam
 error_chain_merge_vcfs
 error_chain_merge_vcfs_on_bam
 error_chain_missing_required
@@ -282,6 +287,7 @@ error_filter_sam_reads_no_list
 error_filter_sam_reads_pairs_on_coordinate
 error_filter_vcf_javascript
 error_filter_vcf_no_contigs
+error_find_mendelian_violations_sex_chroms
 error_fix_mate_information_index_order
 error_fix_mate_information_missing_mate
 error_fix_mate_information_two_inputs_in_place
@@ -308,6 +314,9 @@ error_mark_duplicates_assume_both
 error_mark_duplicates_flow_mode
 error_mark_duplicates_no_metrics
 error_mark_duplicates_no_read_group
+error_merge_ped_into_vcf_missing_ped
+error_merge_ped_into_vcf_output_is_input
+error_merge_ped_into_vcf_two_samples
 error_merge_sam_files_dictionaries
 error_merge_sam_files_index_order
 error_merge_sam_files_intervals_no_index
@@ -454,6 +463,9 @@ picard_filter_sam_reads_tags
 picard_filter_vcf
 picard_filter_vcf_no_contigs
 picard_filter_vcf_plain
+picard_find_mendelian_violations
+picard_find_mendelian_violations_founders
+picard_find_mendelian_violations_vcf_dir
 picard_fix_mate_information
 picard_fix_mate_information_merged
 picard_fix_mate_information_queryname
@@ -500,6 +512,8 @@ picard_mark_duplicates_sam
 picard_mark_duplicates_tags
 picard_mark_duplicates_two_inputs
 picard_mean_quality_by_cycle_stdout
+picard_merge_ped_into_vcf
+picard_merge_ped_into_vcf_gz
 picard_merge_sam_files
 picard_merge_sam_files_cram
 picard_merge_sam_files_dictionaries
@@ -587,6 +601,7 @@ picard_view_sam_sam
 picard_wgs_metrics_cram
 plan_chain_materialize
 plan_chain_vcf
+plan_chain_vcf_merge_ped
 plan_chain_vcf_sites_split
 qc_also
 qc_also_no_reads

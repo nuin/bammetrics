@@ -1584,6 +1584,29 @@ merge_vcfs <- function(input, output, sequence_dictionary = NULL, comment = NULL
   .bm_tool("MergeVcfs", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, COMMENT = comment, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
 }
 
+#' FindMendelianViolations: one row per trio of the PED whose three samples are in the
+#' VCF: the variant sites where the trio could be judged and the Mendelian violations by
+#' type; VCF_DIR gets one VCF of violations per family.
+#' @param input character (Picard INPUT)
+#' @param trios character (Picard TRIOS)
+#' @param output character (Picard OUTPUT)
+#' @param min_gq integer (Picard MIN_GQ)
+#' @param min_dp integer (Picard MIN_DP)
+#' @param min_het_fraction numeric (Picard MIN_HET_FRACTION)
+#' @param vcf_dir character (Picard VCF_DIR)
+#' @param skip_chroms character vector (Picard SKIP_CHROMS)
+#' @param male_chroms character vector (Picard MALE_CHROMS)
+#' @param female_chroms character vector (Picard FEMALE_CHROMS)
+#' @param pseudo_autosomal_regions character vector (Picard PSEUDO_AUTOSOMAL_REGIONS)
+#' @param thread_count integer (Picard THREAD_COUNT)
+#' @param tab_mode logical (Picard TAB_MODE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+find_mendelian_violations <- function(input, trios, output, min_gq = NULL, min_dp = NULL, min_het_fraction = NULL, vcf_dir = NULL, skip_chroms = NULL, male_chroms = NULL, female_chroms = NULL, pseudo_autosomal_regions = NULL, thread_count = NULL, tab_mode = NULL, validation_stringency = NULL) {
+  .bm_tool("FindMendelianViolations", list(INPUT = input, TRIOS = trios, OUTPUT = output, MIN_GQ = min_gq, MIN_DP = min_dp, MIN_HET_FRACTION = min_het_fraction, VCF_DIR = vcf_dir, SKIP_CHROMS = skip_chroms, MALE_CHROMS = male_chroms, FEMALE_CHROMS = female_chroms, PSEUDO_AUTOSOMAL_REGIONS = pseudo_autosomal_regions, THREAD_COUNT = thread_count, TAB_MODE = tab_mode, VALIDATION_STRINGENCY = validation_stringency))
+}
+
 #' CombineGenotypingArrayVcfs: no rows; OUTPUT gets the records of every INPUT arrays VCF
 #' combined site by site: one sample list, the headers merged less the sample-specific
 #' lines, genotypes pooled and AC, AF and AN counted anew.
@@ -1596,4 +1619,20 @@ merge_vcfs <- function(input, output, sequence_dictionary = NULL, comment = NULL
 #' @export
 combine_genotyping_array_vcfs <- function(input, output, create_index = NULL, compression_level = NULL, validation_stringency = NULL) {
   .bm_tool("CombineGenotypingArrayVcfs", list(INPUT = input, OUTPUT = output, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' MergePedIntoVcf: writes OUTPUT: the single-sample VCF with each genotype replaced by
+#' the zCall alleles of PED_FILE (GT, GTZ), the original one kept as GTA, and zthresh_X
+#' and zthresh_Y from the thresholds file. Returns one row: the records written.
+#' @param original_vcf character (Picard ORIGINAL_VCF)
+#' @param ped_file character (Picard PED_FILE)
+#' @param map_file character (Picard MAP_FILE)
+#' @param zcall_thresholds_file character (Picard ZCALL_THRESHOLDS_FILE)
+#' @param zcall_version character (Picard ZCALL_VERSION)
+#' @param output character (Picard OUTPUT)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+merge_ped_into_vcf <- function(original_vcf, ped_file, map_file, zcall_thresholds_file, zcall_version, output, compression_level = NULL) {
+  .bm_tool("MergePedIntoVcf", list(ORIGINAL_VCF = original_vcf, PED_FILE = ped_file, MAP_FILE = map_file, ZCALL_THRESHOLDS_FILE = zcall_thresholds_file, ZCALL_VERSION = zcall_version, OUTPUT = output, COMPRESSION_LEVEL = compression_level))
 }
