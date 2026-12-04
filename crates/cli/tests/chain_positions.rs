@@ -840,7 +840,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 35));
+    assert_eq!((CASES.len(), REFUSED.len()), (53, 39));
 }
 
 #[test]

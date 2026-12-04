@@ -754,6 +754,22 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: single,
         },
         Case {
+            verb: "extract-sequences",
+            class: "ExtractSequences",
+            verb_args: strings(&[
+                "--interval-list",
+                "tests/data/extract_sequences.interval_list",
+                "-R",
+                "tests/data/n_runs.fa",
+            ]),
+            picard_args: strings(&[
+                "INTERVAL_LIST=tests/data/extract_sequences.interval_list",
+                "R=tests/data/n_runs.fa",
+            ]),
+            option: Some(("LINE_LENGTH", "30")),
+            picard_outputs: single,
+        },
+        Case {
             verb: "merge-sam-files",
             class: "MergeSamFiles",
             verb_args: strings(&[
@@ -1120,7 +1136,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 88);
+    assert_eq!(classes.len(), 92);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

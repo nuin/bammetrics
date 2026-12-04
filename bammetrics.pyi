@@ -1960,6 +1960,59 @@ def lift_over_interval_list(
     list and REJECT the intervals no chain lifted. The command line exits 1 when any
     interval was rejected."""
 
+def liftover_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    chain: _Path,
+    reject: _Path,
+    reference_sequence: _Path,
+    warn_on_missing_contig: bool | None = None,
+    log_failed_intervals: bool | None = None,
+    write_original_position: bool | None = None,
+    write_original_alleles: bool | None = None,
+    liftover_min_match: float | None = None,
+    allow_missing_fields_in_header: bool | None = None,
+    recover_swapped_ref_alt: bool | None = None,
+    tags_to_reverse: str | Sequence[str] | None = None,
+    tags_to_drop: str | Sequence[str] | None = None,
+    disable_sort: bool | None = None,
+    max_records_in_ram: int | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    validation_stringency: str | None = None,
+    verbosity: str | None = None,
+) -> list[dict[str, Any]]:
+    """LiftoverVcf: no rows; OUTPUT gets the records of INPUT lifted over CHAIN onto
+    REFERENCE_SEQUENCE, sorted by the target dictionary, and REJECT the records that did
+    not lift, each with its reason as a filter."""
+
+def extract_sequences(
+    interval_list: _Path,
+    output: _Path,
+    reference_sequence: _Path,
+    *,
+    line_length: int | None = None,
+) -> list[dict[str, Any]]:
+    """ExtractSequences: writes the bases of each interval of an interval list as a FASTA
+    record named by the interval, in file order, a negative-strand interval
+    reverse-complemented (ACGT only), wrapped every LINE_LENGTH bases. Returns one row:
+    the number of sequences written."""
+
+def sort_gff(
+    input: _Path,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path | None = None,
+    nrecordsinmemory: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+) -> list[dict[str, Any]]:
+    """SortGff: writes OUTPUT: the GFF3 features of INPUT sorted by contig
+    (SEQUENCE_DICTIONARY order, else by name) and start, ties in Picard's order, after
+    the comments and sequence regions, with ### where no later feature links to an
+    earlier one. Returns one row: the features written."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2233,6 +2286,7 @@ _StepVerb = Literal[
     "filter_vcf",
     "fix_vcf_header",
     "sort_vcf",
+    "liftover_vcf",
     "find_mendelian_violations",
     "merge_ped_into_vcf",
     "write",

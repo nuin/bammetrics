@@ -300,7 +300,7 @@ fn tools_listing_equals_the_registry() {
     use bammetrics_core::registry::{Kind, Ty};
     let doc = tools_listing();
     let tools = array(&doc, "tools");
-    assert_eq!(tools.len(), 88);
+    assert_eq!(tools.len(), 92);
     assert_eq!(tools.len(), bammetrics_cli::verbs::VERBS.len());
     for (entry, verb) in tools.iter().zip(bammetrics_cli::verbs::VERBS) {
         assert_eq!(text(entry, "verb"), verb.name);

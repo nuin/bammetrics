@@ -1,4 +1,4 @@
-# 636 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 659 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -156,6 +156,7 @@ error_chain_combine_genotyping_array_vcfs_on_bam
 error_chain_cram_no_reference
 error_chain_empty_prefix
 error_chain_empty_step
+error_chain_extract_sequences
 error_chain_fifo_buffer
 error_chain_filter_sam_reads_reads_files
 error_chain_filter_vcf_on_bam
@@ -220,6 +221,7 @@ error_chain_scatter_intervals_by_ns
 error_chain_set_nm_md_and_uq_tags_no_reference
 error_chain_short_form_qc_write_option
 error_chain_short_form_step_after_qc
+error_chain_sort_gff
 error_chain_sort_vcf_on_bam
 error_chain_split_no_total
 error_chain_split_vcfs_cut_gzip
@@ -293,6 +295,8 @@ error_downsample_sam_strategy
 error_duplicate_by_tile_level
 error_exon_coverage_feature
 error_exon_coverage_no_annotation
+error_extract_sequences_dictionary
+error_extract_sequences_line_length_zero
 error_filter_sam_reads_intervals_without_mc
 error_filter_sam_reads_javascript
 error_filter_sam_reads_no_list
@@ -394,6 +398,9 @@ error_sequencing_artifact_no_reference
 error_set_nm_md_and_uq_tags_input_output
 error_set_nm_md_and_uq_tags_no_reference
 error_set_nm_md_and_uq_tags_queryname
+error_sort_gff_extension
+error_sort_gff_no_version
+error_sort_gff_trailing_semicolon
 error_sort_sam_cram_absent_contig
 error_sort_sam_cram_index
 error_sort_sam_cram_output
@@ -479,6 +486,8 @@ picard_duplicate_metrics_rejects_output
 picard_duplicate_metrics_stdout
 picard_exon_coverage
 picard_exon_coverage_bed12_stdout
+picard_extract_sequences
+picard_extract_sequences_gz
 picard_filter_sam_reads_aligned
 picard_filter_sam_reads_read_list
 picard_filter_sam_reads_tags
@@ -595,6 +604,8 @@ picard_set_nm_md_and_uq_tags_cram
 picard_set_nm_md_and_uq_tags_sam
 picard_sex_check
 picard_sex_check_stdout
+picard_sort_gff
+picard_sort_gff_spilled
 picard_sort_sam_coordinate_index
 picard_sort_sam_cram
 picard_sort_sam_duplicate

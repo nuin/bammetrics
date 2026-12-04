@@ -35,7 +35,7 @@ def listing() -> dict:
 
 def test_every_listing_verb_has_one_group(listing):
     tools = {t["verb"] for t in listing["tools"]}
-    assert len(tools) == 87
+    assert len(tools) == 92
     table = common.tomllib.loads(TABLE.read_text(encoding="utf-8"))
     grouped = {name for name, cfg in table["verb"].items() if "group" in cfg} & tools
     excluded = set(table["excluded"])
@@ -50,7 +50,7 @@ def test_every_listing_verb_has_one_group(listing):
 def test_group_sizes(model):
     assert {g: len(v) for g, v in model.groups.items()} == {
         "metrics": 29, "duplicates": 3, "sort-and-edit": 17, "split-and-merge": 4,
-        "intervals": 7, "vcf": 19, "formats": 4, "checks": 4,
+        "intervals": 11, "vcf": 20, "formats": 4, "checks": 4,
         "chain": 1, "doctor": 1, "qc": 2, "report": 2,
     }
     assert list(model.groups) == [
@@ -94,7 +94,7 @@ def test_rule_flags(model, listing):
     tools = {t["verb"]: t for t in listing["tools"]}
     with_reference = {n for n, t in tools.items() if has_value(t, "REFERENCE_SEQUENCE")}
     with_tmp = {n for n, t in tools.items() if has_value(t, "TMP_DIR")}
-    assert len(with_reference) == 31 and len(with_tmp) == 12
+    assert len(with_reference) == 33 and len(with_tmp) == 14
     for name in tools:
         if name in model.verbs:
             assert model.verbs[name].reference == (name in with_reference), name
@@ -345,6 +345,7 @@ def test_galaxy_exit_codes_per_verb(model):
 
     accept = {
         "compare-metrics": "1", "compare-s-a-ms": "1", "check-duplicate-marking": "1",
+        "lift-over-interval-list": "1",
         "check-terminator-block": "100", "chain": "10|11",
     }
     for name, verb in model.verbs.items():
@@ -456,7 +457,7 @@ def test_cwl_tools(model):
     from wrappers import cwl
 
     files = cwl.generate(model)
-    assert len(files) == len(model.verbs) == 93
+    assert len(files) == len(model.verbs) == 98
     for name, verb in model.verbs.items():
         text = files[f"cwl/{name}.cwl"]
         lines = text.splitlines()
