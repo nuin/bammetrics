@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.37.0
+
+Wave W19: five Picard tools (`LiftOverIntervalList`, `LiftoverVcf`, `ExtractSequences`, `NormalizeFasta`, `SortGff`) and the shared pieces sorting collection, FASTA reader and writer, chain-reader and gff-io. Filled by the last task of the wave.
+
 ## 0.36.0
 
 Wave W18: five Picard VCF tools and the shared pieces vcf-sort-merge and ped-reader. 87 registry tools (82 at 0.35.0). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 34 refusals); on a VCF stream two are transforms and one a tap, so Python's `step` takes 66 names. Decisions D269 to D281 in docs/07. No change in metric output of earlier tools.
