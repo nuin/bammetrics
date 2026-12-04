@@ -252,8 +252,6 @@ impl ZCallPed {
         let mut alleles = HashMap::with_capacity(map_lines.len());
         for (i, line) in map_lines.iter().enumerate() {
             let index = 2 * i + 6;
-            let a = field(&fields, index)?;
-            let b = field(&fields, index + 1)?;
             let one = |text: &str| {
                 let mut units = text.encode_utf16();
                 match (units.next(), units.next()) {
@@ -261,11 +259,12 @@ impl ZCallPed {
                     _ => None,
                 }
             };
-            let (Some(a), Some(b)) = (one(a), one(b)) else {
-                return Err(picard_error(
-                    "Malformed file: each allele should be a single character.",
-                ));
-            };
+            let malformed =
+                || picard_error("Malformed file: each allele should be a single character.");
+            // `a.length() != 1 || b.length() != 1`: a wide first allele
+            // fails before the second is looked up.
+            let a = one(field(&fields, index)?).ok_or_else(malformed)?;
+            let b = one(field(&fields, index + 1)?).ok_or_else(malformed)?;
             let name = field(&split_java_space(line), 1)?;
             alleles.insert(name.to_string(), [a, b]);
         }

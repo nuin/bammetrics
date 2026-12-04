@@ -248,7 +248,7 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
              write, the taps variant-calling, genotype-concordance and \
              find-mendelian-violations, the transforms \
              make-sites-only-vcf, rename-sample-in-vcf, update-vcf-sequence-dictionary, \
-             filter-vcf, fix-vcf-header and sort-vcf, and the split split-vcfs",
+             filter-vcf, fix-vcf-header, sort-vcf and merge-ped-into-vcf, and the split split-vcfs",
             verb.class, verb.input
         ))
         .hint(format!(
@@ -270,8 +270,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     match kind {
         Kind::Variants => error.hint(
             "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf, \
-             rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf, fix-vcf-header \
-             and sort-vcf are transforms, split-vcfs a split, variant-calling, \
+             rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf, fix-vcf-header, \
+             sort-vcf and merge-ped-into-vcf are transforms, split-vcfs a split, variant-calling, \
              genotype-concordance and find-mendelian-violations are taps",
         ),
         Kind::Alignments => error.hint(format!(

@@ -47,13 +47,14 @@ mod site;
 mod site_header;
 pub mod sort;
 mod subset;
+pub mod zcall;
 
 pub use bit_set::MAX_DBSNP_PAGES;
 use bit_set::PAGE_BITS;
 use bit_set::{BitSet, OverBudget};
 pub use encode::{
-    Encoder, InfoMap, InfoValue, RecordKeys, format_quality, parse_info, write_filters, write_info,
-    write_site_columns,
+    Encoder, InfoMap, InfoValue, RecordKeys, format_quality, format_vcf_double, parse_info,
+    write_filters, write_info, write_site_columns,
 };
 pub use full_header::{Count, Definition, HeaderLine, StructuredLine, VcfHeader, java_compare};
 use line_cap::LineCap;

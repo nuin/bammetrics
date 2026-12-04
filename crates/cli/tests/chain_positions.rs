@@ -542,6 +542,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "combine-genotyping-array-vcfs",
         "reads several arrays VCFs",
     ),
+    ("MergePedIntoVcf", "merge-ped-into-vcf", "reads VCF records"),
 ];
 
 fn root() -> PathBuf {

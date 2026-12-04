@@ -193,6 +193,7 @@ pub fn write_info(
         }
         out.push_str(key);
         if let InfoValue::Text(value) = value
+            && !value.is_empty()
             && definition.is_none_or(|d| d.count != Count::Fixed(0))
         {
             out.push('=');
@@ -614,6 +615,28 @@ pub fn format_fixed(value: f64, decimals: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vcf_doubles_print_as_the_encoder_prints_them() {
+        let cases = [
+            (0.0, "0.00"),
+            (1.0, "1.00"),
+            (0.5, "0.500"),
+            (1.0 / 3.0, "0.333"),
+            (2.0 / 3.0, "0.667"),
+            (0.005, "5.000e-03"),
+            (0.0049995, "5.000e-03"),
+            (0.00012345, "1.235e-04"),
+            (0.01, "0.010"),
+            (1e-21, "0.00"),
+            (1e-20, "1.000e-20"),
+            (2.5, "2.50"),
+            (0.9995, "1.000"),
+        ];
+        for (value, expected) in cases {
+            assert_eq!(format_vcf_double(value), expected, "{value}");
+        }
+    }
 
     #[test]
     fn qualities_print_as_java_formats_them() {

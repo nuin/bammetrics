@@ -1075,6 +1075,8 @@ fn every_registry_tool_is_in_the_matrix() {
     // CheckTerminatorBlock prints on standard error on the Picard face and
     // on standard output on the verb: tests/compare_terminator.rs compares
     // the two.
+    // MergePedIntoVcf needs a PED, a MAP and a thresholds file beside the VCF:
+    // tests/merge_ped_into_vcf.rs compares its spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
         "FifoBuffer",
@@ -1082,6 +1084,7 @@ fn every_registry_tool_is_in_the_matrix() {
         "IntervalListTools",
         "PositionBasedDownsampleSam",
         "CheckTerminatorBlock",
+        "MergePedIntoVcf",
     ];
     let missing: Vec<&&str> = classes
         .iter()

@@ -82,6 +82,7 @@ pub mod make_vcf_sample_name_map;
 pub mod mark_duplicates;
 pub mod md5;
 pub mod mean_quality_by_cycle;
+pub mod merge_ped_into_vcf;
 pub mod merge_sam_files;
 pub mod merge_vcfs;
 pub mod metric;
