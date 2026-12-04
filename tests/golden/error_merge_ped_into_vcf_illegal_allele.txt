@@ -1,0 +1,18 @@
+## argv
+merge-ped-into-vcf
+tests/data/zcall/sample.vcf
+-o
+OUT/z.vcf
+--ped-file
+tests/data/zcall/bad.ped
+--map-file
+tests/data/zcall/z.map
+--zcall-thresholds-file
+tests/data/zcall/z.thresholds
+--zcall-version
+1.0
+## exit
+1
+## stdout
+## stderr
+bammetrics merge-ped-into-vcf: picard.PicardException: Illegal allele: b

@@ -1,0 +1,21 @@
+## argv
+chain
+tests/data/markdup.bam
+merge-ped-into-vcf
+--ped-file
+tests/data/zcall/z.ped
+--map-file
+tests/data/zcall/z.map
+--zcall-thresholds-file
+tests/data/zcall/z.thresholds
+--zcall-version
+1.0
+-o
+OUT/r
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (merge-ped-into-vcf): MergePedIntoVcf reads VCF records, and this chain's stream holds alignments (the source is a BAM, CRAM or SAM file): it cannot be a step of this chain
+  give the chain a VCF source: bammetrics chain calls.vcf.gz merge-ped-into-vcf ...
+  the steps: bammetrics chain --help

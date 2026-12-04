@@ -241,6 +241,11 @@ fn documented_fix_vcf_header_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_zcall_commands_on_the_fixtures() {
+    check(ZCALL_CASES);
+}
+
+#[test]
 fn documented_vcf_gather_commands_on_the_fixtures() {
     check(VCF_GATHER_CASES);
 }
@@ -387,6 +392,7 @@ fn case_names_are_unique() {
         .chain(FILTER_VCF_CASES)
         .chain(FIX_VCF_HEADER_CASES)
         .chain(VCF_GATHER_CASES)
+        .chain(ZCALL_CASES)
         .chain(pdf_cases)
         .map(|c| c.name)
         .chain(RESUME_CASES.iter().map(|s| s.name))

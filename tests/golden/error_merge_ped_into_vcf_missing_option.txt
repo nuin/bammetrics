@@ -1,0 +1,13 @@
+## argv
+merge-ped-into-vcf
+tests/data/zcall/sample.vcf
+-o
+OUT/z.vcf
+--ped-file
+tests/data/zcall/z.ped
+## exit
+2
+## stdout
+## stderr
+bammetrics merge-ped-into-vcf: missing --map-file (Picard: MAP_FILE)
+  every option: bammetrics help merge-ped-into-vcf

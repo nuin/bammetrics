@@ -121,6 +121,13 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VT_EDGES", "tests/data/vcf_tools/filter_edges.vcf"),
     ("VT_NOCONTIG", "tests/data/vcf_tools/filter_nocontig.vcf"),
     ("VT_FIX", "tests/data/vcf_tools/fix_header.vcf"),
+    ("ZC_VCF", "tests/data/zcall/sample.vcf"),
+    ("ZC_VCF_GZ", "tests/data/zcall/sample.vcf.gz"),
+    ("ZC_TWO", "tests/data/zcall/two_samples.vcf"),
+    ("ZC_PED", "tests/data/zcall/z.ped"),
+    ("ZC_BAD_PED", "tests/data/zcall/bad.ped"),
+    ("ZC_MAP", "tests/data/zcall/z.map"),
+    ("ZC_THR", "tests/data/zcall/z.thresholds"),
     ("VG_C1_GZ", "tests/data/vcf_gather/c1.vcf.gz"),
     ("VG_C2_GZ", "tests/data/vcf_gather/c2.vcf.gz"),
     ("VG_C3_GZ", "tests/data/vcf_gather/c3.vcf.gz"),
@@ -2269,8 +2276,28 @@ pub fn all_cases() -> Vec<&'static Case> {
         FILTER_VCF_CASES,
         FIX_VCF_HEADER_CASES,
         VCF_GATHER_CASES,
+        ZCALL_CASES,
     ]
     .into_iter()
     .flatten()
     .collect()
 }
+
+/// `MergePedIntoVcf` (wave W18) on tests/data/zcall
+/// (tests/data/make_zcall_fixtures.py): the Picard face with both spellings of
+/// its options, the verb, the chain transform and its plan, and the errors
+/// (a swallowed Picard exception exits 1 here).
+#[rustfmt::skip]
+pub const ZCALL_CASES: &[Case] = &[
+    case!("picard_merge_ped_into_vcf", "MergePedIntoVcf", "ORIGINAL_VCF=ZC_VCF", "PED_FILE=ZC_PED", "MAP_FILE=ZC_MAP", "ZCALL_THRESHOLDS_FILE=ZC_THR", "ZCALL_VERSION=1.0", "O=OUT/z.vcf"),
+    case!("picard_merge_ped_into_vcf_gz", "MergePedIntoVcf", "VCF=ZC_VCF_GZ", "PED=ZC_PED", "MAP=ZC_MAP", "ZCALL_T_FILE=ZC_THR", "ZCALL_VERSION=2 beta", "O=OUT/z.vcf.gz"),
+    case!("verb_merge_ped_into_vcf", "merge-ped-into-vcf", "ZC_VCF", "-o", "OUT/z.vcf.gz", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0"),
+    case!("error_merge_ped_into_vcf_two_samples", "MergePedIntoVcf", "ORIGINAL_VCF=ZC_TWO", "PED_FILE=ZC_PED", "MAP_FILE=ZC_MAP", "ZCALL_THRESHOLDS_FILE=ZC_THR", "ZCALL_VERSION=1.0", "O=OUT/z.vcf"),
+    case!("error_merge_ped_into_vcf_illegal_allele", "merge-ped-into-vcf", "ZC_VCF", "-o", "OUT/z.vcf", "--ped-file", "ZC_BAD_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0"),
+    case!("error_merge_ped_into_vcf_missing_ped", "MergePedIntoVcf", "ORIGINAL_VCF=ZC_VCF", "PED_FILE=tests/data/zcall/none.ped", "MAP_FILE=ZC_MAP", "ZCALL_THRESHOLDS_FILE=ZC_THR", "ZCALL_VERSION=1.0", "O=OUT/z.vcf"),
+    case!("error_merge_ped_into_vcf_output_is_input", "MergePedIntoVcf", "ORIGINAL_VCF=ZC_VCF", "PED_FILE=ZC_PED", "MAP_FILE=ZC_MAP", "ZCALL_THRESHOLDS_FILE=ZC_THR", "ZCALL_VERSION=1.0", "O=ZC_VCF"),
+    case!("error_merge_ped_into_vcf_missing_option", "merge-ped-into-vcf", "ZC_VCF", "-o", "OUT/z.vcf", "--ped-file", "ZC_PED"),
+    case!("chain_vcf_merge_ped", "chain", "ZC_VCF", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "-o", "OUT/r.vcf.gz"),
+    case!("plan_chain_vcf_merge_ped", "chain", "ZC_VCF", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "variant-calling", "-o", "OUT/r", "--dry-run"),
+    case!("error_chain_merge_ped_on_bam", "chain", "MD", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "-o", "OUT/r"),
+];

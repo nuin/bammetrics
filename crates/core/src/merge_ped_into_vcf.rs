@@ -225,10 +225,12 @@ pub fn merge(opts: &Options) -> Result<u64> {
     let thresholds = pedigree::read_thresholds(&opts.thresholds)?;
     let ped = ZCallPed::read(&opts.ped, &opts.map)?;
     if !opts.vcf.exists() {
+        let file = JavaFile::new(&opts.vcf.to_string_lossy());
         return Err(Error::Metric(format!(
             "htsjdk.tribble.TribbleException$MalformedFeatureFile: Unable to parse header with \
-             error: {}, for input source: file",
-            JavaFile::new(&opts.vcf.to_string_lossy()).absolute
+             error: {}, for input source: {}",
+            file.absolute,
+            file.uri()
         )));
     }
     let mut lines = VcfLines::open(&opts.vcf)?;
