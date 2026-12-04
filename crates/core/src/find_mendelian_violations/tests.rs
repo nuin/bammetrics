@@ -173,7 +173,7 @@ fn trios_are_skipped_as_picard_skips_them() {
     assert_eq!(counts_of(&lines, &options(), Sex::Male).diploid_denovo, 2);
     let mut d = detector_for(&options(), Sex::Male);
     let error = d
-        .accept_line(&"1\t150\t.\tA\tC,G\t50\tPASS\t.\tGT:GQ:DP:AD:PL\t0/0:40:20\t0/2:40:20:5,5:40,0,300\t0/0:40:20".to_owned())
+        .accept_line("1\t150\t.\tA\tC,G\t50\tPASS\t.\tGT:GQ:DP:AD:PL\t0/0:40:20\t0/2:40:20:5,5:40,0,300\t0/0:40:20")
         .expect_err("AD too short");
     assert!(
         error.contains("Index 2 out of bounds for length 2"),

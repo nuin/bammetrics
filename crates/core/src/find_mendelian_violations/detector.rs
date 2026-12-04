@@ -296,15 +296,14 @@ impl Detector {
         }
         let mut haploid = false;
         let mut parent: Option<&Genotype> = None;
-        if self.female.contains(&vc.contig) && trio.sex != Sex::Unknown {
-            if trio.sex == Sex::Female {
-                haploid = false;
-            } else if self.in_par(&vc.contig, vc.start) {
-                haploid = false;
-            } else {
-                haploid = true;
-                parent = Some(mom);
-            }
+        // A female offspring, or a male one inside a PAR, stays diploid.
+        if self.female.contains(&vc.contig)
+            && trio.sex != Sex::Unknown
+            && trio.sex != Sex::Female
+            && !self.in_par(&vc.contig, vc.start)
+        {
+            haploid = true;
+            parent = Some(mom);
         }
         if self.male.contains(&vc.contig) {
             if trio.sex != Sex::Male {

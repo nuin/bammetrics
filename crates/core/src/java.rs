@@ -1011,6 +1011,6 @@ mod compute_if_absent_tests {
             (0..13).map(|i| format!("t{}", i * 7)).collect(),
             "t63, t84, t21, t42, t7, t56, t77, t14, t35, t49, t28, t70, t0",
         );
-        assert_eq!(compute_if_absent_order(&vec![7; 11]), None);
+        assert_eq!(compute_if_absent_order(&[7; 11]), None);
     }
 }
