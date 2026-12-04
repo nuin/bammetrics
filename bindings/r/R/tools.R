@@ -1245,6 +1245,21 @@ non_n_fasta_size <- function(input, intervals = NULL, output = NULL) {
   .bm_tool("NonNFastaSize", list(INPUT = input, INTERVALS = intervals, OUTPUT = output))
 }
 
+#' NormalizeFasta: rewrites a FASTA with every sequence in lines of LINE_LENGTH bases
+#' (default 100), the last line shorter, case kept; TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE
+#' cuts each name at its first whitespace. A .dict beside INPUT sets each sequence's
+#' length as Picard reads it. Returns one row per sequence: its name and bases.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param line_length integer (Picard LINE_LENGTH)
+#' @param truncate_sequence_names_at_whitespace logical (Picard TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE)
+#' @param verbosity character (Picard VERBOSITY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+normalize_fasta <- function(input, output = NULL, line_length = NULL, truncate_sequence_names_at_whitespace = NULL, verbosity = NULL) {
+  .bm_tool("NormalizeFasta", list(INPUT = input, OUTPUT = output, LINE_LENGTH = line_length, TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE = truncate_sequence_names_at_whitespace, VERBOSITY = verbosity))
+}
+
 #' MergeSamFiles: no rows; OUTPUT gets the records of every INPUT under one merged header,
 #' merged in SORT_ORDER when the inputs are in it, else sorted: a BAM, SAM text for a name
 #' ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram.
