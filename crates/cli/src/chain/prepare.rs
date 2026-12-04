@@ -1490,6 +1490,9 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
         .contains(&Also::Markdown)
         .then(|| with_suffix(&prefix, Also::Markdown.run_suffix()));
     prefix_used |= report.is_some();
+    if variants {
+        variant::refuse_index_on_unsorted(&steps)?;
+    }
     keep::refuse_a_write_on_the_kept_file(&steps, &kept)?;
     check_one_stdout(&steps)?;
     refuse_unresolved(&steps, report.as_deref())?;

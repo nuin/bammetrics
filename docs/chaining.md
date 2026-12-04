@@ -2571,10 +2571,13 @@ bammetrics chain calls.vcf.gz + liftover-vcf --chain a_to_b.chain \
 ```
 
 - `liftover-vcf` lifts each line through `--chain` onto the step's `--reference-sequence`
-  (a FASTA with its `.dict`; with a `.fai` one contig is read at a time, two held at most,
-  D285) and leaves the stream `lifted` (or `--as NAME`). It holds the lifted lines in the
+  (a FASTA with its `.dict`; with a `.fai` one contig is read at a time, the two most recently
+  used held, D285) and leaves the stream `lifted` (or `--as NAME`). It holds the lifted lines in the
   sort of `sort-vcf` (section 35) and hands them on when the stream ends, a barrier in the
   plan; under `--disable-sort` it streams them in input order and the plan counts no runs.
+  A `write` or `split-vcfs` step that indexes the stream it leaves, the implicit `write
+  --index` of `-o r.vcf.gz` among them, exits 2 before the first read unless `sort-vcf`
+  sorts the stream again in between.
 - The target is the step's own `--reference-sequence`. The chain's `-R`, and the `-R` of a
   last bare step, which the short form moves to the chain, exit 2 with a hint (D282).
 - `--reject` is a file of the step: the lines no chain lifted, each with its reason as a

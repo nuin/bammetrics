@@ -176,6 +176,47 @@ pub(super) fn transform_step(
     Ok((planned, false))
 }
 
+/// The refusal of an index on a stream `liftover-vcf --disable-sort`
+/// leaves unsorted: the index writer fails on the first record out of
+/// order, after the whole read. `sort-vcf` sorts the stream again.
+pub(super) fn refuse_index_on_unsorted(steps: &[Planned]) -> Result<(), VerbError> {
+    let mut unsorted: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
+    for step in steps {
+        let reads = unsorted.get(step.reads.as_str()).copied().unwrap_or(false);
+        let tool = step.tool.map(|tool| tool.name);
+        if let Some(leaves) = &step.leaves {
+            let state = if tool == Some(bammetrics_core::liftover_vcf::TOOL.name) {
+                disable_sort(step)
+            } else if tool == Some(bammetrics_core::sort_vcf::TOOL.name) {
+                false
+            } else {
+                reads
+            };
+            unsorted.insert(leaves.as_str(), state);
+        }
+        if reads && let Some(index) = step.files.iter().find(|file| file.kind == "index") {
+            return Err(super::usage(format!(
+                "{}: {} is an index, and liftover-vcf --disable-sort leaves the records \
+                 unsorted",
+                step.label,
+                index.path.display()
+            ))
+            .hint("drop --disable-sort, or put + sort-vcf after liftover-vcf")
+            .hint("or write a VCF with no index: write OUT.vcf.gz without --index"));
+        }
+    }
+    Ok(())
+}
+
+/// `DISABLE_SORT=true` on the step, as the tool and the planner read it.
+fn disable_sort(step: &Planned) -> bool {
+    step.argv
+        .iter()
+        .rev()
+        .find_map(|arg| arg.strip_prefix("DISABLE_SORT="))
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+}
+
 /// The refusal of the transform of `row` under the chain's `stringency`:
 /// a tool that writes a key the header lacks under a stringency other than
 /// `STRICT` (Picard's MakeSitesOnlyVcf) cannot be followed by the write

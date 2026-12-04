@@ -22,6 +22,26 @@ fn target_base(contig: &str, position: i32) -> char {
     char::from(bases[(position - 1) as usize].to_ascii_uppercase())
 }
 
+fn held_names(target: &Target) -> Vec<&str> {
+    match &target.bases {
+        Bases::Indexed { held, .. } => held.iter().map(|(name, _)| name.as_str()).collect(),
+        Bases::Whole(_) => Vec::new(),
+    }
+}
+
+#[test]
+fn the_two_most_recent_contigs_stay_held() {
+    let mut target = Target::open(&data().join("tgt.fa")).expect("opens");
+    for contig in ["t1", "t2", "t1", "t3"] {
+        target.bases(contig).expect("reads");
+    }
+    assert_eq!(held_names(&target), ["t1", "t3"]);
+    target.bases("t1").expect("reads");
+    assert_eq!(held_names(&target), ["t3", "t1"]);
+    assert_eq!(target.bases("t3").expect("reads").len(), 800);
+    assert_eq!(held_names(&target), ["t1", "t3"]);
+}
+
 fn header(samples: &str) -> String {
     format!(
         "##fileformat=VCFv4.2\n##contig=<ID=s1,length=6000>\n##contig=<ID=s2,length=4000>\n\

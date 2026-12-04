@@ -382,3 +382,56 @@ fn a_failed_run_leaves_no_file_and_keeps_an_earlier_output() {
     );
     fs::remove_dir_all(dir).expect("clean");
 }
+
+#[test]
+fn an_index_on_a_stream_left_unsorted_is_refused_before_the_read() {
+    let dir = fresh_dir("unsorted-index");
+    let reject = dir.join("rej.vcf").display().to_string();
+    let result = dir.join("r.vcf.gz").display().to_string();
+    let lift = [
+        "liftover-vcf",
+        "--chain",
+        CHAIN,
+        "--reference-sequence",
+        TARGET,
+        "--reject",
+        reject.as_str(),
+        "--disable-sort",
+    ];
+    let mut implicit = vec!["chain", CALLS, "-o", result.as_str(), "+"];
+    implicit.extend(lift);
+    let mut explicit = vec!["chain", CALLS, "+"];
+    explicit.extend(lift);
+    explicit.extend(["+", "write", result.as_str(), "--index"]);
+    for args in [implicit.clone(), explicit] {
+        for dry in [false, true] {
+            let mut args = args.clone();
+            if dry {
+                args.insert(2, "--dry-run");
+            }
+            let run = bammetrics(&args);
+            assert_eq!(run.status.code(), Some(2), "{args:?}: {}", stderr(&run));
+            assert!(
+                stderr(&run).contains("liftover-vcf --disable-sort leaves the records unsorted"),
+                "{args:?}: {}",
+                stderr(&run)
+            );
+        }
+    }
+    assert!(listing(&dir).is_empty(), "{:?}", listing(&dir));
+    // sort-vcf after the lift sorts the stream again, and a write with no
+    // index takes the records as lifted.
+    let mut sorted = implicit.clone();
+    sorted.extend(["+", "sort-vcf"]);
+    let mut plain = vec!["chain", CALLS, "+"];
+    plain.extend(lift);
+    plain.extend(["+", "write", result.as_str()]);
+    for args in [sorted, plain] {
+        let run = bammetrics(&args);
+        assert_eq!(run.status.code(), Some(0), "{args:?}: {}", stderr(&run));
+        for name in listing(&dir) {
+            fs::remove_file(dir.join(name)).expect("clean");
+        }
+    }
+    fs::remove_dir_all(dir).expect("clean");
+}

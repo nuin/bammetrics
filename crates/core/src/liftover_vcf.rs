@@ -354,6 +354,10 @@ pub struct Target {
     bases: Bases,
 }
 
+/// The target contigs held through the `.fai`: the two most recently
+/// used, so a main contig and its alternates do not reload each other.
+const HELD_CONTIGS: usize = 2;
+
 /// Where the target's bases come from.
 enum Bases {
     /// Through the `.fai`: the line of each dictionary name, the contigs
@@ -361,6 +365,7 @@ enum Bases {
     Indexed {
         places: HashMap<String, usize>,
         reference: Box<Reference>,
+        /// The contigs read, least recently used first.
         held: Vec<(String, Vec<u8>)>,
     },
     /// A FASTA without a `.fai`, read whole as Picard's walker reads it.
@@ -430,18 +435,20 @@ impl Target {
                 reference,
                 held,
             } => {
-                let at = match held.iter().position(|(name, _)| name == contig) {
-                    Some(at) => at,
+                match held.iter().position(|(name, _)| name == contig) {
+                    Some(at) => {
+                        let used = held.remove(at);
+                        held.push(used);
+                    }
                     None => {
                         let bases = reference.load(places[contig])?;
-                        if held.len() == 2 {
+                        if held.len() == HELD_CONTIGS {
                             held.remove(0);
                         }
                         held.push((contig.to_owned(), bases));
-                        held.len() - 1
                     }
-                };
-                Ok(&held[at].1)
+                }
+                Ok(&held[held.len() - 1].1)
             }
         }
     }
