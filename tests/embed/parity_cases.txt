@@ -1,4 +1,4 @@
-# 595 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 597 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -86,6 +86,7 @@ chain_umi_prevalence
 chain_vcf_concordance
 chain_vcf_corners
 chain_vcf_filter
+chain_vcf_filter_no_contigs
 chain_vcf_fix_header
 chain_vcf_out_gz
 chain_vcf_out_plain
@@ -226,6 +227,7 @@ error_chain_unknown_step
 error_chain_unknown_step_help
 error_chain_vcf_bam_step
 error_chain_vcf_fix_header_rebuild
+error_chain_vcf_no_contigs_index
 error_chain_vcf_out_cut_gzip
 error_chain_vcf_out_on_bam
 error_chain_vcf_qc
