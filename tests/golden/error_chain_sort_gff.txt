@@ -1,0 +1,13 @@
+## argv
+chain
+tests/data/markdup.bam
+sort-gff
+-o
+OUT/r
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (sort-gff): SortGff reads a GFF file and no BAM, and a chain hands on the records of a BAM: it cannot be a step
+  run it on its own: bammetrics sort-gff --help
+  the steps: bammetrics chain --help

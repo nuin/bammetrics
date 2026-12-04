@@ -93,6 +93,7 @@ merge-vcfs                                         MergeVcfs
 find-mendelian-violations                          FindMendelianViolations
 combine-genotyping-array-vcfs                      CombineGenotypingArrayVcfs
 merge-ped-into-vcf                                 MergePedIntoVcf
+sort-gff                                           SortGff
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

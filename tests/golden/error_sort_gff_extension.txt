@@ -1,0 +1,9 @@
+## argv
+SortGff
+I=tests/data/sort_gff/h.gff3
+O=OUT/sorted.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: File OUT/sorted.txt does not have extension consistent with gff3

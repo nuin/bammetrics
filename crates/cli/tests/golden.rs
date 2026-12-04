@@ -257,6 +257,11 @@ fn documented_sort_vcf_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_sort_gff_commands_on_the_fixtures() {
+    check(SORT_GFF_CASES);
+}
+
+#[test]
 fn documented_find_mendelian_violations_commands_on_the_fixtures() {
     check(MENDELIAN_CASES);
 }
@@ -409,6 +414,7 @@ fn case_names_are_unique() {
         .chain(FIX_VCF_HEADER_CASES)
         .chain(VCF_GATHER_CASES)
         .chain(SORT_VCF_CASES)
+        .chain(SORT_GFF_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)
         .chain(COMBINE_ARRAYS_CASES)

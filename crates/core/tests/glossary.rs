@@ -123,6 +123,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a VCF with zCall genotypes: no metrics file, no row, no column",
     ),
     (
+        "SortGff",
+        "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
+    ),
+    (
         "MergeSamFiles",
         "writes a BAM merged from several: no metrics file, no row, no column",
     ),

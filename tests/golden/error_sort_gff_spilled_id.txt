@@ -1,0 +1,12 @@
+## argv
+sort-gff
+tests/data/sort_gff/ws.gff3
+--nrecordsinmemory
+1
+-o
+OUT/sorted.gff3
+## exit
+1
+## stdout
+## stderr
+bammetrics sort-gff: java.lang.NullPointerException: Cannot invoke "java.lang.Integer.intValue()" because the return value of "java.util.Map.get(Object)" is null

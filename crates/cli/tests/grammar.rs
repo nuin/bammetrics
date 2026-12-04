@@ -20,6 +20,7 @@ const MD: &str = "tests/data/markdup.bam";
 const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
+const GFF: &str = "tests/data/sort_gff/h.gff3";
 const TRIO: &str = "tests/data/mendelian/trio.vcf.gz";
 const PED: &str = "tests/data/mendelian/families.ped";
 const MT: &str = "tests/data/mt_copy_number.bam";
@@ -919,7 +920,20 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("VALIDATION_STRINGENCY", "LENIENT")),
             picard_outputs: sites_vcf,
         },
+        Case {
+            verb: "sort-gff",
+            class: "SortGff",
+            verb_args: strings(&[GFF]),
+            picard_args: strings(&[&format!("I={GFF}")]),
+            option: Some(("nRecordsInMemory", "2")),
+            picard_outputs: gff3,
+        },
     ]
+}
+
+/// htsjdk's GFF3 writer takes only a GFF3 name.
+fn gff3(out: &str) -> Vec<String> {
+    vec![format!("O={out}.gff3")]
 }
 
 /// `SplitVcfs` has no `OUTPUT`: the verb's `-o PREFIX` names its two files.
@@ -973,6 +987,7 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "sort-vcf"
         | "merge-vcfs"
         | "combine-genotyping-array-vcfs" => Some("vcf"),
+        "sort-gff" => Some("gff3"),
         _ => None,
     }
 }
@@ -1091,7 +1106,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 87);
+    assert_eq!(classes.len(), 88);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

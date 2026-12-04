@@ -1,0 +1,20 @@
+## argv
+sort-gff
+tests/data/sort_gff/h.gff3
+-o
+OUT/sorted.gff3
+## exit
+0
+## stdout
+## stderr
+## file sorted.gff3
+##gff-version 3.1.25
+c1	src	gene	1	2	.	+	.	ID=g1
+c1	src	gene	2	40	.	+	.	ID=g2;Parent=g1
+###
+c1	src	gene	3	12	.	+	.	ID=g3
+c1	src	mRNA	3	8	.	+	.	ID=m3;Parent=g3
+c1	src	exon	3	4	.	+	.	.
+c1	src	exon	5	6	.	+	.	Parent=g7
+c1	src	gene	7	30	.	+	.	ID=g7
+c1	src	exon	9	11	.	+	.	ID=e9;Parent=m3

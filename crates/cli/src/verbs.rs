@@ -981,6 +981,23 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Sample, "the VCF keeps its one sample column")],
         ..verb("merge-ped-into-vcf", "MergePedIntoVcf", Files::Bam)
     },
+    Verb {
+        input: "GFF",
+        about: Some(
+            "sorts the features of a GFF3 by contig and start as Picard's SortGff does: \
+             contigs in --sequence-dictionary order, else by name, ties in Picard's order; \
+             -o gets the comments, the sequence regions, then the features with ### where no \
+             later feature links to an earlier one.",
+        ),
+        writes: "GFF3",
+        reads_stdin: false,
+        reads: &["SEQUENCE_DICTIONARY"],
+        ignores: &[
+            (Key::Threads, "no record is read"),
+            (Key::Sample, "a GFF3 has no sample"),
+        ],
+        ..verb("sort-gff", "SortGff", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
