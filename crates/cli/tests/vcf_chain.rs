@@ -202,3 +202,35 @@ fn compressed_names_bare_cr_lines_and_sources_that_are_no_vcf() {
     }
     fs::remove_dir_all(dir).expect("clean");
 }
+
+/// A VCF source with no `##contig` line: `-o r.vcf.gz` asks for the
+/// `.tbi` and is refused before any file, as Picard's `VcfFormatConverter`
+/// refuses it; without the index the copy is written. The writer itself
+/// takes the case (`TabixIndexCreator` without a dictionary) for the tools
+/// that ask for it.
+#[test]
+fn an_index_without_contig_lines_is_refused_by_the_write_step() {
+    let dir = fresh_dir("no-contigs");
+    let source = dir.join("nocontigs.vcf");
+    let calls = fs::read_to_string(root().join(CALLS)).expect("reads calls");
+    let kept: String = calls
+        .lines()
+        .filter(|line| !line.starts_with("##contig"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    fs::write(&source, kept).expect("writes the source");
+    let out = dir.join("r.vcf.gz");
+    let shown = out.display().to_string();
+    let run = bammetrics(&["chain", &source.display().to_string(), "-o", &shown]);
+    assert!(!run.status.success(), "{run:?}");
+    assert!(
+        String::from_utf8_lossy(&run.stderr).contains("A sequence dictionary must be available"),
+        "{run:?}"
+    );
+    assert_eq!(listing(&dir), ["nocontigs.vcf"]);
+    let run = bammetrics(&["chain", &source.display().to_string(), "+", "write", &shown]);
+    assert!(run.status.success(), "{run:?}");
+    assert_eq!(text(&out), text(&source));
+    assert!(!dir.join("r.vcf.gz.tbi").exists());
+    fs::remove_dir_all(dir).expect("clean");
+}

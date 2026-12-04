@@ -91,6 +91,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a BAM gathered from several: no metrics file, no row, no column",
     ),
     (
+        "GatherVcfs",
+        "writes a VCF gathered from several: no metrics file, no row, no column",
+    ),
+    (
         "MergeSamFiles",
         "writes a BAM merged from several: no metrics file, no row, no column",
     ),
@@ -334,6 +338,30 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
     args.insert(
         "MakeSitesOnlyVcf",
         vec![format!("I={calls}"), out("sites.vcf.gz")],
+    );
+    args.insert(
+        "RenameSampleInVcf",
+        vec![
+            format!("I={calls}"),
+            "NEW_SAMPLE_NAME=RENAMED".to_owned(),
+            out("renamed.vcf.gz"),
+        ],
+    );
+    args.insert(
+        "UpdateVcfSequenceDictionary",
+        vec![
+            format!("I={calls}"),
+            out("updated.vcf.gz"),
+            format!("SD={DATA}/chr1.dict"),
+        ],
+    );
+    args.insert(
+        "FilterVcf",
+        vec![format!("I={calls}"), out("filtered.vcf.gz")],
+    );
+    args.insert(
+        "FixVcfHeader",
+        vec![format!("I={calls}"), out("fixed.vcf.gz")],
     );
     args.insert(
         "MakeVcfSampleNameMap",

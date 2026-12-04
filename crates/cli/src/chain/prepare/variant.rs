@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use bammetrics_core::split_vcfs;
 use bammetrics_core::stage::{self, Kind};
-use bammetrics_core::vcf_writer::{VcfFormat, VcfOptions};
+use bammetrics_core::vcf_writer::VcfOptions;
 
 use super::{
     COMPRESSION_LEVEL, Context, Draft, INDEX, MD5, OUTPUT_FORMAT, Planned, PlannedFile, Position,
@@ -30,7 +30,7 @@ pub(crate) fn is_tap(verb: &Verb) -> bool {
 }
 
 /// The role of a verb on a variant stream: a tap, a transform
-/// (`make-sites-only-vcf`) or a split (`split-vcfs`); `None` for a verb
+/// (`make-sites-only-vcf`, `filter-vcf`) or a split (`split-vcfs`); `None` for a verb
 /// that is no step of one.
 pub(super) fn role_of(verb: &Verb) -> Option<Role> {
     let tool = verb.tool();
@@ -90,20 +90,13 @@ pub(super) fn transform_step(
     position: Position,
 ) -> Result<(Planned, bool), VerbError> {
     let tool = verb.tool();
-    if cx.stringency != bammetrics_core::sam_text::Stringency::Strict {
-        // Picard's MakeSitesOnlyVcf writes a key the header lacks under a
-        // stringency other than STRICT; the write step and split-vcfs check
-        // every key as SplitVcfs does.
-        return Err(draft
-            .usage(format!(
-                "{} writes keys the header lacks under --validation-stringency other than \
-                 STRICT, and the steps after it check every key",
-                tool.name
-            ))
-            .hint(format!(
-                "run it on its own: bammetrics {} IN.vcf --validation-stringency LENIENT -o OUT.vcf.gz",
-                verb.name
-            )));
+    let refusal =
+        stage::variant::transform_row(tool).and_then(|row| stringency_refusal(row, cx.stringency));
+    if let Some(refusal) = refusal {
+        return Err(draft.usage(refusal).hint(format!(
+            "run it on its own: bammetrics {} IN.vcf --validation-stringency LENIENT -o OUT.vcf.gz",
+            verb.name
+        )));
     }
     let (argv, inv) = step_invocation(cx, &mut draft, verb, &[])?;
     stage::variant::VariantStep::tool_transform(tool, &inv).map_err(|e| draft.core(verb, &e))?;
@@ -129,6 +122,23 @@ pub(super) fn transform_step(
         inputs: inv.inputs,
     };
     Ok((planned, false))
+}
+
+/// The refusal of the transform of `row` under the chain's `stringency`:
+/// a tool that writes a key the header lacks under a stringency other than
+/// `STRICT` (Picard's MakeSitesOnlyVcf) cannot be followed by the write
+/// step and split-vcfs, which check every key as SplitVcfs does.
+fn stringency_refusal(
+    row: &stage::variant::VariantTransformRow,
+    stringency: bammetrics_core::sam_text::Stringency,
+) -> Option<String> {
+    (row.strict_only && stringency != bammetrics_core::sam_text::Stringency::Strict).then(|| {
+        format!(
+            "{} writes keys the header lacks under --validation-stringency other than STRICT, \
+             and the steps after it check every key",
+            row.tool
+        )
+    })
 }
 
 /// A split of a variant stream (`split-vcfs`): its two VCFs are the step's
@@ -169,17 +179,16 @@ pub(super) fn split_step(
     argv.retain(|arg| !arg.starts_with("OUTPUT=") && !arg.starts_with("O="));
     stage::variant::VariantStep::tool_split(tool, &inv).map_err(|e| draft.core(verb, &e))?;
     let options = split_vcfs::Options::from_invocation(&inv).map_err(|e| draft.core(verb, &e))?;
-    let mut notes = inv.notes;
+    let notes = inv.notes;
     let mut files = Vec::new();
     for (option, path) in [
         ("SNP_OUTPUT", &options.snp_output),
         ("INDEL_OUTPUT", &options.indel_output),
     ] {
-        let (vcf, note) = options
+        let vcf = options
             .writer
             .for_output(option, path)
             .map_err(|e| draft.core(verb, &e))?;
-        notes.extend(note);
         for file in vcf.files(path) {
             let kind = if file == *path {
                 KIND
@@ -226,14 +235,17 @@ fn holds(kind: Kind) -> &'static str {
 /// The refusal of `verb` as a step on a stream of `kind`: a step reads
 /// one kind of record, and a chain hands on one kind.
 pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
-    if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name {
+    if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name
+        || verb.class == bammetrics_core::gather_vcfs::TOOL.name
+    {
         return super::not_a_step(verb, place);
     }
     if kind == Kind::Variants && !super::is_step(verb) {
         return super::usage(format!(
             "{place}: {} reads a {} file of its own: it cannot be a step; a VCF stream takes \
-             write, the taps variant-calling and genotype-concordance, the transform \
-             make-sites-only-vcf and the split split-vcfs",
+             write, the taps variant-calling and genotype-concordance, the transforms \
+             make-sites-only-vcf, rename-sample-in-vcf, update-vcf-sequence-dictionary, \
+             filter-vcf and fix-vcf-header, and the split split-vcfs",
             verb.class, verb.input
         ))
         .hint(format!(
@@ -254,8 +266,9 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     ));
     match kind {
         Kind::Variants => error.hint(
-            "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf is a transform, \
-             split-vcfs a split, variant-calling and \
+            "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf, \
+             rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf and \
+             fix-vcf-header are transforms, split-vcfs a split, variant-calling and \
              genotype-concordance are taps",
         ),
         Kind::Alignments => error.hint(format!(
@@ -332,17 +345,9 @@ pub(super) fn write_step(
                     .from(given.spelled.clone())
             })?;
     }
-    options.check(&path).map_err(|e| {
-        let error = draft.error(VerbError::core(super::VERB, &e));
-        if VcfFormat::of(&path).is_ok_and(|f| f == VcfFormat::Plain) && options.index {
-            error.hint(format!(
-                "write {}.gz --index writes a block-compressed VCF and its .tbi",
-                path.display()
-            ))
-        } else {
-            error
-        }
-    })?;
+    options
+        .check(&path)
+        .map_err(|e| draft.error(VerbError::core(super::VERB, &e)))?;
     let kinds = [KIND, "index", "md5"];
     let mut files = vec![PlannedFile {
         path: path.clone(),
@@ -491,4 +496,39 @@ pub(super) fn tap_step(
         inputs: inv.inputs,
     };
     Ok((planned, uses_prefix))
+}
+
+#[cfg(test)]
+mod tests {
+    use bammetrics_core::sam_text::Stringency;
+    use bammetrics_core::stage::variant::{VariantTransformRow, transform_row};
+
+    use super::stringency_refusal;
+
+    /// A row with `strict_only: false` (RenameSampleInVcf and the other W17
+    /// transforms) runs under any stringency; MakeSitesOnlyVcf keeps its
+    /// refusal, worded as before.
+    #[test]
+    fn rename_row_allows_lenient_stringency() {
+        let sites = transform_row(&bammetrics_core::make_sites_only_vcf::TOOL)
+            .expect("MakeSitesOnlyVcf is a transform");
+        assert!(sites.strict_only);
+        let rename = VariantTransformRow {
+            tool: "RenameSampleInVcf",
+            label: "renamed",
+            strict_only: false,
+            ..*sites
+        };
+        for stringency in [Stringency::Strict, Stringency::Lenient, Stringency::Silent] {
+            assert_eq!(stringency_refusal(&rename, stringency), None);
+        }
+        assert_eq!(stringency_refusal(sites, Stringency::Strict), None);
+        assert_eq!(
+            stringency_refusal(sites, Stringency::Lenient).as_deref(),
+            Some(
+                "MakeSitesOnlyVcf writes keys the header lacks under --validation-stringency \
+                 other than STRICT, and the steps after it check every key"
+            )
+        );
+    }
 }

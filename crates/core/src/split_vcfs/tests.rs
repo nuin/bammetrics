@@ -103,7 +103,8 @@ fn snps_and_indels_go_to_their_files_and_others_are_dropped() {
         [
             dir.join("s.vcf.gz"),
             dir.join("s.vcf.gz.tbi"),
-            dir.join("i.vcf")
+            dir.join("i.vcf"),
+            dir.join("i.vcf.idx")
         ]
     );
     assert_eq!(
@@ -147,7 +148,9 @@ fn outputs_and_indexes_are_checked_first() {
     assert!(matches!(split(&onto_input), Err(Error::Usage(_))));
     let mut plain_index = options(&dir, &input, false, "s.vcf", "i.vcf");
     plain_index.writer.index_given = true;
-    assert!(matches!(split(&plain_index), Err(Error::Usage(_))));
+    let (_, written) = split(&plain_index).expect("a plain output takes its .idx");
+    assert_eq!(written.len(), 4);
+    assert!(dir.join("s.vcf.idx").exists() && dir.join("i.vcf.idx").exists());
     let no_contigs = dir.join("nocontigs.vcf");
     std::fs::write(
         &no_contigs,
@@ -302,4 +305,40 @@ fn version_4_3_and_bad_contig_names_fail_before_any_file() {
     opts.sequence_dictionary = Some(dir.join("ok.dict"));
     split(&opts).expect("a dictionary given");
     std::fs::remove_dir_all(dir).expect("clean");
+}
+
+/// `CREATE_INDEX` takes the tool's default when not given, and the value
+/// given otherwise.
+#[test]
+fn the_index_default_is_the_tools() {
+    let inv = |args: &[&str]| {
+        TOOL.parse(&args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>())
+            .expect("parses")
+    };
+    let plain = inv(&["I=in.vcf", "SNP_OUTPUT=s.vcf.gz", "INDEL_OUTPUT=i.vcf.gz"]);
+    let default_true = WriterOptions::from_invocation(&plain).expect("options");
+    assert!(default_true.create_index && !default_true.index_given);
+    let default_false = WriterOptions::from_invocation_with(&plain, false).expect("options");
+    assert!(!default_false.create_index && !default_false.index_given);
+    let options = default_false
+        .for_output("OUTPUT", Path::new("o.vcf"))
+        .expect("options");
+    assert!(!options.index);
+    let options = default_true
+        .for_output("OUTPUT", Path::new("o.vcf"))
+        .expect("options");
+    assert_eq!(
+        options.files(Path::new("o.vcf")),
+        [Path::new("o.vcf"), Path::new("o.vcf.idx")]
+    );
+    let given = inv(&[
+        "I=in.vcf",
+        "SNP_OUTPUT=s.vcf.gz",
+        "INDEL_OUTPUT=i.vcf.gz",
+        "CREATE_INDEX=true",
+    ]);
+    let asked = WriterOptions::from_invocation_with(&given, false).expect("options");
+    assert!(asked.create_index && asked.index_given);
+    assert!(INDEX_OPTION_FALSE.help.contains("default false"));
+    assert_eq!(INDEX_OPTION_FALSE.names, INDEX_OPTION.names);
 }

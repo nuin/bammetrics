@@ -1,0 +1,14 @@
+##fileformat=VCFv4.2
+##contig=<ID=c1,length=5000>
+##contig=<ID=c2,length=3000>
+##contig=<ID=c3,length=1000>
+##FILTER=<ID=LowQual,Description="Low quality">
+##FILTER=<ID=q10,Description="Quality below 10">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End position">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+##FORMAT=<ID=FT,Number=1,Type=String,Description="Genotype filter">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2	S3

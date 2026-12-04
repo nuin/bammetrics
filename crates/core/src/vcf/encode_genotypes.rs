@@ -139,7 +139,7 @@ fn java_round_int(value: f64) -> i32 {
 }
 
 /// `VCFUtils.parseVcfDouble`.
-fn vcf_double(text: &str) -> Result<f64, String> {
+pub(super) fn vcf_double(text: &str) -> Result<f64, String> {
     crate::java::parse_double(text).or_else(|e| super::site::special_double(text).ok_or(e))
 }
 
@@ -527,6 +527,40 @@ pub(super) fn decode<'t>(
     .map(Decoding)
 }
 
+/// One decoded genotype as `FilterVcf` reads it: its allele indexes
+/// (`None` a no-call), `GQ`, `DP` and `AD`.
+pub(super) struct Call<'a> {
+    pub alleles: &'a [Option<usize>],
+    pub gq: Option<i32>,
+    pub dp: Option<i32>,
+    pub ad: Option<&'a [i32]>,
+}
+
+impl Decoding<'_> {
+    /// Each genotype in column order.
+    pub(super) fn calls(&self) -> Vec<Call<'_>> {
+        let genotypes = &self.0;
+        genotypes
+            .samples
+            .iter()
+            .map(|g| Call {
+                alleles: g.alleles.in_(&genotypes.alleles),
+                gq: g.gq,
+                dp: g.dp,
+                ad: g.ad.map(|span| span.in_(&genotypes.ints)),
+            })
+            .collect()
+    }
+
+    /// Replace each genotype's filters (`GenotypeBuilder.filters`), in
+    /// column order: `None` unfiltered, else the names joined by `;`.
+    pub(super) fn set_filters(&mut self, filters: impl IntoIterator<Item = Option<String>>) {
+        for (genotype, filters) in self.0.samples.iter_mut().zip(filters) {
+            genotype.filters = filters;
+        }
+    }
+}
+
 /// Append the genotypes [`decode`] read, encoded anew.
 pub(super) fn write_decoded(
     header: &VcfHeader,
@@ -537,6 +571,55 @@ pub(super) fn write_decoded(
 ) -> Result<(), String> {
     let names = genotype_keys(&decoding.0.samples);
     write_keys(header, &decoding.0, &names, site, allow_missing, out)
+}
+
+/// [`write_decoded`] with the genotypes in the order of `picks`: the
+/// genotype written in column `i` is the one read in column `picks[i]`, as
+/// `VCFEncoder` writes a decoded record by the names of the header it
+/// writes under.
+pub(super) fn write_decoded_picked(
+    header: &VcfHeader,
+    decoding: Decoding<'_>,
+    picks: &[usize],
+    site: &Site,
+    allow_missing: bool,
+    out: &mut String,
+) -> Result<(), String> {
+    let mut genotypes = decoding.0;
+    let mut all: Vec<Option<Decoded<'_>>> = std::mem::take(&mut genotypes.samples)
+        .into_iter()
+        .map(Some)
+        .collect();
+    genotypes.samples = picks
+        .iter()
+        .map(|&at| all.get_mut(at).and_then(Option::take).unwrap_or_default())
+        .collect();
+    let names = genotype_keys(&genotypes.samples);
+    write_keys(header, &genotypes, &names, site, allow_missing, out)
+}
+
+/// The keys of `getExtendedAttributes` over every genotype of `text`, each
+/// once in the order first met: the keys whose value is not `.` and not
+/// cut off, other than `GT`, `FT`, `GQ`, `DP`, `AD`, `PL` and `GL`. Every
+/// genotype is decoded, so the codec's errors come here.
+pub(super) fn extended_keys(
+    text: &str,
+    samples: usize,
+    alleles: usize,
+    percent: bool,
+    site: &Site,
+) -> Result<Vec<String>, String> {
+    let place = format!(" at {}:{}", site.contig, site.start);
+    let genotypes = decode_all(text, samples, alleles, percent, &place)?;
+    let mut keys: Vec<String> = Vec::new();
+    for genotype in &genotypes.samples {
+        for (key, _) in &genotype.attributes {
+            if !keys.iter().any(|k| k == key) {
+                keys.push((*key).to_owned());
+            }
+        }
+    }
+    Ok(keys)
 }
 
 /// `GenotypesContext.subsetToSamples` over the genotypes of `text`, then

@@ -122,11 +122,22 @@ pub const MAX_TOTAL_LIST_BYTES: u64 = 256 << 20;
 /// each list replaced by its lines. Returns the inputs in the order given,
 /// then the list files read.
 pub fn unroll(given: &[String]) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
-    unroll_within(given, MAX_TOTAL_LIST_BYTES)
+    unroll_with(given, &EXTENSIONS)
 }
 
-/// [`unroll`], reading at most `total` bytes of list files in all.
-fn unroll_within(given: &[String], total: u64) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
+/// [`unroll`] keeping as inputs the names that end in one of `extensions`
+/// (case-sensitive, as `String.endsWith`): `GatherVcfs` passes `.vcf`,
+/// `.vcf.gz`, `.vcf.bgz` and `.bcf`.
+pub fn unroll_with(given: &[String], extensions: &[&str]) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
+    unroll_within(given, extensions, MAX_TOTAL_LIST_BYTES)
+}
+
+/// [`unroll_with`], reading at most `total` bytes of list files in all.
+fn unroll_within(
+    given: &[String],
+    extensions: &[&str],
+    total: u64,
+) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let mut left = total;
     let mut stack: Vec<PathBuf> = given.iter().map(PathBuf::from).collect();
     let mut inputs = Vec::new();
@@ -136,7 +147,7 @@ fn unroll_within(given: &[String], total: u64) -> Result<(Vec<PathBuf>, Vec<Path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if EXTENSIONS.iter().any(|extension| name.ends_with(extension)) {
+        if extensions.iter().any(|extension| name.ends_with(extension)) {
             inputs.push(path);
             continue;
         }
@@ -217,7 +228,7 @@ fn list_text(path: &Path, left: u64, total: u64) -> Result<String> {
 
 /// `IOUtil.assertFileIsReadable`: each input exists, is no directory and
 /// opens.
-fn check_readable(inputs: &[PathBuf]) -> Result<()> {
+pub(crate) fn check_readable(inputs: &[PathBuf]) -> Result<()> {
     for path in inputs {
         let input = |source| Error::Input {
             path: path.clone(),

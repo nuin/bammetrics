@@ -1,5 +1,5 @@
-"""SplitVcfs, MakeSitesOnlyVcf and MakeVcfSampleNameMap from Python (wave W16): the
-registry functions, their rows, and the two steps of a variant chain."""
+"""The VCF tools of waves W16 and W17 from Python: the registry functions, their rows,
+and the steps of a variant chain."""
 from pathlib import Path
 
 import pytest
@@ -61,3 +61,69 @@ def test_the_steps_of_a_variant_chain(tmp_path):
         "r.snp.vcf.gz", "r.snp.vcf.gz.tbi", "r.indel.vcf.gz", "r.indel.vcf.gz.tbi"]
     with pytest.raises(bm.UsageError, match="sample map"):
         bm.chain(CALLS, ["make_vcf_sample_name_map"], output=tmp_path / "x")
+
+
+def test_rename_sample_in_vcf_returns_its_count_and_renames(tmp_path):
+    truth = DATA / "vcf_writer" / "truth.vcf"
+    rows = bm.rename_sample_in_vcf(truth, output=tmp_path / "r.vcf", new_sample_name="X",
+                                   old_sample_name="T")
+    assert rows == [{"records": len(records(truth))}]
+    header = [line for line in (tmp_path / "r.vcf").read_text().splitlines()
+              if line.startswith("#CHROM")][0]
+    assert header.endswith("\tFORMAT\tX")
+    assert not (tmp_path / "r.vcf.idx").exists()
+    with pytest.raises(bm.BammetricsError, match="single-sample"):
+        bm.rename_sample_in_vcf(CALLS, output=tmp_path / "b.vcf", new_sample_name="X")
+    assert not (tmp_path / "b.vcf").exists()
+
+
+def test_rename_is_a_transform_of_a_variant_chain(tmp_path):
+    truth = DATA / "vcf_writer" / "truth.vcf"
+    run = bm.chain(truth, [bm.step("rename_sample_in_vcf", new_sample_name="X")],
+                   output=tmp_path / "r.vcf")
+    assert [(s.verb, s.role, s.status) for s in run.stages][0] == (
+        "rename-sample-in-vcf", "transform", "ok")
+    assert (tmp_path / "r.vcf").read_text().count("\tX\n") == 1
+
+
+def test_update_vcf_sequence_dictionary_takes_the_dictionary_lines(tmp_path):
+    rows = bm.update_vcf_sequence_dictionary(
+        CALLS, output=tmp_path / "u.vcf", sequence_dictionary=DATA / "vcf_tools" / "updated.dict")
+    assert rows == [{"records": len(records(CALLS))}]
+    contigs = [line for line in (tmp_path / "u.vcf").read_text().splitlines()
+               if line.startswith("##contig")]
+    assert [c.split(",")[0] for c in contigs] == [
+        "##contig=<ID=c1", "##contig=<ID=c2", "##contig=<ID=c3", "##contig=<ID=c4"]
+    assert "length=6000" in contigs[0]
+    assert not (tmp_path / "u.vcf.idx").exists()
+
+
+def test_filter_vcf_sets_filters_and_writes_an_index(tmp_path):
+    edges = DATA / "vcf_tools" / "filter_edges.vcf"
+    rows = bm.filter_vcf(edges, output=tmp_path / "f.vcf.gz", min_gq=10)
+    assert rows == [{"records": len(records(edges))}]
+    filters = {line.split("\t")[6] for line in records(tmp_path / "f.vcf.gz")}
+    assert "AllGtsFiltered" in filters
+    assert (tmp_path / "f.vcf.gz.tbi").exists()
+    # JAVASCRIPT_FILE is rejected (D16): no JavaScript filter runs.
+    with pytest.raises(bm.UsageError, match="JAVASCRIPT_FILE"):
+        bm.filter_vcf(edges, output=tmp_path / "j.vcf", javascript_file="x.js")
+
+
+def test_fix_vcf_header_adds_the_missing_lines(tmp_path):
+    fix = DATA / "vcf_tools" / "fix_header.vcf"
+    rows = bm.fix_vcf_header(fix, output=tmp_path / "x.vcf")
+    assert rows == [{"records": len(records(fix))}]
+    text = (tmp_path / "x.vcf").read_text()
+    assert "##INFO=<ID=NEWK," in text and "added by Picard's FixVCFHeader" in text
+    assert (tmp_path / "x.vcf.idx").exists()
+
+
+def test_gather_vcfs_writes_every_input_in_order(tmp_path):
+    shards = [DATA / "vcf_gather" / name for name in ("c1.vcf", "c2.vcf")]
+    rows = bm.gather_vcfs([str(s) for s in shards], output=tmp_path / "g.vcf")
+    assert rows == []
+    assert records(tmp_path / "g.vcf") == records(shards[0]) + records(shards[1])
+    assert (tmp_path / "g.vcf.idx").exists()
+    with pytest.raises(bm.UsageError, match="several VCFs"):
+        bm.chain(shards[0], ["gather_vcfs"], output=tmp_path / "x")

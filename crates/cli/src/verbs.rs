@@ -818,6 +818,24 @@ pub const VERBS: &[Verb] = &[
     Verb {
         input: "VCF",
         about: Some(
+            "writes a VCF as Picard's UpdateVcfSequenceDictionary does: every record as read \
+             under a header whose ##contig lines are those of --sequence-dictionary (a .dict, \
+             a FASTA with its .dict, a SAM, BAM or CRAM, a VCF or an interval list); -o gets a \
+             .tbi beside a .vcf.gz with --create-index.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        reads: &["SEQUENCE_DICTIONARY"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb(
+            "update-vcf-sequence-dictionary",
+            "UpdateVcfSequenceDictionary",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
             "writes a sample map as Picard's MakeVcfSampleNameMap does: one line per input VCF, \
              the input as given, a tab, and the one sample its header names, in Picard's \
              order.",
@@ -833,6 +851,58 @@ pub const VERBS: &[Verb] = &[
             "MakeVcfSampleNameMap",
             Files::Bam,
         )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes the one-sample VCF with its sample renamed as Picard's RenameSampleInVcf \
+             does: the header's sample column changes, the records are as read.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        ignores: &[(Key::Sample, "--new-sample-name names the sample")],
+        ..verb("rename-sample-in-vcf", "RenameSampleInVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes a VCF as Picard's FilterVcf does: every record kept, its FILTER set from \
+             the allele balance (--min-ab), strand bias (--max-fs) and QD (--min-qd) filters, \
+             each genotype filtered LowGQ or LowDP (--min-gq, --min-dp) in FT, and \
+             AllGtsFiltered when every variant genotype is; -o gets a .tbi beside a .vcf.gz, \
+             an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("filter-vcf", "FilterVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes a VCF as Picard's FixVcfHeader does: every record under the header of \
+             --header, or under its own header with a line added for each FILTER, INFO and \
+             FORMAT key it lacks; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["HEADER"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("fix-vcf-header", "FixVcfHeader", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "gathers several VCFs, in the order given, under the header of the first, as \
+             Picard's GatherVcfs does: their contigs, samples and first records checked, then \
+             BGZF blocks copied when every name ends in .gz, else every record written again \
+             with a .tbi or .idx. A text file of paths, one per line, is read as Picard reads \
+             it.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("gather-vcfs", "GatherVcfs", Files::Bam)
     },
 ];
 

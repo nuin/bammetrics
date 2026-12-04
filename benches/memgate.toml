@@ -1412,6 +1412,21 @@ needs = ["benches/vcf_scale.py"]
 max_rss_mib = 64
 max_seconds = 60
 
+# Wave W17: GatherVcfs on the two 200,000-record shards of tests/concordance/vcf_shards.py
+# (12 MB of text each): plain into plain with its .idx, BGZF into BGZF by block copy, plain
+# into BGZF with its .tbi. docs/07 section 6 sets 500 MiB for a VCF writer. Measured on this
+# machine: 11, 12 and 17 MiB for the three gathers, under 1 s each. The row's peak, 72 MiB,
+# is the shard script's, which runs under uv with pysam.
+[[command]]
+name = "gather-vcfs 2 x 200,000 records"
+argv = [
+    "sh", "-c",
+    "uv run --no-project --with pysam python tests/concordance/vcf_shards.py {out} > /dev/null && {bin} gather-vcfs {out}/big.c1.vcf {out}/big.c2.vcf -o {out}/g.vcf && {bin} gather-vcfs {out}/big.c1.vcf.gz {out}/big.c2.vcf.gz -o {out}/b.vcf.gz && {bin} gather-vcfs {out}/big.c1.vcf {out}/big.c2.vcf -o {out}/c.vcf.gz",
+]
+needs = ["tests/concordance/vcf_shards.py", "tests/concordance/variant_vcfs.py"]
+max_rss_mib = 500
+max_seconds = 120
+
 # The scale input is synthetic: python3 benches/vcf_scale.py ~/data/bammetrics-scale/waves/w16 1000000
 # (104 MB of text): 57.3 MiB, 6.8 s; removed after the measurement of docs/benchmarks.md.
 [[command]]

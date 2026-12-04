@@ -78,7 +78,10 @@ writer behind every `OUTPUT` and `write` step ending in `.cram`, `SamFormatConve
 `CompareSAMs` and `CheckTerminatorBlock` (tools 72 to 74, 0.33.0, wave W15; docs/07 D206
 to D235), and the VCF writer with the variant stream of `chain`, the header inventory of
 21 Picard VCF tools, `SplitVcfs`, `MakeSitesOnlyVcf` and `MakeVcfSampleNameMap` (tools 75 to
-77, 0.34.0, wave W16; docs/chaining.md sections 33 and 34, docs/07 D236 to D256).
+77, 0.34.0, wave W16; docs/chaining.md sections 33 and 34, docs/07 D236 to D256), and
+`RenameSampleInVcf`, `UpdateVcfSequenceDictionary`, `FilterVcf`, `FixVcfHeader` and
+`GatherVcfs` with the tribble `.idx` of a plain VCF (tools 78 to 82, 0.35.0, wave W17;
+docs/07 D257 to D268).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:

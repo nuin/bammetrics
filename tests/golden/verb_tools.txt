@@ -80,7 +80,12 @@ compare-s-a-ms                                     CompareSAMs
 check-terminator-block                             CheckTerminatorBlock
 split-vcfs                                         SplitVcfs
 make-sites-only-vcf                                MakeSitesOnlyVcf
+update-vcf-sequence-dictionary                     UpdateVcfSequenceDictionary
 make-vcf-sample-name-map                           MakeVcfSampleNameMap
+rename-sample-in-vcf                               RenameSampleInVcf
+filter-vcf                                         FilterVcf
+fix-vcf-header                                     FixVcfHeader
+gather-vcfs                                        GatherVcfs
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

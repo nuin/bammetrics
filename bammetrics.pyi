@@ -1786,6 +1786,75 @@ def make_vcf_sample_name_map(
     """MakeVcfSampleNameMap: writes OUTPUT, a TSV of one line per input VCF: the input as
     given, a tab, and the one sample its header names. Returns one row per line."""
 
+def rename_sample_in_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    old_sample_name: str | None = None,
+    new_sample_name: str,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """RenameSampleInVcf: writes OUTPUT: the VCF with its one sample renamed to
+    NEW_SAMPLE_NAME, records as read. Returns one row: the records written."""
+
+def update_vcf_sequence_dictionary(
+    input: _Path,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """UpdateVcfSequenceDictionary: writes OUTPUT: every record of the VCF under a header
+    whose ##contig lines are those of SEQUENCE_DICTIONARY (ID, length and assembly
+    only). Returns one row: the records written."""
+
+def filter_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    min_ab: float | None = None,
+    min_dp: int | None = None,
+    min_gq: int | None = None,
+    max_fs: float | None = None,
+    min_qd: float | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """FilterVcf: writes OUTPUT: every record of the VCF with its FILTER set from the
+    allele balance, strand bias and QD filters and its genotypes filtered by GQ and DP
+    (FT). Returns one row: the records written."""
+
+def fix_vcf_header(
+    input: _Path,
+    *,
+    output: _Path,
+    header: _Path | None = None,
+    enforce_same_samples: bool | None = None,
+    check_first_n_records: int | None = None,
+    compression_level: int | None = None,
+) -> list[dict[str, Any]]:
+    """FixVcfHeader: writes OUTPUT: every record of the VCF under the header of HEADER, or
+    under its own header with a line added for each FILTER, INFO and FORMAT key it
+    lacks, and an index beside it. Returns one row: the records written."""
+
+def gather_vcfs(
+    input: _Paths,
+    *,
+    output: _Path,
+    comment: str | Sequence[str] | None = None,
+    reorder_input_by_first_variant: bool | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+) -> list[dict[str, Any]]:
+    """GatherVcfs: no rows; OUTPUT gets the records of every INPUT VCF in the order given
+    under the header of the first, after checking their dictionaries, samples and first
+    records; BGZF inputs into a .vcf.gz OUTPUT are block copied as Picard copies them."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2054,6 +2123,10 @@ _StepVerb = Literal[
     "position_based_downsample_sam",
     "split_vcfs",
     "make_sites_only_vcf",
+    "update_vcf_sequence_dictionary",
+    "rename_sample_in_vcf",
+    "filter_vcf",
+    "fix_vcf_header",
     "write",
     "qc",
 ]

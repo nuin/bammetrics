@@ -22,7 +22,7 @@ trap 'rm -rf "$OUT"' EXIT
 # insert-size
 # alignment-summary
 # quality-yield
-# 77
+# 82
 # 22
 # ---
 

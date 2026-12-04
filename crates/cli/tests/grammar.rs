@@ -78,8 +78,13 @@ fn bodies(dir: &Path) -> BTreeMap<String, String> {
             }
             continue;
         }
-        // A BGZF VCF and its .tbi are bytes: compared as they are.
-        let bytes = fs::read(&path).expect("read");
+        // A BGZF VCF and its .tbi are bytes: compared as they are. A tribble
+        // .idx names its VCF's path and time: those are cut out.
+        let mut bytes = fs::read(&path).expect("read");
+        if path.extension().is_some_and(|e| e == "idx") && bytes.starts_with(b"TIDX") {
+            let uri_end = 12 + bytes[12..].iter().position(|&b| b == 0).expect("a URI");
+            bytes.drain(12..uri_end + 17);
+        }
         let text =
             String::from_utf8(bytes).unwrap_or_else(|binary| format!("{:?}", binary.into_bytes()));
         let body: Vec<&str> = text.lines().filter(|l| !l.starts_with("# ")).collect();
@@ -832,12 +837,52 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: sites_vcf,
         },
         Case {
+            verb: "rename-sample-in-vcf",
+            class: "RenameSampleInVcf",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("NEW_SAMPLE_NAME", "RENAMED")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "update-vcf-sequence-dictionary",
+            class: "UpdateVcfSequenceDictionary",
+            verb_args: strings(&[&built.vcf, "--sequence-dictionary", "tests/data/chr1.dict"]),
+            picard_args: strings(&[&format!("I={}", built.vcf), "SD=tests/data/chr1.dict"]),
+            option: Some(("CREATE_INDEX", "false")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
             verb: "make-vcf-sample-name-map",
             class: "MakeVcfSampleNameMap",
             verb_args: strings(&[&built.vcf]),
             picard_args: strings(&[&format!("I={}", built.vcf)]),
             option: None,
             picard_outputs: single,
+        },
+        Case {
+            verb: "filter-vcf",
+            class: "FilterVcf",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("MIN_GQ", "10")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "fix-vcf-header",
+            class: "FixVcfHeader",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("CHECK_FIRST_N_RECORDS", "0")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "gather-vcfs",
+            class: "GatherVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("REORDER_INPUT_BY_FIRST_VARIANT", "true")),
+            picard_outputs: sites_vcf,
         },
     ]
 }
@@ -884,7 +929,12 @@ fn named_output(verb: &str) -> Option<&'static str> {
         "add-comments-to-bam" | "gather-bam-files" | "merge-sam-files" | "reorder-sam" => {
             Some("bam")
         }
-        "make-sites-only-vcf" => Some("vcf"),
+        "make-sites-only-vcf"
+        | "rename-sample-in-vcf"
+        | "update-vcf-sequence-dictionary"
+        | "filter-vcf"
+        | "fix-vcf-header"
+        | "gather-vcfs" => Some("vcf"),
         _ => None,
     }
 }
@@ -1000,7 +1050,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 77);
+    assert_eq!(classes.len(), 82);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

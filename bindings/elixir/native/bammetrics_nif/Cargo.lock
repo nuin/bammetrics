@@ -92,7 +92,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "bammetrics-cli"
-version = "0.34.7"
+version = "0.35.0"
 dependencies = [
  "bammetrics-core",
  "bammetrics-formats",
@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "bammetrics-core"
-version = "0.34.7"
+version = "0.35.0"
 dependencies = [
  "hashbrown",
  "libc",
@@ -120,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "bammetrics-embed"
-version = "0.34.7"
+version = "0.35.0"
 dependencies = [
  "bammetrics-cli",
  "bammetrics-core",
@@ -130,7 +130,7 @@ dependencies = [
 
 [[package]]
 name = "bammetrics-formats"
-version = "0.34.7"
+version = "0.35.0"
 dependencies = [
  "bammetrics-core",
  "bytes",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "bammetrics-report"
-version = "0.34.7"
+version = "0.35.0"
 dependencies = [
  "bammetrics-core",
  "bammetrics-verdict",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "bammetrics-verdict"
-version = "0.34.7"
+version = "0.35.0"
 dependencies = [
  "bammetrics-core",
  "thiserror",
@@ -155,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "bammetrics_nif"
-version = "0.34.7"
+version = "0.35.0"
 dependencies = [
  "bammetrics-embed",
  "rustler",

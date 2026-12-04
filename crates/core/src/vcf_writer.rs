@@ -14,11 +14,19 @@
 //!   (`out.vcf.gz.tbi`), built as `TabixIndexCreator` builds it
 //!   ([`tabix`]) from the finished file read back, so each record's offset
 //!   is where the file holds it. The records must be sorted by contig and
-//!   start, and the header needs `##contig` lines, as Picard's VCF writers
-//!   ask (`A sequence dictionary must be available in the input file when
-//!   creating indexed output`). Picard also writes a tribble `.idx` beside a plain `.vcf`
-//!   (`DynamicIndexCreator`); this writer refuses that index (docs/07
-//!   decision D238) and writes the `.vcf` alone.
+//!   start. A contig takes its length from its `##contig` line; a header
+//!   without any gives an index of the record contigs in file order, each
+//!   of length 0, as `TabixIndexCreator` without a dictionary writes it.
+//!   Tools that refuse that case (`A sequence dictionary must be available
+//!   ...`, [`no_dictionary_refusal`]) check before the writer.
+//! - The index of a plain VCF is tribble's `.idx` beside it
+//!   (`out.vcf.idx`, docs/07 decision D238), built as htsjdk's
+//!   `DynamicIndexCreator` builds it ([`tribble`]) from the finished file
+//!   read back. It names the file's URI, size and time, and takes its
+//!   `DICT:` lines from the dictionary; with no dictionary at all the
+//!   writer fails before any file is made, as htsjdk's builder does (`A
+//!   reference dictionary is required for creating Tribble indices on the
+//!   fly`). Records out of order are indexed, as htsjdk indexes them.
 //! - `md5` writes `OUTPUT.md5`, the hex MD5 of the file.
 //! - The text is written as ISO-8859-1, as htsjdk's `VCFWriter` writes it
 //!   (`VCFEncoder.VCF_CHARSET`): a character up to U+00FF as its one byte,
@@ -46,6 +54,7 @@ use crate::vcf::{Encoder, VcfHeader};
 mod tabix;
 #[cfg(test)]
 mod tests;
+pub mod tribble;
 
 /// How a VCF is written, from its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,10 +105,15 @@ impl VcfFormat {
     }
 }
 
-/// `Tribble.tabixIndexFile`: the `.tbi` beside a block-compressed VCF.
+/// The index beside `output`: `Tribble.indexFile`, the `.idx` of a plain
+/// VCF, else `Tribble.tabixIndexFile`, the `.tbi` of a block-compressed one.
 pub fn index_path(output: &Path) -> PathBuf {
     let mut name = output.as_os_str().to_owned();
-    name.push(".tbi");
+    if VcfFormat::of(output).is_ok_and(|format| format == VcfFormat::Plain) {
+        name.push(".idx");
+    } else {
+        name.push(".tbi");
+    }
     PathBuf::from(name)
 }
 
@@ -116,7 +130,7 @@ pub struct VcfOptions {
     pub compression_level: u8,
     /// BGZF workers.
     pub threads: usize,
-    /// The `.tbi` of a block-compressed VCF.
+    /// The `.tbi` of a block-compressed VCF, the `.idx` of a plain one.
     pub index: bool,
     pub md5: bool,
 }
@@ -133,8 +147,8 @@ impl Default for VcfOptions {
 }
 
 impl VcfOptions {
-    /// A usage error for a name [`VcfFormat::of`] refuses, or for options
-    /// `path` cannot take: an index of a plain VCF (decision D238).
+    /// A usage error for a name [`VcfFormat::of`] refuses, or for a
+    /// compression level out of range.
     pub fn check(&self, path: &Path) -> Result<()> {
         if self.compression_level > 9 {
             return Err(Error::Usage(format!(
@@ -142,9 +156,7 @@ impl VcfOptions {
                 self.compression_level
             )));
         }
-        if VcfFormat::of(path)? == VcfFormat::Plain && self.index {
-            return Err(Error::Usage(plain_index_refusal(path)));
-        }
+        VcfFormat::of(path)?;
         Ok(())
     }
 
@@ -162,13 +174,23 @@ impl VcfOptions {
     }
 }
 
-/// The refusal of an index beside a plain VCF.
-pub fn plain_index_refusal(path: &Path) -> String {
-    format!(
-        "{}: the index of a plain VCF is tribble's .idx, which this writer does not write \
-         (decision D238); name the output .vcf.gz for its .tbi, or leave the index out",
+/// htsjdk's `VariantContextWriterBuilder` asked for the `.idx` of a plain
+/// VCF with no dictionary.
+pub fn no_reference_dictionary(path: &Path) -> Error {
+    Error::Metric(format!(
+        "{}: A reference dictionary is required for creating Tribble indices on the fly",
         path.display()
-    )
+    ))
+}
+
+/// `VcfFormatConverter`'s refusal of an index of `path` under a header with
+/// no `##contig` line, before any file is made.
+pub fn no_dictionary_refusal(path: &Path) -> Error {
+    Error::Usage(format!(
+        "{}: A sequence dictionary must be available in the input file when creating indexed \
+         output (the header has no ##contig line)",
+        path.display()
+    ))
 }
 
 /// The open output.
@@ -205,6 +227,9 @@ pub struct VcfWriter {
     /// The dictionary of the `.tbi` when it is not the header's
     /// (`SplitVcfs SEQUENCE_DICTIONARY`).
     dictionary: Option<Arc<crate::vcf::Dictionary>>,
+    /// The index takes no contig from the header's `##contig` lines
+    /// ([`VcfWriter::index_without_dictionary`]).
+    no_header_dictionary: bool,
     line: String,
     records: u64,
 }
@@ -228,9 +253,13 @@ impl VcfWriter {
         Self::create_indexed_by(path, header, options, None)
     }
 
-    /// [`VcfWriter::create_shared`] whose `.tbi` takes its contig lengths
-    /// from `dictionary` when one is given (Picard's
-    /// `setReferenceDictionary`), else from the header's `##contig` lines.
+    /// [`VcfWriter::create_shared`] whose index takes its contigs from
+    /// `dictionary` when one is given (Picard's `setReferenceDictionary`),
+    /// else from the header's `##contig` lines. With neither, the `.tbi` is
+    /// `TabixIndexCreator`'s without a dictionary: the record contigs in
+    /// file order, each of length 0; the `.idx` of a plain VCF fails here
+    /// ([`no_reference_dictionary`]). A tool that refuses an index without
+    /// a dictionary checks before.
     pub fn create_indexed_by(
         path: &Path,
         header: Arc<VcfHeader>,
@@ -238,15 +267,14 @@ impl VcfWriter {
         dictionary: Option<Arc<crate::vcf::Dictionary>>,
     ) -> Result<Self> {
         options.check(path)?;
-        if options.index && dictionary.is_none() && header.dictionary().is_none() {
-            // Picard's VCF writers refuse it before the first record.
-            return Err(Error::Usage(format!(
-                "{}: A sequence dictionary must be available in the input file when creating \
-                 indexed output (the header has no ##contig line)",
-                path.display()
-            )));
-        }
         let format = VcfFormat::of(path)?;
+        if format == VcfFormat::Plain
+            && options.index
+            && dictionary.is_none()
+            && header.dictionary().is_none()
+        {
+            return Err(no_reference_dictionary(path));
+        }
         let output = |source| Error::Output {
             path: path.to_path_buf(),
             source,
@@ -280,6 +308,7 @@ impl VcfWriter {
             header,
             options,
             dictionary,
+            no_header_dictionary: false,
             line: String::new(),
             records: 0,
         })
@@ -292,6 +321,49 @@ impl VcfWriter {
     /// Write an `INFO`, `FILTER` or `FORMAT` key the header lacks as read
     /// ([`Encoder::allow_missing_fields`]).
     pub fn allow_missing_fields(&mut self, allow: bool) {
+        self.encoder.allow_missing_fields(allow);
+    }
+
+    /// Build the `.tbi` without a dictionary even when the header has
+    /// `##contig` lines: the record contigs in file order, each of length 0,
+    /// as `TabixIndexCreator` writes it for a builder given no reference
+    /// dictionary (`FilterVcf` on a `.vcf.gz`).
+    pub fn index_without_dictionary(&mut self) {
+        self.no_header_dictionary = true;
+    }
+
+    /// Write one record line already encoded under the writer's header (no
+    /// line end), as a tool that builds the record itself hands it on.
+    pub fn write_encoded(&mut self, encoded: &str) -> Result<()> {
+        self.records += 1;
+        let out = self.out.writer();
+        out.write_all(&iso_8859_1(encoded))
+            .and_then(|()| out.write_all(b"\n"))
+            .map_err(|source| Error::Output {
+                path: self.path.clone(),
+                source,
+            })
+    }
+
+    /// Read each line under `input`, a header other than the one written
+    /// ([`Encoder::new_for`]), with decoded genotypes written in the order
+    /// of `picks` ([`Encoder::reorder`]). It resets the missing-key rule:
+    /// call [`VcfWriter::allow_missing_fields`] after it.
+    pub fn read_under(&mut self, input: &VcfHeader, picks: Option<Vec<usize>>) {
+        self.encoder = Encoder::new_for(input, &self.header);
+        if let Some(picks) = picks {
+            self.encoder.reorder(picks);
+        }
+    }
+
+    /// Read the lines written from now on by the rules of `input`, the
+    /// header of the file they come from, and write them under this
+    /// writer's header ([`Encoder::new_for`]): `GatherVcfs` decodes each
+    /// input's records under its own header and writes them under the
+    /// first's.
+    pub fn read_by(&mut self, input: &VcfHeader) {
+        let allow = self.encoder.allows_missing_fields();
+        self.encoder = Encoder::new_for(input, &self.header);
         self.encoder.allow_missing_fields(allow);
     }
 
@@ -348,15 +420,26 @@ impl VcfWriter {
             }
         };
         self.out.finish().map_err(output(&self.path))?;
-        let index = if self.options.index && self.format == VcfFormat::Bgzf {
-            Some(write_tabix(
+        let header_dictionary = if self.no_header_dictionary {
+            None
+        } else {
+            self.header.dictionary()
+        };
+        let dictionary = self.dictionary.as_deref().or(header_dictionary);
+        let index = match (self.options.index, self.format) {
+            (false, _) => None,
+            (true, VcfFormat::Bgzf) => Some(write_tabix(
                 self.file.writing(),
                 &self.path,
-                self.dictionary.as_deref().or(self.header.dictionary()),
+                dictionary,
                 &index_path(&self.path),
-            )?)
-        } else {
-            None
+            )?),
+            (true, VcfFormat::Plain) => Some(tribble::write_index(
+                self.file.writing(),
+                &self.path,
+                dictionary,
+                &index_path(&self.path),
+            )?),
         };
         let md5 = if self.options.md5 {
             Some(crate::bam_writer::write_md5(

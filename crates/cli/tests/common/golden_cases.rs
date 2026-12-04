@@ -117,6 +117,18 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VW_BAD", "tests/data/vcf_writer/bad_filter.vcf"),
     ("VT_TYPES", "tests/data/vcf_tools/types.vcf"),
     ("VT_ONE", "tests/data/vcf_tools/u.vcf"),
+    ("VT_DICT", "tests/data/vcf_tools/updated.dict"),
+    ("VT_EDGES", "tests/data/vcf_tools/filter_edges.vcf"),
+    ("VT_NOCONTIG", "tests/data/vcf_tools/filter_nocontig.vcf"),
+    ("VT_FIX", "tests/data/vcf_tools/fix_header.vcf"),
+    ("VG_C1_GZ", "tests/data/vcf_gather/c1.vcf.gz"),
+    ("VG_C2_GZ", "tests/data/vcf_gather/c2.vcf.gz"),
+    ("VG_C3_GZ", "tests/data/vcf_gather/c3.vcf.gz"),
+    ("VG_C1", "tests/data/vcf_gather/c1.vcf"),
+    ("VG_C2", "tests/data/vcf_gather/c2.vcf"),
+    ("VG_C3", "tests/data/vcf_gather/c3.vcf"),
+    ("VG_LIST", "tests/data/vcf_gather/shards.list"),
+    ("VG_NOCONTIGS", "tests/data/vcf_gather/nocontigs.vcf"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1336,7 +1348,7 @@ pub const VCF_WRITER_CASES: &[Case] = &[
     case!("error_chain_vcf_out_cut_gzip", "chain", "VW_CUT", "-o", "OUT/r.vcf.gz"),
     case!("error_chain_split_vcfs_cut_gzip", "chain", "VW_CUT", "split-vcfs", "-o", "OUT/s"),
     case!("error_chain_bam_out_on_vcf", "chain", "VW_CALLS", "-o", "OUT/r.bam"),
-    case!("error_chain_vcf_plain_index", "chain", "VW_CALLS", "write", "OUT/r.vcf", "--index"),
+    case!("chain_vcf_plain_index", "chain", "VW_CALLS", "write", "OUT/r.vcf", "--index"),
     case!("error_chain_vcf_undeclared_filter", "chain", "VW_BAD", "-o", "OUT/r.vcf"),
     case!("error_chain_vcf_qc", "chain", "VW_CALLS", "-o", "OUT/s", "+", "qc"),
 ];
@@ -1348,11 +1360,11 @@ pub const VCF_WRITER_CASES: &[Case] = &[
 #[rustfmt::skip]
 pub const VCF_TOOLS_CASES: &[Case] = &[
     case!("picard_split_vcfs", "SplitVcfs", "I=VW_CALLS", "SNP_OUTPUT=OUT/snp.vcf.gz", "INDEL_OUTPUT=OUT/indel.vcf.gz", "STRICT=false"),
-    // Plain outputs under the default CREATE_INDEX: no .idx, a note; Picard's DEBUG line.
+    // Plain outputs under the default CREATE_INDEX: each with its .idx; Picard's DEBUG line.
     case!("picard_split_vcfs_plain_debug", "SplitVcfs", "I=VT_TYPES", "SNP_OUTPUT=OUT/snp.vcf", "INDEL_OUTPUT=OUT/indel.vcf", "STRICT=false", "VERBOSITY=DEBUG", "CREATE_MD5_FILE=true"),
     case!("verb_split_vcfs", "split-vcfs", "VT_TYPES", "-o", "OUT/t", "--strict", "false"),
     case!("error_split_vcfs_strict", "SplitVcfs", "I=VT_TYPES", "SNP_OUTPUT=OUT/snp.vcf.gz", "INDEL_OUTPUT=OUT/indel.vcf.gz"),
-    case!("error_split_vcfs_plain_index", "SplitVcfs", "I=VT_TYPES", "SNP_OUTPUT=OUT/snp.vcf", "INDEL_OUTPUT=OUT/indel.vcf.gz", "STRICT=false", "CREATE_INDEX=true"),
+    case!("picard_split_vcfs_plain_index", "SplitVcfs", "I=VT_TYPES", "SNP_OUTPUT=OUT/snp.vcf", "INDEL_OUTPUT=OUT/indel.vcf.gz", "STRICT=false", "CREATE_INDEX=true"),
     case!("error_split_vcfs_one_file", "split-vcfs", "VT_TYPES", "--snp-output", "OUT/x.vcf.gz", "--indel-output", "OUT/x.vcf.gz"),
     case!("picard_make_sites_only_vcf", "MakeSitesOnlyVcf", "I=VW_CALLS", "O=OUT/sites.vcf.gz"),
     case!("picard_make_sites_only_vcf_samples", "MakeSitesOnlyVcf", "I=VT_TYPES", "O=OUT/sites.vcf", "SAMPLE=S1", "SAMPLE=NOPE", "CREATE_INDEX=false"),
@@ -1372,6 +1384,69 @@ pub const VCF_TOOLS_CASES: &[Case] = &[
     case!("error_chain_vcf_sites_keep", "chain", "VW_CALLS", "make-sites-only-vcf", "--keep", "-o", "OUT/r.vcf.gz"),
     case!("error_chain_vcf_sample_map", "chain", "VW_CALLS", "make-vcf-sample-name-map", "-o", "OUT/r"),
     case!("error_chain_split_vcfs_on_bam", "chain", "MD", "split-vcfs", "-o", "OUT/r"),
+    // Wave W17: RenameSampleInVcf. CREATE_INDEX defaults to false.
+    case!("picard_rename_sample_in_vcf", "RenameSampleInVcf", "I=VT_ONE", "O=OUT/renamed.vcf", "NEW_SAMPLE_NAME=RENAMED"),
+    case!("picard_rename_sample_in_vcf_index", "RenameSampleInVcf", "I=VW_TRUTH", "O=OUT/renamed.vcf.gz", "NEW_SAMPLE_NAME=RENAMED", "OLD_SAMPLE_NAME=T", "CREATE_INDEX=true"),
+    case!("verb_rename_sample_in_vcf", "rename-sample-in-vcf", "VT_ONE", "-o", "OUT/renamed.vcf", "--new-sample-name", "X"),
+    case!("error_rename_sample_in_vcf_two_samples", "RenameSampleInVcf", "I=VW_CALLS", "O=OUT/renamed.vcf", "NEW_SAMPLE_NAME=X"),
+    case!("error_rename_sample_in_vcf_old_name", "rename-sample-in-vcf", "VT_ONE", "-o", "OUT/renamed.vcf", "--new-sample-name", "X", "--old-sample-name", "T"),
+    case!("chain_vcf_rename_sites", "chain", "VT_ONE", "rename-sample-in-vcf", "--new-sample-name", "X", "make-sites-only-vcf", "rename-sample-in-vcf", "--new-sample-name", "Y", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_rename_on_bam", "chain", "MD", "rename-sample-in-vcf", "--new-sample-name", "X", "-o", "OUT/r"),
+    // UpdateVcfSequenceDictionary (wave W17): the Picard face writes no index by default.
+    case!("picard_update_vcf_sequence_dictionary", "UpdateVcfSequenceDictionary", "I=VW_CALLS", "O=OUT/updated.vcf.gz", "SD=VT_DICT"),
+    case!("verb_update_vcf_sequence_dictionary", "update-vcf-sequence-dictionary", "VW_CALLS_GZ", "-o", "OUT/updated.vcf", "--sequence-dictionary", "VT_DICT", "--create-index"),
+    case!("chain_vcf_update_dictionary", "chain", "VW_CALLS", "update-vcf-sequence-dictionary", "--sequence-dictionary", "VT_DICT", "-o", "OUT/r.vcf.gz"),
+    case!("error_update_vcf_sequence_dictionary_missing", "UpdateVcfSequenceDictionary", "I=VW_CALLS", "O=OUT/updated.vcf.gz", "SD=tests/data/vcf_tools/none.dict"),
+    case!("error_update_vcf_sequence_dictionary_bad_length", "update-vcf-sequence-dictionary", "VW_CALLS", "-o", "OUT/updated.vcf", "--sequence-dictionary", "tests/data/vcf_tools/bad_length.dict"),
+];
+
+/// `FilterVcf` (wave W17) on tests/data/vcf_tools/filter_edges.vcf
+/// (tests/data/make_vcf_tools_fixtures.py): the Picard face with every
+/// threshold, a plain output with its `.idx`, a `.vcf.gz` of a header with
+/// no `##contig` line, the verb, the chain transform and the errors.
+#[rustfmt::skip]
+pub const FILTER_VCF_CASES: &[Case] = &[
+    case!("picard_filter_vcf", "FilterVcf", "I=VT_EDGES", "O=OUT/f.vcf.gz", "MIN_GQ=10", "MIN_DP=5", "MIN_AB=0.3", "MAX_FS=60", "MIN_QD=2"),
+    case!("picard_filter_vcf_plain", "FilterVcf", "I=VW_CALLS", "O=OUT/f.vcf"),
+    case!("picard_filter_vcf_no_contigs", "FilterVcf", "I=VT_NOCONTIG", "O=OUT/f.vcf.gz"),
+    case!("verb_filter_vcf", "filter-vcf", "VT_EDGES", "-o", "OUT/f.vcf", "--create-index", "false", "--min-gq", "10", "--max-fs", "8"),
+    case!("error_filter_vcf_no_contigs", "FilterVcf", "I=VT_NOCONTIG", "O=OUT/f.vcf", "CREATE_INDEX=false"),
+    case!("error_filter_vcf_javascript", "FilterVcf", "I=VT_EDGES", "O=OUT/f.vcf.gz", "JS=filter.js"),
+    case!("chain_vcf_filter_no_contigs", "chain", "VT_NOCONTIG", "filter-vcf", "-o", "OUT/f.vcf.gz"),
+    case!("error_chain_vcf_no_contigs_index", "chain", "VT_NOCONTIG", "-o", "OUT/f.vcf.gz"),
+    case!("chain_vcf_filter", "chain", "VT_EDGES", "filter-vcf", "--min-dp", "5", "--min-ab", "0.3", "-o", "OUT/f.vcf.gz"),
+    case!("error_chain_filter_vcf_on_bam", "chain", "MD", "filter-vcf", "-o", "OUT/r"),
+];
+
+/// FixVcfHeader (wave W17) on tests/data/vcf_tools/fix_header.vcf and the
+/// writer's fixtures: rebuild and replace mode on the Picard face, the verb,
+/// the chain transform, and the errors.
+#[rustfmt::skip]
+pub const FIX_VCF_HEADER_CASES: &[Case] = &[
+    case!("picard_fix_vcf_header", "FixVcfHeader", "I=VT_FIX", "O=OUT/fixed.vcf.gz"),
+    case!("picard_fix_vcf_header_replace", "FixVcfHeader", "I=VT_TYPES", "H=VW_TRUTH", "ENFORCE_SAME_SAMPLES=false", "O=OUT/fixed.vcf"),
+    case!("verb_fix_vcf_header", "fix-vcf-header", "VW_CALLS_GZ", "--header", "VW_CALLS", "-o", "OUT/fixed.vcf"),
+    case!("error_fix_vcf_header_samples", "FixVcfHeader", "I=VW_CALLS", "H=VW_TRUTH", "O=OUT/fixed.vcf.gz"),
+    case!("error_fix_vcf_header_first_n", "fix-vcf-header", "VT_FIX", "--header", "VW_CALLS", "-N", "1", "-o", "OUT/fixed.vcf.gz"),
+    case!("chain_vcf_fix_header", "chain", "VT_TYPES", "fix-vcf-header", "--header", "VW_TRUTH", "--enforce-same-samples", "false", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_vcf_fix_header_rebuild", "chain", "VT_FIX", "fix-vcf-header", "-o", "OUT/r.vcf.gz"),
+];
+
+/// `GatherVcfs` (wave W17) on tests/data/vcf_gather
+/// (tests/data/make_vcf_gather_fixtures.py): the Picard face and the verb,
+/// a record gather and a block copy, a list file, `RI`, `COMMENT`, the
+/// errors and the chain refusal on both stream kinds.
+#[rustfmt::skip]
+pub const VCF_GATHER_CASES: &[Case] = &[
+    case!("picard_gather_vcfs", "GatherVcfs", "I=VG_C1", "I=VG_C3", "I=VG_C2", "O=OUT/all.vcf", "COMMENT=joined", "COMMENT=dropped"),
+    case!("picard_gather_vcfs_reorder", "GatherVcfs", "I=VG_C2", "I=VG_C1", "RI=true", "O=OUT/all.vcf.gz"),
+    case!("verb_gather_vcfs_blocks", "gather-vcfs", "VG_C1_GZ", "VG_C3_GZ", "VG_C2_GZ", "-o", "OUT/all.vcf.gz"),
+    case!("verb_gather_vcfs_list", "gather-vcfs", "VG_LIST", "--reorder-input-by-first-variant", "true", "-o", "OUT/all.vcf.gz", "-q"),
+    case!("error_gather_vcfs_order", "GatherVcfs", "I=VG_C2", "I=VG_C1", "O=OUT/all.vcf"),
+    case!("error_gather_vcfs_contigs", "gather-vcfs", "VG_NOCONTIGS", "VG_C2", "-o", "OUT/all.vcf"),
+    case!("error_gather_vcfs_output", "GatherVcfs", "I=VG_C1", "O=OUT/all.txt"),
+    case!("error_chain_gather_vcfs", "chain", "VW_CALLS", "gather-vcfs", "-o", "OUT/r"),
+    case!("error_chain_gather_vcfs_on_bam", "chain", "MD", "gather-vcfs", "-o", "OUT/r"),
 ];
 
 /// `SamFormatConverter` (wave W15): the conversions by the name of `O`, the
@@ -1707,7 +1782,10 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
             text.push_str(&bgzf_text(&path));
             continue;
         }
-        if name.ends_with(".tbi") {
+        // A tribble .idx names the VCF's absolute URI and time;
+        // tests/concordance/test_tribble_index.py and crates/cli/tests/
+        // vcf_idx.rs hold its other bytes to Picard's.
+        if name.ends_with(".tbi") || name.ends_with(".vcf.idx") {
             text.push_str("<index not recorded>\n");
             continue;
         }
@@ -2188,6 +2266,9 @@ pub fn all_cases() -> Vec<&'static Case> {
         COMPARE_TERMINATOR_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
+        FILTER_VCF_CASES,
+        FIX_VCF_HEADER_CASES,
+        VCF_GATHER_CASES,
     ]
     .into_iter()
     .flatten()

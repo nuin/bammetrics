@@ -27,7 +27,8 @@ from cases import BAMMETRICS
 from compare import BGZF_EOF, diff_vcf, vcf_header_lines, vcf_lines
 from conftest import RESULTS
 from run_picard import picard_env
-from variant_vcfs import build_all
+from variant_vcfs import CONTIGS, build_all
+from vcf_shards import build_shards
 
 HERE = Path(__file__).resolve().parent
 INVENTORY = json.loads((HERE / "vcf_headers.json").read_text())
@@ -326,6 +327,39 @@ def test_round_trip(vcfs, tmp_path, name, suffix):
     else:
         assert not Path(f"{ours}.idx").exists()
     RESULTS.append((f"VcfWriter {name}{suffix}", len(lines), len(lines), "every line equal"))
+
+
+SHARDS = ["c1.vcf", "c2.vcf", "c3.vcf", "calls3_S1.c1.vcf", "calls3_S1.c2.vcf", "calls3_S1.c3.vcf",
+          "big.c1.vcf", "big.c2.vcf"]
+
+
+@pytest.fixture(scope="module")
+def shards(tmp_path_factory):
+    return build_shards(tmp_path_factory.mktemp("vcf_shards"))
+
+
+@pytest.mark.parametrize("name", SHARDS)
+@pytest.mark.parametrize("source", ["plain", "bgzf"])
+@pytest.mark.parametrize("suffix", [".vcf", ".vcf.gz"])
+def test_shards_round_trip(shards, tmp_path, name, source, suffix):
+    """Each W17 shard of calls3, plain and bgzip, through `write` against VcfFormatConverter:
+    every line equal, and for a .vcf.gz every tabix query equal."""
+    src = shards[name if source == "plain" else name + ".gz"]
+    picard, ours = tmp_path / f"picard{suffix}", tmp_path / f"ours{suffix}"
+    indexed = suffix == ".vcf.gz"
+    p = run_picard(src, picard, f"CREATE_INDEX={'true' if indexed else 'false'}")
+    assert p.returncode == 0, f"{name}: {p.stderr[-800:]}"
+    o = run_chain(src, ours)
+    assert o.returncode == 0, f"{name}: {o.stderr}"
+    problems = diff_vcf_rule(picard, ours)
+    assert not problems, f"{name}{suffix}:\n  " + "\n  ".join(problems[:20])
+    lines = vcf_lines(ours)
+    if indexed:
+        assert ours.read_bytes().endswith(BGZF_EOF)
+        if shutil.which("tabix"):
+            assert tabix_regions(picard, CONTIGS) == tabix_regions(ours, CONTIGS)
+    RESULTS.append((f"VcfWriter shard {name} {source}{suffix}", len(lines), len(lines),
+                    "every line equal"))
 
 
 @pytest.mark.parametrize("name", sorted(ERRORS))

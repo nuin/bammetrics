@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+## 0.35.0
+
+Wave W17: five Picard VCF tools and the tribble `.idx` of a plain VCF. 82 registry tools (77 at 0.34.7). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 29 refusals); four are transforms of a VCF stream. Decisions D257 to D268 in docs/07; D238 and D246 amended. No change in metric output.
+
+### Added
+
+- `RenameSampleInVcf` (verb `rename-sample-in-vcf`, tool 78): the one sample renamed, the records as read, `CREATE_INDEX` default false. A transform of a VCF chain (stream `renamed`).
+- `UpdateVcfSequenceDictionary` (verb `update-vcf-sequence-dictionary`, tool 79): the `##contig` lines of a `SEQUENCE_DICTIONARY` (`.dict`, FASTA, SAM, BAM, CRAM, VCF, interval list), `CREATE_INDEX` default false. A transform of a VCF chain (stream `dictionary`).
+- `FilterVcf` (verb `filter-vcf`, tool 80): `MIN_AB`, `MIN_DP`, `MIN_GQ`, `MAX_FS`, `MIN_QD`, `AllGtsFiltered`; `JAVASCRIPT_FILE` rejected (D16). A transform of a VCF chain (stream `vcf-filtered`).
+- `FixVcfHeader` (verb `fix-vcf-header`, tool 81): the header of `HEADER`, or the input's header with the FILTER, INFO and FORMAT lines it lacks; the index always written. A transform of a VCF chain with `--header` (stream `header-fixed`); without it the step exits 2 (D258).
+- `GatherVcfs` (verb `gather-vcfs`, tool 82): the conventional gather and the BGZF block copy, `REORDER_INPUT_BY_FIRST_VARIANT`, list files. Not a chain step (D259).
+- The tribble `.idx` beside a plain `.vcf` (`vcf_writer/tribble.rs`, htsjdk's `DynamicIndexCreator`): written by every VCF tool that indexes a plain output and by `write out.vcf --index`; equal to Picard's with the URI, size and time masked. `SplitVcfs` and `MakeSitesOnlyVcf` write it at their default `CREATE_INDEX`, with no note.
+- A `.tbi` without `##contig` lines lists the record contigs in file order at length 0, as htsjdk's `TabixIndexCreator` without a dictionary.
+- Header edits (`VcfHeader::set_sequence_dictionary`, `add_if_absent`, `with_added`) and `Encoder::new_for`, which reads a record under one header and writes it under another.
+- `tests/concordance/vcf_shards.py`: the calls3 shards by contig and two 200,000-record shards. Concordance modules for each tool against Picard 3.5.0, `test_tribble_index.py`.
+- Golden suite: 36 records (991 in all). Python: `tests/python/test_vcf_tools.py` covers the five functions. Wrappers regenerated (88 CWL files, the `vcf` group holds 14 verbs).
+
+### Changed
+
+- `CREATE_INDEX=true` with a plain `.vcf` output of `SplitVcfs` or `MakeSitesOnlyVcf` writes an `.idx` (it exited 1).
+- The chain refusals on a VCF stream name the five transforms.
+
+### Known differences
+
+- An `OUTPUT` that is an input is refused before any byte, and a failed run keeps an earlier `OUTPUT`, in all five tools; Picard truncates, empties or deletes (D257, D262, D265, D266, D268).
+- A chain's `write --index` after `filter-vcf` lists the header's contigs in its `.tbi`; the tool alone lists the record contigs (D264).
+- After `fix-vcf-header` in a chain a bare INFO flag reads back as `FLG=.` (D260).
+- `GatherVcfs` block copy: the one re-deflated block per later input holds zlib-rs bytes (D268).
+
 ## 0.34.7
 
 Wave E7: language bindings over `bammetrics-embed` (Go, Java, Nim, R, Elixir), built and tested locally, none published (EQ9). No registry tool (77 tools). No change in metric output. The C ABI stays `BM_ABI_VERSION` 1 with 13 exports.

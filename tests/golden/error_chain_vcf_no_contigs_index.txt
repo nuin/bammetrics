@@ -1,0 +1,11 @@
+## argv
+chain
+tests/data/vcf_tools/filter_nocontig.vcf
+-o
+OUT/f.vcf.gz
+## exit
+1
+## stdout
+## stderr
+bammetrics chain: step 1 (write): failed: OUT/f.vcf.gz: A sequence dictionary must be available in the input file when creating indexed output (the header has no ##contig line)
+bammetrics chain: 0 of 1 step finished, 1 failed; 0 files written

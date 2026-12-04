@@ -1,0 +1,10 @@
+## argv
+GatherVcfs
+I=tests/data/vcf_gather/c2.vcf
+I=tests/data/vcf_gather/c1.vcf
+O=OUT/all.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: First record in file ROOT/tests/data/vcf_gather/c1.vcf is not after first record in previous file ROOT/tests/data/vcf_gather/c2.vcf

@@ -1,0 +1,12 @@
+## argv
+update-vcf-sequence-dictionary
+tests/data/vcf_writer/calls.vcf
+-o
+OUT/updated.vcf
+--sequence-dictionary
+tests/data/vcf_tools/bad_length.dict
+## exit
+1
+## stdout
+## stderr
+bammetrics update-vcf-sequence-dictionary: tests/data/vcf_tools/bad_length.dict: NumberFormatException: For input string: "abc"

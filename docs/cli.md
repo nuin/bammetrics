@@ -383,8 +383,13 @@ table.
 | `compare-s-a-ms` | CompareSAMs (two SAM, BAM or CRAM files as positionals, the left then the right; `--lenient-header`, `--lenient-dup`, `--lenient-low-mq-alignment`, `--lenient-unknown-mq-alignment`, `--low-mq-threshold`, `--compare-mq`) | one SamComparisonMetric file; the header differences and the verdict on standard error; exit 1 when the files differ |
 | `check-terminator-block` | CheckTerminatorBlock (a BGZF file: a BAM, a bgzip VCF; its last 64 KiB are read) | `HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` on standard output; exit 100 on `DEFECTIVE` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
+| `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
+| `update-vcf-sequence-dictionary` | UpdateVcfSequenceDictionary (a VCF; `--sequence-dictionary`) | `-o` VCF, block-compressed for a name ending in `.gz`; a `.tbi` or `.idx` only with `--create-index` |
+| `filter-vcf` | FilterVcf (a VCF; `--min-ab`, `--min-dp`, `--min-gq`, `--max-fs`, `--min-qd`) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz`, else plain with an `.idx` |
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
+| `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
+| `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -1383,7 +1388,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 53 of the 77 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 53 of the 82 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -2372,9 +2377,8 @@ The type is htsjdk's `VariantContext.getType`; `INDEL` is asked first.
 - `--create-index` (default true) needs a dictionary: the input's `##contig` lines or
   `--sequence-dictionary` (a `.dict`, a SAM, BAM or CRAM header, an interval list). Without
   one the run exits 1 before any record, as Picard does, even for plain outputs.
-- A plain output gets no index. Picard writes tribble's `.idx` there; BAMmetrics does not
-  (docs/07 decision D238). With `--create-index` left at its default the VCF is written
-  and a note says so; `CREATE_INDEX=true` given for a plain name exits 1.
+- A plain output gets tribble's `.idx` beside it, as Picard writes it (docs/07 decision
+  D238 as amended in W17).
 - `--create-md5-file` is accepted and ignored: Picard's VCF writers write no `.md5`.
 - Both files and their `.tbi` are renamed into place together after the last record. A run
   that fails leaves none of them; Picard leaves the files it began. One file for both
@@ -2405,7 +2409,7 @@ and `INFO` as read (`AN` and `AF` stay). The header keeps every line; its sample
   sample fails the run, as in Picard. Without, the genotypes stay unread unless the input
   names its samples out of sorted order.
 - `--create-index` (default true) needs the input's `##contig` lines; a `.vcf.gz` gets its
-  `.tbi`, a plain `.vcf` no `.idx` (decision D238, as for `split-vcfs`).
+  `.tbi`, a plain `.vcf` its `.idx` (decision D238, as for `split-vcfs`).
   `--create-md5-file` is accepted and ignored. `-o` takes the names `split-vcfs` takes.
 - `--validation-stringency LENIENT` or `SILENT` writes an `INFO`, `FILTER` or `FORMAT` key
   the header lacks as read, as Picard does (its default options of a VCF writer allow
@@ -2415,6 +2419,145 @@ and `INFO` as read (`AN` and `AF` stay). The header keeps every line; its sample
 - In a chain it is a transform of a VCF stream that leaves the stream `sites`:
   `bammetrics chain calls.vcf.gz make-sites-only-vcf -o sites.vcf.gz`.
 - Python `make_sites_only_vcf(vcf, output=..., sample=[...])` returns one row: `records`.
+
+### rename-sample-in-vcf
+
+```bash
+bammetrics rename-sample-in-vcf u.vcf.gz -o renamed.vcf.gz --new-sample-name RENAMED
+bammetrics rename-sample-in-vcf u.vcf -o renamed.vcf --old-sample-name U --new-sample-name RENAMED
+bammetrics RenameSampleInVcf I=u.vcf O=renamed.vcf NEW_SAMPLE_NAME=RENAMED
+```
+
+Picard 3.5.0's `RenameSampleInVcf`: the header's one sample column becomes `NEW_SAMPLE_NAME`,
+and the records stay as read (a genotype is not decoded, so `0/7` passes). The header is
+written as every W16 VCF tool writes it: `##fileformat=VCFv4.2` for a 4.3 input, the lines
+sorted, the `FT` line repaired.
+
+- Two or more samples exit 1 (`Input VCF must be single-sample.`). `--old-sample-name`
+  must equal the sample (`Input VCF did not contain expected sample. Contained: X`); with no
+  sample it exits 1 as Picard's `get(0)` does.
+- An input with no sample gets `FORMAT` and the new name, and `GT ./.` in every record;
+  without a `##FORMAT=<ID=GT>` line that fails under `STRICT`, as in Picard.
+- `--create-index` defaults to **false**. A `.vcf.gz` gets a `.tbi` (the record contigs in
+  file order at length 0 when the header has no `##contig` line), a plain `.vcf` an `.idx`
+  (which needs the lines). `--create-md5-file` is accepted and ignored.
+- `--new-sample-name` with a line feed exits 2; a tab or carriage return passes on the
+  Picard face and the verb, and a chain step refuses them (the next step would read several
+  columns).
+- `-o` that is the input exits 2 before any byte is written (Picard truncates the input); a
+  failed run leaves no file and keeps an earlier `-o`.
+- In a chain it is a transform of a VCF stream that leaves the stream `renamed`.
+- Python `rename_sample_in_vcf(vcf, output=..., new_sample_name=...)` returns one row: `records`.
+
+### update-vcf-sequence-dictionary
+
+```bash
+bammetrics update-vcf-sequence-dictionary calls.vcf.gz -o updated.vcf.gz --sequence-dictionary ref.dict
+bammetrics update-vcf-sequence-dictionary calls.vcf -o updated.vcf --sequence-dictionary ref.fa --create-index
+bammetrics UpdateVcfSequenceDictionary I=calls.vcf.gz O=updated.vcf.gz SD=ref.dict
+```
+
+Picard 3.5.0's `UpdateVcfSequenceDictionary`: every record as read, under a header whose
+`##contig` lines are those of `--sequence-dictionary`, in the dictionary's order. A contig
+line keeps its `ID`, its `length` (0 when the source has none) and its `assembly` (`AS` of
+an `@SQ` line, `assembly=` of a VCF); `M5`, `SP`, `UR`, `AN` and the input's own contig
+lines are dropped.
+
+- The dictionary's type comes from its name, as htsjdk tells it: a FASTA (`.fa`, `.fasta`,
+  `.fna`, `.fas`, `.txt`, each also `.gz`; its `.dict` is read), `.dict`, `.cram`, `.sam`,
+  `.bam`, a VCF (`.vcf`, `.vcf.gz`, `.vcf.bgz`; a `.bcf` exits 2) or `.interval_list`
+  (also `.gz`). Another name exits 1 with htsjdk's list of types.
+- A text dictionary is read as `SAMTextHeaderCodec` reads it at `SILENT`: an `@SQ` line
+  without `SN` or `LN` is dropped, `LN` is a Java `int`, the name stops at the first
+  whitespace, a name outside the SAM pattern or given twice exits 1. An empty dictionary
+  writes no `##contig` line. A VCF with no `##contig` line exits 1 (Picard's
+  `NullPointerException`). `--validation-stringency` reaches only a `.sam` dictionary.
+- `--create-index` defaults to false. With it a `.vcf.gz` gets its `.tbi` and a plain
+  `.vcf` its `.idx`; a record on a contig the new dictionary lacks, or past its length,
+  exits 1 with no file. Without it no record is checked against the dictionary.
+- The input's contig names are not checked. `--validation-stringency` does not let a key
+  the header lacks through, at any level. `--create-md5-file` is accepted and ignored.
+- A failed run leaves no file and keeps an earlier `-o`; Picard leaves a partial one.
+- In a chain it is a transform of a VCF stream that leaves the stream `dictionary`:
+  `bammetrics chain calls.vcf.gz update-vcf-sequence-dictionary --sequence-dictionary ref.dict -o r.vcf.gz`.
+  The step takes no `-o`, `--create-index` or `--compression-level`; `write` does.
+- Python `update_vcf_sequence_dictionary(vcf, output=..., sequence_dictionary=...)` returns
+  one row: `records`.
+
+### filter-vcf
+
+```bash
+bammetrics filter-vcf calls.vcf.gz -o filtered.vcf.gz
+bammetrics filter-vcf calls.vcf.gz -o filtered.vcf --min-gq 10 --min-dp 5 --min-ab 0.2
+bammetrics FilterVcf I=calls.vcf.gz O=filtered.vcf.gz MAX_FS=60 MIN_QD=2
+```
+
+Picard 3.5.0's `FilterVcf`: every record kept, its `FILTER` replaced and its genotypes
+written anew with their filters in `FT`.
+
+- Site filters: `AlleleBalance` when the het genotypes with `AD` of one allele list (`0/1`
+  and `1/0` are two lists) have a smaller summed depth over the total under `--min-ab`
+  (default 0); `StrandBias` when `FS` is over `--max-fs` (default the largest double);
+  `LowQD` when `QD` is at least 0 and under `--min-qd` (default 0). The input `FILTER`
+  is dropped: a record with none of these is `PASS`.
+- Genotype filters: `LowGQ` when `GQ` is under `--min-gq`, `LowDP` when `DP` is under
+  `--min-dp`. A missing `GQ` or `DP` counts as -1, so a genotype without one is filtered
+  at the defaults of 0, as in Picard. Two filters print `LowDP;LowGQ`.
+- `AllGtsFiltered` when every genotype that is called and not hom-ref is filtered.
+- The genotypes of every record are written anew as htsjdk writes decoded genotypes:
+  `GT` first, the other keys sorted, `FT` only in a record with a filtered genotype, `GQ`
+  over 99 as 99, `GL` as `PL`.
+- The header gains `##FILTER` lines `AllGtsFiltered`, `AlleleBalance`, `StrandBias`,
+  `LowQD` and `##FORMAT` `FT`, each only when the input has no line of that `ID`.
+- `FS` or `QD` that is a list, a flag or no number exits 1, and so does an `AD` shorter
+  than a het genotype's allele index, whatever the thresholds, as in Picard.
+- A plain `.vcf` `-o` needs the input's `##contig` lines (exit 1 without, whatever
+  `--create-index`) and gets an `.idx`; a `.vcf.gz` needs none and gets a `.tbi` of the
+  contigs with records, as Picard writes it. A VCF 4.3 input exits 1.
+- `--validation-stringency LENIENT` or `SILENT` writes a key the header lacks as read.
+- `JAVASCRIPT_FILE` (`JS`) is an unknown option (exit 2): no JavaScript filter is run
+  (docs/07 decision D16).
+- In a chain it is a transform of a VCF stream that leaves the stream `vcf-filtered`:
+  `bammetrics chain calls.vcf.gz filter-vcf --min-gq 10 -o filtered.vcf.gz`. The `.tbi`
+  of a chain's `write` step takes the header's `##contig` lines.
+- Python `filter_vcf(vcf, output=..., min_gq=10)` returns one row: `records`.
+
+### fix-vcf-header
+
+```bash
+bammetrics fix-vcf-header calls.vcf.gz -o fixed.vcf.gz
+bammetrics fix-vcf-header calls.vcf.gz -o fixed.vcf --header new_header.vcf
+bammetrics FixVcfHeader I=calls.vcf.gz O=fixed.vcf.gz CHECK_FIRST_N_RECORDS=1000
+```
+
+Picard 3.5.0's `FixVcfHeader`: every record written under another header. Each record is
+read under the input's header and written under the new one, so a key alone that the input
+does not declare stays a flag.
+
+- `--header FILE` (replace mode): the header of that VCF. `--enforce-same-samples` (default
+  true) keeps it whole after checking that its sample names, sorted, equal the input's,
+  sorted (`The input VCF had a different # of samples ...`, `Mismatch in the 1th sample:
+  ...`, exit 1); false takes its lines with the input's sample names in sorted order. A
+  `VCFv4.3` header kept whole exits 1 (`Writing VCF version VCF4_3 is not implemented`).
+- Without `--header` (rebuild mode) the input is read twice: the first read adds a line for
+  each `FILTER` name, `INFO` key and extended `FORMAT` key the header lacks (`Number=.`,
+  `Type=String`, a description saying Picard's FixVCFHeader added it), plus the standard
+  `FT`, `GT`, `GQ`, `DP`, `AD` and `PL` lines beside any line of the same `ID` and other
+  text, as Picard does. `--check-first-n-records N` above 0 reads only `N` records then; a
+  key of a later record exits 1. Given with `--header`, `N` of 0 or more exits 2. The
+  sample columns are sorted. Standard input is refused.
+- Genotypes the codec decodes (the input names its samples out of sorted order) are written
+  under the new header's names; otherwise the text goes through as read, so a `--header`
+  with the same names in another order puts each genotype under another name, as in
+  Picard.
+- The index is always written, whatever `--create-index`: a `.tbi` beside a `.vcf.gz` (the
+  record contigs at length 0 without `##contig` lines), an `.idx` beside a `.vcf` (exit 1
+  without `##contig` lines). `--create-md5-file` is accepted and ignored.
+- In a chain it is a transform with `--header` that leaves the stream `header-fixed`:
+  `bammetrics chain calls.vcf.gz fix-vcf-header --header h.vcf -o fixed.vcf.gz`. The steps
+  after it read what a reader of its file reads, so a bare key the new header declares
+  with a value reads back as `KEY=.`. Rebuild mode exits 2 in a chain.
+- Python `fix_vcf_header(vcf, output=..., header=...)` returns one row: `records`.
 
 ### make-vcf-sample-name-map
 
@@ -2440,6 +2583,42 @@ summary says; this file is byte for byte Picard's.
 - Not a chain step: it reads the headers of several files and the stream holds one.
 - Python `make_vcf_sample_name_map(["a.vcf.gz", "b.vcf.gz"], output=...)` returns one row
   per line: `input`, `sample`.
+
+### gather-vcfs
+
+```bash
+bammetrics gather-vcfs c1.vcf.gz c2.vcf.gz -o all.vcf.gz
+bammetrics gather-vcfs shards.list --reorder-input-by-first-variant true -o all.vcf
+bammetrics GatherVcfs I=c1.vcf I=c2.vcf O=all.vcf COMMENT="joined"
+```
+
+Picard 3.5.0's `GatherVcfs`: the records of every input VCF, in the order given, in one VCF
+under the header of the first.
+
+- An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` is a list of
+  paths, one per line, blank lines skipped; a list may name lists. A `file:` URI names its
+  path. A BCF exits 2 (wave W20).
+- Before any file is written, each input's `##contig` lines must equal the first input's
+  (a missing or 0 length matches any), its samples the first's in order, and its first record
+  must come after the first record of the input before (contig by the first input's
+  `##contig` order, then position). An input without `##contig` lines exits 1.
+- `--reorder-input-by-first-variant true` gathers the inputs in the order of their first
+  records, the inputs with none last.
+- When every input and `-o` end in `.gz`, `.bgz`, `.gzip` or `.bgzf`, the BGZF blocks are
+  copied as Picard copies them: the first input whole, each later one from its first record,
+  one end-of-file block. The header is the first input's as written; `--comment` and
+  `--create-index` do nothing and a note says so; overlap between files is not checked. The
+  block deflated again per later input holds other bytes than Picard's (zlib-rs) and the
+  same data.
+- Otherwise every record is read under its input's header and written under the first's, as
+  htsjdk writes it. The first `--comment` becomes `##GatherVcfs.comment`, unless the first
+  header has one. The first record of each input must come after the last record of the input
+  before, or the run exits 1. `--create-index` (default true) writes the `.tbi` of a `.vcf.gz`
+  and the `.idx` of a plain `.vcf`. A key the first header lacks exits 1.
+- A failed run leaves no new file and keeps an earlier `-o`; Picard deletes it on most
+  failures. An `-o` that is an input exits 2.
+- Not a chain step: it reads several VCF files.
+- Python `gather_vcfs(["a.vcf.gz", "b.vcf.gz"], output=...)` returns no rows.
 
 ### report
 

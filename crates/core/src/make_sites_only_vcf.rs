@@ -8,7 +8,7 @@
 //!   names of `SAMPLE` in `TreeSet` order, none by default.
 //! - `CREATE_INDEX` (default true) needs the input's `##contig` lines,
 //!   else the run fails before the first record, as Picard's does. A
-//!   `.vcf.gz` `OUTPUT` gets its `.tbi`; a plain `.vcf` gets no index
+//!   `.vcf.gz` `OUTPUT` gets its `.tbi`, a plain `.vcf` tribble's `.idx`
 //!   (docs/07 decision D238; [`crate::split_vcfs::WriterOptions`]).
 //! - `OUTPUT` and its companions are renamed into place after the last
 //!   record; a failed run leaves none of them.
@@ -123,7 +123,7 @@ impl Options {
 pub fn make_sites_only(opts: &Options) -> Result<u64> {
     split_vcfs::refuse_bcf(&opts.input)?;
     split_vcfs::must_exist(&opts.input)?;
-    let (options, note) = opts.writer.for_output("OUTPUT", &opts.output)?;
+    let options = opts.writer.for_output("OUTPUT", &opts.output)?;
     let files = options.files(&opts.output);
     registry::check_writable(
         files.iter().map(PathBuf::as_path),
@@ -136,9 +136,6 @@ pub fn make_sites_only(opts: &Options) -> Result<u64> {
         .map_err(|message| Error::Metric(format!("{}: {message}", opts.input.display())))?;
     if opts.writer.create_index && lines.header().dictionary().is_none() {
         return Err(split_vcfs::no_dictionary(&opts.input));
-    }
-    if let Some(note) = note.filter(|_| !opts.quiet) {
-        crate::note!("bammetrics: {note}");
     }
     let mut subset = SampleSubset::new_shared(lines.header_mut(), &opts.samples);
     subset.allow_missing_fields(opts.allow_missing);

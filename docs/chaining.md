@@ -52,9 +52,9 @@ A tap or `write` does not change the stream, so the step after it sees the same 
 `in.bam + tap + mark-duplicates + tap + write` gives the first tap the source records and
 the second tap and the writer the marked records.
 
-Every registered tool that reads a BAM is a step at any position, 53 of the 77 (section
-31), but the four named below. The 20 tools that read no BAM (interval, VCF, FASTA and text tools,
-`compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; four of them are
+Every registered tool that reads a BAM is a step at any position, 53 of the 82 (section
+31), but the four named below. The 25 tools that read no BAM (interval, VCF, FASTA and text tools,
+`compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; eight of them are
 steps of a chain whose source is a VCF (sections 33 and 34). So is
 `build-bam-index`: it names `write --index`, which writes the `.bai` of the BAM a chain
 writes. So is `sam-format-converter` (wave W15): it writes the records it reads in the
@@ -1902,7 +1902,8 @@ files and `verdict.json` of `chain_qc_step` equal those of `qc_generic`),
 Every registered tool that reads a BAM runs at any position of a chain: 53 of the 71
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
-tools are refused on a BAM stream (sections 33 and 34). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
+VCF tools are refused there too (section 34). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2332,7 +2333,6 @@ Refused before the first read, exit 2:
 | `chain in.bam write c.vcf.gz` | `step 1 (write): c.vcf.gz names a VCF, and this chain's source is no VCF: its stream holds alignments`; also `.vcf`, `.vcf.bgz`, `.vcf.gzip` and `.vcf.bgzf` in any case (decision D256) |
 | `chain cut.vcf.gz -o r.vcf.gz`, `chain cut.vcf.gz split-vcfs` | `the source cut.vcf.gz is truncated or damaged gzip or BGZF data: it inflates to no BAM, SAM text or VCF header`, for a file that starts with the gzip magic and fails to inflate |
 | `chain calls.vcf -o r.bam` | `-o r.bam names a BAM, SAM or CRAM, and this chain's source is a VCF: its stream holds VCF records` |
-| `chain calls.vcf write r.vcf --index` | the index of a plain VCF is tribble's `.idx`, which this writer does not write (decision D238) |
 | `chain calls.vcf write -` | a VCF is written to a file |
 | `chain calls.vcf ... qc` | qc reads the metrics of the taps of a BAM |
 | `chain notes.txt -o r.vcf` | `-o r.vcf names a VCF, and the source notes.txt is no VCF: its text does not start with #, as a VCF header does`; an empty file `it is empty`, a BCF `it is a BCF, and bammetrics reads VCF text only` |
@@ -2407,18 +2407,21 @@ Golden records: the 17 of `VCF_WRITER_CASES` on `tests/data/vcf_writer`
 The decision rows D236 to D245 of docs/07 section 7. In short: the variant stream runs
 on an executor of the same shape beside `exec.rs` (no barrier yet); its item is the
 record line, which the writer needs to pass genotypes through as htsjdk does; the
-plain VCF's `.idx` is refused; `-o r.vcf.gz` copies a VCF with no transform; the `.tbi`
+plain VCF's `.idx` was refused until W17, which writes it for `write r.vcf --index`
+(D238 as amended); `-o r.vcf.gz` copies a VCF with no transform; the `.tbi`
 is built from the finished file read back.
 
-## 34. W16: the VCF tools as steps of a variant stream
+## 34. W16 and W17: the VCF tools as steps of a variant stream
 
-`make-sites-only-vcf` is a transform and `split-vcfs` a split of a variant stream;
-`make-vcf-sample-name-map` is no step.
+`make-sites-only-vcf`, `rename-sample-in-vcf`, `update-vcf-sequence-dictionary`,
+`filter-vcf` and `fix-vcf-header` (with `--header`) are transforms and `split-vcfs` a split
+of a variant stream; `make-vcf-sample-name-map` and `gather-vcfs` are no step.
 
 ```bash
 bammetrics chain calls.vcf.gz make-sites-only-vcf -o sites.vcf.gz
 bammetrics chain calls.vcf.gz make-sites-only-vcf --sample S1 split-vcfs --strict false -o out/r
 bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --indel-output i.vcf.gz variant-calling --dbsnp dbsnp.vcf.gz -o out/r
+bammetrics chain calls.vcf.gz fix-vcf-header --header new.vcf filter-vcf --min-gq 20 -o filtered.vcf.gz
 ```
 
 - `make-sites-only-vcf` edits each line as it passes (`stage::variant::VARIANT_TRANSFORMS`,
@@ -2426,6 +2429,14 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
   read the header without sample columns, or with those of `--sample`. It starts no
   segment. `-o`, `--create-index` and `--compression-level` on the step exit 2: the VCF is
   the `write` step's, or the chain's `-o r.vcf.gz`.
+- `update-vcf-sequence-dictionary` is a transform that edits the header and no line
+  (`VARIANT_TRANSFORMS`, stream `dictionary` or `--as NAME`): its `--sequence-dictionary`
+  is read when the chain is prepared, so a bad dictionary exits before the first read. The
+  steps after it read the new `##contig` lines; a `write PATH --index` after it fails, as
+  Picard's index does, on a record whose contig the dictionary lacks or that lies past its
+  length. Its `-o`, `--create-index` and `--compression-level` exit 2 as the other
+  transform's do. It runs under any `--validation-stringency`: the tool lets no key the
+  header lacks through at any level.
 - `split-vcfs` is a sink of the stream at its position (`VARIANT_SPLITS`): the SNP and
   indel VCFs, with a `.tbi` beside each `.vcf.gz`, renamed into place as one set when the
   stream ends. Without `--snp-output` and `--indel-output` they are `PREFIX.snp.vcf.gz`
@@ -2438,6 +2449,13 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
   failure while a split or writer closes its files, after the others finished, leaves
   theirs. Its
   note counts the records `--strict false` dropped.
+- `rename-sample-in-vcf` (W17) is a transform that leaves the stream `renamed`
+  (`--new-sample-name`, `--old-sample-name`). A one-sample stream passes unchanged under
+  the header's new sample column; a stream with no sample gets `GT ./.` in each line. Two
+  or more samples exit 2 before the first read; `-o`, `--create-index` and
+  `--compression-level` on the step exit 2, as for `make-sites-only-vcf`. A name with a
+  tab or a carriage return exits 2 (the next step reads the header back and would see
+  several columns). It runs under any chain `--validation-stringency` (decision D257).
 - `--keep` on a step of a variant stream exits 2: a kept stream is a BAM.
 - After a transform each step but `write` reads the stream as a reader of the transform's
   own file would read it: each line encoded as the writer encodes it, the header and the
@@ -2449,8 +2467,25 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
 - `make-sites-only-vcf` exits 2 under the chain's `--validation-stringency` other than
   `STRICT`: alone the tool writes keys the header lacks there, and the steps after it check
   every key (D254).
-- On a BAM stream all three exit 2 naming the stream's kind; `make-vcf-sample-name-map`
-  exits 2 on either kind: it reads the headers of several files.
+- `filter-vcf` (wave W17) is a transform that leaves the stream `vcf-filtered`: every line
+  kept, its `FILTER` and genotype filters set as `FilterVcf` sets them, the header with the
+  tool's five lines. It exits 2 under the chain's `--validation-stringency` other than
+  `STRICT`, as `make-sites-only-vcf` does, and on `--output`, `--create-index` and
+  `--compression-level`, which belong to the `write` step. The tool's own `.vcf.gz` gets a
+  `.tbi` of the record contigs alone, as Picard's writer, given no dictionary for such a
+  name, writes it; the `.tbi` of a chain's `write` step takes the header's `##contig` lines.
+  The two indexes differ for a header that names a contig with no record; the VCFs are
+  equal.
+- `fix-vcf-header --header FILE` (wave W17) is a transform that leaves the stream
+  `header-fixed`: every line under the header of `--header`, its genotypes moved to the
+  sample order that header names. Without `--header` the tool reads the input twice, a scan
+  for missing keys then the copy, so the step exits 2 before the first read (docs/07 D258).
+  A bare INFO flag the step passes reads back as `FLG=.` in the next step, as a reader of
+  the step's file reads it (D252, D260); the stand-alone tool writes `FLG`.
+- On a BAM stream the six VCF steps exit 2 naming the stream's kind;
+  `make-vcf-sample-name-map` and `gather-vcfs` exit 2 on either kind: the first reads the
+  headers of several files, the second the records of several files, whose BGZF blocks it
+  copies (D259).
 - The manifest records the split's files as kinds `vcf` and `index`; `--resume` skips the
   step when its files and options are unchanged, and runs the transform in front of any
   step that runs.
@@ -2461,5 +2496,15 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
 |---|---|
 | `tests/concordance/test_split_vcfs.py` | every VCF of `variant_vcfs.py` and `types.vcf`, plain and gzip, into plain and `.vcf.gz` outputs: record and header lines equal to Picard's, `.tbi` queries equal, plain files byte for byte; `STRICT` fails both on the same type; every option; 6 error cases; `chain SRC make-sites-only-vcf split-vcfs` equals Picard `SplitVcfs` on `MakeSitesOnlyVcf`'s file |
 | `tests/concordance/test_make_sites_only_vcf.py` | the same inputs with every `SAMPLE` shape (each, all, a missing name, `null`), haploid no-calls, lazy and eager genotypes, 6 error cases; `chain X make-sites-only-vcf -o r.vcf.gz` equals Picard |
+| `tests/concordance/test_update_vcf_sequence_dictionary.py` | every VCF of the corpus and the calls3 shards under every dictionary type (`.dict`, FASTA, SAM, BAM, CRAM, VCF, interval list), the lenient `.dict` reader, `CREATE_INDEX` (`.tbi` queries, `.idx` masked), error parity; `chain X update-vcf-sequence-dictionary -o r.vcf.gz` equals Picard, also after `make-sites-only-vcf` |
 | `tests/concordance/test_make_vcf_sample_name_map.py` | the map byte for byte for relative, absolute, `file://`, repeated and 40 inputs; the duplicate-sample warning; 10 error cases |
+| `tests/concordance/test_filter_vcf.py` | every VCF of `variant_vcfs.py` and `types.vcf`, the calls3 shards and the FilterVcf corners, plain and `.vcf.gz` outputs, default and inventory thresholds, each option: header and record lines equal to Picard's, the `.tbi` equal after inflation with offsets read in the inflated file, the `.idx` equal masked; 20 error cases; `chain X filter-vcf write r.vcf --index` equals Picard byte for byte |
+| `crates/cli/tests/filter_vcf.rs` | `filter-vcf` chained equals staged at the first, a middle and the last position, `.vcf` and `.vcf.gz`; the verb equals the Picard face; a BAM source and the write options refused |
+| `tests/concordance/test_rename_sample_in_vcf.py` | the corpus VCFs and one-sample shards, plain and `.vcf.gz`, every option, the no-sample input, the `.tbi` without `##contig` lines, error parity; `chain X rename-sample-in-vcf` against Picard |
+| `crates/cli/tests/rename_sample_in_vcf.rs` | `rename-sample-in-vcf` chained equals staged at the first, a middle and the last position, `write --index` with `.tbi` and `.idx`; the refusals leave no file |
+| `crates/cli/tests/update_vcf_sequence_dictionary.rs` | `update-vcf-sequence-dictionary` chained equals staged; the dictionary read at prepare; the refusals |
+| `tests/concordance/test_fix_vcf_header.py` | replace and rebuild modes on the corpus, the corner records, a `VCFv4.3` input, gVCF and sites-only inputs, plain and `.vcf.gz`; every `.tbi` by tabix queries, every `.idx` masked; 12 error cases; 3 chains against Picard |
+| `crates/cli/tests/fix_vcf_header.rs` | `fix-vcf-header --header` chained equals staged at the first, a middle and the last position; the `FLG` read-back; rebuild mode and a BAM stream refused |
+| `tests/concordance/test_gather_vcfs.py` | conventional gathers and BGZF block copies of the calls3 shards (block layout and inflated text), `REORDER_INPUT_BY_FIRST_VARIANT`, list files, `file:` inputs, 19 failure cases |
+| `crates/cli/tests/gather_vcfs.rs` | the verb equals the Picard face, failures keep an earlier output, the refusal on both stream kinds |
 | `crates/cli/tests/vcf_tools_chain.rs` | chained equals staged for both steps, `--resume` over a split with the transform in front rerun, a strict split with no file left, the refusals |

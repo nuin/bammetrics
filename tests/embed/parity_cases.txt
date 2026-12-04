@@ -1,4 +1,4 @@
-# 569 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 597 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -85,11 +85,17 @@ chain_two_mark_duplicates
 chain_umi_prevalence
 chain_vcf_concordance
 chain_vcf_corners
+chain_vcf_filter
+chain_vcf_filter_no_contigs
+chain_vcf_fix_header
 chain_vcf_out_gz
 chain_vcf_out_plain
+chain_vcf_plain_index
+chain_vcf_rename_sites
 chain_vcf_sites_samples
 chain_vcf_sites_split
 chain_vcf_taps
+chain_vcf_update_dictionary
 chain_vcf_write_md5
 chain_verbose
 chain_view_sam
@@ -146,9 +152,12 @@ error_chain_empty_prefix
 error_chain_empty_step
 error_chain_fifo_buffer
 error_chain_filter_sam_reads_reads_files
+error_chain_filter_vcf_on_bam
 error_chain_fix_mate_information_assume_sorted
 error_chain_format_first
 error_chain_free_space
+error_chain_gather_vcfs
+error_chain_gather_vcfs_on_bam
 error_chain_interval_list_to_bed
 error_chain_interval_list_tools
 error_chain_keep_and_write
@@ -184,6 +193,7 @@ error_chain_qc_not_last
 error_chain_qc_output
 error_chain_qc_preset
 error_chain_qc_strand
+error_chain_rename_on_bam
 error_chain_result_cram
 error_chain_result_cram_case
 error_chain_result_sam_upper
@@ -216,9 +226,10 @@ error_chain_unknown_option
 error_chain_unknown_step
 error_chain_unknown_step_help
 error_chain_vcf_bam_step
+error_chain_vcf_fix_header_rebuild
+error_chain_vcf_no_contigs_index
 error_chain_vcf_out_cut_gzip
 error_chain_vcf_out_on_bam
-error_chain_vcf_plain_index
 error_chain_vcf_qc
 error_chain_vcf_sample_map
 error_chain_vcf_sites_keep
@@ -267,12 +278,17 @@ error_filter_sam_reads_intervals_without_mc
 error_filter_sam_reads_javascript
 error_filter_sam_reads_no_list
 error_filter_sam_reads_pairs_on_coordinate
+error_filter_vcf_javascript
+error_filter_vcf_no_contigs
 error_fix_mate_information_index_order
 error_fix_mate_information_missing_mate
 error_fix_mate_information_two_inputs_in_place
+error_fix_vcf_header_samples
 error_gather_bam_files_cram_name
 error_gather_bam_files_missing
 error_gather_bam_files_sam_name
+error_gather_vcfs_order
+error_gather_vcfs_output
 error_hs_no_targets
 error_index_depth_cram
 error_index_depth_stop_after
@@ -319,6 +335,7 @@ error_quality_yield_snvq_secondary
 error_recipe_and_steps
 error_recipe_twice
 error_recipe_unknown
+error_rename_sample_in_vcf_two_samples
 error_reorder_sam_dropped
 error_reorder_sam_fasta_without_dict
 error_reorder_sam_no_reference
@@ -355,11 +372,11 @@ error_split_sam_by_library_missing_directory
 error_split_sam_by_library_no_library
 error_split_sam_by_number_of_reads_both
 error_split_sam_by_number_of_reads_none
-error_split_vcfs_plain_index
 error_split_vcfs_strict
 error_telomere_ends
 error_umi_prevalence_assume_sorted
 error_unknown_option
+error_update_vcf_sequence_dictionary_missing
 error_vcf_to_interval_list_bad_record
 error_vcf_to_interval_list_method
 error_view_sam_header_and_records
@@ -430,12 +447,19 @@ picard_exon_coverage_bed12_stdout
 picard_filter_sam_reads_aligned
 picard_filter_sam_reads_read_list
 picard_filter_sam_reads_tags
+picard_filter_vcf
+picard_filter_vcf_no_contigs
+picard_filter_vcf_plain
 picard_fix_mate_information
 picard_fix_mate_information_merged
 picard_fix_mate_information_queryname
 picard_fix_mate_information_sam
+picard_fix_vcf_header
+picard_fix_vcf_header_replace
 picard_gather_bam_files
 picard_gather_bam_files_sam
+picard_gather_vcfs
+picard_gather_vcfs_reorder
 picard_gc_bias_no_reference
 picard_gc_bias_stdout
 picard_hs_metrics
@@ -498,6 +522,8 @@ picard_quality_yield_no_oq
 picard_quality_yield_snvq
 picard_quality_yield_snvq_histogram_stdout
 picard_quality_yield_stdout
+picard_rename_sample_in_vcf
+picard_rename_sample_in_vcf_index
 picard_reorder_sam
 picard_reorder_sam_dropped
 picard_replace_sam_header
@@ -536,12 +562,14 @@ picard_split_sam_by_number_of_reads_reads
 picard_split_sam_by_number_of_reads_total
 picard_split_vcfs
 picard_split_vcfs_plain_debug
+picard_split_vcfs_plain_index
 picard_telomere
 picard_telomere_multiple_metrics
 picard_telomere_stdout_duplicates
 picard_umi_prevalence
 picard_umi_prevalence_no_umis
 picard_umi_prevalence_stdout_unpaired
+picard_update_vcf_sequence_dictionary
 picard_vcf_to_interval_list
 picard_vcf_to_interval_list_use_first
 picard_view_sam
