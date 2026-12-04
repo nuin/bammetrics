@@ -2358,7 +2358,9 @@ pub fn all_cases() -> Vec<&'static Case> {
         FILTER_VCF_CASES,
         FIX_VCF_HEADER_CASES,
         VCF_GATHER_CASES,
+        SORT_VCF_CASES,
         MERGE_VCFS_CASES,
+        COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,
         ZCALL_CASES,
     ]
