@@ -145,7 +145,7 @@ impl Options {
 
 /// The path of one `INPUT` value: a `file:` URI is the path it names,
 /// anything else the text as given (`HtsPath`).
-fn given_path(input: &str) -> Result<String> {
+pub(crate) fn given_path(input: &str) -> Result<String> {
     if input
         .get(..5)
         .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file:"))
@@ -158,7 +158,7 @@ fn given_path(input: &str) -> Result<String> {
 
 /// A path as `Path.toAbsolutePath` prints it: joined to the current
 /// directory, not normalised.
-fn absolute(path: &Path) -> String {
+pub(crate) fn absolute(path: &Path) -> String {
     if path.is_absolute() {
         return path.display().to_string();
     }
