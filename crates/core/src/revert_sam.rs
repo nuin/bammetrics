@@ -456,6 +456,19 @@ fn map_text(rows: &[(String, PathBuf)]) -> String {
     format!("{{{}}}", items.join(", "))
 }
 
+/// An `@RG` `ID` becomes a file name under `OUTPUT`: one that holds `/` or
+/// NUL, or is `.` or `..`, would write outside the directory (D-row: Picard
+/// joins the name unchecked).
+fn refuse_escaping_id(id: &str) -> Result<()> {
+    if id.contains(['/', '\0']) || id == "." || id == ".." {
+        return Err(Error::Usage(format!(
+            "OUTPUT_BY_READGROUP: the read group ID {id:?} cannot name a file under OUTPUT; \
+             give OUTPUT_MAP a file for it"
+        )));
+    }
+    Ok(())
+}
+
 /// The file of each read group of `header`, in header order.
 fn group_files(options: &Options, header: &sam::Header) -> Result<Vec<(Vec<u8>, PathBuf)>> {
     let ids: Vec<Vec<u8>> = header.read_groups().keys().map(|id| id.to_vec()).collect();
@@ -469,13 +482,14 @@ fn group_files(options: &Options, header: &sam::Header) -> Result<Vec<(Vec<u8>, 
         (Some(map), _) => read_output_map(map).map_err(Error::Usage)?,
         (None, Some(dir)) => {
             let ext = options.file_type.extension(&options.input);
-            ids.iter()
-                .map(|id| {
-                    let id = String::from_utf8_lossy(id).into_owned();
-                    let file = dir.join(format!("{id}{ext}"));
-                    (id, file)
-                })
-                .collect()
+            let mut rows = Vec::with_capacity(ids.len());
+            for id in &ids {
+                let id = String::from_utf8_lossy(id).into_owned();
+                refuse_escaping_id(&id)?;
+                let file = dir.join(format!("{id}{ext}"));
+                rows.push((id, file));
+            }
+            rows
         }
         (None, None) => unreachable!("validated"),
     };

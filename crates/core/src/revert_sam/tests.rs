@@ -592,3 +592,19 @@ fn a_failed_sanitize_check_leaves_no_file() {
     ]);
     run_tool(&inv).expect_err("one of two d discarded, d has no second: all discarded");
 }
+
+#[test]
+fn a_read_group_id_that_leaves_the_directory_is_refused() {
+    let dir = scratch("obr-ids");
+    let out = dir.to_str().expect("path");
+    let options = options(&["I=x", &format!("O={out}"), "OUTPUT_BY_READGROUP=true"]);
+    for id in ["../x", "a/b", ".", ".."] {
+        let header: sam::Header = format!("@RG\tID:{id}\n").parse().expect("header");
+        let error = group_files(&options, &header).expect_err(id);
+        assert!(matches!(error, Error::Usage(_)), "{id}: {error}");
+        assert!(error.to_string().contains(id), "{id}: {error}");
+    }
+    let header: sam::Header = "@RG\tID:a b\n".parse().expect("header");
+    let files = group_files(&options, &header).expect("a space is Picard's name");
+    assert_eq!(files[0].1, dir.join("a b.bam"));
+}
