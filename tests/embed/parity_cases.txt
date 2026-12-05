@@ -1,4 +1,4 @@
-# 659 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 667 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -91,6 +91,7 @@ chain_vcf_filter_no_contigs
 chain_vcf_fix_header
 chain_vcf_liftover
 chain_vcf_merge_ped
+chain_vcf_out_bcf
 chain_vcf_out_gz
 chain_vcf_out_plain
 chain_vcf_plain_index
@@ -245,6 +246,7 @@ error_chain_unknown_step
 error_chain_unknown_step_help
 error_chain_vcf_bam_step
 error_chain_vcf_fix_header_rebuild
+error_chain_vcf_format_converter_step
 error_chain_vcf_no_contigs_index
 error_chain_vcf_out_cut_gzip
 error_chain_vcf_out_on_bam
@@ -417,6 +419,9 @@ error_telomere_ends
 error_umi_prevalence_assume_sorted
 error_unknown_option
 error_update_vcf_sequence_dictionary_missing
+error_vcf_format_converter_bad_name
+error_vcf_format_converter_no_dictionary
+error_vcf_format_converter_no_index
 error_vcf_to_interval_list_bad_record
 error_vcf_to_interval_list_method
 error_view_sam_header_and_records
@@ -630,6 +635,9 @@ picard_umi_prevalence
 picard_umi_prevalence_no_umis
 picard_umi_prevalence_stdout_unpaired
 picard_update_vcf_sequence_dictionary
+picard_vcf_format_converter_bcf_to_gz
+picard_vcf_format_converter_bcf_to_vcf
+picard_vcf_format_converter_vcf_to_bcf
 picard_vcf_to_interval_list
 picard_vcf_to_interval_list_use_first
 picard_view_sam

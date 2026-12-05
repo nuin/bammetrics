@@ -1,0 +1,13 @@
+## argv
+chain
+tests/data/vcf_tools/types.vcf
+vcf-format-converter
+-o
+OUT/r.vcf.gz
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (vcf-format-converter): VcfFormatConverter writes the records it reads in the format of its output name, which is what the write step does: it cannot be a step
+  name the file of write: bammetrics chain calls.vcf.gz + ... + write r.bcf (or r.vcf.gz, or -o r.bcf)
+  the steps: bammetrics chain --help
