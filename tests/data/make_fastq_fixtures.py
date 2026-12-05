@@ -127,7 +127,7 @@ def quals_of(values, offset):
 
 
 def numbered(prefix, count, length, quality):
-    bases = "ACGTTGCAAC" * (length // 10 + 1)
+    bases = "ACGTTGCAAC" * ((length + count) // 10 + 1)
     return [(f"{prefix}{i}", bases[i:i + length], quality(i, length)) for i in range(count)]
 
 
