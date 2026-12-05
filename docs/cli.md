@@ -401,6 +401,7 @@ table.
 | `merge-ped-into-vcf` | MergePedIntoVcf (a one-sample VCF; `--ped-file`, `--map-file`, `--zcall-thresholds-file`, `--zcall-version`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf`: the zCall genotype of each record |
 | `lift-over-interval-list` | LiftOverIntervalList (an interval list; `--chain`, `--sequence-dictionary`, `--min-liftover-pct`, `--reject`, `--verbosity`) | `-o` the lifted interval list, sorted under the target dictionary; `--reject` the intervals no chain lifted; exits 1 when any was rejected |
 | `sort-gff` | SortGff (a GFF3 named `.gff3`, `.gff`, `.gff3.gz` or `.gff.gz`; `--sequence-dictionary`, `--n-records-in-memory`, `--tmp-dir`) | `-o` GFF3: comments, sequence regions, then the features sorted by contig and start with `###` flush lines |
+| `fastq-to-sam` | FastqToSam (a FASTQ, or two of a pair, positional or `--fastq` and `--fastq2`; `--sample-name`, the read group options, `--sort-order`, `--quality-format`, `--use-sequential-fastqs`) | `-o` BAM, SAM text for `.sam`, CRAM for `.cram`: one unaligned record per FASTQ record under `@HD`, one `@RG` and the `@CO` lines |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -3062,6 +3063,47 @@ where no later feature links to an earlier one.
 - Not a chain step: it reads a GFF file and no BAM.
 - Python `sort_gff("genes.gff3", output="sorted.gff3")` returns one row: `features`, the
   count written.
+
+### fastq-to-sam
+
+```bash
+bammetrics fastq-to-sam R1.fastq.gz R2.fastq.gz -o unaligned.bam --sample-name NA12878
+bammetrics fastq-to-sam reads.fq -o u.sam --sample-name s1 --sort-order unsorted --quality-format Standard
+bammetrics FastqToSam F1=R1.fastq F2=R2.fastq O=u.bam SM=s1 RG=rg1 LB=lib PL=ILLUMINA
+```
+
+Picard 3.5.0's `FastqToSam`: every FASTQ record as an unaligned SAM record.
+
+- The header is `@HD VN:1.6 SO:<--sort-order>`, one `@RG` line, then one `@CO` line per
+  `--comment`. The `@RG` fields come in Picard's order, `ID SM LB PL PU CN PI DS DT PM PG`,
+  each only when given; `--read-group-name` is the `ID` (default `A`). `--run-date` is read
+  as ISO 8601 and written in UTC, so it equals Picard's under `TZ=UTC`. No `@PG` line.
+- A record's name is its FASTQ header cut at the first space, every trailing `/1` and `/2`
+  removed. Its one tag is `RG:Z:<ID>`. A single file gives flag 4, a pair flags 77 and 141,
+  first then second; both names of a pair must be equal (Picard's sentence otherwise), and
+  the two files must hold as many records. Bases are upper-cased and `.` read as `N`.
+- Qualities are read as `--quality-format` (`Solexa`, `Illumina` for Phred+64, `Standard`
+  for Phred+33), or as the format the first 10,000 records show (5,000 per file of a pair),
+  as htsjdk's `QualityEncodingDetector` guesses it: Phred+33 qualities that are all 64 or
+  above read as Illumina, as in Picard. Standard input needs `--quality-format`. Every
+  quality must lie in `--min-q` to `--max-q` (0 to 93).
+- The reader is htsjdk's `FastqReader`: four lines per record, line ends `\n`, `\r\n` or `\r`,
+  each failure with htsjdk's sentence and the record's first line. Blank lines fail unless
+  `--allow-and-ignore-empty-lines`; an empty first FASTQ fails unless `--allow-empty-fastq`.
+  A gzip or bgzip FASTQ is read by its first bytes whatever its name; Picard goes by the
+  name (`.gz`, `.gzip`, `.bfq`).
+- `--use-sequential-fastqs` reads `x_001.fastq`, then `x_002.fastq`, ... up to the first
+  missing number (also `.fastq.gz`, `.fq`, `.fq.gz`, `.bfq`); a pair needs as many second
+  files. It is refused on standard input.
+- The records are written in `--sort-order`: `queryname` (default), `coordinate`,
+  `duplicate`, sorted as `SortSam` sorts them (runs of `--max-records-in-ram` spilled to
+  `--tmp-dir`), or `unsorted` in file order. `unknown` exits before any read; Picard fails
+  on the first record. `--create-index` writes `out.bai` for `coordinate`,
+  `--create-md5-file` writes `out.bam.md5`.
+- A failed run leaves no file; Picard leaves the header it wrote. A read name with a tab, a
+  base outside `=ACGTNMRSVWYHKDB`, a `*` sequence and a name over 254 bytes fail for every
+  output; Picard writes the first three into SAM text and fails on them in a BAM.
+- Not a step of a BAM chain: it reads FASTQ files.
 
 ### report
 

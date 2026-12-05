@@ -557,6 +557,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads a LIST file",
     ),
     ("SortGff", "sort-gff", "reads a GFF file and no BAM"),
+    (
+        "FastqToSam",
+        "fastq-to-sam",
+        "reads FASTQ files and makes the records of a BAM",
+    ),
 ];
 
 fn root() -> PathBuf {

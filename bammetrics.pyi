@@ -2026,6 +2026,41 @@ def sort_gff(
     the comments and sequence regions, with ### where no later feature links to an
     earlier one. Returns one row: the features written."""
 
+def fastq_to_sam(
+    fastq: _Path,
+    output: _Path,
+    sample_name: str,
+    *,
+    fastq2: _Path | None = None,
+    use_sequential_fastqs: bool | None = None,
+    quality_format: str | None = None,
+    read_group_name: str | None = None,
+    library_name: str | None = None,
+    platform_unit: str | None = None,
+    platform: str | None = None,
+    sequencing_center: str | None = None,
+    predicted_insert_size: int | None = None,
+    program_group: str | None = None,
+    platform_model: str | None = None,
+    comment: str | Sequence[str] | None = None,
+    description: str | None = None,
+    run_date: str | None = None,
+    sort_order: str | None = None,
+    min_q: int | None = None,
+    max_q: int | None = None,
+    allow_and_ignore_empty_lines: bool | None = None,
+    allow_empty_fastq: bool | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    reference_sequence: _Path | None = None,
+) -> list[dict[str, Any]]:
+    """FastqToSam: no rows; OUTPUT gets one unaligned record per FASTQ record (two per pair
+    with FASTQ2) under @HD, one @RG line and the COMMENT lines, in SORT_ORDER: a BAM,
+    SAM text for a name ending in .sam, or a CRAM for one ending in .cram."""
+
 # END registry tools
 
 def alignment_summary(

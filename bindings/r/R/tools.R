@@ -1742,3 +1742,40 @@ extract_sequences <- function(interval_list, output, reference_sequence, line_le
 sort_gff <- function(input, output, sequence_dictionary = NULL, nrecordsinmemory = NULL, tmp_dir = NULL) {
   .bm_tool("SortGff", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, nRecordsInMemory = nrecordsinmemory, TMP_DIR = tmp_dir))
 }
+
+#' FastqToSam: no rows; OUTPUT gets one unaligned record per FASTQ record (two per pair
+#' with FASTQ2) under @HD, one @RG line and the COMMENT lines, in SORT_ORDER: a BAM, SAM
+#' text for a name ending in .sam, or a CRAM for one ending in .cram.
+#' @param fastq character (Picard FASTQ)
+#' @param output character (Picard OUTPUT)
+#' @param sample_name character (Picard SAMPLE_NAME)
+#' @param fastq2 character (Picard FASTQ2)
+#' @param use_sequential_fastqs logical (Picard USE_SEQUENTIAL_FASTQS)
+#' @param quality_format character (Picard QUALITY_FORMAT)
+#' @param read_group_name character (Picard READ_GROUP_NAME)
+#' @param library_name character (Picard LIBRARY_NAME)
+#' @param platform_unit character (Picard PLATFORM_UNIT)
+#' @param platform character (Picard PLATFORM)
+#' @param sequencing_center character (Picard SEQUENCING_CENTER)
+#' @param predicted_insert_size integer (Picard PREDICTED_INSERT_SIZE)
+#' @param program_group character (Picard PROGRAM_GROUP)
+#' @param platform_model character (Picard PLATFORM_MODEL)
+#' @param comment character vector (Picard COMMENT)
+#' @param description character (Picard DESCRIPTION)
+#' @param run_date character (Picard RUN_DATE)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param min_q integer (Picard MIN_Q)
+#' @param max_q integer (Picard MAX_Q)
+#' @param allow_and_ignore_empty_lines logical (Picard ALLOW_AND_IGNORE_EMPTY_LINES)
+#' @param allow_empty_fastq logical (Picard ALLOW_EMPTY_FASTQ)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+fastq_to_sam <- function(fastq, output, sample_name, fastq2 = NULL, use_sequential_fastqs = NULL, quality_format = NULL, read_group_name = NULL, library_name = NULL, platform_unit = NULL, platform = NULL, sequencing_center = NULL, predicted_insert_size = NULL, program_group = NULL, platform_model = NULL, comment = NULL, description = NULL, run_date = NULL, sort_order = NULL, min_q = NULL, max_q = NULL, allow_and_ignore_empty_lines = NULL, allow_empty_fastq = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL) {
+  .bm_tool("FastqToSam", list(FASTQ = fastq, OUTPUT = output, SAMPLE_NAME = sample_name, FASTQ2 = fastq2, USE_SEQUENTIAL_FASTQS = use_sequential_fastqs, QUALITY_FORMAT = quality_format, READ_GROUP_NAME = read_group_name, LIBRARY_NAME = library_name, PLATFORM_UNIT = platform_unit, PLATFORM = platform, SEQUENCING_CENTER = sequencing_center, PREDICTED_INSERT_SIZE = predicted_insert_size, PROGRAM_GROUP = program_group, PLATFORM_MODEL = platform_model, COMMENT = comment, DESCRIPTION = description, RUN_DATE = run_date, SORT_ORDER = sort_order, MIN_Q = min_q, MAX_Q = max_q, ALLOW_AND_IGNORE_EMPTY_LINES = allow_and_ignore_empty_lines, ALLOW_EMPTY_FASTQ = allow_empty_fastq, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence))
+}

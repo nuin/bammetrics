@@ -21,6 +21,8 @@ const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
 const GFF: &str = "tests/data/sort_gff/h.gff3";
+const FQ1: &str = "tests/data/fastq/pair_1.fastq";
+const FQ2: &str = "tests/data/fastq/pair_2.fastq";
 const TRIO: &str = "tests/data/mendelian/trio.vcf.gz";
 const PED: &str = "tests/data/mendelian/families.ped";
 const MT: &str = "tests/data/mt_copy_number.bam";
@@ -960,6 +962,19 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("nRecordsInMemory", "2")),
             picard_outputs: gff3,
         },
+        // -o is SAM text, so the bodies compare.
+        Case {
+            verb: "fastq-to-sam",
+            class: "FastqToSam",
+            verb_args: strings(&[FQ1, FQ2, "--sample-name", "s1"]),
+            picard_args: strings(&[
+                &format!("FASTQ={FQ1}"),
+                &format!("FASTQ2={FQ2}"),
+                "SAMPLE_NAME=s1",
+            ]),
+            option: Some(("READ_GROUP_NAME", "rg1")),
+            picard_outputs: sorted_sam,
+        },
     ]
 }
 
@@ -1006,7 +1021,8 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "revert-original-base-qualities-and-add-mate-cigar"
         | "fix-mate-information"
         | "filter-sam-reads"
-        | "sam-format-converter" => Some("sam"),
+        | "sam-format-converter"
+        | "fastq-to-sam" => Some("sam"),
         "add-comments-to-bam" | "gather-bam-files" | "merge-sam-files" | "reorder-sam" => {
             Some("bam")
         }

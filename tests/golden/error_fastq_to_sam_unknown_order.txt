@@ -1,0 +1,11 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/single.fastq
+O=OUT/u.bam
+SM=s1
+SO=unknown
+## exit
+1
+## stdout
+## stderr
+bammetrics: SORT_ORDER=unknown: Picard sorts unknown with no comparator and fails on the first record (SAMRecord cannot be cast to Comparable); choose unsorted, queryname, coordinate or duplicate

@@ -99,6 +99,10 @@ pub struct Verb {
     /// the Picard face's, for a tool whose inputs are not one `I=`
     /// (`compare-s-a-ms`: two files, positional on the Picard face).
     pub usage: Option<(&'static str, &'static str)>,
+    /// For a tool without `INPUT`, the options its positional arguments
+    /// fill, in order, when they are not its required options
+    /// (`fastq-to-sam FASTQ [FASTQ2]`).
+    pub positional: &'static [&'static str],
 }
 
 const fn verb(name: &'static str, class: &'static str, files: Files) -> Verb {
@@ -120,6 +124,7 @@ const fn verb(name: &'static str, class: &'static str, files: Files) -> Verb {
         directory: false,
         optional_output: false,
         usage: None,
+        positional: &[],
     }
 }
 
@@ -1083,6 +1088,25 @@ pub const VERBS: &[Verb] = &[
         ],
         ..verb("sort-gff", "SortGff", Files::Bam)
     },
+    Verb {
+        input: "FASTQ",
+        about: Some(
+            "writes unaligned records from a FASTQ, or two of a pair, as Picard's FastqToSam \
+             does: -o gets @HD, one @RG line (--sample-name, --read-group-name and the other \
+             read group options) and the --comment lines, then one record per FASTQ record \
+             (flags 77 and 141 for a pair) in --sort-order (default queryname). Qualities are \
+             read as --quality-format, else as the format the first 10,000 records show.",
+        ),
+        writes: "BAM",
+        reads: &["FASTQ2"],
+        ignores: &[(Key::Sample, "--sample-name names the read group's sample")],
+        positional: &["FASTQ", "FASTQ2"],
+        usage: Some((
+            "FASTQ [FASTQ2]",
+            "FASTQ=... SAMPLE_NAME=... OUTPUT=... [KEY=VALUE ...]",
+        )),
+        ..verb("fastq-to-sam", "FastqToSam", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1902,11 +1926,15 @@ impl Verb {
             }
             picard.extend(inputs.iter().map(|i| format!("INPUT={i}")));
         } else {
-            let mut slots: Vec<&str> = flags
-                .iter()
-                .filter(|f| f.required)
-                .filter_map(Flag::picard)
-                .collect();
+            let mut slots: Vec<&str> = if self.positional.is_empty() {
+                flags
+                    .iter()
+                    .filter(|f| f.required)
+                    .filter_map(Flag::picard)
+                    .collect()
+            } else {
+                self.positional.to_vec()
+            };
             if slots.is_empty() {
                 // No required option (`INPUT_BASE` of the OxoG converter is
                 // optional): the first value option takes the argument.
@@ -2257,7 +2285,9 @@ impl Verb {
             names.extend(
                 tool.table()
                     .iter()
-                    .filter(|o| o.required && o.kind == Kind::Value && !o.written)
+                    .filter(|o| {
+                        o.required && o.kind == Kind::Value && !o.written && o.ty == Ty::Path
+                    })
                     .map(|o| o.picard()),
             );
         }
