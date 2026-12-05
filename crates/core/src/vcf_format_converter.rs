@@ -119,6 +119,7 @@ pub fn convert(opts: &Options) -> Result<u64> {
                 .to_owned(),
         ));
     }
+    lines.defer_genotype_errors();
     let mut writer = VcfWriter::create_shared(&opts.output, lines.shared_header(), options)?;
     let mut line = String::new();
     let mut side = None;

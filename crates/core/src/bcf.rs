@@ -73,9 +73,18 @@ pub struct BcfReader {
     /// The header's layout when its samples are in sorted order, so the
     /// genotype blocks are handed on undecoded as htsjdk leaves them.
     layout: Option<Arc<GenotypeLayout>>,
+    /// A genotype block that does not decode is kept in the side record
+    /// instead of failing the read.
+    defer_genotype_errors: bool,
 }
 
 impl BcfReader {
+    /// Leave the failure of decoding a record's genotypes to the writer:
+    /// the side record holds it and the line prints no genotype.
+    pub fn defer_genotype_errors(&mut self) {
+        self.defer_genotype_errors = true;
+    }
+
     /// Open `path` and read its header.
     pub fn open(path: &Path) -> Result<Self> {
         let file = File::open(path).map_err(|source| Error::Input {
@@ -112,6 +121,7 @@ impl BcfReader {
             sites: Vec::new(),
             genotypes: Vec::new(),
             layout,
+            defer_genotype_errors: false,
         })
     }
 
@@ -172,16 +182,25 @@ impl BcfReader {
             };
         read_block(&mut self.input, genotypes_size, &mut self.genotypes)?;
         record::validate(&record)?;
+        let mut deferred = None;
         if samples > 0 {
-            record.genotypes = record::decode_genotypes(
+            match record::decode_genotypes(
                 &self.genotypes,
                 n_format,
                 samples,
                 record.alleles.len(),
                 &self.dictionary,
-            )?;
+            ) {
+                Ok(genotypes) => record.genotypes = genotypes,
+                Err(message) if self.defer_genotype_errors => {
+                    record.genotypes = vec![Default::default(); samples];
+                    deferred = Some(message);
+                }
+                Err(message) => return Err(message),
+            }
         }
         let side = SideRecord::reset(side);
+        side.genotype_error = deferred;
         render::render(&record, &self.header, out, side)?;
         side.qual = record
             .log10_p_error

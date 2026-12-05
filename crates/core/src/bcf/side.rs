@@ -82,6 +82,11 @@ pub struct SideRecord {
     /// writer writes it; a BCF record is fully decoded and goes unchecked.
     /// `CombineGenotypingArrayVcfs` sets it when its first input is text.
     pub checked_info: bool,
+    /// The failure of decoding this record's genotypes, kept when the
+    /// reader defers it ([`super::BcfReader::defer_genotype_errors`]):
+    /// htsjdk decodes them lazily, so only a writer that needs the decoded
+    /// genotypes fails. The line then prints no genotype.
+    pub genotype_error: Option<String>,
 }
 
 /// A record line whose sample `RenameSampleInVcf` renamed. htsjdk's
@@ -141,6 +146,7 @@ impl SideRecord {
         self.raw_genotypes = None;
         self.renamed = None;
         self.checked_info = false;
+        self.genotype_error = None;
     }
 
     /// A side record emptied for the next record, its buffers kept.
@@ -163,6 +169,7 @@ impl PartialEq for SideRecord {
             && self.filter_order == other.filter_order
             && self.raw_genotypes == other.raw_genotypes
             && self.checked_info == other.checked_info
+            && self.genotype_error == other.genotype_error
             && self.renamed.as_ref().map(|r| (&r.line, r.text_hash))
                 == other.renamed.as_ref().map(|r| (&r.line, r.text_hash))
             && self.info_floats.len() == other.info_floats.len()

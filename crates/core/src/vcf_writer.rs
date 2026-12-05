@@ -633,6 +633,11 @@ impl VcfWriter {
         line: &str,
         side: Option<&crate::bcf::SideRecord>,
     ) -> Result<()> {
+        if bcf.is_none()
+            && let Some(message) = side.and_then(|s| s.genotype_error.as_ref())
+        {
+            return Err(Error::Metric(message.clone()));
+        }
         if let Some(state) = bcf {
             let written = state
                 .add(encoder, header, line, side, out.writer())

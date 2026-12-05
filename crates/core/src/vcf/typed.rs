@@ -544,5 +544,6 @@ pub(crate) fn typed_record<'s>(
         samples: input.samples().to_vec(),
         genotypes,
         raw,
+        genotype_error: side.and_then(|s| s.genotype_error.as_deref()),
     }))
 }

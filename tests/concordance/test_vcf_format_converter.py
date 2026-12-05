@@ -99,13 +99,12 @@ def test_vcf_to_bcf(data, tmp_path, name):
 
 # Picard's BCF writer stores an AD column one value wide for the ragged AD of the liftover
 # fixtures, which its own decoder then cannot read. BCF to BCF Picard copies the genotype block
-# undecoded (htsjdk's genotypes are lazy) and succeeds; bammetrics decodes each record's
-# genotypes as it reads it and fails with htsjdk's decoder sentence, as Picard does for text
-# output (docs/07 deviation of W20 task 4).
+# undecoded (htsjdk's genotypes are lazy); bammetrics defers the decoding failure to the writer,
+# so it copies the block too and fails only for a text output.
 LAZY_GENOTYPES = ["liftover_calls.bcf", "liftover_missing.bcf"]
 
 
-@pytest.mark.parametrize("name", [n for n in BCFS if n not in LAZY_GENOTYPES])
+@pytest.mark.parametrize("name", BCFS)
 def test_bcf_to_bcf(tmp_path, name):
     size = assert_equal(run(FIXTURES / name, tmp_path, ".bcf", "REQUIRE_INDEX=false"),
                         f"{name} -> bcf")
@@ -269,13 +268,12 @@ def test_a_failed_run_keeps_an_earlier_output(tmp_path):
 
 
 @pytest.mark.parametrize("name", LAZY_GENOTYPES)
-def test_lazy_genotypes_are_decoded_here(tmp_path, name):
-    """Pins the deviation: Picard copies the file, bammetrics fails as Picard's text output
-    does and leaves no file."""
+def test_lazy_genotypes_fail_only_for_text_output(tmp_path, name):
+    """BCF to BCF copies the block as Picard does; a text output fails as Picard's does."""
     sides = run(FIXTURES / name, tmp_path, ".bcf", "REQUIRE_INDEX=false")
     (p, pout), (o, oout) = sides["picard"], sides["ours"]
-    assert p.returncode == 0 and pout.read_bytes() == (FIXTURES / name).read_bytes()
-    assert o.returncode != 0 and not oout.exists()
-    assert "BCF2Decoder.decodeTypedValue()" in o.stderr
+    assert p.returncode == 0 and o.returncode == 0
+    assert pout.read_bytes() == (FIXTURES / name).read_bytes() == oout.read_bytes()
     text = run(FIXTURES / name, tmp_path, ".vcf", "REQUIRE_INDEX=false")
     assert text["picard"][0].returncode != 0 and text["ours"][0].returncode != 0
+    assert "BCF2Decoder.decodeTypedValue()" in text["ours"][0].stderr

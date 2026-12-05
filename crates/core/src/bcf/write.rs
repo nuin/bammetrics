@@ -127,6 +127,9 @@ pub struct Vc<'r> {
     pub genotypes: Vec<Genotype>,
     /// The genotype block of a BCF record whose genotypes were not decoded.
     pub raw: Option<&'r RawGenotypes>,
+    /// The decoding failure of the genotypes (`SideRecord::genotype_error`):
+    /// only a record written from its raw block escapes it.
+    pub genotype_error: Option<&'r str>,
 }
 
 impl Vc<'_> {
@@ -271,6 +274,9 @@ impl BcfWriter {
     /// Append `vc` to `out`: the two block lengths, then the blocks.
     pub fn record(&mut self, vc: &Vc<'_>, out: &mut Vec<u8>) -> Result<(), String> {
         let raw = self.usable_raw(vc);
+        if let (None, Some(message)) = (raw, vc.genotype_error) {
+            return Err(message.to_owned());
+        }
         self.sites(vc, raw)?;
         let genotypes = match raw {
             Some(raw) => raw.bytes.clone(),

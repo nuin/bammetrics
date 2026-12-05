@@ -879,6 +879,14 @@ impl VcfLines {
         &self.path
     }
 
+    /// For a BCF, leave a genotype block that does not decode to the
+    /// writer ([`crate::bcf::BcfReader::defer_genotype_errors`]).
+    pub fn defer_genotype_errors(&mut self) {
+        if let LineSource::Bcf(source) = &mut self.source {
+            source.0.defer_genotype_errors();
+        }
+    }
+
     /// The record lines read so far.
     pub fn lines(&self) -> u64 {
         self.line
