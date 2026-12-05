@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.39.0
+
+Wave W22: FASTQ read and written as htsjdk 5.0.0 does, and the Picard tools FastqToSam, SamToFastq, RevertSam, SamToFastqWithTags and BamToBfq. Filled by the last task of the wave.
+
 ## 0.38.0
 
 Wave W20: BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool, and the tool `VcfFormatConverter`. 93 registry tools (92 at 0.37.0). `VcfFormatConverter` is refused on both stream kinds (`chain_positions.rs`: 53 steps, 40 refusals); Python's `step` keeps 67 names. Decisions D301 to D322 in docs/07. No change in metric output of earlier tools.
