@@ -647,6 +647,15 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("SPLIT_TO_N_FILES", "3")),
             picard_outputs: split_directory,
         },
+        // A directory of gzip files, named by ANALYSIS_DIR on the Picard face.
+        Case {
+            verb: "bam-to-bfq",
+            class: "BamToBfq",
+            verb_args: strings(&["tests/data/markdup.sam", "-F", "x", "--no-paired-run"]),
+            picard_args: strings(&["I=tests/data/markdup.sam", "F=x", "PE=false"]),
+            option: Some(("COMPRESSION_LEVEL", "1")),
+            picard_outputs: analysis_directory,
+        },
         // Stored blocks at level 0, so the .md5 of each BAM compares.
         Case {
             verb: "gather-bam-files",
@@ -1032,6 +1041,12 @@ fn split_vcfs_outputs(out: &str) -> Vec<String> {
 fn split_directory(out: &str) -> Vec<String> {
     fs::create_dir_all(out).expect("split directory");
     vec![format!("O={out}")]
+}
+
+/// `BamToBfq` writes into `ANALYSIS_DIR`, which must exist on the Picard face.
+fn analysis_directory(out: &str) -> Vec<String> {
+    fs::create_dir_all(out).expect("analysis directory");
+    vec![format!("ANALYSIS_DIR={out}")]
 }
 
 /// htsjdk types a VCF output by its name: `O=` takes a `.vcf`.

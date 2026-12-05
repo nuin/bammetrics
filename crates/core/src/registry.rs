@@ -455,6 +455,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::sam_to_fastq::TOOL,
     &crate::revert_sam::TOOL,
     &crate::sam_to_fastq::WITH_TAGS_TOOL,
+    &crate::bam_to_bfq::TOOL,
 ];
 
 /// The tool named `name`.
@@ -1624,7 +1625,8 @@ mod tests {
                     || name == "REJECT"
                     || name == "VCF_DIR"
                     || name == "SECOND_END_FASTQ"
-                    || name == "UNPAIRED_FASTQ";
+                    || name == "UNPAIRED_FASTQ"
+                    || name == "ANALYSIS_DIR";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
                 }

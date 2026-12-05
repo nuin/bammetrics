@@ -1885,3 +1885,28 @@ sam_to_fastq_with_tags <- function(input, output = NULL, second_end_fastq = NULL
 revert_sam <- function(input, output = NULL, output_map = NULL, output_by_readgroup = NULL, output_by_readgroup_file_format = NULL, sort_order = NULL, restore_original_qualities = NULL, remove_duplicate_information = NULL, remove_alignment_information = NULL, attribute_to_clear = NULL, attribute_to_reverse = NULL, attribute_to_reverse_complement = NULL, restore_hardclips = NULL, sanitize = NULL, max_discard_fraction = NULL, keep_first_duplicate = NULL, sample_alias = NULL, library_name = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
   .bm_tool("RevertSam", list(INPUT = input, OUTPUT = output, OUTPUT_MAP = output_map, OUTPUT_BY_READGROUP = output_by_readgroup, OUTPUT_BY_READGROUP_FILE_FORMAT = output_by_readgroup_file_format, SORT_ORDER = sort_order, RESTORE_ORIGINAL_QUALITIES = restore_original_qualities, REMOVE_DUPLICATE_INFORMATION = remove_duplicate_information, REMOVE_ALIGNMENT_INFORMATION = remove_alignment_information, ATTRIBUTE_TO_CLEAR = attribute_to_clear, ATTRIBUTE_TO_REVERSE = attribute_to_reverse, ATTRIBUTE_TO_REVERSE_COMPLEMENT = attribute_to_reverse_complement, RESTORE_HARDCLIPS = restore_hardclips, SANITIZE = sanitize, MAX_DISCARD_FRACTION = max_discard_fraction, KEEP_FIRST_DUPLICATE = keep_first_duplicate, SAMPLE_ALIAS = sample_alias, LIBRARY_NAME = library_name, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' BamToBfq: no rows; ANALYSIS_DIR gets <prefix><chunk>.<end>.bfq, a gzip file of binary
+#' fastq records (name, base count, one byte per base: base << 6 | quality), a new chunk
+#' every READ_CHUNK_SIZE reads or pairs.
+#' @param input character (Picard INPUT)
+#' @param analysis_dir character (Picard ANALYSIS_DIR)
+#' @param flowcell_barcode character (Picard FLOWCELL_BARCODE)
+#' @param lane integer (Picard LANE)
+#' @param output_file_prefix character (Picard OUTPUT_FILE_PREFIX)
+#' @param reads_to_align integer (Picard READS_TO_ALIGN)
+#' @param read_chunk_size integer (Picard READ_CHUNK_SIZE)
+#' @param paired_run logical (Picard PAIRED_RUN)
+#' @param run_barcode character (Picard RUN_BARCODE)
+#' @param read_name_prefix character (Picard READ_NAME_PREFIX)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param clip_adapters logical (Picard CLIP_ADAPTERS)
+#' @param bases_to_write integer (Picard BASES_TO_WRITE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+bam_to_bfq <- function(input, analysis_dir, flowcell_barcode = NULL, lane = NULL, output_file_prefix = NULL, reads_to_align = NULL, read_chunk_size = NULL, paired_run, run_barcode = NULL, read_name_prefix = NULL, include_non_pf_reads = NULL, clip_adapters = NULL, bases_to_write = NULL, compression_level = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("BamToBfq", list(INPUT = input, ANALYSIS_DIR = analysis_dir, FLOWCELL_BARCODE = flowcell_barcode, LANE = lane, OUTPUT_FILE_PREFIX = output_file_prefix, READS_TO_ALIGN = reads_to_align, READ_CHUNK_SIZE = read_chunk_size, PAIRED_RUN = paired_run, RUN_BARCODE = run_barcode, READ_NAME_PREFIX = read_name_prefix, INCLUDE_NON_PF_READS = include_non_pf_reads, CLIP_ADAPTERS = clip_adapters, BASES_TO_WRITE = bases_to_write, COMPRESSION_LEVEL = compression_level, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}

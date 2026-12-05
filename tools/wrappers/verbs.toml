@@ -236,6 +236,10 @@ out = ".bai"
 group = "split-and-merge"
 out = ".d"
 
+[verb.bam-to-bfq]
+group = "split-and-merge"
+out = ".d"
+
 [verb.split-sam-by-number-of-reads]
 group = "split-and-merge"
 out = ".d"

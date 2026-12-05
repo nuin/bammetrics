@@ -2161,6 +2161,29 @@ def revert_sam(
     .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram. With
     OUTPUT_BY_READGROUP, one file per read group."""
 
+def bam_to_bfq(
+    input: _Path,
+    *,
+    analysis_dir: _Path,
+    flowcell_barcode: str | None = None,
+    lane: int | None = None,
+    output_file_prefix: str | None = None,
+    reads_to_align: int | None = None,
+    read_chunk_size: int | None = None,
+    paired_run: bool,
+    run_barcode: str | None = None,
+    read_name_prefix: str | None = None,
+    include_non_pf_reads: bool | None = None,
+    clip_adapters: bool | None = None,
+    bases_to_write: int | None = None,
+    compression_level: int | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """BamToBfq: no rows; ANALYSIS_DIR gets <prefix><chunk>.<end>.bfq, a gzip file of
+    binary fastq records (name, base count, one byte per base: base << 6 | quality), a
+    new chunk every READ_CHUNK_SIZE reads or pairs."""
+
 # END registry tools
 
 def alignment_summary(

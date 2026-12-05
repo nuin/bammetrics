@@ -12,6 +12,7 @@ pub mod artifact_to_oxog;
 pub mod bai;
 pub mod bam_index_stats;
 pub mod bam_raw;
+pub mod bam_to_bfq;
 pub mod bam_writer;
 pub mod base_distribution_by_cycle;
 pub mod bcf;

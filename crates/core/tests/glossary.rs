@@ -155,6 +155,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes unaligned records from FASTQ files: no metrics file, no row, no column",
     ),
     (
+        "BamToBfq",
+        "writes binary fastq files: no metrics file, no row, no column",
+    ),
+    (
         "SortGff",
         "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
     ),
