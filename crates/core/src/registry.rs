@@ -1619,7 +1619,9 @@ mod tests {
                     || name.starts_with("PER_")
                     || name == "GAPS_FILE"
                     || name == "REJECT"
-                    || name == "VCF_DIR";
+                    || name == "VCF_DIR"
+                    || name == "SECOND_END_FASTQ"
+                    || name == "UNPAIRED_FASTQ";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
                 }
