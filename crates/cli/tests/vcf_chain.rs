@@ -186,7 +186,6 @@ fn compressed_names_bare_cr_lines_and_sources_that_are_no_vcf() {
     for (name, bytes, reason) in [
         ("empty.txt", &b""[..], "it is empty"),
         ("text.txt", &b"hello\n"[..], "does not start with #"),
-        ("calls.bcf", &b"BCF\x02\x02rest"[..], "it is a BCF"),
     ] {
         let path = dir.join(name);
         fs::write(&path, bytes).expect("source");
@@ -200,6 +199,23 @@ fn compressed_names_bare_cr_lines_and_sources_that_are_no_vcf() {
         assert_eq!(refused.status.code(), Some(2), "{stderr}");
         assert!(stderr.contains(reason), "{name}: {stderr}");
     }
+    // A BCF is a variant source by its magic (wave W20); a BCF 2.2 fails
+    // when it is read, with htsjdk's sentence, and leaves no output.
+    let bcf = dir.join("calls.bcf");
+    fs::write(&bcf, b"BCF\x02\x02rest").expect("source");
+    let refused = bammetrics(&[
+        "chain",
+        &bcf.display().to_string(),
+        "-o",
+        &dir.join("r.vcf").display().to_string(),
+    ]);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert_eq!(refused.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("but this file has minor version 2"),
+        "{stderr}"
+    );
+    assert!(!dir.join("r.vcf").exists());
     fs::remove_dir_all(dir).expect("clean");
 }
 
