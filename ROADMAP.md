@@ -88,14 +88,17 @@ the chain reader, the FASTA reader and writer and the GFF3 codec with `LiftOverI
 `LiftoverVcf`, `ExtractSequences`, `NormalizeFasta` and `SortGff` (tools 88 to 92, 0.37.0,
 wave W19; docs/chaining.md section 36, docs/07 D282 to D300), and BCF 2.1 read and written
 as htsjdk 5.0.0 does, by every VCF tool, with `VcfFormatConverter` (tool 93, 0.38.0, wave
-W20; docs/chaining.md section 37, docs/07 D301 to D322).
+W20; docs/chaining.md section 37, docs/07 D301 to D322), and FASTQ read and written as
+htsjdk 5.0.0 does, with `FastqToSam`, `SamToFastq`, `RevertSam`, `SamToFastqWithTags` and
+`BamToBfq` (tools 94 to 98, 0.39.0, wave W22; docs/chaining.md section 38, docs/07 D324
+to D368).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
 
 - bioconda recipe and a PyPI release (first push of the branch runs the CI workflow).
 - The Picard tools still to build, further formats and DOCX reports: the program plan
-  `docs/07_full_parity_program.md` (waves W22 onward);
+  `docs/07_full_parity_program.md` (waves W23 onward);
   docs/04 section 4 holds the P9 queue.
 
 Exit criterion: a `pip install`-able library that produces correct, hand-verified numbers.
