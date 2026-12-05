@@ -680,12 +680,11 @@ impl crate::stage::variant::VariantSink for CallingTap {
             if line.text.starts_with('#') {
                 continue;
             }
-            let vc = vcf::variant_from_line(&line.text, self.samples).map_err(|message| {
-                Error::Intervals {
+            let vc = vcf::variant_from_stream_line(&line.text, line.side.as_deref(), self.samples)
+                .map_err(|message| Error::Intervals {
                     path: self.source.clone(),
                     message: format!("record {}: {message}", self.lines),
-                }
-            })?;
+                })?;
             self.calling.accept(&vc);
         }
         Ok(())

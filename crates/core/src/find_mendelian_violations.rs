@@ -445,9 +445,10 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
         None => None,
     };
     let mut line = String::new();
-    while lines.next_line(&mut line)? {
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
         detector
-            .accept_line(&line)
+            .accept_line_with_side(&line, side.as_deref())
             .map_err(|message| Error::Metric(format!("{}: {message}", inv.input.display())))?;
     }
     let (trios, counts, violations) = detector.finish();
@@ -508,7 +509,7 @@ impl crate::stage::variant::VariantSink for Tap {
         for line in batch {
             self.lines += 1;
             self.detector
-                .accept_line(&line.text)
+                .accept_line_with_side(&line.text, line.side.as_deref())
                 .map_err(|message| Error::Metric(format!("record {}: {message}", self.lines)))?;
         }
         Ok(())

@@ -541,3 +541,217 @@ fn rename_sample_bcf_to_bcf_chained_equals_staged() {
     assert_eq!(read(&short), read(&staged), "-o r.bcf");
     fs::remove_dir_all(dir).expect("clean");
 }
+
+/// The lines of a metrics file after its `#` header lines.
+fn metrics_body(path: &Path) -> String {
+    fs::read_to_string(path)
+        .expect("metrics file")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `MIN_GQ=110` reads the `GQ` a BCF stores (120), which its line prints
+/// as 99: `FindMendelianViolations` and `GenotypeConcordance` on the BCF,
+/// staged and as chain taps, count what they count on the VCF text. A
+/// BCF writer of htsjdk or bammetrics stores at most 99, so the test sets
+/// the stored bytes ([`raise_stored_gq`]).
+#[test]
+fn min_gq_reads_the_stored_gq_of_a_bcf() {
+    let dir = fresh_dir("high_gq");
+    let text = fs::read_to_string(root().join("tests/data/mendelian/trio.vcf")).expect("trio");
+    let high: String = text
+        .lines()
+        // GenotypeConcordance fails on a haploid call.
+        .filter(|line| {
+            line.starts_with('#')
+                || line.split('\t').skip(9).all(|sample| {
+                    let gt = sample.split(':').next().unwrap_or_default();
+                    gt.contains('/') || gt.contains('|')
+                })
+        })
+        .map(|line| {
+            if line.starts_with('#') {
+                line.to_string()
+            } else {
+                // INFO dropped: `AF` on a record with no ALT fails a BCF.
+                let mut fields: Vec<&str> = line.split('\t').collect();
+                fields[7] = ".";
+                let gq = fields[8].split(':').position(|k| k == "GQ");
+                let samples: Vec<String> = fields[9..]
+                    .iter()
+                    .map(|sample| {
+                        let mut values: Vec<&str> = sample.split(':').collect();
+                        if let Some(v) = gq.and_then(|g| values.get_mut(g))
+                            && *v != "."
+                        {
+                            *v = "120";
+                        }
+                        values.join(":")
+                    })
+                    .collect();
+                fields.truncate(9);
+                let mut line = fields.join("\t");
+                for sample in samples {
+                    line.push('\t');
+                    line.push_str(&sample);
+                }
+                line
+            }
+        })
+        .map(|line| line + "\n")
+        .collect();
+    let vcf = dir.join("high.vcf");
+    fs::write(&vcf, high).expect("write");
+    let vcf = vcf.display().to_string();
+    let bcf = dir.join("high.bcf");
+    bcf_of(&vcf, &bcf);
+    raise_stored_gq(&bcf, 120);
+    let bcf = bcf.display().to_string();
+    let d = |name: &str| dir.join(name).display().to_string();
+    let ped = "tests/data/mendelian/families.ped";
+
+    let mendel = |input: &str, name: &str| {
+        let out = d(name);
+        ok(&bammetrics(&[
+            "find-mendelian-violations",
+            input,
+            "--trios",
+            ped,
+            "--min-gq",
+            "110",
+            "-o",
+            &out,
+        ]));
+        metrics_body(Path::new(&out))
+    };
+    let on_text = mendel(&vcf, "text.txt");
+    assert_ne!(
+        on_text,
+        mendel("tests/data/mendelian/trio.vcf", "gq40.txt"),
+        "GQ 120 passes MIN_GQ=110, GQ 40 does not"
+    );
+    assert_eq!(mendel(&bcf, "bcf.txt"), on_text, "staged BCF");
+    let prefix = d("m");
+    ok(&bammetrics(&[
+        "chain",
+        &bcf,
+        "-q",
+        "-o",
+        &prefix,
+        "+",
+        "find-mendelian-violations",
+        "--trios",
+        ped,
+        "--min-gq",
+        "110",
+    ]));
+    let chained = fs::read_dir(&dir)
+        .expect("dir")
+        .map(|e| e.expect("entry").path())
+        .find(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("m.") && n.contains("mendelian"))
+        })
+        .expect("chained mendelian metrics");
+    assert_eq!(metrics_body(&chained), on_text, "chained BCF");
+
+    let concordance = |args: &[&str], prefix: &str| {
+        ok(&bammetrics(args));
+        let summary = format!("{prefix}.genotype_concordance_summary_metrics");
+        metrics_body(Path::new(&summary))
+    };
+    let common = [
+        "--truth-vcf",
+        vcf.as_str(),
+        "--truth-sample",
+        "kid",
+        "--call-sample",
+        "kid",
+        "--min-gq",
+        "110",
+    ];
+    let staged = |call: &str, prefix: &str| {
+        let mut args = vec!["genotype-concordance", "--call-vcf", call];
+        args.extend(common);
+        args.extend(["-o", prefix]);
+        concordance(&args, prefix)
+    };
+    let on_text = staged(&vcf, &d("gt"));
+    assert_eq!(staged(&bcf, &d("gb")), on_text, "staged BCF");
+    let prefix = d("gc");
+    let mut args = vec!["chain", bcf.as_str(), "-q", "-o", &prefix, "+"];
+    args.push("genotype-concordance");
+    args.extend(common);
+    assert_eq!(concordance(&args, &prefix), on_text, "chained BCF");
+    fs::remove_dir_all(dir).expect("clean");
+}
+
+/// Set to `gq` every `GQ` of 99 the BCF at `path` stores. The `GQ` key
+/// is its index in the string dictionary (`PASS`, then each `FILTER`,
+/// `INFO` and `FORMAT` ID in header order); each genotype field is walked
+/// as `BCF2Codec` reads it.
+fn raise_stored_gq(path: &Path, gq: u8) {
+    let mut bytes = fs::read(path).expect("bcf");
+    let int =
+        |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().expect("4")) as usize;
+    let header_len = int(&bytes, 5);
+    let text = String::from_utf8_lossy(&bytes[9..9 + header_len]).into_owned();
+    let mut dictionary = vec!["PASS".to_string()];
+    for line in text.lines() {
+        for kind in ["##FILTER=<ID=", "##INFO=<ID=", "##FORMAT=<ID="] {
+            if let Some(rest) = line.strip_prefix(kind) {
+                let id = rest
+                    .split([',', '>'])
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
+                if !dictionary.contains(&id) {
+                    dictionary.push(id);
+                }
+            }
+        }
+    }
+    let gq_key = dictionary.iter().position(|k| k == "GQ").expect("GQ") as u8;
+    let mut at = 9 + header_len;
+    let mut raised = 0;
+    while at < bytes.len() {
+        let (shared, indiv) = (int(&bytes, at), int(&bytes, at + 4));
+        let site = at + 8;
+        let samples = int(&bytes, site + 20) & 0xFF_FFFF;
+        let formats = bytes[site + 23] as usize;
+        let mut i = site + shared;
+        for _ in 0..formats {
+            assert_eq!(bytes[i], 0x11, "an INT8 key");
+            let key = bytes[i + 1];
+            let mut count = (bytes[i + 2] >> 4) as usize;
+            let kind = bytes[i + 2] & 0x0F;
+            i += 3;
+            if count == 15 {
+                assert_eq!(bytes[i], 0x11, "an INT8 count");
+                count = bytes[i + 1] as usize;
+                i += 2;
+            }
+            let width = match kind {
+                1 | 7 => 1,
+                2 => 2,
+                _ => 4,
+            };
+            let size = count * width * samples;
+            if key == gq_key && kind == 1 {
+                for v in &mut bytes[i..i + size] {
+                    if *v == 99 {
+                        *v = gq;
+                        raised += 1;
+                    }
+                }
+            }
+            i += size;
+        }
+        at = site + shared + indiv;
+    }
+    assert!(raised > 0, "no GQ of 99 in {}", path.display());
+    fs::write(path, bytes).expect("write bcf");
+}

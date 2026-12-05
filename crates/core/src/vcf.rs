@@ -685,16 +685,10 @@ impl VcfReader {
                 message: format!("record {}: {message}", self.line),
             })?;
         if let Some(slot) = &self.gq {
-            // A BCF's line prints `GQ` at most 99; htsjdk's genotype holds
-            // the stored value.
             let stored = slot
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            for (genotype, gq) in variant.genotypes.iter_mut().zip(stored.iter()) {
-                if let Some(gq) = gq {
-                    genotype.gq = i64::from(*gq);
-                }
-            }
+            uncap_gq(&mut variant, &stored);
         }
         Ok(Some(variant))
     }
@@ -943,6 +937,32 @@ pub fn variant_from_line(line: &str, samples: usize) -> std::result::Result<Vari
     let mut record = vcf::Record::default();
     reader.read_record(&mut record).map_err(|e| e.to_string())?;
     parse_variant(&record, samples)
+}
+
+/// The record line of a variant stream decoded as [`variant_from_line`]
+/// decodes it, each `GQ` then set to the value a BCF stores
+/// ([`crate::bcf::SideRecord::gq_uncapped`]): the line prints at most 99,
+/// htsjdk's genotype holds the stored value.
+pub fn variant_from_stream_line(
+    line: &str,
+    side: Option<&crate::bcf::SideRecord>,
+    samples: usize,
+) -> std::result::Result<Variant, String> {
+    let mut variant = variant_from_line(line, samples)?;
+    if let Some(side) = side {
+        uncap_gq(&mut variant, &side.gq_uncapped);
+    }
+    Ok(variant)
+}
+
+/// Set each genotype's `GQ` to the stored value of its sample, where the
+/// BCF stores one.
+fn uncap_gq(variant: &mut Variant, stored: &[Option<i32>]) {
+    for (genotype, gq) in variant.genotypes.iter_mut().zip(stored) {
+        if let Some(gq) = gq {
+            genotype.gq = i64::from(*gq);
+        }
+    }
 }
 
 /// The first bytes of the text of the regular file at `path` (plain, gzip
