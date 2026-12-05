@@ -86,14 +86,16 @@ docs/07 D257 to D268), and the VCF sort and merge and the PED reader with `SortV
 (tools 83 to 87, 0.36.0, wave W18; docs/chaining.md section 35, docs/07 D269 to D281), and
 the chain reader, the FASTA reader and writer and the GFF3 codec with `LiftOverIntervalList`,
 `LiftoverVcf`, `ExtractSequences`, `NormalizeFasta` and `SortGff` (tools 88 to 92, 0.37.0,
-wave W19; docs/chaining.md section 36, docs/07 D282 to D300).
+wave W19; docs/chaining.md section 36, docs/07 D282 to D300), and BCF 2.1 read and written
+as htsjdk 5.0.0 does, by every VCF tool, with `VcfFormatConverter` (tool 93, 0.38.0, wave
+W20; docs/chaining.md section 37, docs/07 D301 to D322).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
 
 - bioconda recipe and a PyPI release (first push of the branch runs the CI workflow).
 - The Picard tools still to build, further formats and DOCX reports: the program plan
-  `docs/07_full_parity_program.md` (waves W20 onward);
+  `docs/07_full_parity_program.md` (waves W22 onward);
   docs/04 section 4 holds the P9 queue.
 
 Exit criterion: a `pip install`-able library that produces correct, hand-verified numbers.

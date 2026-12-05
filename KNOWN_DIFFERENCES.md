@@ -1819,9 +1819,9 @@ lines on 13 bafRegress runs, 9 VerifyIDIntensity runs and 39 arrays VCF runs; 22
   lists of 4,000 nested intervals peak at 4.3 GB. Picard has none of these bounds.
 - An error message that quotes a malformed line is cut to 300 bytes; Picard prints the
   whole line.
-- `IntervalListTools` refuses an `INPUT` named exactly `.bcf`, which Picard reads as BCF.
-  It reads a file named exactly `.vcf`, `.vcf.gz` or `.vcf.bgz` as a VCF, as Picard does;
-  every other name is an interval list in both.
+- `IntervalListTools` reads a file named exactly `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` as a
+  VCF or BCF, as Picard does; every other name is an interval list in both (D100 as
+  amended in W20).
 - `IntervalListTools` checks `OUTPUT` and `COUNT_OUTPUT` before it writes either: a
   `COUNT_OUTPUT` in a missing directory, naming `OUTPUT`, or inside a list directory of
   the scatter under `OUTPUT`, fails with no file written. Picard writes `OUTPUT` first
@@ -1831,8 +1831,8 @@ lines on 13 bafRegress runs, 9 VerifyIDIntensity runs and 39 arrays VCF runs; 22
 - `IntervalListToBed` on more than 500,000 intervals refuses a name with a character whose
   low byte is 0 (U+0000, U+0100, ...). Picard's sort spill cuts the name there and misreads
   the records after it.
-- `VcfToIntervalList` refuses a `.bcf` `INPUT`. It reads a gzip VCF by its first bytes
-  whatever its name, where Picard goes by the `.gz` name.
+- `VcfToIntervalList` reads a gzip VCF or a BCF by its first bytes whatever its name,
+  where Picard goes by the `.gz` or `.bcf` name (D110 as amended in W20).
 - A boolean option of `IntervalListTools`, `IntervalListToBed` or `VcfToIntervalList`
   given another word than `true` or `false` (`UNIQUE=T`, `SORT=maybe`,
   `INCLUDE_FILTERED=yes`) is a usage error, as on every BAMmetrics tool; Picard's legacy
@@ -2050,8 +2050,8 @@ Where it differs:
   the same records (D240).
 - A header over 64 MiB or a line over 16 MiB fails the read with exit 1 and no file;
   htsjdk reads any length (D245).
-- A BCF is neither read nor written: a `.bcf` output exits 2, a BCF source is named as
-  one.
+- A BCF 2.1 source is read and `write r.bcf` writes one since W20; see the BCF section
+  below.
 - Standard input is never a VCF source: a chain reads alignments from `-` (D241).
 - A record that starts or ends past 536,903,680 fails the `.tbi` in both tools; Picard
   with an `ArrayIndexOutOfBoundsException`, BAMmetrics naming the record. Neither writes
@@ -2078,7 +2078,7 @@ Where it differs:
   leaves a partial VCF, a partial `.idx` or 0 bytes; `GatherVcfs` deletes the earlier
   file) (D262, D265, D266, D268). `FixVcfHeader` also refuses `HEADER` as `OUTPUT`.
 - `UpdateVcfSequenceDictionary SEQUENCE_DICTIONARY` holds at most 256 MiB of text and
-  4,000,000 `@SQ` lines (D263); a `.bcf` dictionary exits 2 (W20).
+  4,000,000 `@SQ` lines (D263); a BCF dictionary is read by its `##contig` lines since W20.
 - `FilterVcf` rejects `JAVASCRIPT_FILE` (`JS`) as an unknown option (D16).
 - After `filter-vcf` in a chain, `write r.vcf.gz --index` writes a `.tbi` that lists the
   header's contigs; the tool alone lists only the contigs with records, as Picard (D264).
@@ -2102,7 +2102,7 @@ Where it differs:
   or a side file (`TRIOS`, `PED_FILE`, `MAP_FILE`, `ZCALL_THRESHOLDS_FILE`) by device and
   inode before any byte; Picard truncates it. A failed run leaves no new file and keeps
   an earlier `OUTPUT`; Picard leaves a header-only, partial or empty file (D276). A BCF
-  input or output exits 2 until W20 (D277).
+  input is read and a `.bcf` output written since W20 (D277 as amended).
 - `SortVcf` puts records of one place in the order of JDK `Arrays.parallelSort` for the
   processor count of the host, as Picard on the same machine; Picard on a machine of
   another size orders them differently (D275). The sort spills at 500,000 records or
@@ -2165,6 +2165,39 @@ Where it differs:
   `HashSet` bin of 9 or more colliding chains keeps list order (D292).
 - `CreateSequenceDictionary` ignores a `.dict` beside the FASTA; Picard cuts each
   sequence at that dictionary's length (D290).
+
+## BCF and VcfFormatConverter (wave W20)
+
+- A file whose first bytes are `BCF` is read as a BCF whatever its name, and a `.bcf` that
+  holds VCF text is read as text. Picard goes by the `.bcf` name (case-sensitive): it reads
+  a BCF named `.vcf` as text and fails (D302).
+- A BCF 2.2 or a BGZF BCF (what bcftools writes) fails with Picard's sentences, as Picard
+  fails; a BCF inside gzip fails with the magic sentence (D303).
+- A value count longer than the bytes left in its block fails with BAMmetrics' own
+  sentence before anything is allocated; htsjdk allocates first and runs out of memory or
+  throws `Illegal Capacity` (D307). A record is decoded whole before the next is read, so a
+  file with a genotype error in one record and a site error in the next names the first,
+  where Picard names the second (D306).
+- A failed run that writes a `.bcf` leaves no file and keeps an earlier `OUTPUT`; Picard
+  leaves a partial `.bcf`. A header with no `##contig` line, or a `Flag` line whose
+  `Number` is not 0, fails before any file is made (D311).
+- `MergePedIntoVcf` with a `.bcf` `OUTPUT` exits 1 at the first record with a threshold
+  row, with the `ClassCastException` Picard prints; Picard prints the trace, exits 0 and
+  leaves a header-only file. `CombineGenotypingArrayVcfs` with a `.bcf` `OUTPUT` fails with
+  `GTWriter`'s `Couldn't find allele offset` sentence, as Picard, and leaves no file (D316).
+- The INFO map order of a line a tool changed is computed through htsjdk's `HashMap`
+  copies; a bucket that Java turns into a tree (9 keys in one bucket of a table of 64
+  slots or more) keeps the order before the tree, where Picard's could differ (D312).
+- `VcfFormatConverter REQUIRE_INDEX` checks that the index file exists and reads the input
+  whole; Picard opens the index (D318). The `.bcf.idx` and `.vcf.idx` equal Picard's with
+  the URI, size and time masked.
+- A ploidy-0 sample beside called samples is copied into a `.bcf` and fails a VCF output
+  with htsjdk's `GTs cannot be missing` sentence, as in Picard. A tool that reads
+  genotypes from the printed line sees that sample as a no-call `.`; htsjdk sees no
+  alleles (D305).
+- `VcfFormatConverter` is not a chain step; `write r.bcf` and `-o r.bcf` write the same
+  file (D319).
+- `BedToIntervalList SD` as a VCF or a BCF is still read as SAM text with no `@SQ` (D322).
 
 ## Not in Picard
 

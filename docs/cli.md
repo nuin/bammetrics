@@ -1399,7 +1399,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 53 of the 92 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 53 of the 93 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -1502,8 +1502,10 @@ bammetrics chain in.bam mark-duplicates qc --preset wgs -R ref.fa -o out.bam --r
   `--md5`) and the taps `variant-calling` and `genotype-concordance` (the stream is the
   call VCF). `-o r.vcf.gz` adds `write r.vcf.gz --index` (`write r.vcf` for a plain
   name), with or without other steps: `bammetrics chain calls.vcf.gz -o out.vcf.gz`
-  copies a VCF as Picard `VcfFormatConverter` does. A step of the other kind, `-o r.bam`
-  on a VCF source, `-o r.vcf.gz` on a BAM and an index of a plain `.vcf` exit 2.
+  copies a VCF as Picard `VcfFormatConverter` does. A BCF 2.1 is a VCF source too (wave
+  W20). `write r.bcf` and `-o r.bcf` write a BCF as Picard writes it (`--index` its
+  `r.bcf.idx`; `-o r.bcf` adds no index); `x.bcf.gz` is BGZF VCF text. A step of the other
+  kind, `-o r.bam` on a VCF source and `-o r.vcf.gz` on a BAM exit 2.
 
 ### config
 

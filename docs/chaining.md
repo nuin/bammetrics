@@ -52,10 +52,10 @@ A tap or `write` does not change the stream, so the step after it sees the same 
 `in.bam + tap + mark-duplicates + tap + write` gives the first tap the source records and
 the second tap and the writer the marked records.
 
-Every registered tool that reads a BAM is a step at any position, 53 of the 92 (section
-31), but the four named below. The 35 tools that read no BAM (interval, VCF, FASTA, GFF and text tools,
+Every registered tool that reads a BAM is a step at any position, 53 of the 93 (section
+31), but the four named below. The 36 tools that read no BAM (interval, VCF, FASTA, GFF and text tools,
 `compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; twelve of them are
-steps of a chain whose source is a VCF (sections 33 to 36). So is
+steps of a chain whose source is a VCF or a BCF (sections 33 to 37). So is
 `build-bam-index`: it names `write --index`, which writes the `.bai` of the BAM a chain
 writes. So is `sam-format-converter` (wave W15): it writes the records it reads in the
 format its name gives, which is what `write out.sam`, `write out.bam` and `write
@@ -1903,7 +1903,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2311,7 +2311,7 @@ bammetrics chain calls.vcf.gz variant-calling --dbsnp dbsnp.vcf.gz \
 
 | Step | What it does |
 |---|---|
-| `write [PATH]` | The lines of its position as a VCF (`crates/core/src/vcf_writer.rs`). A name ending in `.gz`, `.gzip`, `.bgz` or `.bgzf`, in any case, is BGZF; a name ending in lower-case `.vcf` is plain text; any other name (`x.bam`, `x.VCF`, `x.vcf.gz.tbi`) exits 2 before the first read, as htsjdk cannot type it; `.bcf` exits 2. `--index` writes the `.tbi` of a BGZF VCF; `--md5` writes `PATH.md5`; `--compression-level` 0 to 9 (default 5). Without a path, `PREFIX.<stream>.vcf.gz` |
+| `write [PATH]` | The lines of its position as a VCF (`crates/core/src/vcf_writer.rs`). A name ending in `.gz`, `.gzip`, `.bgz` or `.bgzf`, in any case, is BGZF; a name ending in lower-case `.vcf` is plain text; a name ending in lower-case `.bcf` is a BCF 2.1 (wave W20, section 37); any other name (`x.bam`, `x.VCF`, `x.BCF`, `x.vcf.gz.tbi`) exits 2 before the first read, as htsjdk cannot type it. `--index` writes the `.tbi` of a BGZF VCF and the tribble `.idx` of a `.vcf` or `.bcf`; `--md5` writes `PATH.md5`; `--compression-level` 0 to 9 (default 5). Without a path, `PREFIX.<stream>.vcf.gz` |
 | `variant-calling` | `CollectVariantCallingMetrics` as a tap: `PREFIX.variant_calling_detail_metrics` and `PREFIX.variant_calling_summary_metrics`. The tool alone reads `INPUT` whole and Picard needs it indexed; the tap reads the stream in its order and needs no index |
 | `genotype-concordance` | `GenotypeConcordance` as a tap: the stream is the call VCF, `--truth-vcf` is read in step with it. `--call-vcf` on the step exits 2. `INTERVALS` still needs both files indexed, as the tool checks |
 
@@ -2596,3 +2596,47 @@ bammetrics chain calls.vcf.gz + liftover-vcf --chain a_to_b.chain \
 | `crates/cli/tests/liftover_vcf.rs` | `liftover-vcf` chained equals staged at the first, a middle and the last position before `write`, `.vcf` and `.vcf.gz`, the reject file included; the misuses exit 2 before the read; a failed run keeps an earlier output |
 | `tests/concordance/test_liftover_vcf.py` | 67 cases against Picard: `OUTPUT`, `REJECT`, the index and the log lines; ties in runs of 8,000 and 20,000; 20 both-fail cases; the chain step with and without `DISABLE_SORT` |
 | `crates/cli/tests/chain_positions.rs`, `lift_over_interval_list.rs`, `extract_sequences.rs`, `sort_gff.rs` | the four other W19 tools refused as steps |
+
+## 37. W20: a BCF source and `write r.bcf`
+
+A BCF 2.1 (uncompressed, magic `BCF\2\1`, the BCF Picard 3.5.0 reads and writes) is a VCF
+source, and the variant `write` step writes one for a name ending in lower-case `.bcf`
+(docs/07 D302, D309). `VcfFormatConverter` is no step: `write` does what it does (D319).
+
+```bash
+bammetrics chain calls.bcf filter-vcf --min-qd 2 -o filtered.bcf
+bammetrics chain calls.vcf.gz + make-sites-only-vcf + write sites.bcf --index
+bammetrics chain calls.bcf -o calls.vcf.gz        # a BCF to a BGZF VCF with its .tbi
+```
+
+- The source is told by its first bytes: `BCF` is a BCF whatever its name, and a `.bcf` that
+  holds VCF text is read as text (D302). A BCF 2.2 or a BGZF BCF (what bcftools writes) exits 1
+  with htsjdk's sentence when the read starts (D303).
+- Each record is handed on as the line Picard prints for it when it converts the BCF to VCF
+  (`formatVCFDouble` floats, trailing missing values cut, `GT` first then sorted keys), with
+  a side record that keeps each float as stored, each `GQ` uncapped and the raw genotype
+  block (D304). `filter-vcf` reads `QD`, `FS` and `GQ` from it, `liftover-vcf` its
+  `TAGS_TO_REVERSE`, the taps `GQ` (D314); the sort of `sort-vcf` and `liftover-vcf` keeps it
+  in memory and in spill files.
+- `write r.bcf` writes the file Picard writes: a line from a BCF from its stored values while
+  the line still prints them, a line a step changed as Picard's codec reads it (D312).
+  `--index` writes `r.bcf.idx`; `--md5` writes `r.bcf.md5`. `-o r.bcf` adds `write r.bcf`
+  with no index and the prefix `r`. `x.bcf.gz` is BGZF VCF text with its `.tbi`, and
+  `x.BCF` exits 2 (D309).
+- A header with no `##contig` line fails a `.bcf` write before any file is made (D311). A
+  ploidy-0 sample beside called samples is copied into a `.bcf` and fails a VCF write (D305).
+- After `rename-sample-in-vcf`, `write r.bcf` writes what the tool writes on its own: every
+  genotype missing with the keys the BCF held (D315).
+- Manifest 2 records a `.bcf` with kind `vcf` and its `.bcf.idx` with kind `index`, so
+  `--resume` skips a `write r.bcf` whose record matches.
+- `vcf-format-converter` exits 2 on either stream kind, naming `write r.bcf` and `-o r.bcf`
+  (`chain_positions.rs`: 53 steps, 40 refusals).
+
+### 37.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/vcf_chain.rs` (`chain_write_r_bcf`) | `chain calls.vcf -o r.bcf` equals Picard's BCF byte for byte; a BCF source with `--resume` skips the write the second time |
+| `crates/cli/tests/bcf_inputs.rs` | `make-sites-only-vcf` and `rename-sample-in-vcf` before `write r.bcf` chained equal staged, `-o r.bcf` too; the stored floats through `sort-vcf`, `liftover-vcf` and a spill |
+| `tests/concordance/test_bcf_inputs.py` | 54 cases against Picard: every VCF tool on a Picard BCF, a `.bcf` `OUTPUT` per writing tool, bytes equal |
+| `crates/cli/tests/chain_positions.rs` | `vcf-format-converter` refused as a step |
