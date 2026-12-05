@@ -1742,3 +1742,40 @@ extract_sequences <- function(interval_list, output, reference_sequence, line_le
 sort_gff <- function(input, output, sequence_dictionary = NULL, nrecordsinmemory = NULL, tmp_dir = NULL) {
   .bm_tool("SortGff", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, nRecordsInMemory = nrecordsinmemory, TMP_DIR = tmp_dir))
 }
+
+#' RevertSam: no rows; OUTPUT gets every primary record unaligned: QUAL restored from OQ,
+#' the duplicate flag cleared, reverse-strand reads reverse complemented, no placement,
+#' CIGAR or mate, hard clips restored from XB and XQ, the alignment tags cleared, in
+#' SORT_ORDER (default queryname): a BAM, SAM text for a name ending in .sam, or a CRAM
+#' (with REFERENCE_SEQUENCE) for one ending in .cram. With OUTPUT_BY_READGROUP, one file
+#' per read group.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param output_map character (Picard OUTPUT_MAP)
+#' @param output_by_readgroup logical (Picard OUTPUT_BY_READGROUP)
+#' @param output_by_readgroup_file_format character (Picard OUTPUT_BY_READGROUP_FILE_FORMAT)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param restore_original_qualities logical (Picard RESTORE_ORIGINAL_QUALITIES)
+#' @param remove_duplicate_information logical (Picard REMOVE_DUPLICATE_INFORMATION)
+#' @param remove_alignment_information logical (Picard REMOVE_ALIGNMENT_INFORMATION)
+#' @param attribute_to_clear character vector (Picard ATTRIBUTE_TO_CLEAR)
+#' @param attribute_to_reverse character vector (Picard ATTRIBUTE_TO_REVERSE)
+#' @param attribute_to_reverse_complement character vector (Picard ATTRIBUTE_TO_REVERSE_COMPLEMENT)
+#' @param restore_hardclips logical (Picard RESTORE_HARDCLIPS)
+#' @param sanitize logical (Picard SANITIZE)
+#' @param max_discard_fraction numeric (Picard MAX_DISCARD_FRACTION)
+#' @param keep_first_duplicate logical (Picard KEEP_FIRST_DUPLICATE)
+#' @param sample_alias character (Picard SAMPLE_ALIAS)
+#' @param library_name character (Picard LIBRARY_NAME)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+revert_sam <- function(input, output = NULL, output_map = NULL, output_by_readgroup = NULL, output_by_readgroup_file_format = NULL, sort_order = NULL, restore_original_qualities = NULL, remove_duplicate_information = NULL, remove_alignment_information = NULL, attribute_to_clear = NULL, attribute_to_reverse = NULL, attribute_to_reverse_complement = NULL, restore_hardclips = NULL, sanitize = NULL, max_discard_fraction = NULL, keep_first_duplicate = NULL, sample_alias = NULL, library_name = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("RevertSam", list(INPUT = input, OUTPUT = output, OUTPUT_MAP = output_map, OUTPUT_BY_READGROUP = output_by_readgroup, OUTPUT_BY_READGROUP_FILE_FORMAT = output_by_readgroup_file_format, SORT_ORDER = sort_order, RESTORE_ORIGINAL_QUALITIES = restore_original_qualities, REMOVE_DUPLICATE_INFORMATION = remove_duplicate_information, REMOVE_ALIGNMENT_INFORMATION = remove_alignment_information, ATTRIBUTE_TO_CLEAR = attribute_to_clear, ATTRIBUTE_TO_REVERSE = attribute_to_reverse, ATTRIBUTE_TO_REVERSE_COMPLEMENT = attribute_to_reverse_complement, RESTORE_HARDCLIPS = restore_hardclips, SANITIZE = sanitize, MAX_DISCARD_FRACTION = max_discard_fraction, KEEP_FIRST_DUPLICATE = keep_first_duplicate, SAMPLE_ALIAS = sample_alias, LIBRARY_NAME = library_name, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
