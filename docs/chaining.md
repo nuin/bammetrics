@@ -2335,7 +2335,7 @@ Refused before the first read, exit 2:
 | `chain calls.vcf -o r.bam` | `-o r.bam names a BAM, SAM or CRAM, and this chain's source is a VCF: its stream holds VCF records` |
 | `chain calls.vcf write -` | a VCF is written to a file |
 | `chain calls.vcf ... qc` | qc reads the metrics of the taps of a BAM |
-| `chain notes.txt -o r.vcf` | `-o r.vcf names a VCF, and the source notes.txt is no VCF: its text does not start with #, as a VCF header does`; an empty file `it is empty`, a BCF `it is a BCF, and bammetrics reads VCF text only` |
+| `chain notes.txt -o r.vcf` | `-o r.vcf names a VCF, and the source notes.txt is no VCF: its text does not start with #, as a VCF header does`; an empty file `it is empty`. A BCF 2.1 is a variant source (wave W20); a BCF 2.2 or one in BGZF exits 1 with htsjdk's sentence |
 
 A record the codec or the encoder refuses (an `INFO` key or `FILTER` name with no header
 line, a negative `QUAL`, a sample with more values than keys when the samples are out
