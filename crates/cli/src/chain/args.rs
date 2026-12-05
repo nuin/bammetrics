@@ -403,6 +403,29 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
             verb.name
         ));
     }
+    if verb.class == bammetrics_core::bam_to_bfq::TOOL.name {
+        return usage(format!(
+            "{place}: {} writes binary fastq files in chunks, and a chain hands no FASTQ on: \
+             it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "write the stream to a BAM, then convert it: bammetrics chain BAM + ... + write \
+             out.bam; bammetrics {} out.bam -o DIR --paired-run true --output-file-prefix P",
+            verb.name
+        ));
+    }
+    if verb.class == bammetrics_core::revert_sam::TOOL.name {
+        return usage(format!(
+            "{place}: {} has no stage in this build yet: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "write the stream to a BAM, then revert it: bammetrics chain BAM + ... + write \
+             out.bam; bammetrics {} out.bam -o u.bam",
+            verb.name
+        ));
+    }
     if verb.class == bammetrics_core::compare_sams::TOOL.name {
         return usage(format!(
             "{place}: {} compares two files and a chain hands on the records of one: it cannot \

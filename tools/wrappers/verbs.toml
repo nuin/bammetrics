@@ -232,9 +232,29 @@ out = ".sam"
 group = "sort-and-edit"
 out = ".bai"
 
+[verb.fastq-to-sam]
+group = "sort-and-edit"
+out = ".bam"
+input_roles = { FASTQ = "text", FASTQ2 = "text" }
+
+[verb.revert-sam]
+group = "sort-and-edit"
+out = ".bam"
+input_roles = { OUTPUT_MAP = "text" }
+
 [verb.split-sam-by-library]
 group = "split-and-merge"
 out = ".d"
+
+[verb.sam-to-fastq]
+group = "split-and-merge"
+out = ".fastq"
+written_out = { SECOND_END_FASTQ = "_2.fastq", UNPAIRED_FASTQ = ".unpaired.fastq" }
+
+[verb.sam-to-fastq-with-tags]
+group = "split-and-merge"
+out = ".fastq"
+written_out = { SECOND_END_FASTQ = "_2.fastq", UNPAIRED_FASTQ = ".unpaired.fastq" }
 
 [verb.bam-to-bfq]
 group = "split-and-merge"

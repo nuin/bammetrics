@@ -568,6 +568,12 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "sam-to-fastq-with-tags",
         "writes FASTQ files",
     ),
+    ("RevertSam", "revert-sam", "has no stage in this build yet"),
+    (
+        "BamToBfq",
+        "bam-to-bfq",
+        "writes binary fastq files in chunks",
+    ),
 ];
 
 fn root() -> PathBuf {
@@ -856,7 +862,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 40));
+    assert_eq!((CASES.len(), REFUSED.len()), (53, 45));
 }
 
 #[test]

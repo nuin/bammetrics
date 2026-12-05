@@ -74,7 +74,7 @@ fn tools_lists_92() {
         .and_then(|rows| rows.get("tools"))
         .and_then(Json::as_array)
         .expect("rows.tools");
-    assert_eq!(tools.len(), 93);
+    assert_eq!(tools.len(), 98);
 }
 
 #[test]

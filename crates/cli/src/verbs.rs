@@ -1224,14 +1224,11 @@ impl Verb {
         registry::find(self.class).expect("every verb names a registered tool")
     }
 
-    /// The Picard option `-o` names for a [`Files::Bam`] verb: the verb's
-    /// `output_option` when it is not `OUTPUT` (`bam-to-bfq`: `ANALYSIS_DIR`),
-    /// else `OUTPUT`, or the file row of a tool that has no `OUTPUT`
-    /// (`sam-to-fastq` writes `FASTQ`).
+    /// The Picard option `-o` names for a [`Files::Bam`] verb: `OUTPUT`, or
+    /// the file row of a tool that has no `OUTPUT` (`sam-to-fastq` writes
+    /// `FASTQ`). A verb whose `-o` fills a value option (`bam-to-bfq`:
+    /// `ANALYSIS_DIR`) names it in `output_option`.
     fn bam_output(&self) -> &'static str {
-        if self.output_option != "OUTPUT" {
-            return self.output_option;
-        }
         let tool = self.tool();
         let rejects_output = tool
             .table_with_rejected()
@@ -2238,7 +2235,12 @@ impl Verb {
         let tool = self.tool();
         let output = tool.output_name();
         if self.files == Files::Bam {
-            picard.push(format!("{}={}", self.bam_output(), path.display()));
+            let option = if self.output_option == "OUTPUT" {
+                self.bam_output()
+            } else {
+                self.output_option
+            };
+            picard.push(format!("{option}={}", path.display()));
             return;
         }
         if self.files == Files::Single {

@@ -55,6 +55,7 @@ set-nm-md-and-uq-tags                              SetNmMdAndUqTags
 set-nm-and-uq-tags                                 SetNmAndUqTags
 add-or-replace-read-groups                         AddOrReplaceReadGroups
 revert-original-base-qualities-and-add-mate-cigar  RevertOriginalBaseQualitiesAndAddMateCigar
+revert-sam                                         RevertSam
 split-sam-by-library                               SplitSamByLibrary
 split-sam-by-number-of-reads                       SplitSamByNumberOfReads
 gather-bam-files                                   GatherBamFiles
@@ -99,6 +100,8 @@ lift-over-interval-list                            LiftOverIntervalList
 extract-sequences                                  ExtractSequences
 sort-gff                                           SortGff
 fastq-to-sam                                       FastqToSam
+sam-to-fastq                                       SamToFastq
+sam-to-fastq-with-tags                             SamToFastqWithTags
 bam-to-bfq                                         BamToBfq
 
 Other verbs:
