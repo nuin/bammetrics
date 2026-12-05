@@ -51,6 +51,10 @@ const REF_FLAT: &str = "g1\tt1\tchr1\t+\t900\t1500\t950\t1400\t2\t900,1150,\t110
 /// Registered tools this test does not run: the tool, then why.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "NormalizeFasta",
+        "writes a FASTA: no metrics file, no row, no column",
+    ),
+    (
         "FifoBuffer",
         "copies standard input to standard output: no fixture, no metrics file, no column",
     ),
@@ -111,6 +115,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a sorted VCF: no metrics file, no row, no column",
     ),
     (
+        "LiftoverVcf",
+        "writes a lifted VCF and a reject VCF: no metrics file, no row, no column",
+    ),
+    (
         "MergeVcfs",
         "writes a VCF merged from several: no metrics file, no row, no column",
     ),
@@ -121,6 +129,18 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "MergePedIntoVcf",
         "writes a VCF with zCall genotypes: no metrics file, no row, no column",
+    ),
+    (
+        "LiftOverIntervalList",
+        "writes interval lists: no metrics file, no column of the glossary",
+    ),
+    (
+        "ExtractSequences",
+        "writes a FASTA: no metrics file, no row, no column beyond the count of sequences",
+    ),
+    (
+        "SortGff",
+        "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
     ),
     (
         "MergeSamFiles",

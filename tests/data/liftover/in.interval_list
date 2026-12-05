@@ -1,0 +1,25 @@
+@HD	VN:1.6
+@SQ	SN:s1	LN:6000	M5:052f66f3912ad2fabcdebadbdd018e69	AS:src	SP:synthetic	UR:src.fa
+@SQ	SN:s2	LN:4000	M5:2bcfbadc99854639bf0c7214c0e7a87e	AS:src	SP:synthetic	UR:src.fa
+@SQ	SN:s3	LN:600	M5:9de2e0a7aceb3d9f62bba45fbb6a72b5	AS:src	SP:synthetic	UR:src.fa
+s1	101	200	+	inside
+s1	101	200	-	inside_minus
+s1	101	200	+	inside
+s1	995	1015	+	source_gap
+s1	981	1001	+	gap_20_of_21
+s1	982	1001	+	gap_19_of_20
+s1	983	1002	+	gap_18_of_20
+s1	1991	2010	+	target_gap
+s1	1	10	+	contig_start
+s1	500	500	+	one_base
+s1	3101	3200	+	minus_chain
+s1	3101	3200	-	minus_chain_minus
+s1	5991	6000	+	contig_end
+s1	4351	4450	+	minus_gap
+s2	101	200	+	.
+s2	521	580	+	two_chains
+s2	2501	2600	+	in_gap
+s2	3991	4000	-	edge_minus
+s2	2301	2700	+	below
+zz	1	10	+	unknown_contig
+s1	50	60	+	unsorted

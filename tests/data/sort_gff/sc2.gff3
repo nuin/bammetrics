@@ -1,0 +1,7 @@
+##gff-version 3
+c1	src	gene	1	5	100000000000	+	3	ID=a
+c1	src	gene	2	5	1e-5	+	.	ID=b
+c1	src	gene	3	5	0x1p3	+	.	ID=c
+c1	src	gene	4	5	-0.0	+	.	ID=d
+c1	src	gene	5	5	Infinity	+	.	ID=e
+c1	src	gene	6	7	1.5d	+	.	ID=f

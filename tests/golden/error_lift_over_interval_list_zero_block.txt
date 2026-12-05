@@ -1,0 +1,12 @@
+## argv
+LiftOverIntervalList
+I=tests/data/liftover/zero_block.interval_list
+O=OUT/lifted.interval_list
+SD=tests/data/liftover/tgt.dict
+CHAIN=tests/data/liftover/chain.txt
+## exit
+1
+## stdout
+## stderr
+INFO	LiftOverIntervalList	Lifting over 2 intervals, encompassing 121 bases.
+bammetrics: Should have been some intersection.

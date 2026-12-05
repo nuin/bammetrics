@@ -1,0 +1,9 @@
+@HD	VN:1.6
+@SQ	SN:c1	LN:66
+@SQ	SN:c2	LN:20
+@SQ	SN:c3	LN:39
+c1	1	12	+	first
+c2	5	20	-	reverse
+c3	10	9	+	empty
+c1	31	66	-	c1_tail
+c3	1	39	+	whole c3

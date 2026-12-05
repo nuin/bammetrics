@@ -23,6 +23,8 @@ use crate::verbs::Verb;
 
 /// The kind of a VCF a `write` step writes.
 pub const KIND: &str = "vcf";
+/// The kind of the reject VCF of a `liftover-vcf` step.
+pub const REJECT_KIND: &str = "reject";
 
 /// True for a verb whose tool is a tap of a variant stream.
 pub(crate) fn is_tap(verb: &Verb) -> bool {
@@ -106,7 +108,8 @@ pub(in crate::chain) fn with_tmp_dir(
 }
 
 /// A transform of a variant stream (`make-sites-only-vcf`): it writes no
-/// file; the stream it leaves goes on to the steps after it.
+/// file but `liftover-vcf`'s `REJECT`; the stream it leaves goes on to the
+/// steps after it.
 pub(super) fn transform_step(
     cx: &Context,
     mut draft: Draft,
@@ -123,7 +126,32 @@ pub(super) fn transform_step(
         )));
     }
     let (argv, inv) = step_invocation(cx, &mut draft, verb, &[])?;
+    if tool.name == bammetrics_core::liftover_vcf::TOOL.name
+        && inv.get("REFERENCE_SEQUENCE").is_none()
+    {
+        // The target is not the chain's reference: the chain's -R is never
+        // taken for it, and in the short form the last step's -R is the
+        // chain's.
+        return Err(draft
+            .usage("the target reference is the step's own --reference-sequence FASTA")
+            .hint(
+                "give it after + liftover-vcf: bammetrics chain IN.vcf -o OUT.vcf.gz + \
+                 liftover-vcf --chain C --reject R.vcf --reference-sequence FASTA",
+            ));
+    }
     stage::variant::VariantStep::tool_transform(tool, &inv).map_err(|e| draft.core(verb, &e))?;
+    let files = if tool.name == bammetrics_core::liftover_vcf::TOOL.name {
+        bammetrics_core::liftover_vcf::step_files(&inv)
+            .map_err(|e| draft.core(verb, &e))?
+            .into_iter()
+            .map(|path| PlannedFile {
+                path,
+                kind: REJECT_KIND,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let planned = Planned {
         number: draft.number,
         verb: verb.name,
@@ -133,7 +161,7 @@ pub(super) fn transform_step(
         reads: position.reads,
         leaves: position.leaves,
         segment: position.segment,
-        files: Vec::new(),
+        files,
         late_prefix: None,
         stdout: false,
         command: Some(inv.command),
@@ -146,6 +174,47 @@ pub(super) fn transform_step(
         inputs: inv.inputs,
     };
     Ok((planned, false))
+}
+
+/// The refusal of an index on a stream `liftover-vcf --disable-sort`
+/// leaves unsorted: the index writer fails on the first record out of
+/// order, after the whole read. `sort-vcf` sorts the stream again.
+pub(super) fn refuse_index_on_unsorted(steps: &[Planned]) -> Result<(), VerbError> {
+    let mut unsorted: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
+    for step in steps {
+        let reads = unsorted.get(step.reads.as_str()).copied().unwrap_or(false);
+        let tool = step.tool.map(|tool| tool.name);
+        if let Some(leaves) = &step.leaves {
+            let state = if tool == Some(bammetrics_core::liftover_vcf::TOOL.name) {
+                disable_sort(step)
+            } else if tool == Some(bammetrics_core::sort_vcf::TOOL.name) {
+                false
+            } else {
+                reads
+            };
+            unsorted.insert(leaves.as_str(), state);
+        }
+        if reads && let Some(index) = step.files.iter().find(|file| file.kind == "index") {
+            return Err(super::usage(format!(
+                "{}: {} is an index, and liftover-vcf --disable-sort leaves the records \
+                 unsorted",
+                step.label,
+                index.path.display()
+            ))
+            .hint("drop --disable-sort, or put + sort-vcf after liftover-vcf")
+            .hint("or write a VCF with no index: write OUT.vcf.gz without --index"));
+        }
+    }
+    Ok(())
+}
+
+/// `DISABLE_SORT=true` on the step, as the tool and the planner read it.
+fn disable_sort(step: &Planned) -> bool {
+    step.argv
+        .iter()
+        .rev()
+        .find_map(|arg| arg.strip_prefix("DISABLE_SORT="))
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"))
 }
 
 /// The refusal of the transform of `row` under the chain's `stringency`:
@@ -272,7 +341,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
              write, the taps variant-calling, genotype-concordance and \
              find-mendelian-violations, the transforms \
              make-sites-only-vcf, rename-sample-in-vcf, update-vcf-sequence-dictionary, \
-             filter-vcf, fix-vcf-header, sort-vcf and merge-ped-into-vcf, and the split split-vcfs",
+             filter-vcf, fix-vcf-header, sort-vcf, liftover-vcf and merge-ped-into-vcf, and the split \
+             split-vcfs",
             verb.class, verb.input
         ))
         .hint(format!(
@@ -295,7 +365,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
         Kind::Variants => error.hint(
             "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf, \
              rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf, fix-vcf-header, \
-             sort-vcf and merge-ped-into-vcf are transforms, split-vcfs a split, variant-calling, \
+             sort-vcf, liftover-vcf and merge-ped-into-vcf are transforms, split-vcfs a split, \
+             variant-calling, \
              genotype-concordance and find-mendelian-violations are taps",
         ),
         Kind::Alignments => error.hint(format!(

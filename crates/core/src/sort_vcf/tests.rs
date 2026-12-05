@@ -648,3 +648,61 @@ fn short_runs_hold_no_record() {
     assert_eq!(got, expected);
     assert_eq!(most, 0);
 }
+
+/// The tie key `Pushing` gives each of 20,000 records of one place, in
+/// push order, at parallelism 4 in runs of `run`: the record's place in
+/// the sorted output, since the ties are 0 to 19,999.
+pub(crate) fn pushed_ties_of_one_place(run: usize) -> Vec<u64> {
+    let dir = scratch(&format!("ties-{run}"));
+    let temp = TempDir::new(Some(&dir), "sort-vcf");
+    let header = VcfHeader::read(&mut header(CONTIGS, "", &["A", "B"]).as_bytes()).expect("h");
+    let mut pushing = Pushing::new(
+        VcfSorter::new(&temp, 7_000, 1),
+        DirRef::Borrowed(&temp),
+        Comparator::of_header(&header),
+        run as i64,
+    );
+    pushing.parallelism = 4;
+    for i in 0..20_000 {
+        pushing
+            .push(0, record("c1", 7, &format!("r{i}")).trim_end())
+            .expect("push");
+    }
+    let mut ties = vec![0u64; 20_000];
+    for (at, item) in pushing.finish().expect("finish").enumerate() {
+        let item = item.expect("item");
+        let i: usize = item.line.split('\t').nth(2).unwrap()[1..].parse().unwrap();
+        ties[i] = at as u64;
+    }
+    drop(temp);
+    let _ = std::fs::remove_dir_all(&dir);
+    ties
+}
+
+/// FNV-1a over the ties as little-endian bytes.
+pub(crate) fn fingerprint(ties: &[u64]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in ties.iter().flat_map(|t| t.to_le_bytes()) {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
+}
+
+/// The tie keys of 20,000 records of one place at parallelism 4: runs of
+/// 8,000 keep push order, runs of 20,000 take `parallelSort`'s order.
+/// `sorting_collection::tests` pins the same two fingerprints.
+#[test]
+fn pushed_ties_of_one_place_are_pinned() {
+    let short = pushed_ties_of_one_place(8_000);
+    assert!(short.iter().enumerate().all(|(i, t)| i as u64 == *t));
+    assert_eq!(fingerprint(&short), 0x3329_1c75_e5db_baa5);
+    let long = pushed_ties_of_one_place(20_000);
+    assert_eq!(
+        long.iter()
+            .enumerate()
+            .filter(|(i, t)| *i as u64 != **t)
+            .count(),
+        10_000
+    );
+    assert_eq!(fingerprint(&long), 0x8e48_8d9c_dd8d_c225);
+}

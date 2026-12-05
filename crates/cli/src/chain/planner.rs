@@ -225,8 +225,9 @@ impl Source {
     /// not opened.
     pub fn of(chain: &Chain) -> Result<Self, VerbError> {
         if chain.stream == bammetrics_core::stage::Kind::Variants {
-            // A VCF is told by its text; only `sort-vcf` holds its
-            // records, and its estimate needs the size and the compression.
+            // A VCF is told by its text; only `sort-vcf` and
+            // `liftover-vcf` hold its records, and their estimate needs the
+            // size and the compression.
             return Ok(Self {
                 kind: "VCF",
                 bytes: std::fs::metadata(&chain.source_path).ok().map(|m| m.len()),
@@ -534,7 +535,14 @@ pub fn estimate(chain: &Chain) -> Result<Estimate, VerbError> {
                 order = sorted;
                 first_stage = false;
             }
-            (Role::Transform, Some(name)) if name == sort_vcf::TOOL.name => {
+            // `liftover-vcf` holds its lifted lines as `sort-vcf` holds its
+            // records, unless DISABLE_SORT streams them.
+            (Role::Transform, Some(name))
+                if name == sort_vcf::TOOL.name
+                    || (name == bammetrics_core::liftover_vcf::TOOL.name
+                        && !picard_value(step, "DISABLE_SORT")
+                            .is_some_and(|v| v.eq_ignore_ascii_case("true"))) =>
+            {
                 let sort = vcf_sort(step, &source);
                 let memory = held_before.map(|before| BASE_MEMORY + resident(sort.held) + before);
                 held_before = Some(resident(sort.held));

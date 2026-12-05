@@ -161,6 +161,77 @@ fn split_java_on(line: &str, delimiter: impl Fn(char) -> bool + Copy) -> Vec<&st
     fields
 }
 
+/// A text file streamed line by line as `BufferedReader.readLine` reads
+/// it (W19: the UCSC chain file and the GFF3 file, which can run to
+/// gigabytes): lines ended by `\n`, `\r` or `\r\n`, an unterminated last
+/// line returned and counted, each line decoded by [`java_utf8`], a line
+/// over the cap an error.
+pub(crate) struct LineReader<R> {
+    inner: R,
+    bytes: Vec<u8>,
+    max_line_bytes: usize,
+    lines: u64,
+}
+
+impl<R: std::io::BufRead> LineReader<R> {
+    pub(crate) fn new(inner: R, max_line_bytes: usize) -> Self {
+        Self {
+            inner,
+            bytes: Vec::new(),
+            max_line_bytes,
+            lines: 0,
+        }
+    }
+
+    /// `LineNumberReader.getLineNumber`: the lines returned so far.
+    pub(crate) fn line_number(&self) -> u64 {
+        self.lines
+    }
+
+    /// The next line, `None` at the end of the input.
+    pub(crate) fn next_line(&mut self) -> std::io::Result<Option<String>> {
+        self.bytes.clear();
+        let mut ended = false;
+        loop {
+            let buffer = self.inner.fill_buf()?;
+            if buffer.is_empty() {
+                break;
+            }
+            let (take, end) = match buffer.iter().position(|&b| b == b'\n' || b == b'\r') {
+                Some(at) => (at, Some(buffer[at])),
+                None => (buffer.len(), None),
+            };
+            if self.bytes.len() + take > self.max_line_bytes {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!(
+                        "line {} is over {} bytes",
+                        self.lines + 1,
+                        self.max_line_bytes
+                    ),
+                ));
+            }
+            self.bytes.extend_from_slice(&buffer[..take]);
+            match end {
+                None => self.inner.consume(take),
+                Some(b) => {
+                    self.inner.consume(take + 1);
+                    if b == b'\r' && self.inner.fill_buf()?.first() == Some(&b'\n') {
+                        self.inner.consume(1);
+                    }
+                    ended = true;
+                    break;
+                }
+            }
+        }
+        if !ended && self.bytes.is_empty() {
+            return Ok(None);
+        }
+        self.lines += 1;
+        Ok(Some(java_utf8(&self.bytes)))
+    }
+}
+
 /// `line.split("\\s")`: one field per [`is_java_space`] character.
 pub(crate) fn split_java_space(line: &str) -> Vec<&str> {
     split_java_on(line, is_java_space)
@@ -223,6 +294,25 @@ mod tests {
         assert_eq!(split_java_tab("a b"), ["a b"]);
         assert_eq!(split_java_tab(""), [""]);
         assert!(split_java_tab("\t").is_empty());
+    }
+
+    #[test]
+    fn streamed_lines_end_and_count_as_line_number_reader() {
+        // A one-byte buffer splits `\r\n` across two reads.
+        let text: &[u8] = b"a\r\nb\rc\n\nd\xff";
+        let mut lines = LineReader::new(std::io::BufReader::with_capacity(1, text), 8);
+        let mut seen = Vec::new();
+        while let Some(line) = lines.next_line().unwrap() {
+            seen.push(line);
+        }
+        assert_eq!(seen, ["a", "b", "c", "", "d\u{FFFD}"]);
+        // Picard 3.5.0 counts an unterminated last line (probe: a chain
+        // cut after `100 0 0` fails `at line 2`).
+        assert_eq!(lines.line_number(), 5);
+        let mut long = LineReader::new(&b"abc\n123456789"[..], 8);
+        assert_eq!(long.next_line().unwrap().as_deref(), Some("abc"));
+        let error = long.next_line().unwrap_err().to_string();
+        assert_eq!(error, "line 2 is over 8 bytes");
     }
 
     #[test]

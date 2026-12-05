@@ -1,4 +1,4 @@
-# 630 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 659 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -89,6 +89,7 @@ chain_vcf_corners
 chain_vcf_filter
 chain_vcf_filter_no_contigs
 chain_vcf_fix_header
+chain_vcf_liftover
 chain_vcf_merge_ped
 chain_vcf_out_gz
 chain_vcf_out_plain
@@ -155,6 +156,7 @@ error_chain_combine_genotyping_array_vcfs_on_bam
 error_chain_cram_no_reference
 error_chain_empty_prefix
 error_chain_empty_step
+error_chain_extract_sequences
 error_chain_fifo_buffer
 error_chain_filter_sam_reads_reads_files
 error_chain_filter_vcf_on_bam
@@ -170,6 +172,9 @@ error_chain_interval_list_tools
 error_chain_keep_and_write
 error_chain_keep_on_chain
 error_chain_keep_on_tap
+error_chain_lift_over_interval_list
+error_chain_liftover_vcf_on_bam
+error_chain_liftover_vcf_reference
 error_chain_materialize_further_input
 error_chain_materialize_index_depth_cram
 error_chain_materialize_index_is_input
@@ -187,6 +192,7 @@ error_chain_multiple_metrics_clash
 error_chain_no_source
 error_chain_no_step
 error_chain_non_n_fasta_size
+error_chain_normalize_fasta
 error_chain_not_a_step
 error_chain_one_file_twice
 error_chain_output_through_missing_directory
@@ -215,6 +221,7 @@ error_chain_scatter_intervals_by_ns
 error_chain_set_nm_md_and_uq_tags_no_reference
 error_chain_short_form_qc_write_option
 error_chain_short_form_step_after_qc
+error_chain_sort_gff
 error_chain_sort_vcf_on_bam
 error_chain_split_no_total
 error_chain_split_vcfs_cut_gzip
@@ -288,6 +295,8 @@ error_downsample_sam_strategy
 error_duplicate_by_tile_level
 error_exon_coverage_feature
 error_exon_coverage_no_annotation
+error_extract_sequences_dictionary
+error_extract_sequences_line_length_zero
 error_filter_sam_reads_intervals_without_mc
 error_filter_sam_reads_javascript
 error_filter_sam_reads_no_list
@@ -315,6 +324,11 @@ error_interval_list_tools_no_second_input
 error_interval_list_tools_padding
 error_interval_list_tools_vcf
 error_jumping_library_assume_sorted
+error_lift_over_interval_list_input_output
+error_lift_over_interval_list_missing_contig
+error_lift_over_interval_list_zero_block
+error_liftover_vcf_missing_contig
+error_liftover_vcf_same_files
 error_make_sites_only_vcf_missing
 error_make_vcf_sample_name_map_two_samples
 error_mark_duplicates_assume_both
@@ -333,6 +347,8 @@ error_missing_file
 error_mt_copy_number_no_mt_contig
 error_no_input
 error_non_n_fasta_size_no_dict
+error_normalize_fasta_line_length_zero
+error_normalize_fasta_same_file
 error_oxog_contexts
 error_oxog_no_read_groups
 error_picard_threads_maximum
@@ -382,6 +398,9 @@ error_sequencing_artifact_no_reference
 error_set_nm_md_and_uq_tags_input_output
 error_set_nm_md_and_uq_tags_no_reference
 error_set_nm_md_and_uq_tags_queryname
+error_sort_gff_extension
+error_sort_gff_no_version
+error_sort_gff_trailing_semicolon
 error_sort_sam_cram_absent_contig
 error_sort_sam_cram_index
 error_sort_sam_cram_output
@@ -467,6 +486,8 @@ picard_duplicate_metrics_rejects_output
 picard_duplicate_metrics_stdout
 picard_exon_coverage
 picard_exon_coverage_bed12_stdout
+picard_extract_sequences
+picard_extract_sequences_gz
 picard_filter_sam_reads_aligned
 picard_filter_sam_reads_read_list
 picard_filter_sam_reads_tags
@@ -511,6 +532,10 @@ picard_jumping_library_stdout
 picard_jumping_library_two_inputs
 picard_library_complexity
 picard_library_complexity_stdout
+picard_lift_over_interval_list
+picard_lift_over_interval_list_pct
+picard_liftover_vcf
+picard_liftover_vcf_recover
 picard_make_sites_only_vcf
 picard_make_sites_only_vcf_lenient
 picard_make_sites_only_vcf_samples
@@ -540,6 +565,7 @@ picard_multiple_metrics_no_output
 picard_multiple_metrics_programs
 picard_non_n_fasta_size
 picard_non_n_fasta_size_intervals
+picard_normalize_fasta
 picard_oxog_metrics
 picard_oxog_metrics_contexts_stdout
 picard_position_based_downsample_sam
@@ -578,6 +604,8 @@ picard_set_nm_md_and_uq_tags_cram
 picard_set_nm_md_and_uq_tags_sam
 picard_sex_check
 picard_sex_check_stdout
+picard_sort_gff
+picard_sort_gff_spilled
 picard_sort_sam_coordinate_index
 picard_sort_sam_cram
 picard_sort_sam_duplicate
@@ -613,6 +641,7 @@ picard_view_sam_sam
 picard_wgs_metrics_cram
 plan_chain_materialize
 plan_chain_vcf
+plan_chain_vcf_liftover
 plan_chain_vcf_merge_ped
 plan_chain_vcf_sites_split
 qc_also

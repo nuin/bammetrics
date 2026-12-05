@@ -69,6 +69,7 @@ interval-list-to-bed                               IntervalListToBed
 vcf-to-interval-list                               VcfToIntervalList
 scatter-intervals-by-ns                            ScatterIntervalsByNs
 non-n-fasta-size                                   NonNFastaSize
+normalize-fasta                                    NormalizeFasta
 merge-sam-files                                    MergeSamFiles
 reorder-sam                                        ReorderSam
 fix-mate-information                               FixMateInformation
@@ -87,10 +88,14 @@ filter-vcf                                         FilterVcf
 fix-vcf-header                                     FixVcfHeader
 gather-vcfs                                        GatherVcfs
 sort-vcf                                           SortVcf
+liftover-vcf                                       LiftoverVcf
 merge-vcfs                                         MergeVcfs
 find-mendelian-violations                          FindMendelianViolations
 combine-genotyping-array-vcfs                      CombineGenotypingArrayVcfs
 merge-ped-into-vcf                                 MergePedIntoVcf
+lift-over-interval-list                            LiftOverIntervalList
+extract-sequences                                  ExtractSequences
+sort-gff                                           SortGff
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

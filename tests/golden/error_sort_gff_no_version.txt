@@ -1,0 +1,9 @@
+## argv
+SortGff
+I=tests/data/sort_gff/d_fail.gff3
+O=OUT/sorted.gff3
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.IllegalArgumentException: Input file tests/data/sort_gff/d_fail.gff3 cannot be read by Gff3Codec

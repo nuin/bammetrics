@@ -125,9 +125,28 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("ZC_VCF_GZ", "tests/data/zcall/sample.vcf.gz"),
     ("ZC_TWO", "tests/data/zcall/two_samples.vcf"),
     ("ZC_PED", "tests/data/zcall/z.ped"),
+    (
+        "SG_BASIC",
+        "tests/data/sort_gff/basic.unsorted.with.comments.and.directives.gff3",
+    ),
+    ("SG_BASIC_PLAIN", "tests/data/sort_gff/basic.unsorted.gff3"),
+    ("SG_REVERSE", "tests/data/sort_gff/reverse.dict"),
+    ("SG_H", "tests/data/sort_gff/h.gff3"),
+    ("SG_A", "tests/data/sort_gff/a.gff3"),
+    ("SG_WS", "tests/data/sort_gff/ws.gff3"),
+    ("SG_TRAILING", "tests/data/sort_gff/b_fail.gff3"),
+    ("SG_NO_VERSION", "tests/data/sort_gff/d_fail.gff3"),
     ("ZC_BAD_PED", "tests/data/zcall/bad.ped"),
     ("ZC_MAP", "tests/data/zcall/z.map"),
     ("ZC_THR", "tests/data/zcall/z.thresholds"),
+    ("LO_IN", "tests/data/liftover/in.interval_list"),
+    ("LO_CHAIN", "tests/data/liftover/chain.txt"),
+    ("LO_CHAIN_MISSING", "tests/data/liftover/chain_missing.txt"),
+    ("LO_DICT", "tests/data/liftover/tgt.dict"),
+    (
+        "LO_ZERO_BLOCK",
+        "tests/data/liftover/zero_block.interval_list",
+    ),
     ("VG_C1_GZ", "tests/data/vcf_gather/c1.vcf.gz"),
     ("VG_C2_GZ", "tests/data/vcf_gather/c2.vcf.gz"),
     ("VG_C3_GZ", "tests/data/vcf_gather/c3.vcf.gz"),
@@ -136,6 +155,12 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VG_C3", "tests/data/vcf_gather/c3.vcf"),
     ("VG_LIST", "tests/data/vcf_gather/shards.list"),
     ("VG_NOCONTIGS", "tests/data/vcf_gather/nocontigs.vcf"),
+    ("LV_CALLS_GZ", "tests/data/liftover/calls.vcf.gz"),
+    ("LV_CALLS", "tests/data/liftover/calls.vcf"),
+    ("LV_MISSING", "tests/data/liftover/missing.vcf"),
+    ("LV_CHAIN_MISSING", "tests/data/liftover/chain_missing.txt"),
+    ("LV_CHAIN", "tests/data/liftover/chain.txt"),
+    ("LV_TGT", "tests/data/liftover/tgt.fa"),
     ("VS_SHUFFLED_GZ", "tests/data/vcf_sort/shuffled.vcf.gz"),
     ("VS_SHUFFLED", "tests/data/vcf_sort/shuffled.vcf"),
     ("VS_PART_A", "tests/data/vcf_sort/part_a.vcf"),
@@ -1108,6 +1133,19 @@ pub const MATE_FILTER_CASES: &[Case] = &[
     case!("error_chain_filter_sam_reads_reads_files", "chain", "MF_QN", "+", "filter-sam-reads", "--filter", "includeAligned", "--write-reads-files", "+", "write", "OUT/out.bam"),
 ];
 
+/// Wave W19: `NormalizeFasta` on `tests/data/n_runs.fa` (with its `.fai` and
+/// `.dict`): the Picard face, the verb, a name cut at whitespace through the
+/// `.fai`, and the errors.
+#[rustfmt::skip]
+pub const NORMALIZE_FASTA_CASES: &[Case] = &[
+    case!("picard_normalize_fasta", "NormalizeFasta", "I=NR", "O=OUT/normalized.fa", "LINE_LENGTH=60"),
+    case!("verb_normalize_fasta", "normalize-fasta", "NR", "-o", "OUT/v.fa", "--line-length", "30"),
+    case!("verb_normalize_fasta_truncate", "normalize-fasta", "NR", "-o", "OUT/t.fa", "--truncate-sequence-names-at-whitespace"),
+    case!("error_normalize_fasta_line_length_zero", "NormalizeFasta", "I=NR", "O=OUT/z.fa", "LINE_LENGTH=0"),
+    case!("error_normalize_fasta_same_file", "NormalizeFasta", "I=NR", "O=NR"),
+    case!("error_chain_normalize_fasta", "chain", "MD", "-o", "OUT/s", "+", "normalize-fasta"),
+];
+
 /// Wave W12: `ScatterIntervalsByNs` and `NonNFastaSize` on
 /// `tests/data/n_runs.fa` (`tests/concordance/n_run_refs.py --fixtures`),
 /// and `qc --panel` with an interval list: gzip, and the ACGTmer list
@@ -1137,6 +1175,20 @@ pub const N_RUNS_CASES: &[Case] = &[
     case!("qc_panel_bed_gz", "qc", "IS", "-o", "OUT/sample", "--preset", "clinical-panel", "--panel", "BED_GZ", "-R", "REF", "--date", "2026-01-02 03:04:05 UTC"),
     case!("error_qc_panel_gzip_misnamed", "qc", "IS", "-o", "OUT/sample", "--panel", "BED_BGZ"),
     case!("error_qc_panel_bed_as_interval_list", "qc", "IS", "-o", "OUT/sample", "--panel", "BED_AS_IL"),
+];
+
+/// Wave W19: `ExtractSequences` on `tests/data/n_runs.fa` and
+/// `tests/data/extract_sequences.interval_list` (both strands, an empty
+/// interval, a whole contig, names with spaces).
+#[rustfmt::skip]
+pub const EXTRACT_CASES: &[Case] = &[
+    case!("picard_extract_sequences", "ExtractSequences", "INTERVAL_LIST=tests/data/extract_sequences.interval_list", "R=NR", "O=OUT/e.fa", "LINE_LENGTH=20"),
+    case!("verb_extract_sequences", "extract-sequences", "--interval-list", "tests/data/extract_sequences.interval_list", "-R", "NR", "-o", "OUT/e.fa"),
+    case!("picard_extract_sequences_gz", "ExtractSequences", "INTERVAL_LIST=tests/data/extract_sequences.interval_list", "R=NR", "O=OUT/e.fa.gz", "LINE_LENGTH=-7"),
+    case!("error_verb_extract_sequences_format", "extract-sequences", "--interval-list", "tests/data/extract_sequences.interval_list", "-R", "NR", "-o", "OUT/e.fa", "--line-length", "1000", "--format", "json"),
+    case!("error_extract_sequences_dictionary", "ExtractSequences", "INTERVAL_LIST=tests/data/extract_sequences_short_dict.interval_list", "R=NR", "O=OUT/e.fa"),
+    case!("error_extract_sequences_line_length_zero", "ExtractSequences", "INTERVAL_LIST=tests/data/extract_sequences.interval_list", "R=NR", "O=OUT/e.fa", "LINE_LENGTH=0"),
+    case!("error_chain_extract_sequences", "chain", "MD", "-o", "OUT/s", "+", "extract-sequences"),
 ];
 
 /// Wave W13: `MergeSamFiles` and `ReorderSam` on the fixture BAMs and the
@@ -1488,6 +1540,40 @@ pub const SORT_VCF_CASES: &[Case] = &[
     case!("error_sort_vcf_records_in_ram", "sort-vcf", "VS_SHUFFLED", "--max-records-in-ram", "0", "-o", "OUT/sorted.vcf"),
     case!("chain_vcf_sort", "chain", "VS_SHUFFLED", "sort-vcf", "-o", "OUT/r.vcf.gz"),
     case!("error_chain_sort_vcf_on_bam", "chain", "MD", "sort-vcf", "-o", "OUT/r"),
+];
+
+/// `LiftoverVcf` (wave W19) on tests/data/liftover
+/// (tests/data/make_liftover_vcf_fixtures.py): the Picard face, the verb,
+/// the chain transform and its plan, the errors and the refusals.
+#[rustfmt::skip]
+pub const LIFTOVER_VCF_CASES: &[Case] = &[
+    case!("picard_liftover_vcf", "LiftoverVcf", "I=LV_CALLS", "O=OUT/lifted.vcf", "REJECT=OUT/rejected.vcf", "C=LV_CHAIN", "R=LV_TGT"),
+    case!("picard_liftover_vcf_recover", "LiftoverVcf", "I=LV_CALLS_GZ", "O=OUT/lifted.vcf.gz", "REJECT=OUT/rejected.vcf.gz", "C=LV_CHAIN", "R=LV_TGT", "RECOVER_SWAPPED_REF_ALT=true", "WRITE_ORIGINAL_POSITION=true", "WRITE_ORIGINAL_ALLELES=true", "MAX_RECORDS_IN_RAM=7"),
+    case!("verb_liftover_vcf", "liftover-vcf", "LV_CALLS", "--chain", "LV_CHAIN", "-R", "LV_TGT", "--reject", "OUT/rejected.vcf", "--disable-sort", "--verbosity", "WARNING", "-o", "OUT/lifted.vcf"),
+    case!("error_liftover_vcf_missing_contig", "LiftoverVcf", "I=LV_MISSING", "O=OUT/lifted.vcf", "REJECT=OUT/rejected.vcf", "C=LV_CHAIN_MISSING", "R=LV_TGT"),
+    case!("error_liftover_vcf_index_disable_sort", "liftover-vcf", "LV_CALLS", "--chain", "LV_CHAIN", "-R", "LV_TGT", "--reject", "OUT/rejected.vcf", "--disable-sort", "--create-index", "-o", "OUT/lifted.vcf"),
+    case!("error_liftover_vcf_same_files", "LiftoverVcf", "I=LV_CALLS", "O=OUT/lifted.vcf", "REJECT=OUT/lifted.vcf", "C=LV_CHAIN", "R=LV_TGT"),
+    case!("chain_vcf_liftover", "chain", "LV_CALLS", "-o", "OUT/r.vcf.gz", "+", "liftover-vcf", "--chain", "LV_CHAIN", "--reference-sequence", "LV_TGT", "--reject", "OUT/rejected.vcf", "--verbosity", "ERROR"),
+    case!("plan_chain_vcf_liftover", "chain", "LV_CALLS", "-o", "OUT/r.vcf.gz", "+", "liftover-vcf", "--chain", "LV_CHAIN", "--reference-sequence", "LV_TGT", "--reject", "OUT/rejected.vcf", "--dry-run"),
+    case!("error_chain_liftover_vcf_reference", "chain", "LV_CALLS", "liftover-vcf", "--chain", "LV_CHAIN", "--reject", "OUT/rejected.vcf", "-R", "LV_TGT", "-o", "OUT/r.vcf.gz"),
+    case!("error_chain_liftover_vcf_on_bam", "chain", "MD", "liftover-vcf", "--chain", "LV_CHAIN", "--reject", "OUT/rejected.vcf", "-o", "OUT/r"),
+];
+
+/// `SortGff` (wave W19) on tests/data/sort_gff
+/// (tests/data/make_sort_gff_fixtures.py): the Picard face and the verb,
+/// a dictionary, the round trip past `nRecordsInMemory`, the errors, and
+/// the chain refusal.
+#[rustfmt::skip]
+pub const SORT_GFF_CASES: &[Case] = &[
+    case!("picard_sort_gff", "SortGff", "I=SG_BASIC", "O=OUT/sorted.gff3"),
+    case!("picard_sort_gff_spilled", "SortGff", "I=SG_A", "O=OUT/sorted.gff3", "nRecordsInMemory=1"),
+    case!("verb_sort_gff", "sort-gff", "SG_H", "-o", "OUT/sorted.gff3"),
+    case!("verb_sort_gff_dictionary", "sort-gff", "SG_BASIC_PLAIN", "--sequence-dictionary", "SG_REVERSE", "--n-records-in-memory", "2", "-o", "OUT/sorted.gff3"),
+    case!("error_sort_gff_trailing_semicolon", "SortGff", "I=SG_TRAILING", "O=OUT/sorted.gff3"),
+    case!("error_sort_gff_spilled_id", "sort-gff", "SG_WS", "--nrecordsinmemory", "1", "-o", "OUT/sorted.gff3"),
+    case!("error_sort_gff_no_version", "SortGff", "I=SG_NO_VERSION", "O=OUT/sorted.gff3"),
+    case!("error_sort_gff_extension", "SortGff", "I=SG_H", "O=OUT/sorted.txt"),
+    case!("error_chain_sort_gff", "chain", "MD", "sort-gff", "-o", "OUT/r"),
 ];
 
 /// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
@@ -2344,6 +2430,8 @@ pub fn all_cases() -> Vec<&'static Case> {
         INTERVAL_LIST_TOOLS_CASES,
         INTERVAL_CONVERT_CASES,
         N_RUNS_CASES,
+        EXTRACT_CASES,
+        NORMALIZE_FASTA_CASES,
         MERGE_REORDER_CASES,
         MATE_FILTER_CASES,
         DOWNSAMPLE_CASES,
@@ -2359,10 +2447,13 @@ pub fn all_cases() -> Vec<&'static Case> {
         FIX_VCF_HEADER_CASES,
         VCF_GATHER_CASES,
         SORT_VCF_CASES,
+        LIFTOVER_VCF_CASES,
+        SORT_GFF_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,
         ZCALL_CASES,
+        LIFT_OVER_CASES,
     ]
     .into_iter()
     .flatten()
@@ -2386,4 +2477,20 @@ pub const ZCALL_CASES: &[Case] = &[
     case!("chain_vcf_merge_ped", "chain", "ZC_VCF", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "-o", "OUT/r.vcf.gz"),
     case!("plan_chain_vcf_merge_ped", "chain", "ZC_VCF", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "variant-calling", "-o", "OUT/r", "--dry-run"),
     case!("error_chain_merge_ped_on_bam", "chain", "MD", "merge-ped-into-vcf", "--ped-file", "ZC_PED", "--map-file", "ZC_MAP", "--zcall-thresholds-file", "ZC_THR", "--zcall-version", "1.0", "-o", "OUT/r"),
+];
+
+/// `LiftOverIntervalList` (wave W19) on tests/data/liftover
+/// (tests/data/make_liftover_fixtures.py): the Picard face with its log lines
+/// and exit 1, the verb, the options, the errors, the refusal as a step.
+#[rustfmt::skip]
+pub const LIFT_OVER_CASES: &[Case] = &[
+    case!("picard_lift_over_interval_list", "LiftOverIntervalList", "I=LO_IN", "O=OUT/lifted.interval_list", "SD=LO_DICT", "CHAIN=LO_CHAIN", "REJECT=OUT/rejected.interval_list"),
+    case!("picard_lift_over_interval_list_pct", "LiftOverIntervalList", "I=LO_IN", "O=OUT/lifted.interval_list", "SEQUENCE_DICTIONARY=LO_DICT", "CHAIN=LO_CHAIN", "MIN_LIFTOVER_PCT=0.5", "VERBOSITY=WARNING"),
+    case!("verb_lift_over_interval_list", "lift-over-interval-list", "LO_IN", "-o", "OUT/lifted.interval_list", "--sequence-dictionary", "LO_DICT", "--chain", "LO_CHAIN", "--reject", "OUT/rejected.interval_list"),
+    case!("verb_lift_over_interval_list_quiet", "lift-over-interval-list", "LO_IN", "-q", "-o", "-", "--sd", "LO_DICT", "--chain", "LO_CHAIN", "--min-liftover-pct", "0"),
+    case!("error_lift_over_interval_list_input_output", "LiftOverIntervalList", "I=LO_IN", "O=LO_IN", "SD=LO_DICT", "CHAIN=LO_CHAIN"),
+    case!("error_lift_over_interval_list_missing_contig", "LiftOverIntervalList", "I=LO_IN", "O=OUT/lifted.interval_list", "SD=LO_DICT", "CHAIN=LO_CHAIN_MISSING", "REJECT=OUT/rejected.interval_list"),
+    case!("error_lift_over_interval_list_zero_block", "LiftOverIntervalList", "I=LO_ZERO_BLOCK", "O=OUT/lifted.interval_list", "SD=LO_DICT", "CHAIN=LO_CHAIN"),
+    case!("error_verb_lift_over_interval_list_no_chain", "lift-over-interval-list", "LO_IN", "-o", "OUT/lifted.interval_list", "--sd", "LO_DICT"),
+    case!("error_chain_lift_over_interval_list", "chain", "MD", "-o", "OUT/s", "+", "lift-over-interval-list"),
 ];

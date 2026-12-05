@@ -58,7 +58,7 @@ done
 
 cd "$java_dir"
 mvn -q -B verify
-jar_file="target/bammetrics-0.36.0.jar"
+jar_file="target/bammetrics-0.37.0.jar"
 listing="$(jar tf "$jar_file")"
 want="macos-aarch64/libbammetrics.dylib macos-x86_64/libbammetrics.dylib linux-aarch64/libbammetrics.so linux-x86_64/libbammetrics.so"
 for entry in $want; do

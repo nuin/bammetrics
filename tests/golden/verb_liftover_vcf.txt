@@ -1,0 +1,132 @@
+## argv
+liftover-vcf
+tests/data/liftover/calls.vcf
+--chain
+tests/data/liftover/chain.txt
+-R
+tests/data/liftover/tgt.fa
+--reject
+OUT/rejected.vcf
+--disable-sort
+--verbosity
+WARNING
+-o
+OUT/lifted.vcf
+## exit
+0
+## stdout
+## stderr
+WARNING	LiftoverVcf	10 variants with a swapped REF/ALT were identified, but were not recovered.  See RECOVER_SWAPPED_REF_ALT and associated caveats.
+## file lifted.vcf
+##fileformat=VCFv4.2
+##ALT=<ID=DEL,Description="Deletion">
+##ALT=<ID=NON_REF,Description="Any other allele">
+##FILTER=<ID=LowQual,Description="Low quality">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=FT,Number=.,Type=String,Description="Genotype-level filter">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Likelihoods">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##INFO=<ID=AF2,Number=A,Type=Float,Description="Another frequency">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End of the record">
+##INFO=<ID=MAX_AF,Number=A,Type=Float,Description="Largest frequency">
+##INFO=<ID=NOTE,Number=1,Type=String,Description="A note">
+##INFO=<ID=ReverseComplementedAlleles,Number=0,Type=Flag,Description="The REF and the ALT alleles have been reverse complemented in liftover since the mapping from the previous reference to the current one was on the negative strand.">
+##INFO=<ID=SwappedAlleles,Number=0,Type=Flag,Description="Set before the lift">
+##contig=<ID=t1,length=5000,assembly=tgt>
+##contig=<ID=t2,length=3000,assembly=tgt>
+##contig=<ID=t3,length=800,assembly=tgt>
+##reference=file:ROOT/tests/data/liftover/tgt.fa
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2	S3
+t1	50	snp_dot	G	T	50	PASS	AF=0.5;DP=10	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	50	snp_tie	G	A	50	PASS	DP=11	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	60	snp_lowqual	A	C	12.35	LowQual	DP=3	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	150	snp_lower	A	C	.	PASS	END=150;NOTE=lower	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	160	mnp	GAT	ATC	50	PASS	AF=0.1	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	300	del	CCTC	C	50	PASS	DP=7	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	310	ins	C	CTTG	50	PASS	.	GT:FT:GQ	0/1:PASS:15	1/1:lowDP;lowGQ:200	0/0:.:5
+t1	420	nonref_1	C	<NON_REF>	50	PASS	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	440	span	A	C,*	50	PASS	.	GT:GQ:DP:AD:PL	1/2:50:9:1,4,4:90,40,30,40,0,60	0/1:30:6:3,3,0:10,0,20,30,40,50	0/0:99:7:7,0,0:0,10,20,30,40,50
+t1	460	haploid	T	A	50	PASS	.	GT:AD:PL	1:1,9:90,0	0:5,0,1:0,10,20	1|0:4,4,1:1,2,3,4,5,6,7,8,9,10
+t1	1490	after_gap	T	A	50	PASS	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	2995	chain_end	A	C	50	PASS	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t2	2900	minus_snp0	A	T	50	PASS	AF=0.25;DP=4;ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	2899	minus_snp1	A	T	50	PASS	AF=0.25;DP=4;ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	2898	minus_snp2	A	T	50	PASS	AF=0.25;DP=4;ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	2897	minus_snp3	C	A	50	PASS	AF=0.25;DP=4;ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	2870	minus_mnp	TT	AA	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	541	minus_n	N	T	50	PASS	DP=2;ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	2861	minus_ft	T	G	50	PASS	ReverseComplementedAlleles	GT:FT:GQ	0/1:PASS:15	1/1:lowDP;lowGQ:99	0/0:PASS:5
+t2	2851	minus_nonref	G	<NON_REF>	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	2841	minus_span	T	G,*	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	1/2:1,4,4:9:50:90,40,30,40,0,60	0/1:3,3,0:6:30:10,0,20,30,40,50	0/0:7,0,0:7:99:0,10,20,30,40,50
+t2	697	minus_del_run5	AG	A	50	PASS	AF=0.5;ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	789	minus_del_run4	CT	C	50	PASS	AF=0.5;ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	1021	minus_del_run5b	CA	C	50	PASS	AF=0.5;ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	237	minus_ins_run4	T	TC	50	PASS	ReverseComplementedAlleles	GT:FT:GQ	0/1:PASS:15	1/1:lowDP;lowGQ:99	0/0:PASS:5
+t2	1182	minus_ins_run5	G	GT	50	PASS	ReverseComplementedAlleles	GT:FT:GQ	0/1:PASS:15	1/1:lowDP;lowGQ:99	0/0:PASS:5
+t2	899	minus_del2	TTG	T	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	1999	minus_multi_indel	AT	A,AAT	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	1/2:1,4,4:9:50:90,40,30,40,0,60	0/1:3,3,0:6:30:10,0,20,30,40,50	0/0:7,0,0:7:99:0,10,20,30,40,50
+t2	1	minus_t2_start	TA	A	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	1	minus_t2_first	T	C	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t2	2998	minus_t2_end	GT	G	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t1	3100	s2_snp	A	C	50	PASS	AF=0.9	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t1	4990	s2_near_end	T	A	50	PASS	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+t3	701	t3_minus	G	C	50	PASS	ReverseComplementedAlleles	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+t3	10	s3_snp	A	C	50	PASS	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+## file rejected.vcf
+##fileformat=VCFv4.2
+##ALT=<ID=DEL,Description="Deletion">
+##ALT=<ID=NON_REF,Description="Any other allele">
+##FILTER=<ID=CannotLiftOver,Description="Liftover of a variant that needed reverse-complementing failed for unknown reasons.">
+##FILTER=<ID=IndelStraddlesMultipleIntervals,Description="Reference allele in Indel is straddling multiple intervals in the chain, and so the results are not well defined.">
+##FILTER=<ID=LowQual,Description="Low quality">
+##FILTER=<ID=MismatchedRefAllele,Description="Reference allele does not match reference genome sequence after liftover.">
+##FILTER=<ID=NoTarget,Description="Variant could not be lifted between genome builds.">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=FT,Number=.,Type=String,Description="Genotype-level filter">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Likelihoods">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##INFO=<ID=AF2,Number=A,Type=Float,Description="Another frequency">
+##INFO=<ID=AttemptedAlleles,Number=1,Type=String,Description="The alleles of the variant in the TARGET prior to failing due to reference allele mismatching to the target reference.">
+##INFO=<ID=AttemptedLocus,Number=1,Type=String,Description="The locus of the variant in the TARGET prior to failing due to reference allele mismatching to the target reference.">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End of the record">
+##INFO=<ID=MAX_AF,Number=A,Type=Float,Description="Largest frequency">
+##INFO=<ID=NOTE,Number=1,Type=String,Description="A note">
+##INFO=<ID=SwappedAlleles,Number=0,Type=Flag,Description="Set before the lift">
+##contig=<ID=s1,length=6000>
+##contig=<ID=s2,length=4000>
+##contig=<ID=s3,length=600>
+##reference=file:///source/src.fa
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2	S3
+s1	70	snp_mismatch	G	T	50	MismatchedRefAllele	AF=0.2;AttemptedAlleles=G*->T;AttemptedLocus=t1:70-70	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	320	del_mismatch	ACG	A	50	MismatchedRefAllele	AttemptedAlleles=ACG*->A;AttemptedLocus=t1:320-322	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	400	sym_del	A	<DEL>	50	IndelStraddlesMultipleIntervals	END=410	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	430	nonref_5	C	<NON_REF>	50	IndelStraddlesMultipleIntervals	END=434	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	450	multi_snp_swapless	G	C,T	50	MismatchedRefAllele	AttemptedAlleles=G*->C,T;AttemptedLocus=t1:450-450	GT:GQ:DP:AD:PL	1/2:50:9:1,4,4:90,40,30,40,0,60	0/1:30:6:3,3,0:10,0,20,30,40,50	0/0:99:7:7,0,0:0,10,20,30,40,50
+s1	500	swap_af0	A	T	50	MismatchedRefAllele	AF=0.3;AF2=0.4;AttemptedAlleles=A*->T;AttemptedLocus=t1:500-500;DP=12;MAX_AF=0.9;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	501	swap_af1	C	A	50	MismatchedRefAllele	AF=0.25;AF2=0.4;AttemptedAlleles=C*->A;AttemptedLocus=t1:501-501;DP=12;MAX_AF=0.9;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	502	swap_af2	A	T	50	MismatchedRefAllele	AF=0.995;AF2=0.4;AttemptedAlleles=A*->T;AttemptedLocus=t1:502-502;DP=12;MAX_AF=0.9;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	503	swap_af3	C	A	50	MismatchedRefAllele	AF=.;AF2=0.4;AttemptedAlleles=C*->A;AttemptedLocus=t1:503-503;DP=12;MAX_AF=0.9;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	504	swap_af4	T	G	50	MismatchedRefAllele	AF=1.5;AF2=0.4;AttemptedAlleles=T*->G;AttemptedLocus=t1:504-504;DP=12;MAX_AF=0.9;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	510	swap_ad3	A	T	50	MismatchedRefAllele	AF=0.1;AttemptedAlleles=A*->T;AttemptedLocus=t1:510-510	GT:AD:PL:GQ	0/1:3,4,5:1,2,3,4,5,6,7,8,9,10	1|0:6,7:10,0,20	./.:.:.:.
+s1	511	swap_n	N	T	50	MismatchedRefAllele	AF=0.6;AttemptedAlleles=N*->T;AttemptedLocus=t1:511-511	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	512	swap_haploid	G	C	50	MismatchedRefAllele	AF=0.7;AttemptedAlleles=G*->C;AttemptedLocus=t1:512-512	GT:AD:PL	1:1,9:90,0	0:5,0,1:0,10,20	1|0:4,4,1:1,2,3,4,5,6,7,8,9,10
+s1	995	source_gap	AAAAAAAAAAAAAAAAAAAAA	A	50	NoTarget	DP=1	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	1995	target_gap	CCCCCCCCCCC	C	50	IndelStraddlesMultipleIntervals	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	2003	gap_both	GGGG	G	50	MismatchedRefAllele	AttemptedAlleles=GGGG*->G;AttemptedLocus=t1:1998-2001	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3110	minus_mismatch	C	G	50	MismatchedRefAllele	AttemptedAlleles=G*->C;AttemptedLocus=t2:2891-2891	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+s1	3120	minus_swap	G	C	50	MismatchedRefAllele	AF=0.3;AttemptedAlleles=C*->G;AttemptedLocus=t2:2881-2881;MAX_AF=0.3	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+s1	3200	minus_cannot	ACGTAC	A	50	CannotLiftOver	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	4450	minus_gap	A	C	50	NoTarget	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	550	two_chains	A	G	50	NoTarget	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	2390	t3_edge	AAAAAAAAAAAAAAAAAAAA	A	50	NoTarget	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	3000	t3_gap	C	T	50	NoTarget	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	3700	t3_second	T	G	50	MismatchedRefAllele	AF=0.05;AttemptedAlleles=A*->C;AttemptedLocus=t3:301-301	GT:AD:DP:GQ:PL	0/1:5,5:10:99:30,0,40	0|0:8,0:8:20:0,20,200	./.
+s3	120	s3_gap	T	A	50	NoTarget	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.

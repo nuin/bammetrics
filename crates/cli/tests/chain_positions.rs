@@ -485,6 +485,8 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("VcfToIntervalList", "vcf-to-interval-list", "no BAM"),
     ("ScatterIntervalsByNs", "scatter-intervals-by-ns", "no BAM"),
     ("NonNFastaSize", "non-n-fasta-size", "no BAM"),
+    ("ExtractSequences", "extract-sequences", "no BAM"),
+    ("NormalizeFasta", "normalize-fasta", "no BAM"),
     (
         "BuildBamIndex",
         "build-bam-index",
@@ -531,6 +533,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("FixVcfHeader", "fix-vcf-header", "reads VCF records"),
     ("GatherVcfs", "gather-vcfs", "reads several VCFs"),
     ("SortVcf", "sort-vcf", "reads VCF records"),
+    ("LiftoverVcf", "liftover-vcf", "reads VCF records"),
     ("MergeVcfs", "merge-vcfs", "reads several VCFs"),
     (
         "FindMendelianViolations",
@@ -543,6 +546,12 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads several arrays VCFs",
     ),
     ("MergePedIntoVcf", "merge-ped-into-vcf", "reads VCF records"),
+    (
+        "LiftOverIntervalList",
+        "lift-over-interval-list",
+        "reads a LIST file",
+    ),
+    ("SortGff", "sort-gff", "reads a GFF file and no BAM"),
 ];
 
 fn root() -> PathBuf {
@@ -831,7 +840,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 34));
+    assert_eq!((CASES.len(), REFUSED.len()), (53, 39));
 }
 
 #[test]

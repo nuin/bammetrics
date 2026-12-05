@@ -1014,3 +1014,103 @@ mod compute_if_absent_tests {
         assert_eq!(compute_if_absent_order(&[7; 11]), None);
     }
 }
+
+/// `String.format("%.<precision>g", value)` for a finite or NaN double, as
+/// `java.util.Formatter` prints it: `precision` significant digits (the
+/// decimal digits of `Double.toString`, rounded half up), never stripped of
+/// zeros (`0` is `0.00000`, `12.5` is `12.5000`), plain decimal from 10^-4
+/// up to 10^precision and scientific (`2.00000e-05`) outside; `NaN` and
+/// `Infinity` as Java prints them. A precision of 0 is 1, as in Java.
+pub fn format_general(value: f64, precision: usize) -> String {
+    if value.is_nan() {
+        return "NaN".to_owned();
+    }
+    let sign = if value.is_sign_negative() && value != 0.0 {
+        "-"
+    } else {
+        ""
+    };
+    if value.is_infinite() {
+        return format!("{sign}Infinity");
+    }
+    let precision = precision.max(1);
+    if value == 0.0 {
+        let zeros = "0".repeat(precision - 1);
+        return if precision == 1 {
+            "0".to_owned()
+        } else {
+            format!("0.{zeros}")
+        };
+    }
+    let (digits, mut exponent) = scientific_digits(&format!("{:e}", value.abs()));
+    let mut digits: Vec<u8> = digits.bytes().map(|b| b - b'0').collect();
+    if digits.len() > precision {
+        let up = digits[precision] >= 5;
+        digits.truncate(precision);
+        if up {
+            let mut i = precision;
+            loop {
+                if i == 0 {
+                    digits.insert(0, 1);
+                    digits.truncate(precision);
+                    exponent += 1;
+                    break;
+                }
+                i -= 1;
+                if digits[i] == 9 {
+                    digits[i] = 0;
+                } else {
+                    digits[i] += 1;
+                    break;
+                }
+            }
+        }
+    }
+    digits.resize(precision, 0);
+    let text: String = digits.iter().map(|d| char::from(b'0' + d)).collect();
+    if exponent < -4 || exponent >= precision as i64 {
+        let mantissa = if precision == 1 {
+            text.clone()
+        } else {
+            format!("{}.{}", &text[..1], &text[1..])
+        };
+        let sign_e = if exponent < 0 { '-' } else { '+' };
+        return format!("{sign}{mantissa}e{sign_e}{:02}", exponent.abs());
+    }
+    if exponent < 0 {
+        let zeros = "0".repeat((-exponent - 1) as usize);
+        format!("{sign}0.{zeros}{text}")
+    } else {
+        let whole = exponent as usize + 1;
+        if whole >= text.len() {
+            format!("{sign}{text}")
+        } else {
+            format!("{sign}{}.{}", &text[..whole], &text[whole..])
+        }
+    }
+}
+
+#[cfg(test)]
+mod format_general_tests {
+    use super::format_general;
+
+    #[test]
+    fn percent_values_print_as_java_prints_them() {
+        for (value, expected) in [
+            (0.0, "0.00000"),
+            (100.0, "100.000"),
+            (100.0 / 3.0, "33.3333"),
+            (12.5, "12.5000"),
+            (2.0e-5, "2.00000e-05"),
+            (0.0001, "0.000100000"),
+            (99.99995, "100.000"),
+            (999999.5, "1.00000e+06"),
+            (5.0, "5.00000"),
+            (0.5, "0.500000"),
+            (66.66666666666667, "66.6667"),
+            (f64::NAN, "NaN"),
+        ] {
+            assert_eq!(format_general(value, 6), expected, "{value}");
+        }
+    }
+}

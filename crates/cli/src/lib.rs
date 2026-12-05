@@ -268,6 +268,10 @@ pub fn run() -> error::Result<u8> {
             if tool.name == bammetrics_core::compare_sams::TOOL.name {
                 return Ok(bammetrics_core::compare_sams::run_cli(rest)?);
             }
+            // The log lines on standard error, exit 1 when an interval was rejected.
+            if tool.name == bammetrics_core::lift_over_interval_list::TOOL.name {
+                return Ok(bammetrics_core::lift_over_interval_list::run_cli(rest)?);
+            }
             // The outcome on standard error, exit 100 for DEFECTIVE.
             if tool.name == bammetrics_core::check_terminator_block::TOOL.name {
                 return Ok(bammetrics_core::check_terminator_block::run_cli(rest)?);

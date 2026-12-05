@@ -1,0 +1,11 @@
+## argv
+LiftOverIntervalList
+I=tests/data/liftover/in.interval_list
+O=tests/data/liftover/in.interval_list
+SD=tests/data/liftover/tgt.dict
+CHAIN=tests/data/liftover/chain.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/liftover/in.interval_list is an input; writing it would destroy it

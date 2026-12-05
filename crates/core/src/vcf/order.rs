@@ -127,8 +127,14 @@ impl Comparator {
 
     /// [`Comparator::compare`] of two (contig index, start) keys.
     pub fn compare_keys(&self, a: (u32, i32), b: (u32, i32)) -> Ordering {
-        java_difference(a.0 as i32, b.0 as i32).then(java_difference(a.1, b.1))
+        key_order(&a, &b)
     }
+}
+
+/// The order of two (contig index, start) keys: the Java `int`
+/// difference of the indexes, then of the starts.
+pub fn key_order(a: &(u32, i32), b: &(u32, i32)) -> Ordering {
+    java_difference(a.0 as i32, b.0 as i32).then(java_difference(a.1, b.1))
 }
 
 /// How [`same_dictionary`] words its failure.

@@ -166,6 +166,16 @@ fn documented_n_runs_and_panel_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_extract_sequences_commands_on_the_fixtures() {
+    check(EXTRACT_CASES);
+}
+
+#[test]
+fn documented_normalize_fasta_commands_on_the_fixtures() {
+    check(NORMALIZE_FASTA_CASES);
+}
+
+#[test]
 fn documented_merge_and_reorder_commands_on_the_fixtures() {
     check(MERGE_REORDER_CASES);
 }
@@ -246,6 +256,11 @@ fn documented_zcall_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_lift_over_commands_on_the_fixtures() {
+    check(LIFT_OVER_CASES);
+}
+
+#[test]
 fn documented_vcf_gather_commands_on_the_fixtures() {
     check(VCF_GATHER_CASES);
     check(MERGE_VCFS_CASES);
@@ -254,6 +269,16 @@ fn documented_vcf_gather_commands_on_the_fixtures() {
 #[test]
 fn documented_sort_vcf_commands_on_the_fixtures() {
     check(SORT_VCF_CASES);
+}
+
+#[test]
+fn documented_liftover_vcf_commands_on_the_fixtures() {
+    check(LIFTOVER_VCF_CASES);
+}
+
+#[test]
+fn documented_sort_gff_commands_on_the_fixtures() {
+    check(SORT_GFF_CASES);
 }
 
 #[test]
@@ -394,6 +419,8 @@ fn case_names_are_unique() {
         .chain(INTERVAL_LIST_TOOLS_CASES)
         .chain(INTERVAL_CONVERT_CASES)
         .chain(N_RUNS_CASES)
+        .chain(EXTRACT_CASES)
+        .chain(NORMALIZE_FASTA_CASES)
         .chain(MERGE_REORDER_CASES)
         .chain(MATE_FILTER_CASES)
         .chain(DOWNSAMPLE_CASES)
@@ -409,10 +436,13 @@ fn case_names_are_unique() {
         .chain(FIX_VCF_HEADER_CASES)
         .chain(VCF_GATHER_CASES)
         .chain(SORT_VCF_CASES)
+        .chain(LIFTOVER_VCF_CASES)
+        .chain(SORT_GFF_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)
         .chain(COMBINE_ARRAYS_CASES)
         .chain(ZCALL_CASES)
+        .chain(LIFT_OVER_CASES)
         .chain(pdf_cases)
         .map(|c| c.name)
         .chain(RESUME_CASES.iter().map(|s| s.name))

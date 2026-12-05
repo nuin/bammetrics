@@ -17,7 +17,7 @@ from pathlib import Path
 ROLES = ("bam", "vcf", "fasta", "interval", "text", "metrics", "prefix")
 SHAPES = {
     "BAM": "bam", "VCF": "vcf", "FASTA": "fasta", "BED": "interval", "LIST": "interval",
-    "TEXT": "text", "PREFIX": "prefix", "DIR": "metrics",
+    "TEXT": "text", "GFF": "text", "PREFIX": "prefix", "DIR": "metrics",
 }
 # Flags of a non-tool verb that the wrappers set from the engine, not from a row.
 ENGINE_FLAGS = {"output", "output_prefix", "input", "threads", "quiet", "verbose", "reference", "tmp_dir", "format_unused"}

@@ -1,0 +1,9 @@
+## argv
+SortGff
+I=tests/data/sort_gff/b_fail.gff3
+O=OUT/sorted.gff3
+## exit
+1
+## stdout
+## stderr
+bammetrics: Attribute string ID=b; is invalid, for input source: ROOT/tests/data/sort_gff/b_fail.gff3

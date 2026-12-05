@@ -373,6 +373,8 @@ table.
 | `interval-list-tools` | IntervalListTools (interval lists as positionals or `-i`; `--second-input` for SUBTRACT, SYMDIFF and OVERLAPS) | `-o` interval list, or with `--scatter-count` above 1 the directory `-o` of `temp_NNNN_of_N/scattered.interval_list`; the `--output-value` count on standard output or in `--count-output`; no file without `-o` |
 | `scatter-intervals-by-ns` | ScatterIntervalsByNs (a FASTA with its `.fai` and `.dict`; `--max-to-merge`, `--output-type`) | `-o` interval list of `ACGTmer` and `Nmer` runs, `-o -` standard output |
 | `non-n-fasta-size` | NonNFastaSize (a FASTA with its `.fai` and `.dict`; `--intervals`) | the count and a line end, in `-o` or on standard output |
+| `extract-sequences` | ExtractSequences (`--interval-list`, `-R` a FASTA with its `.fai`; `--line-length`) | `-o` FASTA: one record per interval, in file order |
+| `normalize-fasta` | NormalizeFasta (a FASTA; `--line-length`, `--truncate-sequence-names-at-whitespace`) | the FASTA in `-o`, gzip under `.gz`, `.gzip` or `.bfq` |
 | `merge-sam-files` | MergeSamFiles (SAM, BAM or CRAM files as positionals or `-i`; `--sort-order`, `--merge-sequence-dictionaries`, `--comment`, `--intervals`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `reorder-sam` | ReorderSam (a SAM, BAM or CRAM; `--sequence-dictionary` required, `-S`, `-U`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `fix-mate-information` | FixMateInformation (SAM, BAM or CRAM, several merged; `--sort-order`, `--add-mate-cigar`, `--ignore-missing-mates`, `--assume-sorted`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`); without `-o` the one input BAM rewritten in place |
@@ -390,11 +392,14 @@ table.
 | `make-vcf-sample-name-map` | MakeVcfSampleNameMap (VCFs of one sample each, as positionals or `-i`) | `-o` sample map: the input as given, a tab, the sample |
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
+| `liftover-vcf` | LiftoverVcf (a VCF, positional or `-i`; `--chain`, `--reference-sequence`, `--reject`) | `-o` VCF: the lifted records sorted by the target dictionary with a `.tbi` or `.idx`; `--reject` VCF: the others, each reason a filter |
 | `sort-vcf` | SortVcf (VCFs, as positionals or `-i`; `--sequence-dictionary`, `--max-records-in-ram`, `--tmp-dir`) | `-o` VCF: every record sorted by contig and position, a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `merge-vcfs` | MergeVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input merged by contig and start under the merged header |
 | `find-mendelian-violations` | FindMendelianViolations (a VCF, no index needed; `--trios` a PED file; `--min-gq`, `--min-dp`, `--min-het-fraction`, `--skip-chroms`, `--male-chroms`, `--female-chroms`, `--pseudo-autosomal-regions`, `--tab-mode`) | `-o` the MendelianViolationMetrics file; `--vcf-dir` one VCF of violations per family |
 | `combine-genotyping-array-vcfs` | CombineGenotypingArrayVcfs (arrays VCFs of one site list or lists of them, as positionals or `-i`) | `-o` VCF: one record per site with every sample, always a `.tbi` or `.idx` |
 | `merge-ped-into-vcf` | MergePedIntoVcf (a one-sample VCF; `--ped-file`, `--map-file`, `--zcall-thresholds-file`, `--zcall-version`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf`: the zCall genotype of each record |
+| `lift-over-interval-list` | LiftOverIntervalList (an interval list; `--chain`, `--sequence-dictionary`, `--min-liftover-pct`, `--reject`, `--verbosity`) | `-o` the lifted interval list, sorted under the target dictionary; `--reject` the intervals no chain lifted; exits 1 when any was rejected |
+| `sort-gff` | SortGff (a GFF3 named `.gff3`, `.gff`, `.gff3.gz` or `.gff.gz`; `--sequence-dictionary`, `--n-records-in-memory`, `--tmp-dir`) | `-o` GFF3: comments, sequence regions, then the features sorted by contig and start with `###` flush lines |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -1393,7 +1398,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 53 of the 87 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 53 of the 92 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -1720,6 +1725,35 @@ The tools that look for a `.dict` beside a FASTA (`bed-to-interval-list --dict r
 `SD=ref.fa`) read the file this verb writes, and Picard's CollectWgsMetrics takes it as
 the dictionary of `R=ref.fa`.
 
+### extract-sequences
+
+```bash
+bammetrics extract-sequences --interval-list panel.interval_list -R ref.fa -o panel.fa
+bammetrics ExtractSequences INTERVAL_LIST=panel.interval_list R=ref.fa O=panel.fa LINE_LENGTH=60
+```
+
+Picard 3.5.0's `ExtractSequences`: for each interval of the list, in file order (no sort,
+no merge, duplicates repeat), `>NAME`, the interval's bases from `-R` wrapped every
+`--line-length` bases (default 80) and a line end. The header is the whole interval name,
+spaces kept. A negative-strand interval is reverse-complemented: A, C, G, T and their lower
+case change, `N`, IUPAC codes and every other byte stay, and case is kept (the bases are
+the file's, never upper-cased). A zero-length interval writes the name line and an empty
+line. A sequence of exactly `--line-length` bases gets no empty line.
+
+- `-R` needs its `.fai` (without it the run fails at the first interval; an empty list
+  still gives an empty file). With a `.dict` beside it, the list's `@SQ` lines must equal
+  it (`Sequence dictionary for (LIST) does not match sequence dictionary for (FASTA)`);
+  without one each contig is found by name in the `.fai`. An interval past the contig end
+  (a list whose `LN` is 0) fails with `Query asks for data past end of contig`.
+- `--line-length` takes a Java `int`: a negative value wraps at its absolute value, and 0
+  fails with `java.lang.ArithmeticException: / by zero` at the second base of a sequence.
+- A byte of the FASTA from 0x80 is written as the three UTF-8 bytes of the character
+  `0xFF00 | byte`, as Picard's writer does; an interval name is written as UTF-8.
+- `-o` named `.gz`, `.gzip` or `.bfq` is written as BGZF (Picard: plain gzip; the same
+  bytes inflated). A failed run leaves no file. `-o` may not be the list, the FASTA or its
+  index files. `--format` takes `picard` only; `--threads` is checked and ignored.
+  Python returns one row, `sequences`. Not a chain step: it reads no BAM and no VCF.
+
 ### scatter-intervals-by-ns and non-n-fasta-size
 
 ```bash
@@ -1765,6 +1799,27 @@ fixtures from `tests/concordance/n_run_refs.py`).
   or `.dict`, or the `--intervals` file; a failed run writes no file, and with `-o -` prints
   nothing: the list is copied to standard output once it is whole.
 - Neither reads a BAM, so neither is a step of `chain` (exit 2).
+
+### normalize-fasta
+
+```bash
+bammetrics normalize-fasta ref.fa -o ref.norm.fa --line-length 60
+bammetrics NormalizeFasta I=ref.fa O=ref.norm.fa.gz TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE=true
+```
+
+Writes `>NAME`, then the bases in lines of `--line-length` (default 100), the last line
+shorter, case kept (`tests/concordance/test_normalize_fasta.py`). A sequence of no base
+writes its name line alone and logs `WARNING NormalizeFasta Sequence NAME contains 0
+bases.` A negative length wraps at its absolute value; 0 fails at the second base of a
+sequence (`java.lang.ArithmeticException: / by zero`). A byte above `0x7F` is written as
+the JVM writes it: 2 UTF-8 bytes in a name, 3 in the bases. The FASTA is read one of two
+ways, as Picard's `getReferenceSequenceFile` picks: with
+`--truncate-sequence-names-at-whitespace` and a `.fai` beside it, through the `.fai` (its
+names and sequences, in its order); otherwise from the text, names cut at whitespace under
+the option. In the text reader a `.dict` beside the FASTA sets each sequence's length: a
+shorter entry cuts the sequence, and a dictionary with fewer entries fails. The sequences
+are streamed; a failed run leaves no `-o`, and a gzip name is written as BGZF. Not a
+chain step. Python returns one row per sequence: its name and bases.
 
 ### merge-sam-files
 
@@ -2678,6 +2733,58 @@ in one VCF under the merged header.
   held (spilled past the limits above) until the stream ends. A second input exits 2.
 - Python `sort_vcf(["c2.vcf", "c1.vcf"], output=...)` returns no rows.
 
+### liftover-vcf
+
+```bash
+bammetrics liftover-vcf calls.vcf.gz --chain hg19ToHg38.over.chain.gz -R hg38.fa \
+  --reject rejected.vcf -o lifted.vcf.gz
+bammetrics LiftoverVcf I=calls.vcf O=lifted.vcf CHAIN=a_to_b.chain REJECT=rejected.vcf \
+  R=b.fa RECOVER_SWAPPED_REF_ALT=true
+bammetrics chain calls.vcf.gz -o lifted.vcf.gz + liftover-vcf --chain a_to_b.chain \
+  --reference-sequence b.fa --reject rejected.vcf
+```
+
+Picard 3.5.0's `LiftoverVcf`: each record of a VCF lifted over a UCSC chain file onto the
+target reference, the lifted records sorted into `-o`, the others into `--reject`.
+
+- The record's span (`POS` to `END`, else to the end of `REF`) is lifted at
+  `--liftover-min-match` (default 1.0). No chain, or two, rejects it `NoTarget`; a lifted span
+  of another length than `REF` `IndelStraddlesMultipleIntervals`. A lift onto a contig the
+  target's `.dict` lacks rejects the record `NoTarget` and exits 1 unless
+  `--warn-on-missing-contig`.
+- On a minus-strand chain every allele that is not symbolic or `*` is reverse-complemented
+  (only `A`, `C`, `G`, `T`); an indel whose reverse complement is not the target's bases is
+  rejected `CannotLiftOver`, else it is left-aligned on the target. Its genotypes are written
+  anew: `FORMAT` keys in sorted order, `GQ` over 99 as 99, `FT` `PASS` for none.
+- The target's `REF` must equal the record's in any case, else `MismatchedRefAllele` with
+  `AttemptedLocus` and `AttemptedAlleles`. A biallelic SNP whose `ALT` is the target's base
+  is lifted with `REF` and `ALT` swapped under `--recover-swapped-ref-alt` (`SwappedAlleles`,
+  `GT` 0 and 1 exchanged, `AD` and `PL` reversed, each `--tags-to-reverse` key as `1 - x`,
+  each `--tags-to-drop` key removed); the two lists add to their defaults `AF` and `MAX_AF`,
+  `null` clears.
+- The header is the input's less `##reference`, with the target's `##contig` lines,
+  `SwappedAlleles`, `ReverseComplementedAlleles`, the `Original*` lines with
+  `--write-original-position`, and `##reference=file:` and the target's absolute path. The
+  sample columns are in sorted order. The reject file has the input's header with the four
+  filters and the two `Attempted` keys, and its records in input order.
+- The lifted records are sorted by the target dictionary, then `POS`, records of one place
+  in Picard's order (`--max-records-in-ram`, as `sort-vcf`), with a `.tbi` beside a
+  `.vcf.gz` and an `.idx` beside a `.vcf`. `--disable-sort` writes them as lifted, with no
+  index; `--create-index` with it exits 1 as in Picard.
+- The target needs its `.dict`. With a `.fai` one contig is read at a time, two held at
+  most; without one the FASTA is read whole, as Picard reads it.
+- Picard's summary lines go to standard error as `LEVEL<tab>LiftoverVcf<tab>text`, below
+  `--verbosity`.
+- `-o`, its index and `--reject` are renamed into place together after the last record: a
+  failed run leaves no new file (Picard leaves a header-only `OUTPUT` and a partial
+  `REJECT`). An output that is an input, or `-o` and `--reject` on one file, exits 2.
+- In a chain it is a transform of a VCF stream that leaves the stream `lifted`: the lines
+  are held until the stream ends (streamed with `--disable-sort`), and `--reject` is a file
+  of the step. The target is the step's own `--reference-sequence`, given after
+  `+ liftover-vcf`: the chain's `-R` is never used for it.
+- Python `liftover_vcf("calls.vcf", output=..., chain=..., reject=..., reference_sequence=...)`
+  returns no rows.
+
 ### merge-vcfs
 
 ```bash
@@ -2848,6 +2955,82 @@ alleles of its marker. All six options are required.
   inputs no step may write.
 - Python `merge_ped_into_vcf(vcf, ped_file, map_file, zcall_thresholds_file, zcall_version,
   output=...)` returns one row: `records`.
+
+### lift-over-interval-list
+
+```bash
+bammetrics lift-over-interval-list in.interval_list --chain hg19ToHg38.over.chain.gz \
+    --sequence-dictionary hg38.dict -o lifted.interval_list --reject rejected.interval_list
+bammetrics LiftOverIntervalList I=in.interval_list O=lifted.interval_list SD=hg38.dict \
+    CHAIN=hg19ToHg38.over.chain.gz REJECT=rejected.interval_list
+```
+
+Picard 3.5.0's `LiftOverIntervalList`: each interval lifted through a UCSC chain file, `OUTPUT`
+and `REJECT` equal to Picard's byte for byte (a `.gz` name equal after inflation).
+
+- An interval lifts when exactly one chain maps at least `MIN_LIFTOVER_PCT` (a fraction, default
+  0.95) of its bases; two chains that pass reject it, two equal chains count as one. The lifted
+  span covers the gaps inside the interval, and a minus chain flips the interval and its strand.
+  Nothing is merged or uniqued: two inputs that lift to one place are two lines.
+- `OUTPUT` is sorted and carries the header of `SEQUENCE_DICTIONARY` (a `.dict`, a FASTA with
+  its `.dict`, SAM, BAM, CRAM, VCF or interval list; a `.fai` is refused), every `@SQ` field
+  kept, `SO:coordinate`. `REJECT` keeps the input's header and the input's order.
+- Every chain's target must be in the dictionary, or the run fails before an interval is lifted.
+- The log lines are Picard's (`LEVEL`, class, message; `VERBOSITY` drops `INFO` and `WARNING`).
+  The command line and the verb exit 1 after writing both files when any interval was
+  rejected; Python returns the rows and does not raise.
+- Not a chain step: it reads no BAM and no VCF.
+- An `OUTPUT` or `REJECT` that is an input or the other output exits 2 before any file is made;
+  both files are renamed into place as one set, so a failed run leaves none and keeps an earlier
+  file.
+
+### sort-gff
+
+```bash
+bammetrics sort-gff genes.gff3 -o sorted.gff3
+bammetrics sort-gff genes.gff3.gz --sequence-dictionary ref.dict -o sorted.gff3.gz
+bammetrics SortGff I=genes.gff3 O=sorted.gff3 SD=ref.dict nRecordsInMemory=100000
+```
+
+Picard 3.5.0's `SortGff`: the features of a GFF3 sorted by contig, then start, with `###`
+where no later feature links to an earlier one.
+
+- The input is read as htsjdk's SHALLOW `Gff3Codec` reads it. Its name must end in `.gff3`,
+  `.gff`, `.gff3.gz` or `.gff.gz` (case-sensitive), its first line must be
+  `##gff-version 3...`, and its first feature line must have 9 tab-separated fields with
+  integer start and end; else the run exits 1 with Picard's `cannot be read by Gff3Codec`.
+  A `.gz` name is read through gzip (plain or BGZF).
+- Every later line is decoded in turn: `#` comments kept, `##sequence-region` lines kept
+  (a contig twice exits 1), `###` and unknown `##` lines dropped (an unknown one noted on
+  standard error), nothing read after `##FASTA` or a line starting `>`. Contig, source,
+  type and attribute values are URL-decoded (`+` is a space); a trailing `;`, an attribute
+  without `=`, a second `ID` or `Name` value, a bad `%` escape or a number Java cannot parse
+  exits 1 with htsjdk's sentence and the input's absolute path. A repeated attribute key
+  keeps its first place and its last value.
+- Features sort by contig name in UTF-16 order, or with `--sequence-dictionary` (a `.dict`,
+  a FASTA with its `.dict`, a SAM, BAM or CRAM header, a VCF or an interval list) by its
+  order, a contig it lacks ahead of every known one; then by start. Features of one place
+  come in Picard's order: runs of `--n-records-in-memory` (default 50000) features, each
+  sorted by Java's `Arrays.parallelSort` (input order up to 8,192 features; past that an
+  order that depends on the processor count), merged ties to the earlier run.
+- Past `--n-records-in-memory` features, every feature is written and read back before it is
+  written, as Picard's run files do: a key that decoded to `=` or `%` exits 1, a key that
+  decoded to `%41` comes back as `A`, and a value with a space at its edge comes back
+  trimmed, its `ID` then unknown (exit 1, Picard's `NullPointerException`). 0 or less exits
+  1. The sort holds at most 500000 features and 256 MiB, runs under the first `--tmp-dir`.
+- The output is `##gff-version 3.1.25`, every comment, every `##sequence-region` (without
+  its circular flag), then the features: contig, source, type and values URL-encoded with
+  a space kept, keys as decoded, a score below 0 as `.`, else as Java prints a double.
+  `###` goes before a feature on a new contig, or one whose start is past the latest start
+  the features written on its contig reach through `ID` and `Parent`.
+- `-o` must end in `.gff3`, `.gff`, `.gff3.gz` or `.gff.gz`, checked after the read; a
+  `.gz` name is written BGZF. A failed run leaves no new file and keeps an earlier `-o`;
+  Picard leaves what it wrote. An `-o` that is the input or the dictionary exits 2; Picard
+  sorts in place. Picard prints `hi` on standard output for some features; bammetrics
+  does not.
+- Not a chain step: it reads a GFF file and no BAM.
+- Python `sort_gff("genes.gff3", output="sorted.gff3")` returns one row: `features`, the
+  count written.
 
 ### report
 

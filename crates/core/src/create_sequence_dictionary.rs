@@ -2,21 +2,24 @@
 //! `CreateSequenceDictionary.doWork` with `SequenceDictionaryUtils`,
 //! htsjdk's `FastaSequenceFile` and `SAMSequenceDictionaryCodec`.
 //!
-//! The FASTA is read from start to end. A name ending in `.gz` (or `.gzip`,
-//! `.bgz`, `.bgzf`) is inflated member by member, so plain gzip and bgzip
-//! both work; a gzip file under another name is read as text and fails at
-//! its first byte, as in Picard. The file name must end in one of
-//! [`FASTA_EXTENSIONS`]. Line ends are `\n`, `\r\n` or `\r`; blank lines
-//! are skipped; a `>` starts a header only at the start of a line. The
-//! name is the header text trimmed of characters up to `U+0020` at both
-//! ends and, under `TRUNCATE_NAMES_AT_WHITESPACE` (default true), cut at
-//! the first space, tab, line feed, vertical tab, form feed or carriage
-//! return; it must match the SAM name pattern. A sequence line keeps every
-//! byte but its trailing Java whitespace (tab to carriage return, `0x1C` to
-//! `0x1F`, space), so a line of spaces adds nothing and a space inside a
-//! line is a base. `LN` counts the bases kept, `M5` is the MD5 of them
-//! upper-cased (`a` to `z` only; `N`, IUPAC codes, `*` and `-` stay as they
-//! are), printed as 32 lower-case hex digits.
+//! The FASTA is read from start to end by [`crate::fasta_reader`]: a name
+//! ending in `.gz` (or `.gzip`, `.bgz`, `.bgzf`) is inflated member by
+//! member, so plain gzip and bgzip both work; a gzip file under another
+//! name is read as text and fails at its first byte, as in Picard. The
+//! file name must end in one of [`crate::fasta_reader::FASTA_EXTENSIONS`].
+//! Line ends are `\n`, `\r\n` or `\r`; blank lines are skipped; a `>`
+//! starts a header only at the start of a line. The name is the header
+//! text trimmed of characters up to `U+0020` at both ends and, under
+//! `TRUNCATE_NAMES_AT_WHITESPACE` (default true), cut at the first space,
+//! tab, line feed, vertical tab, form feed or carriage return; it must
+//! match the SAM name pattern. A sequence line keeps every byte but its
+//! trailing Java whitespace (tab to carriage return, `0x1C` to `0x1F`,
+//! space), and so does each 131,072-byte buffer end of a longer line, so
+//! a line of spaces adds nothing and a space inside a line is a base.
+//! `LN` counts the bases kept, `M5` is the MD5 of them upper-cased (`a` to
+//! `z` only; `N`, IUPAC codes, `*` and `-` stay as they are), printed as
+//! 32 lower-case hex digits. A `.dict` beside the FASTA is not read:
+//! Picard reads it and cuts each sequence at the length it gives.
 //!
 //! The file is `@HD VN:1.6`, then one `@SQ` line per sequence: `SN`, `LN`,
 //! `M5`, `AS` when given, `UR` (default `file://` and the FASTA's absolute
@@ -30,12 +33,10 @@
 //! sequence.
 
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
-use crate::gzip::GzipReader;
+use crate::fasta_reader::{FastaReader, absolute, fasta_extension, java_whitespace, unsupported};
 use crate::java;
 use crate::md5::{self, Md5};
 use crate::metric::{MetricsOutput, ToolOutput, Value};
@@ -52,30 +53,8 @@ pub const COLUMNS: [&str; 7] = [
     "alternate_names",
 ];
 
-/// htsjdk `FileExtensions.FASTA`: the FASTA name must end in one, case and
-/// all.
-pub const FASTA_EXTENSIONS: [&str; 10] = [
-    ".fasta",
-    ".fasta.gz",
-    ".fas",
-    ".fas.gz",
-    ".fa",
-    ".fa.gz",
-    ".fna",
-    ".fna.gz",
-    ".txt",
-    ".txt.gz",
-];
-
-/// htsjdk `FileExtensions.GZIP`: `IOUtil.openFileForReading` inflates a
-/// file whose name ends in one.
-const GZIP_EXTENSIONS: [&str; 4] = [".gz", ".gzip", ".bgz", ".bgzf"];
-
 /// `SAMFileHeader.CURRENT_VERSION` in htsjdk 5.0.0.
 const HEADER_VERSION: &str = "1.6";
-
-/// `FastaSequenceFile.readSequenceName` reads a name into 4096 bytes.
-const NAME_LIMIT: usize = 4096;
 
 /// `SAMSequenceRecord.LEGAL_RNAME_PATTERN`, written out as its two
 /// character classes.
@@ -167,19 +146,6 @@ pub struct Sequence {
     pub md5: String,
 }
 
-/// `path` made absolute against the working directory, as
-/// `Path.toAbsolutePath` makes it (no `.` or `..` is resolved).
-fn absolute(path: &Path) -> Result<PathBuf> {
-    if path.is_absolute() {
-        return Ok(path.to_path_buf());
-    }
-    let cwd = std::env::current_dir().map_err(|source| Error::Input {
-        path: PathBuf::from("."),
-        source,
-    })?;
-    Ok(cwd.join(path))
-}
-
 /// A byte `UnixUriUtils.toUri` writes as itself: letters, digits and
 /// `-_.!~*'()`, `:@&=+$,` and `;/`.
 fn uri_byte(b: u8) -> bool {
@@ -211,19 +177,6 @@ pub fn file_uri(path: &Path) -> Result<String> {
     Ok(uri)
 }
 
-/// The extension of [`FASTA_EXTENSIONS`] that `name` ends in.
-fn fasta_extension(name: &str) -> Option<&'static str> {
-    FASTA_EXTENSIONS.iter().copied().find(|e| name.ends_with(e))
-}
-
-/// `ReferenceSequenceFileFactory.getFastaExtension` failing.
-fn unsupported(path: &Path) -> Result<Error> {
-    Ok(Error::Metric(format!(
-        "File is not a supported reference file type: {}",
-        absolute(path)?.display()
-    )))
-}
-
 /// `ReferenceSequenceFileFactory.getDefaultDictionaryForReferenceSequence`:
 /// the FASTA's extension replaced by `.dict`, beside it.
 pub fn default_dictionary(reference: &Path) -> Result<PathBuf> {
@@ -251,11 +204,6 @@ pub fn with_default_output(args: &[String]) -> Result<Vec<String>> {
         args.push(format!("OUTPUT={}", output.display()));
     }
     Ok(args)
-}
-
-/// `Character.isWhitespace` of a byte read as Latin-1.
-fn java_whitespace(b: u8) -> bool {
-    matches!(b, b'\t'..=b'\r' | 0x1c..=0x1f | b' ')
 }
 
 /// `Character.isWhitespace` of a `char`.
@@ -289,222 +237,21 @@ fn check_name(name: &str) -> Result<()> {
     }
 }
 
-/// A line ends at `\n` or `\r`, as `FastLineReader` ends lines, so `\r\n`
-/// gives a line and an empty one. Empty lines are skipped.
-fn line_end(b: u8) -> bool {
-    b == b'\n' || b == b'\r'
-}
-
-fn read_error(source: &str, e: &std::io::Error) -> Error {
-    Error::Metric(format!("Error reading FASTA {source}: {e}"))
-}
-
-/// One sequence's bases as they are read: the MD5 of the bases upper-cased,
-/// their count, and the Java whitespace at the end of the line so far, which
-/// counts only when a base follows it on the same line.
-#[derive(Default)]
-struct Bases {
-    digest: Md5,
-    length: u64,
-    blanks: Vec<u8>,
-    upper: Vec<u8>,
-}
-
-impl Bases {
-    /// The next bytes of the current line.
-    fn add(&mut self, bytes: &[u8]) {
-        let Some(last) = bytes.iter().rposition(|&b| !java_whitespace(b)) else {
-            self.blanks.extend_from_slice(bytes);
-            return;
-        };
-        self.digest.update(&self.blanks);
-        self.length += self.blanks.len() as u64;
-        self.blanks.clear();
-        self.upper.clear();
-        self.upper
-            .extend(bytes[..=last].iter().map(u8::to_ascii_uppercase));
-        self.digest.update(&self.upper);
-        self.length += self.upper.len() as u64;
-        self.blanks.extend_from_slice(&bytes[last + 1..]);
-    }
-
-    /// The line ended: its trailing whitespace is dropped.
-    fn end_line(&mut self) {
-        self.blanks.clear();
-    }
-}
-
-/// `FastaSequenceFile` over a plain or gzip stream: one [`Sequence`] per
-/// header, bases hashed as they are read. A line is scanned in the chunks
-/// the read buffer holds, so memory stays at the buffer size whatever the
-/// line length.
-struct FastaReader {
-    input: Box<dyn BufRead>,
-    /// The absolute path, for messages (`getSource`).
-    source: String,
-    truncate: bool,
-    /// The header (after `>`) that ended the previous sequence, cut at
-    /// `NAME_LIMIT + 1` bytes.
-    pending: Option<Vec<u8>>,
-    index: usize,
-}
-
-impl FastaReader {
-    fn open(path: &Path, truncate: bool) -> Result<Self> {
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        if fasta_extension(&name).is_none() {
-            return Err(unsupported(path)?);
-        }
-        let file = File::open(path).map_err(|source| Error::Input {
-            path: path.to_path_buf(),
-            source,
-        })?;
-        let capacity = 1 << 16;
-        let input: Box<dyn BufRead> = if GZIP_EXTENSIONS.iter().any(|e| name.ends_with(e)) {
-            Box::new(BufReader::with_capacity(
-                capacity,
-                GzipReader::new(BufReader::with_capacity(capacity, file)),
-            ))
-        } else {
-            Box::new(BufReader::with_capacity(capacity, file))
-        };
-        Ok(Self {
-            input,
-            source: absolute(path)?.display().to_string(),
-            truncate,
-            pending: None,
-            index: 0,
-        })
-    }
-
-    /// The first byte of the next non-empty line, consumed; `None` at the
-    /// end of the file.
-    fn line_start(&mut self) -> Result<Option<u8>> {
-        loop {
-            let buf = self
-                .input
-                .fill_buf()
-                .map_err(|e| read_error(&self.source, &e))?;
-            let Some(&first) = buf.first() else {
-                return Ok(None);
-            };
-            self.input.consume(1);
-            if !line_end(first) {
-                return Ok(Some(first));
-            }
-        }
-    }
-
-    /// The rest of the current line, each chunk passed to `chunk`; the line
-    /// end is consumed.
-    fn rest_of_line(&mut self, mut chunk: impl FnMut(&[u8])) -> Result<()> {
-        loop {
-            let buf = self
-                .input
-                .fill_buf()
-                .map_err(|e| read_error(&self.source, &e))?;
-            if buf.is_empty() {
-                return Ok(());
-            }
-            match buf.iter().position(|&b| line_end(b)) {
-                Some(end) => {
-                    chunk(&buf[..end]);
-                    self.input.consume(end + 1);
-                    return Ok(());
-                }
-                None => {
-                    let read = buf.len();
-                    chunk(buf);
-                    self.input.consume(read);
-                }
-            }
-        }
-    }
-
-    /// The text of a header line after its `>`, kept up to
-    /// `NAME_LIMIT + 1` bytes: enough for [`Self::name`] to see a name
-    /// that is too long.
-    fn header_line(&mut self) -> Result<Vec<u8>> {
-        let mut header = Vec::new();
-        self.rest_of_line(|bytes| {
-            let room = (NAME_LIMIT + 1).saturating_sub(header.len());
-            header.extend_from_slice(&bytes[..bytes.len().min(room)]);
-        })?;
-        Ok(header)
-    }
-
-    /// The header text after `>` of the first sequence, or `None` for a
-    /// file of blank lines.
-    fn first_header(&mut self) -> Result<Option<Vec<u8>>> {
-        match self.line_start()? {
-            None => Ok(None),
-            Some(b'>') => self.header_line().map(Some),
-            Some(first) => Err(Error::Metric(format!(
-                "Format exception reading FASTA {}.  Expected > but saw chr({}) at start of \
-                 sequence with index {}",
-                self.source,
-                first.cast_signed(),
-                self.index
-            ))),
-        }
-    }
-
-    /// `readSequenceName`: the two length checks, then trim and truncate.
-    fn name(&self, header: &[u8]) -> Result<String> {
-        if header.is_empty() {
-            return Err(Error::Metric(format!(
-                "Missing sequence name in FASTA {}",
-                self.source
-            )));
-        }
-        if header.len() > NAME_LIMIT {
-            return Err(Error::Metric(format!(
-                "Sequence name too long in FASTA {}",
-                self.source
-            )));
-        }
-        // `StringUtil.bytesToString` maps each byte to one char.
-        let text: String = header.iter().map(|&b| char::from(b)).collect();
-        let mut name = text.trim_matches(|c: char| c <= ' ').to_owned();
-        if self.truncate
-            && let Some(cut) = name.find([' ', '\t', '\n', '\u{b}', '\u{c}', '\r'])
-        {
-            name.truncate(cut);
-        }
-        Ok(name)
-    }
-
-    /// The next sequence, or `None` at the end of the file.
-    fn next_sequence(&mut self) -> Result<Option<Sequence>> {
-        let header = match self.pending.take() {
-            Some(header) => header,
-            None if self.index == 0 => match self.first_header()? {
-                Some(header) => header,
-                None => return Ok(None),
-            },
-            None => return Ok(None),
-        };
-        let name = self.name(&header)?;
-        let mut bases = Bases::default();
-        while let Some(first) = self.line_start()? {
-            if first == b'>' {
-                self.pending = Some(self.header_line()?);
-                break;
-            }
-            bases.add(&[first]);
-            self.rest_of_line(|bytes| bases.add(bytes))?;
-            bases.end_line();
-        }
-        self.index += 1;
-        Ok(Some(Sequence {
-            name,
-            length: bases.length,
-            md5: md5::hex(&bases.digest.finish()),
-        }))
-    }
+/// The next sequence: its name, its length and the MD5 of its bases
+/// upper-cased (`a` to `z` only).
+fn next_sequence(reader: &mut FastaReader) -> Result<Option<Sequence>> {
+    let (mut digest, mut length, mut upper) = (Md5::new(), 0u64, Vec::new());
+    let name = reader.next_sequence_with(None, |bases| {
+        upper.clear();
+        upper.extend(bases.iter().map(u8::to_ascii_uppercase));
+        digest.update(&upper);
+        length += bases.len() as u64;
+    })?;
+    Ok(name.map(|name| Sequence {
+        name,
+        length,
+        md5: md5::hex(&digest.finish()),
+    }))
 }
 
 /// Every sequence `CreateSequenceDictionary` writes: at most
@@ -513,10 +260,10 @@ impl FastaReader {
 pub fn read_sequences(path: &Path, truncate: bool, num_sequences: i32) -> Result<Vec<Sequence>> {
     let mut reader = FastaReader::open(path, truncate)?;
     let mut sequences = Vec::new();
-    let mut next = reader.next_sequence()?;
+    let mut next = next_sequence(&mut reader)?;
     while let Some(sequence) = next {
         check_name(&sequence.name)?;
-        next = reader.next_sequence()?;
+        next = next_sequence(&mut reader)?;
         sequences.push(sequence);
         if sequences.len() >= usize::try_from(num_sequences).unwrap_or(0) {
             break;
@@ -776,6 +523,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fasta_reader::NAME_LIMIT;
 
     /// Files under the test's own temporary directory, removed on drop.
     struct Scratch(PathBuf);

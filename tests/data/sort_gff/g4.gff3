@@ -1,0 +1,4 @@
+##gff-version 3
+##sequence-region c1 1 10
+c1	src	region	1	10	.	+	.	ID=r;Is_circular=true
+c1	src	gene	8	20	.	+	.	ID=a
