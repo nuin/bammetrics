@@ -471,6 +471,83 @@ pub fn run(inv: &Invocation, opts: &Options) -> Result<Vec<PathBuf>> {
     )
 }
 
+/// True for the two tools whose chain step writes the FASTQ files of the
+/// records at its position.
+pub fn is_chain_sink(tool: &Tool) -> bool {
+    tool.name == TOOL.name || tool.name == WITH_TAGS_TOOL.name
+}
+
+/// The options of `tool` (`SamToFastq` or `SamToFastqWithTags`) from `inv`.
+pub fn options_of(tool: &Tool, inv: &Invocation) -> Result<Options> {
+    let tags = (tool.name == WITH_TAGS_TOOL.name)
+        .then(|| WithTagsOptions::from_invocation(inv))
+        .transpose()?;
+    Options::from_invocation(inv, tags)
+}
+
+/// The step `label` of a chain: the FASTQ files of the records at its
+/// position, as the tool writes them from a file of that stream. `reads`
+/// are the files the chain reads, which no FASTQ may replace; `claims`
+/// holds every file the chain's steps write, and the step claims each file
+/// it plans (one per read group under `OUTPUT_PER_RG`) before it makes one.
+pub fn chain_step(
+    label: &str,
+    mut opts: Options,
+    reads: Vec<PathBuf>,
+    claims: crate::split_sam::Claims,
+) -> crate::stage::Step {
+    let owner = label.to_owned();
+    let build: crate::stage::BuildSink = Box::new(move |frame: &crate::stage::Frame| {
+        opts.inputs.extend(reads);
+        opts.inputs.extend(frame.reads.iter().cloned());
+        let mut sink = Sink::plan(&opts, &frame.header)?;
+        sink.names = if frame.cram {
+            Names::Utf8
+        } else {
+            Names::Bytes
+        };
+        {
+            let mut claimed = claims
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for path in sink.paths() {
+                match claimed.owner(&path) {
+                    Some(other) if other != owner => {
+                        return Err(Error::Usage(format!(
+                            "{other} and {owner} both write {}: every output of a chain needs \
+                             its own file",
+                            path.display()
+                        )));
+                    }
+                    Some(_) => {}
+                    None => claimed.claim(&owner, &path)?,
+                }
+            }
+        }
+        sink.open()?;
+        Ok(Box::new(ChainSink { sink }) as Box<dyn crate::stage::Sink>)
+    });
+    crate::stage::Step::sink(label, build)
+}
+
+/// A [`Sink`] on the thread of its chain step.
+struct ChainSink {
+    sink: Sink,
+}
+
+impl crate::stage::Sink for ChainSink {
+    fn accept_batch(&mut self, batch: &[RawRecord]) -> Result<()> {
+        batch.iter().try_for_each(|record| self.sink.accept(record))
+    }
+
+    fn finish(self: Box<Self>) -> Result<crate::stage::Products> {
+        Ok(crate::stage::Products {
+            files: self.sink.finish()?,
+            ..crate::stage::Products::default()
+        })
+    }
+}
+
 /// How htsjdk makes the text of a read name or a `Z` tag into a Java
 /// string, which its writer encodes as UTF-8.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -508,6 +585,8 @@ struct Group {
 pub struct Sink {
     opts: Options,
     files: Files,
+    /// The files made before the first record, until [`Sink::open`].
+    eager: Vec<usize>,
     groups: Vec<Group>,
     /// The group of each read group ID; in single-file mode every record,
     /// with or without one, has group 0.
@@ -539,6 +618,14 @@ impl Sink {
     /// written and is no input, and make those Picard makes before the
     /// first record.
     pub fn new(opts: &Options, header: &sam::Header) -> Result<Sink> {
+        let mut sink = Self::plan(opts, header)?;
+        sink.open()?;
+        Ok(sink)
+    }
+
+    /// [`Sink::new`] without making a file: every file planned and checked.
+    /// A chain claims [`Sink::paths`] first, then calls [`Sink::open`].
+    pub fn plan(opts: &Options, header: &sam::Header) -> Result<Sink> {
         let mut files = Files::new(opts.compression_level, opts.md5);
         let mut groups = Vec::new();
         let mut by_read_group = HashMap::new();
@@ -620,18 +707,29 @@ impl Sink {
             });
         }
         crate::registry::check_writable(files.paths(), &opts.inputs)?;
-        for slot in eager {
-            files.open(slot)?;
-        }
         Ok(Sink {
             opts: opts.clone(),
             files,
+            eager,
             groups,
             by_read_group,
             pending: HashMap::new(),
             pending_bytes: 0,
             names: Names::Bytes,
         })
+    }
+
+    /// Make the files Picard makes before the first record.
+    pub fn open(&mut self) -> Result<()> {
+        for slot in std::mem::take(&mut self.eager) {
+            self.files.open(slot)?;
+        }
+        Ok(())
+    }
+
+    /// Every file planned, in plan order.
+    pub fn paths(&self) -> Vec<PathBuf> {
+        self.files.paths().map(Path::to_path_buf).collect()
     }
 
     /// The name of `record` as the FASTQ spells it.

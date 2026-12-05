@@ -1711,6 +1711,27 @@ pub const BAM_TO_BFQ_CASES: &[Case] = &[
     case!("error_bam_to_bfq_no_directory", "bam-to-bfq", "MD", "-F", "FC", "--no-paired-run"),
 ];
 
+/// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
+/// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
+/// `sam-to-fastq` sinks, and each refusal.
+#[rustfmt::skip]
+pub const FASTQ_CHAIN_CASES: &[Case] = &[
+    case!("chain_fastq_read_level", "chain", "FQ_P1", "-o", "OUT/q", "fastq-to-sam", "--fastq2", "FQ_P2", "--sample-name", "s1", "+", "quality-yield", "+", "mean-quality-by-cycle", "+", "base-distribution-by-cycle", "+", "quality-score-distribution", "+", "write", "OUT/u.bam"),
+    case!("chain_fastq_unsorted_short_form", "chain", "FQ_P1_GZ", "fastq-to-sam", "--fastq2", "FQ_P2", "--sample-name", "s1", "--sort-order", "unsorted", "quality-yield", "-o", "OUT/u.bam"),
+    case!("chain_fastq_dry_run", "chain", "FQ_SINGLE", "--dry-run", "-o", "OUT/q", "+", "fastq-to-sam", "--sample-name", "s1", "+", "quality-yield"),
+    case!("chain_revert_sam", "chain", "MD", "-o", "OUT/s", "+", "revert-sam", "+", "write", "OUT/u.bam"),
+    case!("chain_revert_sam_to_fastq", "chain", "REVERT", "revert-sam", "+", "sam-to-fastq", "-o", "OUT/r1.fastq", "--second-end-fastq", "OUT/r2.fastq", "--unpaired-fastq", "OUT/u.fastq"),
+    case!("chain_sam_to_fastq_with_tags", "chain", "UBAM", "+", "sam-to-fastq-with-tags", "-o", "OUT/r1.fastq", "--second-end-fastq", "OUT/r2.fastq", "--sequence-tag-group", "CR"),
+    case!("chain_sam_to_fastq_per_rg", "chain", "UBAM", "+", "sam-to-fastq", "--output-per-rg", "--rg-tag", "ID", "--output-dir", "OUT"),
+    case!("error_chain_fastq_first_step", "chain", "FQ_P1", "-o", "OUT/q", "+", "quality-yield"),
+    case!("error_chain_fastq_twice", "chain", "FQ_SINGLE", "-o", "OUT/q", "+", "fastq-to-sam", "--sample-name", "s1", "+", "fastq-to-sam", "--sample-name", "s1"),
+    case!("error_chain_fastq_qc", "chain", "FQ_SINGLE", "-o", "OUT/q", "+", "fastq-to-sam", "--sample-name", "s1", "+", "qc"),
+    case!("error_chain_fastq_writer_option", "chain", "FQ_SINGLE", "-o", "OUT/q", "+", "fastq-to-sam", "--sample-name", "s1", "--compression-level", "1"),
+    case!("error_chain_revert_sam_sanitize", "chain", "MD", "-o", "OUT/s", "+", "revert-sam", "--sanitize"),
+    case!("error_chain_revert_sam_by_read_group", "chain", "MD", "-o", "OUT/s", "+", "revert-sam", "--output-by-readgroup"),
+    case!("error_chain_bam_to_bfq", "chain", "MD", "-o", "OUT/s", "+", "bam-to-bfq"),
+];
+
 /// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
 /// verb, shards given out of order, a list, `COMMENT`, the errors and the
 /// chain refusal on both stream kinds.

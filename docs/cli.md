@@ -916,6 +916,10 @@ Picard's `RevertSam` (`tests/concordance/test_revert_sam.py`).
   `OQ` of another length) exit 1 without `--sanitize`: a BAM cannot hold them. A record
   with no bases (`SEQ *`) and both `XB` and `XQ` exits 1: Picard writes `*` then the
   clipped bases.
+- A chain step, a transform with the stream `reverted` (docs/chaining.md section 38): it
+  sorts unless the stream is in `--sort-order` or the order is `unsorted`.
+  `--output-by-readgroup`, `--output-map`, `--sanitize`, `--max-discard-fraction` and
+  `--keep-first-duplicate` exit 2 in a chain.
 
 ### split-sam-by-library
 
@@ -1451,12 +1455,13 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 53 of the 98 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 56 of the 98 (docs/chaining.md sections 31 and 38). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
   without `-R`, or with `--index`, exits 2 before the first read. A `.fastq` name is
-  refused with the wave of docs/07 that adds it.
+  refused naming the `sam-to-fastq` step, which writes FASTQ. A chain whose source is a
+  FASTQ starts with `fastq-to-sam` (docs/chaining.md section 38).
 - Each step takes its verb's own options in every spelling (`--minimum-pct 0.1`,
   `--MINIMUM_PCT 0.1`, `MINIMUM_PCT=0.1`), with did-you-mean per step. `bammetrics chain
   BAM + VERB --help` lists them.
@@ -3154,7 +3159,8 @@ Picard 3.5.0's `FastqToSam`: every FASTQ record as an unaligned SAM record.
 - A failed run leaves no file; Picard leaves the header it wrote. A read name with a tab, a
   base outside `=ACGTNMRSVWYHKDB`, a `*` sequence and a name over 254 bytes fail for every
   output; Picard writes the first three into SAM text and fails on them in a BAM.
-- Not a step of a BAM chain: it reads FASTQ files.
+- Step 1 of a chain whose source is a FASTQ (`chain R1.fastq fastq-to-sam --fastq2 R2.fastq
+  --sample-name S + ...`, docs/chaining.md section 38); refused on a stream of alignments.
 
 ### sam-to-fastq
 
@@ -3214,7 +3220,7 @@ qualities (`*` for a read without bases or qualities).
 - Every file is written under a temporary name and renamed with the others after the last
   record: a run that fails leaves none, where Picard leaves the files it opened. Two
   options naming one file fail before the read.
-- Not a chain step yet.
+- A chain step: a sink whose `-o` is `FASTQ` (docs/chaining.md section 38).
 - Python `sam_to_fastq("reads.bam", output="r1.fastq", second_end_fastq="r2.fastq")`
   returns no row.
 
@@ -3243,7 +3249,7 @@ Picard 3.5.0's `SamToFastqWithTags`: the files of `sam-to-fastq`, and one FASTQ 
   2`, a tag that is not text with a sentence of bammetrics. `--quality-tag-group` and
   `--tag-group-seperator` are given once per group or not at all, Picard's sentences
   otherwise.
-- Not a chain step yet.
+- A chain step: a sink whose `-o` is `FASTQ` (docs/chaining.md section 38).
 - Python `sam_to_fastq_with_tags("reads.bam", output="r1.fastq", second_end_fastq="r2.fastq",
   sequence_tag_group=["CR"])` returns no row.
 

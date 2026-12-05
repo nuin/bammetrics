@@ -41,6 +41,11 @@ const CRAM_BYTES_PER_RECORD: u64 = 21;
 /// records (chromosomes 20 and 21 of that exome, as `view-sam` prints
 /// them). Also what `write x.sam` writes per record.
 const SAM_BYTES_PER_RECORD: u64 = 434;
+/// Bytes of FASTQ text per record (a read of about 150 bases: name, bases,
+/// `+`, qualities, four line ends), and of a gzip FASTQ. Starting values,
+/// not measured: they size a `fastq-to-sam` sort.
+const FASTQ_BYTES_PER_RECORD: u64 = 350;
+const FASTQ_GZIP_BYTES_PER_RECORD: u64 = 90;
 /// Bytes of one record in memory: 2,951,869,900 inflated bytes over
 /// 8,445,233 records of chromosomes 20 to 22 of that exome (349.5).
 const RECORD_BYTES: u64 = 350;
@@ -235,6 +240,25 @@ impl Source {
                 compressed: is_gzip(&chain.source_path),
             });
         }
+        if chain.fastq {
+            // `FASTQ` and `FASTQ2` of step 1, by their sizes.
+            let bytes = std::iter::once(chain.source_path.as_path())
+                .chain(
+                    chain.steps[0]
+                        .argv
+                        .iter()
+                        .filter_map(|arg| arg.strip_prefix("FASTQ2="))
+                        .map(Path::new),
+                )
+                .map(|path| std::fs::metadata(path).ok().map(|m| m.len()))
+                .sum::<Option<u64>>();
+            return Ok(Self {
+                kind: "FASTQ",
+                bytes,
+                order: None,
+                compressed: is_gzip(&chain.source_path),
+            });
+        }
         if !chain.replayable() {
             return Ok(Self {
                 kind: "BAM, CRAM or SAM",
@@ -282,6 +306,8 @@ impl Source {
             return self.vcf_text().map(|text| text / VCF_TEXT_PER_RECORD);
         }
         let per_record = match (self.kind, self.order) {
+            ("FASTQ", _) if self.compressed => FASTQ_GZIP_BYTES_PER_RECORD,
+            ("FASTQ", _) => FASTQ_BYTES_PER_RECORD,
             ("CRAM", _) => CRAM_BYTES_PER_RECORD,
             ("SAM", _) => SAM_BYTES_PER_RECORD,
             (_, Some(SortOrder::Queryname)) => BAM_OUT_QUERYNAME,
@@ -397,6 +423,12 @@ fn keeps_order(name: &str) -> bool {
     sorts_twice(name) || name == REORDER
 }
 
+/// `RevertSam` and `FastqToSam`: a sort in `SORT_ORDER`, queryname by
+/// default, unless `SORT_ORDER=unsorted`.
+fn sorts_by_default(name: &str) -> bool {
+    name == "RevertSam" || name == "FastqToSam"
+}
+
 /// True for a transform that may hold its records in a sort: `sort-sam`,
 /// the reverting step, `reorder-sam`, and a streaming tool whose arguments may make it
 /// sort (`add-or-replace-read-groups` with a `SORT_ORDER` that names a
@@ -405,6 +437,7 @@ fn keeps_order(name: &str) -> bool {
 fn holds(step: &Planned, name: &str) -> bool {
     name == "SortSam"
         || keeps_order(name)
+        || (sorts_by_default(name) && !step.streams())
         || (!step.streams() && step.tool.is_some_and(stage::streams))
 }
 
@@ -489,6 +522,8 @@ pub fn estimate(chain: &Chain) -> Result<Estimate, VerbError> {
                 let given = picard_value(step, "SORT_ORDER").and_then(SortOrder::parse);
                 let sorted = if keeps_order(name) {
                     given.or(order)
+                } else if sorts_by_default(name) {
+                    given.or(Some(SortOrder::Queryname))
                 } else {
                     given
                 };

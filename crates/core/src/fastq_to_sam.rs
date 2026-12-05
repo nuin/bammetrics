@@ -41,6 +41,8 @@
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use noodles::sam;
 use noodles::sam::header::record::value::Map;
@@ -60,6 +62,10 @@ use crate::registry::{Invocation, Opt, Tool};
 use crate::sam_order::Order;
 use crate::sam_sort::{Limits, RecordSorter};
 use crate::spill::TempDir;
+use crate::stage::{
+    BATCH_RECORDS, Barrier, Counters, Frame, Next, Products, Records, Sealed, Source, Stage,
+    Transform,
+};
 
 /// Picard's `MAX_RECORDS_IN_RAM` default.
 pub const DEFAULT_RECORDS_IN_RAM: usize = 500_000;
@@ -250,7 +256,25 @@ impl Options {
     /// required options, values, `MIN_Q`, `MAX_Q`, then the quality format
     /// of an input that is no regular file.
     pub fn from_invocation(inv: &Invocation) -> Result<Self> {
-        for name in ["FASTQ", "OUTPUT", "SAMPLE_NAME"] {
+        Self::parse(inv, true)
+    }
+
+    /// The options of the `fastq-to-sam` step of a FASTQ chain: `FASTQ` is
+    /// the chain's source, and the writer's options (`OUTPUT`,
+    /// `COMPRESSION_LEVEL`, `CREATE_INDEX`, `CREATE_MD5_FILE`) belong to
+    /// the `write` step, so they are refused.
+    pub fn for_stage(inv: &Invocation) -> Result<Self> {
+        record_edit::check_stage(inv)?;
+        Self::parse(inv, false)
+    }
+
+    fn parse(inv: &Invocation, writes: bool) -> Result<Self> {
+        let required: &[&str] = if writes {
+            &["FASTQ", "OUTPUT", "SAMPLE_NAME"]
+        } else {
+            &["FASTQ", "SAMPLE_NAME"]
+        };
+        for name in required {
             if text(inv, name).is_none() {
                 return Err(Error::Usage(format!("Option '{name}' is required.")));
             }
@@ -345,7 +369,11 @@ impl Options {
                 Error::Usage(format!("MAX_RECORDS_IN_RAM={n}: expected 1 or more"))
             })?,
         };
-        let mut writer = record_edit::Options::from_invocation(inv)?;
+        let mut writer = if writes {
+            record_edit::Options::from_invocation(inv)?
+        } else {
+            record_edit::Options::with_output(inv, PathBuf::new())?
+        };
         writer.input = if fastq == Path::new("-") {
             PathBuf::from("/dev/stdin")
         } else {
@@ -876,6 +904,192 @@ pub fn run(opts: &Options) -> Result<()> {
             }
             out.finish(&header, &opts.writer)
         }
+    }
+}
+
+/// The lower-case endings of a FASTQ chain's source (`R1.fastq.gz`): a
+/// chain tells a FASTQ by its name, since FASTQ and SAM text both start
+/// with `@`.
+const SOURCE_NAMES: [&str; 4] = [".fastq", ".fq", ".fastq.gz", ".fq.gz"];
+
+/// True when `path` names a FASTQ by its ending, upper or lower case: the
+/// source of a FASTQ chain, whose first step is `fastq-to-sam`.
+pub fn is_fastq_name(path: &Path) -> bool {
+    let name = path.to_string_lossy().to_ascii_lowercase();
+    SOURCE_NAMES.iter().any(|ending| name.ends_with(ending))
+}
+
+/// The options of the `fastq-to-sam` step, checked before the first read.
+pub fn check_stage(inv: &Invocation) -> Result<()> {
+    Options::for_stage(inv).map(|_| ())
+}
+
+/// `FastqToSam` as the first step of a FASTQ chain: the records of
+/// [`FastqSource`] in `SORT_ORDER` under the tool's header. `unsorted`
+/// hands them on as read; any other order holds them in a sort, as the
+/// tool sorts them before it writes.
+pub fn stage<'t>(inv: &Invocation, _frame: &Frame, temp: &'t TempDir) -> Result<Stage<'t>> {
+    let opts = Options::for_stage(inv)?;
+    let header = opts.header();
+    let Some(order) = opts.order() else {
+        return Ok(Stage::Transform(Box::new(InOrder { header, records: 0 })));
+    };
+    let limits = Limits {
+        records: opts.records_in_ram,
+        bytes: inv.sort_memory.unwrap_or(usize::MAX),
+        threads: inv.threads,
+    };
+    Ok(Stage::Barrier(Box::new(Sorting {
+        sorter: RecordSorter::new(order, &header, temp, limits),
+        header,
+        records: 0,
+    })))
+}
+
+/// The step with `SORT_ORDER=unsorted`: the records as read.
+struct InOrder {
+    header: sam::Header,
+    records: u64,
+}
+
+impl Transform for InOrder {
+    fn header(&self, _up: &sam::Header) -> Result<sam::Header> {
+        Ok(self.header.clone())
+    }
+
+    fn apply(&mut self, batch: &mut Vec<RawRecord>) -> Result<()> {
+        self.records += batch.len() as u64;
+        Ok(())
+    }
+
+    fn counters(&self) -> Counters {
+        Counters {
+            records_in: self.records,
+            records_out: self.records,
+            changed: 0,
+        }
+    }
+}
+
+/// The step with a sort order: every record held, then handed on sorted.
+struct Sorting<'t> {
+    sorter: RecordSorter<'t>,
+    header: sam::Header,
+    records: u64,
+}
+
+impl<'t> Barrier<'t> for Sorting<'t> {
+    fn push(&mut self, batch: &[RawRecord]) -> Result<()> {
+        for record in batch {
+            self.sorter.push(record.clone())?;
+            self.records += 1;
+        }
+        Ok(())
+    }
+
+    fn seal(self: Box<Self>) -> Result<Sealed<'t>> {
+        let Sorting {
+            sorter,
+            header,
+            records,
+        } = *self;
+        let (sorted, _) = sorter.finish()?;
+        Ok(Sealed {
+            header,
+            next: Next::Records(Box::new(sorted)),
+            products: Products {
+                counters: Some(Counters {
+                    records_in: records,
+                    records_out: records,
+                    changed: 0,
+                }),
+                ..Products::default()
+            },
+        })
+    }
+}
+
+/// The source of a FASTQ chain: the records [`Converter`] makes of the
+/// `fastq-to-sam` step's `FASTQ` and `FASTQ2`, in file order, under the
+/// tool's header.
+pub struct FastqSource {
+    opts: Options,
+    label: String,
+}
+
+impl FastqSource {
+    /// The source of the step whose options are `inv`.
+    pub fn new(inv: &Invocation) -> Result<Self> {
+        let opts = Options::for_stage(inv)?;
+        let label = opts.fastq.display().to_string();
+        Ok(Self { opts, label })
+    }
+
+    /// The files read: `FASTQ` and `FASTQ2`.
+    fn files(&self) -> Vec<PathBuf> {
+        std::iter::once(&self.opts.fastq)
+            .chain(&self.opts.fastq2)
+            .cloned()
+            .collect()
+    }
+}
+
+impl Source for FastqSource {
+    fn read(
+        &self,
+        _threads: usize,
+        bytes: &Arc<AtomicU64>,
+        consume: &mut dyn FnMut(Frame, &mut dyn Records) -> Result<()>,
+    ) -> Result<()> {
+        let converter = Converter::new(&self.opts)?;
+        let mut frame = Frame::new(converter.header(), self.label.clone());
+        frame.reads = self.files();
+        let mut records = ConverterRecords { converter };
+        consume(frame, &mut records)?;
+        let size: u64 = self
+            .files()
+            .iter()
+            .filter_map(|path| fs::metadata(path).ok())
+            .map(|meta| meta.len())
+            .sum();
+        bytes.fetch_add(size, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn replayable(&self) -> bool {
+        self.files()
+            .iter()
+            .all(|path| fs::metadata(path).is_ok_and(|m| m.is_file()) && !path.starts_with("/dev"))
+    }
+
+    fn spool(&self, _temp: &TempDir) -> Result<Box<dyn Source>> {
+        Err(Error::Usage(format!(
+            "{}: a FASTQ that is no regular file is read once, and a step after fastq-to-sam \
+             reads its stream twice: give the FASTQ as a file",
+            self.label
+        )))
+    }
+}
+
+/// The records of a [`Converter`] in batches.
+struct ConverterRecords {
+    converter: Converter,
+}
+
+impl Records for ConverterRecords {
+    fn next_batch(&mut self, out: &mut Vec<RawRecord>) -> Result<bool> {
+        let mut filled = 0;
+        while filled < BATCH_RECORDS {
+            if filled == out.len() {
+                out.push(RawRecord::default());
+            }
+            if !self.converter.next(&mut out[filled])? {
+                break;
+            }
+            filled += 1;
+        }
+        out.truncate(filled);
+        Ok(filled > 0)
     }
 }
 

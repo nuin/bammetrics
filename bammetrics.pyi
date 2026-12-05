@@ -2437,6 +2437,7 @@ _StepVerb = Literal[
     "set_nm_and_uq_tags",
     "add_or_replace_read_groups",
     "revert_original_base_qualities_and_add_mate_cigar",
+    "revert_sam",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",
@@ -2460,6 +2461,9 @@ _StepVerb = Literal[
     "liftover_vcf",
     "find_mendelian_violations",
     "merge_ped_into_vcf",
+    "fastq_to_sam",
+    "sam_to_fastq",
+    "sam_to_fastq_with_tags",
     "write",
     "qc",
 ]

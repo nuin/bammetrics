@@ -168,13 +168,14 @@ verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
 `split-sam-by-number-of-reads`), a materialized tool (17 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 53 of the 98, but four with a
-reason of their own: `build-bam-index`, `sam-format-converter` (`write` does each), and
+Every tool that reads a BAM is a step at any position, 56 of the 98 (`revert-sam` a
+transform, `sam-to-fastq` and `sam-to-fastq-with-tags` FASTQ sinks), but five with a
+reason of their own (`bam-to-bfq` writes chunk files from a file): `build-bam-index`, `sam-format-converter` (`write` does each), and
 `compare-s-a-ms` and `check-terminator-block`, which read whole files. A chain whose source
 is a VCF or a BCF carries its records to `write`, `variant-calling`, `genotype-concordance`,
 `make-sites-only-vcf`, `rename-sample-in-vcf`, `update-vcf-sequence-dictionary`,
 `filter-vcf`, `fix-vcf-header --header`, `sort-vcf`, `merge-ped-into-vcf`, `liftover-vcf`,
-`find-mendelian-violations` and `split-vcfs` (docs/chaining.md sections 33 to 37); `write r.bcf` and `-o r.bcf` write a BCF. Transforms may follow
+`find-mendelian-violations` and `split-vcfs` (docs/chaining.md sections 33 to 37); `write r.bcf` and `-o r.bcf` write a BCF. A chain whose source is a FASTQ starts with `fastq-to-sam` (`chain R1.fastq fastq-to-sam --fastq2 R2.fastq --sample-name S + quality-yield`, section 38). Transforms may follow
 one another:
 `+ sort-sam --sort-order queryname + mark-duplicates + sort-sam --sort-order coordinate +
 write out.bam --index` sorts, marks and sorts back in one process, a sort holding at most

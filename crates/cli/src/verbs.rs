@@ -2613,7 +2613,9 @@ pub fn stem(input: &str) -> String {
         .file_name()
         .map_or_else(|| input.to_owned(), |n| n.to_string_lossy().into_owned());
     let name = name.strip_suffix(".gz").unwrap_or(&name);
-    for extension in [".bam", ".sam", ".cram", ".vcf", ".bcf", ".bed"] {
+    for extension in [
+        ".bam", ".sam", ".cram", ".vcf", ".bcf", ".bed", ".fastq", ".fq",
+    ] {
         if let Some(stem) = name.strip_suffix(extension) {
             return stem.to_owned();
         }

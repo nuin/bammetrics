@@ -1,0 +1,13 @@
+## argv
+chain
+tests/data/markdup.bam
+-o
+OUT/s
++
+revert-sam
+--sanitize
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (revert-sam): SANITIZE in a chain: RevertSam as a step hands its records to the next step, and it sorts each read group by name and reads every record before it writes one; run revert-sam on its own

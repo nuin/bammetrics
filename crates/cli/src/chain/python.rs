@@ -225,8 +225,9 @@ fn tool_keywords(verb: &Verb) -> (Vec<Keyword>, Vec<(&'static str, String)>) {
             ));
             continue;
         }
-        // A split's `output` is its directory, the step's own `-o`.
-        let split_output = is_split(verb) && keyword.picard == "OUTPUT";
+        // A split's `output` is its directory, the step's own `-o`; a
+        // FASTQ sink's (`sam-to-fastq`) is its `FASTQ`.
+        let split_output = is_split(verb) && (keyword.picard == "OUTPUT" || keyword.output);
         // A transform that writes a BAM as a tool writes none in a chain.
         if verb.files == Files::Bam && keyword.picard == "OUTPUT" && !split_output && !own_file {
             refused.push((

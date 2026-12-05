@@ -64,7 +64,9 @@ use crate::reference::{Reference, files_read};
 use crate::registry::{Invocation, Opt};
 use crate::sam_text::{self, SamWriter, Stringency};
 use crate::spill::TempDir;
-use crate::stage::{Counters, Frame, Stage, Transform, WriteFormat, later_kind};
+use crate::stage::{
+    Counters, Frame, Stage, Transform, WriteFormat, fastq_name, fastq_output_refusal,
+};
 
 mod reorder;
 pub(crate) use reorder::Pipeline;
@@ -275,12 +277,8 @@ pub(crate) fn check_output_in_place(opts: &Options) -> Result<()> {
 }
 
 fn check_written(opts: &Options, in_place: bool) -> Result<()> {
-    if let Some((kind, wave)) = later_kind(&opts.output) {
-        return Err(Error::Usage(format!(
-            "OUTPUT={}: bammetrics writes BAM, SAM and CRAM only: {kind} output is wave {wave} \
-             of docs/07_full_parity_program.md",
-            opts.output.display()
-        )));
+    if fastq_name(&opts.output) {
+        return Err(fastq_output_refusal(&opts.output));
     }
     if opts.create_index && opts.format() == WriteFormat::Cram {
         return Err(cram_writer::index_refusal(&format!(

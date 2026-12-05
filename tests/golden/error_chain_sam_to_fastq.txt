@@ -5,9 +5,8 @@ sam-to-fastq
 -o
 OUT/r
 ## exit
-2
+1
 ## stdout
 ## stderr
-bammetrics chain: step 1 (sam-to-fastq): SamToFastq writes FASTQ files, and a chain hands no FASTQ on yet: it cannot be a step
-  write the stream to a BAM, then convert it: bammetrics chain BAM + ... + write out.bam; bammetrics sam-to-fastq out.bam -o r1.fastq --second-end-fastq r2.fastq
-  the steps: bammetrics chain --help
+bammetrics chain: step 1 (sam-to-fastq): failed: Input contains paired reads but no SECOND_END_FASTQ specified.
+bammetrics chain: 0 of 1 step finished, 1 failed; 0 files written

@@ -3,7 +3,7 @@
   "bammetrics": {
     "name": "bammetrics",
     "version": "0.39.0",
-    "commit": "6314ea96",
+    "commit": "ca6d686a",
     "features": [
       "parquet"
     ],
@@ -16669,7 +16669,7 @@
       "files": "bam",
       "writes": "BAM",
       "extensions": [],
-      "chain_role": "none",
+      "chain_role": "transform",
       "options": [
         {
           "names": [
@@ -29291,7 +29291,7 @@
       "files": "bam",
       "writes": "BAM",
       "extensions": [],
-      "chain_role": "none",
+      "chain_role": "transform",
       "options": [
         {
           "names": [
@@ -29828,7 +29828,7 @@
       "files": "bam",
       "writes": "FASTQ",
       "extensions": [],
-      "chain_role": "none",
+      "chain_role": "split",
       "options": [
         {
           "names": [
@@ -30328,7 +30328,7 @@
       "files": "bam",
       "writes": "FASTQ",
       "extensions": [],
-      "chain_role": "none",
+      "chain_role": "split",
       "options": [
         {
           "names": [

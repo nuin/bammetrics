@@ -1,0 +1,69 @@
+## argv
+chain
+tests/data/revert.bam
+revert-sam
++
+sam-to-fastq
+-o
+OUT/r1.fastq
+--second-end-fastq
+OUT/r2.fastq
+--unpaired-fastq
+OUT/u.fastq
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: step 1 (revert-sam): 13 records in, 12 out, 12 changed
+bammetrics chain: 2 steps finished, 3 files written
+## file r1.fastq
+@a1/1
+ACGTACGTACGTACGTACGT
++
+#$%&'()*+,-./0123456
+@a2/1
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+@a3/1
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+@a4/1
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+@a5/1
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+## file r2.fastq
+@a1/2
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+@a2/2
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+@a3/2
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+@a4/2
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+@a5/2
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII
+## file u.fastq
+@u1
+ACGTACGTACGTACGTACGT
++
+#$%&'()*+,-./0123456
+@u2
+ACGTACGTACGTACGTACGT
++
+IIIIIIIIIIIIIIIIIIII

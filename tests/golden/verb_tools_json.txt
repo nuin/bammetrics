@@ -16676,7 +16676,7 @@ json
       "files": "bam",
       "writes": "BAM",
       "extensions": [],
-      "chain_role": "none",
+      "chain_role": "transform",
       "options": [
         {
           "names": [
@@ -29298,7 +29298,7 @@ json
       "files": "bam",
       "writes": "BAM",
       "extensions": [],
-      "chain_role": "none",
+      "chain_role": "transform",
       "options": [
         {
           "names": [
@@ -29835,7 +29835,7 @@ json
       "files": "bam",
       "writes": "FASTQ",
       "extensions": [],
-      "chain_role": "none",
+      "chain_role": "split",
       "options": [
         {
           "names": [
@@ -30335,7 +30335,7 @@ json
       "files": "bam",
       "writes": "FASTQ",
       "extensions": [],
-      "chain_role": "none",
+      "chain_role": "split",
       "options": [
         {
           "names": [

@@ -297,3 +297,82 @@ def test_values_are_distinct():
     for order in ORDERS:
         labels = {label for label, seen in SEEN if seen == order}
         assert len(labels) >= 3 or len(SEEN) < 20, (order, labels)
+
+
+# --- the collector gate: a FASTQ chain against FastqToSam then each Picard tool ----------
+
+# The four read-level tools and the extension a chain names each file with.
+READ_LEVEL = [
+    ("CollectQualityYieldMetrics", "quality-yield", ".quality_yield_metrics"),
+    ("MeanQualityByCycle", "mean-quality-by-cycle", ".quality_by_cycle_metrics"),
+    ("CollectBaseDistributionByCycle", "base-distribution-by-cycle",
+     ".base_distribution_by_cycle_metrics"),
+    ("QualityScoreDistribution", "quality-score-distribution", ".quality_distribution_metrics"),
+]
+GATE_SEEN = []
+
+
+def chain_against_picard(tmp_path, first, second=None, options=(), label=None):
+    """`bammetrics chain FIRST fastq-to-sam [--fastq2 SECOND] --sample-name S [OPTIONS] +` the
+    four taps, against Picard FastqToSam then each Picard tool on its BAM: every cell and the
+    file after the StringHeader lines equal."""
+    from compare import body, diff_metrics, first_difference
+    from picard_metrics import parse_picard_metrics
+    label = label or first.name
+    unaligned = tmp_path / "picard.bam"
+    done = run("picard", [f"FASTQ={first}", *([f"FASTQ2={second}"] if second else []),
+                          f"OUTPUT={unaligned}", "SAMPLE_NAME=S", *options])
+    assert done.returncode == 0, done.stderr
+    prefix = tmp_path / "chain" / "q"
+    argv = [str(BAMMETRICS), "chain", str(first), "-o", str(prefix), "-q", "fastq-to-sam",
+            "--sample-name", "S", *([f"--fastq2={second}"] if second else []),
+            *[f"{a}" for a in options]]
+    for _, verb, _ in READ_LEVEL:
+        argv += ["+", verb]
+    done = subprocess.run(argv, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    for tool, _, extension in READ_LEVEL:
+        theirs = tmp_path / f"{tool}.txt"
+        subprocess.run(["picard", tool, f"I={unaligned}", f"O={theirs}", "VERBOSITY=ERROR",
+                        "QUIET=true"], check=True, env=picard_env(), capture_output=True)
+        ours = prefix.with_name(prefix.name + extension)
+        picard, mine = parse_picard_metrics(theirs), parse_picard_metrics(ours)
+        problems = diff_metrics(picard, mine)
+        if not problems and body(theirs) != body(ours):
+            problems.append(first_difference(body(theirs), body(ours)))
+        assert not problems, f"{tool} on {label}:\n  " + "\n  ".join(problems[:20])
+        cells = len(picard.rows) * len(picard.columns) + len(picard.histogram)
+        RESULTS.append((f"chain {label} {tool}", cells, cells, "every cell"))
+    GATE_SEEN.append(label)
+
+
+@pytest.mark.parametrize("first,second,options", [
+    ("pair_1.fastq", "pair_2.fastq", []),
+    ("pair_1.fastq.gz", "pair_2.fastq", ["SORT_ORDER=unsorted"]),
+    ("pair_1.bgz.fastq.gz", "pair_2.fastq", ["SORT_ORDER=coordinate"]),
+    ("illumina18_1.fastq", "illumina18_2.fastq", []),
+    ("single.fastq", None, []),
+    ("phred64.fastq", None, []),
+    ("solexa.fastq", None, []),
+    ("crlf.fastq", None, []),
+    ("blank_lines.fastq", None, ["ALLOW_AND_IGNORE_EMPTY_LINES=true"]),
+])
+def test_the_four_read_level_tools_on_a_fastq_chain(tmp_path, first, second, options):
+    chain_against_picard(tmp_path, FQ / first, FQ / second if second else None, options,
+                         f"{first} {' '.join(options)}")
+
+
+@pytest.mark.parametrize("name", ["foundation", "t1", "t2"])
+def test_the_four_read_level_tools_on_the_corpus_cut_into_fastq(tmp_path, name):
+    bam = {"foundation": CORPUS / "foundation" / "corpus.bam"}.get(name, CORPUS / f"{name}.bam")
+    if not bam.exists():
+        pytest.skip(f"{bam} absent")
+    files = fastq_inputs.from_bam(bam, tmp_path, name)
+    chain_against_picard(tmp_path, files["1"], files["2"], [], f"{name} pair")
+
+
+def test_the_collector_gate_covers_three_inputs():
+    """The gate: three inputs or more compared equal for all four tools."""
+    if not GATE_SEEN:
+        pytest.skip("the gate cases did not run in this session")
+    assert len(set(GATE_SEEN)) >= 3, GATE_SEEN
