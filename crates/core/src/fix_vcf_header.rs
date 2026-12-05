@@ -335,10 +335,6 @@ fn check_version(header: &VcfHeader, keeps_version: bool) -> Result<()> {
 
 /// Run the tool: the records written.
 pub fn fix_vcf_header(opts: &Options) -> Result<u64> {
-    split_vcfs::refuse_bcf(&opts.input)?;
-    if let Some(header) = &opts.header {
-        split_vcfs::refuse_bcf(header)?;
-    }
     let options = VcfOptions {
         compression_level: opts.compression_level,
         threads: opts.threads,
@@ -381,8 +377,9 @@ pub fn fix_vcf_header(opts: &Options) -> Result<u64> {
         VcfWriter::create_indexed_by(&opts.output, Arc::new(out), options, dictionary)?;
     writer.read_under(&input, picks);
     let mut line = String::new();
-    while lines.next_line(&mut line)? {
-        writer.write_line(&line)?;
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
+        writer.write_line_with(&line, side.as_deref())?;
     }
     let records = writer.records();
     writer.finish()?;
@@ -416,7 +413,6 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
             "FixVcfHeader without HEADER reads the VCF twice; run it on its own".to_owned(),
         ));
     };
-    split_vcfs::refuse_bcf(&header)?;
     split_vcfs::must_exist(&header)?;
     Ok(Box::new(move |up: &mut Arc<VcfHeader>| {
         let (out, keeps_version) = replacement(up, &header, enforce)?;

@@ -195,6 +195,7 @@ fn renamed(text: &str, new: &str) -> (Renamed, Vec<VcfLine>) {
         .map(|l| VcfLine::text(l.to_owned()))
         .collect();
     let transform = Renamed {
+        renamed: false,
         subset,
         output: header,
         counters: Counters::default(),

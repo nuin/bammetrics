@@ -256,7 +256,14 @@ pub(crate) struct BcfText {
     line: String,
     side: Option<SideRecord>,
     done: bool,
+    /// The uncapped `GQ` of the record handed out last, for a reader of
+    /// the text that wants the stored value ([`BcfText::gq_handle`]).
+    gq: Option<GqSlot>,
 }
+
+/// The stored `GQ` of each sample of the record a [`BcfText`] handed out
+/// last ([`SideRecord::gq_uncapped`]), shared with the reader of its text.
+pub(crate) type GqSlot = std::sync::Arc<std::sync::Mutex<Vec<Option<i32>>>>;
 
 impl BcfText {
     pub(crate) fn new(reader: BcfReader) -> Self {
@@ -268,7 +275,14 @@ impl BcfText {
             line: String::new(),
             side: None,
             done: false,
+            gq: None,
         }
+    }
+
+    /// The slot that holds the stored `GQ` of each record once its line is
+    /// handed out: a line holds at most 99.
+    pub(crate) fn gq_handle(&mut self) -> GqSlot {
+        self.gq.get_or_insert_with(GqSlot::default).clone()
     }
 }
 
@@ -291,6 +305,13 @@ impl BufRead for BcfText {
                 Ok(true) => {
                     self.buffer.extend_from_slice(self.line.as_bytes());
                     self.buffer.push(b'\n');
+                    if let Some(slot) = &self.gq {
+                        let stored = self.side.as_ref().map(|s| s.gq_uncapped.clone());
+                        *slot
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                            stored.unwrap_or_default();
+                    }
                 }
                 Ok(false) => self.done = true,
                 Err(message) => {

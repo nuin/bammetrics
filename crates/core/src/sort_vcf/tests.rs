@@ -435,9 +435,10 @@ fn bad_options_and_outputs_are_refused_before_a_file_is_made() {
     let before = text_of(&input);
     assert!(run(&args(&[&input], &input, &[])).is_err());
     assert_eq!(text_of(&input), before);
-    // A BCF is refused before it is opened.
+    // A missing BCF fails as a missing VCF does.
     let bcf = dir.join("in.bcf");
-    assert!(failure(&args(&[&bcf], &out, &[])).contains("a BCF is not read"));
+    assert!(!failure(&args(&[&bcf], &out, &[])).is_empty());
+    assert!(!out.exists());
     // A failed run keeps an earlier OUTPUT.
     std::fs::write(&out, "earlier").expect("earlier");
     let two = plain(

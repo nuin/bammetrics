@@ -19,7 +19,8 @@
 //! An input is an interval list unless its file name is exactly `.vcf`,
 //! `.vcf.gz` or `.vcf.bgz`: Picard compares the name with
 //! `Path.endsWith(String)`, which matches whole names (D95), and reads such
-//! a file as a VCF with `INCLUDE_FILTERED`. A file named `.bcf` is refused.
+//! a file as a VCF with `INCLUDE_FILTERED`. A file named `.bcf` is read as
+//! the BCF or VCF its bytes hold.
 //!
 //! Every output is checked before the first is written: no output is an
 //! input, the directory of `OUTPUT` and `COUNT_OUTPUT` exists (a scatter
@@ -343,10 +344,6 @@ fn vcf_name(path: &Path) -> Option<&'static str> {
 /// One input as `IntervalListInputType.getIntervalList` reads it.
 fn read_input(path: &Path, include_filtered: bool) -> Result<IntervalList> {
     match vcf_name(path) {
-        Some(".bcf") => Err(usage(format!(
-            "{}: Picard reads a file named .bcf as BCF; bammetrics reads no BCF",
-            path.display()
-        ))),
         Some(_) => IntervalList::from_vcf(path, include_filtered),
         None => IntervalList::read(path),
     }

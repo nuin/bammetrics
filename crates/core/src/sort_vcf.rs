@@ -2,7 +2,7 @@
 //! sorted by contig, then position.
 //!
 //! - Every `INPUT` is read as given, in order (no list of paths). A BCF is
-//!   refused until wave W20.
+//!   read by its magic.
 //! - Each input's header is read before any record. Its `##contig` lines
 //!   are its dictionary. An input without any takes the dictionary of
 //!   `SEQUENCE_DICTIONARY`, else that of the first input with one, else it
@@ -723,9 +723,6 @@ impl<'d> Pushing<'d> {
 
 /// Run the tool.
 pub fn sort(opts: &Options) -> Result<u64> {
-    for input in &opts.inputs {
-        split_vcfs::refuse_bcf(input)?;
-    }
     crate::gather_bam_files::check_readable(&opts.inputs)?;
     if let Some(dictionary) = &opts.sequence_dictionary {
         crate::gather_bam_files::check_readable(std::slice::from_ref(dictionary))?;

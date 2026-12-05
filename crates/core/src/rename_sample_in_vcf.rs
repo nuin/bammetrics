@@ -24,7 +24,7 @@ use crate::split_vcfs::{self, WriterOptions};
 use crate::stage::Counters;
 use crate::stage::variant::{BuildVariantTransform, VariantTransform, VcfLine};
 use crate::vcf::{SampleSubset, VcfHeader, VcfLines};
-use crate::vcf_writer::VcfWriter;
+use crate::vcf_writer::{VcfFormat, VcfWriter};
 
 pub const TOOL: Tool = Tool {
     name: "RenameSampleInVcf",
@@ -150,6 +150,48 @@ fn check_samples(header: &VcfHeader, old_name: Option<&str>) -> Result<()> {
 
 /// The edit of the records: none for one sample, the `GT ./.` fill for
 /// none.
+/// True when the header's one sample is not `new_name`: a record read
+/// from a BCF then loses its genotype ([`missing_sample`]).
+fn renames(header: &VcfHeader, new_name: &str) -> bool {
+    header.samples().first().is_some_and(|old| old != new_name)
+}
+
+/// `line` (read from a BCF) as htsjdk writes it under a header whose one
+/// sample has another name: the decoded genotype keeps the BCF's name, so
+/// `VCFEncoder` finds none for the new one and writes
+/// `GenotypeBuilder.createMissing` at `getMaxPloidy(2)` under the `FORMAT`
+/// keys of the decoded genotype: `GT` as no-calls, `FT` as `PASS` (an
+/// unfiltered genotype), every other key missing, trailing missing values
+/// cut. A text record's genotype is written unparsed, so it keeps its
+/// values.
+fn missing_sample(line: &mut String) {
+    let mut fields: Vec<&str> = line.split('\t').collect();
+    if fields.len() < 10 {
+        return;
+    }
+    let gt = fields[9].split(':').next().unwrap_or(".");
+    let ploidy = if gt == "." {
+        1
+    } else {
+        gt.split(['/', '|']).count()
+    };
+    let mut values: Vec<String> = fields[8]
+        .split(':')
+        .map(|key| match key {
+            "GT" => vec!["."; ploidy].join("/"),
+            "FT" => "PASS".to_owned(),
+            _ => ".".to_owned(),
+        })
+        .collect();
+    while values.len() > 1 && values.last().is_some_and(|v| v == ".") {
+        values.pop();
+    }
+    let column = values.join(":");
+    fields[9] = &column;
+    let rewritten = fields[..10].join("\t");
+    *line = rewritten;
+}
+
 fn make_edit(header: &mut Arc<VcfHeader>, new_name: &str) -> Option<SampleSubset> {
     if header.samples().is_empty() {
         Some(SampleSubset::new_shared(header, &[new_name.to_owned()]))
@@ -176,7 +218,6 @@ fn check_no_call_key(header: &VcfHeader, allow_missing: bool, line: &str) -> Res
 
 /// Run the tool: the records written.
 pub fn rename(opts: &Options) -> Result<u64> {
-    split_vcfs::refuse_bcf(&opts.input)?;
     split_vcfs::must_exist(&opts.input)?;
     let options = opts.writer.for_output("OUTPUT", &opts.output)?;
     let files = options.files(&opts.output);
@@ -190,19 +231,35 @@ pub fn rename(opts: &Options) -> Result<u64> {
         .check_contig_names()
         .map_err(|message| Error::Metric(format!("{}: {message}", opts.input.display())))?;
     check_samples(lines.header(), opts.old_name.as_deref())?;
+    let renamed = renames(lines.header(), &opts.new_name);
+    // A BCF written from a BCF: the record keeps the input's sample name,
+    // so htsjdk's `BCF2Writer` writes a missing genotype under the decoded
+    // genotype's keys.
+    let bcf_to_bcf = renamed
+        && VcfFormat::of(&opts.output)? == VcfFormat::Bcf
+        && crate::vcf::is_bcf_file(&opts.input);
+    let input = bcf_to_bcf.then(|| lines.header().clone());
     let mut subset = make_edit(lines.header_mut(), &opts.new_name);
     if let Some(subset) = subset.as_mut() {
         subset.allow_missing_fields(opts.allow_missing);
     }
     let mut writer = VcfWriter::create_shared(&opts.output, lines.shared_header(), options)?;
+    if let Some(input) = &input {
+        writer.read_under(input, None);
+    }
     writer.allow_missing_fields(opts.allow_missing);
     let mut line = String::new();
     let mut edited = String::new();
     let mut read = 0u64;
-    while lines.next_line(&mut line)? {
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
         read += 1;
         match &subset {
-            None => writer.write_line(&line)?,
+            None if renamed && side.is_some() && !bcf_to_bcf => {
+                missing_sample(&mut line);
+                writer.write_encoded_with(&line, side.as_deref())?;
+            }
+            None => writer.write_line_with(&line, side.as_deref())?,
             Some(subset) => {
                 let kept = subset.edit(&line, &mut edited).map_err(|message| {
                     Error::Metric(format!(
@@ -253,7 +310,9 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
     Ok(Box::new(move |header: &mut Arc<VcfHeader>| {
         header.check_contig_names().map_err(Error::Metric)?;
         check_samples(header, old_name.as_deref())?;
+        let renamed = renames(header, &new_name);
         Ok(Box::new(Renamed {
+            renamed,
             subset: make_edit(header, &new_name),
             output: Arc::clone(header),
             counters: Counters::default(),
@@ -264,6 +323,8 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
 
 /// The transform of [`variant_transform`].
 struct Renamed {
+    /// The sample's name changes ([`missing_sample`]).
+    renamed: bool,
     /// Present for an input with no sample.
     subset: Option<SampleSubset>,
     output: Arc<VcfHeader>,
@@ -281,6 +342,11 @@ impl VariantTransform for Renamed {
         counters.records_in += batch.len() as u64;
         let Some(subset) = &self.subset else {
             counters.records_out += batch.len() as u64;
+            if self.renamed {
+                for line in batch.iter_mut().filter(|line| line.side.is_some()) {
+                    missing_sample(&mut line.text);
+                }
+            }
             return Ok(());
         };
         let mut failure = None;

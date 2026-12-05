@@ -801,6 +801,16 @@ impl Liftover {
 
     /// Lift one record line.
     pub fn process(&mut self, line: &str) -> Result<Outcome> {
+        self.process_with(line, None)
+    }
+
+    /// [`Run::process`] of a line read from a BCF with its side record.
+    pub fn process_with(
+        &mut self,
+        line: &str,
+        side: Option<Arc<crate::bcf::SideRecord>>,
+    ) -> Result<Outcome> {
+        self.lifting.set_side(side);
         let Some(source) = self.lifting.read(line).map_err(Error::Metric)? else {
             return Ok(Outcome::Skip);
         };
@@ -901,7 +911,6 @@ impl Liftover {
 /// The checks before any file is opened: readable inputs, writable
 /// outputs that are no input and not each other.
 fn check_files(opts: &Options) -> Result<()> {
-    split_vcfs::refuse_bcf(&opts.input)?;
     VcfFormat::of(&opts.output)?;
     VcfFormat::of(&opts.reject)?;
     crate::gather_bam_files::check_readable(&[
@@ -1014,8 +1023,9 @@ pub fn liftover(opts: &Options) -> Result<Summary> {
         },
     );
     let mut line = String::new();
-    while lines.next_line(&mut line)? {
-        match run.process(&line)? {
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
+        match run.process_with(&line, side.take())? {
             Outcome::Skip => {}
             Outcome::Rejected(text) => reject.write_encoded(&text)?,
             Outcome::Lifted(text) => match (&mut direct, &mut sort) {
@@ -1173,7 +1183,7 @@ impl VariantTransform for LiftTransform {
         let mut kept = Vec::new();
         for line in batch.drain(..) {
             self.counters.records_in += 1;
-            match self.run.process(&line.text)? {
+            match self.run.process_with(&line.text, line.side.clone())? {
                 Outcome::Skip => {}
                 Outcome::Rejected(text) => self.reject()?.write_encoded(&text)?,
                 Outcome::Lifted(text) => match &mut self.sort {

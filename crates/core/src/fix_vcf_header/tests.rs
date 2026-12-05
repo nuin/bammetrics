@@ -372,12 +372,11 @@ fn outputs_that_name_an_input_and_failed_runs_leave_the_files_alone() {
     opts.header = Some(header);
     assert!(fix_vcf_header(&opts).is_err(), "NOPE is not in HEADER");
     assert_eq!(std::fs::read_to_string(&out).expect("kept"), "earlier");
+    // A BCF cut after its magic fails as htsjdk reads it, leaving nothing.
     let bcf = dir.join("in.bcf");
     std::fs::write(&bcf, "BCF").expect("bcf");
-    assert!(matches!(
-        fix_vcf_header(&options(&bcf, &dir.join("b.vcf"))),
-        Err(Error::Usage(_))
-    ));
+    assert!(fix_vcf_header(&options(&bcf, &dir.join("b.vcf"))).is_err());
+    assert!(!dir.join("b.vcf").exists());
     // A file system that ignores case finds o.vcf for o.VCF, so it is not tried.
     for name in ["o.txt", "q.VCF"] {
         let out = dir.join(name);

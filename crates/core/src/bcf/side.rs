@@ -94,6 +94,14 @@ impl SideRecord {
         }
     }
 
+    /// True when the record stores `key` in `INFO` with no value: htsjdk
+    /// decodes it as `null`, which its line prints as `.`.
+    pub fn info_is_null(&self, key: &str) -> bool {
+        self.info
+            .iter()
+            .any(|(k, value)| k == key && *value == super::Value::Null)
+    }
+
     /// `GQ` of `sample` as stored.
     pub fn gq(&self, sample: usize) -> Option<i32> {
         self.gq_uncapped.get(sample).copied().flatten()

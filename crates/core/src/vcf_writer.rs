@@ -429,6 +429,17 @@ impl VcfWriter {
     /// Write one record line already encoded under the writer's header (no
     /// line end), as a tool that builds the record itself hands it on.
     pub fn write_encoded(&mut self, encoded: &str) -> Result<()> {
+        self.write_encoded_with(encoded, None)
+    }
+
+    /// [`VcfWriter::write_encoded`] of a line read from a BCF with its
+    /// side record: into a BCF, the stored values while the line prints
+    /// them ([`VcfWriter::write_record`]).
+    pub fn write_encoded_with(
+        &mut self,
+        encoded: &str,
+        side: Option<&crate::bcf::SideRecord>,
+    ) -> Result<()> {
         if self.bcf.is_some() {
             return Self::put(
                 &self.own,
@@ -439,7 +450,7 @@ impl VcfWriter {
                 &mut self.line,
                 &mut self.records,
                 encoded,
-                None,
+                side,
             );
         }
         self.records += 1;
@@ -498,6 +509,17 @@ impl VcfWriter {
     /// [`VcfWriter::write_line`] of a line of input `input` of
     /// [`VcfWriter::read_inputs`].
     pub fn write_line_from(&mut self, input: usize, line: &str) -> Result<()> {
+        self.write_line_from_with(input, line, None)
+    }
+
+    /// [`VcfWriter::write_line_from`] of a line read from a BCF with its
+    /// side record.
+    pub fn write_line_from_with(
+        &mut self,
+        input: usize,
+        line: &str,
+        side: Option<&crate::bcf::SideRecord>,
+    ) -> Result<()> {
         let Some(encoder) = self.encoders.get(input) else {
             return Err(Error::Metric(format!(
                 "{}: no input {input} to read a record by",
@@ -513,7 +535,7 @@ impl VcfWriter {
             &mut self.line,
             &mut self.records,
             line,
-            None,
+            side,
         )
     }
 
@@ -525,6 +547,17 @@ impl VcfWriter {
     /// Write one record line (no line end) as the encoder writes it. A
     /// line that starts with `#` is skipped, as the codec skips it.
     pub fn write_line(&mut self, line: &str) -> Result<()> {
+        self.write_line_with(line, None)
+    }
+
+    /// [`VcfWriter::write_line`] of a line read from a BCF with its side
+    /// record: into a BCF, the record it was read from while the line
+    /// prints the same ([`crate::bcf::SideRecord`]).
+    pub fn write_line_with(
+        &mut self,
+        line: &str,
+        side: Option<&crate::bcf::SideRecord>,
+    ) -> Result<()> {
         Self::put(
             &self.encoder,
             &self.header,
@@ -534,7 +567,7 @@ impl VcfWriter {
             &mut self.line,
             &mut self.records,
             line,
-            None,
+            side,
         )
     }
 

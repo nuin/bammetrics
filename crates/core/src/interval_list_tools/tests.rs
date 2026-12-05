@@ -144,11 +144,18 @@ fn only_a_whole_vcf_name_is_a_vcf() {
     for name in ["a.vcf", "a.vcf.gz", "vcf", "/dev/stdin", "a.interval_list"] {
         assert!(vcf_name(Path::new(name)).is_none(), "{name}");
     }
+    // A file named exactly `.bcf` is read as the VCF it holds.
     let dir = scratch("bcf");
     let bcf = dir.join(".bcf");
-    fs::write(&bcf, "x").expect("write");
-    let error = run(&args(&[&format!("I={}", bcf.display())])).expect_err("refused");
-    assert!(error.to_string().contains("reads no BCF"), "{error}");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/bcf/calls.bcf");
+    fs::copy(&fixture, &bcf).expect("copy");
+    let out = path(&dir, "out.interval_list");
+    run(&args(&[
+        &format!("I={}", bcf.display()),
+        &format!("O={out}"),
+    ]))
+    .expect("reads a BCF");
+    assert!(fs::read_to_string(&out).expect("list").contains("@SQ"));
     let _ = fs::remove_dir_all(&dir);
 }
 

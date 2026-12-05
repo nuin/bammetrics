@@ -423,7 +423,6 @@ pub fn detector(
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let opts = Options::from_invocation(inv)?;
-    crate::split_vcfs::refuse_bcf(&inv.input)?;
     crate::split_vcfs::must_exist(&inv.input)?;
     crate::split_vcfs::must_exist(&opts.trios)?;
     if let Some(dir) = &opts.vcf_dir {

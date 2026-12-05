@@ -469,6 +469,9 @@ pub struct VcfReader {
     reader: vcf::io::Reader<Box<dyn BufRead + Send>>,
     record: vcf::Record,
     line: u64,
+    /// The stored `GQ` of each sample of the record read last, for a BCF
+    /// (its line prints at most 99), else `None`.
+    gq: Option<crate::bcf::GqSlot>,
 }
 
 /// A BGZF reader that names a cut block: noodles reports a file that ends
@@ -610,7 +613,20 @@ impl VcfReader {
             path: path.to_path_buf(),
             source,
         };
-        let capped = open_text(path, max_line_bytes, max_lines, max_header_lines)?;
+        let mut gq = None;
+        let text: Box<dyn BufRead + Send> = match open_input(path)? {
+            Opened::Text(text) => text,
+            Opened::Bcf(raw) => {
+                let mut text =
+                    crate::bcf::BcfText::new(crate::bcf::BcfReader::from_reader(path, raw)?);
+                gq = Some(text.gq_handle());
+                Box::new(text)
+            }
+            Opened::InflatedBcf => return Err(inflated_bcf(path)),
+        };
+        let capped: Box<dyn BufRead + Send> = Box::new(
+            LineCap::new(text, max_line_bytes, max_lines).with_header_lines(max_header_lines),
+        );
         let mut reader = vcf::io::Reader::new(capped);
         let header = header::read_header(reader.get_mut()).map_err(input)?;
         Ok(Self {
@@ -619,6 +635,7 @@ impl VcfReader {
             reader,
             record: vcf::Record::default(),
             line: 0,
+            gq,
         })
     }
 
@@ -662,12 +679,24 @@ impl VcfReader {
         }
         self.line += 1;
         let samples = self.header.sample_names().len();
-        parse_variant(&self.record, samples)
-            .map(Some)
-            .map_err(|message| Error::Intervals {
+        let mut variant =
+            parse_variant(&self.record, samples).map_err(|message| Error::Intervals {
                 path: self.path.clone(),
                 message: format!("record {}: {message}", self.line),
-            })
+            })?;
+        if let Some(slot) = &self.gq {
+            // A BCF's line prints `GQ` at most 99; htsjdk's genotype holds
+            // the stored value.
+            let stored = slot
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for (genotype, gq) in variant.genotypes.iter_mut().zip(stored.iter()) {
+                if let Some(gq) = gq {
+                    genotype.gq = i64::from(*gq);
+                }
+            }
+        }
+        Ok(Some(variant))
     }
 
     /// The header as noodles read it.
@@ -938,6 +967,13 @@ fn text_start(path: &Path) -> Option<Vec<u8>> {
 /// when its header is read, with the codec's message.
 pub fn is_vcf(path: &Path) -> bool {
     text_start(path).is_some_and(|start| start.first() == Some(&b'#') || crate::bcf::is_bcf(&start))
+}
+
+/// True when `path` is a regular file that starts with the BCF magic, raw
+/// or inflated from gzip: what htsjdk's `VCFCodec` reads as a header with
+/// no `#CHROM` line.
+pub fn is_bcf_file(path: &Path) -> bool {
+    text_start(path).is_some_and(|start| crate::bcf::is_bcf(&start))
 }
 
 /// Why the file at `path`, which [`is_vcf`] refuses, is no VCF.
