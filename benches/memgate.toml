@@ -1608,3 +1608,11 @@ argv = [
 needs = ["tests/concordance/n_run_refs.py"]
 max_rss_mib = 64
 max_seconds = 30
+
+# Wave W22: BamToBfq. A record at a time into two open gzip files, so the peak does not
+# follow the input. The fixture row reads tests/data/insert_size.bam as pairs in 2-pair chunks.
+[[command]]
+name = "bam-to-bfq fixture"
+argv = ["sh", "-c", "mkdir {out}/bfq && {bin} bam-to-bfq tests/data/insert_size.bam -o {out}/bfq -F f --paired-run --read-chunk-size 2"]
+needs = ["tests/data/insert_size.bam"]
+max_rss_mib = 256

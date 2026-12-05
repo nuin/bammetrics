@@ -605,21 +605,6 @@ pub const VERBS: &[Verb] = &[
         )
     },
     Verb {
-        about: Some(
-            "writes the reads of a SAM, BAM or CRAM as binary fastq (bfq) files into the \
-             directory -o (Picard: ANALYSIS_DIR; made when missing), as Picard's BamToBfq does: \
-             PREFIX.CHUNK.END.bfq, each a gzip file of records (name, base count, one byte \
-             per base). --flowcell-barcode (--lane) or --output-file-prefix names the files, \
-             --paired-run true or false is required. Every file is renamed into place after \
-             the last record; a run that fails leaves none.",
-        ),
-        writes: "bfq files",
-        directory: true,
-        optional_output: true,
-        output_option: "ANALYSIS_DIR",
-        ..verb("bam-to-bfq", "BamToBfq", Files::Bam)
-    },
-    Verb {
         input: "LIST",
         about: Some(
             "combines interval lists as Picard's IntervalListTools does: pad, then --action \
@@ -1101,6 +1086,21 @@ pub const VERBS: &[Verb] = &[
             (Key::Sample, "a GFF3 has no sample"),
         ],
         ..verb("sort-gff", "SortGff", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the reads of a SAM, BAM or CRAM as binary fastq (bfq) files into the \
+             directory -o (Picard: ANALYSIS_DIR; made when missing), as Picard's BamToBfq does: \
+             PREFIX.CHUNK.END.bfq, each a gzip file of records (name, base count, one byte \
+             per base). --flowcell-barcode (--lane) or --output-file-prefix names the files, \
+             --paired-run true or false is required. Every file is renamed into place after \
+             the last record; a run that fails leaves none.",
+        ),
+        writes: "bfq files",
+        directory: true,
+        optional_output: true,
+        output_option: "ANALYSIS_DIR",
+        ..verb("bam-to-bfq", "BamToBfq", Files::Bam)
     },
 ];
 

@@ -97,6 +97,7 @@ merge-ped-into-vcf                                 MergePedIntoVcf
 lift-over-interval-list                            LiftOverIntervalList
 extract-sequences                                  ExtractSequences
 sort-gff                                           SortGff
+bam-to-bfq                                         BamToBfq
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.
