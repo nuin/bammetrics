@@ -25,7 +25,7 @@ fn header(samples: &str) -> VcfHeader {
 fn filter(samples: &str, t: Thresholds, line: &str) -> Result<String, String> {
     let h = header(samples);
     let mut out = String::new();
-    RecordFilter::new(&h, t).edit(&h, line, &mut out)?;
+    RecordFilter::new(&h, t).edit(&h, line, None, &mut out)?;
     Ok(out)
 }
 
@@ -144,6 +144,7 @@ fn strand_bias_and_qd_parse_as_java() {
     let result = RecordFilter::new(&header, Thresholds::default()).edit(
         &header,
         "c1\t10\t.\tA\tC\t50\tPASS\tFS",
+        None,
         &mut out,
     );
     assert!(result.is_err_and(|e| e.contains("java.lang.Boolean")));
@@ -215,4 +216,36 @@ fn header_lines_are_added_first_wins() {
     assert!(
         text.contains("##FORMAT=<ID=FT,Number=.,Type=String,Description=\"Genotype filters.\">\n")
     );
+}
+
+/// A line read from a BCF: the filters read the stored float and the
+/// uncapped `GQ` of the side record, not the printed line.
+#[test]
+fn a_bcf_side_record_is_read_for_qd_fs_and_gq() {
+    let h = header("\tFORMAT\tS1");
+    let line = "c1\t10\t.\tA\tC\t50\tPASS\tFS=60.00;QD=2.00\tGT:DP:GQ\t0/1:30:99";
+    let side = SideRecord {
+        info_floats: vec![
+            ("FS".to_owned(), vec![60.004_f32]),
+            ("QD".to_owned(), vec![1.999_999_9_f32]),
+        ],
+        gq_uncapped: vec![Some(150)],
+        ..SideRecord::default()
+    };
+    let t = Thresholds {
+        min_gq: 120,
+        ..strict()
+    };
+    let mut text = String::new();
+    RecordFilter::new(&h, t)
+        .edit(&h, line, None, &mut text)
+        .expect("text");
+    assert!(text.contains("\tAllGtsFiltered\t"), "{text}");
+    assert!(text.contains("LowGQ"), "{text}");
+    let mut typed = String::new();
+    RecordFilter::new(&h, t)
+        .edit(&h, line, Some(&side), &mut typed)
+        .expect("typed");
+    assert!(typed.contains("\tLowQD;StrandBias\t"), "{typed}");
+    assert!(!typed.contains("LowGQ"), "{typed}");
 }

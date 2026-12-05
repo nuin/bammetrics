@@ -1,0 +1,1 @@
+BUG: GenomeLoc c1:100-101 has a size == 2 but the variation reference allele has length 1

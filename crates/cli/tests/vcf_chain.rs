@@ -186,7 +186,6 @@ fn compressed_names_bare_cr_lines_and_sources_that_are_no_vcf() {
     for (name, bytes, reason) in [
         ("empty.txt", &b""[..], "it is empty"),
         ("text.txt", &b"hello\n"[..], "does not start with #"),
-        ("calls.bcf", &b"BCF\x02\x02rest"[..], "it is a BCF"),
     ] {
         let path = dir.join(name);
         fs::write(&path, bytes).expect("source");
@@ -200,6 +199,23 @@ fn compressed_names_bare_cr_lines_and_sources_that_are_no_vcf() {
         assert_eq!(refused.status.code(), Some(2), "{stderr}");
         assert!(stderr.contains(reason), "{name}: {stderr}");
     }
+    // A BCF is a variant source by its magic (wave W20); a BCF 2.2 fails
+    // when it is read, with htsjdk's sentence, and leaves no output.
+    let bcf = dir.join("calls.bcf");
+    fs::write(&bcf, b"BCF\x02\x02rest").expect("source");
+    let refused = bammetrics(&[
+        "chain",
+        &bcf.display().to_string(),
+        "-o",
+        &dir.join("r.vcf").display().to_string(),
+    ]);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert_eq!(refused.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("but this file has minor version 2"),
+        "{stderr}"
+    );
+    assert!(!dir.join("r.vcf").exists());
     fs::remove_dir_all(dir).expect("clean");
 }
 
@@ -232,5 +248,68 @@ fn an_index_without_contig_lines_is_refused_by_the_write_step() {
     assert!(run.status.success(), "{run:?}");
     assert_eq!(text(&out), text(&source));
     assert!(!dir.join("r.vcf.gz.tbi").exists());
+    fs::remove_dir_all(dir).expect("clean");
+}
+
+/// Wave W20: `-o r.bcf` and `write r.bcf` write the BCF Picard's
+/// `VcfFormatConverter` writes, from VCF text or from a BCF source.
+#[test]
+fn chain_write_r_bcf() {
+    let dir = fresh_dir("bcf");
+    let picard = fs::read(root().join("tests/data/bcf/calls.bcf")).expect("Picard's BCF");
+    let from_text = dir.join("r.bcf");
+    let run = bammetrics(&[
+        "chain",
+        "tests/data/bcf/calls.vcf",
+        "-o",
+        &from_text.display().to_string(),
+    ]);
+    assert!(run.status.success(), "{run:?}");
+    assert_eq!(listing(&dir), ["r.bcf"]);
+    assert_eq!(fs::read(&from_text).expect("r.bcf"), picard);
+
+    // A BCF source, resumed: the second run skips the write.
+    let from_bcf = dir.join("s.bcf");
+    let args = [
+        "chain",
+        "tests/data/bcf/calls.bcf",
+        "-o",
+        &from_bcf.display().to_string(),
+        "--resume",
+    ];
+    let first = bammetrics(&args);
+    assert!(first.status.success(), "{first:?}");
+    assert_eq!(fs::read(&from_bcf).expect("s.bcf"), picard);
+    let manifest = fs::read_to_string(dir.join("s.manifest.json")).expect("manifest");
+    assert!(manifest.contains("\"kind\": \"vcf\""), "{manifest}");
+    let again = bammetrics(&args);
+    let stderr = String::from_utf8_lossy(&again.stderr);
+    assert!(again.status.success(), "{stderr}");
+    assert!(stderr.contains("skipped by --resume"), "{stderr}");
+
+    // `write PATH.bcf --index`: the `.bcf.idx` beside it.
+    let indexed = dir.join("w.bcf");
+    let run = bammetrics(&[
+        "chain",
+        "tests/data/bcf/calls.vcf",
+        "+",
+        "write",
+        &indexed.display().to_string(),
+        "--index",
+    ]);
+    assert!(run.status.success(), "{run:?}");
+    assert_eq!(fs::read(&indexed).expect("w.bcf"), picard);
+    assert!(dir.join("w.bcf.idx").exists());
+
+    // A stream of alignments writes no BCF.
+    let refused = bammetrics(&[
+        "chain",
+        "tests/data/insert_size.bam",
+        "+",
+        "write",
+        &dir.join("x.bcf").display().to_string(),
+    ]);
+    assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+    assert!(!dir.join("x.bcf").exists());
     fs::remove_dir_all(dir).expect("clean");
 }

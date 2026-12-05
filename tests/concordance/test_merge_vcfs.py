@@ -8,7 +8,7 @@ disagreements, sample sets, dictionaries, versions, lists).
   masked; a .vcf.gz output's .tbi answers every tabix query as Picard's does.
 - Fail: both tools fail, and bammetrics leaves no output and no index.
 - bammetrics alone: an earlier OUTPUT kept on a failure, an OUTPUT that is an input or a
-  list refused, a BCF refused, the sentences of the failures, `merge-vcfs` refused as a step.
+  list refused, a BCF 2.2 refused, the sentences of the failures, `merge-vcfs` refused as a step.
 """
 import shutil
 import subprocess
@@ -241,11 +241,11 @@ def test_bammetrics_alone(data, tmp_path):
     listing.write_text(f"{data / 'c1.vcf'}\n")
     done = ours(f"I={listing}", f"O={listing}")
     assert done.returncode != 0 and listing.read_text() == f"{data / 'c1.vcf'}\n", done.stderr
-    # A BCF is refused until wave W20.
+    # A BCF 2.2 fails with htsjdk's version sentence.
     bcf = tmp_path / "x.bcf"
     bcf.write_bytes(b"BCF\x02\x02")
     done = ours(f"I={data / 'c1.vcf'}", f"I={bcf}", f"O={tmp_path / 'b.vcf'}")
-    assert done.returncode != 0 and "a BCF is not read" in done.stderr, done.stderr
+    assert done.returncode != 0 and "BCF2Codec can only process BCF2 files with minor version = 1" in done.stderr, done.stderr
     # The sentences.
     sentences = {
         ("s_sorted.vcf", "s_other.vcf"): "sample entries that don't match the other files",

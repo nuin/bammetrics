@@ -271,7 +271,7 @@ def test_error_parity(data, tmp_path, args, message):
 
 
 def test_bammetrics_refusals(data, tmp_path):
-    """No Picard: a BCF is refused, an OUTPUT that is the input is refused, and a failed
+    """No Picard: a BCF 2.2 is refused (htsjdk reads 2.1 only), an OUTPUT that is the input is refused, and a failed
     run keeps an earlier OUTPUT."""
     bcf = tmp_path / "calls.bcf"
     bcf.write_bytes(b"BCF\x02\x02")

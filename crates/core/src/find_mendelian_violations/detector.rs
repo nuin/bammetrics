@@ -202,6 +202,16 @@ impl Detector {
     /// `##contig` line or its length, a position outside 1 to the length)
     /// is skipped.
     pub fn accept_line(&mut self, line: &str) -> std::result::Result<(), String> {
+        self.accept_line_with_side(line, None)
+    }
+
+    /// [`Detector::accept_line`] with the record's BCF side record, whose
+    /// stored `GQ` the `MIN_GQ` test reads: the line prints at most 99.
+    pub fn accept_line_with_side(
+        &mut self,
+        line: &str,
+        side: Option<&crate::bcf::SideRecord>,
+    ) -> std::result::Result<(), String> {
         if line.starts_with('#') {
             return Ok(());
         }
@@ -209,7 +219,7 @@ impl Detector {
         let Some(&(rank, length)) = self.contigs.get(contig) else {
             return Ok(());
         };
-        let vc = crate::vcf::variant_from_line(line, self.samples)?;
+        let vc = crate::vcf::variant_from_stream_line(line, side, self.samples)?;
         if vc.start < 1 || vc.start > length {
             return Ok(());
         }

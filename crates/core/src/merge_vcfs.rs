@@ -4,7 +4,7 @@
 //! - `INPUT` is unrolled as `IOUtil.unrollPaths(INPUT, ".vcf", ".vcf.gz",
 //!   ".vcf.bgz", ".bcf")` (a list of paths for any other name, `VCF_LIST`
 //!   in the old spelling). All inputs are open at once, at most
-//!   [`MAX_INPUTS`]; a BCF is refused until wave W20.
+//!   [`MAX_INPUTS`]; a BCF is read by its magic.
 //! - Each input in turn is checked as Picard checks it: readable, header
 //!   read, `##contig` lines (an input with none takes `SEQUENCE_DICTIONARY`,
 //!   else the dictionary of the first input; with neither it fails), its
@@ -199,7 +199,6 @@ fn open_all(inputs: &[PathBuf], opts: &Options) -> Result<Opened> {
     };
     for (at, path) in inputs.iter().enumerate() {
         crate::gather_bam_files::check_readable(std::slice::from_ref(path))?;
-        split_vcfs::refuse_bcf(path)?;
         let mut lines = VcfLines::open(path)?;
         if lines.header().dictionary().is_none() {
             let Some(records) = &dictionary else {
@@ -305,11 +304,10 @@ pub fn merge(opts: &Options) -> Result<()> {
     );
     let mut writer =
         VcfWriter::create_indexed_by(&opts.output, Arc::new(merged), options, Some(index))?;
-    let merging = MergingLines::new(lines, comparator)?;
+    let mut merging = MergingLines::new(lines, comparator)?;
     writer.read_inputs(&merging.headers().collect::<Vec<_>>());
-    for item in merging {
-        let (input, line) = item?;
-        writer.write_line_from(input, &line)?;
+    while let Some(merged) = merging.next_record()? {
+        writer.write_line_from_with(merged.input, &merged.line, merged.side.as_deref())?;
     }
     writer.finish()?;
     Ok(())

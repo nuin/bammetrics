@@ -393,6 +393,7 @@ table.
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
 | `liftover-vcf` | LiftoverVcf (a VCF, positional or `-i`; `--chain`, `--reference-sequence`, `--reject`) | `-o` VCF: the lifted records sorted by the target dictionary with a `.tbi` or `.idx`; `--reject` VCF: the others, each reason a filter |
+| `vcf-format-converter` | VcfFormatConverter (a VCF, bgzip VCF or BCF; `--require-index`, `--create-index`) | `-o` BCF 2.1 for a name ending `.bcf`, else VCF; `.idx` beside a `.vcf` or `.bcf`, `.tbi` beside a `.vcf.gz` |
 | `sort-vcf` | SortVcf (VCFs, as positionals or `-i`; `--sequence-dictionary`, `--max-records-in-ram`, `--tmp-dir`) | `-o` VCF: every record sorted by contig and position, a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `merge-vcfs` | MergeVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input merged by contig and start under the merged header |
 | `find-mendelian-violations` | FindMendelianViolations (a VCF, no index needed; `--trios` a PED file; `--min-gq`, `--min-dp`, `--min-het-fraction`, `--skip-chroms`, `--male-chroms`, `--female-chroms`, `--pseudo-autosomal-regions`, `--tab-mode`) | `-o` the MendelianViolationMetrics file; `--vcf-dir` one VCF of violations per family |
@@ -1398,7 +1399,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 53 of the 92 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 53 of the 93 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -1501,8 +1502,10 @@ bammetrics chain in.bam mark-duplicates qc --preset wgs -R ref.fa -o out.bam --r
   `--md5`) and the taps `variant-calling` and `genotype-concordance` (the stream is the
   call VCF). `-o r.vcf.gz` adds `write r.vcf.gz --index` (`write r.vcf` for a plain
   name), with or without other steps: `bammetrics chain calls.vcf.gz -o out.vcf.gz`
-  copies a VCF as Picard `VcfFormatConverter` does. A step of the other kind, `-o r.bam`
-  on a VCF source, `-o r.vcf.gz` on a BAM and an index of a plain `.vcf` exit 2.
+  copies a VCF as Picard `VcfFormatConverter` does. A BCF 2.1 is a VCF source too (wave
+  W20). `write r.bcf` and `-o r.bcf` write a BCF as Picard writes it (`--index` its
+  `r.bcf.idx`; `-o r.bcf` adds no index); `x.bcf.gz` is BGZF VCF text. A step of the other
+  kind, `-o r.bam` on a VCF source and `-o r.vcf.gz` on a BAM exit 2.
 
 ### config
 
@@ -1682,8 +1685,7 @@ first start and name. An unsorted VCF merges only neighbours, as Picard does.
   `##fileformat` line winning; a repeated `ID`, a `##INFO` line without `Description` and
   a `##` line without `=` are read. `VCFv3.3`, `VCFv4.4`, `VCFv5.0`, a `##INFO` line with
   a bad `Type` or `Number` and an unclosed quote exit 1. A header over 64 MiB exits 1.
-- The input is plain text or gzip (BGZF or plain), told by its first bytes. A `.bcf` input
-  exits 2: BCF is not read.
+- The input is plain text, gzip (BGZF or plain) or a BCF 2.1, told by its first bytes.
 - Each interval is written as it is made, so memory does not grow with the VCF.
 - `-o FILE` is required; `-o -` writes standard output; a name ending in `.gz` is compressed.
   `--threads` is checked (at most 256) and ignored. `--format` takes `picard` only.
@@ -2525,7 +2527,7 @@ lines are dropped.
 
 - The dictionary's type comes from its name, as htsjdk tells it: a FASTA (`.fa`, `.fasta`,
   `.fna`, `.fas`, `.txt`, each also `.gz`; its `.dict` is read), `.dict`, `.cram`, `.sam`,
-  `.bam`, a VCF (`.vcf`, `.vcf.gz`, `.vcf.bgz`; a `.bcf` exits 2) or `.interval_list`
+  `.bam`, a VCF (`.vcf`, `.vcf.gz`, `.vcf.bgz`) or BCF (`.bcf`) or `.interval_list`
   (also `.gz`). Another name exits 1 with htsjdk's list of types.
 - A text dictionary is read as `SAMTextHeaderCodec` reads it at `SILENT`: an `@SQ` line
   without `SN` or `LN` is dropped, `LN` is a Java `int`, the name stops at the first
@@ -2657,7 +2659,7 @@ under the header of the first.
 
 - An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` is a list of
   paths, one per line, blank lines skipped; a list may name lists. A `file:` URI names its
-  path. A BCF exits 2 (wave W20).
+  path. A BCF is read by its magic.
 - Before any file is written, each input's `##contig` lines must equal the first input's
   (a missing or 0 length matches any), its samples the first's in order, and its first record
   must come after the first record of the input before (contig by the first input's
@@ -2691,8 +2693,7 @@ bammetrics SortVcf I=c2.vcf I=c1.vcf O=all.vcf.gz MAX_RECORDS_IN_RAM=100000
 Picard 3.5.0's `SortVcf`: the records of one or more VCFs sorted by contig, then position,
 in one VCF under the merged header.
 
-- Every input is a VCF (plain, gzip or BGZF); no list of paths is read. A BCF exits 2 (wave
-  W20). Every header is read before the first record.
+- Every input is a VCF (plain, gzip or BGZF) or a BCF; no list of paths is read. Every header is read before the first record.
 - An input with `##contig` lines keeps them. They must be the same dictionary as
   `--sequence-dictionary` or the first input's: the names in order (or one in the other's `AN`
   alternate names), lengths equal unless either is 0; else the run exits 1 with htsjdk's
@@ -2785,6 +2786,35 @@ target reference, the lifted records sorted into `-o`, the others into `--reject
 - Python `liftover_vcf("calls.vcf", output=..., chain=..., reject=..., reference_sequence=...)`
   returns no rows.
 
+### vcf-format-converter
+
+```bash
+bammetrics vcf-format-converter calls.vcf.gz -o calls.bcf
+bammetrics vcf-format-converter calls.bcf -o calls.vcf.gz --create-index false
+bammetrics VcfFormatConverter I=calls.vcf O=calls.bcf REQUIRE_INDEX=false
+```
+
+Picard 3.5.0's `VcfFormatConverter`: every record of a VCF or BCF written in the format of
+`-o`'s name.
+
+- The input is told by its first bytes: a BCF 2.1 (raw, not BGZF), else VCF text plain,
+  gzip or BGZF. A BCF 2.2 or a BGZF BCF (bcftools output) exits 1 with Picard's sentence.
+- The output is told by its name as htsjdk tells it: a name ending `.bcf` (lower case) is a
+  BCF 2.1, byte for byte the file Picard writes; `.vcf` is text; `.gz`, `.bgz` and `.bgzf`
+  are BGZF text, so `x.bcf.gz` is a VCF. Any other name exits 1.
+- `--require-index` (default true) fails with Picard's `An index is required, but none found
+  with file ending .idx` unless `X.idx` exists beside the input, or `X.tbi` beside a
+  block-compressed name. The index is not read and the input is read whole. Give
+  `--require-index false` for a file with no index.
+- `--create-index` (default true) writes `-o`'s `.idx` beside a `.vcf` or `.bcf` and a `.tbi`
+  beside a block-compressed name, and exits 1 before any file is made when the header has no
+  `##contig` line. `--create-md5-file` is accepted and ignored.
+- `-o` and its index are renamed into place after the last record: a failed run leaves no
+  file (Picard leaves a partial one).
+- Not a chain step: `bammetrics chain calls.vcf.gz -o r.bcf` and `write r.bcf` write a BCF.
+- Python `vcf_format_converter("calls.vcf", output="calls.bcf", require_index=False)` returns
+  one row: `records`.
+
 ### merge-vcfs
 
 ```bash
@@ -2797,7 +2827,7 @@ Picard 3.5.0's `MergeVcfs`: the records of several sorted VCFs merged by contig 
 into one VCF.
 
 - An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` is a list of
-  paths, one per line; a `file:` URI names its path; a BCF exits 2 (wave W20). At most 1,000
+  paths, one per line; a `file:` URI names its path; a BCF is read by its magic. At most 1,000
   inputs are open at once.
 - Each input in turn must have `##contig` lines, or take `--sequence-dictionary` (a `.dict`,
   SAM, BAM, CRAM or interval list), else the first input's dictionary; none exits 1. Its
@@ -2883,7 +2913,7 @@ the same sites in the same order (as `GtcToVcf` writes them), combined into one 
 - An input whose name does not end in `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` (case counts)
   is a list of paths, one per line, blank lines skipped; a list may name lists. A `file:`
   URI names its path on a line of a list; given as an input it is a relative path, as Picard
-  reads it. A BCF exits 2 (wave W20).
+  reads it. A BCF is read by its magic.
 - The samples are each input's names in sorted order, input after input. A sample in two
   inputs exits 1.
 - The header is the input headers merged as htsjdk merges them, first input first, less the
@@ -2945,7 +2975,8 @@ alleles of its marker. All six options are required.
   the same key or ID already there stays.
 - Records are written in input order. The index is always written, whatever
   `--create-index`: a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` (exit 1 without
-  `##contig` lines). No `.md5`. A BCF exits 2 (wave W20).
+  `##contig` lines). No `.md5`. A BCF is read by its magic; a `.bcf` `OUTPUT` fails at
+  the first record with a threshold row, as Picard's BCF writer does.
 - Picard catches every failure after its file checks, prints the stack trace, exits 0 and
   leaves the records written so far. Here a failure exits 1 with the exception's class and
   message, writes no file and keeps an earlier `-o`. An `-o` that is an input exits 2.

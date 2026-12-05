@@ -30,6 +30,7 @@ use super::encode_genotypes::{self, Call};
 use super::full_header::{Count, StructuredLine, VcfHeader};
 use super::site::{self, Rules, split_condensed};
 use super::{InfoMap, InfoValue, Site};
+use crate::bcf::SideRecord;
 
 pub const ALL_GTS_FILTERED: &str = "AllGtsFiltered";
 pub const ALLELE_BALANCE: &str = "AlleleBalance";
@@ -175,7 +176,26 @@ fn allele_balance(calls: &[Call<'_>], min_ab: f64) -> Result<bool, String> {
 /// `CommonInfo.getAttributeAsDouble(key, default)` over the codec's INFO
 /// map: a list or a flag fails the cast, a text goes through
 /// `VCFUtils.parseVcfDouble`.
-fn info_double(info: &InfoMap, key: &str, default: f64) -> Result<f64, String> {
+///
+/// For a record read from a BCF, a single float `side` holds is the
+/// value: htsjdk widens the stored float, which the printed line rounds.
+fn info_double(
+    info: &InfoMap,
+    key: &str,
+    default: f64,
+    side: Option<&SideRecord>,
+) -> Result<f64, String> {
+    if let (Some(InfoValue::Text(text)), Some(side)) = (info.get(key), side) {
+        if side.info_is_null(key) {
+            return Ok(default);
+        }
+        let stored = side.info_floats.iter().find(|(k, _)| k == key);
+        if let Some((_, values)) = stored.filter(|_| !text.contains(','))
+            && let [value] = values.as_slice()
+        {
+            return Ok(f64::from(*value));
+        }
+    }
     match info.get(key) {
         None => Ok(default),
         Some(InfoValue::Flag) => Err(
@@ -251,6 +271,7 @@ impl RecordFilter {
         &self,
         header: &VcfHeader,
         line: &str,
+        side: Option<&SideRecord>,
         out: &mut String,
     ) -> Result<Option<Site>, String> {
         let Some((site, allele_count, genotype_text)) = site::parse_fixed(line, &self.rules)?
@@ -273,15 +294,27 @@ impl RecordFilter {
         let info = parse_info(parts[7], header, self.rules.percent_decoded);
         let t = &self.thresholds;
         let mut names: Vec<&str> = Vec::new();
-        let calls = decoding.as_ref().map(encode_genotypes::Decoding::calls);
-        let calls = calls.as_deref().unwrap_or_default();
+        let mut calls = decoding
+            .as_ref()
+            .map(encode_genotypes::Decoding::calls)
+            .unwrap_or_default();
+        if let Some(side) = side {
+            // A BCF's line prints `GQ` at most 99; the filter reads the
+            // stored value.
+            for (at, call) in calls.iter_mut().enumerate() {
+                if let Some(gq) = side.gq(at) {
+                    call.gq = Some(gq);
+                }
+            }
+        }
+        let calls = calls.as_slice();
         if allele_balance(calls, t.min_ab)? {
             names.push(ALLELE_BALANCE);
         }
-        if info_double(&info, "FS", 0.0)? > t.max_fs {
+        if info_double(&info, "FS", 0.0, side)? > t.max_fs {
             names.push(STRAND_BIAS);
         }
-        let qd = info_double(&info, "QD", -1.0)?;
+        let qd = info_double(&info, "QD", -1.0, side)?;
         if qd >= 0.0 && qd < t.min_qd {
             names.push(LOW_QD);
         }

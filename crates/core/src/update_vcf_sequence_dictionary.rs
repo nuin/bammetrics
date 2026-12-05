@@ -231,15 +231,6 @@ fn from_binary_header(path: &Path) -> Result<Vec<Sequence>> {
 /// A VCF's `##contig` lines as `getSAMSequenceRecord` makes them: the
 /// name, the length (0 when absent) and the assembly.
 fn from_vcf(path: &Path) -> Result<Option<Vec<Sequence>>> {
-    if path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("bcf"))
-    {
-        return Err(Error::Usage(format!(
-            "SEQUENCE_DICTIONARY={}: a BCF is not read; convert it with bcftools view -Ov first",
-            path.display()
-        )));
-    }
     let reader =
         crate::vcf::SiteReader::open(path, crate::vcf::MAX_LINE_BYTES, u64::MAX, u64::MAX)?;
     let contigs = &reader.header().contigs;
@@ -422,7 +413,6 @@ fn refuse_version(header: &VcfHeader) -> Result<()> {
 
 /// Run the tool: the records written.
 pub fn update(opts: &Options) -> Result<u64> {
-    split_vcfs::refuse_bcf(&opts.input)?;
     split_vcfs::must_exist(&opts.input)?;
     split_vcfs::must_exist(&opts.sequence_dictionary)?;
     let options = opts.writer.for_output("OUTPUT", &opts.output)?;
@@ -447,8 +437,9 @@ pub fn update(opts: &Options) -> Result<u64> {
     let mut writer =
         VcfWriter::create_indexed_by(&opts.output, lines.shared_header(), options, given)?;
     let mut line = String::new();
-    while lines.next_line(&mut line)? {
-        writer.write_line(&line)?;
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
+        writer.write_line_with(&line, side.as_deref())?;
     }
     let records = writer.records();
     writer.finish()?;

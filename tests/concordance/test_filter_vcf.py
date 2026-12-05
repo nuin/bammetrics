@@ -259,17 +259,16 @@ def test_values_are_distinct():
 
 
 def test_bammetrics_refusals(data, tmp_path):
-    """JAVASCRIPT_FILE is an unknown option (D16); BCF in and out are refused; an output
+    """JAVASCRIPT_FILE is an unknown option (D16); a BCF 2.2 fails with htsjdk's version sentence; an output
     that is the input is refused; a failed run keeps an earlier output."""
     for args in (["JAVASCRIPT_FILE=x.js"], ["JS=x.js"]):
         done = ours(TOOL, f"I={data / 'calls3.vcf'}", f"O={tmp_path / 'j.vcf'}", *args)
         assert done.returncode != 0 and "Unrecognized option" in done.stderr, done.stderr
     bcf = tmp_path / "in.bcf"
     bcf.write_bytes(b"BCF\2\2")
-    for args in ([f"I={bcf}", f"O={tmp_path / 'o.vcf'}"],
-                 [f"I={data / 'calls3.vcf'}", f"O={tmp_path / 'o.bcf'}"]):
-        done = ours(TOOL, *args)
-        assert done.returncode != 0 and "BCF" in done.stderr, done.stderr
+    done = ours(TOOL, f"I={bcf}", f"O={tmp_path / 'o.vcf'}")
+    assert done.returncode != 0 and "BCF2Codec can only process BCF2 files with minor version = 1" in done.stderr, done.stderr
+    assert not (tmp_path / "o.vcf").exists()
     same = tmp_path / "same.vcf"
     shutil.copy(data / "calls3.vcf", same)
     before = same.read_bytes()

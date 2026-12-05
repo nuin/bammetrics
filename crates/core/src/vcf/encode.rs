@@ -323,6 +323,17 @@ impl Encoder {
         self.allow_missing
     }
 
+    /// The rules the lines are read by.
+    pub(super) fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
+    /// The header the lines are read under: the input of
+    /// [`Encoder::new_for`], else `output`.
+    pub(super) fn input<'h>(&'h self, output: &'h VcfHeader) -> &'h VcfHeader {
+        self.input.as_deref().unwrap_or(output)
+    }
+
     /// Append the encoded form of `line` (no line end) to `out` under
     /// `header`, the header it is written under; `None` for a line that
     /// starts with `#`, which the codec skips.

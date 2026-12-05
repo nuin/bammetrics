@@ -1988,6 +1988,19 @@ def liftover_vcf(
     REFERENCE_SEQUENCE, sorted by the target dictionary, and REJECT the records that did
     not lift, each with its reason as a filter."""
 
+def vcf_format_converter(
+    input: _Path,
+    *,
+    output: _Path,
+    require_index: bool | None = None,
+    create_index: bool | None = None,
+    compression_level: int | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """VcfFormatConverter: writes OUTPUT: every record of a VCF, bgzip VCF or BCF in the
+    format of the output name (.bcf is a BCF 2.1, .vcf and .vcf.gz are VCF text), with
+    an index beside it. Returns one row: the records written."""
+
 def extract_sequences(
     interval_list: _Path,
     output: _Path,

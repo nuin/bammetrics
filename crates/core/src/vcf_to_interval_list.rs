@@ -23,7 +23,7 @@
 //! Each record is read as htsjdk's codec reads its site
 //! ([`crate::vcf::VcfReader::next_site`]), so a record Picard rejects
 //! fails here too. A gzip `INPUT`, BGZF or plain, is read through gzip; a
-//! BCF is refused (docs/07 decision row). An `OUTPUT` whose name ends in
+//! BCF is read by its magic ([`crate::bcf`]). An `OUTPUT` whose name ends in
 //! `.gz` is compressed: Picard writes plain gzip, this tool BGZF, and both
 //! inflate to the same text (docs/07 D97). A failed run leaves no `OUTPUT`.
 //!
@@ -180,15 +180,6 @@ impl RowSource for Written {
 /// interval and the contig names, whatever the size of the VCF. A failed
 /// run leaves no `output`.
 pub fn convert(input: &Path, output: &Path, opts: &Options) -> Result<Written> {
-    if input
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("bcf"))
-    {
-        return Err(Error::Usage(format!(
-            "{}: a BCF is not read; convert it with bcftools view -Ov first",
-            input.display()
-        )));
-    }
     let inputs = [input.to_path_buf()];
     interval_ops::check_target(output, &inputs)?;
     let (header, mut sites) = VcfIntervals::open(input, opts.include_filtered)?;

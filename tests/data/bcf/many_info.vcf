@@ -1,0 +1,181 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##FILTER=<ID=q10,Description="Quality below 10">
+##FILTER=<ID=lowdp,Description="Low depth">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=AF,Number=A,Type=Float,Description="AF">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End">
+##INFO=<ID=FV,Number=.,Type=Float,Description="float vector">
+##INFO=<ID=IV,Number=.,Type=Integer,Description="int vector">
+##INFO=<ID=FLG,Number=0,Type=Flag,Description="flag">
+##INFO=<ID=STR,Number=1,Type=String,Description="string">
+##INFO=<ID=CH,Number=1,Type=Character,Description="char">
+##INFO=<ID=SV,Number=.,Type=String,Description="string vector">
+##INFO=<ID=F1,Number=1,Type=Float,Description="one float">
+##INFO=<ID=QD,Number=1,Type=Float,Description="quality by depth">
+##INFO=<ID=FS,Number=1,Type=Float,Description="strand bias">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="GQ">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="DP">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="AD">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="PL">
+##FORMAT=<ID=FT,Number=1,Type=String,Description="Genotype filter">
+##FORMAT=<ID=FF,Number=.,Type=Float,Description="float vec">
+##FORMAT=<ID=FI,Number=.,Type=Integer,Description="int vec">
+##FORMAT=<ID=FX,Number=1,Type=String,Description="string">
+##FORMAT=<ID=HQ,Number=2,Type=Float,Description="two floats">
+##contig=<ID=chr1,length=1000>
+##contig=<ID=chr2,length=1000>
+##INFO=<ID=K000,Number=1,Type=Integer,Description="key 0">
+##INFO=<ID=K001,Number=1,Type=Integer,Description="key 1">
+##INFO=<ID=K002,Number=1,Type=Integer,Description="key 2">
+##INFO=<ID=K003,Number=1,Type=Integer,Description="key 3">
+##INFO=<ID=K004,Number=1,Type=Integer,Description="key 4">
+##INFO=<ID=K005,Number=1,Type=Integer,Description="key 5">
+##INFO=<ID=K006,Number=1,Type=Integer,Description="key 6">
+##INFO=<ID=K007,Number=1,Type=Integer,Description="key 7">
+##INFO=<ID=K008,Number=1,Type=Integer,Description="key 8">
+##INFO=<ID=K009,Number=1,Type=Integer,Description="key 9">
+##INFO=<ID=K010,Number=1,Type=Integer,Description="key 10">
+##INFO=<ID=K011,Number=1,Type=Integer,Description="key 11">
+##INFO=<ID=K012,Number=1,Type=Integer,Description="key 12">
+##INFO=<ID=K013,Number=1,Type=Integer,Description="key 13">
+##INFO=<ID=K014,Number=1,Type=Integer,Description="key 14">
+##INFO=<ID=K015,Number=1,Type=Integer,Description="key 15">
+##INFO=<ID=K016,Number=1,Type=Integer,Description="key 16">
+##INFO=<ID=K017,Number=1,Type=Integer,Description="key 17">
+##INFO=<ID=K018,Number=1,Type=Integer,Description="key 18">
+##INFO=<ID=K019,Number=1,Type=Integer,Description="key 19">
+##INFO=<ID=K020,Number=1,Type=Integer,Description="key 20">
+##INFO=<ID=K021,Number=1,Type=Integer,Description="key 21">
+##INFO=<ID=K022,Number=1,Type=Integer,Description="key 22">
+##INFO=<ID=K023,Number=1,Type=Integer,Description="key 23">
+##INFO=<ID=K024,Number=1,Type=Integer,Description="key 24">
+##INFO=<ID=K025,Number=1,Type=Integer,Description="key 25">
+##INFO=<ID=K026,Number=1,Type=Integer,Description="key 26">
+##INFO=<ID=K027,Number=1,Type=Integer,Description="key 27">
+##INFO=<ID=K028,Number=1,Type=Integer,Description="key 28">
+##INFO=<ID=K029,Number=1,Type=Integer,Description="key 29">
+##INFO=<ID=K030,Number=1,Type=Integer,Description="key 30">
+##INFO=<ID=K031,Number=1,Type=Integer,Description="key 31">
+##INFO=<ID=K032,Number=1,Type=Integer,Description="key 32">
+##INFO=<ID=K033,Number=1,Type=Integer,Description="key 33">
+##INFO=<ID=K034,Number=1,Type=Integer,Description="key 34">
+##INFO=<ID=K035,Number=1,Type=Integer,Description="key 35">
+##INFO=<ID=K036,Number=1,Type=Integer,Description="key 36">
+##INFO=<ID=K037,Number=1,Type=Integer,Description="key 37">
+##INFO=<ID=K038,Number=1,Type=Integer,Description="key 38">
+##INFO=<ID=K039,Number=1,Type=Integer,Description="key 39">
+##INFO=<ID=K040,Number=1,Type=Integer,Description="key 40">
+##INFO=<ID=K041,Number=1,Type=Integer,Description="key 41">
+##INFO=<ID=K042,Number=1,Type=Integer,Description="key 42">
+##INFO=<ID=K043,Number=1,Type=Integer,Description="key 43">
+##INFO=<ID=K044,Number=1,Type=Integer,Description="key 44">
+##INFO=<ID=K045,Number=1,Type=Integer,Description="key 45">
+##INFO=<ID=K046,Number=1,Type=Integer,Description="key 46">
+##INFO=<ID=K047,Number=1,Type=Integer,Description="key 47">
+##INFO=<ID=K048,Number=1,Type=Integer,Description="key 48">
+##INFO=<ID=K049,Number=1,Type=Integer,Description="key 49">
+##INFO=<ID=K050,Number=1,Type=Integer,Description="key 50">
+##INFO=<ID=K051,Number=1,Type=Integer,Description="key 51">
+##INFO=<ID=K052,Number=1,Type=Integer,Description="key 52">
+##INFO=<ID=K053,Number=1,Type=Integer,Description="key 53">
+##INFO=<ID=K054,Number=1,Type=Integer,Description="key 54">
+##INFO=<ID=K055,Number=1,Type=Integer,Description="key 55">
+##INFO=<ID=K056,Number=1,Type=Integer,Description="key 56">
+##INFO=<ID=K057,Number=1,Type=Integer,Description="key 57">
+##INFO=<ID=K058,Number=1,Type=Integer,Description="key 58">
+##INFO=<ID=K059,Number=1,Type=Integer,Description="key 59">
+##INFO=<ID=K060,Number=1,Type=Integer,Description="key 60">
+##INFO=<ID=K061,Number=1,Type=Integer,Description="key 61">
+##INFO=<ID=K062,Number=1,Type=Integer,Description="key 62">
+##INFO=<ID=K063,Number=1,Type=Integer,Description="key 63">
+##INFO=<ID=K064,Number=1,Type=Integer,Description="key 64">
+##INFO=<ID=K065,Number=1,Type=Integer,Description="key 65">
+##INFO=<ID=K066,Number=1,Type=Integer,Description="key 66">
+##INFO=<ID=K067,Number=1,Type=Integer,Description="key 67">
+##INFO=<ID=K068,Number=1,Type=Integer,Description="key 68">
+##INFO=<ID=K069,Number=1,Type=Integer,Description="key 69">
+##INFO=<ID=K070,Number=1,Type=Integer,Description="key 70">
+##INFO=<ID=K071,Number=1,Type=Integer,Description="key 71">
+##INFO=<ID=K072,Number=1,Type=Integer,Description="key 72">
+##INFO=<ID=K073,Number=1,Type=Integer,Description="key 73">
+##INFO=<ID=K074,Number=1,Type=Integer,Description="key 74">
+##INFO=<ID=K075,Number=1,Type=Integer,Description="key 75">
+##INFO=<ID=K076,Number=1,Type=Integer,Description="key 76">
+##INFO=<ID=K077,Number=1,Type=Integer,Description="key 77">
+##INFO=<ID=K078,Number=1,Type=Integer,Description="key 78">
+##INFO=<ID=K079,Number=1,Type=Integer,Description="key 79">
+##INFO=<ID=K080,Number=1,Type=Integer,Description="key 80">
+##INFO=<ID=K081,Number=1,Type=Integer,Description="key 81">
+##INFO=<ID=K082,Number=1,Type=Integer,Description="key 82">
+##INFO=<ID=K083,Number=1,Type=Integer,Description="key 83">
+##INFO=<ID=K084,Number=1,Type=Integer,Description="key 84">
+##INFO=<ID=K085,Number=1,Type=Integer,Description="key 85">
+##INFO=<ID=K086,Number=1,Type=Integer,Description="key 86">
+##INFO=<ID=K087,Number=1,Type=Integer,Description="key 87">
+##INFO=<ID=K088,Number=1,Type=Integer,Description="key 88">
+##INFO=<ID=K089,Number=1,Type=Integer,Description="key 89">
+##INFO=<ID=K090,Number=1,Type=Integer,Description="key 90">
+##INFO=<ID=K091,Number=1,Type=Integer,Description="key 91">
+##INFO=<ID=K092,Number=1,Type=Integer,Description="key 92">
+##INFO=<ID=K093,Number=1,Type=Integer,Description="key 93">
+##INFO=<ID=K094,Number=1,Type=Integer,Description="key 94">
+##INFO=<ID=K095,Number=1,Type=Integer,Description="key 95">
+##INFO=<ID=K096,Number=1,Type=Integer,Description="key 96">
+##INFO=<ID=K097,Number=1,Type=Integer,Description="key 97">
+##INFO=<ID=K098,Number=1,Type=Integer,Description="key 98">
+##INFO=<ID=K099,Number=1,Type=Integer,Description="key 99">
+##INFO=<ID=K100,Number=1,Type=Integer,Description="key 100">
+##INFO=<ID=K101,Number=1,Type=Integer,Description="key 101">
+##INFO=<ID=K102,Number=1,Type=Integer,Description="key 102">
+##INFO=<ID=K103,Number=1,Type=Integer,Description="key 103">
+##INFO=<ID=K104,Number=1,Type=Integer,Description="key 104">
+##INFO=<ID=K105,Number=1,Type=Integer,Description="key 105">
+##INFO=<ID=K106,Number=1,Type=Integer,Description="key 106">
+##INFO=<ID=K107,Number=1,Type=Integer,Description="key 107">
+##INFO=<ID=K108,Number=1,Type=Integer,Description="key 108">
+##INFO=<ID=K109,Number=1,Type=Integer,Description="key 109">
+##INFO=<ID=K110,Number=1,Type=Integer,Description="key 110">
+##INFO=<ID=K111,Number=1,Type=Integer,Description="key 111">
+##INFO=<ID=K112,Number=1,Type=Integer,Description="key 112">
+##INFO=<ID=K113,Number=1,Type=Integer,Description="key 113">
+##INFO=<ID=K114,Number=1,Type=Integer,Description="key 114">
+##INFO=<ID=K115,Number=1,Type=Integer,Description="key 115">
+##INFO=<ID=K116,Number=1,Type=Integer,Description="key 116">
+##INFO=<ID=K117,Number=1,Type=Integer,Description="key 117">
+##INFO=<ID=K118,Number=1,Type=Integer,Description="key 118">
+##INFO=<ID=K119,Number=1,Type=Integer,Description="key 119">
+##INFO=<ID=K120,Number=1,Type=Integer,Description="key 120">
+##INFO=<ID=K121,Number=1,Type=Integer,Description="key 121">
+##INFO=<ID=K122,Number=1,Type=Integer,Description="key 122">
+##INFO=<ID=K123,Number=1,Type=Integer,Description="key 123">
+##INFO=<ID=K124,Number=1,Type=Integer,Description="key 124">
+##INFO=<ID=K125,Number=1,Type=Integer,Description="key 125">
+##INFO=<ID=K126,Number=1,Type=Integer,Description="key 126">
+##INFO=<ID=K127,Number=1,Type=Integer,Description="key 127">
+##INFO=<ID=K128,Number=1,Type=Integer,Description="key 128">
+##INFO=<ID=K129,Number=1,Type=Integer,Description="key 129">
+##INFO=<ID=K130,Number=1,Type=Integer,Description="key 130">
+##INFO=<ID=K131,Number=1,Type=Integer,Description="key 131">
+##INFO=<ID=K132,Number=1,Type=Integer,Description="key 132">
+##INFO=<ID=K133,Number=1,Type=Integer,Description="key 133">
+##INFO=<ID=K134,Number=1,Type=Integer,Description="key 134">
+##INFO=<ID=K135,Number=1,Type=Integer,Description="key 135">
+##INFO=<ID=K136,Number=1,Type=Integer,Description="key 136">
+##INFO=<ID=K137,Number=1,Type=Integer,Description="key 137">
+##INFO=<ID=K138,Number=1,Type=Integer,Description="key 138">
+##INFO=<ID=K139,Number=1,Type=Integer,Description="key 139">
+##INFO=<ID=K140,Number=1,Type=Integer,Description="key 140">
+##INFO=<ID=K141,Number=1,Type=Integer,Description="key 141">
+##INFO=<ID=K142,Number=1,Type=Integer,Description="key 142">
+##INFO=<ID=K143,Number=1,Type=Integer,Description="key 143">
+##INFO=<ID=K144,Number=1,Type=Integer,Description="key 144">
+##INFO=<ID=K145,Number=1,Type=Integer,Description="key 145">
+##INFO=<ID=K146,Number=1,Type=Integer,Description="key 146">
+##INFO=<ID=K147,Number=1,Type=Integer,Description="key 147">
+##INFO=<ID=K148,Number=1,Type=Integer,Description="key 148">
+##INFO=<ID=K149,Number=1,Type=Integer,Description="key 149">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr1	10	.	A	C	50	PASS	K000=1;K149=149;DP=3
+chr2	10	.	A	C	50	q10	K140=-5;FLG

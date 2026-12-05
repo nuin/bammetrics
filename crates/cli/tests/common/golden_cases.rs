@@ -121,6 +121,9 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VT_EDGES", "tests/data/vcf_tools/filter_edges.vcf"),
     ("VT_NOCONTIG", "tests/data/vcf_tools/filter_nocontig.vcf"),
     ("VT_FIX", "tests/data/vcf_tools/fix_header.vcf"),
+    ("BCF_TRUTH", "tests/data/bcf/truth.bcf"),
+    ("BCF_TRUTH_VCF", "tests/data/bcf/truth.vcf"),
+    ("VFC_CALLS", "tests/data/vcf_tools/idx/calls.vcf"),
     ("ZC_VCF", "tests/data/zcall/sample.vcf"),
     ("ZC_VCF_GZ", "tests/data/zcall/sample.vcf.gz"),
     ("ZC_TWO", "tests/data/zcall/two_samples.vcf"),
@@ -1509,6 +1512,24 @@ pub const FIX_VCF_HEADER_CASES: &[Case] = &[
     case!("error_chain_vcf_fix_header_rebuild", "chain", "VT_FIX", "fix-vcf-header", "-o", "OUT/r.vcf.gz"),
 ];
 
+/// VcfFormatConverter (wave W20): a VCF to a BCF, a BCF to a VCF, to a BCF and
+/// to a block-compressed VCF, the chain's `write` into a BCF, the refusals. A
+/// `.bcf` is recorded as bammetrics' own decode of it; the bytes are held to
+/// Picard's in tests/concordance/test_vcf_format_converter.py.
+#[rustfmt::skip]
+pub const VCF_FORMAT_CONVERTER_CASES: &[Case] = &[
+    case!("picard_vcf_format_converter_vcf_to_bcf", "VcfFormatConverter", "I=VFC_CALLS", "O=OUT/c.bcf"),
+    case!("picard_vcf_format_converter_bcf_to_vcf", "VcfFormatConverter", "I=BCF_TRUTH", "O=OUT/t.vcf"),
+    case!("picard_vcf_format_converter_bcf_to_gz", "VcfFormatConverter", "I=BCF_TRUTH", "O=OUT/t.vcf.gz", "CREATE_INDEX=false"),
+    case!("verb_vcf_format_converter_bcf_to_bcf", "vcf-format-converter", "BCF_TRUTH", "-o", "OUT/t.bcf"),
+    case!("verb_vcf_format_converter_no_index_check", "vcf-format-converter", "BCF_TRUTH_VCF", "--require-index", "false", "-o", "OUT/t.bcf"),
+    case!("error_vcf_format_converter_no_index", "VcfFormatConverter", "I=BCF_TRUTH_VCF", "O=OUT/t.bcf"),
+    case!("error_vcf_format_converter_no_dictionary", "VcfFormatConverter", "I=VT_NOCONTIG", "REQUIRE_INDEX=false", "O=OUT/x.bcf"),
+    case!("error_vcf_format_converter_bad_name", "VcfFormatConverter", "I=BCF_TRUTH", "O=OUT/t.txt"),
+    case!("chain_vcf_out_bcf", "chain", "VT_TYPES", "-o", "OUT/r.bcf"),
+    case!("error_chain_vcf_format_converter_step", "chain", "VT_TYPES", "vcf-format-converter", "-o", "OUT/r.vcf.gz"),
+];
+
 /// `GatherVcfs` (wave W17) on tests/data/vcf_gather
 /// (tests/data/make_vcf_gather_fixtures.py): the Picard face and the verb,
 /// a record gather and a block copy, a list file, `RI`, `COMMENT`, the
@@ -1950,6 +1971,12 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
             text.push_str(&bam_text(&path, None));
             continue;
         }
+        // A BCF 2.1 is recorded as bammetrics' own decode of it: the header
+        // text and each record line.
+        if name.ends_with(".bcf") {
+            text.push_str(&bcf_text(&path));
+            continue;
+        }
         // A block-compressed VCF is recorded as its text, its .tbi as a
         // line: the index holds offsets into the compressed bytes, and
         // tests/concordance/test_vcf_writer.py holds its queries to Picard's.
@@ -1960,7 +1987,7 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
         // A tribble .idx names the VCF's absolute URI and time;
         // tests/concordance/test_tribble_index.py and crates/cli/tests/
         // vcf_idx.rs hold its other bytes to Picard's.
-        if name.ends_with(".tbi") || name.ends_with(".vcf.idx") {
+        if name.ends_with(".tbi") || name.ends_with(".vcf.idx") || name.ends_with(".bcf.idx") {
             text.push_str("<index not recorded>\n");
             continue;
         }
@@ -1988,6 +2015,26 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
         text.push_str(&String::from_utf8_lossy(
             &fs::read(path).expect("read output file"),
         ));
+    }
+    text
+}
+
+/// A BCF as bammetrics reads it: the header text, then each record as the
+/// VCF line htsjdk prints for it.
+pub fn bcf_text(path: &Path) -> String {
+    let mut lines = bammetrics_core::vcf::VcfLines::open(path).expect("open the BCF");
+    let mut text = String::new();
+    lines
+        .header()
+        .each_line(&mut |piece| {
+            text.push_str(piece);
+            Ok(())
+        })
+        .expect("header text");
+    let mut line = String::new();
+    while lines.next_line(&mut line).expect("a BCF record") {
+        text.push_str(&line);
+        text.push('\n');
     }
     text
 }
@@ -2445,6 +2492,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,
         FIX_VCF_HEADER_CASES,
+        VCF_FORMAT_CONVERTER_CASES,
         VCF_GATHER_CASES,
         SORT_VCF_CASES,
         LIFTOVER_VCF_CASES,

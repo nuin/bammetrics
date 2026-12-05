@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## 0.38.0
+
+Wave W20: BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool, and the tool `VcfFormatConverter`. 93 registry tools (92 at 0.37.0). `VcfFormatConverter` is refused on both stream kinds (`chain_positions.rs`: 53 steps, 40 refusals); Python's `step` keeps 67 names. Decisions D301 to D322 in docs/07. No change in metric output of earlier tools.
+
+### Added
+
+- BCF reader (`crates/core/src/bcf`): a port of htsjdk's `BCF2Codec`, uncompressed BCF 2.1, told by its magic whatever its name (D301, D302). Each record is handed on as the line Picard prints when it converts the BCF to VCF, with a side record of the stored floats, the uncapped `GQ`, the ploidy-0 samples and the raw genotype block (D304).
+- BCF writer: a port of `BCF2Writer` behind every VCF-writing tool and the variant `write` step for an `OUTPUT` ending `.bcf`, byte for byte Picard's on 31 fixtures; `CREATE_INDEX` writes a tribble `x.bcf.idx` (D308 to D310). A line from a BCF is written from its stored values (D312).
+- Every VCF tool reads a BCF: the name refusals of W16 to W19 are gone (D100, D110, D263, D268, D277 amended). `FilterVcf`, `LiftoverVcf` and the `GQ` of `VcfReader` compute on the stored values (D314).
+- A BCF is a chain source; `write r.bcf` and `-o r.bcf` write one (docs/chaining.md section 37).
+- `VcfFormatConverter` (verb `vcf-format-converter`): a VCF, bgzip VCF or BCF written in the format of `OUTPUT`'s name, `REQUIRE_INDEX` by the index file's existence, `CREATE_INDEX` a `.idx` or `.tbi` (D317, D318). Not a chain step (D319).
+- `tests/data/bcf` (`tests/data/make_bcf_fixtures.py`): 31 Picard BCFs with their `.bcf.idx` and Picard's decode, 21 damaged files with Picard's error, two bcftools files. Concordance: `test_vcf_format_converter.py` (194 cases) and `test_bcf_inputs.py` (54 cases) against Picard 3.5.0; golden suite 10 records (1,098 record files). Wrappers regenerated (99 CWL files; the `vcf` group holds 21 verbs).
+
+### Changed
+
+- A `.bcf` input, source or `OUTPUT` no longer exits 2 in any VCF tool or chain.
+- `MakeVcfSampleNameMap` fails on a BCF with Picard's exit 1 and sentence, as Picard forces the text codec (D313).
+
+### Known differences
+
+- A BCF 2.2 or a BGZF BCF (bcftools output) fails with Picard's sentences; reading it is an owner question (D303).
+- A failed run that writes a `.bcf` leaves no file; Picard leaves a partial one (D311). `MergePedIntoVcf` and `CombineGenotypingArrayVcfs` to `.bcf` fail as Picard's writer does and leave no file (D316).
+- A value count longer than its block fails before any allocation (D307); with two corrupt records the first error named can differ from Picard's (D306).
+- `REQUIRE_INDEX` checks the index file exists and reads the input whole (D318).
+
 ## 0.37.0
 
 Wave W19: five Picard tools and the shared pieces sorting collection, FASTA reader and writer, chain-reader and gff-io. 92 registry tools (87 at 0.36.0). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 39 refusals); on a VCF stream `liftover-vcf` is a transform, so Python's `step` takes 67 names. Decisions D282 to D300 in docs/07. No change in metric output of earlier tools.

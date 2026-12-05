@@ -216,7 +216,7 @@ fn the_transform_equals_the_tool() {
     let mut batch = Vec::new();
     let mut line = String::new();
     while lines.next_line(&mut line).expect("reads") {
-        batch.push(VcfLine { text: line.clone() });
+        batch.push(VcfLine::text(line.clone()));
     }
     transform.apply(&mut batch).expect("applies");
     let mut text = transform.header(&header).expect("header").text();

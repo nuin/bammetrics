@@ -1,0 +1,10 @@
+## argv
+VcfFormatConverter
+I=tests/data/vcf_tools/filter_nocontig.vcf
+REQUIRE_INDEX=false
+O=OUT/x.bcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: A sequence dictionary must be available in the input file when creating indexed output.

@@ -1699,6 +1699,21 @@ liftover_vcf <- function(input, output, chain, reject, reference_sequence, warn_
   .bm_tool("LiftoverVcf", list(INPUT = input, OUTPUT = output, CHAIN = chain, REJECT = reject, REFERENCE_SEQUENCE = reference_sequence, WARN_ON_MISSING_CONTIG = warn_on_missing_contig, LOG_FAILED_INTERVALS = log_failed_intervals, WRITE_ORIGINAL_POSITION = write_original_position, WRITE_ORIGINAL_ALLELES = write_original_alleles, LIFTOVER_MIN_MATCH = liftover_min_match, ALLOW_MISSING_FIELDS_IN_HEADER = allow_missing_fields_in_header, RECOVER_SWAPPED_REF_ALT = recover_swapped_ref_alt, TAGS_TO_REVERSE = tags_to_reverse, TAGS_TO_DROP = tags_to_drop, DISABLE_SORT = disable_sort, MAX_RECORDS_IN_RAM = max_records_in_ram, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency, VERBOSITY = verbosity))
 }
 
+#' VcfFormatConverter: writes OUTPUT: every record of a VCF, bgzip VCF or BCF in the
+#' format of the output name (.bcf is a BCF 2.1, .vcf and .vcf.gz are VCF text), with an
+#' index beside it. Returns one row: the records written.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param require_index logical (Picard REQUIRE_INDEX)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+vcf_format_converter <- function(input, output, require_index = NULL, create_index = NULL, compression_level = NULL, validation_stringency = NULL) {
+  .bm_tool("VcfFormatConverter", list(INPUT = input, OUTPUT = output, REQUIRE_INDEX = require_index, CREATE_INDEX = create_index, COMPRESSION_LEVEL = compression_level, VALIDATION_STRINGENCY = validation_stringency))
+}
+
 #' ExtractSequences: writes the bases of each interval of an interval list as a FASTA
 #' record named by the interval, in file order, a negative-strand interval
 #' reverse-complemented (ACGT only), wrapped every LINE_LENGTH bases. Returns one row: the

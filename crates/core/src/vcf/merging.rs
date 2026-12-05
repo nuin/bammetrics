@@ -33,6 +33,7 @@ pub const NOT_SORTED: &str = "The elements of the input Iterators are not sorted
 /// `None` when the comparator lacks the contig.
 struct Head {
     line: String,
+    side: Option<std::sync::Arc<crate::bcf::SideRecord>>,
     contig: String,
     key: (Option<u32>, i32),
 }
@@ -48,7 +49,8 @@ impl Input {
     fn advance(&mut self, comparator: &Comparator) -> Result<()> {
         self.head = None;
         let mut line = String::new();
-        while self.lines.next_line(&mut line)? {
+        let mut side = None;
+        while self.lines.next_line_with_side(&mut line, &mut side)? {
             let site = parse_line(&line, &self.rules).map_err(|message| {
                 Error::Metric(format!("{}: {message}", self.lines.path().display()))
             })?;
@@ -56,6 +58,7 @@ impl Input {
                 let index = comparator.index(&site.contig).ok();
                 self.head = Some(Head {
                     line,
+                    side,
                     key: (index, site.start),
                     contig: site.contig,
                 });
@@ -64,6 +67,13 @@ impl Input {
         }
         Ok(())
     }
+}
+
+/// One record of a merge ([`MergingLines::next_record`]).
+pub struct Merged {
+    pub input: usize,
+    pub line: String,
+    pub side: Option<std::sync::Arc<crate::bcf::SideRecord>>,
 }
 
 /// The merge of every input's record lines.
@@ -158,9 +168,10 @@ impl MergingLines {
         failed.map_or(Ok(()), |contig| Err(Self::missing(contig)))
     }
 
-    /// The next record line and the input it came from, `None` after the
-    /// last.
-    fn step(&mut self) -> Result<Option<(usize, String)>> {
+    /// The next record line, the input it came from and the line's side
+    /// record when that input is a BCF (htsjdk's `MergingIterator` hands
+    /// on the decoded record); `None` after the last.
+    pub fn next_record(&mut self) -> Result<Option<Merged>> {
         let mut failed = None;
         let mut queue = std::mem::take(&mut self.queue);
         let polled = queue
@@ -194,7 +205,11 @@ impl MergingLines {
         self.inputs[at].advance(&self.comparator)?;
         self.offer(at)?;
         self.last = Some((head.key.0, head.key.1, head.contig));
-        Ok(Some((at, head.line)))
+        Ok(Some(Merged {
+            input: at,
+            line: head.line,
+            side: head.side,
+        }))
     }
 }
 
@@ -202,7 +217,9 @@ impl Iterator for MergingLines {
     type Item = Result<(usize, String)>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.step().transpose()
+        self.next_record()
+            .map(|merged| merged.map(|m| (m.input, m.line)))
+            .transpose()
     }
 }
 

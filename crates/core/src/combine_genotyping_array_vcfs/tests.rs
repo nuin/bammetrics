@@ -197,8 +197,14 @@ fn an_output_that_is_an_input_is_refused() {
     let error = run(&args(&[&a, &b], &b, &[])).unwrap_err();
     assert!(matches!(error, Error::Usage(_)), "{error}");
     assert_eq!(std::fs::read(&b).expect("read"), before);
-    let error = run(&args(&[&a], &dir.join("o.bcf"), &[])).unwrap_err();
-    assert!(matches!(error, Error::Usage(_)), "{error}");
+    // An `OUTPUT` named `.bcf` is a BCF (wave W20), as Picard writes it.
+    let bcf = dir.join("o.bcf");
+    run(&args(&[&a], &bcf, &["CREATE_INDEX=false"])).expect("runs");
+    assert!(
+        std::fs::read(&bcf)
+            .expect("read")
+            .starts_with(b"BCF\x02\x01")
+    );
 }
 
 #[test]

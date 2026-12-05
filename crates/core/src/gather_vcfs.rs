@@ -5,7 +5,7 @@
 //! - `INPUT` is unrolled as `IOUtil.unrollPaths(INPUT, ".vcf", ".vcf.gz",
 //!   ".vcf.bgz", ".bcf")`: a name ending in one of the four is an input,
 //!   any other path a list of paths ([`crate::gather_bam_files::unroll_with`]).
-//!   A `file:` URI names the path it holds. A BCF is refused until wave W20.
+//!   A `file:` URI names the path it holds. A BCF is read by its magic.
 //! - Before anything is written, every input is checked as
 //!   `assertSameSamplesAndValidOrdering` checks it, in the gather order: its
 //!   `##contig` lines against the first input's (`assertSameDictionary`:
@@ -373,7 +373,8 @@ fn gather_records(
         }
         let mut first = true;
         let mut held = false;
-        while lines.next_line(&mut line)? {
+        let mut side = None;
+        while lines.next_line_with_side(&mut line, &mut side)? {
             let record = !line.is_empty() && !line.starts_with('#');
             if record
                 && first
@@ -391,7 +392,7 @@ fn gather_records(
                     )));
                 }
             }
-            writer.write_line(&line)?;
+            writer.write_line_with(&line, side.as_deref())?;
             if record {
                 std::mem::swap(&mut line, &mut previous);
                 held = true;
@@ -422,9 +423,6 @@ pub fn gather(opts: &Options) -> Result<()> {
         return Err(Error::Usage(
             "INPUT: the lists name no VCF to gather".to_owned(),
         ));
-    }
-    for input in &inputs {
-        split_vcfs::refuse_bcf(input)?;
     }
     crate::gather_bam_files::check_readable(&inputs)?;
     let blocks =

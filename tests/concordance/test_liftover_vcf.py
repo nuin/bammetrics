@@ -14,7 +14,7 @@ target lacks, a block of no base), every record kind of spec-LiftoverVcf section
 - Ties: 20,000 records at one place after 100 others, runs of 8,000 and 20,000, as
   test_sort_vcf.py does.
 - bammetrics alone: an earlier OUTPUT kept on a failure, an OUTPUT that is an input refused,
-  a BCF refused, the chain step equal to Picard's files.
+  a missing BCF refused, the chain step equal to Picard's files.
 """
 import subprocess
 from pathlib import Path
@@ -246,11 +246,11 @@ def test_bammetrics_alone(data, tmp_path):
                 f"C={data / 'chain.txt'}", f"R={data / 'tgt.fa'}")
     assert done.returncode != 0 and "is an input" in done.stderr, done.stderr
     assert copy.read_bytes() == (data / "calls.vcf").read_bytes()
-    # A BCF input is refused before it is opened.
+    # A missing BCF input fails as a missing VCF does.
     done = ours("LiftoverVcf", f"I={tmp_path / 'in.bcf'}", f"O={tmp_path / 'x.vcf'}",
                 f"REJECT={tmp_path / 'rej.vcf'}", f"C={data / 'chain.txt'}",
                 f"R={data / 'tgt.fa'}")
-    assert done.returncode != 0 and "a BCF is not read" in done.stderr, done.stderr
+    assert done.returncode != 0 and "No such file" in done.stderr, done.stderr
     RESULTS.append(("LiftoverVcf bammetrics alone", 3, 3, "refusals"))
 
 

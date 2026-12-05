@@ -435,9 +435,10 @@ fn bad_options_and_outputs_are_refused_before_a_file_is_made() {
     let before = text_of(&input);
     assert!(run(&args(&[&input], &input, &[])).is_err());
     assert_eq!(text_of(&input), before);
-    // A BCF is refused before it is opened.
+    // A missing BCF fails as a missing VCF does.
     let bcf = dir.join("in.bcf");
-    assert!(failure(&args(&[&bcf], &out, &[])).contains("a BCF is not read"));
+    assert!(!failure(&args(&[&bcf], &out, &[])).is_empty());
+    assert!(!out.exists());
     // A failed run keeps an earlier OUTPUT.
     std::fs::write(&out, "earlier").expect("earlier");
     let two = plain(
@@ -482,7 +483,7 @@ fn the_chain_transform_equals_the_tool() {
     let mut line = String::new();
     let mut batch = Vec::new();
     while lines.next_line(&mut line).expect("line") {
-        batch.push(VcfLine { text: line.clone() });
+        batch.push(VcfLine::text(line.clone()));
         if batch.len() == 300 {
             transform.apply(&mut batch).expect("apply");
             assert!(batch.is_empty());

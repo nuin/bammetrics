@@ -37,6 +37,7 @@ use super::encode::{
 use super::encode_genotypes::Pooled;
 use super::full_header::{VcfHeader, java_compare};
 use super::site::{self, Rules, java_split, split_condensed};
+use crate::bcf::SideRecord;
 
 /// The `INFO` keys whose values may differ among the inputs.
 const UNCHECKED: [&str; 7] = ["AC", "AF", "AN", "devX_AB", "devY_AB", "SOURCE", "refSNP"];
@@ -120,6 +121,30 @@ impl Combiner {
     /// Append the merged record of `lines`, one record line per input in
     /// input order, to `out` (no line end).
     pub fn merge(&self, lines: &[&str], out: &mut String) -> Result<(), String> {
+        self.merge_with(lines, &[], out).map(|_| ())
+    }
+
+    /// [`Combiner::merge`], with the side record of each line read from a
+    /// BCF in `sides` (one per input, or none), and the side record of the
+    /// merged record for a BCF writer: the values Picard's
+    /// `VariantContext` holds that its printed line loses. `QUAL` is the
+    /// kept record's float; `INFO` floats are the first record's, `AF`
+    /// the `Double` `calculateChromosomeCounts` puts (`count / called`,
+    /// written as a `float`); `FORMAT` floats are each input's, moved to
+    /// the columns its samples take.
+    pub fn merge_with(
+        &self,
+        lines: &[&str],
+        sides: &[Option<&SideRecord>],
+        out: &mut String,
+    ) -> Result<SideRecord, String> {
+        let side_of = |at: usize| sides.get(at).copied().flatten();
+        let mut merged = SideRecord {
+            checked_info: side_of(0).is_none(),
+            ..SideRecord::default()
+        };
+        let mut kept_quality: Option<usize> = None;
+        let mut column = 0usize;
         let first = self.read(0, lines[0])?;
         let first_input = &self.inputs[0];
         let first_info = parse_info(
@@ -137,6 +162,18 @@ impl Combiner {
             let record = self.read(at, line)?;
             check_site(&first, &first_alternates, &record)?;
             let input = &self.inputs[at];
+            if let Some(side) = side_of(at) {
+                let place = |c: usize| input.picks.iter().position(|&p| p == c).map(|j| column + j);
+                for (key, c, values) in &side.format_floats {
+                    if let Some(to) = place(*c) {
+                        merged.format_floats.push((key.clone(), to, values.clone()));
+                    }
+                }
+                merged
+                    .ploidy_zero
+                    .extend(side.ploidy_zero.iter().filter_map(|&c| place(c)));
+            }
+            column += input.rules.samples;
             if input.rules.samples > 0 {
                 pooled.add(
                     record.genotypes,
@@ -149,6 +186,7 @@ impl Combiner {
             }
             if quality.is_none() && site::log10_p_error(record.parts[5])?.is_some() {
                 quality = Some(record.parts[5]);
+                kept_quality = Some(at);
             }
             match record.parts[6] {
                 "." => {}
@@ -169,8 +207,16 @@ impl Combiner {
         if depth > 0 {
             return Err("java.lang.UnsupportedOperationException".to_owned());
         }
+        merged.qual = kept_quality.and_then(side_of).and_then(|side| side.qual);
+        if let Some(side) = side_of(0) {
+            merged.info_floats = side.info_floats.clone();
+            // The first record's map, in the order the codec made it; the
+            // line written is never the first record's (`info_hash` 0).
+            merged.info = side.info.clone();
+        }
         let mut info = first_info;
         if let Some((called, counts)) = pooled.counts(first_alternates.len()) {
+            merged.info_floats.retain(|(key, _)| key != "AF");
             info.insert("AN", InfoValue::Text(called.to_string()));
             if counts.is_empty() {
                 info.remove("AC");
@@ -197,6 +243,13 @@ impl Combiner {
                             .collect(),
                     )),
                 );
+                merged.info_floats.push((
+                    "AF".to_owned(),
+                    counts
+                        .iter()
+                        .map(|&count| frequency(count) as f32)
+                        .collect(),
+                ));
             }
         }
         let mut columns = first.parts[..5].to_vec();
@@ -214,7 +267,7 @@ impl Combiner {
             out.push('\t');
             pooled.write(&self.output, site, self.allow_missing, out)?;
         }
-        Ok(())
+        Ok(merged)
     }
 }
 

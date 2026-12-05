@@ -378,6 +378,17 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
              with -R, or out.bam)",
         );
     }
+    if verb.class == bammetrics_core::vcf_format_converter::TOOL.name {
+        return usage(format!(
+            "{place}: {} writes the records it reads in the format of its output name, which is \
+             what the write step does: it cannot be a step",
+            verb.class
+        ))
+        .hint(
+            "name the file of write: bammetrics chain calls.vcf.gz + ... + write r.bcf (or \
+             r.vcf.gz, or -o r.bcf)",
+        );
+    }
     if verb.class == bammetrics_core::compare_sams::TOOL.name {
         return usage(format!(
             "{place}: {} compares two files and a chain hands on the records of one: it cannot \

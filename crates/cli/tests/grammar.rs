@@ -896,6 +896,14 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: sites_vcf,
         },
         Case {
+            verb: "vcf-format-converter",
+            class: "VcfFormatConverter",
+            verb_args: strings(&[&built.vcf, "--require-index", "false"]),
+            picard_args: strings(&[&format!("I={}", built.vcf), "REQUIRE_INDEX=false"]),
+            option: Some(("CREATE_INDEX", "false")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
             verb: "fix-vcf-header",
             class: "FixVcfHeader",
             verb_args: strings(&[&built.vcf]),
@@ -1010,7 +1018,8 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "gather-vcfs"
         | "sort-vcf"
         | "merge-vcfs"
-        | "combine-genotyping-array-vcfs" => Some("vcf"),
+        | "combine-genotyping-array-vcfs"
+        | "vcf-format-converter" => Some("vcf"),
         "sort-gff" => Some("gff3"),
         _ => None,
     }
@@ -1136,7 +1145,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 92);
+    assert_eq!(classes.len(), 93);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names
