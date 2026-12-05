@@ -288,7 +288,7 @@ def test_input_as_output_and_a_failed_run_keep_the_files(data, tmp_path):
     bcf = tmp_path / "in.bcf"
     bcf.write_bytes(b"BCF\x02\x02")
     result = ours(TOOL, f"I={bcf}", f"O={tmp_path / 'b.vcf.gz'}")
-    assert result.returncode != 0 and "a BCF is not read" in result.stderr, result.stderr
+    assert result.returncode != 0 and "BCF2Codec can only process BCF2 files with minor version = 1" in result.stderr, result.stderr
     record("bammetrics-only refusals", 0)
 
 

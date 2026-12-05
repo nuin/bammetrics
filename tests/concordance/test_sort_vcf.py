@@ -18,7 +18,7 @@ sample orders, dictionaries, header merges, missing keys, unknown contigs).
 - Fail: both tools fail, Picard's message text is in bammetrics' error, and bammetrics
   leaves no output and no index.
 - bammetrics alone: an earlier OUTPUT kept on a failure, an OUTPUT that is an input
-  refused (Picard overwrites it), a BCF refused.
+  refused (Picard overwrites it), a missing BCF refused.
 """
 import subprocess
 from pathlib import Path
@@ -380,9 +380,9 @@ def test_bammetrics_alone(data, tmp_path):
     done = ours(f"I={copy}", f"O={copy}")
     assert done.returncode != 0 and "is an input" in done.stderr, done.stderr
     assert copy.read_bytes() == before
-    # A BCF input is refused before it is opened.
+    # A missing BCF input fails as a missing VCF does.
     done = ours(f"I={tmp_path / 'in.bcf'}", f"O={tmp_path / 'x.vcf'}")
-    assert done.returncode != 0 and "a BCF is not read" in done.stderr, done.stderr
+    assert done.returncode != 0 and "No such file" in done.stderr, done.stderr
     RESULTS.append(("SortVcf bammetrics alone", 3, 3, "refusals"))
 
 
