@@ -1,4 +1,4 @@
-# 667 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 683 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -218,6 +218,7 @@ error_chain_result_taps_only
 error_chain_revert_original_base_qualities_examine
 error_chain_rrbs_no_reference
 error_chain_sam_format_converter
+error_chain_sam_to_fastq
 error_chain_scatter_intervals_by_ns
 error_chain_set_nm_md_and_uq_tags_no_reference
 error_chain_short_form_qc_write_option
@@ -392,6 +393,15 @@ error_sam_format_converter_cram_index
 error_sam_format_converter_cram_no_reference
 error_sam_format_converter_index_queryname
 error_sam_format_converter_output_is_input
+error_sam_to_fastq_clip_range
+error_sam_to_fastq_mutex
+error_sam_to_fastq_no_second_end
+error_sam_to_fastq_rg_tag_pu
+error_sam_to_fastq_same_file
+error_sam_to_fastq_unpaired_mates
+error_sam_to_fastq_validation
+error_sam_to_fastq_with_tags_counts
+error_sam_to_fastq_with_tags_missing_tag
 error_scatter_intervals_by_ns_no_dict
 error_scatter_intervals_by_ns_output_type
 error_sequencing_artifact_context_length
@@ -599,6 +609,12 @@ picard_rrbs_options
 picard_sam_format_converter_bam_to_sam
 picard_sam_format_converter_cram_to_sam
 picard_sam_format_converter_sam_to_bam
+picard_sam_to_fastq
+picard_sam_to_fastq_clip
+picard_sam_to_fastq_gzip_md5
+picard_sam_to_fastq_interleave
+picard_sam_to_fastq_per_rg
+picard_sam_to_fastq_with_tags
 picard_scatter_intervals_by_ns
 picard_scatter_intervals_by_ns_acgt
 picard_sequencing_artifact

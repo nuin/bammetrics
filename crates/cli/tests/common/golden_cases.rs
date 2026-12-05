@@ -56,6 +56,8 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("PLAN_SELF", "tests/data/chain_writes_plan.toml"),
     ("PLAN_KEEP_TAP", "tests/data/chain_keep_on_tap.toml"),
     ("MD_SAM", "tests/data/markdup.sam"),
+    ("UBAM", "tests/data/ubam_tags.bam"),
+    ("REVERT", "tests/data/revert.bam"),
     ("MT", "tests/data/mt_copy_number.bam"),
     ("MT_TARGETS", "tests/data/mt_targets.bed"),
     ("MT_NUMTS", "tests/data/mt_numts.bed"),
@@ -1597,6 +1599,35 @@ pub const SORT_GFF_CASES: &[Case] = &[
     case!("error_chain_sort_gff", "chain", "MD", "sort-gff", "-o", "OUT/r"),
 ];
 
+/// `SamToFastq` and `SamToFastqWithTags` (wave W22) on tests/data/ubam_tags.bam
+/// (tests/data/make_ubam_fixtures.py), `revert.bam` and `markdup.bam`: the
+/// Picard face and the verbs, each output shape, the clipping and trims,
+/// gzip and MD5 files, the files per read group, the tag groups, the errors
+/// and the chain refusal.
+#[rustfmt::skip]
+pub const SAM_TO_FASTQ_CASES: &[Case] = &[
+    case!("picard_sam_to_fastq", "SamToFastq", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "FU=OUT/u.fastq"),
+    case!("picard_sam_to_fastq_interleave", "SamToFastq", "I=REVERT", "F=OUT/r.fastq", "INTERLEAVE=true", "RE_REVERSE=false"),
+    case!("picard_sam_to_fastq_clip", "SamToFastq", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "CLIPPING_ATTRIBUTE=XT", "CLIPPING_ACTION=N", "CLIPPING_MIN_LENGTH=8", "READ2_TRIM=2", "QUALITY=20"),
+    case!("picard_sam_to_fastq_gzip_md5", "SamToFastq", "I=MD", "F=OUT/r1.fastq.gz", "F2=OUT/r2.fastq", "CREATE_MD5_FILE=true", "COMPRESSION_LEVEL=1"),
+    case!("picard_sam_to_fastq_per_rg", "SamToFastq", "I=UBAM", "OUTPUT_PER_RG=true", "RG_TAG=ID", "OUTPUT_DIR=OUT"),
+    case!("picard_sam_to_fastq_with_tags", "SamToFastqWithTags", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "STG=CR,UR", "QTG=CY,UY", "SEP=AA", "STG=CB"),
+    case!("verb_sam_to_fastq", "sam-to-fastq", "REVERT", "-o", "OUT/r1.fastq", "--second-end-fastq", "OUT/r2.fastq", "--unpaired-fastq", "OUT/u.fastq"),
+    case!("verb_sam_to_fastq_per_rg", "sam-to-fastq", "MD", "--output-per-rg", "true", "--output-dir", "OUT", "--compress-outputs-per-rg", "true"),
+    case!("verb_sam_to_fastq_with_tags", "sam-to-fastq-with-tags", "UBAM", "-o", "OUT/r.fastq", "--interleave", "true", "--sequence-tag-group", "UR", "--compress-outputs-per-tag-group", "true"),
+    case!("verb_sam_to_fastq_lenient", "sam-to-fastq", "MD", "-o", "OUT/r1.fastq", "--second-end-fastq", "OUT/r2.fastq", "--include-non-primary-alignments", "true", "--validation-stringency", "LENIENT"),
+    case!("error_sam_to_fastq_no_second_end", "SamToFastq", "I=UBAM", "F=OUT/r.fastq"),
+    case!("error_sam_to_fastq_unpaired_mates", "SamToFastq", "I=MD", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "INCLUDE_NON_PRIMARY_ALIGNMENTS=true"),
+    case!("error_sam_to_fastq_rg_tag_pu", "SamToFastq", "I=UBAM", "OUTPUT_PER_RG=true", "OUTPUT_DIR=OUT"),
+    case!("error_sam_to_fastq_clip_range", "SamToFastq", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "READ1_TRIM=21"),
+    case!("error_sam_to_fastq_mutex", "SamToFastq", "I=UBAM", "F=OUT/r.fastq", "OUTPUT_PER_RG=true", "OUTPUT_DIR=OUT"),
+    case!("error_sam_to_fastq_validation", "SamToFastq", "I=UBAM", "F=OUT/r.fastq", "FU=OUT/u.fastq", "CLIPPING_ACTION=x"),
+    case!("error_sam_to_fastq_same_file", "SamToFastq", "I=UBAM", "F=OUT/r.fastq", "F2=OUT/r2.fastq", "FU=OUT/r.fastq"),
+    case!("error_sam_to_fastq_with_tags_missing_tag", "SamToFastqWithTags", "I=MD", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "STG=CR"),
+    case!("error_sam_to_fastq_with_tags_counts", "SamToFastqWithTags", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "STG=CR", "STG=UR", "QTG=CY"),
+    case!("error_chain_sam_to_fastq", "chain", "MD", "sam-to-fastq", "-o", "OUT/r"),
+];
+
 /// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
 /// verb, shards given out of order, a list, `COMMENT`, the errors and the
 /// chain refusal on both stream kinds.
@@ -1981,6 +2012,17 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
         // line: the index holds offsets into the compressed bytes, and
         // tests/concordance/test_vcf_writer.py holds its queries to Picard's.
         if name.ends_with(".vcf.gz") || name.ends_with(".vcf.bgz") {
+            text.push_str(&bgzf_text(&path));
+            continue;
+        }
+        // A gzip FASTQ is recorded inflated: zlib-rs deflates other bytes
+        // than Picard's Java zlib, and tests/concordance/test_sam_to_fastq.py
+        // holds the inflated text to Picard's.
+        if [".fastq.gz", ".fq.gz", ".gzip", ".bfq"]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
+        {
+            text.push_str("<gzip, inflated>\n");
             text.push_str(&bgzf_text(&path));
             continue;
         }
@@ -2497,6 +2539,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         SORT_VCF_CASES,
         LIFTOVER_VCF_CASES,
         SORT_GFF_CASES,
+        SAM_TO_FASTQ_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

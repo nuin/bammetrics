@@ -3110,7 +3110,7 @@ qualities (`*` for a read without bases or qualities).
   with Picard's `The selected RG_TAG: PU is not present in the header.`, a header without
   `@RG` with Picard's sentence, a record without a read group of the header with a sentence
   of bammetrics (Picard: `NullPointerException`). Two read groups whose names come out the
-  same exit 2 before the read; Picard writes one file over the other.
+  same fail before the read; Picard writes one file over the other.
 - A name ending `.gz`, `.gzip` or `.bfq` is one gzip member at `--compression-level`
   (default 5), deflated by zlib-rs: the text inflates to Picard's bytes, the deflated bytes
   differ. `--create-md5-file true` writes `FILE.md5`, the MD5 of the FASTQ text, as Picard's
@@ -3120,7 +3120,7 @@ qualities (`*` for a read without bases or qualities).
   `--unpaired-fastq` without `--second-end-fastq`, `--interleave` with it, `--rg-tag`.
 - Every file is written under a temporary name and renamed with the others after the last
   record: a run that fails leaves none, where Picard leaves the files it opened. Two
-  options naming one file exit 2.
+  options naming one file fail before the read.
 - Not a chain step yet.
 - Python `sam_to_fastq("reads.bam", output="r1.fastq", second_end_fastq="r2.fastq")`
   returns no row.
