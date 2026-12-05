@@ -277,3 +277,18 @@ def test_values_are_distinct():
     assert SEEN["reverted"] >= 1000, SEEN
     assert len(SEEN["orders"]) >= 4, SEEN
     assert len(SEEN["sanitize"]) >= 3, SEEN
+
+
+def test_an_input_without_records(tmp_path):
+    """A header and no record: the header-only file Picard writes, also per read group
+    and under SANITIZE (0 of 0 discarded passes)."""
+    no_reads = FIXTURES / "no_reads.bam"
+    check(no_reads, [], "no_reads.bam")
+    check(no_reads, ["SANITIZE=true"], "no_reads.bam SANITIZE")
+    check(FIXTURES / "markdup.bam", ["SANITIZE=true", "MAX_DISCARD_FRACTION=1",
+                                     "KEEP_FIRST_DUPLICATE=true", "OQ=false"],
+          "markdup SANITIZE OQ=false")
+    header = tmp_path / "groups_only.sam"
+    header.write_text("@HD\tVN:1.6\tSO:coordinate\n@RG\tID:a\tSM:s\n@RG\tID:b\tSM:s\n")
+    (tmp_path / "obr").mkdir()
+    by_read_group(header, [], tmp_path / "obr", "read groups and no record")
