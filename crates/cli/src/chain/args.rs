@@ -452,6 +452,17 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
             verb.name
         ));
     }
+    if verb.class == bammetrics_core::fastq_to_sam::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads FASTQ files and makes the records of a BAM, and this chain \
+             already hands on the records of a BAM: it cannot be a step here",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on its own: bammetrics {} R1.fastq R2.fastq -o u.bam --sample-name S",
+            verb.name
+        ));
+    }
     if matches!(verb.input, "TEXT" | "VCF" | "LIST" | "FASTA" | "GFF") {
         return usage(format!(
             "{place}: {} reads a {} file and no BAM, and a chain hands on the records of a BAM: \

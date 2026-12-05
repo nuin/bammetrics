@@ -1,0 +1,10 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/empty.fastq
+O=OUT/u.bam
+SM=s1
+## exit
+1
+## stdout
+## stderr
+bammetrics: Input fastq is empty. Set ALLOW_EMPTY_FASTQ if you still want to write out a file with no reads.

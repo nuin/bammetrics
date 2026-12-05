@@ -182,6 +182,16 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VC_LIST", "tests/data/vcf_combine/wells.list"),
     ("VC_SHORT", "tests/data/vcf_combine/short.vcf"),
     ("VC_NOCONTIGS", "tests/data/vcf_combine/nocontigs.vcf"),
+    ("FQ_P1", "tests/data/fastq/pair_1.fastq"),
+    ("FQ_P2", "tests/data/fastq/pair_2.fastq"),
+    ("FQ_P1_GZ", "tests/data/fastq/pair_1.fastq.gz"),
+    ("FQ_SINGLE", "tests/data/fastq/single.fastq"),
+    ("FQ_SOLEXA", "tests/data/fastq/solexa.fastq"),
+    ("FQ_EMPTY", "tests/data/fastq/empty.fastq"),
+    ("FQ_X001", "tests/data/fastq/x_001.fastq"),
+    ("FQ_CUT", "tests/data/fastq/cut_record.fastq"),
+    ("FQ_DIFFER", "tests/data/fastq/names_differ_2.fastq"),
+    ("FQ_EXCLUDED", "tests/data/fastq/all_excluded.fastq"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1597,6 +1607,33 @@ pub const SORT_GFF_CASES: &[Case] = &[
     case!("error_chain_sort_gff", "chain", "MD", "sort-gff", "-o", "OUT/r"),
 ];
 
+/// `FastqToSam` (wave W22) on tests/data/fastq
+/// (tests/data/make_fastq_fixtures.py): the Picard face with every read group
+/// field, SAM text, the index and MD5 of a coordinate sort, Solexa and
+/// sequential input, the verb with a gzip pair and an empty file, the errors
+/// and the refusal on a BAM stream.
+#[rustfmt::skip]
+pub const FASTQ_TO_SAM_CASES: &[Case] = &[
+    case!("picard_fastq_to_sam", "FastqToSam", "F1=FQ_P1", "F2=FQ_P2", "O=OUT/u.bam", "SM=s1", "RG=rg1", "LB=lib", "PL=ILLUMINA", "PU=fc.1", "CN=bi", "PI=300", "DS=desc", "DT=2024-01-02T03:04:05+0200", "PM=nova", "PG=pg", "CO=first", "CO=second"),
+    case!("picard_fastq_to_sam_sam_unsorted", "FastqToSam", "FASTQ=FQ_SINGLE", "OUTPUT=OUT/u.sam", "SAMPLE_NAME=s1", "SORT_ORDER=unsorted"),
+    case!("picard_fastq_to_sam_coordinate_index", "FastqToSam", "FASTQ=FQ_SINGLE", "OUTPUT=OUT/u.bam", "SAMPLE_NAME=s1", "SORT_ORDER=coordinate", "CREATE_INDEX=true", "CREATE_MD5_FILE=true"),
+    case!("picard_fastq_to_sam_solexa", "FastqToSam", "FASTQ=FQ_SOLEXA", "OUTPUT=OUT/u.sam", "SAMPLE_NAME=s1", "QUALITY_FORMAT=Solexa", "MAX_Q=40"),
+    case!("picard_fastq_to_sam_sequential", "FastqToSam", "FASTQ=FQ_X001", "OUTPUT=OUT/u.sam", "SAMPLE_NAME=s1", "USE_SEQUENTIAL_FASTQS=true", "MAX_RECORDS_IN_RAM=1"),
+    case!("verb_fastq_to_sam", "fastq-to-sam", "FQ_P1_GZ", "FQ_P2", "-o", "OUT/u.bam", "--sample-name", "s1", "--sort-order", "duplicate"),
+    case!("verb_fastq_to_sam_empty", "fastq-to-sam", "FQ_EMPTY", "-o", "OUT/u.sam", "--sample-name", "s1", "--allow-empty-fastq"),
+    case!("error_fastq_to_sam_names_differ", "FastqToSam", "F1=FQ_P1", "F2=FQ_DIFFER", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_lengths_differ", "FastqToSam", "F1=FQ_X001", "F2=FQ_SINGLE", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_empty", "FastqToSam", "F1=FQ_EMPTY", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_cut_record", "FastqToSam", "F1=FQ_CUT", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_all_excluded", "FastqToSam", "F1=FQ_EXCLUDED", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_min_q", "FastqToSam", "F1=FQ_SINGLE", "O=OUT/u.bam", "SM=s1", "MIN_Q=30"),
+    case!("error_fastq_to_sam_no_sample", "FastqToSam", "F1=FQ_SINGLE", "O=OUT/u.bam"),
+    case!("error_fastq_to_sam_unknown_order", "FastqToSam", "F1=FQ_SINGLE", "O=OUT/u.bam", "SM=s1", "SO=unknown"),
+    case!("error_fastq_to_sam_sequential_name", "FastqToSam", "F1=FQ_SINGLE", "O=OUT/u.bam", "SM=s1", "USE_SEQUENTIAL_FASTQS=true"),
+    case!("error_verb_fastq_to_sam_three_inputs", "fastq-to-sam", "FQ_P1", "FQ_P2", "FQ_SINGLE", "-o", "OUT/u.bam", "--sample-name", "s1"),
+    case!("error_chain_fastq_to_sam", "chain", "MD", "-o", "OUT/s", "+", "fastq-to-sam"),
+];
+
 /// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
 /// verb, shards given out of order, a list, `COMMENT`, the errors and the
 /// chain refusal on both stream kinds.
@@ -2497,6 +2534,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         SORT_VCF_CASES,
         LIFTOVER_VCF_CASES,
         SORT_GFF_CASES,
+        FASTQ_TO_SAM_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

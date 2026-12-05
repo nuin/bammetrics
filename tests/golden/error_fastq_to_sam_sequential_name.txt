@@ -1,0 +1,11 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/single.fastq
+O=OUT/u.bam
+SM=s1
+USE_SEQUENTIAL_FASTQS=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: Could not parse the FASTQ extension (expected '_001' + '[FASTQ, FASTQ_GZ, FQ, FQ_GZ, BFQ]'): ROOT/tests/data/fastq/single.fastq

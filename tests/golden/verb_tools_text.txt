@@ -99,6 +99,7 @@ merge-ped-into-vcf                                 MergePedIntoVcf
 lift-over-interval-list                            LiftOverIntervalList
 extract-sequences                                  ExtractSequences
 sort-gff                                           SortGff
+fastq-to-sam                                       FastqToSam
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

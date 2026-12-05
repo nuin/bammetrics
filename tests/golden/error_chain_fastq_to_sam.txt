@@ -1,0 +1,14 @@
+## argv
+chain
+tests/data/markdup.bam
+-o
+OUT/s
++
+fastq-to-sam
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (fastq-to-sam): FastqToSam reads FASTQ files and makes the records of a BAM, and this chain already hands on the records of a BAM: it cannot be a step here
+  run it on its own: bammetrics fastq-to-sam R1.fastq R2.fastq -o u.bam --sample-name S
+  the steps: bammetrics chain --help

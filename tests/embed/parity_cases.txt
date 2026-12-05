@@ -1,4 +1,4 @@
-# 667 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 682 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -158,6 +158,7 @@ error_chain_cram_no_reference
 error_chain_empty_prefix
 error_chain_empty_step
 error_chain_extract_sequences
+error_chain_fastq_to_sam
 error_chain_fifo_buffer
 error_chain_filter_sam_reads_reads_files
 error_chain_filter_vcf_on_bam
@@ -299,6 +300,15 @@ error_exon_coverage_feature
 error_exon_coverage_no_annotation
 error_extract_sequences_dictionary
 error_extract_sequences_line_length_zero
+error_fastq_to_sam_all_excluded
+error_fastq_to_sam_cut_record
+error_fastq_to_sam_empty
+error_fastq_to_sam_lengths_differ
+error_fastq_to_sam_min_q
+error_fastq_to_sam_names_differ
+error_fastq_to_sam_no_sample
+error_fastq_to_sam_sequential_name
+error_fastq_to_sam_unknown_order
 error_filter_sam_reads_intervals_without_mc
 error_filter_sam_reads_javascript
 error_filter_sam_reads_no_list
@@ -493,6 +503,11 @@ picard_exon_coverage
 picard_exon_coverage_bed12_stdout
 picard_extract_sequences
 picard_extract_sequences_gz
+picard_fastq_to_sam
+picard_fastq_to_sam_coordinate_index
+picard_fastq_to_sam_sam_unsorted
+picard_fastq_to_sam_sequential
+picard_fastq_to_sam_solexa
 picard_filter_sam_reads_aligned
 picard_filter_sam_reads_read_list
 picard_filter_sam_reads_tags

@@ -1,0 +1,9 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/single.fastq
+O=OUT/u.bam
+## exit
+1
+## stdout
+## stderr
+bammetrics: Option 'SAMPLE_NAME' is required.
