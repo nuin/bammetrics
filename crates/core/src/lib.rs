@@ -151,6 +151,7 @@ pub mod umi_prevalence;
 pub mod update_vcf_sequence_dictionary;
 pub mod variant_calling_metrics;
 pub mod vcf;
+pub mod vcf_format_converter;
 pub mod vcf_to_interval_list;
 pub mod vcf_writer;
 pub mod view_sam;

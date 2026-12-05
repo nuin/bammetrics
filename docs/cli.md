@@ -393,6 +393,7 @@ table.
 | `fix-vcf-header` | FixVcfHeader (a VCF; `--header`, `--enforce-same-samples`, `--check-first-n-records`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `gather-vcfs` | GatherVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input under the first header |
 | `liftover-vcf` | LiftoverVcf (a VCF, positional or `-i`; `--chain`, `--reference-sequence`, `--reject`) | `-o` VCF: the lifted records sorted by the target dictionary with a `.tbi` or `.idx`; `--reject` VCF: the others, each reason a filter |
+| `vcf-format-converter` | VcfFormatConverter (a VCF, bgzip VCF or BCF; `--require-index`, `--create-index`) | `-o` BCF 2.1 for a name ending `.bcf`, else VCF; `.idx` beside a `.vcf` or `.bcf`, `.tbi` beside a `.vcf.gz` |
 | `sort-vcf` | SortVcf (VCFs, as positionals or `-i`; `--sequence-dictionary`, `--max-records-in-ram`, `--tmp-dir`) | `-o` VCF: every record sorted by contig and position, a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf` |
 | `merge-vcfs` | MergeVcfs (VCFs or lists of them, as positionals or `-i`) | `-o` VCF: the records of every input merged by contig and start under the merged header |
 | `find-mendelian-violations` | FindMendelianViolations (a VCF, no index needed; `--trios` a PED file; `--min-gq`, `--min-dp`, `--min-het-fraction`, `--skip-chroms`, `--male-chroms`, `--female-chroms`, `--pseudo-autosomal-regions`, `--tab-mode`) | `-o` the MendelianViolationMetrics file; `--vcf-dir` one VCF of violations per family |
@@ -2782,6 +2783,35 @@ target reference, the lifted records sorted into `-o`, the others into `--reject
   `+ liftover-vcf`: the chain's `-R` is never used for it.
 - Python `liftover_vcf("calls.vcf", output=..., chain=..., reject=..., reference_sequence=...)`
   returns no rows.
+
+### vcf-format-converter
+
+```bash
+bammetrics vcf-format-converter calls.vcf.gz -o calls.bcf
+bammetrics vcf-format-converter calls.bcf -o calls.vcf.gz --create-index false
+bammetrics VcfFormatConverter I=calls.vcf O=calls.bcf REQUIRE_INDEX=false
+```
+
+Picard 3.5.0's `VcfFormatConverter`: every record of a VCF or BCF written in the format of
+`-o`'s name.
+
+- The input is told by its first bytes: a BCF 2.1 (raw, not BGZF), else VCF text plain,
+  gzip or BGZF. A BCF 2.2 or a BGZF BCF (bcftools output) exits 1 with Picard's sentence.
+- The output is told by its name as htsjdk tells it: a name ending `.bcf` (lower case) is a
+  BCF 2.1, byte for byte the file Picard writes; `.vcf` is text; `.gz`, `.bgz` and `.bgzf`
+  are BGZF text, so `x.bcf.gz` is a VCF. Any other name exits 1.
+- `--require-index` (default true) fails with Picard's `An index is required, but none found
+  with file ending .idx` unless `X.idx` exists beside the input, or `X.tbi` beside a
+  block-compressed name. The index is not read and the input is read whole. Give
+  `--require-index false` for a file with no index.
+- `--create-index` (default true) writes `-o`'s `.idx` beside a `.vcf` or `.bcf` and a `.tbi`
+  beside a block-compressed name, and exits 1 before any file is made when the header has no
+  `##contig` line. `--create-md5-file` is accepted and ignored.
+- `-o` and its index are renamed into place after the last record: a failed run leaves no
+  file (Picard leaves a partial one).
+- Not a chain step: `bammetrics chain calls.vcf.gz -o r.bcf` and `write r.bcf` write a BCF.
+- Python `vcf_format_converter("calls.vcf", output="calls.bcf", require_index=False)` returns
+  one row: `records`.
 
 ### merge-vcfs
 

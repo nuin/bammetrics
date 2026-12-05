@@ -648,14 +648,30 @@ impl VcfWriter {
             }
             return Ok(());
         }
-        buffer.clear();
-        let encoded = encoder.encode(header, line, buffer).map_err(|message| {
-            Error::Metric(format!(
-                "{}: record {}: {message}",
+        // `VCFEncoder` refuses a sample with no alleles beside called ones, a record that a
+        // BCF writer copies as it is (docs/07 R6).
+        if side.is_some_and(|s| !s.ploidy_zero.is_empty()) && line.split('\t').nth(9).is_some() {
+            return Err(Error::Metric(format!(
+                "{}: record {}: GTs cannot be missing for some samples if they are available \
+                 for others in the record",
                 path.display(),
                 *records + 1
-            ))
-        })?;
+            )));
+        }
+        buffer.clear();
+        let encoded = match encoder.encode(header, line, buffer) {
+            Ok(encoded) => encoded,
+            Err(message) => match Self::printed_info(encoder, header, line, side, buffer) {
+                Some(encoded) => encoded,
+                None => {
+                    return Err(Error::Metric(format!(
+                        "{}: record {}: {message}",
+                        path.display(),
+                        *records + 1
+                    )));
+                }
+            },
+        };
         if encoded.is_none() {
             return Ok(());
         }
@@ -667,6 +683,39 @@ impl VcfWriter {
                 path: path.to_path_buf(),
                 source,
             })
+    }
+
+    /// A line read from a BCF whose `INFO` column is still the text
+    /// htsjdk printed for the decoded record is encoded with that column
+    /// as it stands: the line cannot be parsed back when a string value
+    /// holds a `;` (`STR=a;b`), which `VCFEncoder` prints as it is. `None`
+    /// when the line does not qualify or fails for another reason.
+    fn printed_info(
+        encoder: &Encoder,
+        header: &VcfHeader,
+        line: &str,
+        side: Option<&crate::bcf::SideRecord>,
+        buffer: &mut String,
+    ) -> Option<Option<crate::vcf::Site>> {
+        let side = side?;
+        let mut fields: Vec<&str> = line.split('\t').collect();
+        let info = *fields.get(7)?;
+        if crate::bcf::text_hash(info) != side.info_hash {
+            return None;
+        }
+        fields[7] = ".";
+        let stripped = fields.join("\t");
+        buffer.clear();
+        let encoded = encoder.encode(header, &stripped, buffer).ok()?;
+        encoded.as_ref()?;
+        // The INFO column is the eighth of the encoded line.
+        let mut at = 0;
+        for _ in 0..7 {
+            at += buffer[at..].find('\t')? + 1;
+        }
+        let end = at + buffer[at..].find('\t').unwrap_or(buffer.len() - at);
+        buffer.replace_range(at..end, info);
+        Some(encoded)
     }
 
     /// Close the VCF, write its index and MD5 from the finished file, then

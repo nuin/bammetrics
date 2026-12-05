@@ -35,7 +35,7 @@ def listing() -> dict:
 
 def test_every_listing_verb_has_one_group(listing):
     tools = {t["verb"] for t in listing["tools"]}
-    assert len(tools) == 92
+    assert len(tools) == 93
     table = common.tomllib.loads(TABLE.read_text(encoding="utf-8"))
     grouped = {name for name, cfg in table["verb"].items() if "group" in cfg} & tools
     excluded = set(table["excluded"])
@@ -50,7 +50,7 @@ def test_every_listing_verb_has_one_group(listing):
 def test_group_sizes(model):
     assert {g: len(v) for g, v in model.groups.items()} == {
         "metrics": 29, "duplicates": 3, "sort-and-edit": 17, "split-and-merge": 4,
-        "intervals": 11, "vcf": 20, "formats": 4, "checks": 4,
+        "intervals": 11, "vcf": 21, "formats": 4, "checks": 4,
         "chain": 1, "doctor": 1, "qc": 2, "report": 2,
     }
     assert list(model.groups) == [
@@ -457,7 +457,7 @@ def test_cwl_tools(model):
     from wrappers import cwl
 
     files = cwl.generate(model)
-    assert len(files) == len(model.verbs) == 98
+    assert len(files) == len(model.verbs) == 99
     for name, verb in model.verbs.items():
         text = files[f"cwl/{name}.cwl"]
         lines = text.splitlines()

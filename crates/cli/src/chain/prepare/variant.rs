@@ -332,6 +332,7 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
         || verb.class == bammetrics_core::gather_vcfs::TOOL.name
         || verb.class == bammetrics_core::merge_vcfs::TOOL.name
         || verb.class == bammetrics_core::combine_genotyping_array_vcfs::TOOL.name
+        || verb.class == bammetrics_core::vcf_format_converter::TOOL.name
     {
         return super::not_a_step(verb, place);
     }
