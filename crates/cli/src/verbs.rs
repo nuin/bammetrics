@@ -95,6 +95,9 @@ pub struct Verb {
     /// A [`Files::Bam`] verb whose `-o` may be left out with nothing
     /// written in its place (`interval-list-tools` then prints a count).
     pub optional_output: bool,
+    /// The Picard option `-o` fills for a [`Files::Bam`] verb whose output
+    /// is not `OUTPUT` (`bam-to-bfq`: `ANALYSIS_DIR`).
+    pub output_option: &'static str,
     /// The arguments of the two usage lines of `--help`, the verb's and
     /// the Picard face's, for a tool whose inputs are not one `I=`
     /// (`compare-s-a-ms`: two files, positional on the Picard face).
@@ -119,6 +122,7 @@ const fn verb(name: &'static str, class: &'static str, files: Files) -> Verb {
         default_output: None,
         directory: false,
         optional_output: false,
+        output_option: "OUTPUT",
         usage: None,
     }
 }
@@ -599,6 +603,21 @@ pub const VERBS: &[Verb] = &[
             "CollectArraysVariantCallingMetrics",
             Files::Prefix,
         )
+    },
+    Verb {
+        about: Some(
+            "writes the reads of a SAM, BAM or CRAM as binary fastq (bfq) files into the \
+             directory -o (Picard: ANALYSIS_DIR; made when missing), as Picard's BamToBfq does: \
+             PREFIX.CHUNK.END.bfq, each a gzip file of records (name, base count, one byte \
+             per base). --flowcell-barcode (--lane) or --output-file-prefix names the files, \
+             --paired-run true or false is required. Every file is renamed into place after \
+             the last record; a run that fails leaves none.",
+        ),
+        writes: "bfq files",
+        directory: true,
+        optional_output: true,
+        output_option: "ANALYSIS_DIR",
+        ..verb("bam-to-bfq", "BamToBfq", Files::Bam)
     },
     Verb {
         input: "LIST",
@@ -1216,7 +1235,10 @@ impl Verb {
         let (placeholder, help) = match self.files {
             Files::Bam if self.directory => (
                 "DIR",
-                if self.default_output.is_some() {
+                if self.output_option != "OUTPUT" {
+                    "The directory the files go to, made when missing (Picard: ANALYSIS_DIR; \
+                     --analysis-dir spells it too)."
+                } else if self.default_output.is_some() {
                     "The directory the files go to, made when missing; the current directory \
                      without -o."
                 } else {
@@ -1978,9 +2000,13 @@ impl Verb {
                 // input has one too.
                 None => match self.default_output {
                     Some(default) => Ok(Some(default(Path::new("-")))),
+                    None if self.optional_output => Ok(None),
                     None => Err(VerbError::usage(
                         self.name,
-                        "missing -o DIR (Picard: OUTPUT), the directory the files go to",
+                        format!(
+                            "missing -o DIR (Picard: {}), the directory the files go to",
+                            self.output_option
+                        ),
                     )),
                 },
             },
@@ -2119,7 +2145,7 @@ impl Verb {
         let tool = self.tool();
         let output = tool.output_name();
         if self.files == Files::Bam {
-            picard.push(format!("OUTPUT={}", path.display()));
+            picard.push(format!("{}={}", self.output_option, path.display()));
             return;
         }
         if self.files == Files::Single {

@@ -1742,3 +1742,28 @@ extract_sequences <- function(interval_list, output, reference_sequence, line_le
 sort_gff <- function(input, output, sequence_dictionary = NULL, nrecordsinmemory = NULL, tmp_dir = NULL) {
   .bm_tool("SortGff", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, nRecordsInMemory = nrecordsinmemory, TMP_DIR = tmp_dir))
 }
+
+#' BamToBfq: no rows; ANALYSIS_DIR gets <prefix><chunk>.<end>.bfq, a gzip file of binary
+#' fastq records (name, base count, one byte per base: base << 6 | quality), a new chunk
+#' every READ_CHUNK_SIZE reads or pairs.
+#' @param input character (Picard INPUT)
+#' @param analysis_dir character (Picard ANALYSIS_DIR)
+#' @param flowcell_barcode character (Picard FLOWCELL_BARCODE)
+#' @param lane integer (Picard LANE)
+#' @param output_file_prefix character (Picard OUTPUT_FILE_PREFIX)
+#' @param reads_to_align integer (Picard READS_TO_ALIGN)
+#' @param read_chunk_size integer (Picard READ_CHUNK_SIZE)
+#' @param paired_run logical (Picard PAIRED_RUN)
+#' @param run_barcode character (Picard RUN_BARCODE)
+#' @param read_name_prefix character (Picard READ_NAME_PREFIX)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param clip_adapters logical (Picard CLIP_ADAPTERS)
+#' @param bases_to_write integer (Picard BASES_TO_WRITE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+bam_to_bfq <- function(input, analysis_dir, flowcell_barcode = NULL, lane = NULL, output_file_prefix = NULL, reads_to_align = NULL, read_chunk_size = NULL, paired_run, run_barcode = NULL, read_name_prefix = NULL, include_non_pf_reads = NULL, clip_adapters = NULL, bases_to_write = NULL, compression_level = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("BamToBfq", list(INPUT = input, ANALYSIS_DIR = analysis_dir, FLOWCELL_BARCODE = flowcell_barcode, LANE = lane, OUTPUT_FILE_PREFIX = output_file_prefix, READS_TO_ALIGN = reads_to_align, READ_CHUNK_SIZE = read_chunk_size, PAIRED_RUN = paired_run, RUN_BARCODE = run_barcode, READ_NAME_PREFIX = read_name_prefix, INCLUDE_NON_PF_READS = include_non_pf_reads, CLIP_ADAPTERS = clip_adapters, BASES_TO_WRITE = bases_to_write, COMPRESSION_LEVEL = compression_level, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}

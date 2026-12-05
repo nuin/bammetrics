@@ -139,6 +139,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a FASTA: no metrics file, no row, no column beyond the count of sequences",
     ),
     (
+        "BamToBfq",
+        "writes binary fastq files: no metrics file, no row, no column",
+    ),
+    (
         "SortGff",
         "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
     ),

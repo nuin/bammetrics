@@ -401,6 +401,7 @@ table.
 | `merge-ped-into-vcf` | MergePedIntoVcf (a one-sample VCF; `--ped-file`, `--map-file`, `--zcall-thresholds-file`, `--zcall-version`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf`: the zCall genotype of each record |
 | `lift-over-interval-list` | LiftOverIntervalList (an interval list; `--chain`, `--sequence-dictionary`, `--min-liftover-pct`, `--reject`, `--verbosity`) | `-o` the lifted interval list, sorted under the target dictionary; `--reject` the intervals no chain lifted; exits 1 when any was rejected |
 | `sort-gff` | SortGff (a GFF3 named `.gff3`, `.gff`, `.gff3.gz` or `.gff.gz`; `--sequence-dictionary`, `--n-records-in-memory`, `--tmp-dir`) | `-o` GFF3: comments, sequence regions, then the features sorted by contig and start with `###` flush lines |
+| `bam-to-bfq` | BamToBfq (a SAM, BAM or CRAM; `--flowcell-barcode`, `--lane` or `--output-file-prefix`, `--paired-run` required, `--reads-to-align`, `--read-chunk-size`, `--read-name-prefix`, `--run-barcode`, `--include-non-pf-reads`, `--clip-adapters`, `--bases-to-write`, `--compression-level`) | `-o DIR` (Picard: `ANALYSIS_DIR`): `PREFIX.CHUNK.END.bfq` files, each one gzip member |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -3062,6 +3063,51 @@ where no later feature links to an earlier one.
 - Not a chain step: it reads a GFF file and no BAM.
 - Python `sort_gff("genes.gff3", output="sorted.gff3")` returns one row: `features`, the
   count written.
+
+### bam-to-bfq
+
+```bash
+bammetrics bam-to-bfq by_name.bam -o bfq --flowcell-barcode FC --lane 1 --paired-run
+bammetrics bam-to-bfq reads.bam -o bfq --output-file-prefix s1 --no-paired-run --read-chunk-size 1000000
+bammetrics BamToBfq I=reads.bam ANALYSIS_DIR=bfq F=FC L=1 PE=true NUM=500000
+```
+
+Picard 3.5.0's `BamToBfq`: the reads of a SAM, BAM or CRAM as the binary fastq files an old
+Maq or bfast pipeline reads.
+
+- Files are `ANALYSIS_DIR/PREFIX.CHUNK.END.bfq`, CHUNK from 0, END `1` (and `2` when
+  `--paired-run`). `PREFIX` is `--output-file-prefix`, else `FLOWCELL.LANE` with the text
+  `null` for a missing lane. `--paired-run` has no default. The Picard face needs
+  `ANALYSIS_DIR` to exist; the verb makes `-o`.
+- Each file is one gzip member (Java's header `1f8b 0800 0000 0000 00ff`) at
+  `--compression-level` (default 5), so a `.bfq` inflates to the bytes Picard writes while
+  the deflated bytes differ (zlib-rs against Java's zlib).
+- A record is the name length (an int32, the name plus its NUL), the name with `/1` or `/2`
+  and `--read-name-prefix` cut from its start (`RUN_BARCODE:` for `--run-barcode`, else the
+  text `null:`), the base count (`--bases-to-write`, else the read length, never the clipped
+  length), then one byte per base, `base << 6 | quality`: `A C G T` as 0 to 3, quality at
+  most 63. A no-call is base 0 with quality 1 for the first two inside the first 28 bases,
+  0 for the later ones there, and 1 from base 28 on. Bases past the retained length, or
+  past the read when `--bases-to-write` is longer, are `0x01`. Nothing is complemented.
+- `--clip-adapters` (default true) keeps `max(28, XT - 1)` bases when the read has an `XT`
+  integer. A read with `XN:i:1` or `XT:i:1` is dropped, and so is a read that fails the
+  vendor check unless `--include-non-pf-reads`; no other flag filters. An `XT` that is not
+  an integer fails.
+- A paired run takes two records at a time: an odd count, two names that differ and two
+  first-of-pair flags that agree each fail with Picard's sentence. The record with the
+  first-of-pair flag goes to the `.1` file. A pair is dropped when both have `XN:i:1`,
+  either fails the vendor check or either has `XT:i:1`.
+- `--reads-to-align N` reads the input twice and needs `SO:queryname`: it writes every
+  `floor(count / N)`-th read or pair (stride 1 when that is 0). The count has its own
+  filters (no `XT` filter; a pair is not counted when both have an `XN`; a read that fails the
+  vendor check is never counted, whatever `--include-non-pf-reads` says).
+- After every `--read-chunk-size` reads or pairs written (default 2,000,000; 0 or less one
+  chunk) the next chunk opens, so an exact multiple leaves one empty chunk.
+- Every file is written under a temporary name and renamed into place after the last record
+  as one set. A failed run leaves none; Picard leaves the files it had opened. A CRAM is
+  read with `-R`; Picard fails without a reference at the write pass.
+- Not a chain step: a paired run needs adjacent mates. Python `bam_to_bfq("by_name.bam",
+  analysis_dir="bfq", flowcell_barcode="FC", paired_run=True)` returns no row.
 
 ### report
 

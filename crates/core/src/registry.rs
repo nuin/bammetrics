@@ -451,6 +451,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::vcf_format_converter::TOOL,
     &crate::extract_sequences::TOOL,
     &crate::sort_gff::TOOL,
+    &crate::bam_to_bfq::TOOL,
 ];
 
 /// The tool named `name`.
@@ -1617,7 +1618,8 @@ mod tests {
                     || name.starts_with("PER_")
                     || name == "GAPS_FILE"
                     || name == "REJECT"
-                    || name == "VCF_DIR";
+                    || name == "VCF_DIR"
+                    || name == "ANALYSIS_DIR";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
                 }
