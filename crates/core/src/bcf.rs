@@ -76,6 +76,8 @@ pub struct BcfReader {
     /// A genotype block that does not decode is kept in the side record
     /// instead of failing the read.
     defer_genotype_errors: bool,
+    /// The longest record line printed: a longer one fails as it grows.
+    max_line_bytes: usize,
 }
 
 impl BcfReader {
@@ -122,7 +124,16 @@ impl BcfReader {
             genotypes: Vec::new(),
             layout,
             defer_genotype_errors: false,
+            max_line_bytes: crate::vcf::MAX_LINE_BYTES,
         })
+    }
+
+    /// Fail a record whose line is over `max` bytes, in place of
+    /// [`crate::vcf::MAX_LINE_BYTES`].
+    #[cfg(test)]
+    fn with_max_line_bytes(mut self, max: usize) -> Self {
+        self.max_line_bytes = max;
+        self
     }
 
     pub fn path(&self) -> &Path {
@@ -201,7 +212,7 @@ impl BcfReader {
         }
         let side = SideRecord::reset(side);
         side.genotype_error = deferred;
-        render::render(&record, &self.header, out, side)?;
+        render::render(&record, &self.header, out, side, self.max_line_bytes)?;
         side.qual = record
             .log10_p_error
             .filter(|&log10| log10 != 1.0)

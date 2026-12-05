@@ -13,6 +13,12 @@
 //!   missing element dropped, `null` when none is left.
 //! - A byte read past the end of the block is `-1` (`0xFF`), as
 //!   `ByteArrayInputStream` hands back; a string read past it ends there.
+//!   A block may read at most [`SLACK`] bytes past its end in all, so a
+//!   forged block of a few bytes under a header of many samples fails
+//!   before it decodes a value per sample (htsjdk decodes them all).
+
+/// The bytes one block may read past its end, summed over every value.
+pub(super) const SLACK: usize = 64;
 
 /// `BCF2Type`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,6 +155,24 @@ impl<'a> Block<'a> {
         self.bytes.len().saturating_sub(self.at)
     }
 
+    /// The bytes read past the end of the block so far.
+    fn overrun(&self) -> usize {
+        self.at.saturating_sub(self.bytes.len())
+    }
+
+    /// Fail once the block has read more than [`SLACK`] bytes past its
+    /// end.
+    pub(super) fn check_slack(&self) -> Result<(), String> {
+        if self.overrun() > SLACK {
+            return Err(format!(
+                "a BCF block of {} bytes is read {} bytes past its end",
+                self.bytes.len(),
+                self.overrun()
+            ));
+        }
+        Ok(())
+    }
+
     /// `BCF2Utils.readByte`: a signed byte, -1 past the end.
     fn byte(&mut self) -> i32 {
         let value = self.bytes.get(self.at).map_or(-1, |&b| i32::from(b as i8));
@@ -211,13 +235,15 @@ impl<'a> Block<'a> {
     }
 
     /// Refuse a count of values the block cannot hold, before anything is
-    /// allocated for it (htsjdk allocates the array first).
+    /// allocated for it (htsjdk allocates the array first). The bytes past
+    /// the end come out of the block's one [`SLACK`].
     fn check_count(&self, count: i32, ty: Type) -> Result<usize, String> {
         if count < 0 {
             return Err(format!("Illegal Capacity: {count}"));
         }
         let count = count as usize;
-        if count.saturating_mul(ty.width().max(1)) > self.remaining().saturating_add(64) {
+        let slack = SLACK.saturating_sub(self.overrun());
+        if count.saturating_mul(ty.width().max(1)) > self.remaining().saturating_add(slack) {
             return Err(format!(
                 "a BCF value of {count} elements is longer than the {} bytes left in its block",
                 self.remaining()
@@ -279,7 +305,9 @@ impl<'a> Block<'a> {
         let start = self.at.min(self.bytes.len());
         let end = start.saturating_add(count as usize).min(self.bytes.len());
         let bytes = &self.bytes[start..end];
-        self.at = self.at.saturating_add(count as usize);
+        // `read(byte[])` stops at the end of the stream: nothing past it
+        // is taken.
+        self.at = self.at.max(end);
         let good = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
         if good == 0 {
             return Ok(Typed::Null);

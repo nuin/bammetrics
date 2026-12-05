@@ -13,6 +13,10 @@
 //!   filtered); `GQ` at most 99, `FT` `PASS` for an unfiltered genotype,
 //!   an absent value `.`, trailing missing values cut per sample.
 //!
+//! A line that grows past the reader's cap (`crate::vcf::MAX_LINE_BYTES`,
+//! the cap of a text line) fails as soon as it does, before the rest is
+//! printed.
+//!
 //! A key the header lacks fails as `VCFEncoder` fails. A sample with no
 //! alleles beside called ones prints `.` and is named in the side record
 //! (htsjdk fails when it writes it).
@@ -69,12 +73,22 @@ fn is_missing(value: &str) -> bool {
     value.bytes().all(|b| b == b'.' || b == b',')
 }
 
-/// Print `record` into `out` (cleared first) and fill `side`.
+/// Fail when `bytes` is over `cap`, as `crate::vcf`'s line cap fails.
+fn check_cap(bytes: usize, cap: usize) -> Result<(), String> {
+    if bytes > cap {
+        return Err(format!("a line is over {cap} bytes"));
+    }
+    Ok(())
+}
+
+/// Print `record` into `out` (cleared first) and fill `side`; a line over
+/// `cap` bytes fails.
 pub(super) fn render(
     record: &Record,
     header: &VcfHeader,
     out: &mut String,
     side: &mut SideRecord,
+    cap: usize,
 ) -> Result<(), String> {
     use std::fmt::Write as _;
     out.clear();
@@ -126,9 +140,10 @@ pub(super) fn render(
         }
     }
     write_info(&info, header, &site, false, out)?;
+    check_cap(out.len(), cap)?;
     if !header.samples().is_empty() {
         out.push('\t');
-        write_genotypes(record, header, &site, out, side)?;
+        write_genotypes(record, header, &site, out, side, cap)?;
     }
     Ok(())
 }
@@ -189,6 +204,7 @@ fn write_genotypes(
     site: &Site,
     out: &mut String,
     side: &mut SideRecord,
+    cap: usize,
 ) -> Result<(), String> {
     use std::fmt::Write as _;
     let names = genotype_keys(&record.genotypes);
@@ -259,6 +275,7 @@ fn write_genotypes(
                 },
             }
             ends.push(values.len());
+            check_cap(out.len().saturating_add(values.len()), cap)?;
         }
         let mut kept = ends.len();
         while kept > 0 {
@@ -276,6 +293,7 @@ fn write_genotypes(
             out.push_str(&values[start..end]);
             start = end;
         }
+        check_cap(out.len(), cap)?;
     }
     Ok(())
 }

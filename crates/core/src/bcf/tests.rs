@@ -582,3 +582,122 @@ fn a_sample_with_no_alleles_is_copied_as_picard_copies_it() {
         fs::read(&source).expect("the fixture")
     );
 }
+
+/// [`SYNTHETIC`] with `samples` samples.
+fn many_samples(samples: usize) -> String {
+    let names: Vec<String> = (0..samples).map(|i| format!("S{i:07}")).collect();
+    SYNTHETIC.replace("S1\tS2", &names.join("\t"))
+}
+
+/// The first error of reading every record of `bytes`.
+fn read_error(dir: &Path, name: &str, bytes: Vec<u8>) -> String {
+    let path = dir.join(name);
+    fs::write(&path, bytes).expect("written");
+    let mut reader = BcfReader::open(&path).expect("a header");
+    let (mut line, mut side) = (String::new(), None);
+    loop {
+        match reader.next_line(&mut line, &mut side) {
+            Ok(true) => {}
+            Ok(false) => panic!("{name} read to its end"),
+            Err(error) => return error.to_string(),
+        }
+    }
+}
+
+#[test]
+fn a_forged_genotype_block_reads_64_bytes_past_its_end_in_all() {
+    let dir = scratch("slack");
+    // FF (dictionary 3) as 64 INT8s per sample in an empty block: the
+    // first sample takes the whole slack, the second fails. The slack
+    // was per value before, so 64 values per sample decoded.
+    let mut genotypes = int8s(&[3]);
+    genotypes.extend([0xF1, 0x11, 64]);
+    let error = read_error(
+        &dir,
+        "vector.bcf",
+        bcf(SYNTHETIC, &[(snp_sites(5, 0, 1, 2, &[]), genotypes)]),
+    );
+    assert!(error.contains("longer than the 0 bytes left"), "{error}");
+    // GQ (dictionary 2), one INT8 per sample, no byte for any of 1,000
+    // samples: the 65th sample fails.
+    let mut genotypes = int8s(&[2]);
+    genotypes.push(0x11);
+    let error = read_error(
+        &dir,
+        "single.bcf",
+        bcf(
+            &many_samples(1000),
+            &[(snp_sites(5, 0, 1, 1000, &[]), genotypes)],
+        ),
+    );
+    assert!(error.contains("read 65 bytes past its end"), "{error}");
+    // 127 generic fields of 64 values each, 2,000 samples: one value per
+    // field at most, then the error.
+    let mut genotypes = Vec::new();
+    for _ in 0..127 {
+        genotypes.extend(int8s(&[3]));
+        genotypes.extend([0xF1, 0x11, 64]);
+    }
+    let error = read_error(
+        &dir,
+        "fields.bcf",
+        bcf(
+            &many_samples(2000),
+            &[(snp_sites(5, 0, 127, 2000, &[]), genotypes)],
+        ),
+    );
+    assert!(error.contains("bytes left in its block"), "{error}");
+    // A string past the end takes nothing past it, so a valid record
+    // after one still reads.
+    let mut genotypes = int8s(&[1]);
+    genotypes.extend([0x21, 0x02, 0x04, 0x04, 0x05]);
+    let read = lines(&synthetic(
+        &dir,
+        "fine.bcf",
+        &[(snp_sites(5, 0, 1, 2, &[]), genotypes)],
+    ));
+    assert_eq!(read[0].0, "c1\t5\t.\tA\tC\t.\t.\t.\tGT\t0/1\t1|1");
+}
+
+#[test]
+fn a_record_line_over_the_cap_fails_as_it_grows() {
+    assert_eq!(
+        BcfReader::open(&fixtures().join("calls.bcf"))
+            .expect("calls.bcf")
+            .max_line_bytes,
+        crate::vcf::MAX_LINE_BYTES
+    );
+    let dir = scratch("cap");
+    // GT of 1,000 samples: 4 bytes each after the 19 of the site.
+    let mut genotypes = int8s(&[1]);
+    genotypes.push(0x21);
+    for _ in 0..1000 {
+        genotypes.extend([0x02, 0x04]);
+    }
+    let path = dir.join("wide.bcf");
+    fs::write(
+        &path,
+        bcf(
+            &many_samples(1000),
+            &[(snp_sites(5, 0, 1, 1000, &[]), genotypes)],
+        ),
+    )
+    .expect("written");
+    let full = lines(&path);
+    assert_eq!(full[0].0.len(), 19 + 4 * 1000);
+    let mut reader = BcfReader::open(&path)
+        .expect("a header")
+        .with_max_line_bytes(2000);
+    let (mut line, mut side) = (String::new(), None);
+    let error = reader
+        .next_line(&mut line, &mut side)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("a line is over 2000 bytes"), "{error}");
+    // It stopped one sample past the cap.
+    assert!(line.len() <= 2004, "{}", line.len());
+    let mut reader = BcfReader::open(&path)
+        .expect("a header")
+        .with_max_line_bytes(19 + 4 * 1000);
+    assert!(reader.next_line(&mut line, &mut side).expect("a record"));
+}

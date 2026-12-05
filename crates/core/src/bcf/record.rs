@@ -345,6 +345,7 @@ pub(super) fn decode_genotypes(
             }
             "GT" => {
                 for genotype in &mut genotypes {
+                    block.check_slack()?;
                     match block.int_array(count, descriptor)? {
                         None => {
                             genotype.alleles.clear();
@@ -362,6 +363,7 @@ pub(super) fn decode_genotypes(
             }
             "DP" | "GQ" => {
                 for genotype in &mut genotypes {
+                    block.check_slack()?;
                     let value = block.int_or(descriptor, -1)?;
                     if field == "DP" {
                         genotype.dp = value;
@@ -372,6 +374,7 @@ pub(super) fn decode_genotypes(
             }
             "AD" | "PL" => {
                 for genotype in &mut genotypes {
+                    block.check_slack()?;
                     let values = block.int_array(count, descriptor)?;
                     if field == "AD" {
                         genotype.ad = values;
@@ -382,6 +385,7 @@ pub(super) fn decode_genotypes(
             }
             "FT" => {
                 for genotype in &mut genotypes {
+                    block.check_slack()?;
                     genotype.filters = match block.typed_of(descriptor, count)? {
                         Typed::Null => None,
                         Typed::Str(text) if text == "PASS" => None,
@@ -397,6 +401,7 @@ pub(super) fn decode_genotypes(
             }
             _ => {
                 for genotype in &mut genotypes {
+                    block.check_slack()?;
                     let value = block.typed_of(descriptor, count)?;
                     if value != Typed::Null {
                         genotype.set_attribute(&field, value.unwrapped());
@@ -405,6 +410,7 @@ pub(super) fn decode_genotypes(
             }
         }
     }
+    block.check_slack()?;
     Ok(genotypes)
 }
 
@@ -421,6 +427,7 @@ fn fast_gt(
     let ty = super::decode::Type::of(descriptor)?;
     let missing = ty.missing();
     for genotype in genotypes {
+        block.check_slack()?;
         let a1 = block.read(ty);
         let a2 = block.read(ty);
         if a1 == missing {
