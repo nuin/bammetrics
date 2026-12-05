@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.38.0
+
+Wave W20: BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool, and the tool `VcfFormatConverter`. Filled by the last task of the wave.
+
 ## 0.37.0
 
 Wave W19: five Picard tools and the shared pieces sorting collection, FASTA reader and writer, chain-reader and gff-io. 92 registry tools (87 at 0.36.0). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 39 refusals); on a VCF stream `liftover-vcf` is a transform, so Python's `step` takes 67 names. Decisions D282 to D300 in docs/07. No change in metric output of earlier tools.
