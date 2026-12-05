@@ -121,7 +121,6 @@ impl Options {
 
 /// Run the tool: the records written.
 pub fn make_sites_only(opts: &Options) -> Result<u64> {
-    split_vcfs::refuse_bcf(&opts.input)?;
     split_vcfs::must_exist(&opts.input)?;
     let options = opts.writer.for_output("OUTPUT", &opts.output)?;
     let files = options.files(&opts.output);
@@ -144,7 +143,8 @@ pub fn make_sites_only(opts: &Options) -> Result<u64> {
     let mut line = String::new();
     let mut edited = String::new();
     let mut read = 0u64;
-    while lines.next_line(&mut line)? {
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
         read += 1;
         let kept = subset.edit(&line, &mut edited).map_err(|message| {
             Error::Metric(format!(
@@ -153,7 +153,7 @@ pub fn make_sites_only(opts: &Options) -> Result<u64> {
             ))
         })?;
         if kept {
-            writer.write_line(&edited)?;
+            writer.write_line_with(&edited, side.as_deref())?;
         }
     }
     let records = writer.records();

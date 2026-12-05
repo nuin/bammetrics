@@ -104,6 +104,9 @@ pub struct Lifting {
     /// The input column of each output sample when the output names the
     /// input's samples in another order (sorted).
     picks: Option<Vec<usize>>,
+    /// The side record of the line being lifted, for a line read from a
+    /// BCF ([`Lifting::set_side`]).
+    side: Option<Arc<crate::bcf::SideRecord>>,
 }
 
 /// How the genotype columns of a line are written.
@@ -313,11 +316,18 @@ impl Lifting {
         Self {
             rules: Rules::of(input.site()),
             picks,
+            side: None,
             input,
             output,
             reject,
             options,
         }
+    }
+
+    /// The side record of the next line lifted: `TAGS_TO_REVERSE` then
+    /// reverses the float a BCF stores, which its line prints rounded.
+    pub fn set_side(&mut self, side: Option<Arc<crate::bcf::SideRecord>>) {
+        self.side = side;
     }
 
     /// Read `line` as the codec reads it; `None` for a line that starts
@@ -618,7 +628,11 @@ impl Lifting {
             let Some(InfoValue::Text(text)) = info.get(&key) else {
                 continue;
             };
-            if text == "." {
+            // A BCF's missing value is `null` to htsjdk, which
+            // `getAttributeAsDouble(key, -1)` reads as -1; the text `.` is
+            // left as it is.
+            let null = self.side.as_deref().is_some_and(|s| s.info_is_null(&key));
+            if text == "." && !null {
                 continue;
             }
             if text.contains(',') {
@@ -628,9 +642,19 @@ impl Lifting {
                         .to_owned(),
                 );
             }
-            let value = crate::java::parse_double(text).map_err(|_| {
-                format!("java.lang.NumberFormatException: For input string: \"{text}\"")
-            })?;
+            let stored = self.side.as_deref().and_then(|side| {
+                match side.info_floats.iter().find(|(k, _)| *k == key) {
+                    Some((_, values)) if values.len() == 1 => Some(f64::from(values[0])),
+                    _ => None,
+                }
+            });
+            let value = match stored {
+                _ if null => -1.0,
+                Some(value) => value,
+                None => crate::java::parse_double(text).map_err(|_| {
+                    format!("java.lang.NumberFormatException: For input string: \"{text}\"")
+                })?,
+            };
             if !(0.0..=1.0).contains(&value) {
                 warnings.push(format!(
                     "Trying to reverse attribute {key} but found value that isn't between 0 and \

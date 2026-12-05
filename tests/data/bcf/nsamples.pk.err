@@ -1,0 +1,1 @@
+Reading BCF2 files with different numbers of samples per record is not currently supported.  Saw 3 samples in header but have a record with 2 samples, at record 1 with position 100:

@@ -168,13 +168,13 @@ verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
 `split-sam-by-number-of-reads`), a materialized tool (17 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 53 of the 92, but four with a
+Every tool that reads a BAM is a step at any position, 53 of the 93, but four with a
 reason of their own: `build-bam-index`, `sam-format-converter` (`write` does each), and
 `compare-s-a-ms` and `check-terminator-block`, which read whole files. A chain whose source
-is a VCF carries its records to `write`, `variant-calling`, `genotype-concordance`,
+is a VCF or a BCF carries its records to `write`, `variant-calling`, `genotype-concordance`,
 `make-sites-only-vcf`, `rename-sample-in-vcf`, `update-vcf-sequence-dictionary`,
 `filter-vcf`, `fix-vcf-header --header`, `sort-vcf`, `merge-ped-into-vcf`, `liftover-vcf`,
-`find-mendelian-violations` and `split-vcfs` (docs/chaining.md sections 33 to 36). Transforms may follow
+`find-mendelian-violations` and `split-vcfs` (docs/chaining.md sections 33 to 37); `write r.bcf` and `-o r.bcf` write a BCF. Transforms may follow
 one another:
 `+ sort-sam --sort-order queryname + mark-duplicates + sort-sam --sort-order coordinate +
 write out.bam --index` sorts, marks and sorts back in one process, a sort holding at most
@@ -341,6 +341,7 @@ the sizes and a Chrome recipe for a build without the feature.
 | CombineGenotypingArrayVcfs (arrays VCFs of one site list and different samples, read in lock step: the headers merged less the sample-specific lines, the samples of each input sorted, the genotypes pooled with `AC`, `AF` and `AN` counted anew, `FORMAT` written anew; Picard's site and `INFO` checks; always a `.tbi` or `.idx`; a list file of paths; not a chain step) | | `combine_genotyping_array_vcfs()` |
 | GatherVcfs (the records of several VCFs, in the order given or by first record with `REORDER_INPUT_BY_FIRST_VARIANT`, under the header of the first: contigs, samples and first records checked; BGZF blocks copied when every name is block-compressed, else every record written again with `COMMENT`, `CREATE_INDEX` (a `.tbi` or `.idx`); a list file of paths; not a chain step) | | `gather_vcfs()` |
 | LiftoverVcf (the records of a VCF lifted over a UCSC chain onto `REFERENCE_SEQUENCE`: both strands, minus-strand alleles reverse-complemented and indels left-aligned, `REF` checked against the target, `RECOVER_SWAPPED_REF_ALT` with `TAGS_TO_REVERSE` and `TAGS_TO_DROP`, `WRITE_ORIGINAL_POSITION`, `WRITE_ORIGINAL_ALLELES`, `LIFTOVER_MIN_MATCH`; sorted by the target dictionary with a `.tbi` or `.idx`, or `DISABLE_SORT`; `REJECT` with each reason as a filter; a transform of a VCF chain) | | `liftover_vcf()` |
+| VcfFormatConverter (every record of a VCF, bgzip VCF or BCF 2.1 written in the format of `OUTPUT`'s name: `.bcf` a BCF as htsjdk writes it, `.vcf` and `.vcf.gz` VCF text, `x.bcf.gz` too; `REQUIRE_INDEX` by the index file's existence, `CREATE_INDEX` an `.idx` or `.tbi`; not a chain step: `write r.bcf` does it) | | `vcf_format_converter()` |
 | SortVcf (the records of one or more VCFs sorted by contig and position, records of one place in Picard's order, under the merged header with the samples sorted; `SEQUENCE_DICTIONARY` for an input without `##contig` lines, `MAX_RECORDS_IN_RAM`, `CREATE_INDEX` (a `.tbi` or `.idx`); a transform of a VCF chain on one input) | | `sort_vcf()` |
 | MergeVcfs (the records of several sorted VCFs merged by contig and start under the merged header: `smartMergeHeaders`, sorted sample columns, a `SEQUENCE_DICTIONARY` for inputs without `##contig` lines, `COMMENT`, `CREATE_INDEX` (a `.tbi` or `.idx`); a list file of paths; not a chain step) | | `merge_vcfs()` |
 | FindMendelianViolations (per trio of a PED file, the variant sites where it was judged and the Mendelian violations by type: diploid de novo, hom-var parents and het offspring, hom-ref and hom-var parents and hom offspring, hom and het parents and hom offspring, haploid de novo and other on X and Y, other; `MIN_GQ`, `MIN_DP`, `MIN_HET_FRACTION`, `SKIP_CHROMS`, `MALE_CHROMS`, `FEMALE_CHROMS`, `PSEUDO_AUTOSOMAL_REGIONS`, `TAB_MODE`; `VCF_DIR` one VCF of violations per family; no index needed; a tap of a VCF chain) | | `find_mendelian_violations()` |
@@ -355,6 +356,9 @@ the sizes and a Chrome recipe for a build without the feature.
 Levels are `METRIC_ACCUMULATION_LEVEL`: `ALL_READS`, `SAMPLE`, `LIBRARY`, `READ_GROUP`.
 A CRAM is told by its magic bytes, not its name, and gives the same files as the BAM of the
 same data: `bammetrics CollectQualityYieldMetrics I=sample.cram O=out.txt R=ref.fa`.
+A BCF 2.1 is told the same way: every VCF tool reads one, and every tool that writes a VCF
+writes a BCF for an `OUTPUT` ending `.bcf`, byte for byte Picard's. `MakeVcfSampleNameMap`
+fails on a BCF, and a BCF 2.2 or a BGZF BCF (bcftools output) fails, as in Picard.
 The capture tools complete only when at most the last unit in file order has a counted
 base, as Picard 3.5.0 does; see KNOWN_DIFFERENCES.md.
 Every tool also has a Python function named after the Picard class in snake case, taking

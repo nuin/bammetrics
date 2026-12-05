@@ -801,6 +801,16 @@ impl Liftover {
 
     /// Lift one record line.
     pub fn process(&mut self, line: &str) -> Result<Outcome> {
+        self.process_with(line, None)
+    }
+
+    /// [`Run::process`] of a line read from a BCF with its side record.
+    pub fn process_with(
+        &mut self,
+        line: &str,
+        side: Option<Arc<crate::bcf::SideRecord>>,
+    ) -> Result<Outcome> {
+        self.lifting.set_side(side);
         let Some(source) = self.lifting.read(line).map_err(Error::Metric)? else {
             return Ok(Outcome::Skip);
         };
@@ -901,7 +911,6 @@ impl Liftover {
 /// The checks before any file is opened: readable inputs, writable
 /// outputs that are no input and not each other.
 fn check_files(opts: &Options) -> Result<()> {
-    split_vcfs::refuse_bcf(&opts.input)?;
     VcfFormat::of(&opts.output)?;
     VcfFormat::of(&opts.reject)?;
     crate::gather_bam_files::check_readable(&[
@@ -938,6 +947,14 @@ struct Sort {
 }
 
 impl Sort {
+    /// True when the lifted records keep their side records to the
+    /// writer: Picard's sort holds at most `records_in_ram` records in
+    /// memory and writes more as VCF text, read back
+    /// ([`crate::sort_vcf::Encoding::keeps_side`]).
+    fn keeps_side(&self, records_in_ram: i64) -> bool {
+        u64::try_from(records_in_ram).is_ok_and(|max| self.pushing.count() <= max)
+    }
+
     fn new(opts: &Options, output: &VcfHeader) -> Result<Self> {
         let comparator = crate::sort_vcf::sort_checks_of(output, opts.records_in_ram)?;
         let dir = Arc::new(vcf::sort::temp_dir(&opts.tmp));
@@ -1014,13 +1031,16 @@ pub fn liftover(opts: &Options) -> Result<Summary> {
         },
     );
     let mut line = String::new();
-    while lines.next_line(&mut line)? {
-        match run.process(&line)? {
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
+        let side = side.take();
+        match run.process_with(&line, side.clone())? {
             Outcome::Skip => {}
-            Outcome::Rejected(text) => reject.write_encoded(&text)?,
+            Outcome::Rejected(text) => reject.write_encoded_with(&text, side.as_deref())?,
             Outcome::Lifted(text) => match (&mut direct, &mut sort) {
-                (Some(writer), _) => writer.write_encoded(&encoded(&encoder, &output, &text)?)?,
-                (None, Some(sort)) => sort.pushing.push(0, &text)?,
+                (Some(writer), _) => writer
+                    .write_encoded_with(&encoded(&encoder, &output, &text)?, side.as_deref())?,
+                (None, Some(sort)) => sort.pushing.push_with(0, &text, side)?,
                 (None, None) => unreachable!("a lift sorts or writes"),
             },
         }
@@ -1036,6 +1056,7 @@ pub fn liftover(opts: &Options) -> Result<Summary> {
                 "Writing out sorted records to final VCF.",
             );
             sort.pushing.check(false)?;
+            let keeps_side = sort.keeps_side(opts.records_in_ram);
             let mut writer = VcfWriter::create_shared(
                 &opts.output,
                 Arc::clone(&output),
@@ -1043,7 +1064,9 @@ pub fn liftover(opts: &Options) -> Result<Summary> {
             )?;
             let sorted: SortedItems<'static> = sort.pushing.finish()?;
             for item in sorted {
-                writer.write_encoded(&encoded(&encoder, &output, &item?.line)?)?;
+                let item = item?;
+                let side = item.side.as_deref().filter(|_| keeps_side);
+                writer.write_encoded_with(&encoded(&encoder, &output, &item.line)?, side)?;
             }
             writer
         }
@@ -1111,6 +1134,8 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
             sorted: None,
             counters: Counters::default(),
             summarized: false,
+            records_in_ram: opts.records_in_ram,
+            keeps_side: false,
         }) as Box<dyn VariantTransform>)
     }))
 }
@@ -1146,6 +1171,10 @@ struct LiftTransform {
     sorted: Option<SortedItems<'static>>,
     counters: Counters,
     summarized: bool,
+    /// Picard's `MAX_RECORDS_IN_RAM` ([`Sort::keeps_side`]).
+    records_in_ram: i64,
+    /// The sorted lines keep their side records.
+    keeps_side: bool,
 }
 
 impl LiftTransform {
@@ -1173,15 +1202,20 @@ impl VariantTransform for LiftTransform {
         let mut kept = Vec::new();
         for line in batch.drain(..) {
             self.counters.records_in += 1;
-            match self.run.process(&line.text)? {
+            match self.run.process_with(&line.text, line.side.clone())? {
                 Outcome::Skip => {}
-                Outcome::Rejected(text) => self.reject()?.write_encoded(&text)?,
+                Outcome::Rejected(text) => self
+                    .reject()?
+                    .write_encoded_with(&text, line.side.as_deref())?,
                 Outcome::Lifted(text) => match &mut self.sort {
-                    Some(sort) => sort.pushing.push(0, &text)?,
+                    Some(sort) => sort.pushing.push_with(0, &text, line.side)?,
                     None => {
                         let text = encoded(&self.encoder, &self.output, &text)?;
                         self.counters.records_out += 1;
-                        kept.push(VcfLine { text });
+                        kept.push(VcfLine {
+                            text,
+                            side: line.side,
+                        });
                     }
                 },
             }
@@ -1194,6 +1228,7 @@ impl VariantTransform for LiftTransform {
         if let Some(sort) = self.sort.take() {
             self.summarize();
             sort.pushing.check(false)?;
+            self.keeps_side = sort.keeps_side(self.records_in_ram);
             self.sorted = Some(sort.pushing.finish()?);
         }
         let Some(sorted) = &mut self.sorted else {
@@ -1204,9 +1239,11 @@ impl VariantTransform for LiftTransform {
                 self.sorted = None;
                 break;
             };
-            let text = encoded(&self.encoder, &self.output, &item?.line)?;
+            let item = item?;
+            let text = encoded(&self.encoder, &self.output, &item.line)?;
             self.counters.records_out += 1;
-            out.push(VcfLine { text });
+            let side = if self.keeps_side { item.side } else { None };
+            out.push(VcfLine { text, side });
         }
         Ok(())
     }

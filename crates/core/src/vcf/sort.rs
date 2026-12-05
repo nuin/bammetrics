@@ -43,6 +43,8 @@ pub struct SortItem {
     pub input: u16,
     /// The record line, without its line end.
     pub line: Box<str>,
+    /// The side record of a line read from a BCF, kept through a spill.
+    pub side: Option<Arc<crate::bcf::SideRecord>>,
 }
 
 impl Ord for SortItem {
@@ -67,6 +69,13 @@ impl Spill for SortItem {
         put_u64(out, self.tie);
         put_u64(out, u64::from(self.input));
         put_bytes(out, self.line.as_bytes());
+        match &self.side {
+            None => put_u64(out, 0),
+            Some(side) => {
+                put_u64(out, 1);
+                side.encode(out);
+            }
+        }
     }
 
     fn decode(input: &mut impl BufRead) -> io::Result<Option<Self>> {
@@ -81,17 +90,22 @@ impl Spill for SortItem {
         let from =
             u16::try_from(need_u64(input)?).map_err(|_| bad("an input index past 16 bits"))?;
         let line = String::from_utf8(need_bytes(input)?).map_err(|_| bad("a line not UTF-8"))?;
+        let side = match need_u64(input)? {
+            0 => None,
+            _ => Some(Arc::new(crate::bcf::SideRecord::decode(input)?)),
+        };
         Ok(Some(Self {
             contig,
             start,
             tie,
             input: from,
             line: line.into_boxed_str(),
+            side,
         }))
     }
 
     fn memory(&self) -> usize {
-        ITEM_BYTES + self.line.len()
+        ITEM_BYTES + self.line.len() + self.side.as_ref().map_or(0, |s| s.memory())
     }
 }
 
@@ -187,7 +201,91 @@ mod tests {
             tie: 0,
             input,
             line: line.into(),
+            side: None,
         }
+    }
+
+    /// A side record holding every field, floats whose bits the line's
+    /// three digits cannot give back among them.
+    fn full_side() -> crate::bcf::SideRecord {
+        use crate::bcf::{GenotypeLayout, RawGenotypes, SideRecord, Value};
+        SideRecord {
+            info_floats: vec![("AF".into(), vec![0.123_456_79, f32::NAN])],
+            format_floats: vec![("BAF".into(), 2, vec![1.999_999_9])],
+            gq_uncapped: vec![Some(120), None, Some(-3)],
+            ploidy_zero: vec![1],
+            qual: Some(0.1f32.to_bits()),
+            info: vec![
+                (
+                    "AF".into(),
+                    Value::List(vec![Value::Float(0.1), Value::Null]),
+                ),
+                ("DB".into(), Value::Flag),
+                ("DP".into(), Value::Int(-7)),
+                ("S".into(), Value::Str("a;b".into())),
+            ],
+            info_hash: u64::MAX,
+            filter_order: vec!["q10".into(), "LowQD".into()],
+            raw_genotypes: Some(RawGenotypes {
+                fields: 3,
+                bytes: vec![0, 1, 2, 0x80],
+                layout: Arc::new(GenotypeLayout {
+                    samples: vec!["A".into(), "B".into()],
+                    id_lines: vec![("FORMAT".into(), "GT".into())],
+                }),
+                text_hash: 42,
+            }),
+            renamed: None,
+            checked_info: true,
+            genotype_error: None,
+        }
+    }
+
+    #[test]
+    fn a_side_record_comes_back_from_a_spill_bit_for_bit() {
+        let mut with_side = item(1, 5, 0, "c1\t5\tx");
+        with_side.side = Some(Arc::new(full_side()));
+        let mut bytes = Vec::new();
+        with_side.encode(&mut bytes);
+        item(1, 6, 1, "c1\t6\ty").encode(&mut bytes);
+        let mut input = bytes.as_slice();
+        let back = SortItem::decode(&mut input)
+            .expect("reads")
+            .expect("an item");
+        assert_eq!(back, with_side);
+        let back = back.side.expect("a side record");
+        assert_eq!(
+            back.info_floats[0].1[0].to_bits(),
+            0.123_456_79f32.to_bits()
+        );
+        assert!(back.info_floats[0].1[1].is_nan());
+        let plain = SortItem::decode(&mut input)
+            .expect("reads")
+            .expect("an item");
+        assert_eq!(plain.side, None);
+        assert!(SortItem::decode(&mut input).expect("reads").is_none());
+    }
+
+    #[test]
+    fn side_records_survive_a_sort_that_spills() {
+        let dir = scratch("side");
+        let temp = TempDir::new(Some(&dir), "test");
+        let mut sorter = VcfSorter::new(&temp, 2, 1);
+        for start in [9, 3, 7, 1, 5] {
+            let mut pushed = item(0, start, 0, &format!("c0\t{start}"));
+            let mut side = full_side();
+            side.info_hash = start as u64;
+            pushed.side = Some(Arc::new(side));
+            sorter.push(pushed).expect("pushes");
+        }
+        assert!(sorter.stats().spilled_bytes > 0, "the sort spilled");
+        let hashes: Vec<u64> = sorter
+            .finish()
+            .expect("sorts")
+            .map(|item| item.expect("an item").side.expect("a side").info_hash)
+            .collect();
+        assert_eq!(hashes, [1, 3, 5, 7, 9]);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn scratch(name: &str) -> PathBuf {

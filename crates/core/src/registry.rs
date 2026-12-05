@@ -448,6 +448,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::merge_ped_into_vcf::TOOL,
     &crate::lift_over_interval_list::TOOL,
     &crate::liftover_vcf::TOOL,
+    &crate::vcf_format_converter::TOOL,
     &crate::extract_sequences::TOOL,
     &crate::sort_gff::TOOL,
 ];

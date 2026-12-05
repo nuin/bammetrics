@@ -91,6 +91,7 @@ fix-vcf-header                                     FixVcfHeader
 gather-vcfs                                        GatherVcfs
 sort-vcf                                           SortVcf
 liftover-vcf                                       LiftoverVcf
+vcf-format-converter                               VcfFormatConverter
 merge-vcfs                                         MergeVcfs
 find-mendelian-violations                          FindMendelianViolations
 combine-genotyping-array-vcfs                      CombineGenotypingArrayVcfs

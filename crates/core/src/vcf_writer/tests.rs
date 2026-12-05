@@ -171,7 +171,13 @@ fn names_pick_the_kind() {
     ] {
         assert_eq!(VcfFormat::of(Path::new(name)).expect(name), kind, "{name}");
     }
-    assert!(VcfFormat::of(Path::new("a.bcf")).is_err());
+    assert_eq!(VcfFormat::of(Path::new("a.bcf")).ok(), Some(VcfFormat::Bcf));
+    assert_eq!(VcfFormat::of(Path::new("a.BCF")).ok(), None);
+    assert_eq!(
+        VcfFormat::of(Path::new("a.bcf.gz")).ok(),
+        Some(VcfFormat::Bgzf)
+    );
+    assert_eq!(index_path(Path::new("a.bcf")), Path::new("a.bcf.idx"));
     assert!(VcfFormat::of(Path::new("a.txt")).is_err());
     let index = VcfOptions {
         index: true,
@@ -261,7 +267,7 @@ fn only_names_htsjdk_types_are_written() {
         ("x.vcf.gz.tbi", None),
         ("x.vcf.idx", None),
         ("x.bam", None),
-        ("x.bcf", None),
+        ("x.bcf", Some(VcfFormat::Bcf)),
     ] {
         assert_eq!(VcfFormat::of(Path::new(name)).ok(), format, "{name}");
     }

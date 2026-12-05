@@ -206,7 +206,6 @@ pub fn merge(opts: &Options) -> Result<u64> {
         assert_readable(file)?;
     }
     crate::compare_metrics::check_writable(&opts.output.to_string_lossy())?;
-    split_vcfs::refuse_bcf(&opts.vcf)?;
     let options = VcfOptions {
         compression_level: opts.compression_level,
         threads: opts.threads,
@@ -252,21 +251,41 @@ pub fn merge(opts: &Options) -> Result<u64> {
         ped: &ped,
         thresholds: &thresholds,
     };
+    let bcf = VcfFormat::of(&opts.output)? == VcfFormat::Bcf;
     let mut writer = VcfWriter::create_shared(&opts.output, output, options)?;
     let mut line = String::new();
     let mut edited = String::new();
-    while lines.next_line(&mut line)? {
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
         edited.clear();
         if edit
             .edit(&line, &sides, &mut edited)
             .map_err(Error::Metric)?
         {
-            writer.write_encoded(&edited)?;
+            if bcf && sets_thresholds(&edited) {
+                return Err(Error::Metric(THRESHOLD_TEXT_IN_BCF.to_owned()));
+            }
+            writer.write_encoded_with(&edited, side.as_deref())?;
         }
     }
     let records = writer.records();
     writer.finish()?;
     Ok(records)
+}
+
+/// What `BCF2FieldEncoder.Float` throws on the `zthresh_X` value Picard
+/// sets as the text of the thresholds file: a BCF `OUTPUT` fails at the
+/// first record with a threshold row (Picard prints the trace, exits 0
+/// and leaves the records before it).
+const THRESHOLD_TEXT_IN_BCF: &str = "java.lang.ClassCastException: class java.lang.String \
+     cannot be cast to class java.lang.Double (java.lang.String and java.lang.Double are in \
+     module java.base of loader 'bootstrap')";
+
+/// True when the encoded record `line` sets `zthresh_X` or `zthresh_Y`.
+fn sets_thresholds(line: &str) -> bool {
+    line.split('\t')
+        .nth(7)
+        .is_some_and(|info| info.split(';').any(|kv| kv.starts_with("zthresh_")))
 }
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {

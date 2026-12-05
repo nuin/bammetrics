@@ -166,20 +166,6 @@ impl WriterOptions {
     }
 }
 
-/// A BCF input is refused before it is opened: the reader takes VCF text.
-pub(crate) fn refuse_bcf(input: &Path) -> Result<()> {
-    if input
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("bcf"))
-    {
-        return Err(Error::Usage(format!(
-            "{}: a BCF is not read; convert it with bcftools view -Ov first",
-            input.display()
-        )));
-    }
-    Ok(())
-}
-
 /// The `A sequence dictionary must be available` refusal of a Picard VCF
 /// tool asked for an index with no dictionary.
 pub(crate) fn no_dictionary(input: &Path) -> Error {
@@ -321,6 +307,16 @@ impl Writers {
 
     /// Write `line`, whose type `encoder` reads, to its output.
     pub fn write(&mut self, encoder: &Encoder, line: &str) -> Result<()> {
+        self.write_with(encoder, line, None)
+    }
+
+    /// [`Writers::write`] of a line read from a BCF with its side record.
+    pub fn write_with(
+        &mut self,
+        encoder: &Encoder,
+        line: &str,
+        side: Option<&crate::bcf::SideRecord>,
+    ) -> Result<()> {
         let read = encoder.read_type(line).map_err(|message| {
             Error::Metric(format!(
                 "record {}: {message}",
@@ -333,11 +329,11 @@ impl Writers {
         match route(kind) {
             Route::Indel => {
                 self.counts.indels += 1;
-                self.indel.write_line(line)
+                self.indel.write_line_with(line, side)
             }
             Route::Snp => {
                 self.counts.snps += 1;
-                self.snp.write_line(line)
+                self.snp.write_line_with(line, side)
             }
             Route::Other(kind) if self.strict => Err(strict_failure(kind)),
             Route::Other(_) => {
@@ -575,7 +571,6 @@ fn refuse_repeated_names(dictionary: &vcf::Dictionary) -> std::result::Result<()
 
 /// Run the tool: every record of `opts.input` to its output.
 pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
-    refuse_bcf(&opts.input)?;
     let mut inputs = vec![opts.input.clone()];
     inputs.extend(opts.sequence_dictionary.iter().cloned());
     for input in &inputs {
@@ -606,8 +601,11 @@ pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
     .map_err(place)?;
     let encoder = Encoder::new(&header);
     let mut line = String::new();
-    while lines.next_line(&mut line)? {
-        writers.write(&encoder, &line).map_err(place)?;
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
+        writers
+            .write_with(&encoder, &line, side.as_deref())
+            .map_err(place)?;
     }
     let counts = writers.counts();
     if opts.debug && counts.others > 0 {
@@ -667,9 +665,10 @@ struct SplitSink {
 
 impl VariantSink for SplitSink {
     fn accept_batch(&mut self, _header: &vcf::VcfHeader, batch: &[VcfLine]) -> Result<()> {
-        batch
-            .iter()
-            .try_for_each(|line| self.writers.write(&self.encoder, &line.text))
+        batch.iter().try_for_each(|line| {
+            self.writers
+                .write_with(&self.encoder, &line.text, line.side.as_deref())
+        })
     }
 
     fn finish(self: Box<Self>) -> Result<Products> {

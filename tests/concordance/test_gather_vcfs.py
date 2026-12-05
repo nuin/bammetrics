@@ -11,7 +11,7 @@ BGZF block).
   .vcf.gz output's .tbi answers every tabix query as Picard's does.
 - Fail: both tools fail, and bammetrics leaves no output and no index.
 - bammetrics alone: the block-copy note, an earlier OUTPUT kept on a failure, an OUTPUT
-  that is an input refused, a BCF refused.
+  that is an input refused, a BCF 2.2 refused with htsjdk's sentence.
 """
 import shutil
 import subprocess
@@ -260,9 +260,9 @@ def test_bammetrics_alone(data, tmp_path):
     done = ours(f"I={copy}", f"O={copy}")
     assert done.returncode != 0 and "is an input" in done.stderr, done.stderr
     assert copy.read_bytes() == before
-    # A BCF is refused until wave W20.
+    # A BCF 2.2 fails with htsjdk's version sentence.
     bcf = tmp_path / "x.bcf"
     bcf.write_bytes(b"BCF\x02\x02")
     done = ours(f"I={data / 'c1.vcf'}", f"I={bcf}", f"O={tmp_path / 'b.vcf'}")
-    assert done.returncode != 0 and "a BCF is not read" in done.stderr, done.stderr
+    assert done.returncode != 0 and "BCF2Codec can only process BCF2 files with minor version = 1" in done.stderr, done.stderr
     RESULTS.append(("GatherVcfs bammetrics alone", 4, 4, "notes and refusals"))

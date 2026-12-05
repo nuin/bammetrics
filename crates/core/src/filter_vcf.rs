@@ -180,7 +180,6 @@ fn add_lines(header: &mut Arc<VcfHeader>) {
 
 /// Run the tool: the records written.
 pub fn filter_vcf(opts: &Options) -> Result<u64> {
-    split_vcfs::refuse_bcf(&opts.input)?;
     split_vcfs::must_exist(&opts.input)?;
     let options = opts.writer.for_output("OUTPUT", &opts.output)?;
     let files = options.files(&opts.output);
@@ -211,11 +210,12 @@ pub fn filter_vcf(opts: &Options) -> Result<u64> {
     let mut line = String::new();
     let mut edited = String::new();
     let mut read = 0u64;
-    while lines.next_line(&mut line)? {
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
         read += 1;
         edited.clear();
         let site = filter
-            .edit(&header, &line, &mut edited)
+            .edit(&header, &line, side.as_deref(), &mut edited)
             .map_err(|message| {
                 Error::Metric(format!(
                     "{}: record {read}: {message}",
@@ -223,7 +223,7 @@ pub fn filter_vcf(opts: &Options) -> Result<u64> {
                 ))
             })?;
         if site.is_some() {
-            writer.write_encoded(&edited)?;
+            writer.write_encoded_with(&edited, side.as_deref())?;
         }
     }
     let records = writer.records();
@@ -291,7 +291,12 @@ impl VariantTransform for Filtering {
             self.edited.clear();
             let site = self
                 .filter
-                .edit(&self.header, &line.text, &mut self.edited)
+                .edit(
+                    &self.header,
+                    &line.text,
+                    line.side.as_deref(),
+                    &mut self.edited,
+                )
                 .map_err(|message| {
                     Error::Metric(format!("record {}: {message}", self.counters.records_in))
                 })?;

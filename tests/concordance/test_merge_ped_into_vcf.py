@@ -335,7 +335,8 @@ def test_prefix_on_failure(tmp_path):
 
 def test_input_as_output_and_a_failed_run_keep_the_files(tmp_path):
     """Bammetrics alone: an output naming an input is refused before a byte, a failure
-    keeps an earlier output, a BCF is refused."""
+    keeps an earlier output, a BCF 2.2 fails with htsjdk's sentence, a BCF output
+    fails at the first threshold row."""
     vcf = z.tiny(tmp_path, "k", DEFAULT_RECORDS)
     ped, map_, thr = z.tiny_files(tmp_path, "k", DEFAULT_PED, DEFAULT_MAP, DEFAULT_THR)
     side = tmp_path / "side.vcf"  # a side file under a name htsjdk can write
@@ -356,7 +357,7 @@ def test_input_as_output_and_a_failed_run_keep_the_files(tmp_path):
     bcf = tmp_path / "in.bcf"
     bcf.write_bytes(b"BCF\x02\x02")
     result = ours(TOOL, *args_of(bcf, ped, map_, thr), f"O={tmp_path / 'b.vcf.gz'}")
-    assert result.returncode != 0 and "a BCF is not read" in result.stderr, result.stderr
+    assert result.returncode != 0 and "BCF2Codec can only process BCF2 files with minor version = 1" in result.stderr, result.stderr
     result = ours(TOOL, *args_of(vcf, ped, map_, thr), f"O={tmp_path / 'o.bcf'}")
     assert result.returncode != 0 and not (tmp_path / "o.bcf").exists()
     record("bammetrics-only refusals", 0)

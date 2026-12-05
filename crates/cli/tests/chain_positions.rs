@@ -531,6 +531,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ),
     ("FilterVcf", "filter-vcf", "reads VCF records"),
     ("FixVcfHeader", "fix-vcf-header", "reads VCF records"),
+    (
+        "VcfFormatConverter",
+        "vcf-format-converter",
+        "writes the records it reads in the format of its output name",
+    ),
     ("GatherVcfs", "gather-vcfs", "reads several VCFs"),
     ("SortVcf", "sort-vcf", "reads VCF records"),
     ("LiftoverVcf", "liftover-vcf", "reads VCF records"),
@@ -840,7 +845,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 39));
+    assert_eq!((CASES.len(), REFUSED.len()), (53, 40));
 }
 
 #[test]

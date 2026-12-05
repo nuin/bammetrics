@@ -301,11 +301,10 @@ fn outputs_that_name_an_input_or_a_bcf_are_refused() {
     let error = run(&args(&[&a], &a, &[])).expect_err("input").to_string();
     assert!(error.contains("is an input"), "{error}");
     assert_eq!(std::fs::read(&a).expect("a"), before);
+    // An empty file named `.bcf` is read as text (by its bytes) and fails.
     let bcf = plain(&dir, "b.bcf", "");
-    let error = run(&args(&[&a, &bcf], &dir.join("o.vcf"), &[]))
-        .expect_err("bcf")
-        .to_string();
-    assert!(error.contains("a BCF is not read"), "{error}");
+    assert!(run(&args(&[&a, &bcf], &dir.join("o.vcf"), &[])).is_err());
+    assert!(!dir.join("o.vcf").exists());
     let error = run(&args(&[&a], &dir.join("o.txt"), &[]))
         .expect_err("txt")
         .to_string();

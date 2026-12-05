@@ -14,7 +14,7 @@ vcf_header_inventory.py.
   order changes per JVM run; bammetrics takes the first input's. Picard runs 8 times and
   the bammetrics output equals one of its outputs.
 - bammetrics alone: an earlier OUTPUT kept on a failure, an OUTPUT that is an input
-  refused, a BCF refused, the chain refusal.
+  refused, a BCF 2.2 refused, the chain refusal.
 """
 import shutil
 import subprocess
@@ -313,13 +313,15 @@ def test_bammetrics_alone(data, tmp_path):
     done = ours("combine-genotyping-array-vcfs", copy, "-o", copy)
     assert done.returncode == 2 and "is an input" in done.stderr, done.stderr
     assert copy.read_bytes() == before
-    # A BCF is refused until wave W20, as an input and as an output.
+    # A BCF 2.2 input fails with htsjdk's version sentence.
     bcf = tmp_path / "x.bcf"
     bcf.write_bytes(b"BCF\x02\x02")
     done = ours(TOOL, f"I={data / 'two_0.vcf'}", f"I={bcf}", f"O={tmp_path / 'b.vcf'}")
-    assert done.returncode != 0 and "a BCF is not read" in done.stderr, done.stderr
+    assert done.returncode != 0 and "BCF2Codec can only process BCF2 files with minor version = 1" in done.stderr, done.stderr
+    # A `.bcf` output is a BCF 2.1 (wave W20).
     done = ours("combine-genotyping-array-vcfs", data / "two_0.vcf", "-o", tmp_path / "b.bcf")
-    assert done.returncode == 2, done.stderr
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "b.bcf").read_bytes()[:5] == b"BCF\x02\x01"
     # Not a chain step on either stream.
     root = Path(__file__).resolve().parents[2]
     for source in (data / "two_0.vcf", root / "tests/data/markdup.bam"):

@@ -50,9 +50,12 @@ def body(path):
 
 
 def masked(path):
-    """A written file with the Started on line (the run's clock) masked."""
+    """A written file with the Started on line (the run's clock) masked, in the
+    Picard text form and among the `headers` of the JSON form."""
     lines = Path(path).read_bytes().split(b"\n")
-    return b"\n".join(b"# Started on: <time>" if line.startswith(b"# Started on:") else line
+    return b"\n".join(b"# Started on: <time>" if line.startswith(b"# Started on:")
+                      else b'"Started on: <time>"' if line.lstrip().startswith(b'"Started on:')
+                      else line
                       for line in lines)
 
 

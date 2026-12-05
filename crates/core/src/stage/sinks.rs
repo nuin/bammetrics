@@ -120,10 +120,18 @@ impl Sink for CollectorSink {
 /// the extension, the kind and the wave.
 const LATER_KINDS: [(&str, &str, &str); 2] = [("fastq", "FASTQ", "W22"), ("fq", "FASTQ", "W22")];
 
-/// The lower-case endings of a name the VCF writer writes as a VCF
-/// (`vcf_writer::VcfFormat::of`) that say `.vcf`: the `write` step of an
-/// alignment stream refuses them, as `-o` on such a chain does.
-const VCF_NAMES: [&str; 5] = [".vcf", ".vcf.gz", ".vcf.bgz", ".vcf.gzip", ".vcf.bgzf"];
+/// The lower-case endings of a name the VCF writer writes as a VCF or a
+/// BCF (`vcf_writer::VcfFormat::of`) that say `.vcf` or `.bcf`: the
+/// `write` step of an alignment stream refuses them, as `-o` on such a
+/// chain does.
+const VCF_NAMES: [&str; 6] = [
+    ".vcf",
+    ".vcf.gz",
+    ".vcf.bgz",
+    ".vcf.gzip",
+    ".vcf.bgzf",
+    ".bcf",
+];
 
 /// The kind and wave of a name `write` cannot make yet (`out.fastq.gz`);
 /// `None` for any other name, which is written as a BAM or, for `out.sam`

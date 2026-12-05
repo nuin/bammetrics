@@ -39,10 +39,19 @@ use crate::registry::{Invocation, Tool};
 use crate::vcf::{Encoder, VcfHeader, VcfLines};
 use crate::vcf_writer::{VcfOptions, VcfWriter};
 
-/// One record line of a variant stream, without its line end.
+/// One record line of a variant stream, without its line end, and the
+/// typed side of a record read from a BCF (`None` for VCF text).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VcfLine {
     pub text: String,
+    pub side: Option<std::sync::Arc<crate::bcf::SideRecord>>,
+}
+
+impl VcfLine {
+    /// A line of VCF text, with no side record.
+    pub fn text(text: String) -> Self {
+        Self { text, side: None }
+    }
 }
 
 /// The text a batch holds at most before it is handed on: a batch ends at
@@ -67,7 +76,8 @@ impl VariantRecords for VcfLines {
             if filled == out.len() {
                 out.push(VcfLine::default());
             }
-            if !self.next_line(&mut out[filled].text)? {
+            let line = &mut out[filled];
+            if !self.next_line_with_side(&mut line.text, &mut line.side)? {
                 break;
             }
             bytes += out[filled].text.len();
@@ -223,7 +233,7 @@ impl VariantSink for WriteSink {
     fn accept_batch(&mut self, _header: &VcfHeader, batch: &[VcfLine]) -> Result<()> {
         batch
             .iter()
-            .try_for_each(|line| self.writer.write_line(&line.text))
+            .try_for_each(|line| self.writer.write_record(line))
     }
 
     fn finish(self: Box<Self>) -> Result<Products> {

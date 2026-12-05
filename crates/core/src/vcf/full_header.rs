@@ -102,11 +102,35 @@ fn likelihoods(alleles: usize, ploidy: usize) -> i64 {
     result
 }
 
+/// The `Type` of an `##INFO` or `##FORMAT` line (`VCFHeaderLineType`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValueType {
+    Integer,
+    Float,
+    Flag,
+    Character,
+    String,
+}
+
+impl ValueType {
+    /// The type named `text`; any other name reads as `String`.
+    fn of(text: &str) -> Self {
+        match text {
+            "Integer" => Self::Integer,
+            "Float" => Self::Float,
+            "Flag" => Self::Flag,
+            "Character" => Self::Character,
+            _ => Self::String,
+        }
+    }
+}
+
 /// What an `##INFO` or `##FORMAT` line declares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Definition {
     pub count: Count,
     pub flag: bool,
+    pub ty: ValueType,
 }
 
 /// One kept header line.
@@ -842,6 +866,7 @@ impl VcfHeader {
                         Definition {
                             count: *count,
                             flag: ty == "Flag",
+                            ty: ValueType::of(ty),
                         },
                     );
                 }
@@ -1211,6 +1236,59 @@ impl VcfHeader {
 
     pub fn format(&self, id: &str) -> Option<&Definition> {
         self.formats.get(id)
+    }
+
+    /// The `ID` of each `##FILTER`, `##INFO` and `##FORMAT` line in the
+    /// order the header was read (`getMetaDataInInputOrder`), a line added
+    /// later last, a repeated `ID` included: what
+    /// `BCF2Utils.makeDictionary` walks.
+    pub fn id_lines_in_input_order(&self) -> Vec<String> {
+        self.lines
+            .iter()
+            .filter(|w| w.contig == 0)
+            .filter_map(|w| {
+                let text = self.line(*w);
+                let kept = ["FILTER=<", "INFO=<", "FORMAT=<"]
+                    .iter()
+                    .any(|start| text.starts_with(start));
+                kept.then(|| parse_written(text, 0, self.minor).ok())
+                    .flatten()
+                    .and_then(|line| HeaderLine { line, contig: 0 }.id())
+            })
+            .collect()
+    }
+
+    /// The `toString` of the first `##INFO` (`key` `INFO`) or `##FORMAT`
+    /// line of `id`, without its `##`: what htsjdk's messages print of a
+    /// header record.
+    pub fn compound_line_text(&self, key: &str, id: &str) -> Option<String> {
+        let start = format!("{key}=<");
+        self.lines
+            .iter()
+            .filter(|w| w.contig == 0 && self.line(**w).starts_with(&start))
+            .filter_map(|w| parse_written(self.line(*w), 0, self.minor).ok())
+            .find(|line| matches!(line, Line::Compound { id: held, .. } if held == id))
+            .map(|line| line.text())
+    }
+
+    /// Each line with an `ID` (`getIDHeaderLines`: `##INFO`, `##FORMAT`,
+    /// `##FILTER`, `##contig` and the other `<...>` lines) as its key and
+    /// `ID`, in the order the header holds them: what
+    /// `BCF2Utils.headerLinesAreOrderedConsistently` compares.
+    pub fn id_line_layout(&self) -> Vec<(String, String)> {
+        self.lines
+            .iter()
+            .filter_map(|w| {
+                let line = parse_written(self.line(*w), w.contig, self.minor).ok()?;
+                let key = match &line {
+                    Line::Compound { key, .. } => (*key).to_owned(),
+                    Line::Structured { key, .. } => key.clone(),
+                    Line::Other { .. } => return None,
+                };
+                let id = HeaderLine { line, contig: 0 }.id()?;
+                Some((key, id))
+            })
+            .collect()
     }
 
     pub fn has_filter(&self, id: &str) -> bool {

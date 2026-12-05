@@ -4,7 +4,7 @@
 //! - `INPUT` is unrolled as `IOUtil.unrollFiles(INPUT, ".vcf", ".vcf.gz",
 //!   ".vcf.bgz", ".bcf")` ([`crate::gather_bam_files::unroll_with`]); a
 //!   `file:` URI is a path only on a line of a list file, as `INPUT` is a
-//!   `File`. A BCF is refused until wave W20.
+//!   `File`. A BCF is read by its magic.
 //! - Each input is opened in turn: its header, then its sample names in
 //!   sorted order (each name in one input only: `Input file ... contains a
 //!   sample entry (...) that appears in another input file.`), then its
@@ -33,6 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::arrays::variant_calling::CONTROLS;
+use crate::bcf::SideRecord;
 use crate::error::{Error, Result};
 use crate::metric::ToolOutput;
 use crate::registry::{self, Invocation, Opt, Tool};
@@ -179,7 +180,8 @@ fn unroll(given: &[String]) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
 struct Source {
     lines: VcfLines,
     reading: LineCheck,
-    ahead: Option<String>,
+    /// The record read ahead and its side record when the input is a BCF.
+    ahead: Option<(String, Option<Arc<SideRecord>>)>,
 }
 
 impl Source {
@@ -187,7 +189,8 @@ impl Source {
     /// record after the one it hands out.
     fn advance(&mut self) -> Result<()> {
         let mut line = String::new();
-        while self.lines.next_line(&mut line)? {
+        let mut side = None;
+        while self.lines.next_line_with_side(&mut line, &mut side)? {
             let record = self.reading.check(&line).map_err(|message| {
                 Error::Metric(format!(
                     "{}: line {} of the records: {message}",
@@ -196,7 +199,7 @@ impl Source {
                 ))
             })?;
             if record {
-                self.ahead = Some(line);
+                self.ahead = Some((line, side));
                 return Ok(());
             }
         }
@@ -218,9 +221,6 @@ pub fn combine(opts: &Options) -> Result<u64> {
             "INPUT: {} VCFs; at most {MAX_INPUTS} are combined in one run",
             inputs.len()
         )));
-    }
-    for input in &inputs {
-        split_vcfs::refuse_bcf(input)?;
     }
     crate::gather_bam_files::check_readable(&inputs)?;
     let format = VcfFormat::of(&opts.output)?;
@@ -290,8 +290,10 @@ pub fn combine(opts: &Options) -> Result<u64> {
     if no_dictionary {
         writer.index_without_dictionary();
     }
+    let first_samples = headers[0].samples().len();
+    let bcf = format == VcfFormat::Bcf;
     let combiner = Combiner::new(&headers, output, opts.allow_missing);
-    let mut round: Vec<String> = Vec::with_capacity(sources.len());
+    let mut round: Vec<(String, Option<Arc<SideRecord>>)> = Vec::with_capacity(sources.len());
     let mut encoded = String::new();
     loop {
         round.clear();
@@ -313,16 +315,62 @@ pub fn combine(opts: &Options) -> Result<u64> {
             }
             break;
         }
-        let lines: Vec<&str> = round.iter().map(String::as_str).collect();
+        let lines: Vec<&str> = round.iter().map(|(line, _)| line.as_str()).collect();
+        let sides: Vec<Option<&SideRecord>> =
+            round.iter().map(|(_, side)| side.as_deref()).collect();
         encoded.clear();
-        combiner.merge(&lines, &mut encoded).map_err(|message| {
-            Error::Metric(format!("record {}: {message}", writer.records() + 1))
-        })?;
-        writer.write_encoded(&encoded)?;
+        let side = combiner
+            .merge_with(&lines, &sides, &mut encoded)
+            .map_err(|message| {
+                Error::Metric(format!("record {}: {message}", writer.records() + 1))
+            })?;
+        if bcf {
+            unshared_allele(&encoded, first_samples).map_or(Ok(()), |allele| {
+                Err(Error::Metric(format!(
+                    "java.lang.IllegalStateException: BUG: Couldn't find allele offset for \
+                     allele {allele}"
+                )))
+            })?;
+        }
+        writer.write_encoded_with(&encoded, Some(&side))?;
     }
     let records = writer.records();
     writer.finish()?;
     Ok(records)
+}
+
+/// The allele htsjdk's `BCF2FieldWriter.GTWriter` cannot place in the
+/// combined record `line`, as `Allele.toString` prints it (`*` after a
+/// reference), else `None`. With at most two alleles it compares a
+/// genotype's allele with the record's by identity: the record's alleles
+/// are the first input's, so a genotype of a later input (a column after
+/// the first `first_samples`) that holds an allele of more than one base,
+/// which `Allele.create` does not share, is found nowhere. Single bases
+/// are shared constants; with three alleles or more a map by value is used.
+fn unshared_allele(line: &str, first_samples: usize) -> Option<String> {
+    let fields: Vec<&str> = line.split('\t').collect();
+    let (reference, alternates) = (fields.get(3)?, fields.get(4)?);
+    let mut alleles = vec![*reference];
+    if *alternates != "." {
+        alleles.extend(alternates.split(','));
+    }
+    if alleles.len() > 2 || !fields.get(8)?.starts_with("GT") {
+        return None;
+    }
+    fields.iter().skip(9 + first_samples).find_map(|column| {
+        let gt = column.split(':').next().unwrap_or(".");
+        gt.split(['/', '|']).find_map(|index| {
+            let at: usize = index.parse().ok()?;
+            let bases = alleles.get(at)?;
+            (bases.len() > 1).then(|| {
+                if at == 0 {
+                    format!("{bases}*")
+                } else {
+                    (*bases).to_owned()
+                }
+            })
+        })
+    })
 }
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {

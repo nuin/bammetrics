@@ -950,6 +950,19 @@ pub const VERBS: &[Verb] = &[
     Verb {
         input: "VCF",
         about: Some(
+            "writes a VCF, bgzip VCF or BCF as Picard's VcfFormatConverter does: every record \
+             of the input in the format of -o (a name ending .bcf is a BCF 2.1, .vcf and \
+             .vcf.gz are VCF text), with an .idx beside a .vcf or .bcf and a .tbi beside a \
+             .vcf.gz. The input needs an index beside it unless --require-index is false.",
+        ),
+        writes: "VCF or BCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("vcf-format-converter", "VcfFormatConverter", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
             "merges several sorted VCFs by contig and start into one, as Picard's MergeVcfs \
              does: the headers merged (the first line of a key kept, a differing Number made \
              `.`), the sample columns sorted by name, each record written under the merged \
