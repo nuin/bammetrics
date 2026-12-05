@@ -56,7 +56,8 @@ directory. A file one side wrote and the other did not is a difference. A
 name ending `.gz`, `.gzip` or `.bfq` is inflated first (every gzip member),
 since zlib-rs deflates other bytes than Java's zlib (tier B); every other
 file is compared byte for byte (tier A). The `.md5` of a gzip file holds the
-MD5 of the deflated bytes, so only its presence is compared.
+MD5 of the text it inflates to (htsjdk digests above the gzip stream), so it
+is compared byte for byte too.
 """
 import gzip
 import os
@@ -567,8 +568,6 @@ def diff_fastq_dirs(picard_dir, ours_dir):
                 for who, mine, theirs in (("Picard", picard, ours), ("bammetrics", ours, picard))
                 for name in mine if name not in theirs]
     for name in sorted(set(picard) & set(ours)):
-        if name.endswith(".md5") and name[:-4].endswith(FASTQ_GZIP_SUFFIXES):
-            continue
         try:
             a, b = fastq_bytes(picard[name]), fastq_bytes(ours[name])
         except (OSError, EOFError, zlib.error) as error:

@@ -1,0 +1,11 @@
+## argv
+SamToFastq
+I=tests/data/ubam_tags.bam
+F=OUT/r.fastq
+OUTPUT_PER_RG=true
+OUTPUT_DIR=OUT
+## exit
+1
+## stdout
+## stderr
+bammetrics: Option 'FASTQ' cannot be used in conjunction with option(s) OUTPUT_DIR OUTPUT_PER_RG

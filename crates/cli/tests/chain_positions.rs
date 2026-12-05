@@ -562,6 +562,12 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "fastq-to-sam",
         "reads FASTQ files and makes the records of a BAM",
     ),
+    ("SamToFastq", "sam-to-fastq", "writes FASTQ files"),
+    (
+        "SamToFastqWithTags",
+        "sam-to-fastq-with-tags",
+        "writes FASTQ files",
+    ),
 ];
 
 fn root() -> PathBuf {

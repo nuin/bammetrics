@@ -127,6 +127,7 @@ pub mod sam_format_converter;
 pub mod sam_order;
 pub mod sam_sort;
 pub mod sam_text;
+pub mod sam_to_fastq;
 pub mod scatter_intervals_by_ns;
 pub mod sensitivity;
 pub mod sequence;

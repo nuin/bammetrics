@@ -99,29 +99,9 @@ impl<W: Write> Write for GzipWriter<W> {
     }
 }
 
-/// The file underneath, with the MD5 of every byte written to it when asked.
-struct Md5File {
-    file: File,
-    md5: Option<Md5>,
-}
-
-impl Write for Md5File {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        let n = self.file.write(buf)?;
-        if let Some(md5) = &mut self.md5 {
-            md5.update(&buf[..n]);
-        }
-        Ok(n)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.file.flush()
-    }
-}
-
 enum Sink {
-    Plain(BufWriter<Md5File>),
-    Gzip(GzipWriter<BufWriter<Md5File>>),
+    Plain(BufWriter<File>),
+    Gzip(GzipWriter<BufWriter<File>>),
 }
 
 impl Sink {
@@ -132,8 +112,8 @@ impl Sink {
         }
     }
 
-    /// The finished file and its digest.
-    fn finish(self) -> io::Result<Md5File> {
+    /// The finished file.
+    fn finish(self) -> io::Result<File> {
         let buffered = match self {
             Sink::Plain(out) => out,
             Sink::Gzip(out) => out.finish()?,
@@ -150,11 +130,15 @@ pub struct Writer {
     path: PathBuf,
     file: AtomicFile,
     sink: Sink,
+    /// The MD5 of the record text, before any gzip, when asked.
+    md5: Option<Md5>,
 }
 
 impl Writer {
     /// Start `path`: gzip at `level` when [`gzip_name`] says so, plain text
-    /// otherwise; `md5` adds `PATH.md5`, the MD5 of the bytes on disk.
+    /// otherwise; `md5` adds `PATH.md5`, the MD5 of the FASTQ text, as
+    /// htsjdk's `Md5CalculatingOutputStream` sits above the gzip stream:
+    /// a `.fastq.gz` gets the digest of the text it inflates to.
     pub fn create(path: &Path, level: u32, md5: bool) -> Result<Writer> {
         let output = |source| Error::Output {
             path: path.to_path_buf(),
@@ -162,8 +146,7 @@ impl Writer {
         };
         let file = AtomicFile::new(path);
         let handle = file.create().map_err(output)?;
-        let md5 = md5.then(Md5::new);
-        let buffered = BufWriter::with_capacity(BUFFER_BYTES, Md5File { file: handle, md5 });
+        let buffered = BufWriter::with_capacity(BUFFER_BYTES, handle);
         let sink = if gzip_name(path) {
             Sink::Gzip(GzipWriter::new(buffered, level).map_err(output)?)
         } else {
@@ -173,6 +156,7 @@ impl Writer {
             path: path.to_path_buf(),
             file,
             sink,
+            md5: md5.then(Md5::new),
         })
     }
 
@@ -184,6 +168,19 @@ impl Writer {
     /// `FastqEncoder.write` then a line end: `@name`, bases, `+` alone (the
     /// quality header is not written), qualities.
     pub fn write(&mut self, rec: &FastqRecord) -> Result<()> {
+        if let Some(md5) = &mut self.md5 {
+            for part in [
+                b"@".as_slice(),
+                &rec.name,
+                b"\n",
+                &rec.bases,
+                b"\n+\n",
+                &rec.qualities,
+                b"\n",
+            ] {
+                md5.update(part);
+            }
+        }
         let out = self.sink.out();
         let written = out
             .write_all(b"@")
@@ -207,14 +204,19 @@ impl Writer {
     /// temporary names, for [`crate::split_sam::commit_all`] to rename with
     /// the rest of a set.
     pub fn staged(self) -> Result<Vec<AtomicFile>> {
-        let Writer { path, file, sink } = self;
+        let Writer {
+            path,
+            file,
+            sink,
+            md5,
+        } = self;
         let output = |path: &Path, source| Error::Output {
             path: path.to_path_buf(),
             source,
         };
-        let finished = sink.finish().map_err(|e| output(&path, e))?;
+        sink.finish().map_err(|e| output(&path, e))?;
         let mut staged = vec![file];
-        if let Some(md5) = finished.md5 {
+        if let Some(md5) = md5 {
             let md5_path = PathBuf::from(format!("{}.md5", path.display()));
             let md5_file = AtomicFile::new(&md5_path);
             md5_file

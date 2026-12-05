@@ -292,6 +292,11 @@ fn documented_fastq_to_sam_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_sam_to_fastq_commands_on_the_fixtures() {
+    check(SAM_TO_FASTQ_CASES);
+}
+
+#[test]
 fn documented_find_mendelian_violations_commands_on_the_fixtures() {
     check(MENDELIAN_CASES);
 }
@@ -450,6 +455,7 @@ fn case_names_are_unique() {
         .chain(LIFTOVER_VCF_CASES)
         .chain(SORT_GFF_CASES)
         .chain(FASTQ_TO_SAM_CASES)
+        .chain(SAM_TO_FASTQ_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)
         .chain(COMBINE_ARRAYS_CASES)

@@ -452,6 +452,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::extract_sequences::TOOL,
     &crate::sort_gff::TOOL,
     &crate::fastq_to_sam::TOOL,
+    &crate::sam_to_fastq::TOOL,
+    &crate::sam_to_fastq::WITH_TAGS_TOOL,
 ];
 
 /// The tool named `name`.
@@ -1618,7 +1620,9 @@ mod tests {
                     || name.starts_with("PER_")
                     || name == "GAPS_FILE"
                     || name == "REJECT"
-                    || name == "VCF_DIR";
+                    || name == "VCF_DIR"
+                    || name == "SECOND_END_FASTQ"
+                    || name == "UNPAIRED_FASTQ";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
                 }

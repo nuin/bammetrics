@@ -407,8 +407,13 @@ def test_fastq_files_on_one_side_and_md5_files(tmp_path):
         (side / "rg" / "a_1.fastq").write_bytes(FASTQ)
         (side / "a.fastq.gz").write_bytes(gzip.compress(FASTQ, mtime=0))
     (picard / "a.fastq.gz.md5").write_text("0" * 32)
-    (ours / "a.fastq.gz.md5").write_text("1" * 32)
+    (ours / "a.fastq.gz.md5").write_text("0" * 32)
     assert diff_fastq_dirs(picard, ours) == []
+    (ours / "a.fastq.gz.md5").write_text("1" * 32)
+    assert diff_fastq_dirs(picard, ours) == [
+        "a.fastq.gz.md5: line 1: Picard b'00000000000000000000000000000000', "
+        "bammetrics b'11111111111111111111111111111111'"]
+    (ours / "a.fastq.gz.md5").write_text("0" * 32)
     (picard / "rg" / "a_2.fastq").write_bytes(FASTQ)
     (ours / "u.fastq").write_bytes(b"")
     (ours / "a.fastq").write_text("@a\nA\n+\nI\n")
