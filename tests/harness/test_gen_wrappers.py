@@ -199,7 +199,7 @@ def test_listing_check_ignores_only_the_commit(tmp_path):
 
     other = raw.replace(commit.group(0), b'"commit": "abcdef0"')
     assert run_generator("--check-listing", str(binary(other))).returncode == 0
-    changed = raw.replace(b'"version": "0.38.0"', b'"version": "0.37.1"')
+    changed = raw.replace(b'"version": "0.38.0"', b'"version": "0.38.1"')
     done = run_generator("--check-listing", str(binary(changed)))
     assert done.returncode == 1 and "differs" in done.stderr
 
@@ -252,7 +252,7 @@ def test_snakemake_wrappers(model):
         snakefile = files[f"{d}/test/Snakefile"]
         assert 'wrapper:\n        f"file:{workflow.basedir}/.."' in snakefile
         assert "    log:\n" in snakefile
-        assert "bammetrics =0.37" in files[f"{d}/environment.yaml"]
+        assert "bammetrics =0.38" in files[f"{d}/environment.yaml"]
         assert files[f"{d}/meta.yaml"].count("verb: one of") == 1
 
 
