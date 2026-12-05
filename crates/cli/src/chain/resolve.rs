@@ -94,7 +94,8 @@ fn result_of(text: &str) -> Option<Kind> {
 }
 
 /// The length of the VCF extension `-o` ends in: `.vcf`, `.vcf.gz` or
-/// `.vcf.bgz`, in any case, on a name that is not a directory. On a chain
+/// `.vcf.bgz`, in any case, or `.bcf` (lower case, as htsjdk tells a BCF),
+/// on a name that is not a directory. On a chain
 /// whose source is a VCF, a name htsjdk writes block-compressed (`.gz`,
 /// `.gzip`, `.bgz`, `.bgzf`) is one too (decision D244).
 fn vcf_extension(text: &str, vcf_source: bool) -> Option<usize> {
@@ -107,6 +108,9 @@ fn vcf_extension(text: &str, vcf_source: bool) -> Option<usize> {
     } else {
         &[]
     };
+    if text.ends_with(".bcf") && text.len() > ".bcf".len() {
+        return Some(".bcf".len());
+    }
     [".vcf.gz", ".vcf.bgz", ".vcf"]
         .iter()
         .chain(compressed)

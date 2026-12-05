@@ -11,6 +11,9 @@ byte edit. For each `NAME.bcf`:
   NAME.pk.vcf   Picard's VCF of NAME.bcf (`VcfFormatConverter I=NAME.bcf`), when it reads it
   NAME.pk.err   otherwise Picard's message: the exception's text without its class and
                 without the `, for input source: file://...` tail
+  NAME.pk.bcf   Picard's BCF of NAME.bcf (`VcfFormatConverter I=NAME.bcf O=...bcf`), kept
+                only where it differs from NAME.bcf (a float vector with a missing value
+                inside, a string cut inside a UTF-8 character)
 
 Sources: the VCFs of tests/data/vcf_tools, vcf_tools/idx, vcf_writer, arrays and
 liftover; edge texts written here (float, integer and string forms, GT forms, FORMAT
@@ -253,6 +256,28 @@ def to_vcf(bcf):
             print(f"{bcf.name}: Picard fails: {err.strip()}")
 
 
+def copy_bcf(name):
+    """Picard's BCF of NAME.bcf: NAME.pk.bcf when it differs from NAME.bcf."""
+    target = OUT / f"{name}.pk.bcf"
+    target.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "out.bcf"
+        code, err = picard("VcfFormatConverter", f"I={OUT / (name + '.bcf')}", f"O={out}",
+                           "REQUIRE_INDEX=false", "CREATE_INDEX=false")
+        if code:
+            return
+        if out.read_bytes() != (OUT / f"{name}.bcf").read_bytes():
+            shutil.copyfile(out, target)
+            print(f"{name}.bcf: Picard's copy differs")
+
+
+def copies_of_bcfs():
+    """NAME.pk.bcf for every BCF Picard wrote and reads back."""
+    for name in list(COPIES) + list(texts()):
+        if (OUT / f"{name}.pk.vcf").exists():
+            copy_bcf(name)
+
+
 def to_bcf(name):
     code, err = picard("VcfFormatConverter", f"I={OUT / (name + '.vcf')}",
                        f"O={OUT / (name + '.bcf')}", "REQUIRE_INDEX=false", "CREATE_INDEX=true")
@@ -375,6 +400,7 @@ def main():
     for name in list(COPIES) + list(texts()):
         to_bcf(name)
         to_vcf(OUT / f"{name}.bcf")
+    copies_of_bcfs()
     for name, data in damaged().items():
         (OUT / f"{name}.bcf").write_bytes(data)
         to_vcf(OUT / f"{name}.bcf")

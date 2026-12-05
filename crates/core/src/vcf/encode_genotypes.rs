@@ -527,6 +527,51 @@ pub(super) fn decode<'t>(
     .map(Decoding)
 }
 
+/// One decoded genotype whole, owned: what the BCF writer encodes
+/// (`crate::bcf`).
+pub(super) struct Owned {
+    pub alleles: Vec<Option<usize>>,
+    pub phased: bool,
+    pub gq: Option<i32>,
+    pub dp: Option<i32>,
+    pub ad: Option<Vec<i32>>,
+    pub pl: Option<Vec<i32>>,
+    pub filters: Option<String>,
+    /// Every other key and its text, each once, the last value kept, in
+    /// `FORMAT` order.
+    pub attributes: Vec<(String, String)>,
+}
+
+impl Decoding<'_> {
+    /// Each genotype in column order, owned.
+    pub(super) fn owned(&self) -> Vec<Owned> {
+        let genotypes = &self.0;
+        genotypes
+            .samples
+            .iter()
+            .map(|g| {
+                let mut attributes: Vec<(String, String)> = Vec::new();
+                for (key, value) in &g.attributes {
+                    match attributes.iter_mut().find(|(k, _)| k == key) {
+                        Some(slot) => slot.1 = value.to_string(),
+                        None => attributes.push(((*key).to_owned(), value.to_string())),
+                    }
+                }
+                Owned {
+                    alleles: g.alleles.in_(&genotypes.alleles).to_vec(),
+                    phased: g.phased,
+                    gq: g.gq,
+                    dp: g.dp,
+                    ad: g.ad.map(|span| span.in_(&genotypes.ints).to_vec()),
+                    pl: g.pl.map(|span| span.in_(&genotypes.ints).to_vec()),
+                    filters: g.filters.clone(),
+                    attributes,
+                }
+            })
+            .collect()
+    }
+}
+
 /// One decoded genotype as `FilterVcf` reads it: its allele indexes
 /// (`None` a no-call), `GQ`, `DP` and `AD`.
 pub(super) struct Call<'a> {

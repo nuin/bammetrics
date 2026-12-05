@@ -4,7 +4,9 @@
 //! [`crate::vcf::Encoder`], one line in memory at a time.
 //!
 //! - The kind follows the name as `VariantContextWriterBuilder` decides it:
-//!   `.bcf` is BCF (refused: no BCF writer); a name ending in `.gz`,
+//!   a name ending in `.bcf` (lower case) is BCF 2.1 ([`crate::bcf`], wave
+//!   W20), each line read as the codec reads it and written as htsjdk's
+//!   `BCF2Writer` writes the record; a name ending in `.gz`,
 //!   `.gzip`, `.bgz` or `.bgzf` in any case is block-compressed text
 //!   (BGZF on worker threads, its end-of-file block last); a name ending
 //!   in `.vcf` (lower case) is plain text; any other name fails with
@@ -26,7 +28,9 @@
 //!   `DICT:` lines from the dictionary; with no dictionary at all the
 //!   writer fails before any file is made, as htsjdk's builder does (`A
 //!   reference dictionary is required for creating Tribble indices on the
-//!   fly`). Records out of order are indexed, as htsjdk indexes them.
+//!   fly`). Records out of order are indexed, as htsjdk indexes them. A
+//!   BCF's `.idx` (`out.bcf.idx`) is the same index, each record's offset
+//!   the byte before its block lengths.
 //! - `md5` writes `OUTPUT.md5`, the hex MD5 of the file.
 //! - The text is written as ISO-8859-1, as htsjdk's `VCFWriter` writes it
 //!   (`VCFEncoder.VCF_CHARSET`): a character up to U+00FF as its one byte,
@@ -63,21 +67,21 @@ pub enum VcfFormat {
     Plain,
     /// BGZF-compressed text.
     Bgzf,
+    /// BCF 2.1, uncompressed.
+    Bcf,
 }
 
 impl VcfFormat {
-    /// The kind of `path` (`determineOutputTypeFromFile`): a BCF name is a
-    /// usage error.
+    /// The kind of `path` (`determineOutputTypeFromFile`): `.bcf` (lower
+    /// case) is BCF, a block-compressed suffix in any case is BGZF text
+    /// (`x.bcf.gz` too), `.vcf` plain text, any other name a usage error.
     pub fn of(path: &Path) -> Result<Self> {
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         if name.ends_with(".bcf") {
-            return Err(Error::Usage(format!(
-                "{}: a BCF is not written; name a .vcf or .vcf.gz",
-                path.display()
-            )));
+            return Ok(Self::Bcf);
         }
         let lower = name.to_ascii_lowercase();
         if [".gz", ".gzip", ".bgz", ".bgzf"]
@@ -101,15 +105,17 @@ impl VcfFormat {
         match self {
             Self::Plain => "vcf",
             Self::Bgzf => "vcf.gz",
+            Self::Bcf => "bcf",
         }
     }
 }
 
 /// The index beside `output`: `Tribble.indexFile`, the `.idx` of a plain
-/// VCF, else `Tribble.tabixIndexFile`, the `.tbi` of a block-compressed one.
+/// VCF or a BCF, else `Tribble.tabixIndexFile`, the `.tbi` of a
+/// block-compressed one.
 pub fn index_path(output: &Path) -> PathBuf {
     let mut name = output.as_os_str().to_owned();
-    if VcfFormat::of(output).is_ok_and(|format| format == VcfFormat::Plain) {
+    if VcfFormat::of(output).is_ok_and(|format| format != VcfFormat::Bgzf) {
         name.push(".idx");
     } else {
         name.push(".tbi");
@@ -130,7 +136,8 @@ pub struct VcfOptions {
     pub compression_level: u8,
     /// BGZF workers.
     pub threads: usize,
-    /// The `.tbi` of a block-compressed VCF, the `.idx` of a plain one.
+    /// The `.tbi` of a block-compressed VCF, the `.idx` of a plain one or
+    /// a BCF.
     pub index: bool,
     pub md5: bool,
 }
@@ -228,6 +235,41 @@ impl Output {
     }
 }
 
+/// What a BCF output holds besides its file: htsjdk's writer once its
+/// header is set, the index fed as each record is written, the byte
+/// offset of the next record and one record's bytes.
+struct BcfState {
+    writer: crate::bcf::BcfWriter,
+    index: Option<tribble::IndexBuilder>,
+    offset: u64,
+    record: Vec<u8>,
+}
+
+impl BcfState {
+    /// `BCF2Writer.add` of `line`, read by `encoder` with its side record:
+    /// false for a line the codec skips.
+    fn add(
+        &mut self,
+        encoder: &Encoder,
+        header: &VcfHeader,
+        line: &str,
+        side: Option<&crate::bcf::SideRecord>,
+        out: &mut dyn Write,
+    ) -> std::result::Result<bool, String> {
+        let Some(vc) = crate::vcf::typed_record(encoder, header, line, side)? else {
+            return Ok(false);
+        };
+        if let Some(index) = &mut self.index {
+            index.add(&iso_8859_1(&vc.contig), vc.start, vc.end, self.offset);
+        }
+        self.record.clear();
+        self.writer.record(&vc, &mut self.record)?;
+        out.write_all(&self.record).map_err(|e| e.to_string())?;
+        self.offset += self.record.len() as u64;
+        Ok(true)
+    }
+}
+
 /// A VCF being written under its temporary name.
 pub struct VcfWriter {
     path: PathBuf,
@@ -236,6 +278,9 @@ pub struct VcfWriter {
     format: VcfFormat,
     header: Arc<VcfHeader>,
     encoder: Encoder,
+    /// Lines already encoded under the writer's header are read by it.
+    own: Encoder,
+    bcf: Option<BcfState>,
     /// One encoder per input of a merge ([`VcfWriter::read_inputs`]).
     encoders: Vec<Encoder>,
     options: VcfOptions,
@@ -283,13 +328,33 @@ impl VcfWriter {
     ) -> Result<Self> {
         options.check(path)?;
         let format = VcfFormat::of(path)?;
-        if format == VcfFormat::Plain
+        if format != VcfFormat::Bgzf
             && options.index
             && dictionary.is_none()
             && header.dictionary().is_none()
         {
             return Err(no_reference_dictionary(path));
         }
+        let bcf = if format == VcfFormat::Bcf {
+            let writer = crate::bcf::BcfWriter::new(&header)
+                .map_err(|message| Error::Metric(format!("{}: {message}", path.display())))?;
+            let index = if options.index {
+                Some(tribble::IndexBuilder::new(
+                    path,
+                    dictionary.as_deref().or(header.dictionary()),
+                )?)
+            } else {
+                None
+            };
+            Some(BcfState {
+                writer,
+                index,
+                offset: 0,
+                record: Vec::new(),
+            })
+        } else {
+            None
+        };
         let output = |source| Error::Output {
             path: path.to_path_buf(),
             source,
@@ -297,7 +362,7 @@ impl VcfWriter {
         let file = AtomicFile::new(path);
         let handle = BufWriter::with_capacity(1 << 20, file.create().map_err(output)?);
         let mut out = match format {
-            VcfFormat::Plain => Output::Plain(handle),
+            VcfFormat::Plain | VcfFormat::Bcf => Output::Plain(handle),
             VcfFormat::Bgzf => {
                 let level = bgzf::io::writer::CompressionLevel::try_from(options.compression_level)
                     .map_err(|e| output(io::Error::new(io::ErrorKind::InvalidInput, e)))?;
@@ -311,15 +376,25 @@ impl VcfWriter {
             }
         };
         let writer = out.writer();
-        header
-            .each_line(&mut |piece| writer.write_all(&iso_8859_1(piece)))
-            .map_err(output)?;
+        let mut bcf = bcf;
+        match &mut bcf {
+            Some(state) => {
+                let bytes = crate::bcf::header_bytes(&header);
+                writer.write_all(&bytes).map_err(output)?;
+                state.offset = bytes.len() as u64;
+            }
+            None => header
+                .each_line(&mut |piece| writer.write_all(&iso_8859_1(piece)))
+                .map_err(output)?,
+        }
         Ok(Self {
             path: path.to_path_buf(),
             file,
             out,
             format,
             encoder: Encoder::new(&header),
+            own: Encoder::new(&header),
+            bcf,
             encoders: Vec::new(),
             header,
             options,
@@ -354,6 +429,19 @@ impl VcfWriter {
     /// Write one record line already encoded under the writer's header (no
     /// line end), as a tool that builds the record itself hands it on.
     pub fn write_encoded(&mut self, encoded: &str) -> Result<()> {
+        if self.bcf.is_some() {
+            return Self::put(
+                &self.own,
+                &self.header,
+                &self.path,
+                &mut self.out,
+                &mut self.bcf,
+                &mut self.line,
+                &mut self.records,
+                encoded,
+                None,
+            );
+        }
         self.records += 1;
         let out = self.out.writer();
         out.write_all(&iso_8859_1(encoded))
@@ -421,9 +509,11 @@ impl VcfWriter {
             &self.header,
             &self.path,
             &mut self.out,
+            &mut self.bcf,
             &mut self.line,
             &mut self.records,
             line,
+            None,
         )
     }
 
@@ -440,22 +530,60 @@ impl VcfWriter {
             &self.header,
             &self.path,
             &mut self.out,
+            &mut self.bcf,
             &mut self.line,
             &mut self.records,
             line,
+            None,
         )
     }
 
-    /// Encode `line` by `encoder` under `header` into `buffer` and write it.
+    /// [`VcfWriter::write_line`] of a line of a variant stream: into a
+    /// BCF, a line read from a BCF writes the record it was read from
+    /// while it prints the same ([`crate::bcf::SideRecord`]).
+    pub fn write_record(&mut self, line: &crate::stage::variant::VcfLine) -> Result<()> {
+        Self::put(
+            &self.encoder,
+            &self.header,
+            &self.path,
+            &mut self.out,
+            &mut self.bcf,
+            &mut self.line,
+            &mut self.records,
+            &line.text,
+            line.side.as_deref(),
+        )
+    }
+
+    /// Encode `line` by `encoder` under `header` into `buffer` and write
+    /// it, or into a BCF the record it reads as.
+    #[allow(clippy::too_many_arguments)]
     fn put(
         encoder: &Encoder,
         header: &VcfHeader,
         path: &Path,
         out: &mut Output,
+        bcf: &mut Option<BcfState>,
         buffer: &mut String,
         records: &mut u64,
         line: &str,
+        side: Option<&crate::bcf::SideRecord>,
     ) -> Result<()> {
+        if let Some(state) = bcf {
+            let written = state
+                .add(encoder, header, line, side, out.writer())
+                .map_err(|message| {
+                    Error::Metric(format!(
+                        "{}: record {}: {message}",
+                        path.display(),
+                        *records + 1
+                    ))
+                })?;
+            if written {
+                *records += 1;
+            }
+            return Ok(());
+        }
         buffer.clear();
         let encoded = encoder.encode(header, line, buffer).map_err(|message| {
             Error::Metric(format!(
@@ -505,6 +633,15 @@ impl VcfWriter {
         let dictionary = self.dictionary.as_deref().or(header_dictionary);
         let index = match (self.options.index, self.format) {
             (false, _) => None,
+            (true, VcfFormat::Bcf) => match self.bcf.and_then(|state| state.index) {
+                Some(builder) => Some(tribble::write_built(
+                    builder,
+                    self.file.writing(),
+                    &self.path,
+                    &index_path(&self.path),
+                )?),
+                None => None,
+            },
             (true, VcfFormat::Bgzf) => Some(write_tabix(
                 self.file.writing(),
                 &self.path,

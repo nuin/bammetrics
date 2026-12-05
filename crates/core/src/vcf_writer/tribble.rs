@@ -727,6 +727,32 @@ pub(crate) fn write_index(
     Ok(index)
 }
 
+/// The `.idx` `builder` holds, for the file at `written` (its size and
+/// time), into a file to be renamed to `target`: a BCF's index, whose
+/// features the writer gave as it wrote each record.
+pub(crate) fn write_built(
+    builder: IndexBuilder,
+    written: &Path,
+    shown: &Path,
+    target: &Path,
+) -> Result<AtomicFile> {
+    let metadata = std::fs::metadata(written).map_err(|source| Error::Input {
+        path: shown.to_path_buf(),
+        source,
+    })?;
+    let bytes = builder.finish(metadata.len(), mtime_ms(&metadata))?;
+    let index = AtomicFile::new(target);
+    let failed = |source| Error::Output {
+        path: target.to_path_buf(),
+        source,
+    };
+    let mut out = BufWriter::new(index.create().map_err(failed)?);
+    out.write_all(&bytes)
+        .and_then(|()| out.flush())
+        .map_err(failed)?;
+    Ok(index)
+}
+
 /// `FileTime.toMillis` of the modification time.
 fn mtime_ms(metadata: &std::fs::Metadata) -> i64 {
     use std::os::unix::fs::MetadataExt;

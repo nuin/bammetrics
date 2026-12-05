@@ -18,19 +18,23 @@
 //! the error names.
 
 mod decode;
+mod encode;
 mod header;
 mod record;
 mod render;
 mod side;
 #[cfg(test)]
 mod tests;
+mod write;
 
 use std::fs::File;
 use std::io::{self, BufRead, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub use header::{Contigs, Dictionary};
-pub use side::SideRecord;
+pub use side::{GenotypeLayout, RawGenotypes, SideRecord, text_hash};
+pub use write::{BcfWriter, Filters, Genotype, Qual, Value, Vc, header_bytes};
 
 use crate::error::{Error, Result};
 use crate::vcf::VcfHeader;
@@ -66,6 +70,9 @@ pub struct BcfReader {
     pos: i32,
     sites: Vec<u8>,
     genotypes: Vec<u8>,
+    /// The header's layout when its samples are in sorted order, so the
+    /// genotype blocks are handed on undecoded as htsjdk leaves them.
+    layout: Option<Arc<GenotypeLayout>>,
 }
 
 impl BcfReader {
@@ -83,6 +90,16 @@ impl BcfReader {
         let (header, contigs, dictionary) = header::read(&mut input)
             .map_err(|message| input_error(path, header_error(&message)))?;
         let header_text = header.text();
+        let samples = header.samples();
+        let sorted = samples
+            .windows(2)
+            .all(|w| w[0].encode_utf16().le(w[1].encode_utf16()));
+        let layout = sorted.then(|| {
+            Arc::new(GenotypeLayout {
+                samples: samples.to_vec(),
+                id_lines: header.id_line_layout(),
+            })
+        });
         Ok(Self {
             path: path.to_path_buf(),
             input,
@@ -94,6 +111,7 @@ impl BcfReader {
             pos: 0,
             sites: Vec::new(),
             genotypes: Vec::new(),
+            layout,
         })
     }
 
@@ -165,6 +183,30 @@ impl BcfReader {
         }
         let side = SideRecord::reset(side);
         render::render(&record, &self.header, out, side)?;
+        side.qual = record
+            .log10_p_error
+            .filter(|&log10| log10 != 1.0)
+            .map(|log10| ((log10 * -10.0) as f32).to_bits());
+        side.info = record
+            .info
+            .iter()
+            .map(|(key, value)| (key.clone(), value.to_value()))
+            .collect();
+        side.info_hash = text_hash(out.split('\t').nth(7).unwrap_or(""));
+        if let record::Filters::Names(names) = &record.filters {
+            side.filter_order = names.clone();
+        }
+        if samples > 0
+            && let Some(layout) = &self.layout
+        {
+            let columns = out.splitn(9, '\t').nth(8).unwrap_or("");
+            side.raw_genotypes = Some(RawGenotypes {
+                fields: n_format.max(0) as usize,
+                bytes: self.genotypes.clone(),
+                layout: Arc::clone(layout),
+                text_hash: text_hash(columns),
+            });
+        }
         Ok(true)
     }
 

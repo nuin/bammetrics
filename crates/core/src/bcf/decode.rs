@@ -96,6 +96,20 @@ impl Typed {
         }
     }
 
+    /// The value the BCF writer encodes, a float widened exactly.
+    pub(super) fn to_value(&self) -> super::Value {
+        use super::Value;
+        match self {
+            Self::Null => Value::Null,
+            Self::Int(v) => Value::Int(*v),
+            Self::Float(v) => Value::Float(f64::from(*v)),
+            Self::Str(s) => Value::Str(s.clone()),
+            Self::Ints(v) => Value::List(v.iter().map(|&i| Value::Int(i)).collect()),
+            Self::Floats(v) => Value::List(v.iter().map(|&f| Value::Float(f64::from(f))).collect()),
+            Self::Strs(v) => Value::List(v.iter().map(|s| Value::Str(s.clone())).collect()),
+        }
+    }
+
     /// A list of one element as that element (`BCF2GenotypeFieldDecoders`
     /// `GenericDecoder`).
     pub(super) fn unwrapped(self) -> Self {

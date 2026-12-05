@@ -80,6 +80,16 @@ pub(super) enum Info {
     Value(Typed),
 }
 
+impl Info {
+    /// The value the BCF writer encodes.
+    pub(super) fn to_value(&self) -> super::Value {
+        match self {
+            Self::Flag => super::Value::Flag,
+            Self::Value(typed) => typed.to_value(),
+        }
+    }
+}
+
 /// One decoded record.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Record {

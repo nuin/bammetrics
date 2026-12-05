@@ -868,6 +868,7 @@ fn kind_fits(kind: &str, path: &Path) -> bool {
         "sam" => Some("sam"),
         "cram" => Some("cram"),
         "index" if extension == Some("tbi") => Some("tbi"),
+        "index" if extension == Some("idx") => Some("idx"),
         "index" => Some("bai"),
         "md5" => Some("md5"),
         _ => None,
@@ -1141,6 +1142,8 @@ mod tests {
         assert!(kind_fits("cram", Path::new("o/r.cram")));
         assert!(kind_fits("vcf", Path::new("o/r.vcf.gz")));
         assert!(kind_fits("index", Path::new("o/r.vcf.gz.tbi")));
+        assert!(kind_fits("vcf", Path::new("o/r.bcf")));
+        assert!(kind_fits("index", Path::new("o/r.bcf.idx")));
         assert!(!kind_fits("cram", Path::new("o/r.bam")));
         assert!(kind_fits("md5", Path::new("o/s.marked.bam.md5")));
         assert!(!kind_fits("bam", Path::new("o/s.insert_size_metrics")));

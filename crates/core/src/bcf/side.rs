@@ -2,7 +2,46 @@
 //! `Float` value (the line prints `formatVCFDouble` of it), each `GQ`
 //! uncapped (the line prints at most 99) and the samples with no alleles
 //! beside called ones (the line prints `.`, which reads back as a no-call;
-//! htsjdk's `VCFEncoder` refuses such a record).
+//! htsjdk's `VCFEncoder` refuses such a record). For the BCF writer it
+//! also keeps what the line orders otherwise: the `INFO` keys and `FILTER`
+//! names in the order the file stores them, the `QUAL` float, and the
+//! genotype block as read, which htsjdk's `BCF2Writer` copies when the
+//! genotypes were never decoded.
+
+use std::sync::Arc;
+
+/// What `BCF2Utils.headerLinesAreOrderedConsistently` compares of the
+/// header a genotype block was read under: its samples and, in the order
+/// the header holds them, the key and `ID` of each line with an `ID`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GenotypeLayout {
+    pub samples: Vec<String>,
+    pub id_lines: Vec<(String, String)>,
+}
+
+/// A genotype block as the file holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawGenotypes {
+    /// The record's count of `FORMAT` fields.
+    pub fields: usize,
+    pub bytes: Vec<u8>,
+    /// The header the block was read under, shared by every record of
+    /// one file.
+    pub layout: Arc<GenotypeLayout>,
+    /// A hash of the genotype columns the line prints ([`text_hash`]):
+    /// the block stands for the line's genotypes only while they print the
+    /// same.
+    pub text_hash: u64,
+}
+
+/// The hash [`RawGenotypes::text_hash`] holds of a line's `FORMAT` and
+/// sample columns.
+pub fn text_hash(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    text.hash(&mut hasher);
+    hasher.finish()
+}
 
 /// The typed side of one decoded record, for the tools that compute on a
 /// value ([`crate::vcf::filter_record`], [`crate::vcf::lift`],
@@ -20,6 +59,21 @@ pub struct SideRecord {
     /// The samples (column indexes) with no alleles whose `GT` the line
     /// prints as `.` beside a called sample.
     pub ploidy_zero: Vec<usize>,
+    /// The bits of the `QUAL` float, `None` when it is missing.
+    pub qual: Option<u32>,
+    /// Each `INFO` key and value as decoded, in the order the record
+    /// stores them: the line's text cannot hold every value (a `;` in a
+    /// string).
+    pub info: Vec<(String, super::Value)>,
+    /// [`text_hash`] of the `INFO` column the line prints: [`Self::info`]
+    /// stands for the line's `INFO` only while it prints the same.
+    pub info_hash: u64,
+    /// The `FILTER` names in the order the record stores them (empty for
+    /// `.` and `PASS`).
+    pub filter_order: Vec<String>,
+    /// The genotype block when the reader would leave it undecoded (the
+    /// header's samples are in sorted order), else `None`.
+    pub raw_genotypes: Option<RawGenotypes>,
 }
 
 impl SideRecord {
@@ -50,6 +104,11 @@ impl SideRecord {
         self.format_floats.clear();
         self.gq_uncapped.clear();
         self.ploidy_zero.clear();
+        self.qual = None;
+        self.info.clear();
+        self.info_hash = 0;
+        self.filter_order.clear();
+        self.raw_genotypes = None;
     }
 
     /// A side record emptied for the next record, its buffers kept.
@@ -66,6 +125,11 @@ impl PartialEq for SideRecord {
         let bits = |values: &[f32]| values.iter().map(|f| f.to_bits()).collect::<Vec<_>>();
         self.gq_uncapped == other.gq_uncapped
             && self.ploidy_zero == other.ploidy_zero
+            && self.qual == other.qual
+            && self.info == other.info
+            && self.info_hash == other.info_hash
+            && self.filter_order == other.filter_order
+            && self.raw_genotypes == other.raw_genotypes
             && self.info_floats.len() == other.info_floats.len()
             && self.format_floats.len() == other.format_floats.len()
             && self

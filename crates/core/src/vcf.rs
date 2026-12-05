@@ -48,6 +48,7 @@ mod site;
 mod site_header;
 pub mod sort;
 mod subset;
+mod typed;
 pub mod zcall;
 
 pub use bit_set::MAX_DBSNP_PAGES;
@@ -57,11 +58,14 @@ pub use encode::{
     Encoder, InfoMap, InfoValue, RecordKeys, format_quality, format_vcf_double, parse_info,
     write_filters, write_info, write_site_columns,
 };
-pub use full_header::{Count, Definition, HeaderLine, StructuredLine, VcfHeader, java_compare};
+pub use full_header::{
+    Count, Definition, HeaderLine, StructuredLine, ValueType, VcfHeader, java_compare,
+};
 use line_cap::LineCap;
 pub use order::{Wrap, same_dictionary, sequence_record};
 pub use site_header::{ContigLine, MAX_HEADER_BYTES, RawHeader, SiteHeader};
 pub use subset::{SampleSubset, tree_set};
+pub(crate) use typed::typed_record;
 
 use crate::bed_to_interval_list;
 use crate::error::{Error, Result};

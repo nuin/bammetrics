@@ -354,3 +354,231 @@ fn a_bcf_is_read_by_the_vcf_readers_by_its_content() {
     );
     assert!(crate::vcf::is_vcf(&fixtures().join("bcftools.bcf")));
 }
+
+/// A directory of its own, removed on drop.
+struct Dir(PathBuf);
+
+impl Dir {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Copy `input` (a VCF or BCF) to `output` through the VCF writer, as
+/// Picard's `VcfFormatConverter` copies it.
+fn convert(input: &Path, output: &Path, index: bool) -> Result<Vec<PathBuf>> {
+    use crate::stage::variant::VcfLine;
+    use crate::vcf::VcfLines;
+    use crate::vcf_writer::{VcfOptions, VcfWriter};
+    let mut lines = VcfLines::open(input)?;
+    let options = VcfOptions {
+        index,
+        ..VcfOptions::default()
+    };
+    let mut writer = VcfWriter::create(output, lines.header(), options)?;
+    let mut line = String::new();
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
+        writer.write_record(&VcfLine {
+            text: line.clone(),
+            side: side.clone(),
+        })?;
+    }
+    writer.finish()
+}
+
+/// The fixtures `NAME.bcf` Picard wrote from `NAME.vcf`.
+fn picard_conversions() -> Vec<(PathBuf, PathBuf)> {
+    let mut out: Vec<(PathBuf, PathBuf)> = fs::read_dir(fixtures())
+        .expect("tests/data/bcf")
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            let name = path.file_name()?.to_str()?.strip_suffix(".vcf")?;
+            if name.ends_with(".pk") {
+                return None;
+            }
+            let bcf = path.with_file_name(format!("{name}.bcf"));
+            bcf.exists().then_some((path, bcf))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// The first byte where two files differ, for a failure message.
+fn first_difference(got: &[u8], want: &[u8]) -> String {
+    let at = got
+        .iter()
+        .zip(want)
+        .position(|(a, b)| a != b)
+        .unwrap_or(got.len().min(want.len()));
+    format!(
+        "{} bytes, Picard {}; first difference at byte {at}: {:02x?} against {:02x?}",
+        got.len(),
+        want.len(),
+        &got[at.min(got.len())..(at + 16).min(got.len())],
+        &want[at.min(want.len())..(at + 16).min(want.len())]
+    )
+}
+
+#[test]
+fn vcf_to_bcf_equals_picard_bytes() {
+    let cases = picard_conversions();
+    assert!(cases.len() >= 29, "{} fixtures", cases.len());
+    let dir = scratch("vcf_to_bcf");
+    let dir = Dir(dir);
+    let mut failures = Vec::new();
+    for (vcf, bcf) in &cases {
+        let out = dir.path().join(bcf.file_name().expect("a name"));
+        let want = fs::read(bcf).expect("Picard's BCF");
+        match convert(vcf, &out, false) {
+            Err(error) => failures.push(format!("{}: {error}", vcf.display())),
+            Ok(_) => {
+                let got = fs::read(&out).expect("the BCF");
+                if got != want {
+                    failures.push(format!(
+                        "{}: {}",
+                        vcf.display(),
+                        first_difference(&got, &want)
+                    ));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn bcf_to_bcf_equals_picard_bytes() {
+    // Picard's copy of its own BCF is the same file but for three:
+    // `NAME.pk.bcf` holds those.
+    let cases = with_picard(".pk.vcf");
+    let dir = scratch("bcf_to_bcf");
+    let dir = Dir(dir);
+    let mut failures = Vec::new();
+    let mut checked = 0;
+    for (bcf, _) in &cases {
+        if !bcf.with_extension("bcf.idx").exists() {
+            // A byte edit of another fixture: not a file Picard wrote.
+            continue;
+        }
+        checked += 1;
+        let out = dir.path().join(bcf.file_name().expect("a name"));
+        // Picard's own copy where it differs from its input.
+        let picard = bcf.with_extension("pk.bcf");
+        let want = fs::read(if picard.exists() { &picard } else { bcf }).expect("the BCF");
+        match convert(bcf, &out, false) {
+            Err(error) => failures.push(format!("{}: {error}", bcf.display())),
+            Ok(_) => {
+                let got = fs::read(&out).expect("the copy");
+                if got != want {
+                    failures.push(format!(
+                        "{}: {}",
+                        bcf.display(),
+                        first_difference(&got, &want)
+                    ));
+                }
+            }
+        }
+    }
+    assert!(checked >= 27, "{checked} fixtures");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// An `.idx` with its URI and modification time cut out, as
+/// `test_tribble_index.py` masks them: magic, type and version, then the
+/// rest after the URI's NUL, size kept, the 8 bytes of time zeroed.
+fn masked_index(bytes: &[u8]) -> Vec<u8> {
+    let uri_end = 12 + bytes[12..].iter().position(|&b| b == 0).expect("a URI");
+    let mut out = bytes[..12].to_vec();
+    out.extend_from_slice(&bytes[uri_end + 1..uri_end + 9]);
+    out.extend_from_slice(&[0; 8]);
+    out.extend_from_slice(&bytes[uri_end + 17..]);
+    out
+}
+
+#[test]
+fn index_beside_bcf_matches_picard_masked() {
+    let dir = scratch("bcf_index");
+    let dir = Dir(dir);
+    let mut failures = Vec::new();
+    let mut checked = 0;
+    for (vcf, bcf) in picard_conversions() {
+        let picard = bcf.with_extension("bcf.idx");
+        if !picard.exists() {
+            continue;
+        }
+        checked += 1;
+        let out = dir.path().join(bcf.file_name().expect("a name"));
+        match convert(&vcf, &out, true) {
+            Err(error) => failures.push(format!("{}: {error}", vcf.display())),
+            Ok(written) => {
+                let index = out.with_extension("bcf.idx");
+                assert_eq!(written, vec![out.clone(), index.clone()]);
+                let got = masked_index(&fs::read(&index).expect("the index"));
+                let want = masked_index(&fs::read(&picard).expect("Picard's index"));
+                if got != want {
+                    failures.push(format!(
+                        "{}: {}",
+                        vcf.display(),
+                        first_difference(&got, &want)
+                    ));
+                }
+            }
+        }
+    }
+    assert!(checked >= 29, "{checked} fixtures");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn refusals_match_picard() {
+    let data = fixtures().join("..");
+    let dir = scratch("bcf_refused");
+    let dir = Dir(dir);
+    for (name, source) in [
+        ("filter_nocontig", "vcf_tools/filter_nocontig.vcf"),
+        ("intervals", "intervals.vcf"),
+        ("fix_header", "vcf_tools/fix_header.vcf"),
+        ("filter_edges", "vcf_tools/filter_edges.vcf"),
+        ("bad_filter", "vcf_writer/bad_filter.vcf"),
+        ("corners", "vcf_writer/corners.vcf"),
+    ] {
+        let want = fs::read_to_string(
+            fixtures()
+                .join("refused")
+                .join(format!("{name}.index_false.pk.err")),
+        )
+        .expect("Picard's message");
+        let out = dir.path().join(format!("{name}.bcf"));
+        let error = convert(&data.join(source), &out, false)
+            .expect_err(name)
+            .to_string();
+        assert!(
+            error.contains(want.trim()),
+            "{name}: {error}\nPicard: {want}"
+        );
+        assert!(!out.exists(), "{name}: a failed run leaves no file");
+    }
+}
+
+#[test]
+fn a_sample_with_no_alleles_is_copied_as_picard_copies_it() {
+    // Picard reads `ploidy0.bcf` and writes it back byte for byte: its
+    // genotype block is never decoded. Written as VCF it fails.
+    let dir = scratch("bcf_ploidy0");
+    let dir = Dir(dir);
+    let source = fixtures().join("ploidy0.bcf");
+    let out = dir.path().join("ploidy0.bcf");
+    convert(&source, &out, false).expect("copied");
+    assert_eq!(
+        fs::read(&out).expect("the copy"),
+        fs::read(&source).expect("the fixture")
+    );
+}

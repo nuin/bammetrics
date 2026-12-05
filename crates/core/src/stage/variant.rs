@@ -233,7 +233,7 @@ impl VariantSink for WriteSink {
     fn accept_batch(&mut self, _header: &VcfHeader, batch: &[VcfLine]) -> Result<()> {
         batch
             .iter()
-            .try_for_each(|line| self.writer.write_line(&line.text))
+            .try_for_each(|line| self.writer.write_record(line))
     }
 
     fn finish(self: Box<Self>) -> Result<Products> {
