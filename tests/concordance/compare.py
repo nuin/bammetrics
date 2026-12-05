@@ -48,6 +48,15 @@ keys in `drop`), in order, and every record line.
 
 Both split text at `\n` only (`text_lines`), and both require the 28-byte
 end-of-file block of a BGZF file, a BAM or a bgzip VCF (`missing_bgzf_eof`).
+
+`compare_fastq` is for a tool that writes FASTQ files (SamToFastq,
+SamToFastqWithTags, BamToBfq): each side writes into a directory of its own
+and every file either side wrote there is compared by its path under that
+directory. A file one side wrote and the other did not is a difference. A
+name ending `.gz`, `.gzip` or `.bfq` is inflated first (every gzip member),
+since zlib-rs deflates other bytes than Java's zlib (tier B); every other
+file is compared byte for byte (tier A). The `.md5` of a gzip file holds the
+MD5 of the deflated bytes, so only its presence is compared.
 """
 import gzip
 import os
@@ -55,6 +64,7 @@ import re
 import struct
 import subprocess
 import tempfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -533,6 +543,78 @@ def compare_vcf(tool, inputs, picard_args=(), bam_args=None, workdir=None, outco
     assert not problems, f"{what}:\n  " + "\n  ".join(problems[:20])
     return Written("equal", vcf_header_lines(lines, drop), vcf_records(lines))
 
+
+FASTQ_GZIP_SUFFIXES = (".gz", ".gzip", ".bfq")
+
+
+def fastq_bytes(path):
+    """The bytes of a FASTQ output as compared: inflated for a gzip name."""
+    data = path.read_bytes()
+    if path.name.endswith(FASTQ_GZIP_SUFFIXES):
+        return gzip.decompress(data)
+    return data
+
+
+def written_files(directory):
+    """The files under `directory`, by their path relative to it."""
+    return {p.relative_to(directory).as_posix(): p for p in sorted(directory.rglob("*")) if p.is_file()}
+
+
+def diff_fastq_dirs(picard_dir, ours_dir):
+    """The differences between the files two tools wrote into their directories."""
+    picard, ours = written_files(picard_dir), written_files(ours_dir)
+    problems = [f"{name}: written by {who} only"
+                for who, mine, theirs in (("Picard", picard, ours), ("bammetrics", ours, picard))
+                for name in mine if name not in theirs]
+    for name in sorted(set(picard) & set(ours)):
+        if name.endswith(".md5") and name[:-4].endswith(FASTQ_GZIP_SUFFIXES):
+            continue
+        try:
+            a, b = fastq_bytes(picard[name]), fastq_bytes(ours[name])
+        except (OSError, EOFError, zlib.error) as error:
+            problems.append(f"{name}: not gzip as its name says: {error}")
+            continue
+        if a != b:
+            problems.append(f"{name}: " + first_difference(a, b))
+    return problems
+
+
+def compare_fastq(tool, inputs, picard_args=(), bam_args=None, workdir=None, outcome="equal",
+                  outputs=(("F", "r.fastq"),), input_key="I", label=None):
+    """Run both tools on `inputs` (each as `I=`) with each `(KEY, NAME)` of
+    `outputs` as `KEY=<dir>/<side>/NAME` (an empty NAME is the directory
+    itself, for `OUTPUT_DIR` or `ANALYSIS_DIR`), then compare every file each
+    side wrote there as the module doc says. `outcome` as in `compare_bam`;
+    for "fail" bammetrics must leave its directory empty. Returns a `Written`
+    whose `records` are the names of the files Picard wrote."""
+    inputs, picard_args = as_list(inputs), list(picard_args)
+    bam_args = picard_args if bam_args is None else list(bam_args)
+    what = f"{tool} {label if label is not None else ' '.join(picard_args)}"
+    with tempfile.TemporaryDirectory(dir=workdir) as tmp:
+        dirs, done = {}, {}
+        for side, cmd, args, quiet in (("picard", ["picard"], picard_args, ["VERBOSITY=ERROR", "QUIET=true"]),
+                                       ("bammetrics", [str(BAMMETRICS)], bam_args, [])):
+            dirs[side] = Path(tmp) / side
+            dirs[side].mkdir()
+            files = [f"{key}={dirs[side] / name}" if name else f"{key}={dirs[side]}"
+                     for key, name in outputs]
+            done[side] = subprocess.run([*cmd, tool, *(f"{input_key}={i}" for i in inputs), *files,
+                                         *args, *quiet],
+                                        env=picard_env() if side == "picard" else None,
+                                        capture_output=True, text=True)
+        picard_failed = done["picard"].returncode != 0
+        if outcome == "fail" or (outcome == "same" and picard_failed):
+            assert picard_failed, f"{what}: Picard succeeded"
+            assert done["bammetrics"].returncode != 0, f"{what}: Picard failed, bammetrics succeeded"
+            left = sorted(written_files(dirs["bammetrics"]))
+            assert not left, f"{what}: bammetrics failed and left {left}"
+            return Written("fail", [], [])
+        assert not picard_failed, f"{what}: Picard failed:\n{done['picard'].stderr[-2000:]}"
+        assert done["bammetrics"].returncode == 0, f"{what}: bammetrics failed: {done['bammetrics'].stderr}"
+        problems = diff_fastq_dirs(dirs["picard"], dirs["bammetrics"])
+        names = sorted(written_files(dirs["picard"]))
+    assert not problems, f"{what}:\n  " + "\n  ".join(problems[:20])
+    return Written("equal", [], names)
 
 
 def idx_header(data):

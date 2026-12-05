@@ -83,7 +83,7 @@ fn invalid(message: String) -> io::Error {
 /// The bytes htsjdk holds for `text`: decoded as UTF-8 (a malformed
 /// sequence becomes U+FFFD), then the low byte of each UTF-16 code unit.
 /// ASCII text is returned as it is.
-fn java_bytes(text: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+pub(crate) fn java_bytes(text: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     if text.is_ascii() {
         return std::borrow::Cow::Borrowed(text);
     }

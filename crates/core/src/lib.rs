@@ -45,6 +45,7 @@ pub mod exon_coverage;
 pub mod extract_sequences;
 pub mod fasta_reader;
 pub mod fasta_writer;
+pub mod fastq;
 pub mod fifo_buffer;
 pub mod filter_sam_reads;
 pub mod filter_vcf;

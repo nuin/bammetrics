@@ -1,0 +1,233 @@
+//! htsjdk 5.0.0 `BasicFastqWriter` over `IOUtil.openFileForWriting`.
+
+use std::fs::File;
+use std::io::{self, BufWriter, Write};
+use std::path::{Path, PathBuf};
+
+use zlib_rs::{Deflate, DeflateFlush, Status};
+
+use super::FastqRecord;
+use crate::cleanup::AtomicFile;
+use crate::error::{Error, Result};
+use crate::md5::{Md5, hex};
+
+/// `IOUtil.hasGzipFileExtension` for writing: a name ending in one of these,
+/// case and all, is written as gzip.
+const GZIP_SUFFIXES: [&str; 3] = [".gz", ".gzip", ".bfq"];
+
+/// The buffer between the record text and the file.
+const BUFFER_BYTES: usize = 1 << 16;
+
+/// The gzip header `java.util.zip.GZIPOutputStream` writes: deflate, no
+/// flag, no time, no extra flag, OS 0xff.
+const JAVA_GZIP_HEADER: [u8; 10] = [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff];
+
+/// True when `path` is written as gzip.
+pub fn gzip_name(path: &Path) -> bool {
+    let name = path.to_string_lossy();
+    GZIP_SUFFIXES.iter().any(|suffix| name.ends_with(suffix))
+}
+
+/// One gzip member as `GZIPOutputStream` over a `Deflater(level, true)`
+/// writes it: Java's header, raw deflate (zlib-rs, so the deflated bytes may
+/// differ from Java's; the inflated bytes do not), CRC-32 and length.
+pub struct GzipWriter<W: Write> {
+    inner: W,
+    deflate: Deflate,
+    crc: u32,
+    length: u32,
+    out: Vec<u8>,
+}
+
+impl<W: Write> GzipWriter<W> {
+    /// The member's header written to `inner`; `level` 0 to 9.
+    pub fn new(mut inner: W, level: u32) -> io::Result<Self> {
+        inner.write_all(&JAVA_GZIP_HEADER)?;
+        let level = i32::try_from(level.min(9)).expect("at most 9");
+        Ok(Self {
+            inner,
+            deflate: Deflate::new(level, false, 15),
+            crc: 0,
+            length: 0,
+            out: vec![0; BUFFER_BYTES],
+        })
+    }
+
+    /// Deflate `input` with `flush`, writing what comes out.
+    fn deflate(&mut self, mut input: &[u8], flush: DeflateFlush) -> io::Result<()> {
+        loop {
+            let (read, written) = (self.deflate.total_in(), self.deflate.total_out());
+            let status = self
+                .deflate
+                .compress(input, &mut self.out, flush)
+                .map_err(|e| io::Error::other(e.as_str()))?;
+            let used = usize::try_from(self.deflate.total_in() - read).expect("fits");
+            let made = usize::try_from(self.deflate.total_out() - written).expect("fits");
+            self.inner.write_all(&self.out[..made])?;
+            input = &input[used..];
+            let done = match flush {
+                DeflateFlush::Finish => status == Status::StreamEnd,
+                _ => input.is_empty() && made < self.out.len(),
+            };
+            if done {
+                return Ok(());
+            }
+        }
+    }
+
+    /// End the member: the last deflate block, CRC-32 and length. Returns
+    /// the writer underneath.
+    pub fn finish(mut self) -> io::Result<W> {
+        self.deflate(&[], DeflateFlush::Finish)?;
+        self.inner.write_all(&self.crc.to_le_bytes())?;
+        self.inner.write_all(&self.length.to_le_bytes())?;
+        Ok(self.inner)
+    }
+}
+
+impl<W: Write> Write for GzipWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.crc = zlib_rs::crc32::crc32(self.crc, buf);
+        // ISIZE is the length modulo 2^32.
+        self.length = self.length.wrapping_add(buf.len() as u32);
+        self.deflate(buf, DeflateFlush::NoFlush)?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+/// The file underneath, with the MD5 of every byte written to it when asked.
+struct Md5File {
+    file: File,
+    md5: Option<Md5>,
+}
+
+impl Write for Md5File {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = self.file.write(buf)?;
+        if let Some(md5) = &mut self.md5 {
+            md5.update(&buf[..n]);
+        }
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+enum Sink {
+    Plain(BufWriter<Md5File>),
+    Gzip(GzipWriter<BufWriter<Md5File>>),
+}
+
+impl Sink {
+    fn out(&mut self) -> &mut dyn Write {
+        match self {
+            Sink::Plain(out) => out,
+            Sink::Gzip(out) => out,
+        }
+    }
+
+    /// The finished file and its digest.
+    fn finish(self) -> io::Result<Md5File> {
+        let buffered = match self {
+            Sink::Plain(out) => out,
+            Sink::Gzip(out) => out.finish()?,
+        };
+        buffered
+            .into_inner()
+            .map_err(io::IntoInnerError::into_error)
+    }
+}
+
+/// A FASTQ file written record by record under a temporary name. Dropped
+/// without [`Writer::commit`] or [`Writer::staged`], it leaves no file.
+pub struct Writer {
+    path: PathBuf,
+    file: AtomicFile,
+    sink: Sink,
+}
+
+impl Writer {
+    /// Start `path`: gzip at `level` when [`gzip_name`] says so, plain text
+    /// otherwise; `md5` adds `PATH.md5`, the MD5 of the bytes on disk.
+    pub fn create(path: &Path, level: u32, md5: bool) -> Result<Writer> {
+        let output = |source| Error::Output {
+            path: path.to_path_buf(),
+            source,
+        };
+        let file = AtomicFile::new(path);
+        let handle = file.create().map_err(output)?;
+        let md5 = md5.then(Md5::new);
+        let buffered = BufWriter::with_capacity(BUFFER_BYTES, Md5File { file: handle, md5 });
+        let sink = if gzip_name(path) {
+            Sink::Gzip(GzipWriter::new(buffered, level).map_err(output)?)
+        } else {
+            Sink::Plain(buffered)
+        };
+        Ok(Writer {
+            path: path.to_path_buf(),
+            file,
+            sink,
+        })
+    }
+
+    /// The final path.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// `FastqEncoder.write` then a line end: `@name`, bases, `+` alone (the
+    /// quality header is not written), qualities.
+    pub fn write(&mut self, rec: &FastqRecord) -> Result<()> {
+        let out = self.sink.out();
+        let written = out
+            .write_all(b"@")
+            .and_then(|()| out.write_all(&rec.name))
+            .and_then(|()| out.write_all(b"\n"))
+            .and_then(|()| out.write_all(&rec.bases))
+            .and_then(|()| out.write_all(b"\n+\n"))
+            .and_then(|()| out.write_all(&rec.qualities))
+            .and_then(|()| out.write_all(b"\n"));
+        written.map_err(|source| self.output(source))
+    }
+
+    fn output(&self, source: io::Error) -> Error {
+        Error::Output {
+            path: self.path.clone(),
+            source,
+        }
+    }
+
+    /// The finished file, and its MD5 file when asked, under their
+    /// temporary names, for [`crate::split_sam::commit_all`] to rename with
+    /// the rest of a set.
+    pub fn staged(self) -> Result<Vec<AtomicFile>> {
+        let Writer { path, file, sink } = self;
+        let output = |path: &Path, source| Error::Output {
+            path: path.to_path_buf(),
+            source,
+        };
+        let finished = sink.finish().map_err(|e| output(&path, e))?;
+        let mut staged = vec![file];
+        if let Some(md5) = finished.md5 {
+            let md5_path = PathBuf::from(format!("{}.md5", path.display()));
+            let md5_file = AtomicFile::new(&md5_path);
+            md5_file
+                .create()
+                .and_then(|mut out| out.write_all(hex(&md5.finish()).as_bytes()))
+                .map_err(|e| output(&md5_path, e))?;
+            staged.push(md5_file);
+        }
+        Ok(staged)
+    }
+
+    /// Finish the file and rename it, with its MD5 file, into place.
+    pub fn commit(self) -> Result<()> {
+        crate::split_sam::commit_all(self.staged()?).map(|_| ())
+    }
+}
