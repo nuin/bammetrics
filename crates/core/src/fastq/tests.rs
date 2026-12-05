@@ -425,3 +425,23 @@ fn qualities_convert_as_fastq_to_sam_converts_them() {
     assert_eq!(to_phred(QualityFormat::Solexa, b';'), Ok(0));
     assert!(to_phred(QualityFormat::Solexa, 0xe9).is_err());
 }
+
+/// htsjdk digests the text above the gzip stream: a `.fastq.gz` gets the
+/// MD5 of the text a plain file of the same records holds (Picard 3.5.0
+/// `SamToFastq CREATE_MD5_FILE=true` on `revert.bam`).
+#[test]
+fn md5_of_gzip_output_is_the_texts() {
+    let dir = scratch("gzip-md5");
+    for name in ["r.fastq", "r.fastq.gz"] {
+        let mut writer = Writer::create(&dir.join(name), 5, true).expect("creates");
+        writer
+            .write(&rec("r1/1", "ACGTN", "!!5?I"))
+            .expect("writes");
+        writer.write(&rec("", "", "")).expect("writes");
+        writer.commit().expect("commits");
+    }
+    let md5 = |name: &str| std::fs::read_to_string(dir.join(name)).expect("md5");
+    assert_eq!(md5("r.fastq.gz.md5"), "029b4b3ce74ef431f0d398c2e35bb7d8");
+    assert_eq!(md5("r.fastq.md5"), md5("r.fastq.gz.md5"));
+    std::fs::remove_dir_all(&dir).expect("clean");
+}
