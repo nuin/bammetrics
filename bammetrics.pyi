@@ -2026,6 +2026,41 @@ def sort_gff(
     the comments and sequence regions, with ### where no later feature links to an
     earlier one. Returns one row: the features written."""
 
+def revert_sam(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    output_map: _Path | None = None,
+    output_by_readgroup: bool | None = None,
+    output_by_readgroup_file_format: str | None = None,
+    sort_order: str | None = None,
+    restore_original_qualities: bool | None = None,
+    remove_duplicate_information: bool | None = None,
+    remove_alignment_information: bool | None = None,
+    attribute_to_clear: str | Sequence[str] | None = None,
+    attribute_to_reverse: str | Sequence[str] | None = None,
+    attribute_to_reverse_complement: str | Sequence[str] | None = None,
+    restore_hardclips: bool | None = None,
+    sanitize: bool | None = None,
+    max_discard_fraction: float | None = None,
+    keep_first_duplicate: bool | None = None,
+    sample_alias: str | None = None,
+    library_name: str | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """RevertSam: no rows; OUTPUT gets every primary record unaligned: QUAL restored from
+    OQ, the duplicate flag cleared, reverse-strand reads reverse complemented, no
+    placement, CIGAR or mate, hard clips restored from XB and XQ, the alignment tags
+    cleared, in SORT_ORDER (default queryname): a BAM, SAM text for a name ending in
+    .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram. With
+    OUTPUT_BY_READGROUP, one file per read group."""
+
 # END registry tools
 
 def alignment_summary(

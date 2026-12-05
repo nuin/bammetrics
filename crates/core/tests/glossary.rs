@@ -95,6 +95,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a BAM, SAM text or a CRAM with OQ restored and mate tags set: no metrics file, no row, no column",
     ),
     (
+        "RevertSam",
+        "writes an unaligned BAM, SAM text or a CRAM, or one file per read group: no metrics file, no row, no column",
+    ),
+    (
         "SplitSamByLibrary",
         "writes a BAM or SAM text per library into a directory: no metrics file, no row, no column",
     ),

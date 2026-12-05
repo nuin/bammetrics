@@ -619,6 +619,14 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("SORT_ORDER", "queryname")),
             picard_outputs: sorted_sam,
         },
+        Case {
+            verb: "revert-sam",
+            class: "RevertSam",
+            verb_args: strings(&["tests/data/revert.sam", "--sanitize"]),
+            picard_args: strings(&["I=tests/data/revert.sam", "SANITIZE=true"]),
+            option: Some(("SORT_ORDER", "queryname")),
+            picard_outputs: sorted_sam,
+        },
         // SAM text in, so the files of the directory are SAM text.
         Case {
             verb: "split-sam-by-library",
@@ -1004,6 +1012,7 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "set-nm-and-uq-tags"
         | "add-or-replace-read-groups"
         | "revert-original-base-qualities-and-add-mate-cigar"
+        | "revert-sam"
         | "fix-mate-information"
         | "filter-sam-reads"
         | "sam-format-converter" => Some("sam"),

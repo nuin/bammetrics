@@ -120,6 +120,7 @@ pub mod rename_sample_in_vcf;
 pub mod reorder_sam;
 pub mod replace_sam_header;
 pub mod revert_original_base_qualities_and_add_mate_cigar;
+pub mod revert_sam;
 pub mod rna_seq_metrics;
 pub mod rrbs_metrics;
 pub mod sam_format_converter;

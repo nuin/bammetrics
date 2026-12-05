@@ -360,6 +360,7 @@ table.
 | `set-nm-and-uq-tags` | SetNmAndUqTags (Picard's deprecated name of SetNmMdAndUqTags: the same options and output) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `add-or-replace-read-groups` | AddOrReplaceReadGroups (a SAM, BAM or CRAM; `--rglb`, `--rgpl`, `--rgpu`, `--rgsm` required; `--sort-order`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `revert-original-base-qualities-and-add-mate-cigar` | RevertOriginalBaseQualitiesAndAddMateCigar (a SAM, BAM or CRAM; `--sort-order`, `--restore-original-qualities`, `--max-records-to-examine`) | `-o` BAM (with `.bai` and `.md5` by default), SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`, its `.md5` and no index); nothing for a file in shape |
+| `revert-sam` | RevertSam (a SAM, BAM or CRAM; `--sort-order`, `--sanitize`, `--output-by-readgroup`, `--output-map`, `--attribute-to-clear`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`); with `--output-by-readgroup` `-o DIR` gets `<ID>.bam` or `<ID>.sam` per read group, or `--output-map` names each file |
 | `split-sam-by-library` | SplitSamByLibrary (a SAM, BAM or CRAM; a CRAM exits 2) | `-o DIR`, default the current directory: one BAM, or SAM text, per library |
 | `split-sam-by-number-of-reads` | SplitSamByNumberOfReads (a SAM, BAM or CRAM; `--n-files` or `--n-reads`) | `-o DIR`: `shard_0001.bam` and on |
 | `gather-bam-files` | GatherBamFiles (BAMs as positionals or `-i`, in the order to gather; a text file of paths, one per line; SAM or CRAM read record by record) | `-o` BAM, no metrics file |
@@ -864,6 +865,55 @@ Picard's `RevertOriginalBaseQualitiesAndAddMateCigar`
   with tags in htsjdk's order and widths. No `@PG` line is added.
 - In a chain the step is a barrier that leaves `reverted`. It never skips its stream, so
   `--max-records-to-examine` is a usage error there.
+
+### revert-sam
+
+```bash
+bammetrics revert-sam sample.bam -o sample.unaligned.bam
+bammetrics revert-sam sample.bam -o by_group --output-by-readgroup --output-by-readgroup-file-format sam
+bammetrics RevertSam I=sample.bam O=sample.unaligned.bam SANITIZE=true KEEP_FIRST_DUPLICATE=true MAX_DISCARD_FRACTION=0.05
+```
+
+Picard's `RevertSam` (`tests/concordance/test_revert_sam.py`).
+
+- Secondary and supplementary records are dropped. Each other record gets, in order:
+  `QUAL` from `OQ` and `OQ` removed (`--restore-original-qualities`, default true; an
+  empty `OQ:Z:` is kept), the duplicate flag cleared (`--remove-duplicate-information`),
+  and with `--remove-alignment-information` (default true): a reverse-strand read reverse
+  complemented (only `A`, `C`, `G`, `T` are complemented), with the tags of
+  `--attribute-to-reverse-complement` (`E2`, `SQ`) and `--attribute-to-reverse` (`OQ`,
+  `U2`); no reference, start, CIGAR, mapping quality, mate or template length; flag 0x4
+  set, 0x8 set on a paired read, 0x2, 0x10, 0x20 and 0x100 cleared; the bases of `XB` and
+  the qualities of `XQ` appended (`--restore-hardclips`, default true); the tags of
+  `--attribute-to-clear` removed (`NM`, `UQ`, `PG`, `MD`, `MQ`, `SA`, `MC`, `AS`). Each of
+  the three lists adds to its defaults; `null` clears it. A reversed `B:C` array is
+  written `B:c`, as htsjdk sets it back.
+- The header is `@HD VN:1.6 SO:<order>`, the `@RG` lines (with `SM` from `--sample-alias`
+  and `LB` from `--library-name`, each refused when the read groups disagree on it), and
+  the `@SQ` and `@PG` lines only with `--remove-alignment-information false`, which needs
+  `--restore-hardclips false`. `@CO` lines are dropped; no `@PG` line is added.
+- `--sort-order` (default queryname): an input already in that order is written as read
+  and its order checked, `unsorted` is written as read, and `queryname`, `coordinate` and
+  `duplicate` are sorted as `sort-sam` sorts. `unknown` on an input of another order
+  exits 2 before any file is made; Picard fails at close with a `ClassCastException`.
+- `--sanitize` (needs `--sort-order queryname`): each read group's quality format is
+  detected from its first 10,000 records; the records are sorted by name; a name is kept
+  when it holds one first and one second read, or no paired read and at most one record;
+  with `--keep-first-duplicate` the first pair or the first read of a name with more;
+  a read whose bases and qualities differ in length is discarded with its name; an
+  Illumina 1.3 read group's qualities are lowered by 31; a Solexa one exits 1. More than
+  `--max-discard-fraction` (0.01) discarded exits 1 with Picard's sentence, and no file is
+  left (Picard leaves its output).
+- `--output-by-readgroup`: `-o` is an existing directory that gets `<ID>.bam`, `<ID>.sam`
+  (`--output-by-readgroup-file-format`, default the input's format), each with its own
+  `@RG` line, written as one set; or `--output-map FILE` (columns `READ_GROUP_ID` and
+  `OUTPUT`) names each file and `-o` is left out. A read group the map lacks, a map row
+  the header lacks, a record whose `RG` no `@RG` line names, and a CRAM per read group
+  are refused.
+- Records whose bases and qualities would differ in length (an `XQ` longer than `XB`, an
+  `OQ` of another length) exit 1 without `--sanitize`: a BAM cannot hold them. A record
+  with no bases (`SEQ *`) and both `XB` and `XQ` exits 1: Picard writes `*` then the
+  clipped bases.
 
 ### split-sam-by-library
 
