@@ -311,8 +311,10 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
         header.check_contig_names().map_err(Error::Metric)?;
         check_samples(header, old_name.as_deref())?;
         let renamed = renames(header, &new_name);
+        let input = Arc::clone(header);
         Ok(Box::new(Renamed {
             renamed,
+            input,
             subset: make_edit(header, &new_name),
             output: Arc::clone(header),
             counters: Counters::default(),
@@ -325,6 +327,8 @@ pub fn variant_transform(inv: &Invocation) -> Result<BuildVariantTransform> {
 struct Renamed {
     /// The sample's name changes ([`missing_sample`]).
     renamed: bool,
+    /// The header the lines are read under, before the rename.
+    input: Arc<VcfHeader>,
     /// Present for an input with no sample.
     subset: Option<SampleSubset>,
     output: Arc<VcfHeader>,
@@ -343,8 +347,21 @@ impl VariantTransform for Renamed {
         let Some(subset) = &self.subset else {
             counters.records_out += batch.len() as u64;
             if self.renamed {
-                for line in batch.iter_mut().filter(|line| line.side.is_some()) {
+                for line in batch.iter_mut() {
+                    let Some(side) = &line.side else {
+                        continue;
+                    };
+                    let read = line.text.clone();
                     missing_sample(&mut line.text);
+                    // A BCF write step writes what the staged tool writes
+                    // into a BCF: the line as read, under this header.
+                    let mut kept = (**side).clone();
+                    kept.renamed = Some(Arc::new(crate::bcf::RenamedFrom {
+                        header: Arc::clone(&self.input),
+                        line: read,
+                        text_hash: crate::bcf::text_hash(&line.text),
+                    }));
+                    line.side = Some(Arc::new(kept));
                 }
             }
             return Ok(());

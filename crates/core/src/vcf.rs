@@ -815,7 +815,7 @@ enum LineSource {
     Text(Box<dyn BufRead + Send>),
     /// A BCF: each record printed as htsjdk prints it, with its side
     /// record.
-    Bcf(Box<crate::bcf::BcfReader>, Option<crate::bcf::SideRecord>),
+    Bcf(Box<(crate::bcf::BcfReader, Option<crate::bcf::SideRecord>)>),
 }
 
 impl VcfLines {
@@ -835,7 +835,7 @@ impl VcfLines {
             Opened::Bcf(raw) => {
                 let reader = crate::bcf::BcfReader::from_reader(path, raw)?;
                 let header = reader.header().clone();
-                (LineSource::Bcf(Box::new(reader), None), header)
+                (LineSource::Bcf(Box::new((reader, None))), header)
             }
             Opened::InflatedBcf => return Err(inflated_bcf(path)),
         };
@@ -913,7 +913,8 @@ impl VcfLines {
                 out.clear();
                 out.push_str(&crate::java::decode_utf8(&self.raw));
             }
-            LineSource::Bcf(reader, scratch) => {
+            LineSource::Bcf(source) => {
+                let (reader, scratch) = &mut **source;
                 if !reader.next_line(out, scratch)? {
                     *side = None;
                     return Ok(false);

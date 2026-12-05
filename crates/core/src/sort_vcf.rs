@@ -450,6 +450,23 @@ impl Encoding {
         }
     }
 
+    /// True when a record keeps the side record it was read with: Picard
+    /// holds every record in memory. Past `MAX_RECORDS_IN_RAM` its sort
+    /// writes each record as VCF text and reads it back, so a float is
+    /// what its printed text gives.
+    pub fn keeps_side(&self) -> bool {
+        self.round_trip.is_none()
+    }
+
+    /// The side record of `item` as the writer takes it ([`Self::keeps_side`]).
+    pub fn side<'i>(&self, item: &'i SortItem) -> Option<&'i crate::bcf::SideRecord> {
+        if self.keeps_side() {
+            item.side.as_deref()
+        } else {
+            None
+        }
+    }
+
     /// The text of `item` as the output holds it, into `out`.
     pub fn encode(&mut self, item: &SortItem, out: &mut String) -> std::result::Result<(), String> {
         let input = usize::from(item.input);
@@ -581,7 +598,20 @@ impl<'d> Pushing<'d> {
 
     /// Push the record `line` of input `input`; a line the codec skips is
     /// not one.
+    #[cfg(test)]
     pub(crate) fn push(&mut self, input: u16, line: &str) -> Result<()> {
+        self.push_with(input, line, None)
+    }
+
+    /// [`Pushing::push`] of a line read from a BCF with its side record,
+    /// which goes through the sort with the line. A rename's
+    /// [`crate::bcf::SideRecord::renamed`] is dropped: a spill keeps none.
+    pub(crate) fn push_with(
+        &mut self,
+        input: u16,
+        line: &str,
+        side: Option<Arc<crate::bcf::SideRecord>>,
+    ) -> Result<()> {
         let place = Place::of(line).map_err(Error::Metric)?;
         let Some(place) = place else {
             return Ok(());
@@ -599,6 +629,15 @@ impl<'d> Pushing<'d> {
             tie: 0,
             input,
             line: line.into(),
+            side: side.map(|side| {
+                if side.renamed.is_some() {
+                    let mut kept = (*side).clone();
+                    kept.renamed = None;
+                    Arc::new(kept)
+                } else {
+                    side
+                }
+            }),
         };
         self.pushed += 1;
         let (run_size, parallelism) = (self.run_size, self.parallelism);
@@ -758,12 +797,13 @@ pub fn sort(opts: &Options) -> Result<u64> {
         opts.records_in_ram,
     );
     let mut line = String::new();
+    let mut side = None;
     for (at, path) in opts.inputs.iter().enumerate() {
         let mut lines = VcfLines::open(path)?;
         let input = u16::try_from(at).unwrap_or(u16::MAX);
-        while lines.next_line(&mut line)? {
+        while lines.next_line_with_side(&mut line, &mut side)? {
             pushing
-                .push(input, &line)
+                .push_with(input, &line, side.take())
                 .map_err(|e| Error::Metric(format!("{}: {e}", path.display())))?;
         }
     }
@@ -787,7 +827,7 @@ pub fn sort(opts: &Options) -> Result<u64> {
                 n + 1
             ))
         })?;
-        writer.write_encoded(&text)?;
+        writer.write_encoded_with(&text, encoding.side(&item))?;
     }
     writer.finish()?;
     Ok(records)
@@ -888,7 +928,7 @@ impl VariantTransform for SortTransform {
         };
         for line in batch.drain(..) {
             self.counters.records_in += 1;
-            pushing.push(0, &line.text)?;
+            pushing.push_with(0, &line.text, line.side)?;
         }
         Ok(())
     }
@@ -913,15 +953,21 @@ impl VariantTransform for SortTransform {
                 self.sorted = None;
                 break;
             };
+            let item = item?;
             let mut text = String::new();
-            encoding.encode(&item?, &mut text).map_err(|message| {
+            encoding.encode(&item, &mut text).map_err(|message| {
                 Error::Metric(format!(
                     "record {}: {message}",
                     self.counters.records_out + 1
                 ))
             })?;
             self.counters.records_out += 1;
-            out.push(VcfLine::text(text));
+            let side = if encoding.keeps_side() {
+                item.side
+            } else {
+                None
+            };
+            out.push(VcfLine { text, side });
         }
         Ok(())
     }

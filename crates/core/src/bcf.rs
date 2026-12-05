@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use header::{Contigs, Dictionary};
-pub use side::{GenotypeLayout, RawGenotypes, SideRecord, text_hash};
+pub use side::{GenotypeLayout, RawGenotypes, RenamedFrom, SideRecord, text_hash};
 pub use write::{BcfWriter, Filters, Genotype, Qual, Value, Vc, header_bytes};
 
 use crate::error::{Error, Result};

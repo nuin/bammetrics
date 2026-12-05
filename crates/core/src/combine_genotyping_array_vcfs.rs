@@ -33,6 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::arrays::variant_calling::CONTROLS;
+use crate::bcf::SideRecord;
 use crate::error::{Error, Result};
 use crate::metric::ToolOutput;
 use crate::registry::{self, Invocation, Opt, Tool};
@@ -179,7 +180,8 @@ fn unroll(given: &[String]) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
 struct Source {
     lines: VcfLines,
     reading: LineCheck,
-    ahead: Option<String>,
+    /// The record read ahead and its side record when the input is a BCF.
+    ahead: Option<(String, Option<Arc<SideRecord>>)>,
 }
 
 impl Source {
@@ -187,7 +189,8 @@ impl Source {
     /// record after the one it hands out.
     fn advance(&mut self) -> Result<()> {
         let mut line = String::new();
-        while self.lines.next_line(&mut line)? {
+        let mut side = None;
+        while self.lines.next_line_with_side(&mut line, &mut side)? {
             let record = self.reading.check(&line).map_err(|message| {
                 Error::Metric(format!(
                     "{}: line {} of the records: {message}",
@@ -196,7 +199,7 @@ impl Source {
                 ))
             })?;
             if record {
-                self.ahead = Some(line);
+                self.ahead = Some((line, side));
                 return Ok(());
             }
         }
@@ -290,7 +293,7 @@ pub fn combine(opts: &Options) -> Result<u64> {
     let first_samples = headers[0].samples().len();
     let bcf = format == VcfFormat::Bcf;
     let combiner = Combiner::new(&headers, output, opts.allow_missing);
-    let mut round: Vec<String> = Vec::with_capacity(sources.len());
+    let mut round: Vec<(String, Option<Arc<SideRecord>>)> = Vec::with_capacity(sources.len());
     let mut encoded = String::new();
     loop {
         round.clear();
@@ -312,11 +315,15 @@ pub fn combine(opts: &Options) -> Result<u64> {
             }
             break;
         }
-        let lines: Vec<&str> = round.iter().map(String::as_str).collect();
+        let lines: Vec<&str> = round.iter().map(|(line, _)| line.as_str()).collect();
+        let sides: Vec<Option<&SideRecord>> =
+            round.iter().map(|(_, side)| side.as_deref()).collect();
         encoded.clear();
-        combiner.merge(&lines, &mut encoded).map_err(|message| {
-            Error::Metric(format!("record {}: {message}", writer.records() + 1))
-        })?;
+        let side = combiner
+            .merge_with(&lines, &sides, &mut encoded)
+            .map_err(|message| {
+                Error::Metric(format!("record {}: {message}", writer.records() + 1))
+            })?;
         if bcf {
             unshared_allele(&encoded, first_samples).map_or(Ok(()), |allele| {
                 Err(Error::Metric(format!(
@@ -325,7 +332,7 @@ pub fn combine(opts: &Options) -> Result<u64> {
                 )))
             })?;
         }
-        writer.write_encoded(&encoded)?;
+        writer.write_encoded_with(&encoded, Some(&side))?;
     }
     let records = writer.records();
     writer.finish()?;

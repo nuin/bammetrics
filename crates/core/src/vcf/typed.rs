@@ -232,7 +232,7 @@ fn decode_info(
     let mut values: Vec<Option<Value>> = (0..size).map(|_| None).collect();
     for &i in &decoded {
         let (key, raw) = &entries[i];
-        let value = match side {
+        let value = match side.filter(|s| !s.checked_info) {
             Some(_) => {
                 let ty = metadata(header, key).map_or(ValueType::String, |(ty, _, _)| ty);
                 decode_value(key, raw, ty, place)?
@@ -276,6 +276,75 @@ fn decode_info(
             )
         })
         .collect())
+}
+
+/// The `INFO` map of a record a tool edited after the BCF codec decoded
+/// it: the codec's map ([`SideRecord::info`] through its `HashMap(n)` and
+/// the builder's copy), then `new HashMap<>(attributes)` of it, a key the
+/// edit dropped left out, then each key the edit added put in the order
+/// the line holds them (`VariantContextBuilder.attribute` copies the map
+/// once, then puts; a copy of an empty map starts at 16 slots). A key
+/// the edit added under a `Number=1` `String` line holds the one `String`
+/// the tool put, commas and all (`LiftoverVcf`'s `AttemptedAlleles`).
+fn edited_order(
+    header: &VcfHeader,
+    side: &SideRecord,
+    decoded: Vec<(String, Value)>,
+) -> Vec<(String, Value)> {
+    let stored: Vec<i32> = side
+        .info
+        .iter()
+        .map(|(k, _)| java::string_hash_code(k))
+        .collect();
+    let size = stored.len();
+    let codec = through_maps(
+        &stored,
+        (0..size).collect(),
+        &[size.max(1), copied_capacity(size)],
+    );
+    let mut values: Vec<Option<(String, Value)>> = decoded.into_iter().map(Some).collect();
+    let mut sequence: Vec<(String, Value)> = Vec::with_capacity(values.len());
+    for i in codec {
+        let key = &side.info[i].0;
+        if let Some(at) = values
+            .iter()
+            .position(|v| v.as_ref().is_some_and(|(k, _)| k == key))
+        {
+            sequence.extend(values[at].take());
+        }
+    }
+    let kept = sequence.len();
+    sequence.extend(values.into_iter().flatten().map(|(key, value)| {
+        let single = matches!(
+            metadata(header, &key),
+            Ok((ValueType::String, Count::Fixed(1), _))
+        );
+        match value {
+            Value::List(items) if single && items.iter().all(|v| matches!(v, Value::Str(_))) => {
+                let text: Vec<String> = items
+                    .into_iter()
+                    .map(|v| match v {
+                        Value::Str(t) => t,
+                        _ => String::new(),
+                    })
+                    .collect();
+                (key, Value::Str(text.join(",")))
+            }
+            value => (key, value),
+        }
+    }));
+    if kept == sequence.len() {
+        return sequence;
+    }
+    let hashes: Vec<i32> = sequence
+        .iter()
+        .map(|(k, _)| java::string_hash_code(k))
+        .collect();
+    // `new HashMap<>(empty)` sizes no table: the first put makes 16 slots.
+    let capacity = if kept == 0 { 16 } else { copied_capacity(kept) };
+    let order = through_maps(&hashes, (0..sequence.len()).collect(), &[capacity]);
+    let mut slots: Vec<Option<(String, Value)>> = sequence.into_iter().map(Some).collect();
+    order.into_iter().filter_map(|i| slots[i].take()).collect()
 }
 
 /// The record `line` gives the BCF writer under `header`, the header it is
@@ -409,16 +478,22 @@ pub(crate) fn typed_record<'s>(
             .map(|i| side.info[i].clone())
             .collect()
         }
-        None => decode_info(
-            header,
-            input,
-            rules.percent_decoded,
-            parts[7],
-            side,
-            &place,
-            allele_count,
-            max_ploidy,
-        )?,
+        None => {
+            let decoded = decode_info(
+                header,
+                input,
+                rules.percent_decoded,
+                parts[7],
+                side,
+                &place,
+                allele_count,
+                max_ploidy,
+            )?;
+            match side.filter(|s| !s.checked_info) {
+                Some(side) => edited_order(header, side, decoded),
+                None => decoded,
+            }
+        }
     };
 
     let mut genotypes: Vec<Genotype> = Vec::new();

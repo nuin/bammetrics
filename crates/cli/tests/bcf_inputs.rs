@@ -270,3 +270,274 @@ fn every_vcf_tool_reads_a_bcf() {
     assert_eq!(records(&dir.join("sort.vcf")), records(&from_vcf));
     fs::remove_dir_all(dir).expect("clean");
 }
+
+/// The stored values of each record of a BCF by its `ID`: the `QUAL`
+/// bits and each `Float` value's bits, `INFO` by key and `FORMAT` by key
+/// and sample name.
+fn stored(path: &Path) -> std::collections::BTreeMap<String, Vec<(String, Vec<u32>)>> {
+    let mut reader = bammetrics_core::bcf::BcfReader::open(path).expect("opens");
+    let samples = reader.header().samples().to_vec();
+    let mut out = std::collections::BTreeMap::new();
+    let (mut line, mut side) = (String::new(), None);
+    while reader.next_line(&mut line, &mut side).expect("reads") {
+        let side = side.as_ref().expect("a side record");
+        let bits = |values: &[f32]| values.iter().map(|f| f.to_bits()).collect::<Vec<_>>();
+        let mut values = vec![("QUAL".to_owned(), side.qual.into_iter().collect())];
+        for (key, floats) in &side.info_floats {
+            values.push((format!("INFO/{key}"), bits(floats)));
+        }
+        for (key, sample, floats) in &side.format_floats {
+            values.push((format!("{}/{key}", samples[*sample]), bits(floats)));
+        }
+        values.sort();
+        let fields: Vec<&str> = line.split('\t').collect();
+        let id = if fields[2] == "." {
+            format!("{}:{}:{}", fields[0], fields[1], fields[4])
+        } else {
+            fields[2].to_owned()
+        };
+        assert!(out.insert(id, values).is_none(), "one record per key");
+    }
+    out
+}
+
+/// A BCF of `vcf` as bammetrics writes one: each float the `f32` of its
+/// text.
+fn bcf_of(vcf: &str, bcf: &Path) {
+    ok(&bammetrics(&[
+        "GatherVcfs",
+        &format!("I={vcf}"),
+        &format!("O={}", bcf.display()),
+    ]));
+}
+
+/// SortVcf, MergeVcfs and LiftoverVcf write a `.bcf` OUTPUT with the
+/// floats the input BCF stores (`QD` 1.99999988, which prints `2.00`;
+/// `QUAL` 12.345, which prints `12.35`), as Picard's `VariantContext`
+/// keeps them, through the sort's spill files too. Past
+/// `MAX_RECORDS_IN_RAM` Picard's sort writes each record as VCF text and
+/// reads it back: the floats are then the printed ones.
+#[test]
+fn sort_merge_and_liftover_keep_the_stored_floats_in_a_bcf() {
+    let dir = fresh_dir("floats");
+    let qd = Path::new("tests/data/bcf/qd.bcf");
+    let input = stored(&root().join(qd));
+    let two = 2.0f32.to_bits();
+    assert!(
+        input
+            .values()
+            .flatten()
+            .any(|(k, v)| k == "INFO/QD" && v[0] != two),
+        "{input:?}"
+    );
+    for (name, args) in [
+        ("sort", vec!["SortVcf", "I=tests/data/bcf/qd.bcf"]),
+        ("merge", vec!["MergeVcfs", "I=tests/data/bcf/qd.bcf"]),
+    ] {
+        let out = dir.join(format!("{name}.bcf"));
+        let mut args = args.clone();
+        let o = format!("O={}", out.display());
+        args.push(&o);
+        ok(&bammetrics(&args));
+        assert_eq!(stored(&out), input, "{name}");
+    }
+    // Spilled by bammetrics (one record a run) but held by Picard.
+    let held = dir.join("held.bcf");
+    ok(&bammetrics(&[
+        "SortVcf",
+        "I=tests/data/bcf/qd.bcf",
+        "MAX_RECORDS_IN_RAM=2",
+        &format!("O={}", held.display()),
+    ]));
+    assert_eq!(stored(&held), input, "held");
+    let spilled = dir.join("spilled.bcf");
+    ok(&bammetrics(&[
+        "SortVcf",
+        "I=tests/data/bcf/qd.bcf",
+        "MAX_RECORDS_IN_RAM=1",
+        &format!("O={}", spilled.display()),
+    ]));
+    let printed = stored(&spilled);
+    assert!(
+        printed
+            .values()
+            .flatten()
+            .all(|(k, v)| k != "INFO/QD" || v[0] == two),
+        "{printed:?}"
+    );
+    // The chain's sort step keeps them too.
+    let chained = dir.join("chained.bcf");
+    ok(&bammetrics(&[
+        "chain",
+        "tests/data/bcf/qd.bcf",
+        "sort-vcf",
+        "-o",
+        &chained.display().to_string(),
+    ]));
+    assert_eq!(stored(&chained), input, "chained sort");
+
+    // The sites alone: htsjdk cannot read back the genotypes of this
+    // file once it is a BCF (an empty `GT`).
+    let text = fs::read_to_string(root().join("tests/data/liftover/calls.vcf")).expect("fixture");
+    let sites: String = text
+        .lines()
+        .map(|l| {
+            if l.starts_with("##") {
+                format!("{l}\n")
+            } else {
+                format!("{}\n", l.split('\t').take(8).collect::<Vec<_>>().join("\t"))
+            }
+        })
+        .collect();
+    let sites_vcf = dir.join("sites.vcf");
+    fs::write(&sites_vcf, sites).expect("sites");
+    let source = dir.join("calls.bcf");
+    bcf_of(&sites_vcf.display().to_string(), &source);
+    let input = stored(&source);
+    assert_eq!(
+        input["snp_lowqual"][0],
+        ("QUAL".to_owned(), vec![12.345f32.to_bits()])
+    );
+    for sort in ["false", "true"] {
+        let (lifted, rejected) = (dir.join("l.bcf"), dir.join("r.bcf"));
+        ok(&bammetrics(&[
+            "LiftoverVcf",
+            &format!("I={}", source.display()),
+            &format!("O={}", lifted.display()),
+            &format!("REJECT={}", rejected.display()),
+            "C=tests/data/liftover/chain.txt",
+            "R=tests/data/liftover/tgt.fa",
+            &format!("DISABLE_SORT={sort}"),
+        ]));
+        let mut out = stored(&lifted);
+        assert!(!out.is_empty(), "lifted records");
+        out.extend(stored(&rejected));
+        for (id, values) in &out {
+            let qual = |v: &Vec<(String, Vec<u32>)>| v[0].clone();
+            assert_eq!(qual(values), qual(&input[id]), "DISABLE_SORT={sort}: {id}");
+        }
+        fs::remove_file(lifted).expect("clean");
+        fs::remove_file(rejected).expect("clean");
+    }
+    fs::remove_dir_all(dir).expect("clean");
+}
+
+/// CombineGenotypingArrayVcfs writes a `.bcf` with each input's stored
+/// `FORMAT` floats (`BAF` 0.0419, which prints `0.042`) in the column its
+/// sample takes, and `AF` as the `float` of `AC / AN`, which Picard's
+/// `calculateChromosomeCounts` holds as a `Double`.
+#[test]
+fn combine_keeps_the_stored_floats_in_a_bcf() {
+    let dir = fresh_dir("combine");
+    // The SNPs alone: Picard's BCF writer fails on a later input's allele
+    // of more than one base in a biallelic record.
+    let snps = |name: &str| -> PathBuf {
+        let text = fs::read_to_string(root().join(format!("tests/data/vcf_combine/{name}.vcf")))
+            .expect("fixture");
+        let kept: String = text
+            .lines()
+            .filter(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                l.starts_with('#') || (f[3].len() == 1 && f[4].len() == 1)
+            })
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let path = dir.join(format!("{name}.vcf"));
+        fs::write(&path, kept).expect("snps");
+        path
+    };
+    let (a, b) = (dir.join("well_0.bcf"), dir.join("well_1.bcf"));
+    bcf_of(&snps("well_0").display().to_string(), &a);
+    bcf_of(&snps("well_1").display().to_string(), &b);
+    let out = dir.join("c.bcf");
+    ok(&bammetrics(&[
+        "CombineGenotypingArrayVcfs",
+        &format!("I={}", a.display()),
+        &format!("I={}", b.display()),
+        &format!("O={}", out.display()),
+    ]));
+    let combined = stored(&out);
+    let mut inputs = stored(&a);
+    for (id, values) in stored(&b) {
+        inputs.entry(id).or_default().extend(values);
+    }
+    let baf = 0.0419f32.to_bits();
+    let mut seen = false;
+    for (id, values) in &combined {
+        for (key, bits) in values {
+            if key.starts_with("INFO/") || key == "QUAL" {
+                continue;
+            }
+            let given = inputs[id].iter().find(|(k, _)| k == key);
+            assert_eq!(Some(bits), given.map(|(_, b)| b), "{id} {key}");
+            seen |= bits.contains(&baf);
+        }
+    }
+    assert!(seen, "a BAF that prints otherwise: {combined:?}");
+    // `AF` of each record against `AC` and `AN` of its line.
+    let mut reader = bammetrics_core::bcf::BcfReader::open(&out).expect("opens");
+    let (mut line, mut side) = (String::new(), None);
+    let mut thirds = 0;
+    while reader.next_line(&mut line, &mut side).expect("reads") {
+        let info = line.split('\t').nth(7).expect("INFO");
+        let get = |key: &str| {
+            info.split(';')
+                .find_map(|e| e.strip_prefix(&format!("{key}=")))
+                .map(str::to_owned)
+        };
+        let (Some(ac), Some(an)) = (get("AC"), get("AN")) else {
+            continue;
+        };
+        let an: f64 = an.parse().expect("AN");
+        let expected: Vec<f32> = ac
+            .split(',')
+            .map(|c| (c.parse::<f64>().expect("AC") / an) as f32)
+            .collect();
+        let af = side.as_ref().expect("side").float("AF", None, 0);
+        assert_eq!(af.map(f32::to_bits), Some(expected[0].to_bits()), "{line}");
+        thirds += usize::from(an == 3.0 || an == 6.0);
+    }
+    assert!(thirds > 0, "an AN whose AF prints otherwise");
+    fs::remove_dir_all(dir).expect("clean");
+}
+
+/// `chain X.bcf + rename-sample-in-vcf + write r.bcf` writes the bytes the
+/// staged tool writes into a BCF: Picard's missing genotype under the
+/// decoded genotype's keys (`GT`, `DP`, `GQ` all missing), not the `GT`
+/// alone of the line the rename hands on.
+#[test]
+fn rename_sample_bcf_to_bcf_chained_equals_staged() {
+    let dir = fresh_dir("rename-bcf");
+    let staged = dir.join("staged.bcf");
+    ok(&bammetrics(&[
+        "RenameSampleInVcf",
+        "I=tests/data/bcf/truth.bcf",
+        "NEW_SAMPLE_NAME=X",
+        &format!("O={}", staged.display()),
+    ]));
+    let chained = dir.join("chained.bcf");
+    ok(&bammetrics(&[
+        "chain",
+        "tests/data/bcf/truth.bcf",
+        "+",
+        "rename-sample-in-vcf",
+        "--new-sample-name",
+        "X",
+        "+",
+        "write",
+        &chained.display().to_string(),
+    ]));
+    assert_eq!(read(&chained), read(&staged), "+ write");
+    let short = dir.join("short.bcf");
+    ok(&bammetrics(&[
+        "chain",
+        "tests/data/bcf/truth.bcf",
+        "rename-sample-in-vcf",
+        "--new-sample-name",
+        "X",
+        "-o",
+        &short.display().to_string(),
+    ]));
+    assert_eq!(read(&short), read(&staged), "-o r.bcf");
+    fs::remove_dir_all(dir).expect("clean");
+}

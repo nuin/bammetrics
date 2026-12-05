@@ -188,6 +188,7 @@ fn the_index_follows_the_dictionary() {
 fn renamed(text: &str, new: &str) -> (Renamed, Vec<VcfLine>) {
     let mut reader = text.as_bytes();
     let mut header = Arc::new(VcfHeader::read(&mut reader).expect("header"));
+    let input = Arc::clone(&header);
     let subset = make_edit(&mut header, new);
     let lines = text
         .lines()
@@ -196,6 +197,7 @@ fn renamed(text: &str, new: &str) -> (Renamed, Vec<VcfLine>) {
         .collect();
     let transform = Renamed {
         renamed: false,
+        input,
         subset,
         output: header,
         counters: Counters::default(),

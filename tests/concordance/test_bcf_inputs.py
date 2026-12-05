@@ -135,6 +135,14 @@ def data(tmp_path_factory):
     sources["lift_af_bcf"] = root / "lift_af.vcf"
     for name in ("three_0", "three_1", "three_2"):
         sources[f"{name}_bcf"] = arrays[name]
+    # The SNPs of the combine fixtures: FORMAT floats of four digits (BAF 0.0419 prints
+    # 0.042) and AF thirds, which a BCF holds as floats the printed text does not give.
+    for name in ("well_0", "well_1"):
+        text = (REPO / "tests" / "data" / "vcf_combine" / f"{name}.vcf").read_text()
+        kept = [l for l in text.splitlines() if l.startswith("#")
+                or (len(l.split("\t")[3]) == 1 and len(l.split("\t")[4]) == 1)]
+        (root / f"{name}_snps.vcf").write_text("\n".join(kept) + "\n")
+        sources[f"{name}_snps_bcf"] = root / f"{name}_snps.vcf"
     (root / "high_gq.vcf").write_text(HIGH_GQ)
     sources["high_gq_bcf"] = root / "high_gq.vcf"
     files = Inputs(root, sources)
@@ -269,6 +277,22 @@ CASES = {
     "gather_bcf": ("GatherVcfs", ["I={calls_bcf}", "O={out}/g.bcf"]),
     "sort_ooo": ("SortVcf", ["I={ooo_bcf}", "O={out}/s.vcf"]),
     "sort_ooo_bcf": ("SortVcf", ["I={ooo_bcf}", "O={out}/s.bcf"]),
+    # Floats the printed line does not give back (QD 1.99999988 prints 2.00): Picard's
+    # VariantContext keeps them to the BCF writer, unless its sort spills them as text.
+    "sort_qd_bcf": ("SortVcf", ["I={qd_bcf}", "O={out}/s.bcf"]),
+    "sort_qd_spilled_bcf": ("SortVcf", ["I={qd_bcf}", "MAX_RECORDS_IN_RAM=1",
+                                        "O={out}/s.bcf"]),
+    "merge_qd_bcf": ("MergeVcfs", ["I={qd_bcf}", "O={out}/m.bcf"]),
+    "liftover_af_bcf": ("LiftoverVcf", ["I={lift_af_bcf}", "O={out}/l.bcf",
+                                        "REJECT={out}/r.bcf", "C={chain_txt}",
+                                        "R={tgt_fa}"]),
+    "liftover_af_unsorted_bcf": ("LiftoverVcf", ["I={lift_af_bcf}", "O={out}/l.bcf",
+                                                 "REJECT={out}/r.bcf", "C={chain_txt}",
+                                                 "R={tgt_fa}", "DISABLE_SORT=true",
+                                                 "CREATE_INDEX=false"]),
+    "combine_floats_bcf": ("CombineGenotypingArrayVcfs", ["I={well_0_snps_bcf}",
+                                                          "I={well_1_snps_bcf}",
+                                                          "O={out}/c.bcf"]),
     "merge": ("MergeVcfs", ["I={calls_bcf}", "O={out}/m.vcf"]),
     "merge_bcf": ("MergeVcfs", ["I={calls_bcf}", "O={out}/m.bcf"]),
     "liftover_nosamples": ("LiftoverVcf", ["I={lift_nosamples_bcf}", "O={out}/l.vcf",

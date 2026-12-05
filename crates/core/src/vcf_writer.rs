@@ -283,6 +283,9 @@ pub struct VcfWriter {
     bcf: Option<BcfState>,
     /// One encoder per input of a merge ([`VcfWriter::read_inputs`]).
     encoders: Vec<Encoder>,
+    /// The encoder of the lines a rename left under their input header
+    /// ([`crate::bcf::RenamedFrom`]), with that header.
+    renamed: Option<(Arc<VcfHeader>, Encoder)>,
     options: VcfOptions,
     /// The dictionary of the `.tbi` when it is not the header's
     /// (`SplitVcfs SEQUENCE_DICTIONARY`).
@@ -396,6 +399,7 @@ impl VcfWriter {
             own: Encoder::new(&header),
             bcf,
             encoders: Vec::new(),
+            renamed: None,
             header,
             options,
             dictionary,
@@ -575,6 +579,33 @@ impl VcfWriter {
     /// BCF, a line read from a BCF writes the record it was read from
     /// while it prints the same ([`crate::bcf::SideRecord`]).
     pub fn write_record(&mut self, line: &crate::stage::variant::VcfLine) -> Result<()> {
+        let renamed = line
+            .side
+            .as_ref()
+            .and_then(|side| side.renamed.as_ref())
+            .filter(|r| self.bcf.is_some() && r.text_hash == crate::bcf::text_hash(&line.text));
+        if let Some(renamed) = renamed {
+            // As the staged tool writes a BCF from a BCF: the line as read,
+            // under the header it was read under.
+            let fresh = !matches!(&self.renamed, Some((h, _)) if Arc::ptr_eq(h, &renamed.header));
+            if fresh {
+                let mut encoder = Encoder::new_for(&renamed.header, &self.header);
+                encoder.allow_missing_fields(self.encoder.allows_missing_fields());
+                self.renamed = Some((Arc::clone(&renamed.header), encoder));
+            }
+            let (_, encoder) = self.renamed.as_ref().expect("set above");
+            return Self::put(
+                encoder,
+                &self.header,
+                &self.path,
+                &mut self.out,
+                &mut self.bcf,
+                &mut self.line,
+                &mut self.records,
+                &renamed.line,
+                line.side.as_deref(),
+            );
+        }
         Self::put(
             &self.encoder,
             &self.header,

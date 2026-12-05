@@ -304,11 +304,10 @@ pub fn merge(opts: &Options) -> Result<()> {
     );
     let mut writer =
         VcfWriter::create_indexed_by(&opts.output, Arc::new(merged), options, Some(index))?;
-    let merging = MergingLines::new(lines, comparator)?;
+    let mut merging = MergingLines::new(lines, comparator)?;
     writer.read_inputs(&merging.headers().collect::<Vec<_>>());
-    for item in merging {
-        let (input, line) = item?;
-        writer.write_line_from(input, &line)?;
+    while let Some(merged) = merging.next_record()? {
+        writer.write_line_from_with(merged.input, &merged.line, merged.side.as_deref())?;
     }
     writer.finish()?;
     Ok(())
