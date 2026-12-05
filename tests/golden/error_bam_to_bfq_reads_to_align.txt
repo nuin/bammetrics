@@ -1,0 +1,12 @@
+## argv
+BamToBfq
+I=tests/data/markdup.bam
+ANALYSIS_DIR=OUT
+F=FC
+PE=false
+NUM=5
+## exit
+1
+## stdout
+## stderr
+bammetrics: picard.PicardException: Input file (ROOT/tests/data/markdup.bam) needs to be sorted by queryname.

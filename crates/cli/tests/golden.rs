@@ -287,6 +287,11 @@ fn documented_sort_gff_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_bam_to_bfq_commands_on_the_fixtures() {
+    check(BAM_TO_BFQ_CASES);
+}
+
+#[test]
 fn documented_find_mendelian_violations_commands_on_the_fixtures() {
     check(MENDELIAN_CASES);
 }
@@ -444,6 +449,7 @@ fn case_names_are_unique() {
         .chain(SORT_VCF_CASES)
         .chain(LIFTOVER_VCF_CASES)
         .chain(SORT_GFF_CASES)
+        .chain(BAM_TO_BFQ_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)
         .chain(COMBINE_ARRAYS_CASES)

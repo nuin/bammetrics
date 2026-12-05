@@ -1597,6 +1597,25 @@ pub const SORT_GFF_CASES: &[Case] = &[
     case!("error_chain_sort_gff", "chain", "MD", "sort-gff", "-o", "OUT/r"),
 ];
 
+/// `BamToBfq` (wave W22): the Picard face and the verb on a single-end and a
+/// paired fixture, chunk files, a CRAM with `R=`, and the errors Picard
+/// gives before or at the first record. Each `.bfq` is recorded decoded.
+#[rustfmt::skip]
+pub const BAM_TO_BFQ_CASES: &[Case] = &[
+    case!("picard_bam_to_bfq", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC", "L=1", "PE=false"),
+    case!("picard_bam_to_bfq_paired_chunks", "BamToBfq", "I=IS", "ANALYSIS_DIR=OUT", "OUTPUT_FILE_PREFIX=ins", "PE=true", "CHUNK=2"),
+    case!("picard_bam_to_bfq_options", "BamToBfq", "I=MD_SAM", "ANALYSIS_DIR=OUT", "F=FC", "PE=false", "RB=M1", "BASES_TO_WRITE=40", "CLIP_ADAPTERS=false", "NONPF=true", "COMPRESSION_LEVEL=1"),
+    case!("picard_bam_to_bfq_cram", "BamToBfq", "I=IS_CRAM", "R=REF", "ANALYSIS_DIR=OUT", "F=FC", "PE=true"),
+    case!("verb_bam_to_bfq", "bam-to-bfq", "IS", "-o", "OUT/bfq", "--output-file-prefix", "v", "--paired-run", "--read-chunk-size", "5"),
+    case!("verb_bam_to_bfq_analysis_dir", "bam-to-bfq", "MD", "--analysis-dir", "OUT", "-F", "FC", "--no-paired-run", "--read-name-prefix", "M1:"),
+    case!("error_bam_to_bfq_paired_names", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC", "PE=true"),
+    case!("error_bam_to_bfq_reads_to_align", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC", "PE=false", "NUM=5"),
+    case!("error_bam_to_bfq_no_paired_run", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC"),
+    case!("error_bam_to_bfq_prefix_and_flowcell", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC", "OUTPUT_FILE_PREFIX=x", "PE=false"),
+    case!("error_bam_to_bfq_missing_directory", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT/missing", "F=FC", "PE=false"),
+    case!("error_bam_to_bfq_no_directory", "bam-to-bfq", "MD", "-F", "FC", "--no-paired-run"),
+];
+
 /// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
 /// verb, shards given out of order, a list, `COMMENT`, the errors and the
 /// chain refusal on both stream kinds.
@@ -1977,6 +1996,13 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
             text.push_str(&bcf_text(&path));
             continue;
         }
+        // A bfq file is one gzip member whose bytes depend on the deflater;
+        // it is recorded as its records, inflated and decoded
+        // (tests/concordance/test_bam_to_bfq.py holds them to Picard's).
+        if name.ends_with(".bfq") {
+            text.push_str(&bfq_text(&path));
+            continue;
+        }
         // A block-compressed VCF is recorded as its text, its .tbi as a
         // line: the index holds offsets into the compressed bytes, and
         // tests/concordance/test_vcf_writer.py holds its queries to Picard's.
@@ -2035,6 +2061,39 @@ pub fn bcf_text(path: &Path) -> String {
     while lines.next_line(&mut line).expect("a BCF record") {
         text.push_str(&line);
         text.push('\n');
+    }
+    text
+}
+
+/// The records of a bfq file, inflated: one line per record with the name,
+/// the base count and the bytes in hex; the deflated bytes, which are the
+/// deflater's, are not recorded.
+pub fn bfq_text(path: &Path) -> String {
+    use std::io::Read;
+    let file = fs::File::open(path).expect("open the bfq file");
+    let mut data = Vec::new();
+    bammetrics_core::gzip::GzipReader::new(std::io::BufReader::new(file))
+        .read_to_end(&mut data)
+        .expect("inflate the bfq file");
+    let int = |at: usize| {
+        usize::try_from(i32::from_le_bytes(data[at..at + 4].try_into().expect("4")))
+            .expect("positive")
+    };
+    let (mut at, mut text) = (0, String::new());
+    while at < data.len() {
+        let name_length = int(at);
+        let name = String::from_utf8_lossy(&data[at + 4..at + 3 + name_length]).into_owned();
+        at += 4 + name_length;
+        let count = int(at);
+        let bytes: String = data[at + 4..at + 4 + count]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        text.push_str(&format!("{name}\t{count}\t{bytes}\n"));
+        at += 4 + count;
+    }
+    if text.is_empty() {
+        text.push_str("<no record>\n");
     }
     text
 }
@@ -2497,6 +2556,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         SORT_VCF_CASES,
         LIFTOVER_VCF_CASES,
         SORT_GFF_CASES,
+        BAM_TO_BFQ_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,
