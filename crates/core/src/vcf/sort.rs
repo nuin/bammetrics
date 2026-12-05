@@ -237,6 +237,7 @@ mod tests {
             }),
             renamed: None,
             checked_info: true,
+            genotype_error: None,
         }
     }
 
