@@ -1,0 +1,10 @@
+## argv
+RevertSam
+I=tests/data/revert.bam
+O=OUT/reverted.bam
+SORT_ORDER=unknown
+## exit
+1
+## stdout
+## stderr
+bammetrics: SORT_ORDER=unknown on an input whose order is coordinate: htsjdk sorts unknown with no comparator and Picard fails at close with a ClassCastException; give another SORT_ORDER

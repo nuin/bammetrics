@@ -510,6 +510,19 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "unaligns a SAM, BAM or CRAM as Picard's RevertSam does: -o gets every primary \
+             record with QUAL restored from OQ, no duplicate flag, no placement, CIGAR or mate, \
+             reverse-strand reads reverse complemented and hard clips restored, in --sort-order \
+             (default queryname). With --output-by-readgroup, -o is a directory that gets one \
+             file per read group, or --output-map names each file and -o is left out.",
+        ),
+        writes: "BAM",
+        reads: &["OUTPUT_MAP"],
+        optional_output: true,
+        ..verb("revert-sam", "RevertSam", Files::Bam)
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \

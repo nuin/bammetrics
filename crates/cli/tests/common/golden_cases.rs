@@ -975,6 +975,33 @@ pub const READ_GROUP_CASES: &[Case] = &[
     case!("error_chain_revert_original_base_qualities_examine", "chain", "RV", "+", "revert-original-base-qualities-and-add-mate-cigar", "--max-records-to-examine", "0", "+", "write", "OUT/out.bam"),
 ];
 
+/// `RevertSam` (`crates/core/src/revert_sam.rs`): the Picard face on BAM,
+/// SAM text and CRAM, every order, the tag lists, the header overrides,
+/// `SANITIZE`, a file per read group, the verb, the errors.
+#[rustfmt::skip]
+pub const REVERT_SAM_CASES: &[Case] = &[
+    case!("picard_revert_sam", "RevertSam", "I=RV", "O=OUT/reverted.bam"),
+    case!("picard_revert_sam_sam_text", "RevertSam", "I=RV_SAM", "O=OUT/reverted.sam", "SORT_ORDER=coordinate"),
+    case!("picard_revert_sam_markdup", "RevertSam", "I=MD", "O=OUT/reverted.sam", "SORT_ORDER=unsorted", "ATTRIBUTE_TO_CLEAR=RX", "RV=null", "SAMPLE_ALIAS=sample9"),
+    case!("picard_revert_sam_keep_alignment", "RevertSam", "I=MD", "O=OUT/reverted.sam", "REMOVE_ALIGNMENT_INFORMATION=false", "RESTORE_HARDCLIPS=false", "REMOVE_DUPLICATE_INFORMATION=false", "RESTORE_ORIGINAL_QUALITIES=false"),
+    case!("picard_revert_sam_cram", "RevertSam", "I=IS_CRAM", "R=REF", "O=OUT/reverted.bam", "SORT_ORDER=duplicate", "CREATE_MD5_FILE=true"),
+    case!("picard_revert_sam_sanitize", "RevertSam", "I=MD", "O=OUT/reverted.sam", "SANITIZE=true", "KEEP_FIRST_DUPLICATE=true", "MAX_DISCARD_FRACTION=0.5"),
+    case!("picard_revert_sam_by_read_group", "RevertSam", "I=RV", "O=OUT", "OUTPUT_BY_READGROUP=true"),
+    case!("picard_revert_sam_by_read_group_sam", "RevertSam", "I=MD", "O=OUT", "OBR=true", "OBRFF=sam", "SORT_ORDER=coordinate"),
+    case!("verb_revert_sam", "revert-sam", "OXOG", "-o", "OUT/reverted.bam", "--sort-order", "queryname", "--max-records-in-ram", "7"),
+    case!("verb_revert_sam_by_read_group", "revert-sam", "RV_SAM", "-o", "OUT", "--output-by-readgroup", "--sanitize", "--max-discard-fraction", "1"),
+    case!("error_revert_sam_no_output", "RevertSam", "I=RV"),
+    case!("error_revert_sam_validation", "RevertSam", "I=RV", "O=OUT", "SANITIZE=true", "SORT_ORDER=coordinate", "KEEP_FIRST_DUPLICATE=true"),
+    case!("error_revert_sam_unknown_order", "RevertSam", "I=RV", "O=OUT/reverted.bam", "SORT_ORDER=unknown"),
+    case!("error_revert_sam_hardclips", "RevertSam", "I=RV", "O=OUT/reverted.bam", "REMOVE_ALIGNMENT_INFORMATION=false"),
+    case!("error_revert_sam_library_name", "RevertSam", "I=MD", "O=OUT/reverted.bam", "LIBRARY_NAME=lib9"),
+    case!("error_revert_sam_sanitize_discards", "RevertSam", "I=MD", "O=OUT/reverted.bam", "SANITIZE=true"),
+    case!("error_revert_sam_reverse_integer", "RevertSam", "I=RV", "O=OUT/reverted.bam", "RV=MQ", "SORT_ORDER=unsorted"),
+    case!("error_revert_sam_input_output", "RevertSam", "I=RV", "O=RV"),
+    case!("error_revert_sam_by_read_group_file", "RevertSam", "I=RV", "O=OUT/reverted.bam", "OBR=true"),
+    case!("error_verb_revert_sam_cram_per_read_group", "revert-sam", "RV", "-o", "OUT", "--output-by-readgroup", "--output-by-readgroup-file-format", "cram"),
+];
+
 /// `SplitSamByLibrary` and `SplitSamByNumberOfReads`
 /// (`crates/core/src/split_sam.rs`): the Picard face, the verbs, SAM text
 /// and CRAM in, the errors, the split as a chain step.
@@ -2548,6 +2575,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         CLEAN_SAM_CASES,
         SET_NM_CASES,
         READ_GROUP_CASES,
+        REVERT_SAM_CASES,
         SPLIT_CASES,
         GATHER_CHECKSUM_CASES,
         SNVQ_UMI_CASES,

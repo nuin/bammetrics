@@ -453,6 +453,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::sort_gff::TOOL,
     &crate::fastq_to_sam::TOOL,
     &crate::sam_to_fastq::TOOL,
+    &crate::revert_sam::TOOL,
     &crate::sam_to_fastq::WITH_TAGS_TOOL,
 ];
 
@@ -1616,7 +1617,8 @@ mod tests {
         for tool in TOOLS {
             for opt in tool.table() {
                 let name = opt.picard();
-                let looks_written = name.contains("OUT")
+                // OUTPUT_MAP (RevertSam) is a table the tool reads.
+                let looks_written = (name.contains("OUT") && name != "OUTPUT_MAP")
                     || name.starts_with("PER_")
                     || name == "GAPS_FILE"
                     || name == "REJECT"

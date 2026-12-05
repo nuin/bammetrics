@@ -1848,3 +1848,40 @@ sam_to_fastq <- function(input, output = NULL, second_end_fastq = NULL, unpaired
 sam_to_fastq_with_tags <- function(input, output = NULL, second_end_fastq = NULL, unpaired_fastq = NULL, output_per_rg = NULL, compress_outputs_per_rg = NULL, rg_tag = NULL, output_dir = NULL, re_reverse = NULL, interleave = NULL, include_non_pf_reads = NULL, clipping_attribute = NULL, clipping_action = NULL, clipping_min_length = NULL, read1_trim = NULL, read1_max_bases_to_write = NULL, read2_trim = NULL, read2_max_bases_to_write = NULL, quality = NULL, include_non_primary_alignments = NULL, sequence_tag_group = NULL, quality_tag_group = NULL, tag_group_seperator = NULL, compress_outputs_per_tag_group = NULL, compression_level = NULL, create_md5_file = NULL, validation_stringency = NULL, reference_sequence = NULL) {
   .bm_tool("SamToFastqWithTags", list(INPUT = input, FASTQ = output, SECOND_END_FASTQ = second_end_fastq, UNPAIRED_FASTQ = unpaired_fastq, OUTPUT_PER_RG = output_per_rg, COMPRESS_OUTPUTS_PER_RG = compress_outputs_per_rg, RG_TAG = rg_tag, OUTPUT_DIR = output_dir, RE_REVERSE = re_reverse, INTERLEAVE = interleave, INCLUDE_NON_PF_READS = include_non_pf_reads, CLIPPING_ATTRIBUTE = clipping_attribute, CLIPPING_ACTION = clipping_action, CLIPPING_MIN_LENGTH = clipping_min_length, READ1_TRIM = read1_trim, READ1_MAX_BASES_TO_WRITE = read1_max_bases_to_write, READ2_TRIM = read2_trim, READ2_MAX_BASES_TO_WRITE = read2_max_bases_to_write, QUALITY = quality, INCLUDE_NON_PRIMARY_ALIGNMENTS = include_non_primary_alignments, SEQUENCE_TAG_GROUP = sequence_tag_group, QUALITY_TAG_GROUP = quality_tag_group, TAG_GROUP_SEPERATOR = tag_group_seperator, COMPRESS_OUTPUTS_PER_TAG_GROUP = compress_outputs_per_tag_group, COMPRESSION_LEVEL = compression_level, CREATE_MD5_FILE = create_md5_file, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
 }
+
+#' RevertSam: no rows; OUTPUT gets every primary record unaligned: QUAL restored from OQ,
+#' the duplicate flag cleared, reverse-strand reads reverse complemented, no placement,
+#' CIGAR or mate, hard clips restored from XB and XQ, the alignment tags cleared, in
+#' SORT_ORDER (default queryname): a BAM, SAM text for a name ending in .sam, or a CRAM
+#' (with REFERENCE_SEQUENCE) for one ending in .cram. With OUTPUT_BY_READGROUP, one file
+#' per read group.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param output_map character (Picard OUTPUT_MAP)
+#' @param output_by_readgroup logical (Picard OUTPUT_BY_READGROUP)
+#' @param output_by_readgroup_file_format character (Picard OUTPUT_BY_READGROUP_FILE_FORMAT)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param restore_original_qualities logical (Picard RESTORE_ORIGINAL_QUALITIES)
+#' @param remove_duplicate_information logical (Picard REMOVE_DUPLICATE_INFORMATION)
+#' @param remove_alignment_information logical (Picard REMOVE_ALIGNMENT_INFORMATION)
+#' @param attribute_to_clear character vector (Picard ATTRIBUTE_TO_CLEAR)
+#' @param attribute_to_reverse character vector (Picard ATTRIBUTE_TO_REVERSE)
+#' @param attribute_to_reverse_complement character vector (Picard ATTRIBUTE_TO_REVERSE_COMPLEMENT)
+#' @param restore_hardclips logical (Picard RESTORE_HARDCLIPS)
+#' @param sanitize logical (Picard SANITIZE)
+#' @param max_discard_fraction numeric (Picard MAX_DISCARD_FRACTION)
+#' @param keep_first_duplicate logical (Picard KEEP_FIRST_DUPLICATE)
+#' @param sample_alias character (Picard SAMPLE_ALIAS)
+#' @param library_name character (Picard LIBRARY_NAME)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+revert_sam <- function(input, output = NULL, output_map = NULL, output_by_readgroup = NULL, output_by_readgroup_file_format = NULL, sort_order = NULL, restore_original_qualities = NULL, remove_duplicate_information = NULL, remove_alignment_information = NULL, attribute_to_clear = NULL, attribute_to_reverse = NULL, attribute_to_reverse_complement = NULL, restore_hardclips = NULL, sanitize = NULL, max_discard_fraction = NULL, keep_first_duplicate = NULL, sample_alias = NULL, library_name = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("RevertSam", list(INPUT = input, OUTPUT = output, OUTPUT_MAP = output_map, OUTPUT_BY_READGROUP = output_by_readgroup, OUTPUT_BY_READGROUP_FILE_FORMAT = output_by_readgroup_file_format, SORT_ORDER = sort_order, RESTORE_ORIGINAL_QUALITIES = restore_original_qualities, REMOVE_DUPLICATE_INFORMATION = remove_duplicate_information, REMOVE_ALIGNMENT_INFORMATION = remove_alignment_information, ATTRIBUTE_TO_CLEAR = attribute_to_clear, ATTRIBUTE_TO_REVERSE = attribute_to_reverse, ATTRIBUTE_TO_REVERSE_COMPLEMENT = attribute_to_reverse_complement, RESTORE_HARDCLIPS = restore_hardclips, SANITIZE = sanitize, MAX_DISCARD_FRACTION = max_discard_fraction, KEEP_FIRST_DUPLICATE = keep_first_duplicate, SAMPLE_ALIAS = sample_alias, LIBRARY_NAME = library_name, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}

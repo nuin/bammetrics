@@ -126,6 +126,11 @@ fn documented_read_group_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_revert_sam_commands_on_the_fixtures() {
+    check(REVERT_SAM_CASES);
+}
+
+#[test]
 fn documented_split_commands_on_the_fixtures() {
     check(SPLIT_CASES);
 }
@@ -426,6 +431,7 @@ fn case_names_are_unique() {
         .chain(CLEAN_SAM_CASES)
         .chain(SET_NM_CASES)
         .chain(READ_GROUP_CASES)
+        .chain(REVERT_SAM_CASES)
         .chain(SPLIT_CASES)
         .chain(GATHER_CHECKSUM_CASES)
         .chain(SNVQ_UMI_CASES)

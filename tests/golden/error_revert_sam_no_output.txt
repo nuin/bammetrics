@@ -1,0 +1,8 @@
+## argv
+RevertSam
+I=tests/data/revert.bam
+## exit
+1
+## stdout
+## stderr
+bammetrics: Option 'OUTPUT' is required unless any of [OUTPUT_MAP] are specified.

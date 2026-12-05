@@ -1,0 +1,10 @@
+## argv
+RevertSam
+I=tests/data/markdup.bam
+O=OUT/reverted.bam
+SANITIZE=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: Discarded 64.706% which is above MAX_DISCARD_FRACTION of 1.000%
