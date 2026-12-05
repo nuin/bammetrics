@@ -389,6 +389,20 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
              r.vcf.gz, or -o r.bcf)",
         );
     }
+    if verb.class == bammetrics_core::sam_to_fastq::TOOL.name
+        || verb.class == bammetrics_core::sam_to_fastq::WITH_TAGS_TOOL.name
+    {
+        return usage(format!(
+            "{place}: {} writes FASTQ files, and a chain hands no FASTQ on yet: it cannot be \
+             a step",
+            verb.class
+        ))
+        .hint(format!(
+            "write the stream to a BAM, then convert it: bammetrics chain BAM + ... + write \
+             out.bam; bammetrics {} out.bam -o r1.fastq --second-end-fastq r2.fastq",
+            verb.name
+        ));
+    }
     if verb.class == bammetrics_core::compare_sams::TOOL.name {
         return usage(format!(
             "{place}: {} compares two files and a chain hands on the records of one: it cannot \

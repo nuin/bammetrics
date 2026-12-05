@@ -451,6 +451,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::vcf_format_converter::TOOL,
     &crate::extract_sequences::TOOL,
     &crate::sort_gff::TOOL,
+    &crate::sam_to_fastq::TOOL,
+    &crate::sam_to_fastq::WITH_TAGS_TOOL,
 ];
 
 /// The tool named `name`.

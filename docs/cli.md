@@ -3063,6 +3063,97 @@ where no later feature links to an earlier one.
 - Python `sort_gff("genes.gff3", output="sorted.gff3")` returns one row: `features`, the
   count written.
 
+### sam-to-fastq
+
+```bash
+bammetrics sam-to-fastq reads.bam -o r1.fastq --second-end-fastq r2.fastq --unpaired-fastq u.fastq
+bammetrics sam-to-fastq reads.bam -o r.fastq.gz --interleave true
+bammetrics sam-to-fastq reads.bam --output-per-rg true --output-dir fastq/
+bammetrics SamToFastq I=reads.bam F=r1.fastq F2=r2.fastq CLIPPING_ATTRIBUTE=XT CLIPPING_ACTION=X
+```
+
+Picard 3.5.0's `SamToFastq`: the reads of a SAM, BAM or CRAM as FASTQ, `@NAME/1` and
+`@NAME/2` for the ends of a pair, `@NAME` for a read not flagged paired, `+` alone, phred+33
+qualities (`*` for a read without bases or qualities).
+
+- One read of the input, no sort. A record flagged paired waits, keyed by its name, until a
+  record of the same name comes: the pair is then written, first of pair to `-o` (`FASTQ`)
+  and second of pair to `--second-end-fastq`, or both to `-o` with `--interleave true`. So
+  the files of a coordinate-sorted input hold the pairs in the order their second records
+  come. A read not flagged paired goes to `--unpaired-fastq`, else to `-o`. A pair with
+  neither `--second-end-fastq` nor `--interleave` exits 1 with Picard's `Input contains
+  paired reads but no SECOND_END_FASTQ specified.`
+- Secondary and supplementary records are skipped unless
+  `--include-non-primary-alignments true`, QC-failed ones unless
+  `--include-non-pf-reads true`. Two records of one name that are not one first and one
+  second of pair exit 1 with Picard's `Illegal mate state: NAME`.
+- Records still waiting at the end are never written: `--validation-stringency STRICT` (the
+  default) exits 1 with `SAM validation error: ERROR::MATE_NOT_FOUND:Found N unpaired
+  mates`, `LENIENT` prints `Ignoring SAM validation error: ...` and exits 0, `SILENT` says
+  nothing. The records waiting hold at most 4 GiB; past that the run exits 1 and names
+  `sort-sam --sort-order queryname`, which puts each pair together. Picard holds them
+  without a bound.
+- Each read, in Picard's order: `--clipping-attribute TAG` with `--clipping-action` (`X`
+  removes the bases and qualities from the tag's 1-based position on, `N` turns those bases
+  to `N`, an integer sets those qualities to it as Java's `(byte)` keeps it), counted in the
+  stored orientation, with `--clipping-min-length` moving a point under it to it (which keeps
+  one base less, as Picard does); then a record on the reverse strand reverse complemented
+  unless `--re-reverse false`; then `--read1-trim` or `--read2-trim` bases off the start;
+  then `--quality Q` end trimming (bwa's algorithm, one base kept at least); then
+  `--read1-max-bases-to-write` or `--read2-max-bases-to-write`. A cut outside the read, an
+  integer action over 93 and a clip tag that is no integer exit 1 with a sentence naming
+  the record and Java's exception.
+- `--output-per-rg true --output-dir DIR` writes `PU_1.fastq` per `@RG` line (or by ID with
+  `--rg-tag ID`), made before the first record, and `PU_2.fastq` at the first pair of the
+  read group, the name made safe as htsjdk's `makeFileNameSafe` makes it;
+  `--compress-outputs-per-rg true` names them `.fastq.gz`. A read group without `PU` exits 1
+  with Picard's `The selected RG_TAG: PU is not present in the header.`, a header without
+  `@RG` with Picard's sentence, a record without a read group of the header with a sentence
+  of bammetrics (Picard: `NullPointerException`). Two read groups whose names come out the
+  same exit 2 before the read; Picard writes one file over the other.
+- A name ending `.gz`, `.gzip` or `.bfq` is one gzip member at `--compression-level`
+  (default 5), deflated by zlib-rs: the text inflates to Picard's bytes, the deflated bytes
+  differ. `--create-md5-file true` writes `FILE.md5`, the MD5 of the FASTQ text, as Picard's
+  for a gzip file too.
+- Picard's parser and validation errors, with its sentences: `FASTQ` against
+  `--output-per-rg`, `--compress-outputs-per-rg` and `--output-dir`, the clipping pair,
+  `--unpaired-fastq` without `--second-end-fastq`, `--interleave` with it, `--rg-tag`.
+- Every file is written under a temporary name and renamed with the others after the last
+  record: a run that fails leaves none, where Picard leaves the files it opened. Two
+  options naming one file exit 2.
+- Not a chain step yet.
+- Python `sam_to_fastq("reads.bam", output="r1.fastq", second_end_fastq="r2.fastq")`
+  returns no row.
+
+### sam-to-fastq-with-tags
+
+```bash
+bammetrics sam-to-fastq-with-tags reads.bam -o r1.fastq --second-end-fastq r2.fastq \
+  --sequence-tag-group CR,UR --quality-tag-group CY,UY --tag-group-seperator -
+bammetrics SamToFastqWithTags I=reads.bam F=r1.fastq F2=r2.fastq STG=CR STG=CB,UR
+```
+
+Picard 3.5.0's `SamToFastqWithTags`: the files of `sam-to-fastq`, and one FASTQ per
+`--sequence-tag-group` (required, repeatable).
+
+- Group `i` is a comma list of tags (trimmed, split as Java splits it: `CR,UR,` is `CR` and
+  `UR`). Each read written by the main files gets a record there under the same header: the
+  `Z` values of its tags joined by `--tag-group-seperator` `i` (Picard's spelling; default
+  none) as bases, and as qualities the values of `--quality-tag-group` `i` joined by one `~`
+  per separator character, or without that option one `~` per base. The tags are written
+  as stored: no clip, trim, cut or reverse applies.
+- The file is the group with each comma made `_`, made safe, `.fastq` (`.fastq.gz` with
+  `--compress-outputs-per-tag-group true`), beside `-o`; with `--output-per-rg`, one per read
+  group in `--output-dir`, named `PU_GROUP.fastq`.
+- A tag the read lacks exits 1 with Picard's `Record: NAME does have a value for tag: TAG`,
+  a tag name that is not two characters with htsjdk's `String tag does not have length() ==
+  2`, a tag that is not text with a sentence of bammetrics. `--quality-tag-group` and
+  `--tag-group-seperator` are given once per group or not at all, Picard's sentences
+  otherwise.
+- Not a chain step yet.
+- Python `sam_to_fastq_with_tags("reads.bam", output="r1.fastq", second_end_fastq="r2.fastq",
+  sequence_tag_group=["CR"])` returns no row.
+
 ### report
 
 ```bash

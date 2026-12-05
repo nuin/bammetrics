@@ -21,6 +21,7 @@ const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
 const GFF: &str = "tests/data/sort_gff/h.gff3";
+const UBAM: &str = "tests/data/ubam_tags.bam";
 const TRIO: &str = "tests/data/mendelian/trio.vcf.gz";
 const PED: &str = "tests/data/mendelian/families.ped";
 const MT: &str = "tests/data/mt_copy_number.bam";
@@ -960,7 +961,34 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("nRecordsInMemory", "2")),
             picard_outputs: gff3,
         },
+        Case {
+            verb: "sam-to-fastq",
+            class: "SamToFastq",
+            verb_args: strings(&[UBAM, "--interleave", "true"]),
+            picard_args: strings(&[&format!("I={UBAM}"), "INTERLEAVE=true"]),
+            option: Some(("READ2_TRIM", "3")),
+            picard_outputs: fastq,
+        },
+        Case {
+            verb: "sam-to-fastq-with-tags",
+            class: "SamToFastqWithTags",
+            verb_args: strings(&[
+                UBAM,
+                "--interleave",
+                "true",
+                "--sequence-tag-group",
+                "CR,UR",
+            ]),
+            picard_args: strings(&[&format!("I={UBAM}"), "INTERLEAVE=true", "STG=CR,UR"]),
+            option: Some(("TAG_GROUP_SEPERATOR", "-")),
+            picard_outputs: fastq,
+        },
     ]
+}
+
+/// `SamToFastq` writes `FASTQ`, which the verb's `-o` names.
+fn fastq(out: &str) -> Vec<String> {
+    vec![format!("F={out}.fastq")]
 }
 
 /// htsjdk's GFF3 writer takes only a GFF3 name.
@@ -1021,6 +1049,7 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "combine-genotyping-array-vcfs"
         | "vcf-format-converter" => Some("vcf"),
         "sort-gff" => Some("gff3"),
+        "sam-to-fastq" | "sam-to-fastq-with-tags" => Some("fastq"),
         _ => None,
     }
 }

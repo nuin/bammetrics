@@ -1083,6 +1083,31 @@ pub const VERBS: &[Verb] = &[
         ],
         ..verb("sort-gff", "SortGff", Files::Bam)
     },
+    Verb {
+        about: Some(
+            "writes the reads of a SAM, BAM or CRAM as FASTQ, as Picard's SamToFastq does: \
+             single-end reads and first ends to -o, second ends to --second-end-fastq, as /1 \
+             and /2, a pair when its second record comes; or with --output-per-rg a FASTQ per \
+             read group in --output-dir. A name ending in .gz is gzip. The files are renamed \
+             into place after the last record; a run that fails leaves none.",
+        ),
+        writes: "FASTQ",
+        optional_output: true,
+        also_writes: &["SECOND_END_FASTQ", "UNPAIRED_FASTQ"],
+        ..verb("sam-to-fastq", "SamToFastq", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the FASTQ files of sam-to-fastq, and one more FASTQ per \
+             --sequence-tag-group whose bases are the values of those tags, as Picard's \
+             SamToFastqWithTags does: CR_UR.fastq for --sequence-tag-group CR,UR beside -o, \
+             qualities from --quality-tag-group or ~ per base.",
+        ),
+        writes: "FASTQ",
+        optional_output: true,
+        also_writes: &["SECOND_END_FASTQ", "UNPAIRED_FASTQ"],
+        ..verb("sam-to-fastq-with-tags", "SamToFastqWithTags", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1141,6 +1166,22 @@ pub fn shared_flags() -> Vec<Flag> {
 impl Verb {
     pub fn tool(&self) -> &'static Tool {
         registry::find(self.class).expect("every verb names a registered tool")
+    }
+
+    /// The Picard option `-o` names for a [`Files::Bam`] verb: `OUTPUT`, or
+    /// the file row of a tool that has no `OUTPUT` (`sam-to-fastq` writes
+    /// `FASTQ`).
+    fn bam_output(&self) -> &'static str {
+        let tool = self.tool();
+        let rejects_output = tool
+            .table_with_rejected()
+            .iter()
+            .any(|o| o.picard() == "OUTPUT" && o.kind == Kind::Rejected);
+        if rejects_output {
+            tool.output_name()
+        } else {
+            "OUTPUT"
+        }
     }
 
     /// The help of `-o` for a verb whose one file is a BAM: what else the
@@ -1207,9 +1248,12 @@ impl Verb {
             flag.repeated = input.repeated;
             flags.push(flag);
         }
+        let bam_output = self.bam_output();
         let output_names: Vec<&'static str> = table
             .iter()
-            .filter(|o| o.kind == Kind::Output && self.files != Files::Bam)
+            .filter(|o| {
+                o.kind == Kind::Output && (self.files != Files::Bam || o.picard() == bam_output)
+            })
             .flat_map(|o| o.names.iter().copied())
             .chain(["OUTPUT", "O"])
             .collect();
@@ -1329,7 +1373,7 @@ impl Verb {
             let is_shared = shared.iter().any(|f| f.long == opt.kebab());
             // A BAM verb's `-o` is its `OUTPUT`; its metrics file row stays a flag.
             let output_row = match self.files {
-                Files::Bam => opt.picard() == "OUTPUT",
+                Files::Bam => opt.picard() == bam_output,
                 _ => opt.kind == Kind::Output,
             };
             if opt.picard() == "INPUT" || output_row || is_shared {
@@ -2097,7 +2141,11 @@ impl Verb {
     /// (`mark-duplicates --metrics-file`); false for a verb whose only
     /// file is the one `-o` names (`build-bam-index`).
     fn writes_metrics(&self) -> bool {
-        self.tool().table().iter().any(|o| o.kind == Kind::Output)
+        let bam_output = self.bam_output();
+        self.tool()
+            .table()
+            .iter()
+            .any(|o| o.kind == Kind::Output && o.picard() != bam_output)
     }
 
     /// The tool's file options for output `path`: `OUTPUT` for a
@@ -2119,7 +2167,7 @@ impl Verb {
         let tool = self.tool();
         let output = tool.output_name();
         if self.files == Files::Bam {
-            picard.push(format!("OUTPUT={}", path.display()));
+            picard.push(format!("{}={}", self.bam_output(), path.display()));
             return;
         }
         if self.files == Files::Single {
@@ -2321,10 +2369,12 @@ impl Verb {
             return Ok(());
         };
         let main_path = same_file_key(&main);
+        // A BAM verb's metrics file; a verb whose `-o` is the tool's own
+        // file row (`sam-to-fastq`) has none.
         let metrics = inv
             .output
             .iter()
-            .filter(|_| self.files == Files::Bam)
+            .filter(|_| self.files == Files::Bam && self.bam_output() == "OUTPUT")
             .cloned();
         let copies: Vec<PathBuf> = siblings.iter().map(|s| same_file_key(s)).collect();
         for further in self.further_outputs(inv).into_iter().chain(metrics) {
