@@ -1181,7 +1181,7 @@ impl VariantTransform for LiftTransform {
                     None => {
                         let text = encoded(&self.encoder, &self.output, &text)?;
                         self.counters.records_out += 1;
-                        kept.push(VcfLine { text });
+                        kept.push(VcfLine::text(text));
                     }
                 },
             }
@@ -1206,7 +1206,7 @@ impl VariantTransform for LiftTransform {
             };
             let text = encoded(&self.encoder, &self.output, &item?.line)?;
             self.counters.records_out += 1;
-            out.push(VcfLine { text });
+            out.push(VcfLine::text(text));
         }
         Ok(())
     }

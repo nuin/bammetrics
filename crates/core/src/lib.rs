@@ -14,6 +14,7 @@ pub mod bam_index_stats;
 pub mod bam_raw;
 pub mod bam_writer;
 pub mod base_distribution_by_cycle;
+pub mod bcf;
 pub mod bed_to_interval_list;
 pub mod bgzf_copy;
 pub mod blocks;

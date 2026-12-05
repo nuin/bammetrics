@@ -498,19 +498,22 @@ impl<R: BufRead> BufRead for CutBlock<R> {
     }
 }
 
-/// `path` as text lines under the caps, more than `max_header_lines`
-/// lines starting with `#` included: plain, or gzip when its first two
-/// bytes are the gzip magic, as `GZIPInputStream` reads a `.vcf.gz` for
-/// htsjdk. A gzip member whose header carries the BGZF `BC` extra field is
-/// read as BGZF; any other gzip member by member. One open: the first
-/// bytes are handed back in front of the rest, so a named pipe is read
-/// once.
-fn open_text(
-    path: &Path,
-    max_line_bytes: usize,
-    max_lines: u64,
-    max_header_lines: u64,
-) -> Result<Box<dyn BufRead + Send>> {
+/// What the first bytes of a variant file say it is.
+enum Opened {
+    /// Plain, gzip or BGZF text.
+    Text(Box<dyn BufRead + Send>),
+    /// A raw BCF (`BCF` magic), its bytes from the first.
+    Bcf(Box<dyn Read + Send>),
+    /// A gzip or BGZF file whose text starts with `BCF`: a BCF 2.2 as
+    /// bcftools writes it, which htsjdk reads raw and refuses.
+    InflatedBcf,
+}
+
+/// Open `path` and tell its kind from its first bytes. A gzip member whose
+/// header carries the BGZF `BC` extra field is read as BGZF; any other
+/// gzip member by member (`GZIPInputStream`). One open: the first bytes
+/// are handed back in front of the rest, so a named pipe is read once.
+fn open_input(path: &Path) -> Result<Opened> {
     let input = |source| Error::Input {
         path: path.to_path_buf(),
         source,
@@ -529,7 +532,10 @@ fn open_text(
     let gzip = read >= 2 && magic[..2] == [0x1f, 0x8b];
     let bgzf = read == magic.len() && magic[3] & 0x04 != 0 && magic[12..14] == *b"BC";
     let file = io::Cursor::new(magic[..read].to_vec()).chain(file);
-    let text: Box<dyn BufRead + Send> = if gzip && bgzf {
+    if crate::bcf::is_bcf(&magic[..read]) {
+        return Ok(Opened::Bcf(Box::new(io::BufReader::new(file))));
+    }
+    let mut text: Box<dyn BufRead + Send> = if gzip && bgzf {
         Box::new(CutBlock(noodles::bgzf::io::Reader::new(file)))
     } else if gzip {
         Box::new(io::BufReader::new(crate::gzip::GzipReader::new(
@@ -537,6 +543,39 @@ fn open_text(
         )))
     } else {
         Box::new(io::BufReader::new(file))
+    };
+    if gzip && text.fill_buf().is_ok_and(crate::bcf::is_bcf) {
+        return Ok(Opened::InflatedBcf);
+    }
+    Ok(Opened::Text(text))
+}
+
+/// The error of a BCF in gzip or BGZF: htsjdk's sentence for a stream with
+/// no BCF magic, as Picard reads the file raw.
+fn inflated_bcf(path: &Path) -> Error {
+    Error::Input {
+        path: path.to_path_buf(),
+        source: io::Error::other(crate::bcf::magic_not_found()),
+    }
+}
+
+/// `path` as text lines under the caps, more than `max_header_lines`
+/// lines starting with `#` included: plain, or gzip when its first two
+/// bytes are the gzip magic, as `GZIPInputStream` reads a `.vcf.gz` for
+/// htsjdk; a BCF (by its magic, whatever its name) as the VCF text htsjdk
+/// writes from it ([`crate::bcf`]).
+fn open_text(
+    path: &Path,
+    max_line_bytes: usize,
+    max_lines: u64,
+    max_header_lines: u64,
+) -> Result<Box<dyn BufRead + Send>> {
+    let text: Box<dyn BufRead + Send> = match open_input(path)? {
+        Opened::Text(text) => text,
+        Opened::Bcf(raw) => Box::new(crate::bcf::BcfText::new(
+            crate::bcf::BcfReader::from_reader(path, raw)?,
+        )),
+        Opened::InflatedBcf => return Err(inflated_bcf(path)),
     };
     Ok(Box::new(
         LineCap::new(text, max_line_bytes, max_lines).with_header_lines(max_header_lines),
@@ -732,24 +771,44 @@ const EMPTY_HEADER: &str = "##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUA
 
 pub struct VcfLines {
     path: PathBuf,
-    reader: Box<dyn BufRead + Send>,
+    source: LineSource,
     header: std::sync::Arc<VcfHeader>,
     raw: Vec<u8>,
     line: u64,
 }
 
+/// Where [`VcfLines`] takes its lines from.
+enum LineSource {
+    Text(Box<dyn BufRead + Send>),
+    /// A BCF: each record printed as htsjdk prints it, with its side
+    /// record.
+    Bcf(Box<crate::bcf::BcfReader>, Option<crate::bcf::SideRecord>),
+}
+
 impl VcfLines {
-    /// Open `path` (plain, gzip or BGZF by its first bytes) and read its
-    /// header.
+    /// Open `path` (plain, gzip or BGZF VCF, or a BCF, by its first bytes)
+    /// and read its header.
     pub fn open(path: &Path) -> Result<Self> {
-        let mut reader = open_text(path, MAX_LINE_BYTES, u64::MAX, u64::MAX)?;
-        let header = VcfHeader::read(&mut reader).map_err(|message| Error::Intervals {
-            path: path.to_path_buf(),
-            message,
-        })?;
+        let (source, header) = match open_input(path)? {
+            Opened::Text(text) => {
+                let mut reader: Box<dyn BufRead + Send> =
+                    Box::new(LineCap::new(text, MAX_LINE_BYTES, u64::MAX));
+                let header = VcfHeader::read(&mut reader).map_err(|message| Error::Intervals {
+                    path: path.to_path_buf(),
+                    message,
+                })?;
+                (LineSource::Text(reader), header)
+            }
+            Opened::Bcf(raw) => {
+                let reader = crate::bcf::BcfReader::from_reader(path, raw)?;
+                let header = reader.header().clone();
+                (LineSource::Bcf(Box::new(reader), None), header)
+            }
+            Opened::InflatedBcf => return Err(inflated_bcf(path)),
+        };
         Ok(Self {
             path: path.to_path_buf(),
-            reader,
+            source,
             header: std::sync::Arc::new(header),
             raw: Vec::new(),
             line: 0,
@@ -796,18 +855,40 @@ impl VcfLines {
     /// `\r\n`), decoded as UTF-8 (a byte that is not becomes U+FFFD, as
     /// Java decodes it). False at the end of the file.
     pub fn next_line(&mut self, out: &mut String) -> Result<bool> {
-        let read = line_cap::read_line(&mut self.reader, &mut self.raw).map_err(|source| {
-            Error::Input {
-                path: self.path.clone(),
-                source,
+        let mut side = None;
+        self.next_line_with_side(out, &mut side)
+    }
+
+    /// [`VcfLines::next_line`], `side` set to the record's
+    /// [`crate::bcf::SideRecord`] when the file is a BCF, else `None`.
+    pub fn next_line_with_side(
+        &mut self,
+        out: &mut String,
+        side: &mut Option<std::sync::Arc<crate::bcf::SideRecord>>,
+    ) -> Result<bool> {
+        match &mut self.source {
+            LineSource::Text(reader) => {
+                *side = None;
+                let read =
+                    line_cap::read_line(reader, &mut self.raw).map_err(|source| Error::Input {
+                        path: self.path.clone(),
+                        source,
+                    })?;
+                if read == 0 {
+                    return Ok(false);
+                }
+                out.clear();
+                out.push_str(&crate::java::decode_utf8(&self.raw));
             }
-        })?;
-        if read == 0 {
-            return Ok(false);
+            LineSource::Bcf(reader, scratch) => {
+                if !reader.next_line(out, scratch)? {
+                    *side = None;
+                    return Ok(false);
+                }
+                *side = scratch.clone().map(std::sync::Arc::new);
+            }
         }
         self.line += 1;
-        out.clear();
-        out.push_str(&crate::java::decode_utf8(&self.raw));
         Ok(true)
     }
 }
@@ -830,7 +911,10 @@ fn text_start(path: &Path) -> Option<Vec<u8>> {
     if !fs::metadata(path).is_ok_and(|m| m.is_file()) || path.starts_with("/dev") {
         return None;
     }
-    let mut text = open_text(path, MAX_LINE_BYTES, u64::MAX, u64::MAX).ok()?;
+    let mut text = match open_input(path).ok()? {
+        Opened::Text(text) => text,
+        Opened::Bcf(_) | Opened::InflatedBcf => return Some(b"BCF".to_vec()),
+    };
     let mut start = [0u8; 4];
     let mut filled = 0;
     while filled < start.len() {
@@ -843,11 +927,13 @@ fn text_start(path: &Path) -> Option<Vec<u8>> {
 }
 
 /// True when `path` is a regular file whose text (plain, gzip or BGZF)
-/// starts with `#`: a VCF to the chain verb. htsjdk reads the `##` lines
-/// in any order, so `##fileformat` need not be first; a text that names no
-/// version fails when its header is read, with the codec's message.
+/// starts with `#`, or that starts with the BCF magic (raw, or inflated
+/// from gzip, which the reader then refuses with htsjdk's sentence): a
+/// VCF to the chain verb. htsjdk reads the `##` lines in any order, so
+/// `##fileformat` need not be first; a text that names no version fails
+/// when its header is read, with the codec's message.
 pub fn is_vcf(path: &Path) -> bool {
-    text_start(path).is_some_and(|start| start.first() == Some(&b'#'))
+    text_start(path).is_some_and(|start| start.first() == Some(&b'#') || crate::bcf::is_bcf(&start))
 }
 
 /// Why the file at `path`, which [`is_vcf`] refuses, is no VCF.
@@ -855,9 +941,6 @@ pub fn why_not_vcf(path: &Path) -> String {
     match text_start(path) {
         None => "it is not a regular file that can be read".to_owned(),
         Some(start) if start.is_empty() => "it is empty".to_owned(),
-        Some(start) if start.starts_with(b"BCF") => {
-            "it is a BCF, and bammetrics reads VCF text only".to_owned()
-        }
         Some(_) => "its text does not start with #, as a VCF header does".to_owned(),
     }
 }

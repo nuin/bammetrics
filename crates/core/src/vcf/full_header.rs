@@ -1213,6 +1213,26 @@ impl VcfHeader {
         self.formats.get(id)
     }
 
+    /// The `ID` of each `##FILTER`, `##INFO` and `##FORMAT` line in the
+    /// order the header was read (`getMetaDataInInputOrder`), a line added
+    /// later last, a repeated `ID` included: what
+    /// `BCF2Utils.makeDictionary` walks.
+    pub fn id_lines_in_input_order(&self) -> Vec<String> {
+        self.lines
+            .iter()
+            .filter(|w| w.contig == 0)
+            .filter_map(|w| {
+                let text = self.line(*w);
+                let kept = ["FILTER=<", "INFO=<", "FORMAT=<"]
+                    .iter()
+                    .any(|start| text.starts_with(start));
+                kept.then(|| parse_written(text, 0, self.minor).ok())
+                    .flatten()
+                    .and_then(|line| HeaderLine { line, contig: 0 }.id())
+            })
+            .collect()
+    }
+
     pub fn has_filter(&self, id: &str) -> bool {
         self.filters.contains(id)
     }

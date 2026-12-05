@@ -1,0 +1,356 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::*;
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/bcf")
+}
+
+/// The header and every line of `reader` as the bytes htsjdk's VCF writer
+/// writes (ISO-8859-1).
+fn render_reader(mut reader: BcfReader) -> Result<Vec<u8>> {
+    let mut text = reader.header_text().to_owned();
+    let mut line = String::new();
+    let mut side = None;
+    while reader.next_line(&mut line, &mut side)? {
+        text.push_str(&line);
+        text.push('\n');
+    }
+    Ok(crate::java::iso_8859_1(&text).into_owned())
+}
+
+fn render_path(path: &Path) -> Result<Vec<u8>> {
+    render_reader(BcfReader::open(path)?)
+}
+
+/// Every line of `path` with its side record.
+fn lines(path: &Path) -> Vec<(String, SideRecord)> {
+    let mut reader = BcfReader::open(path).expect("a BCF");
+    let mut out = Vec::new();
+    let mut line = String::new();
+    let mut side = None;
+    while reader.next_line(&mut line, &mut side).expect("a record") {
+        out.push((line.clone(), side.clone().expect("a side record")));
+    }
+    out
+}
+
+/// The `.bcf` fixtures with a Picard file of `suffix` beside them.
+fn with_picard(suffix: &str) -> Vec<(PathBuf, PathBuf)> {
+    let mut out: Vec<(PathBuf, PathBuf)> = fs::read_dir(fixtures())
+        .expect("tests/data/bcf")
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            let name = path.file_name()?.to_str()?.strip_suffix(".bcf")?.to_owned();
+            let picard = path.with_file_name(format!("{name}{suffix}"));
+            picard.exists().then_some((path, picard))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn decodes_every_fixture_as_picard_prints_it() {
+    let cases = with_picard(".pk.vcf");
+    assert!(cases.len() >= 25, "{} fixtures", cases.len());
+    let mut failures = Vec::new();
+    for (bcf, picard) in &cases {
+        let want = fs::read(picard).expect("Picard's VCF");
+        match render_path(bcf) {
+            Err(error) => failures.push(format!("{}: {error}", bcf.display())),
+            Ok(got) if got != want => {
+                let got = String::from_utf8_lossy(&got).into_owned();
+                let want = String::from_utf8_lossy(&want).into_owned();
+                let first = got
+                    .lines()
+                    .zip(want.lines())
+                    .find(|(g, w)| g != w)
+                    .map(|(g, w)| format!("got  {g}\nwant {w}"))
+                    .unwrap_or_else(|| {
+                        format!(
+                            "{} lines, Picard {}",
+                            got.lines().count(),
+                            want.lines().count()
+                        )
+                    });
+                failures.push(format!("{}:\n{first}", bcf.display()));
+            }
+            Ok(_) => {}
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn int8_minus_127_is_a_value() {
+    let path = fixtures().join("iint.bcf");
+    let bytes = fs::read(&path).expect("iint.bcf");
+    // `IV=-127` is stored as one INT8 (type byte 0x11) holding 0x81, the
+    // value htslib reads as the end of a vector.
+    assert!(bytes.windows(2).any(|w| w == [0x11, 0x81]));
+    let lines = lines(&path);
+    assert!(lines[5].0.ends_with("\tIV=-127"), "{}", lines[5].0);
+    assert!(lines[8].0.ends_with("\tIV=-127,5"), "{}", lines[8].0);
+    assert!(lines[9].0.ends_with("\tIV=-32767,1"), "{}", lines[9].0);
+    assert!(
+        lines[10].0.ends_with("\tIV=-2147483647,1"),
+        "{}",
+        lines[10].0
+    );
+}
+
+#[test]
+fn dictionary_ignores_idx() {
+    let plain = BcfReader::open(&fixtures().join("calls.bcf")).expect("calls.bcf");
+    let idx = BcfReader::open(&fixtures().join("idx_header.bcf")).expect("idx_header.bcf");
+    assert_eq!(plain.dictionary(), idx.dictionary());
+    assert!(idx.header_text().contains(",IDX=40>"));
+    let body = |text: Vec<u8>| -> Vec<String> {
+        String::from_utf8(text)
+            .expect("text")
+            .lines()
+            .filter(|l| !l.starts_with("##"))
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        body(render_reader(idx).expect("decoded")),
+        body(fs::read(fixtures().join("calls.pk.vcf")).expect("Picard's VCF"))
+    );
+    // The header's input order decides, not `IDX`.
+    let header = "##fileformat=VCFv4.2\n\
+        ##INFO=<ID=B,Number=1,Type=Integer,Description=\"b\",IDX=1>\n\
+        ##FILTER=<ID=f,Description=\"f\",IDX=9>\n\
+        ##INFO=<ID=A,Number=1,Type=Integer,Description=\"a\",IDX=2>\n\
+        ##FORMAT=<ID=B,Number=1,Type=Integer,Description=\"b\">\n\
+        ##contig=<ID=c1,length=10,IDX=4>\n\
+        #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n";
+    let header = VcfHeader::read(&mut header.as_bytes()).expect("a header");
+    assert_eq!(Dictionary::of(&header).names(), ["PASS", "B", "f", "A"]);
+}
+
+#[test]
+fn bgzf_and_minor_2_are_refused_with_picards_sentences() {
+    for name in [
+        "bcftools",
+        "bcftools_raw22",
+        "minor2",
+        "minor0",
+        "major3",
+        "magic_only",
+    ] {
+        let path = fixtures().join(format!("{name}.bcf"));
+        let want = fs::read_to_string(fixtures().join(format!("{name}.pk.err"))).expect("err");
+        let error = BcfReader::open(&path).err().expect("refused").to_string();
+        assert!(error.contains(want.trim()), "{name}: {error}");
+        let error = crate::vcf::VcfLines::open(&path)
+            .err()
+            .expect("refused")
+            .to_string();
+        assert!(error.contains(want.trim()), "{name} as VCF lines: {error}");
+    }
+}
+
+#[test]
+fn cut_files_fail_as_picard() {
+    // `ploidy0` fails in Picard's writer (its own test); `not_bcf` has no
+    // BCF magic, so it is read as VCF text (ruling R2).
+    let cases: Vec<_> = with_picard(".pk.err")
+        .into_iter()
+        .filter(|(bcf, _)| {
+            !matches!(
+                bcf.file_stem().and_then(|s| s.to_str()),
+                Some("ploidy0" | "not_bcf")
+            )
+        })
+        .collect();
+    assert!(cases.len() >= 20, "{} cases", cases.len());
+    let mut failures = Vec::new();
+    for (bcf, picard) in &cases {
+        let want = fs::read_to_string(picard).expect("Picard's message");
+        match render_path(bcf) {
+            Ok(_) => failures.push(format!(
+                "{}: read, Picard fails: {}",
+                bcf.display(),
+                want.trim()
+            )),
+            Err(error) if !error.to_string().contains(want.trim()) => failures.push(format!(
+                "{}:\ngot  {error}\nwant {}",
+                bcf.display(),
+                want.trim()
+            )),
+            Err(_) => {}
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A typed value of INT8 values.
+fn int8s(values: &[i8]) -> Vec<u8> {
+    let mut out = vec![((values.len() as u8) << 4) | 1];
+    out.extend(values.iter().map(|&v| v as u8));
+    out
+}
+
+fn chars(text: &str) -> Vec<u8> {
+    let mut out = vec![((text.len() as u8) << 4) | 7];
+    out.extend(text.as_bytes());
+    out
+}
+
+/// A BCF 2.1 of `header` (the text; a NUL is added) and records of
+/// (sites, genotypes) blocks.
+fn bcf(header: &str, records: &[(Vec<u8>, Vec<u8>)]) -> Vec<u8> {
+    let mut out = b"BCF\x02\x01".to_vec();
+    let text = [header.as_bytes(), b"\0"].concat();
+    out.extend((text.len() as i32).to_le_bytes());
+    out.extend(text);
+    for (sites, genotypes) in records {
+        out.extend((sites.len() as u32).to_le_bytes());
+        out.extend((genotypes.len() as u32).to_le_bytes());
+        out.extend(sites);
+        out.extend(genotypes);
+    }
+    out
+}
+
+/// The sites block of a biallelic SNP `A` to `C` at `pos` (1-based) on
+/// contig 0, `QUAL` missing, no `ID`, no `FILTER`, `info` pairs after.
+fn snp_sites(pos: i32, n_info: u32, n_format: u32, samples: u32, info: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for value in [0, pos - 1, 1] {
+        out.extend(value.to_le_bytes());
+    }
+    out.extend(0x7F80_0001u32.to_le_bytes());
+    out.extend(((2u32 << 16) | n_info).to_le_bytes());
+    out.extend(((n_format << 24) | samples).to_le_bytes());
+    out.push(0x07);
+    out.extend(chars("A"));
+    out.extend(chars("C"));
+    out.push(0x01);
+    out.extend(info);
+    out
+}
+
+const SYNTHETIC: &str = "##fileformat=VCFv4.2\n\
+    ##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">\n\
+    ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"GQ\">\n\
+    ##FORMAT=<ID=FF,Number=.,Type=Float,Description=\"floats\">\n\
+    ##INFO=<ID=AF,Number=A,Type=Float,Description=\"AF\">\n\
+    ##contig=<ID=c1,length=100>\n\
+    #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\tS2\n";
+
+/// A fresh directory for one test's files.
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("bammetrics-bcf-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("a directory");
+    dir
+}
+
+fn synthetic(dir: &Path, name: &str, records: &[(Vec<u8>, Vec<u8>)]) -> PathBuf {
+    let path = dir.join(name);
+    fs::write(&path, bcf(SYNTHETIC, records)).expect("written");
+    path
+}
+
+#[test]
+fn side_record_keeps_f32_and_uncapped_gq() {
+    let qd = lines(&fixtures().join("qd.bcf"));
+    assert!(qd[0].0.contains("\tFS=60.00;QD=2.00\t"), "{}", qd[0].0);
+    assert_eq!(qd[0].1.float("QD", None, 0), Some(1.999_999_9_f32));
+    assert_eq!(qd[0].1.float("FS", None, 0), Some(60.000_000_1_f32));
+    assert!(qd[0].1.float("QD", None, 0).unwrap() < 2.0);
+    let dir = scratch("gq");
+    // Dictionary: PASS 0, GT 1, GQ 2, FF 3, AF 4. GQ 150 as INT16, FF of
+    // S2 a float 0.1 and a missing one.
+    let mut genotypes = Vec::new();
+    genotypes.extend(int8s(&[1]));
+    genotypes.extend([0x21, 0x02, 0x04, 0x04, 0x05]);
+    genotypes.extend(int8s(&[2]));
+    genotypes.push(0x12);
+    genotypes.extend(150i16.to_le_bytes());
+    genotypes.extend((-1i16).to_le_bytes());
+    genotypes.extend(int8s(&[3]));
+    genotypes.push(0x25);
+    for bits in [0x7F80_0001u32, 0x7F80_0001, 0.1f32.to_bits(), 0x7F80_0001] {
+        genotypes.extend(bits.to_le_bytes());
+    }
+    let mut info = int8s(&[4]);
+    info.push(0x15);
+    info.extend(0.000_5f32.to_bits().to_le_bytes());
+    let path = synthetic(
+        &dir,
+        "gq.bcf",
+        &[(snp_sites(10, 1, 3, 2, &info), genotypes)],
+    );
+    let read = lines(&path);
+    assert_eq!(
+        read[0].0,
+        "c1\t10\t.\tA\tC\t.\t.\tAF=5.000e-04\tGT:FF:GQ\t0/1:.:99\t1|1:0.100"
+    );
+    let side = &read[0].1;
+    assert_eq!(side.gq(0), Some(150));
+    assert_eq!(side.gq(1), None);
+    assert_eq!(side.float("AF", None, 0), Some(0.000_5));
+    assert_eq!(side.float("FF", Some(1), 0), Some(0.1));
+    assert_eq!(side.float("FF", Some(0), 0), None);
+}
+
+#[test]
+fn ploidy_zero_decodes_and_is_flagged() {
+    let path = fixtures().join("ploidy0.bcf");
+    let read = lines(&path);
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].0, "chr1\t1\t.\tA\tC\t.\t.\t.\tGT\t0/1\t.\t1/1");
+    assert_eq!(read[0].1.ploidy_zero, [1]);
+    // Picard decodes it and fails when it writes it: the writer's part.
+    let picard = fs::read_to_string(fixtures().join("ploidy0.pk.err")).expect("Picard's message");
+    assert_eq!(
+        picard.trim(),
+        "GTs cannot be missing for some samples if they are available for others in the record"
+    );
+    // A record whose samples all have no alleles prints `GT` and `.` each.
+    let dir = scratch("none");
+    let mut genotypes = int8s(&[1]);
+    genotypes.extend([0x21, 0x80, 0x80, 0x80, 0x80]);
+    let path = synthetic(&dir, "none.bcf", &[(snp_sites(5, 0, 1, 2, &[]), genotypes)]);
+    let read = lines(&path);
+    assert_eq!(read[0].0, "c1\t5\t.\tA\tC\t.\t.\t.\tGT\t.\t.");
+    assert_eq!(read[0].1.ploidy_zero, [0, 1]);
+}
+
+#[test]
+fn a_bcf_is_read_by_the_vcf_readers_by_its_content() {
+    let want = fs::read_to_string(fixtures().join("calls.pk.vcf")).expect("Picard's VCF");
+    for name in [
+        "calls.bcf",
+        "named/calls.vcf",
+        "named/calls.BCF",
+        "named/calls.bcf.gz",
+    ] {
+        let mut lines = crate::vcf::VcfLines::open(&fixtures().join(name)).expect(name);
+        let mut text = lines.header().text();
+        let mut line = String::new();
+        while lines.next_line(&mut line).expect("a line") {
+            text.push_str(&line);
+            text.push('\n');
+        }
+        assert_eq!(text, want, "{name}");
+        assert!(crate::vcf::is_vcf(&fixtures().join(name)), "{name}");
+    }
+    // VCF text named `.bcf` is read as text.
+    let text = crate::vcf::VcfLines::open(&fixtures().join("named/text.bcf")).expect("text.bcf");
+    assert_eq!(text.header().samples(), ["S1", "S2", "S3"]);
+    let variants = crate::vcf::VcfReader::open(&fixtures().join("calls.bcf"))
+        .expect("calls.bcf")
+        .variants()
+        .expect("records");
+    assert_eq!(
+        variants.len(),
+        want.lines().filter(|l| !l.starts_with('#')).count()
+    );
+    assert!(crate::vcf::is_vcf(&fixtures().join("bcftools.bcf")));
+}

@@ -482,7 +482,7 @@ fn the_chain_transform_equals_the_tool() {
     let mut line = String::new();
     let mut batch = Vec::new();
     while lines.next_line(&mut line).expect("line") {
-        batch.push(VcfLine { text: line.clone() });
+        batch.push(VcfLine::text(line.clone()));
         if batch.len() == 300 {
             transform.apply(&mut batch).expect("apply");
             assert!(batch.is_empty());

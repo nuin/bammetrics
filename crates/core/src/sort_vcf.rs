@@ -924,7 +924,7 @@ impl VariantTransform for SortTransform {
                 ))
             })?;
             self.counters.records_out += 1;
-            out.push(VcfLine { text });
+            out.push(VcfLine::text(text));
         }
         Ok(())
     }

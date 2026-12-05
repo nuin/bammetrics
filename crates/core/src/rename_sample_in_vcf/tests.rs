@@ -192,7 +192,7 @@ fn renamed(text: &str, new: &str) -> (Renamed, Vec<VcfLine>) {
     let lines = text
         .lines()
         .filter(|l| !l.starts_with('#'))
-        .map(|l| VcfLine { text: l.to_owned() })
+        .map(|l| VcfLine::text(l.to_owned()))
         .collect();
     let transform = Renamed {
         subset,
