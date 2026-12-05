@@ -167,6 +167,31 @@ pub(super) fn plan(
     let Some(tags) = &opts.tags else {
         return Ok(Vec::new());
     };
+    let base = read_group.map(String::from_utf8_lossy);
+    let paths = tag_paths(opts, base.as_deref());
+    let mut planned = Vec::with_capacity(paths.len());
+    for (group, path) in tags.groups.iter().zip(paths) {
+        let role = if read_group.is_some() {
+            format!(
+                "the SEQUENCE_TAG_GROUP {} FASTQ of read group {shown}",
+                group.given
+            )
+        } else {
+            format!("the SEQUENCE_TAG_GROUP {} FASTQ", group.given)
+        };
+        planned.push(files.plan(path, role)?);
+    }
+    Ok(planned)
+}
+
+/// The path of each `SEQUENCE_TAG_GROUP` file in group order: beside
+/// `FASTQ`, or in `OUTPUT_DIR` started by `read_group` and `_` under
+/// `OUTPUT_PER_RG`. Empty for `SamToFastq`. A chain plans these names
+/// before the read, with `<RG>` for the read group.
+pub fn tag_paths(opts: &Options, read_group: Option<&str>) -> Vec<PathBuf> {
+    let Some(tags) = &opts.tags else {
+        return Vec::new();
+    };
     let dir: PathBuf = match (&opts.output_dir, opts.per_rg) {
         (Some(dir), true) => dir.clone(),
         _ => opts
@@ -176,27 +201,20 @@ pub(super) fn plan(
             .unwrap_or(Path::new(""))
             .to_path_buf(),
     };
-    let mut planned = Vec::with_capacity(tags.groups.len());
-    for group in &tags.groups {
-        let mut name = String::new();
-        if let Some(base) = read_group {
-            name.push_str(&String::from_utf8_lossy(base));
-            name.push('_');
-        }
-        name.push_str(&group.given.replace(',', "_"));
-        let mut name = crate::split_sam::file_name_safe_text(&name);
-        name.push_str(if tags.compress { ".fastq.gz" } else { ".fastq" });
-        let role = if read_group.is_some() {
-            format!(
-                "the SEQUENCE_TAG_GROUP {} FASTQ of read group {shown}",
-                group.given
-            )
-        } else {
-            format!("the SEQUENCE_TAG_GROUP {} FASTQ", group.given)
-        };
-        planned.push(files.plan(dir.join(name), role)?);
-    }
-    Ok(planned)
+    tags.groups
+        .iter()
+        .map(|group| {
+            let mut name = String::new();
+            if let Some(base) = read_group {
+                name.push_str(base);
+                name.push('_');
+            }
+            name.push_str(&group.given.replace(',', "_"));
+            let mut name = crate::split_sam::file_name_safe_text(&name);
+            name.push_str(if tags.compress { ".fastq.gz" } else { ".fastq" });
+            dir.join(name)
+        })
+        .collect()
 }
 
 /// `SAMTag.makeBinaryTag`: the two bytes of a tag name of two characters,

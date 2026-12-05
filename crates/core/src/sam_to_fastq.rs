@@ -63,7 +63,7 @@ pub mod tags;
 mod tests;
 mod writers;
 
-pub use tags::{WITH_TAGS_TOOL, WithTagsOptions};
+pub use tags::{WITH_TAGS_TOOL, WithTagsOptions, tag_paths};
 use writers::Files;
 
 /// The bytes of the records waiting for their mate: past this the run

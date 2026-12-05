@@ -111,8 +111,9 @@ fn stringency_name(stringency: Stringency) -> &'static str {
 
 /// The `sam-to-fastq` or `sam-to-fastq-with-tags` step `draft`: `-o` is
 /// `FASTQ`, the options checked as the tool checks them, and the files it
-/// names before the read planned (`OUTPUT_PER_RG` plans one name for the
-/// files of every read group).
+/// names before the read planned, the `SEQUENCE_TAG_GROUP` files among
+/// them (`OUTPUT_PER_RG` plans one `<RG>` name for the files of every read
+/// group, and one per tag group).
 pub(super) fn sink_step(
     cx: &Context,
     mut draft: Draft,
@@ -181,12 +182,19 @@ pub(super) fn sink_step(
             ".fastq"
         };
         plan(&dir.join(format!("<RG>_1{extension}")), split::KIND);
+        for path in sam_to_fastq::tag_paths(&opts, None) {
+            let name = path.file_name().expect("a tag file name").to_string_lossy();
+            plan(&dir.join(format!("<RG>_{name}")), split::KIND);
+        }
     } else {
         for path in [&opts.fastq, &opts.second, &opts.unpaired]
             .into_iter()
             .flatten()
         {
             plan(path, KIND);
+        }
+        for path in sam_to_fastq::tag_paths(&opts, None) {
+            plan(&path, KIND);
         }
     }
     let planned = Planned {

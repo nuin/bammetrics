@@ -365,6 +365,109 @@ fn sam_to_fastq_per_read_group_in_a_chain() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// The `SEQUENCE_TAG_GROUP` files of `sam-to-fastq-with-tags` are in the
+/// plan: by name beside `FASTQ`, and as one `<RG>` name per tag group
+/// under `OUTPUT_PER_RG`.
+#[test]
+fn the_plan_lists_the_tag_group_files() {
+    let dir = fresh_dir("tag-plan");
+    let first = text(&dir.join("r_1.fastq"));
+    let second = text(&dir.join("r_2.fastq"));
+    let output = bammetrics(&[
+        "chain",
+        MD,
+        "--dry-run",
+        "+",
+        "sam-to-fastq-with-tags",
+        "-o",
+        &first,
+        "--second-end-fastq",
+        &second,
+        "--sequence-tag-group",
+        "RX",
+        "--sequence-tag-group",
+        "RX,BC",
+        "--create-md5-file",
+    ]);
+    ok(&output, "the plan");
+    let plan = String::from_utf8_lossy(&output.stdout);
+    for name in [
+        "r_1.fastq",
+        "r_2.fastq",
+        "RX.fastq",
+        "RX.fastq.md5",
+        "RX_BC.fastq",
+        "RX_BC.fastq.md5",
+    ] {
+        assert!(
+            plan.contains(&text(&dir.join(name))),
+            "{name} missing from:\n{plan}"
+        );
+    }
+    let output = bammetrics(&[
+        "chain",
+        MD,
+        "--dry-run",
+        "+",
+        "sam-to-fastq-with-tags",
+        "--output-per-rg",
+        "--rg-tag",
+        "ID",
+        "--output-dir",
+        &text(&dir),
+        "--sequence-tag-group",
+        "RX",
+        "--compress-outputs-per-tag-group",
+    ]);
+    ok(&output, "the per read group plan");
+    let plan = String::from_utf8_lossy(&output.stdout);
+    for name in ["<RG>_1.fastq", "<RG>_RX.fastq.gz"] {
+        assert!(
+            plan.contains(&text(&dir.join(name))),
+            "{name} missing from:\n{plan}"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A resumed chain whose tag group file is gone runs the step again and
+/// writes the file the first run wrote.
+#[test]
+fn a_resumed_chain_rewrites_a_missing_tag_group_file() {
+    let dir = fresh_dir("tag-resume");
+    let prefix = text(&dir.join("s"));
+    let first = text(&dir.join("r_1.fastq"));
+    let second = text(&dir.join("r_2.fastq"));
+    let run = || {
+        bammetrics(&[
+            "chain",
+            "tests/data/ubam_tags.bam",
+            "-o",
+            &prefix,
+            "-q",
+            "--resume",
+            "+",
+            "quality-yield",
+            "+",
+            "sam-to-fastq-with-tags",
+            "-o",
+            &first,
+            "--second-end-fastq",
+            &second,
+            "--sequence-tag-group",
+            "CR",
+        ])
+    };
+    ok(&run(), "the first run");
+    let tags = dir.join("CR.fastq");
+    let written = fs::read(&tags).expect("the tag group file");
+    ok(&run(), "the skipped run");
+    fs::remove_file(&tags).expect("remove the tag group file");
+    ok(&run(), "the resumed run");
+    assert_eq!(fs::read(&tags).expect("the file again"), written);
+    let _ = fs::remove_dir_all(&dir);
+}
+
 /// Each refusal of a FASTQ chain: exit 2 before the first read, with its
 /// sentence.
 #[test]
