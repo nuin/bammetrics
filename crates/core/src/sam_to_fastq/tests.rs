@@ -649,7 +649,10 @@ fn per_read_group_gzip_reopened_inflates_to_one_member_text() {
     for ((name, bytes), (other, single)) in capped_files.iter().zip(&open_files) {
         assert_eq!(name, other);
         if name.ends_with(".md5") {
-            assert_eq!(bytes, single, "{name}: the MD5 of the text goes on across reopen");
+            assert_eq!(
+                bytes, single,
+                "{name}: the MD5 of the text goes on across reopen"
+            );
         } else {
             assert_eq!(inflate(bytes), inflate(single), "{name}");
             members += usize::from(bytes != single);

@@ -109,7 +109,11 @@ impl Files {
     /// Make the file of `slot` now: Picard creates it before the first
     /// record, so it exists, empty, after a run with none for it.
     pub(super) fn open(&mut self, slot: usize) -> Result<()> {
-        if !self.slots[slot].writer.as_ref().is_some_and(Writer::is_open) {
+        if !self.slots[slot]
+            .writer
+            .as_ref()
+            .is_some_and(Writer::is_open)
+        {
             self.make_room()?;
             let s = &mut self.slots[slot];
             match &mut s.writer {
