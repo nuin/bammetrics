@@ -561,3 +561,99 @@ fn tag_group_errors_and_names() {
         ["u1_1.fastq", "u1_2.fastq", "u1__UR.fastq.gz"]
     );
 }
+
+/// 80 paired read groups, records interleaved across groups, so a cap of
+/// 64 open files suspends and reopens most of the 160.
+fn many_groups() -> (String, Vec<RawRecord>) {
+    let mut head = "@HD\tVN:1.6\tSO:unsorted\n".to_owned();
+    for g in 0..80 {
+        head.push_str(&format!("@RG\tID:g{g}\tPU:p{g}\n"));
+    }
+    let mut records = Vec::new();
+    for round in 0..3 {
+        for g in 0..80 {
+            let name = format!("t{round}_{g}");
+            let tags = || vec![rg(&format!("g{g}"))];
+            records.push(record(&name, 77, "ACGTAC", "IIIIII", tags()));
+            records.push(record(&name, 141, "TTGCAA", "#####I", tags()));
+        }
+    }
+    (head, records)
+}
+
+fn file_bytes(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    listing(dir)
+        .into_iter()
+        .map(|name| {
+            let bytes = std::fs::read(dir.join(&name)).expect("file");
+            (name, bytes)
+        })
+        .collect()
+}
+
+fn inflate(bytes: &[u8]) -> String {
+    use std::io::Read;
+    let mut text = String::new();
+    crate::gzip::GzipReader::new(bytes)
+        .read_to_string(&mut text)
+        .expect("gzip");
+    text
+}
+
+/// The run with at most `cap` files open, and the most files open at once.
+fn per_group_run(name: &str, cap: usize, gzip: bool) -> (PathBuf, usize) {
+    let (head, records) = many_groups();
+    let dir = scratch(name);
+    let mut args = vec![
+        "OUTPUT_PER_RG=true".to_owned(),
+        format!("ODIR={}", dir.display()),
+        "CREATE_MD5_FILE=true".to_owned(),
+    ];
+    if gzip {
+        args.push("GZOPRG=true".to_owned());
+    }
+    let opts = options(&TOOL, &args).expect("options");
+    writers::MAX_OPEN.with(|max| max.set(cap));
+    let mut sink = Sink::new(&opts, &header(&head)).expect("sink");
+    let mut most = sink.files.open_files();
+    for r in &records {
+        sink.accept(r).expect("record");
+        most = most.max(sink.files.open_files());
+    }
+    sink.finish().expect("finish");
+    writers::MAX_OPEN.with(|max| max.set(crate::split_sam::MAX_OPEN_FILES));
+    (dir, most)
+}
+
+#[test]
+fn per_read_group_files_are_capped_and_reopened() {
+    let (capped, most) = per_group_run("cap-plain", crate::split_sam::MAX_OPEN_FILES, false);
+    assert!(most <= crate::split_sam::MAX_OPEN_FILES, "{most} open");
+    let (open, most_open) = per_group_run("cap-plain-raised", 1000, false);
+    assert_eq!(most_open, 160);
+    let files = file_bytes(&capped);
+    assert_eq!(files.len(), 320, "160 FASTQ files and their MD5 files");
+    assert_eq!(files, file_bytes(&open));
+    assert_eq!(read(&capped, "p7_1.fastq").lines().count(), 12);
+}
+
+#[test]
+fn per_read_group_gzip_reopened_inflates_to_one_member_text() {
+    let (capped, most) = per_group_run("cap-gz", crate::split_sam::MAX_OPEN_FILES, true);
+    assert!(most <= crate::split_sam::MAX_OPEN_FILES, "{most} open");
+    let (open, _) = per_group_run("cap-gz-raised", 1000, true);
+    let capped_files = file_bytes(&capped);
+    let open_files = file_bytes(&open);
+    assert_eq!(capped_files.len(), 320);
+    let mut members = 0;
+    for ((name, bytes), (other, single)) in capped_files.iter().zip(&open_files) {
+        assert_eq!(name, other);
+        if name.ends_with(".md5") {
+            assert_eq!(bytes, single, "{name}: the MD5 of the text goes on across reopen");
+        } else {
+            assert_eq!(inflate(bytes), inflate(single), "{name}");
+            members += usize::from(bytes != single);
+        }
+    }
+    assert!(members > 0, "some file was reopened as a second member");
+}

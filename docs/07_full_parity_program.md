@@ -668,6 +668,7 @@ Each change is one reviewed edit in the wave named.
 | D366 | plan ruling R9, `OUTPUT=x.fastq` of `SortSam`, the record-editing tools, `GatherBamFiles` and `FixMateInformation` | Picard writes BAM bytes under that name | Exit 2 with a sentence naming SamToFastq; `FixMateInformation` without `OUTPUT` checks the in-place name the same way | W22 |
 | D367 | the planner sizes a FASTQ read | no figure | A `fastq-to-sam` sort is sized from 350 bytes of plain FASTQ and 90 bytes of gzip FASTQ per record. Starting values, not measured | W22 |
 | D368 | plan ruling R11, scale gate | not run | The rows of infra.md section 5 are in `benches/memgate.toml` with the `scale` tier; `~/data` has 12 GiB free and the rows need about 60 GiB, so they wait for the owner | W22 |
+| D369 | `OUTPUT_PER_RG` of `SamToFastq` and `SamToFastqWithTags` keeps every read group's FASTQ open | every file open to the end; about 128 paired read groups pass the 256 descriptors of the macOS soft limit | At most `split_sam::MAX_OPEN_FILES` (64) files open: the least recently written is suspended and opened again for append after its device and inode are checked. A plain file's bytes equal Picard's. A gzip file reopened holds one member per stretch, so its deflated bytes differ further (D324); it inflates to Picard's text and its `.md5`, the digest of that text, equals Picard's. Found by the final review of the wave | W22 |
 
 D160 to D205 are the rows of wave W14 and of the simpler chain grammar (0.32.0): D160 to D174 the grammar (branch feat/chain-grammar), D175 to D189 the manifest (feat/chain-manifest, D160 to D174 there), D190 to D198 the materialize fallback (feat/chain-stages, D160 to D168 there), D199 to D205 what the release decided where the three met.
 
@@ -683,7 +684,7 @@ D282 to D300 are the rows of wave W19 (0.37.0): D282 to D287 the rulings R1 to R
 
 D301 to D323 are the rows of wave W20 (0.38.0): D301 to D307 the reader (rulings R1, R2, R5, R6 of the plan), D308 to D312 the writer (R3, R4 and the partial-file departure), D313 to D316 the VCF tools on BCF (R7 and the side record), D317 to D321 `VcfFormatConverter` (R8, R9), D322 the parked R10, D323 the BCF caps of the final review. W20 amends D100, D110, D263, D268 and D277.
 
-D324 to D368 are the rows of wave W22 (0.39.0): D324 to D327 the FASTQ reader and writer (rulings R1, R2, R3), D328 to D337 `FastqToSam`, D338 to D343 `SamToFastq` and `SamToFastqWithTags` (R5, R6), D344 to D353 `RevertSam` (R5; D353 the read group ID refusal of the security review), D354 to D359 `BamToBfq` (R7), D360 the wrappers (R10), D361 to D367 the chain (R8, R9), D368 the scale rows (R11). W22 extends D110 to FASTQ.
+D324 to D369 are the rows of wave W22 (0.39.0): D324 to D327 the FASTQ reader and writer (rulings R1, R2, R3), D328 to D337 `FastqToSam`, D338 to D343 `SamToFastq` and `SamToFastqWithTags` (R5, R6), D344 to D353 `RevertSam` (R5; D353 the read group ID refusal of the security review), D354 to D359 `BamToBfq` (R7), D360 the wrappers (R10), D361 to D367 the chain (R8, R9), D368 the scale rows (R11), D369 the open-file cap of `OUTPUT_PER_RG`. W22 extends D110 to FASTQ.
 
 D145 to D159 are the rows of wave W21, numbered D200 to D214 on their branch and renumbered after the W13 rows when the two waves merged for 0.31.0.
 

@@ -10,7 +10,7 @@ This page is the state of the Picard port at 0.39.0 for a maintainer. It is a sn
 - Waves left to 1.0.0: 18 (W23 to W40). W21 shipped early as 0.31.0.
 - Waves beyond Picard: 7 (W41 to W47, 1.1.0 to 1.7.0).
 - Registry after W40: 129 rows (98 plus 31), 121 of them Picard.
-- Release state: 0.39.0 (wave W22, 98 tools, decisions D324 to D368) is on branch w22/fastq-ubam, unmerged. No PyPI or bioconda release exists.
+- Release state: 0.39.0 (wave W22, 98 tools, decisions D324 to D369) is on branch w22/fastq-ubam, unmerged. No PyPI or bioconda release exists.
 - Chain coverage: 56 of 98 tools are steps on a BAM stream. 42 are refused there with a reason (`crates/cli/tests/chain_positions.rs`, `assert_eq!((CASES.len(), REFUSED.len()), (56, 42))`). A source named `.fastq` starts with `fastq-to-sam` (D361). On a VCF stream 4 W17 tools and `SortVcf`, `MergePedIntoVcf` and `LiftoverVcf` are transforms and `FindMendelianViolations` is a tap; `GatherVcfs`, `MergeVcfs`, `CombineGenotypingArrayVcfs`, the four other W19 tools and `VcfFormatConverter` are refused on both kinds. A BCF 2.1 is a VCF source.
 
 ## 2. Shipped

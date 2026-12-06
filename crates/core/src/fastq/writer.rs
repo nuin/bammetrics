@@ -124,12 +124,38 @@ impl Sink {
     }
 }
 
+impl Sink {
+    /// The sink over `file`: a new gzip member when `path` is gzip.
+    fn over(path: &Path, file: File, level: u32) -> io::Result<Sink> {
+        let buffered = BufWriter::with_capacity(BUFFER_BYTES, file);
+        Ok(if gzip_name(path) {
+            Sink::Gzip(GzipWriter::new(buffered, level)?)
+        } else {
+            Sink::Plain(buffered)
+        })
+    }
+}
+
+/// Device and inode of an open file.
+fn identity(file: &File) -> io::Result<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = file.metadata()?;
+    Ok((meta.dev(), meta.ino()))
+}
+
 /// A FASTQ file written record by record under a temporary name. Dropped
 /// without [`Writer::commit`] or [`Writer::staged`], it leaves no file.
+/// [`Writer::suspend`] releases its descriptor and [`Writer::resume`]
+/// appends again; a gzip file gets one member per stretch, which inflates
+/// to the same text.
 pub struct Writer {
     path: PathBuf,
     file: AtomicFile,
-    sink: Sink,
+    /// None while suspended.
+    sink: Option<Sink>,
+    /// Device and inode of the file as created, asked again on resume.
+    identity: (u64, u64),
+    level: u32,
     /// The MD5 of the record text, before any gzip, when asked.
     md5: Option<Md5>,
 }
@@ -146,18 +172,50 @@ impl Writer {
         };
         let file = AtomicFile::new(path);
         let handle = file.create().map_err(output)?;
-        let buffered = BufWriter::with_capacity(BUFFER_BYTES, handle);
-        let sink = if gzip_name(path) {
-            Sink::Gzip(GzipWriter::new(buffered, level).map_err(output)?)
-        } else {
-            Sink::Plain(buffered)
-        };
+        let identity = identity(&handle).map_err(output)?;
+        let sink = Sink::over(path, handle, level).map_err(output)?;
         Ok(Writer {
             path: path.to_path_buf(),
             file,
-            sink,
+            sink: Some(sink),
+            identity,
+            level,
             md5: md5.then(Md5::new),
         })
+    }
+
+    /// True while the file holds a descriptor.
+    pub fn is_open(&self) -> bool {
+        self.sink.is_some()
+    }
+
+    /// Write out what is buffered, end a gzip member, release the
+    /// descriptor. The MD5 goes on across [`Writer::resume`].
+    pub fn suspend(&mut self) -> Result<()> {
+        if let Some(sink) = self.sink.take() {
+            sink.finish().map_err(|e| self.output(e))?;
+        }
+        Ok(())
+    }
+
+    /// Open the file again for append, after checking it is the file this
+    /// writer created; a gzip file starts a new member.
+    pub fn resume(&mut self) -> Result<()> {
+        if self.sink.is_some() {
+            return Ok(());
+        }
+        let file = File::options()
+            .append(true)
+            .open(self.file.writing())
+            .map_err(|e| self.output(e))?;
+        if identity(&file).map_err(|e| self.output(e))? != self.identity {
+            return Err(self.output(io::Error::other(
+                "the file was replaced while it was written",
+            )));
+        }
+        let sink = Sink::over(&self.path, file, self.level).map_err(|e| self.output(e))?;
+        self.sink = Some(sink);
+        Ok(())
     }
 
     /// The final path.
@@ -181,7 +239,10 @@ impl Writer {
                 md5.update(part);
             }
         }
-        let out = self.sink.out();
+        let Some(sink) = self.sink.as_mut() else {
+            return Err(self.output(io::Error::other("the file is suspended")));
+        };
+        let out = sink.out();
         let written = out
             .write_all(b"@")
             .and_then(|()| out.write_all(&rec.name))
@@ -209,12 +270,15 @@ impl Writer {
             file,
             sink,
             md5,
+            ..
         } = self;
         let output = |path: &Path, source| Error::Output {
             path: path.to_path_buf(),
             source,
         };
-        sink.finish().map_err(|e| output(&path, e))?;
+        if let Some(sink) = sink {
+            sink.finish().map_err(|e| output(&path, e))?;
+        }
         let mut staged = vec![file];
         if let Some(md5) = md5 {
             let md5_path = PathBuf::from(format!("{}.md5", path.display()));
