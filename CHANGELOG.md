@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.40.0
+
+Wave W23: Picard's adapter clipping (`ClippingUtility`, `AdapterMarker`, the nine `IlluminaAdapterPair` values) and the Picard tools MarkIlluminaAdapters and MergeBamAlignment. Filled by the last task of the wave.
+
 ## 0.39.0
 
 Wave W22: FASTQ read and written as htsjdk 5.0.0 does, and the Picard tools FastqToSam, SamToFastq, RevertSam, SamToFastqWithTags and BamToBfq. 98 registry tools (93 at 0.38.0). Decisions D324 to D368 in docs/07. `chain_positions.rs` lists 56 steps and 42 refusals (53 and 40). Python's `step` keeps 71 names (67).
