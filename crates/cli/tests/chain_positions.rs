@@ -305,6 +305,13 @@ const CASES: &[Case] = &[
         Out::Bam,
     ),
     case("RevertSam", "revert-sam", MD, &[], Out::Bam),
+    case(
+        "MarkIlluminaAdapters",
+        "mark-illumina-adapters",
+        "tests/data/illumina_adapters/ubam.bam",
+        &["--metrics", "OUT_m.txt"],
+        Out::Bam,
+    ),
     // Splits.
     case(
         "SamToFastq",
@@ -911,7 +918,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (56, 42));
+    assert_eq!((CASES.len(), REFUSED.len()), (57, 42));
 }
 
 #[test]

@@ -331,6 +331,8 @@ pub struct AdapterMarker {
     seen: Vec<(usize, i32)>,
     num_seen: i64,
     threshold_reached: bool,
+    /// The last call matched a pair that its tally then dropped.
+    dropped: bool,
 }
 
 /// `substringAndRemoveTrailingNs`: at most `length` characters, then trailing
@@ -393,6 +395,7 @@ impl AdapterMarker {
             seen: Vec::new(),
             num_seen: 0,
             threshold_reached: false,
+            dropped: false,
         })
     }
 
@@ -402,9 +405,18 @@ impl AdapterMarker {
         &self.adapters
     }
 
+    /// True when the last call matched a pair that reached the threshold
+    /// and was dropped: Picard's `fixAlreadySeenReads` then sets every
+    /// other tag of that record or pair again (`clearAttributes`, then
+    /// `setAttribute` each), as well as removing `XT`.
+    pub fn dropped(&self) -> bool {
+        self.dropped
+    }
+
     /// `adapterTrimIlluminaSingleRead` with the tally: the final `XT` of a single
     /// read whose bases are in sequencing order.
     pub fn mark_single(&mut self, bases: &[u8]) -> Option<i32> {
+        self.dropped = false;
         let (pair, value) = trim_single(
             bases,
             self.opts.min_match_se,
@@ -417,6 +429,7 @@ impl AdapterMarker {
     /// `adapterTrimIlluminaPairedReads` with the tally: the final `XT` of read 1 and
     /// read 2, bases in sequencing order.
     pub fn mark_pair(&mut self, read1: &[u8], read2: &[u8]) -> (Option<i32>, Option<i32>) {
+        self.dropped = false;
         let clip = trim_pair(
             read1,
             read2,
@@ -460,6 +473,7 @@ impl AdapterMarker {
             .take(self.opts.keep as usize)
             .collect();
         let survives = kept.contains(&index);
+        self.dropped = !survives;
         self.adapters = kept.iter().map(|&i| self.adapters[i].clone()).collect();
         self.threshold_reached = true;
         survives

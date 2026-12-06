@@ -527,6 +527,17 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "marks adapter read-through as Picard's MarkIlluminaAdapters does: each read gets \
+             XT:i, the 1-based position of the first adapter base in sequencing order; \
+             --metrics gets the histogram of clipped bases. Pairs must be adjacent in a \
+             queryname-sorted input. -o, when given, gets every record in input order.",
+        ),
+        writes: "BAM",
+        optional_output: true,
+        ..verb("mark-illumina-adapters", "MarkIlluminaAdapters", Files::Bam)
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \
@@ -2444,12 +2455,15 @@ impl Verb {
             return Ok(());
         };
         let main_path = same_file_key(&main);
-        // A BAM verb's metrics file; a verb whose `-o` is the tool's own
-        // file row (`sam-to-fastq`) has none.
+        // A BAM verb's metrics file, beside a `-o` given; a verb whose `-o`
+        // is the tool's own file row (`sam-to-fastq`) has none, and without
+        // `-o` (`mark-illumina-adapters`) the metrics file is the main one.
         let metrics = inv
             .output
             .iter()
-            .filter(|_| self.files == Files::Bam && self.bam_output() == "OUTPUT")
+            .filter(|_| {
+                output.is_some() && self.files == Files::Bam && self.bam_output() == "OUTPUT"
+            })
             .cloned();
         let copies: Vec<PathBuf> = siblings.iter().map(|s| same_file_key(s)).collect();
         for further in self.further_outputs(inv).into_iter().chain(metrics) {

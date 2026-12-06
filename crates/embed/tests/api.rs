@@ -66,7 +66,7 @@ fn version_matches_cli() {
 }
 
 #[test]
-fn tools_lists_98() {
+fn tools_lists_99() {
     let reply = parse(&api::tools().to_json());
     assert!(ok(&reply));
     let tools = reply
@@ -74,7 +74,7 @@ fn tools_lists_98() {
         .and_then(|rows| rows.get("tools"))
         .and_then(Json::as_array)
         .expect("rows.tools");
-    assert_eq!(tools.len(), 98);
+    assert_eq!(tools.len(), 99);
 }
 
 #[test]

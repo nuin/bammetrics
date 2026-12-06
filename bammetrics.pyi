@@ -2184,6 +2184,32 @@ def bam_to_bfq(
     binary fastq records (name, base count, one byte per base: base << 6 | quality), a
     new chunk every READ_CHUNK_SIZE reads or pairs."""
 
+def mark_illumina_adapters(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    metrics: _Path,
+    min_match_bases_se: int | None = None,
+    min_match_bases_pe: int | None = None,
+    max_error_rate_se: float | None = None,
+    max_error_rate_pe: float | None = None,
+    adapters: str | Sequence[str] | None = None,
+    five_prime_adapter: str | None = None,
+    three_prime_adapter: str | None = None,
+    adapter_truncation_length: int | None = None,
+    prune_adapter_list_after_this_many_adapters_seen: int | None = None,
+    num_adapters_to_keep: int | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """MarkIlluminaAdapters: the clipped_bases histogram (read length less XT plus one, by
+    read_count) of the reads given an XT tag; OUTPUT, when given, gets every record with
+    XT:i set to the 1-based position of the first adapter base, as Picard's
+    MarkIlluminaAdapters does."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2438,6 +2464,7 @@ _StepVerb = Literal[
     "add_or_replace_read_groups",
     "revert_original_base_qualities_and_add_mate_cigar",
     "revert_sam",
+    "mark_illumina_adapters",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

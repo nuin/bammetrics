@@ -456,6 +456,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::revert_sam::TOOL,
     &crate::sam_to_fastq::WITH_TAGS_TOOL,
     &crate::bam_to_bfq::TOOL,
+    &crate::mark_illumina_adapters::TOOL,
 ];
 
 /// The tool named `name`.

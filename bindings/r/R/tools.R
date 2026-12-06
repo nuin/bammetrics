@@ -1910,3 +1910,31 @@ sam_to_fastq_with_tags <- function(input, output = NULL, second_end_fastq = NULL
 bam_to_bfq <- function(input, analysis_dir, flowcell_barcode = NULL, lane = NULL, output_file_prefix = NULL, reads_to_align = NULL, read_chunk_size = NULL, paired_run, run_barcode = NULL, read_name_prefix = NULL, include_non_pf_reads = NULL, clip_adapters = NULL, bases_to_write = NULL, compression_level = NULL, reference_sequence = NULL, validation_stringency = NULL) {
   .bm_tool("BamToBfq", list(INPUT = input, ANALYSIS_DIR = analysis_dir, FLOWCELL_BARCODE = flowcell_barcode, LANE = lane, OUTPUT_FILE_PREFIX = output_file_prefix, READS_TO_ALIGN = reads_to_align, READ_CHUNK_SIZE = read_chunk_size, PAIRED_RUN = paired_run, RUN_BARCODE = run_barcode, READ_NAME_PREFIX = read_name_prefix, INCLUDE_NON_PF_READS = include_non_pf_reads, CLIP_ADAPTERS = clip_adapters, BASES_TO_WRITE = bases_to_write, COMPRESSION_LEVEL = compression_level, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' MarkIlluminaAdapters: the clipped_bases histogram (read length less XT plus one, by
+#' read_count) of the reads given an XT tag; OUTPUT, when given, gets every record with
+#' XT:i set to the 1-based position of the first adapter base, as Picard's
+#' MarkIlluminaAdapters does.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param metrics character (Picard METRICS)
+#' @param min_match_bases_se integer (Picard MIN_MATCH_BASES_SE)
+#' @param min_match_bases_pe integer (Picard MIN_MATCH_BASES_PE)
+#' @param max_error_rate_se numeric (Picard MAX_ERROR_RATE_SE)
+#' @param max_error_rate_pe numeric (Picard MAX_ERROR_RATE_PE)
+#' @param adapters character vector (Picard ADAPTERS)
+#' @param five_prime_adapter character (Picard FIVE_PRIME_ADAPTER)
+#' @param three_prime_adapter character (Picard THREE_PRIME_ADAPTER)
+#' @param adapter_truncation_length integer (Picard ADAPTER_TRUNCATION_LENGTH)
+#' @param prune_adapter_list_after_this_many_adapters_seen integer (Picard PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN)
+#' @param num_adapters_to_keep integer (Picard NUM_ADAPTERS_TO_KEEP)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+mark_illumina_adapters <- function(input, output = NULL, metrics, min_match_bases_se = NULL, min_match_bases_pe = NULL, max_error_rate_se = NULL, max_error_rate_pe = NULL, adapters = NULL, five_prime_adapter = NULL, three_prime_adapter = NULL, adapter_truncation_length = NULL, prune_adapter_list_after_this_many_adapters_seen = NULL, num_adapters_to_keep = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("MarkIlluminaAdapters", list(INPUT = input, OUTPUT = output, METRICS = metrics, MIN_MATCH_BASES_SE = min_match_bases_se, MIN_MATCH_BASES_PE = min_match_bases_pe, MAX_ERROR_RATE_SE = max_error_rate_se, MAX_ERROR_RATE_PE = max_error_rate_pe, ADAPTERS = adapters, FIVE_PRIME_ADAPTER = five_prime_adapter, THREE_PRIME_ADAPTER = three_prime_adapter, ADAPTER_TRUNCATION_LENGTH = adapter_truncation_length, PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN = prune_adapter_list_after_this_many_adapters_seen, NUM_ADAPTERS_TO_KEEP = num_adapters_to_keep, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}

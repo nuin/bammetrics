@@ -1455,7 +1455,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 56 of the 98 (docs/chaining.md sections 31 and 38). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 57 of the 99 (docs/chaining.md sections 31 and 38). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3297,6 +3297,51 @@ Maq or bfast pipeline reads.
   read with `-R`; Picard fails without a reference at the write pass.
 - Not a chain step: a paired run needs adjacent mates. Python `bam_to_bfq("by_name.bam",
   analysis_dir="bfq", flowcell_barcode="FC", paired_run=True)` returns no row.
+
+### mark-illumina-adapters
+
+```bash
+bammetrics mark-illumina-adapters unaligned.bam --metrics adapters.txt -o marked.bam
+bammetrics mark-illumina-adapters unaligned.bam --metrics adapters.txt --adapters null --adapters NEXTERA_V2
+bammetrics MarkIlluminaAdapters I=unaligned.bam O=marked.bam M=adapters.txt APT=1000
+bammetrics chain unaligned.bam mark-illumina-adapters --metrics adapters.txt -o marked.bam
+```
+
+Picard 3.5.0's `MarkIlluminaAdapters`: each read gets `XT:i`, the 1-based position of the
+first adapter base in sequencing order (a reverse-strand read is matched on its reverse
+complement), from Picard's `ClippingUtility` and `AdapterMarker`.
+
+- `--adapters` takes the `IlluminaAdapterPair` names (`PAIRED_END`, `INDEXED`, `SINGLE_END`,
+  `NEXTERA_V1`, `NEXTERA_V2`, `DUAL_INDEXED`, `FLUIDIGM`, `TRUSEQ_SMALLRNA`,
+  `ALTERNATIVE_SINGLE_END`, case-sensitive); each adds to the default `INDEXED`,
+  `DUAL_INDEXED`, `PAIRED_END`, and `null` clears. `--five-prime-adapter` and
+  `--three-prime-adapter` add a custom pair after them; one without the other is a usage
+  error.
+- Each adapter is cut to `--adapter-truncation-length` bases (default 30) and trailing `N`s;
+  pairs equal after the cut are one. A single read is matched against the 3' adapter
+  (`--min-match-bases-se` 12, `--max-error-rate-se` 0.1), read 1 of a pair against the 3'
+  adapter and read 2 against the 5' adapter in read order (`--min-match-bases-pe` 6,
+  `--max-error-rate-pe` 0.1); one end alone needs twice the pair minimum.
+- After `--prune-adapter-list-after-this-many-adapters-seen` reads with an adapter (`APT`,
+  default 100; below 1 never) only the `--num-adapters-to-keep` most frequent pairs (default
+  1, at least 1) are matched. Two pairs with one count keep one, as Picard's `TreeMap` does.
+  The read or pair of the call that reaches the count loses its `XT` when its pair is
+  dropped; Picard strips the same from the records it still holds, which a SAM or BAM
+  writer has written already. A CRAM `-o` differs there: htsjdk's CRAM writer still holds
+  the records of its open container and Picard strips those too.
+- Paired records need `SO:queryname` and their mate as the next record (Picard's errors:
+  `Input file must be sorted by queryname`, `Missing mate pair for paired read`,
+  `Adjacent reads expected to be mate-pairs have different names`, `Two reads with same
+  name but not correctly marked as 1st/2nd of pair`). Single reads take any order. No
+  record is filtered; an `XT` already there is removed first.
+- `--metrics` (Picard `METRICS`, required) gets the histogram `clipped_bases` (read length
+  less `XT` plus one) by `read_count`, mates counted apart; with no `XT` the file has its
+  header lines only. `-o` is optional: every record in input order under the input header
+  with `@HD VN:1.6`, no `@PG`; SAM text for a `.sam` name, a CRAM with `-R` for `.cram`.
+  Every file is renamed into place when complete; a failed run leaves none.
+- A chain transform (stream `adapters`); `--metrics` is required on the step and the BAM
+  options belong to `write`. Python `mark_illumina_adapters("u.bam", metrics="m.txt",
+  output="marked.bam")` returns the histogram rows.
 
 ### report
 

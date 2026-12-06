@@ -15,6 +15,9 @@
   `PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN` 3, 5, 6 and -1.
 - `unsigned.sam`: `prune.sam` with tags on every read, `B:C`, `B:S` and `B:I` arrays
   among them: at APT 6 read `pr05` loses its XT, and htsjdk sets its other tags again.
+- `lone_mate.sam`, `renamed_mate.sam`, `both_first.sam`, `coordinate_pairs.sam`: the
+  first pair of `paired.sam` alone, with read 2 renamed `zz`, with read 2 flagged 77,
+  and every pair under `SO:coordinate`: one record error of MarkIlluminaAdapters each.
 - `ubam.bam`: 40 pairs of 100 bases from `ref_100k.fa` (one read group), queryname
   order, adapters planted by `tests/concordance/adapter_reads.py` in half the templates.
 """
@@ -158,6 +161,17 @@ def write_ubam():
                         str(Path(tmp) / "planted.sam")], check=True)
 
 
+def write_errors(pe):
+    """The inputs of MarkIlluminaAdapters' record errors, from the first pair."""
+    first, second = pe[0], pe[1]
+    write("lone_mate.sam", "queryname", [first])
+    renamed = "zz" + second[second.index("\t"):]
+    write("renamed_mate.sam", "queryname", [first, renamed])
+    both_first = second.replace("\t141\t", "\t77\t", 1)
+    write("both_first.sam", "queryname", [first, both_first])
+    write("coordinate_pairs.sam", "coordinate", pe)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     se, pe, pr = probe_sets()
@@ -165,6 +179,7 @@ def main():
     write("paired.sam", "queryname", pe)
     write("prune.sam", "queryname", [rec(name, 4, seq) for name, seq in pr])
     write("unsigned.sam", "queryname", [rec(name, 4, seq, UNSIGNED_TAGS) for name, seq in pr])
+    write_errors(pe)
     write_ubam()
 
 

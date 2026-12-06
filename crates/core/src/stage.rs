@@ -586,6 +586,13 @@ const STAGES: &[StageRow] = &[
         kind: StageKind::Holds,
         check: crate::fastq_to_sam::check_stage,
     },
+    StageRow {
+        tool: "MarkIlluminaAdapters",
+        build: crate::mark_illumina_adapters::stage,
+        label: "adapters",
+        kind: StageKind::Streams,
+        check: crate::mark_illumina_adapters::check_stage,
+    },
 ];
 
 fn stage_row(tool: &Tool) -> Option<&'static StageRow> {

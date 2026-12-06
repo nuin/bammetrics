@@ -1,0 +1,10 @@
+## argv
+MarkIlluminaAdapters
+I=tests/data/illumina_adapters/single.sam
+M=OUT/adapters.txt
+ADAPTERS=nextera_v1
+## exit
+1
+## stdout
+## stderr
+bammetrics: 'nextera_v1' is not a valid value for IlluminaAdapterPair.

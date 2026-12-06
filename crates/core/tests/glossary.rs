@@ -583,6 +583,13 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             format!("M={}", dir.join("downsample_metrics").display()),
         ],
     );
+    args.insert(
+        "MarkIlluminaAdapters",
+        vec![
+            format!("I={DATA}/illumina_adapters/ubam.bam"),
+            format!("M={}", dir.join("adapter_metrics").display()),
+        ],
+    );
     // Wave W15: the SamComparisonMetric row and the COMPARE_MQ histogram.
     args.insert(
         "CompareSAMs",

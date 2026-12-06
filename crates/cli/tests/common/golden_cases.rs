@@ -194,6 +194,21 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("FQ_CUT", "tests/data/fastq/cut_record.fastq"),
     ("FQ_DIFFER", "tests/data/fastq/names_differ_2.fastq"),
     ("FQ_EXCLUDED", "tests/data/fastq/all_excluded.fastq"),
+    ("MIA_UBAM", "tests/data/illumina_adapters/ubam.bam"),
+    ("MIA_SE", "tests/data/illumina_adapters/single.sam"),
+    ("MIA_PE", "tests/data/illumina_adapters/paired.sam"),
+    ("MIA_PRUNE", "tests/data/illumina_adapters/prune.sam"),
+    ("MIA_UNSIGNED", "tests/data/illumina_adapters/unsigned.sam"),
+    ("MIA_LONE", "tests/data/illumina_adapters/lone_mate.sam"),
+    (
+        "MIA_RENAMED",
+        "tests/data/illumina_adapters/renamed_mate.sam",
+    ),
+    ("MIA_FIRST", "tests/data/illumina_adapters/both_first.sam"),
+    (
+        "MIA_COORD",
+        "tests/data/illumina_adapters/coordinate_pairs.sam",
+    ),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1711,6 +1726,34 @@ pub const BAM_TO_BFQ_CASES: &[Case] = &[
     case!("error_bam_to_bfq_no_directory", "bam-to-bfq", "MD", "-F", "FC", "--no-paired-run"),
 ];
 
+/// `MarkIlluminaAdapters` (wave W23) on tests/data/illumina_adapters: the
+/// Picard face and the verb, with and without `OUTPUT`, `ADAPTERS=null`, a
+/// custom pair, pruning at the tie of `APT=6`, SAM output, the step of a
+/// chain, and the errors Picard gives.
+#[rustfmt::skip]
+pub const MARK_ILLUMINA_ADAPTERS_CASES: &[Case] = &[
+    case!("picard_mark_illumina_adapters", "MarkIlluminaAdapters", "I=MIA_UBAM", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("picard_mark_illumina_adapters_metrics_only", "MarkIlluminaAdapters", "I=MIA_SE", "M=OUT/adapters.txt"),
+    case!("picard_mark_illumina_adapters_single_sam", "MarkIlluminaAdapters", "I=MIA_SE", "O=OUT/marked.sam", "M=OUT/adapters.txt"),
+    case!("picard_mark_illumina_adapters_paired_sam", "MarkIlluminaAdapters", "I=MIA_PE", "O=OUT/marked.sam", "M=OUT/adapters.txt"),
+    case!("picard_mark_illumina_adapters_no_adapters", "MarkIlluminaAdapters", "I=MIA_SE", "O=OUT/marked.sam", "M=OUT/adapters.txt", "ADAPTERS=null"),
+    case!("picard_mark_illumina_adapters_custom", "MarkIlluminaAdapters", "I=MIA_SE", "O=OUT/marked.sam", "M=OUT/adapters.txt", "ADAPTERS=null", "FIVE_PRIME_ADAPTER=AATGATACGGCGACCACCGAGATCTACAC", "THREE_PRIME_ADAPTER=agatcggaagagcacacg"),
+    case!("picard_mark_illumina_adapters_prune", "MarkIlluminaAdapters", "I=MIA_PRUNE", "O=OUT/marked.sam", "M=OUT/adapters.txt", "APT=6"),
+    case!("picard_mark_illumina_adapters_unsigned", "MarkIlluminaAdapters", "I=MIA_UNSIGNED", "O=OUT/marked.sam", "M=OUT/adapters.txt", "APT=6"),
+    case!("verb_mark_illumina_adapters", "mark-illumina-adapters", "MIA_UBAM", "-o", "OUT/marked.bam", "--metrics", "OUT/adapters.txt", "--adapter-truncation-length", "12"),
+    case!("verb_mark_illumina_adapters_metrics_only", "mark-illumina-adapters", "MIA_PE", "--metrics", "OUT/adapters.txt"),
+    case!("verb_mark_illumina_adapters_json", "mark-illumina-adapters", "MIA_PE", "--metrics", "OUT/adapters.txt", "--format", "picard,json"),
+    case!("chain_mark_illumina_adapters", "chain", "MIA_UBAM", "-o", "OUT/s", "+", "mark-illumina-adapters", "--metrics", "OUT/adapters.txt", "+", "quality-yield", "+", "write", "OUT/marked.bam"),
+    case!("error_mark_illumina_adapters_coordinate", "MarkIlluminaAdapters", "I=MIA_COORD", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("error_mark_illumina_adapters_lone_mate", "MarkIlluminaAdapters", "I=MIA_LONE", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("error_mark_illumina_adapters_renamed_mate", "MarkIlluminaAdapters", "I=MIA_RENAMED", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("error_mark_illumina_adapters_both_first", "MarkIlluminaAdapters", "I=MIA_FIRST", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("error_mark_illumina_adapters_one_custom", "MarkIlluminaAdapters", "I=MIA_SE", "M=OUT/adapters.txt", "THREE_PRIME_ADAPTER=AGATCGGAAGAG"),
+    case!("error_mark_illumina_adapters_keep_zero", "MarkIlluminaAdapters", "I=MIA_SE", "O=OUT/marked.bam", "M=OUT/adapters.txt", "NUM_ADAPTERS_TO_KEEP=0"),
+    case!("error_mark_illumina_adapters_lower_case", "MarkIlluminaAdapters", "I=MIA_SE", "M=OUT/adapters.txt", "ADAPTERS=nextera_v1"),
+    case!("error_chain_mark_illumina_adapters_no_metrics", "chain", "MIA_UBAM", "-o", "OUT/s", "+", "mark-illumina-adapters", "+", "write", "OUT/marked.bam"),
+];
+
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
 /// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
 /// `sam-to-fastq` sinks, and each refusal.
@@ -2687,6 +2730,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         FASTQ_TO_SAM_CASES,
         SAM_TO_FASTQ_CASES,
         BAM_TO_BFQ_CASES,
+        MARK_ILLUMINA_ADAPTERS_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

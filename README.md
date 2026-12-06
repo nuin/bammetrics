@@ -163,12 +163,12 @@ reads the marked BAM, and the BAM holds the records `MarkDuplicates` writes. On 
 exome the chain took 16.5 s against 22.2 s for `MarkDuplicates` followed by the four
 collectors on its output.
 
-A step is a transform (`mark-duplicates`, `sort-sam` and 12 record-editing
+A step is a transform (`mark-duplicates`, `sort-sam` and 13 record-editing
 verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
 `split-sam-by-number-of-reads`), a materialized tool (17 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 56 of the 98 (`revert-sam` a
+Every tool that reads a BAM is a step at any position, 57 of the 99 (`revert-sam` a
 transform, `sam-to-fastq` and `sam-to-fastq-with-tags` FASTQ sinks), but five with a
 reason of their own (`bam-to-bfq` writes chunk files from a file): `build-bam-index`, `sam-format-converter` (`write` does each), and
 `compare-s-a-ms` and `check-terminator-block`, which read whole files. A chain whose source
@@ -354,6 +354,7 @@ the sizes and a Chrome recipe for a build without the feature.
 | SamToFastq (the reads of a SAM, BAM or CRAM as FASTQ: first ends and single reads to `FASTQ`, second ends to `SECOND_END_FASTQ` as `/1` and `/2`, a pair written when its second record comes, reads not flagged paired to `UNPAIRED_FASTQ`; or `OUTPUT_PER_RG` files per read group; clipping, trims, `QUALITY`, `RE_REVERSE`, `INTERLEAVE`; `.gz` names gzip; the files renamed into place together, none after a failure; not a chain step yet) | | `sam_to_fastq()` |
 | SamToFastqWithTags (the files of SamToFastq and one FASTQ per `SEQUENCE_TAG_GROUP`: the values of its tags joined by `TAG_GROUP_SEPERATOR` as bases, those of `QUALITY_TAG_GROUP` or `~` as qualities; not a chain step yet) | | `sam_to_fastq_with_tags()` |
 | BamToBfq (the reads of a SAM, BAM or CRAM as binary fastq into the `ANALYSIS_DIR` directory: `PREFIX.CHUNK.END.bfq`, each one gzip member of records (name with `/1` or `/2`, base count, one byte per base, `base << 6 \| quality`); `CLIP_ADAPTERS` from `XT`, `READS_TO_ALIGN`, `READ_CHUNK_SIZE`; every file renamed into place as one set; not a chain step) | | `bam_to_bfq()` |
+| MarkIlluminaAdapters (each read's `XT:i`, the 1-based position of the first adapter base in sequencing order, by Picard's `ClippingUtility` and `AdapterMarker`: the 9 `ADAPTERS` values and a custom 5'/3' pair, truncation, pruning to the most frequent pairs; pairs adjacent in a queryname input; `METRICS` the `clipped_bases` histogram; `OUTPUT` optional; a chain transform, stream `adapters`) | | `mark_illumina_adapters()` |
 | the first four in one pass | | `collect()` |
 | CRAM input (3.0, 3.1) for every tool above that reads a BAM, with `R=` the reference | | `reference_sequence=` |
 | CRAM output (3.0) for an `OUTPUT` ending in `.cram`, with `R=` the reference: SortSam, MarkDuplicates, the record-editing tools that rewrite their records, and the chain `write` step with `-R` | | `reference_sequence=` |

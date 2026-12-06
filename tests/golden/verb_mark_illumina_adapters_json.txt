@@ -1,0 +1,80 @@
+## argv
+mark-illumina-adapters
+tests/data/illumina_adapters/paired.sam
+--metrics
+OUT/adapters.txt
+--format
+picard,json
+## exit
+0
+## stdout
+## stderr
+## file adapters.txt
+## htsjdk.samtools.metrics.StringHeader
+# MarkIlluminaAdapters INPUT=tests/data/illumina_adapters/paired.sam METRICS=OUT/adapters.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+## HISTOGRAM	java.lang.Integer
+clipped_bases	read_count
+6	2
+12	2
+20	4
+25	2
+30	5
+40	2
+
+## file adapters.txt.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "MarkIlluminaAdapters",
+  "sample": "s",
+  "headers": [
+    "MarkIlluminaAdapters INPUT=tests/data/illumina_adapters/paired.sam METRICS=OUT/adapters.txt",
+    "Started on: <time>"
+  ],
+  "class": null,
+  "columns": [],
+  "types": [],
+  "metrics": [],
+  "non_finite": [],
+  "histogram": {
+    "key_class": "java.lang.Integer",
+    "columns": [
+      "clipped_bases",
+      "read_count"
+    ],
+    "types": [
+      "int",
+      "float"
+    ],
+    "rows": [
+      {
+        "clipped_bases": 6,
+        "read_count": 2
+      },
+      {
+        "clipped_bases": 12,
+        "read_count": 2
+      },
+      {
+        "clipped_bases": 20,
+        "read_count": 4
+      },
+      {
+        "clipped_bases": 25,
+        "read_count": 2
+      },
+      {
+        "clipped_bases": 30,
+        "read_count": 5
+      },
+      {
+        "clipped_bases": 40,
+        "read_count": 2
+      }
+    ],
+    "non_finite": []
+  }
+}

@@ -1,0 +1,10 @@
+## argv
+MarkIlluminaAdapters
+I=tests/data/illumina_adapters/lone_mate.sam
+O=OUT/marked.bam
+M=OUT/adapters.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Missing mate pair for paired read: pe_both_off10

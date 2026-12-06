@@ -307,6 +307,11 @@ fn documented_bam_to_bfq_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_mark_illumina_adapters_commands_on_the_fixtures() {
+    check(MARK_ILLUMINA_ADAPTERS_CASES);
+}
+
+#[test]
 fn documented_fastq_chain_commands_on_the_fixtures() {
     check(FASTQ_CHAIN_CASES);
 }
@@ -473,6 +478,7 @@ fn case_names_are_unique() {
         .chain(FASTQ_TO_SAM_CASES)
         .chain(SAM_TO_FASTQ_CASES)
         .chain(BAM_TO_BFQ_CASES)
+        .chain(MARK_ILLUMINA_ADAPTERS_CASES)
         .chain(FASTQ_CHAIN_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)
