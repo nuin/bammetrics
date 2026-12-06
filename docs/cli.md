@@ -360,6 +360,7 @@ table.
 | `set-nm-and-uq-tags` | SetNmAndUqTags (Picard's deprecated name of SetNmMdAndUqTags: the same options and output) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `add-or-replace-read-groups` | AddOrReplaceReadGroups (a SAM, BAM or CRAM; `--rglb`, `--rgpl`, `--rgpu`, `--rgsm` required; `--sort-order`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`) |
 | `revert-original-base-qualities-and-add-mate-cigar` | RevertOriginalBaseQualitiesAndAddMateCigar (a SAM, BAM or CRAM; `--sort-order`, `--restore-original-qualities`, `--max-records-to-examine`) | `-o` BAM (with `.bai` and `.md5` by default), SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`, its `.md5` and no index); nothing for a file in shape |
+| `revert-sam` | RevertSam (a SAM, BAM or CRAM; `--sort-order`, `--sanitize`, `--output-by-readgroup`, `--output-map`, `--attribute-to-clear`) | `-o` BAM, SAM text for a name ending in `.sam`, or a CRAM for one ending in `.cram` (with `-R`); with `--output-by-readgroup` `-o DIR` gets `<ID>.bam` or `<ID>.sam` per read group, or `--output-map` names each file |
 | `split-sam-by-library` | SplitSamByLibrary (a SAM, BAM or CRAM; a CRAM exits 2) | `-o DIR`, default the current directory: one BAM, or SAM text, per library |
 | `split-sam-by-number-of-reads` | SplitSamByNumberOfReads (a SAM, BAM or CRAM; `--n-files` or `--n-reads`) | `-o DIR`: `shard_0001.bam` and on |
 | `gather-bam-files` | GatherBamFiles (BAMs as positionals or `-i`, in the order to gather; a text file of paths, one per line; SAM or CRAM read record by record) | `-o` BAM, no metrics file |
@@ -401,6 +402,8 @@ table.
 | `merge-ped-into-vcf` | MergePedIntoVcf (a one-sample VCF; `--ped-file`, `--map-file`, `--zcall-thresholds-file`, `--zcall-version`) | `-o` VCF with a `.tbi` beside a `.vcf.gz`, an `.idx` beside a `.vcf`: the zCall genotype of each record |
 | `lift-over-interval-list` | LiftOverIntervalList (an interval list; `--chain`, `--sequence-dictionary`, `--min-liftover-pct`, `--reject`, `--verbosity`) | `-o` the lifted interval list, sorted under the target dictionary; `--reject` the intervals no chain lifted; exits 1 when any was rejected |
 | `sort-gff` | SortGff (a GFF3 named `.gff3`, `.gff`, `.gff3.gz` or `.gff.gz`; `--sequence-dictionary`, `--n-records-in-memory`, `--tmp-dir`) | `-o` GFF3: comments, sequence regions, then the features sorted by contig and start with `###` flush lines |
+| `fastq-to-sam` | FastqToSam (a FASTQ, or two of a pair, positional or `--fastq` and `--fastq2`; `--sample-name`, the read group options, `--sort-order`, `--quality-format`, `--use-sequential-fastqs`) | `-o` BAM, SAM text for `.sam`, CRAM for `.cram`: one unaligned record per FASTQ record under `@HD`, one `@RG` and the `@CO` lines |
+| `bam-to-bfq` | BamToBfq (a SAM, BAM or CRAM; `--flowcell-barcode`, `--lane` or `--output-file-prefix`, `--paired-run` required, `--reads-to-align`, `--read-chunk-size`, `--read-name-prefix`, `--run-barcode`, `--include-non-pf-reads`, `--clip-adapters`, `--bases-to-write`, `--compression-level`) | `-o DIR` (Picard: `ANALYSIS_DIR`): `PREFIX.CHUNK.END.bfq` files, each one gzip member |
 
 A verb runs its tool through the registry, so `bammetrics gc-bias BAM -R ref.fa -o P` and
 `bammetrics CollectGcBiasMetrics I=BAM R=ref.fa O=P.gc_bias.detail_metrics
@@ -864,6 +867,59 @@ Picard's `RevertOriginalBaseQualitiesAndAddMateCigar`
   with tags in htsjdk's order and widths. No `@PG` line is added.
 - In a chain the step is a barrier that leaves `reverted`. It never skips its stream, so
   `--max-records-to-examine` is a usage error there.
+
+### revert-sam
+
+```bash
+bammetrics revert-sam sample.bam -o sample.unaligned.bam
+bammetrics revert-sam sample.bam -o by_group --output-by-readgroup --output-by-readgroup-file-format sam
+bammetrics RevertSam I=sample.bam O=sample.unaligned.bam SANITIZE=true KEEP_FIRST_DUPLICATE=true MAX_DISCARD_FRACTION=0.05
+```
+
+Picard's `RevertSam` (`tests/concordance/test_revert_sam.py`).
+
+- Secondary and supplementary records are dropped. Each other record gets, in order:
+  `QUAL` from `OQ` and `OQ` removed (`--restore-original-qualities`, default true; an
+  empty `OQ:Z:` is kept), the duplicate flag cleared (`--remove-duplicate-information`),
+  and with `--remove-alignment-information` (default true): a reverse-strand read reverse
+  complemented (only `A`, `C`, `G`, `T` are complemented), with the tags of
+  `--attribute-to-reverse-complement` (`E2`, `SQ`) and `--attribute-to-reverse` (`OQ`,
+  `U2`); no reference, start, CIGAR, mapping quality, mate or template length; flag 0x4
+  set, 0x8 set on a paired read, 0x2, 0x10, 0x20 and 0x100 cleared; the bases of `XB` and
+  the qualities of `XQ` appended (`--restore-hardclips`, default true); the tags of
+  `--attribute-to-clear` removed (`NM`, `UQ`, `PG`, `MD`, `MQ`, `SA`, `MC`, `AS`). Each of
+  the three lists adds to its defaults; `null` clears it. A reversed `B:C` array is
+  written `B:c`, as htsjdk sets it back.
+- The header is `@HD VN:1.6 SO:<order>`, the `@RG` lines (with `SM` from `--sample-alias`
+  and `LB` from `--library-name`, each refused when the read groups disagree on it), and
+  the `@SQ` and `@PG` lines only with `--remove-alignment-information false`, which needs
+  `--restore-hardclips false`. `@CO` lines are dropped; no `@PG` line is added.
+- `--sort-order` (default queryname): an input already in that order is written as read
+  and its order checked, `unsorted` is written as read, and `queryname`, `coordinate` and
+  `duplicate` are sorted as `sort-sam` sorts. `unknown` on an input of another order
+  exits 2 before any file is made; Picard fails at close with a `ClassCastException`.
+- `--sanitize` (needs `--sort-order queryname`): each read group's quality format is
+  detected from its first 10,000 records; the records are sorted by name; a name is kept
+  when it holds one first and one second read, or no paired read and at most one record;
+  with `--keep-first-duplicate` the first pair or the first read of a name with more;
+  a read whose bases and qualities differ in length is discarded with its name; an
+  Illumina 1.3 read group's qualities are lowered by 31; a Solexa one exits 1. More than
+  `--max-discard-fraction` (0.01) discarded exits 1 with Picard's sentence, and no file is
+  left (Picard leaves its output).
+- `--output-by-readgroup`: `-o` is an existing directory that gets `<ID>.bam`, `<ID>.sam`
+  (`--output-by-readgroup-file-format`, default the input's format), each with its own
+  `@RG` line, written as one set; or `--output-map FILE` (columns `READ_GROUP_ID` and
+  `OUTPUT`) names each file and `-o` is left out. A read group the map lacks, a map row
+  the header lacks, a record whose `RG` no `@RG` line names, and a CRAM per read group
+  are refused.
+- Records whose bases and qualities would differ in length (an `XQ` longer than `XB`, an
+  `OQ` of another length) exit 1 without `--sanitize`: a BAM cannot hold them. A record
+  with no bases (`SEQ *`) and both `XB` and `XQ` exits 1: Picard writes `*` then the
+  clipped bases.
+- A chain step, a transform with the stream `reverted` (docs/chaining.md section 38): it
+  sorts unless the stream is in `--sort-order` or the order is `unsorted`.
+  `--output-by-readgroup`, `--output-map`, `--sanitize`, `--max-discard-fraction` and
+  `--keep-first-duplicate` exit 2 in a chain.
 
 ### split-sam-by-library
 
@@ -1399,12 +1455,13 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 53 of the 93 (docs/chaining.md section 31). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 56 of the 98 (docs/chaining.md sections 31 and 38). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
   without `-R`, or with `--index`, exits 2 before the first read. A `.fastq` name is
-  refused with the wave of docs/07 that adds it.
+  refused naming the `sam-to-fastq` step, which writes FASTQ. A chain whose source is a
+  FASTQ starts with `fastq-to-sam` (docs/chaining.md section 38).
 - Each step takes its verb's own options in every spelling (`--minimum-pct 0.1`,
   `--MINIMUM_PCT 0.1`, `MINIMUM_PCT=0.1`), with did-you-mean per step. `bammetrics chain
   BAM + VERB --help` lists them.
@@ -3062,6 +3119,184 @@ where no later feature links to an earlier one.
 - Not a chain step: it reads a GFF file and no BAM.
 - Python `sort_gff("genes.gff3", output="sorted.gff3")` returns one row: `features`, the
   count written.
+
+### fastq-to-sam
+
+```bash
+bammetrics fastq-to-sam R1.fastq.gz R2.fastq.gz -o unaligned.bam --sample-name NA12878
+bammetrics fastq-to-sam reads.fq -o u.sam --sample-name s1 --sort-order unsorted --quality-format Standard
+bammetrics FastqToSam F1=R1.fastq F2=R2.fastq O=u.bam SM=s1 RG=rg1 LB=lib PL=ILLUMINA
+```
+
+Picard 3.5.0's `FastqToSam`: every FASTQ record as an unaligned SAM record.
+
+- The header is `@HD VN:1.6 SO:<--sort-order>`, one `@RG` line, then one `@CO` line per
+  `--comment`. The `@RG` fields come in Picard's order, `ID SM LB PL PU CN PI DS DT PM PG`,
+  each only when given; `--read-group-name` is the `ID` (default `A`). `--run-date` is read
+  as ISO 8601 and written in UTC, so it equals Picard's under `TZ=UTC`. No `@PG` line.
+- A record's name is its FASTQ header cut at the first space, every trailing `/1` and `/2`
+  removed. Its one tag is `RG:Z:<ID>`. A single file gives flag 4, a pair flags 77 and 141,
+  first then second; both names of a pair must be equal (Picard's sentence otherwise), and
+  the two files must hold as many records. Bases are upper-cased and `.` read as `N`.
+- Qualities are read as `--quality-format` (`Solexa`, `Illumina` for Phred+64, `Standard`
+  for Phred+33), or as the format the first 10,000 records show (5,000 per file of a pair),
+  as htsjdk's `QualityEncodingDetector` guesses it: Phred+33 qualities that are all 64 or
+  above read as Illumina, as in Picard. Standard input needs `--quality-format`. Every
+  quality must lie in `--min-q` to `--max-q` (0 to 93).
+- The reader is htsjdk's `FastqReader`: four lines per record, line ends `\n`, `\r\n` or `\r`,
+  each failure with htsjdk's sentence and the record's first line. Blank lines fail unless
+  `--allow-and-ignore-empty-lines`; an empty first FASTQ fails unless `--allow-empty-fastq`.
+  A gzip or bgzip FASTQ is read by its first bytes whatever its name; Picard goes by the
+  name (`.gz`, `.gzip`, `.bfq`).
+- `--use-sequential-fastqs` reads `x_001.fastq`, then `x_002.fastq`, ... up to the first
+  missing number (also `.fastq.gz`, `.fq`, `.fq.gz`, `.bfq`); a pair needs as many second
+  files. It is refused on standard input.
+- The records are written in `--sort-order`: `queryname` (default), `coordinate`,
+  `duplicate`, sorted as `SortSam` sorts them (runs of `--max-records-in-ram` spilled to
+  `--tmp-dir`), or `unsorted` in file order. `unknown` exits before any read; Picard fails
+  on the first record. `--create-index` writes `out.bai` for `coordinate`,
+  `--create-md5-file` writes `out.bam.md5`.
+- A failed run leaves no file; Picard leaves the header it wrote. A read name with a tab, a
+  base outside `=ACGTNMRSVWYHKDB`, a `*` sequence and a name over 254 bytes fail for every
+  output; Picard writes the first three into SAM text and fails on them in a BAM.
+- Step 1 of a chain whose source is a FASTQ (`chain R1.fastq fastq-to-sam --fastq2 R2.fastq
+  --sample-name S + ...`, docs/chaining.md section 38); refused on a stream of alignments.
+
+### sam-to-fastq
+
+```bash
+bammetrics sam-to-fastq reads.bam -o r1.fastq --second-end-fastq r2.fastq --unpaired-fastq u.fastq
+bammetrics sam-to-fastq reads.bam -o r.fastq.gz --interleave true
+bammetrics sam-to-fastq reads.bam --output-per-rg true --output-dir fastq/
+bammetrics SamToFastq I=reads.bam F=r1.fastq F2=r2.fastq CLIPPING_ATTRIBUTE=XT CLIPPING_ACTION=X
+```
+
+Picard 3.5.0's `SamToFastq`: the reads of a SAM, BAM or CRAM as FASTQ, `@NAME/1` and
+`@NAME/2` for the ends of a pair, `@NAME` for a read not flagged paired, `+` alone, phred+33
+qualities (`*` for a read without bases or qualities).
+
+- One read of the input, no sort. A record flagged paired waits, keyed by its name, until a
+  record of the same name comes: the pair is then written, first of pair to `-o` (`FASTQ`)
+  and second of pair to `--second-end-fastq`, or both to `-o` with `--interleave true`. So
+  the files of a coordinate-sorted input hold the pairs in the order their second records
+  come. A read not flagged paired goes to `--unpaired-fastq`, else to `-o`. A pair with
+  neither `--second-end-fastq` nor `--interleave` exits 1 with Picard's `Input contains
+  paired reads but no SECOND_END_FASTQ specified.`
+- Secondary and supplementary records are skipped unless
+  `--include-non-primary-alignments true`, QC-failed ones unless
+  `--include-non-pf-reads true`. Two records of one name that are not one first and one
+  second of pair exit 1 with Picard's `Illegal mate state: NAME`.
+- Records still waiting at the end are never written: `--validation-stringency STRICT` (the
+  default) exits 1 with `SAM validation error: ERROR::MATE_NOT_FOUND:Found N unpaired
+  mates`, `LENIENT` prints `Ignoring SAM validation error: ...` and exits 0, `SILENT` says
+  nothing. The records waiting hold at most 4 GiB; past that the run exits 1 and names
+  `sort-sam --sort-order queryname`, which puts each pair together. Picard holds them
+  without a bound.
+- Each read, in Picard's order: `--clipping-attribute TAG` with `--clipping-action` (`X`
+  removes the bases and qualities from the tag's 1-based position on, `N` turns those bases
+  to `N`, an integer sets those qualities to it as Java's `(byte)` keeps it), counted in the
+  stored orientation, with `--clipping-min-length` moving a point under it to it (which keeps
+  one base less, as Picard does); then a record on the reverse strand reverse complemented
+  unless `--re-reverse false`; then `--read1-trim` or `--read2-trim` bases off the start;
+  then `--quality Q` end trimming (bwa's algorithm, one base kept at least); then
+  `--read1-max-bases-to-write` or `--read2-max-bases-to-write`. A cut outside the read, an
+  integer action over 93 and a clip tag that is no integer exit 1 with a sentence naming
+  the record and Java's exception.
+- `--output-per-rg true --output-dir DIR` writes `PU_1.fastq` per `@RG` line (or by ID with
+  `--rg-tag ID`), made before the first record, and `PU_2.fastq` at the first pair of the
+  read group, the name made safe as htsjdk's `makeFileNameSafe` makes it;
+  `--compress-outputs-per-rg true` names them `.fastq.gz`. A read group without `PU` exits 1
+  with Picard's `The selected RG_TAG: PU is not present in the header.`, a header without
+  `@RG` with Picard's sentence, a record without a read group of the header with a sentence
+  of bammetrics (Picard: `NullPointerException`). Two read groups whose names come out the
+  same fail before the read; Picard writes one file over the other.
+- A name ending `.gz`, `.gzip` or `.bfq` is one gzip member at `--compression-level`
+  (default 5), deflated by zlib-rs: the text inflates to Picard's bytes, the deflated bytes
+  differ. `--create-md5-file true` writes `FILE.md5`, the MD5 of the FASTQ text, as Picard's
+  for a gzip file too.
+- Picard's parser and validation errors, with its sentences: `FASTQ` against
+  `--output-per-rg`, `--compress-outputs-per-rg` and `--output-dir`, the clipping pair,
+  `--unpaired-fastq` without `--second-end-fastq`, `--interleave` with it, `--rg-tag`.
+- Every file is written under a temporary name and renamed with the others after the last
+  record: a run that fails leaves none, where Picard leaves the files it opened. Two
+  options naming one file fail before the read.
+- A chain step: a sink whose `-o` is `FASTQ` (docs/chaining.md section 38).
+- Python `sam_to_fastq("reads.bam", output="r1.fastq", second_end_fastq="r2.fastq")`
+  returns no row.
+
+### sam-to-fastq-with-tags
+
+```bash
+bammetrics sam-to-fastq-with-tags reads.bam -o r1.fastq --second-end-fastq r2.fastq \
+  --sequence-tag-group CR,UR --quality-tag-group CY,UY --tag-group-seperator -
+bammetrics SamToFastqWithTags I=reads.bam F=r1.fastq F2=r2.fastq STG=CR STG=CB,UR
+```
+
+Picard 3.5.0's `SamToFastqWithTags`: the files of `sam-to-fastq`, and one FASTQ per
+`--sequence-tag-group` (required, repeatable).
+
+- Group `i` is a comma list of tags (trimmed, split as Java splits it: `CR,UR,` is `CR` and
+  `UR`). Each read written by the main files gets a record there under the same header: the
+  `Z` values of its tags joined by `--tag-group-seperator` `i` (Picard's spelling; default
+  none) as bases, and as qualities the values of `--quality-tag-group` `i` joined by one `~`
+  per separator character, or without that option one `~` per base. The tags are written
+  as stored: no clip, trim, cut or reverse applies.
+- The file is the group with each comma made `_`, made safe, `.fastq` (`.fastq.gz` with
+  `--compress-outputs-per-tag-group true`), beside `-o`; with `--output-per-rg`, one per read
+  group in `--output-dir`, named `PU_GROUP.fastq`.
+- A tag the read lacks exits 1 with Picard's `Record: NAME does have a value for tag: TAG`,
+  a tag name that is not two characters with htsjdk's `String tag does not have length() ==
+  2`, a tag that is not text with a sentence of bammetrics. `--quality-tag-group` and
+  `--tag-group-seperator` are given once per group or not at all, Picard's sentences
+  otherwise.
+- A chain step: a sink whose `-o` is `FASTQ` (docs/chaining.md section 38).
+- Python `sam_to_fastq_with_tags("reads.bam", output="r1.fastq", second_end_fastq="r2.fastq",
+  sequence_tag_group=["CR"])` returns no row.
+
+### bam-to-bfq
+
+```bash
+bammetrics bam-to-bfq by_name.bam -o bfq --flowcell-barcode FC --lane 1 --paired-run
+bammetrics bam-to-bfq reads.bam -o bfq --output-file-prefix s1 --no-paired-run --read-chunk-size 1000000
+bammetrics BamToBfq I=reads.bam ANALYSIS_DIR=bfq F=FC L=1 PE=true NUM=500000
+```
+
+Picard 3.5.0's `BamToBfq`: the reads of a SAM, BAM or CRAM as the binary fastq files an old
+Maq or bfast pipeline reads.
+
+- Files are `ANALYSIS_DIR/PREFIX.CHUNK.END.bfq`, CHUNK from 0, END `1` (and `2` when
+  `--paired-run`). `PREFIX` is `--output-file-prefix`, else `FLOWCELL.LANE` with the text
+  `null` for a missing lane. `--paired-run` has no default. The Picard face needs
+  `ANALYSIS_DIR` to exist; the verb makes `-o`.
+- Each file is one gzip member (Java's header `1f8b 0800 0000 0000 00ff`) at
+  `--compression-level` (default 5), so a `.bfq` inflates to the bytes Picard writes while
+  the deflated bytes differ (zlib-rs against Java's zlib).
+- A record is the name length (an int32, the name plus its NUL), the name with `/1` or `/2`
+  and `--read-name-prefix` cut from its start (`RUN_BARCODE:` for `--run-barcode`, else the
+  text `null:`), the base count (`--bases-to-write`, else the read length, never the clipped
+  length), then one byte per base, `base << 6 | quality`: `A C G T` as 0 to 3, quality at
+  most 63. A no-call is base 0 with quality 1 for the first two inside the first 28 bases,
+  0 for the later ones there, and 1 from base 28 on. Bases past the retained length, or
+  past the read when `--bases-to-write` is longer, are `0x01`. Nothing is complemented.
+- `--clip-adapters` (default true) keeps `max(28, XT - 1)` bases when the read has an `XT`
+  integer. A read with `XN:i:1` or `XT:i:1` is dropped, and so is a read that fails the
+  vendor check unless `--include-non-pf-reads`; no other flag filters. An `XT` that is not
+  an integer fails.
+- A paired run takes two records at a time: an odd count, two names that differ and two
+  first-of-pair flags that agree each fail with Picard's sentence. The record with the
+  first-of-pair flag goes to the `.1` file. A pair is dropped when both have `XN:i:1`,
+  either fails the vendor check or either has `XT:i:1`.
+- `--reads-to-align N` reads the input twice and needs `SO:queryname`: it writes every
+  `floor(count / N)`-th read or pair (stride 1 when that is 0). The count has its own
+  filters (no `XT` filter; a pair is not counted when both have an `XN`; a read that fails the
+  vendor check is never counted, whatever `--include-non-pf-reads` says).
+- After every `--read-chunk-size` reads or pairs written (default 2,000,000; 0 or less one
+  chunk) the next chunk opens, so an exact multiple leaves one empty chunk.
+- Every file is written under a temporary name and renamed into place after the last record
+  as one set. A failed run leaves none; Picard leaves the files it had opened. A CRAM is
+  read with `-R`; Picard fails without a reference at the write pass.
+- Not a chain step: a paired run needs adjacent mates. Python `bam_to_bfq("by_name.bam",
+  analysis_dir="bfq", flowcell_barcode="FC", paired_run=True)` returns no row.
 
 ### report
 

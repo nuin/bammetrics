@@ -95,10 +95,17 @@ pub struct Verb {
     /// A [`Files::Bam`] verb whose `-o` may be left out with nothing
     /// written in its place (`interval-list-tools` then prints a count).
     pub optional_output: bool,
+    /// The Picard option `-o` fills for a [`Files::Bam`] verb whose output
+    /// is not `OUTPUT` (`bam-to-bfq`: `ANALYSIS_DIR`).
+    pub output_option: &'static str,
     /// The arguments of the two usage lines of `--help`, the verb's and
     /// the Picard face's, for a tool whose inputs are not one `I=`
     /// (`compare-s-a-ms`: two files, positional on the Picard face).
     pub usage: Option<(&'static str, &'static str)>,
+    /// For a tool without `INPUT`, the options its positional arguments
+    /// fill, in order, when they are not its required options
+    /// (`fastq-to-sam FASTQ [FASTQ2]`).
+    pub positional: &'static [&'static str],
 }
 
 const fn verb(name: &'static str, class: &'static str, files: Files) -> Verb {
@@ -119,7 +126,9 @@ const fn verb(name: &'static str, class: &'static str, files: Files) -> Verb {
         default_output: None,
         directory: false,
         optional_output: false,
+        output_option: "OUTPUT",
         usage: None,
+        positional: &[],
     }
 }
 
@@ -502,6 +511,19 @@ pub const VERBS: &[Verb] = &[
             "RevertOriginalBaseQualitiesAndAddMateCigar",
             Files::Bam,
         )
+    },
+    Verb {
+        about: Some(
+            "unaligns a SAM, BAM or CRAM as Picard's RevertSam does: -o gets every primary \
+             record with QUAL restored from OQ, no duplicate flag, no placement, CIGAR or mate, \
+             reverse-strand reads reverse complemented and hard clips restored, in --sort-order \
+             (default queryname). With --output-by-readgroup, -o is a directory that gets one \
+             file per read group, or --output-map names each file and -o is left out.",
+        ),
+        writes: "BAM",
+        reads: &["OUTPUT_MAP"],
+        optional_output: true,
+        ..verb("revert-sam", "RevertSam", Files::Bam)
     },
     Verb {
         about: Some(
@@ -1083,6 +1105,65 @@ pub const VERBS: &[Verb] = &[
         ],
         ..verb("sort-gff", "SortGff", Files::Bam)
     },
+    Verb {
+        input: "FASTQ",
+        about: Some(
+            "writes unaligned records from a FASTQ, or two of a pair, as Picard's FastqToSam \
+             does: -o gets @HD, one @RG line (--sample-name, --read-group-name and the other \
+             read group options) and the --comment lines, then one record per FASTQ record \
+             (flags 77 and 141 for a pair) in --sort-order (default queryname). Qualities are \
+             read as --quality-format, else as the format the first 10,000 records show.",
+        ),
+        writes: "BAM",
+        reads: &["FASTQ2"],
+        ignores: &[(Key::Sample, "--sample-name names the read group's sample")],
+        positional: &["FASTQ", "FASTQ2"],
+        usage: Some((
+            "FASTQ [FASTQ2]",
+            "FASTQ=... SAMPLE_NAME=... OUTPUT=... [KEY=VALUE ...]",
+        )),
+        ..verb("fastq-to-sam", "FastqToSam", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the reads of a SAM, BAM or CRAM as FASTQ, as Picard's SamToFastq does: \
+             single-end reads and first ends to -o, second ends to --second-end-fastq, as /1 \
+             and /2, a pair when its second record comes; or with --output-per-rg a FASTQ per \
+             read group in --output-dir. A name ending in .gz is gzip. The files are renamed \
+             into place after the last record; a run that fails leaves none.",
+        ),
+        writes: "FASTQ",
+        optional_output: true,
+        also_writes: &["SECOND_END_FASTQ", "UNPAIRED_FASTQ"],
+        ..verb("sam-to-fastq", "SamToFastq", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the FASTQ files of sam-to-fastq, and one more FASTQ per \
+             --sequence-tag-group whose bases are the values of those tags, as Picard's \
+             SamToFastqWithTags does: CR_UR.fastq for --sequence-tag-group CR,UR beside -o, \
+             qualities from --quality-tag-group or ~ per base.",
+        ),
+        writes: "FASTQ",
+        optional_output: true,
+        also_writes: &["SECOND_END_FASTQ", "UNPAIRED_FASTQ"],
+        ..verb("sam-to-fastq-with-tags", "SamToFastqWithTags", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the reads of a SAM, BAM or CRAM as binary fastq (bfq) files into the \
+             directory -o (Picard: ANALYSIS_DIR; made when missing), as Picard's BamToBfq does: \
+             PREFIX.CHUNK.END.bfq, each a gzip file of records (name, base count, one byte \
+             per base). --flowcell-barcode (--lane) or --output-file-prefix names the files, \
+             --paired-run true or false is required. Every file is renamed into place after \
+             the last record; a run that fails leaves none.",
+        ),
+        writes: "bfq files",
+        directory: true,
+        optional_output: true,
+        output_option: "ANALYSIS_DIR",
+        ..verb("bam-to-bfq", "BamToBfq", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1141,6 +1222,23 @@ pub fn shared_flags() -> Vec<Flag> {
 impl Verb {
     pub fn tool(&self) -> &'static Tool {
         registry::find(self.class).expect("every verb names a registered tool")
+    }
+
+    /// The Picard option `-o` names for a [`Files::Bam`] verb: `OUTPUT`, or
+    /// the file row of a tool that has no `OUTPUT` (`sam-to-fastq` writes
+    /// `FASTQ`). A verb whose `-o` fills a value option (`bam-to-bfq`:
+    /// `ANALYSIS_DIR`) names it in `output_option`.
+    fn bam_output(&self) -> &'static str {
+        let tool = self.tool();
+        let rejects_output = tool
+            .table_with_rejected()
+            .iter()
+            .any(|o| o.picard() == "OUTPUT" && o.kind == Kind::Rejected);
+        if rejects_output {
+            tool.output_name()
+        } else {
+            "OUTPUT"
+        }
     }
 
     /// The help of `-o` for a verb whose one file is a BAM: what else the
@@ -1207,16 +1305,22 @@ impl Verb {
             flag.repeated = input.repeated;
             flags.push(flag);
         }
+        let bam_output = self.bam_output();
         let output_names: Vec<&'static str> = table
             .iter()
-            .filter(|o| o.kind == Kind::Output && self.files != Files::Bam)
+            .filter(|o| {
+                o.kind == Kind::Output && (self.files != Files::Bam || o.picard() == bam_output)
+            })
             .flat_map(|o| o.names.iter().copied())
             .chain(["OUTPUT", "O"])
             .collect();
         let (placeholder, help) = match self.files {
             Files::Bam if self.directory => (
                 "DIR",
-                if self.default_output.is_some() {
+                if self.output_option != "OUTPUT" {
+                    "The directory the files go to, made when missing (Picard: ANALYSIS_DIR; \
+                     --analysis-dir spells it too)."
+                } else if self.default_output.is_some() {
                     "The directory the files go to, made when missing; the current directory \
                      without -o."
                 } else {
@@ -1329,7 +1433,7 @@ impl Verb {
             let is_shared = shared.iter().any(|f| f.long == opt.kebab());
             // A BAM verb's `-o` is its `OUTPUT`; its metrics file row stays a flag.
             let output_row = match self.files {
-                Files::Bam => opt.picard() == "OUTPUT",
+                Files::Bam => opt.picard() == bam_output,
                 _ => opt.kind == Kind::Output,
             };
             if opt.picard() == "INPUT" || output_row || is_shared {
@@ -1902,11 +2006,15 @@ impl Verb {
             }
             picard.extend(inputs.iter().map(|i| format!("INPUT={i}")));
         } else {
-            let mut slots: Vec<&str> = flags
-                .iter()
-                .filter(|f| f.required)
-                .filter_map(Flag::picard)
-                .collect();
+            let mut slots: Vec<&str> = if self.positional.is_empty() {
+                flags
+                    .iter()
+                    .filter(|f| f.required)
+                    .filter_map(Flag::picard)
+                    .collect()
+            } else {
+                self.positional.to_vec()
+            };
             if slots.is_empty() {
                 // No required option (`INPUT_BASE` of the OxoG converter is
                 // optional): the first value option takes the argument.
@@ -1978,9 +2086,13 @@ impl Verb {
                 // input has one too.
                 None => match self.default_output {
                     Some(default) => Ok(Some(default(Path::new("-")))),
+                    None if self.optional_output => Ok(None),
                     None => Err(VerbError::usage(
                         self.name,
-                        "missing -o DIR (Picard: OUTPUT), the directory the files go to",
+                        format!(
+                            "missing -o DIR (Picard: {}), the directory the files go to",
+                            self.output_option
+                        ),
                     )),
                 },
             },
@@ -2097,7 +2209,11 @@ impl Verb {
     /// (`mark-duplicates --metrics-file`); false for a verb whose only
     /// file is the one `-o` names (`build-bam-index`).
     fn writes_metrics(&self) -> bool {
-        self.tool().table().iter().any(|o| o.kind == Kind::Output)
+        let bam_output = self.bam_output();
+        self.tool()
+            .table()
+            .iter()
+            .any(|o| o.kind == Kind::Output && o.picard() != bam_output)
     }
 
     /// The tool's file options for output `path`: `OUTPUT` for a
@@ -2119,7 +2235,12 @@ impl Verb {
         let tool = self.tool();
         let output = tool.output_name();
         if self.files == Files::Bam {
-            picard.push(format!("OUTPUT={}", path.display()));
+            let option = if self.output_option == "OUTPUT" {
+                self.bam_output()
+            } else {
+                self.output_option
+            };
+            picard.push(format!("{option}={}", path.display()));
             return;
         }
         if self.files == Files::Single {
@@ -2257,7 +2378,9 @@ impl Verb {
             names.extend(
                 tool.table()
                     .iter()
-                    .filter(|o| o.required && o.kind == Kind::Value && !o.written)
+                    .filter(|o| {
+                        o.required && o.kind == Kind::Value && !o.written && o.ty == Ty::Path
+                    })
                     .map(|o| o.picard()),
             );
         }
@@ -2321,10 +2444,12 @@ impl Verb {
             return Ok(());
         };
         let main_path = same_file_key(&main);
+        // A BAM verb's metrics file; a verb whose `-o` is the tool's own
+        // file row (`sam-to-fastq`) has none.
         let metrics = inv
             .output
             .iter()
-            .filter(|_| self.files == Files::Bam)
+            .filter(|_| self.files == Files::Bam && self.bam_output() == "OUTPUT")
             .cloned();
         let copies: Vec<PathBuf> = siblings.iter().map(|s| same_file_key(s)).collect();
         for further in self.further_outputs(inv).into_iter().chain(metrics) {
@@ -2488,7 +2613,9 @@ pub fn stem(input: &str) -> String {
         .file_name()
         .map_or_else(|| input.to_owned(), |n| n.to_string_lossy().into_owned());
     let name = name.strip_suffix(".gz").unwrap_or(&name);
-    for extension in [".bam", ".sam", ".cram", ".vcf", ".bcf", ".bed"] {
+    for extension in [
+        ".bam", ".sam", ".cram", ".vcf", ".bcf", ".bed", ".fastq", ".fq",
+    ] {
         if let Some(stem) = name.strip_suffix(extension) {
             return stem.to_owned();
         }

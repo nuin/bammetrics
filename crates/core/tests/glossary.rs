@@ -51,6 +51,14 @@ const REF_FLAT: &str = "g1\tt1\tchr1\t+\t900\t1500\t950\t1400\t2\t900,1150,\t110
 /// Registered tools this test does not run: the tool, then why.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "SamToFastq",
+        "writes FASTQ files: no metrics file, no row, no column",
+    ),
+    (
+        "SamToFastqWithTags",
+        "writes FASTQ files: no metrics file, no row, no column",
+    ),
+    (
         "NormalizeFasta",
         "writes a FASTA: no metrics file, no row, no column",
     ),
@@ -95,6 +103,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a BAM, SAM text or a CRAM with OQ restored and mate tags set: no metrics file, no row, no column",
     ),
     (
+        "RevertSam",
+        "writes an unaligned BAM, SAM text or a CRAM, or one file per read group: no metrics file, no row, no column",
+    ),
+    (
         "SplitSamByLibrary",
         "writes a BAM or SAM text per library into a directory: no metrics file, no row, no column",
     ),
@@ -137,6 +149,14 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "ExtractSequences",
         "writes a FASTA: no metrics file, no row, no column beyond the count of sequences",
+    ),
+    (
+        "FastqToSam",
+        "writes unaligned records from FASTQ files: no metrics file, no row, no column",
+    ),
+    (
+        "BamToBfq",
+        "writes binary fastq files: no metrics file, no row, no column",
     ),
     (
         "SortGff",

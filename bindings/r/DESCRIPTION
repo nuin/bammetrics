@@ -1,7 +1,7 @@
 Package: bammetrics
 Type: Package
 Title: Picard-Identical BAM Quality Metrics
-Version: 0.38.0
+Version: 0.39.0
 Authors@R: person("Paulo", "Nuin", role = c("aut", "cre"), email = "nuin@genedrift.org")
 Description: Calls the BAMmetrics Rust library in process: one function per
     Picard tool, chains of steps on one BAM, and metrics files as data frames.

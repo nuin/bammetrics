@@ -49,7 +49,7 @@ pub mod variant;
 
 pub use exec::{Halt, halt, run_chain};
 pub(crate) use sinks::fill;
-pub use sinks::{CollectorSink, WriteFormat, WriteOptions, later_kind};
+pub use sinks::{CollectorSink, WriteFormat, WriteOptions, fastq_name, fastq_output_refusal};
 
 /// Records per batch. Measured: with the 4096 of [`pass`] a
 /// `MarkDuplicates` chain took 10 percent longer, and 512 cost more system
@@ -572,6 +572,20 @@ const STAGES: &[StageRow] = &[
         kind: StageKind::Streams,
         check: crate::downsample_sam::check_stage,
     },
+    StageRow {
+        tool: "RevertSam",
+        build: crate::revert_sam::stage,
+        label: "reverted",
+        kind: StageKind::Holds,
+        check: crate::revert_sam::check_stage,
+    },
+    StageRow {
+        tool: "FastqToSam",
+        build: crate::fastq_to_sam::stage,
+        label: "unaligned",
+        kind: StageKind::Holds,
+        check: crate::fastq_to_sam::check_stage,
+    },
 ];
 
 fn stage_row(tool: &Tool) -> Option<&'static StageRow> {
@@ -617,8 +631,23 @@ pub fn streams_with(tool: &Tool, argv: &[String]) -> bool {
         crate::add_or_replace_read_groups::TOOL.name,
         crate::filter_sam_reads::TOOL.name,
     ];
+    // `RevertSam` and `FastqToSam` sort unless `SORT_ORDER=unsorted`
+    // (`RevertSam` also hands on a stream already in its order unsorted,
+    // which a plan made before the header is read counts as a sort).
+    let unsorted_streams = [crate::revert_sam::TOOL.name, crate::fastq_to_sam::TOOL.name];
+    if unsorted_streams.contains(&tool.name) {
+        return sort_order_arg(argv) == Some("unsorted");
+    }
     streams(tool)
         && !(sorts_with.contains(&tool.name) && crate::add_or_replace_read_groups::sorts(argv))
+}
+
+/// The last `SORT_ORDER` (or `SO`) of Picard arguments.
+fn sort_order_arg(argv: &[String]) -> Option<&str> {
+    argv.iter().rev().find_map(|arg| {
+        let (key, value) = arg.split_once('=')?;
+        ["SORT_ORDER", "SO"].contains(&key).then_some(value)
+    })
 }
 
 /// A usage error for options the stage of `tool` cannot take, asked before

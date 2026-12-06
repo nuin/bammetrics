@@ -451,6 +451,11 @@ pub const TOOLS: &[&Tool] = &[
     &crate::vcf_format_converter::TOOL,
     &crate::extract_sequences::TOOL,
     &crate::sort_gff::TOOL,
+    &crate::fastq_to_sam::TOOL,
+    &crate::sam_to_fastq::TOOL,
+    &crate::revert_sam::TOOL,
+    &crate::sam_to_fastq::WITH_TAGS_TOOL,
+    &crate::bam_to_bfq::TOOL,
 ];
 
 /// The tool named `name`.
@@ -1613,11 +1618,15 @@ mod tests {
         for tool in TOOLS {
             for opt in tool.table() {
                 let name = opt.picard();
-                let looks_written = name.contains("OUT")
+                // OUTPUT_MAP (RevertSam) is a table the tool reads.
+                let looks_written = (name.contains("OUT") && name != "OUTPUT_MAP")
                     || name.starts_with("PER_")
                     || name == "GAPS_FILE"
                     || name == "REJECT"
-                    || name == "VCF_DIR";
+                    || name == "VCF_DIR"
+                    || name == "SECOND_END_FASTQ"
+                    || name == "UNPAIRED_FASTQ"
+                    || name == "ANALYSIS_DIR";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
                 }

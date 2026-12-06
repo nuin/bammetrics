@@ -1,0 +1,13 @@
+## argv
+RevertSam
+I=tests/data/revert.bam
+O=OUT
+SANITIZE=true
+SORT_ORDER=coordinate
+KEEP_FIRST_DUPLICATE=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: SORT_ORDER must be queryname when sanitization is enabled with SANITIZE=true.
+OUTPUT OUT should not be a directory when OUTPUT_BY_READGROUP=false

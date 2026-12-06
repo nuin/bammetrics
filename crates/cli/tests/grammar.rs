@@ -21,6 +21,9 @@ const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
 const GFF: &str = "tests/data/sort_gff/h.gff3";
+const FQ1: &str = "tests/data/fastq/pair_1.fastq";
+const FQ2: &str = "tests/data/fastq/pair_2.fastq";
+const UBAM: &str = "tests/data/ubam_tags.bam";
 const TRIO: &str = "tests/data/mendelian/trio.vcf.gz";
 const PED: &str = "tests/data/mendelian/families.ped";
 const MT: &str = "tests/data/mt_copy_number.bam";
@@ -619,6 +622,14 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("SORT_ORDER", "queryname")),
             picard_outputs: sorted_sam,
         },
+        Case {
+            verb: "revert-sam",
+            class: "RevertSam",
+            verb_args: strings(&["tests/data/revert.sam", "--sanitize"]),
+            picard_args: strings(&["I=tests/data/revert.sam", "SANITIZE=true"]),
+            option: Some(("SORT_ORDER", "queryname")),
+            picard_outputs: sorted_sam,
+        },
         // SAM text in, so the files of the directory are SAM text.
         Case {
             verb: "split-sam-by-library",
@@ -635,6 +646,15 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_args: strings(&["I=tests/data/markdup.sam"]),
             option: Some(("SPLIT_TO_N_FILES", "3")),
             picard_outputs: split_directory,
+        },
+        // A directory of gzip files, named by ANALYSIS_DIR on the Picard face.
+        Case {
+            verb: "bam-to-bfq",
+            class: "BamToBfq",
+            verb_args: strings(&["tests/data/markdup.sam", "-F", "x", "--no-paired-run"]),
+            picard_args: strings(&["I=tests/data/markdup.sam", "F=x", "PE=false"]),
+            option: Some(("COMPRESSION_LEVEL", "1")),
+            picard_outputs: analysis_directory,
         },
         // Stored blocks at level 0, so the .md5 of each BAM compares.
         Case {
@@ -960,7 +980,47 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("nRecordsInMemory", "2")),
             picard_outputs: gff3,
         },
+        // -o is SAM text, so the bodies compare.
+        Case {
+            verb: "fastq-to-sam",
+            class: "FastqToSam",
+            verb_args: strings(&[FQ1, FQ2, "--sample-name", "s1"]),
+            picard_args: strings(&[
+                &format!("FASTQ={FQ1}"),
+                &format!("FASTQ2={FQ2}"),
+                "SAMPLE_NAME=s1",
+            ]),
+            option: Some(("READ_GROUP_NAME", "rg1")),
+            picard_outputs: sorted_sam,
+        },
+        Case {
+            verb: "sam-to-fastq",
+            class: "SamToFastq",
+            verb_args: strings(&[UBAM, "--interleave", "true"]),
+            picard_args: strings(&[&format!("I={UBAM}"), "INTERLEAVE=true"]),
+            option: Some(("READ2_TRIM", "3")),
+            picard_outputs: fastq,
+        },
+        Case {
+            verb: "sam-to-fastq-with-tags",
+            class: "SamToFastqWithTags",
+            verb_args: strings(&[
+                UBAM,
+                "--interleave",
+                "true",
+                "--sequence-tag-group",
+                "CR,UR",
+            ]),
+            picard_args: strings(&[&format!("I={UBAM}"), "INTERLEAVE=true", "STG=CR,UR"]),
+            option: Some(("TAG_GROUP_SEPERATOR", "-")),
+            picard_outputs: fastq,
+        },
     ]
+}
+
+/// `SamToFastq` writes `FASTQ`, which the verb's `-o` names.
+fn fastq(out: &str) -> Vec<String> {
+    vec![format!("F={out}.fastq")]
 }
 
 /// htsjdk's GFF3 writer takes only a GFF3 name.
@@ -981,6 +1041,12 @@ fn split_vcfs_outputs(out: &str) -> Vec<String> {
 fn split_directory(out: &str) -> Vec<String> {
     fs::create_dir_all(out).expect("split directory");
     vec![format!("O={out}")]
+}
+
+/// `BamToBfq` writes into `ANALYSIS_DIR`, which must exist on the Picard face.
+fn analysis_directory(out: &str) -> Vec<String> {
+    fs::create_dir_all(out).expect("analysis directory");
+    vec![format!("ANALYSIS_DIR={out}")]
 }
 
 /// htsjdk types a VCF output by its name: `O=` takes a `.vcf`.
@@ -1004,9 +1070,11 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "set-nm-and-uq-tags"
         | "add-or-replace-read-groups"
         | "revert-original-base-qualities-and-add-mate-cigar"
+        | "revert-sam"
         | "fix-mate-information"
         | "filter-sam-reads"
-        | "sam-format-converter" => Some("sam"),
+        | "sam-format-converter"
+        | "fastq-to-sam" => Some("sam"),
         "add-comments-to-bam" | "gather-bam-files" | "merge-sam-files" | "reorder-sam" => {
             Some("bam")
         }
@@ -1021,6 +1089,7 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "combine-genotyping-array-vcfs"
         | "vcf-format-converter" => Some("vcf"),
         "sort-gff" => Some("gff3"),
+        "sam-to-fastq" | "sam-to-fastq-with-tags" => Some("fastq"),
         _ => None,
     }
 }
@@ -1145,7 +1214,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 93);
+    assert_eq!(classes.len(), 98);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

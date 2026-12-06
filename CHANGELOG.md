@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+## 0.39.0
+
+Wave W22: FASTQ read and written as htsjdk 5.0.0 does, and the Picard tools FastqToSam, SamToFastq, RevertSam, SamToFastqWithTags and BamToBfq. 98 registry tools (93 at 0.38.0). Decisions D324 to D368 in docs/07. `chain_positions.rs` lists 56 steps and 42 refusals (53 and 40). Python's `step` keeps 71 names (67).
+
+### Added
+
+- FASTQ reader and writer (`crates/core/src/fastq.rs`, `fastq/`): htsjdk's `FastqReader` (line ends `\n`, `\r`, `\r\n`, a last line without one, `ALLOW_AND_IGNORE_EMPTY_LINES`, one record read ahead), gzip told by its first byte (D325), plain and gzip writers with Java's header (D324), the quality-format detector over the first 10,000 records and the Solexa table.
+- `FastqToSam` (verb `fastq-to-sam`): one or two FASTQ files, or `USE_SEQUENTIAL_FASTQS` series, as unaligned records in any `SORT_ORDER`, every option, SAM, BAM or CRAM by the name of `OUTPUT`.
+- `SamToFastq` and `SamToFastqWithTags` (verbs `sam-to-fastq`, `sam-to-fastq-with-tags`): pairs, single reads, `OUTPUT_PER_RG`, clipping and trimming, `INCLUDE_NON_PF_READS`, tag groups; FASTQ plain or gzip.
+- `RevertSam` (verbs `revert-sam`): every option, `SANITIZE`, `OUTPUT_BY_READGROUP` with `OUTPUT_MAP`, `RESTORE_HARDCLIPS`.
+- `BamToBfq` (verb `bam-to-bfq`): binary fastq in gzip chunks into `ANALYSIS_DIR`.
+- `chain`: a source named `.fastq`, `.fq`, `.fastq.gz` or `.fq.gz` starts with `fastq-to-sam` and feeds the four read-level collectors (D361); `revert-sam` is a transform with stream `reverted` (D363); `sam-to-fastq` and `sam-to-fastq-with-tags` are sinks (D364).
+- Concordance against Picard 3.5.0: `test_fastq_to_sam.py` (91 cases and the collector gate), `test_sam_to_fastq.py` (125), `test_sam_to_fastq_with_tags.py` (26), `test_revert_sam.py` (45), `test_bam_to_bfq.py` (78). Golden suite 84 records (1,182 record files). Wrappers regenerated (104 CWL files; `fastq-to-sam` and `revert-sam` in `sort-and-edit`, the other three in `split-and-merge`).
+- `benches/memgate.toml`: fixture rows for the five tools and the chain, and scale rows (not run: `~/data` has 12 GiB free and the rows need about 60 GiB).
+
+### Changed
+
+- `write r.fastq` and `OUTPUT=x.fastq` of `SortSam`, the record-editing tools, `GatherBamFiles` and `FixMateInformation` exit 2 with a sentence that names `sam-to-fastq` (D365, D366). The wave number of the old sentence is gone.
+
+### Known differences
+
+- `.fastq.gz`, `.gzip` and `.bfq` outputs equal Picard's after inflation, not byte for byte (D324); a C zlib would change that, an owner question.
+- Java exception texts are bammetrics sentences; Picard's INFO lines are not printed (D335, D341, D350, D356).
+- `OUTPUT_BY_READGROUP` refuses an `@RG` `ID` that holds `/` or NUL or is `.` or `..` (D353).
+- A failed run leaves no file (D333, D339, D354). See KNOWN_DIFFERENCES.md, section "FASTQ and uBAM tools".
+
 ## 0.38.0
 
 Wave W20: BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool, and the tool `VcfFormatConverter`. 93 registry tools (92 at 0.37.0). `VcfFormatConverter` is refused on both stream kinds (`chain_positions.rs`: 53 steps, 40 refusals); Python's `step` keeps 67 names. Decisions D301 to D322 in docs/07. No change in metric output of earlier tools.

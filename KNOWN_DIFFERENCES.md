@@ -2199,6 +2199,41 @@ Where it differs:
   file (D319).
 - `BedToIntervalList SD` as a VCF or a BCF is still read as SAM text with no `@SQ` (D322).
 
+## FASTQ and uBAM tools (wave W22)
+
+Decision numbers are the rows of docs/07 (D324 to D368).
+
+- A FASTQ input is gzip when its first byte is 0x1f, whatever its name; Picard goes by the
+  name (`.gz`, `.gzip`, `.bfq`) and fails on a gzip file under another name (D325).
+- `.fastq.gz`, `.gzip` and `.bfq` outputs are one gzip member with Java's header deflated by
+  zlib-rs. The inflated bytes equal Picard's; the compressed bytes and the `.md5` of a gzip
+  file do not (D324). Plain FASTQ equals Picard's byte for byte.
+- Java exceptions (`NullPointerException`, `ClassCastException`,
+  `StringIndexOutOfBoundsException`, `ArrayIndexOutOfBoundsException`) become sentences that
+  name the record or the line; both tools fail on the same inputs (D327, D330, D341, D350,
+  D356). Picard's INFO log lines are not printed (D335).
+- A failed run leaves no file and the files of a run commit as one set; Picard leaves the
+  headers and FASTQ files it had opened (D333, D339, D354).
+- `FastqToSam` refuses before any file is made: `SORT_ORDER=unknown` (D331), a read name
+  with a tab (D328), `USE_SEQUENTIAL_FASTQS` on a pipe (D332). A base outside the BAM table,
+  a `*` sequence and a name over 254 bytes fail for SAM text output too (D329). A FASTQ line
+  over 16 MiB fails (D326). `RUN_DATE` is written in UTC (D334).
+- `SamToFastq` holds records waiting for their mate in memory, at most 4 GiB, then fails
+  naming `sort-sam --sort-order queryname` (D340). Two outputs on one file are refused
+  (D338). SAM text names beyond Latin-1 are written as their low byte (D342).
+- `RevertSam` refuses `SORT_ORDER=unknown` on an input of another order, an `OUTPUT_MAP`
+  read group the header lacks, a `SEQ *` record with `XB` and `XQ`, a CRAM per read group and
+  an `@RG` ID that leaves `OUTPUT` (D344 to D349, D353). Lengths that differ after the `OQ`
+  restore fail for SAM text too (D347). `SANITIZE` over `MAX_DISCARD_FRACTION` leaves no file
+  (D348). Quality detection reads the input once, so a pipe works (D351).
+- `BamToBfq` reads a CRAM with `REFERENCE_SEQUENCE`; Picard fails without a reference
+  (D355).
+- In `chain`, a `.fastq` source needs `fastq-to-sam` as step 1; `qc` is refused on it
+  (D361, D362). `revert-sam` refuses `OUTPUT_BY_READGROUP`, `OUTPUT_MAP`, `SANITIZE`,
+  `MAX_DISCARD_FRACTION` and `KEEP_FIRST_DUPLICATE` (D363). `write r.fastq` and
+  `bam-to-bfq` are refused (D365). `SortSam`, the record-editing tools, `GatherBamFiles`
+  and `FixMateInformation` refuse `OUTPUT=x.fastq`, where Picard writes BAM bytes (D366).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

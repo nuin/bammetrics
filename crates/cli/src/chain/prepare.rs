@@ -41,6 +41,7 @@ use crate::grammar::{self, Flag, Key, Parsed};
 use crate::qc::with_suffix;
 use crate::verbs::{self, Files, Verb};
 
+mod fastq;
 pub(super) mod materialize;
 mod split;
 pub(crate) mod variant;
@@ -159,6 +160,9 @@ pub struct Planned {
 pub struct Chain {
     /// What the stream holds: alignments, or the records of a VCF source.
     pub stream: stage::Kind,
+    /// The source is a FASTQ (by its name): step 1 is `fastq-to-sam`,
+    /// which reads it (docs/chaining.md section 38).
+    pub fastq: bool,
     /// The source as given: a path, or `-`.
     pub source: String,
     /// The file the source is read from (`/dev/stdin` for `-`).
@@ -1067,7 +1071,7 @@ fn write_kinds(options: &WriteOptions) -> Vec<&'static str> {
 }
 
 /// The `write` step: its path (its own, `-`, or `PREFIX.<stream>.bam`) and
-/// its options, with a name of a later wave refused.
+/// its options, with a FASTQ name refused.
 fn write_step(
     cx: &Context,
     draft: &Draft,
@@ -1264,7 +1268,7 @@ fn step_prefix(drafts: &[Draft], source: &str) -> Option<(PathBuf, PrefixOrigin)
         return Some((PathBuf::from(stem), PrefixOrigin::WritePath));
     }
     drafts.iter().rev().find_map(|draft| match draft.what {
-        What::Tool(_, Role::Split) => {
+        What::Tool(verb, Role::Split) if !fastq::is_sink(verb) => {
             let dir = &draft.parsed.last(Key::Output)?.values[0];
             named(dir).then(|| {
                 (
@@ -1349,6 +1353,8 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
         stage::Kind::Alignments
     };
     let variants = stream == stage::Kind::Variants;
+    let fastq = !variants && source != "-" && fastq::is_source(&source_path);
+    fastq::check_steps(spec, &source, fastq)?;
     let reads_vcf = spec
         .steps
         .iter()
@@ -1448,6 +1454,10 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
                 variant::split_step(&cx, draft, verb, position)?
             }
             What::Qc if variants => return Err(variant::qc_refusal(&draft)),
+            What::Qc if fastq => return Err(fastq::qc_refusal(&draft)),
+            What::Tool(verb, Role::Split) if fastq::is_sink(verb) => {
+                fastq::sink_step(&cx, draft, verb, position)?
+            }
             What::Tool(verb, Role::Split) => split::split_step(&cx, draft, verb, position)?,
             What::Tool(verb, role) => tool_step(&cx, draft, (verb, role), position)?,
             What::Write => write_step(&cx, &draft, position)?,
@@ -1526,6 +1536,7 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
     }
     Ok(Chain {
         stream,
+        fastq,
         source,
         source_path,
         reference,

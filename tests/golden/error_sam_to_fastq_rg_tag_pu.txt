@@ -1,0 +1,10 @@
+## argv
+SamToFastq
+I=tests/data/ubam_tags.bam
+OUTPUT_PER_RG=true
+OUTPUT_DIR=OUT
+## exit
+1
+## stdout
+## stderr
+bammetrics: The selected RG_TAG: PU is not present in the header.

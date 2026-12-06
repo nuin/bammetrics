@@ -1,0 +1,10 @@
+## argv
+BamToBfq
+I=tests/data/markdup.bam
+ANALYSIS_DIR=OUT
+F=FC
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Option 'PAIRED_RUN' is required.

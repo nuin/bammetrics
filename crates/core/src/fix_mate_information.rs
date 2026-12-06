@@ -64,7 +64,7 @@ use crate::record_edit::{
 use crate::registry::{Invocation, Opt, Tool};
 use crate::revert_original_base_qualities_and_add_mate_cigar::mate_group_with;
 use crate::spill::TempDir;
-use crate::stage::{Counters, Frame, Stage, WriteFormat, later_kind};
+use crate::stage::{Counters, Frame, Stage, WriteFormat, fastq_name};
 
 pub const TOOL: Tool = Tool {
     name: "FixMateInformation",
@@ -251,9 +251,7 @@ fn in_place_target(input: &Path) -> Result<PathBuf> {
     }
     let file = fs::File::open(&resolved).map_err(in_error)?;
     let kind = crate::cram::sniff(file).map_err(in_error)?.kind;
-    if kind != Kind::Bam
-        || WriteFormat::of(&resolved) != WriteFormat::Bam
-        || later_kind(&resolved).is_some()
+    if kind != Kind::Bam || WriteFormat::of(&resolved) != WriteFormat::Bam || fastq_name(&resolved)
     {
         return refuse(
             "Picard writes BAM bytes under its name, which holds or names SAM text or a CRAM",

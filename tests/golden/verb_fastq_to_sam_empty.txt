@@ -1,0 +1,15 @@
+## argv
+fastq-to-sam
+tests/data/fastq/empty.fastq
+-o
+OUT/u.sam
+--sample-name
+s1
+--allow-empty-fastq
+## exit
+0
+## stdout
+## stderr
+## file u.sam
+@HD	VN:1.6	SO:queryname
+@RG	ID:A	SM:s1
