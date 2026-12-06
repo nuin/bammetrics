@@ -26,6 +26,12 @@ regex = "1"
 thiserror = "2"
 zlib-rs = "0.6"
 
+# Test and debug builds keep file and line numbers for panics and backtraces,
+# and no variable or type information. Each worktree's target/ was 5 to 22 GB
+# with full debug information.
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.release]
 lto = "fat"
 codegen-units = 1
