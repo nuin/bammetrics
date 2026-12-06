@@ -416,6 +416,14 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: marked,
         },
         Case {
+            verb: "mark-illumina-adapters",
+            class: "MarkIlluminaAdapters",
+            verb_args: strings(&["tests/data/illumina_adapters/paired.sam"]),
+            picard_args: strings(&["I=tests/data/illumina_adapters/paired.sam"]),
+            option: Some(("ADAPTER_TRUNCATION_LENGTH", "12")),
+            picard_outputs: marked,
+        },
+        Case {
             verb: "sequencing-artifact",
             class: "CollectSequencingArtifactMetrics",
             verb_args: strings(&[ART, "-R", REF]),
@@ -1147,7 +1155,10 @@ fn every_verb_reads_three_spellings_as_the_picard_face_does() {
             let mut args = vec![case.verb.to_owned()];
             args.extend(case.verb_args.iter().cloned());
             args.extend(form.iter().cloned());
-            if matches!(case.verb, "mark-duplicates" | "downsample-sam") {
+            if matches!(
+                case.verb,
+                "mark-duplicates" | "downsample-sam" | "mark-illumina-adapters"
+            ) {
                 args.extend([
                     "-o".to_owned(),
                     format!("{out}.bam"),
