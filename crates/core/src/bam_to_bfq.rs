@@ -233,14 +233,14 @@ fn integer_tag(record: &RawRecord, tag: &[u8; 2]) -> Result<Option<i32>> {
 }
 
 fn not_integer(tag: &[u8; 2]) -> Error {
-    Error::Usage(format!(
+    Error::Metric(format!(
         "java.lang.ClassCastException: the {} tag is not an Integer",
         String::from_utf8_lossy(tag)
     ))
 }
 
 fn tag_error(source: std::io::Error) -> Error {
-    Error::Usage(format!("a record has a malformed tag: {source}"))
+    Error::Metric(format!("a record has a malformed tag: {source}"))
 }
 
 /// `TagFilter(XN, 1)`: the record's `XN` is the Integer 1.
@@ -375,7 +375,7 @@ fn encode(opts: &Options, record: &RawRecord, end: u8, out: &mut Vec<u8>) -> Res
         .unwrap_or(&name);
     out.clear();
     let name_length = i32::try_from(name.len() + 1)
-        .map_err(|_| Error::Usage("a read name is too long for a bfq record".to_owned()))?;
+        .map_err(|_| Error::Metric("a read name is too long for a bfq record".to_owned()))?;
     out.extend_from_slice(&name_length.to_le_bytes());
     out.extend_from_slice(name);
     out.push(0);
@@ -397,7 +397,7 @@ fn encode(opts: &Options, record: &RawRecord, end: u8, out: &mut Vec<u8>) -> Res
     let size = match opts.bases_to_write {
         None => length,
         Some(n) => usize::try_from(n)
-            .map_err(|_| Error::Usage(format!("java.lang.NegativeArraySizeException: {n}")))?,
+            .map_err(|_| Error::Metric(format!("java.lang.NegativeArraySizeException: {n}")))?,
     };
     out.extend_from_slice(&(i32::try_from(size).expect("a record fits 32 bits")).to_le_bytes());
 
@@ -407,9 +407,20 @@ fn encode(opts: &Options, record: &RawRecord, end: u8, out: &mut Vec<u8>) -> Res
     out.resize(start + size, 1);
     let mut seed_no_calls = 0;
     for i in 0..retained.min(length).min(size) {
+        // The base is judged before its quality is read: a record without
+        // SEQ has no quality to read and fails on its `*`.
+        if !matches!(
+            bases[i],
+            b'A' | b'a' | b'C' | b'c' | b'G' | b'g' | b'T' | b't' | b'N' | b'n' | b'.'
+        ) {
+            return Err(Error::Metric(format!(
+                "picard.PicardException: Unknown base when writing bfq file: {}",
+                char::from(bases[i])
+            )));
+        }
         let quality = if no_qualities {
             if i >= 1 {
-                return Err(Error::Usage(
+                return Err(Error::Metric(
                     "java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1 \
                      (a record without QUAL)"
                         .to_owned(),
@@ -433,12 +444,7 @@ fn encode(opts: &Options, record: &RawRecord, end: u8, out: &mut Vec<u8>) -> Res
                 };
                 (0, call)
             }
-            other => {
-                return Err(Error::Usage(format!(
-                    "picard.PicardException: Unknown base when writing bfq file: {}",
-                    char::from(other)
-                )));
-            }
+            _ => unreachable!("judged above"),
         };
         out[start + i] = (base << 6) | quality;
     }
@@ -481,7 +487,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
                 let mut second = RawRecord::default();
                 while read(&mut first, reader)? {
                     if !read(&mut second, reader)? {
-                        return Err(Error::Usage(format!(
+                        return Err(Error::Metric(format!(
                             "picard.PicardException: Mismatched number of records in {}",
                             absolute.display()
                         )));
@@ -542,7 +548,7 @@ impl Walk<'_, '_> {
         let same_end = |a: &RawRecord, b: &RawRecord| -> Result<bool> {
             for record in [a, b] {
                 if record.flags() & FLAG_PAIRED == 0 {
-                    return Err(Error::Usage(
+                    return Err(Error::Metric(
                         "java.lang.IllegalStateException: Inappropriate call if not paired read"
                             .to_owned(),
                     ));
@@ -551,7 +557,7 @@ impl Walk<'_, '_> {
             Ok((a.flags() & FLAG_FIRST != 0) == (b.flags() & FLAG_FIRST != 0))
         };
         if first.name() != second.name() || same_end(first, second)? {
-            return Err(Error::Usage(format!(
+            return Err(Error::Metric(format!(
                 "picard.PicardException: Unmatched read pairs in {}: {}, {}.",
                 input.display(),
                 String::from_utf8_lossy(first.name()),
@@ -597,7 +603,7 @@ fn count_writable(
                 })
                 .is_some_and(|order| order.as_slice() == b"queryname");
             if !queryname {
-                return Err(Error::Usage(format!(
+                return Err(Error::Metric(format!(
                     "picard.PicardException: Input file ({}) needs to be sorted by queryname.",
                     input.display()
                 )));
@@ -625,7 +631,7 @@ fn count_writable(
                 // second record, and the first test that reaches it throws.
                 let counted = if has_xn(&first)? {
                     if !have_second {
-                        return Err(Error::Usage(
+                        return Err(Error::Metric(
                             "java.lang.NullPointerException: Cannot invoke \
                              \"htsjdk.samtools.SAMRecord.getAttribute(String)\" because \
                              \"second\" is null"
@@ -636,7 +642,7 @@ fn count_writable(
                 } else if non_pf(&first) {
                     false
                 } else if !have_second {
-                    return Err(Error::Usage(
+                    return Err(Error::Metric(
                         "java.lang.NullPointerException: Cannot invoke \
                          \"htsjdk.samtools.SAMRecord.getReadFailsVendorQualityCheckFlag()\" \
                          because \"second\" is null"

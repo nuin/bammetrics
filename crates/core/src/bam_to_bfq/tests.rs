@@ -385,3 +385,35 @@ fn the_count_pass_never_counts_a_read_that_fails_the_vendor_check() {
     assert_eq!(records(&inflate(&dir.join("p.0.1.bfq"))).len(), 6);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn data_errors_are_run_failures_and_a_read_without_seq_names_its_base() {
+    let dir = scratch("data-errors");
+    let star = sam("queryname", &[line("a", 4, "*", "*", "")]);
+    let error = run(&dir, &star, &["PAIRED_RUN=false"]).expect_err("no SEQ");
+    assert!(matches!(error, Error::Metric(_)), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains("Unknown base when writing bfq file: *"),
+        "{error}"
+    );
+    let bad = sam("queryname", &[line("a", 4, "ACRT", "IIII", "")]);
+    let error = run(&dir, &bad, &["PAIRED_RUN=false"]).expect_err("R");
+    assert!(matches!(error, Error::Metric(_)), "{error}");
+    let unmatched = sam(
+        "queryname",
+        &[
+            line("p", 77, "AC", "II", ""),
+            line("q", 141, "AC", "II", ""),
+        ],
+    );
+    let error = run(&dir, &unmatched, &["PAIRED_RUN=true"]).expect_err("names differ");
+    assert!(matches!(error, Error::Metric(_)), "{error}");
+    let coordinate = sam("coordinate", &[line("a", 4, "AC", "II", "")]);
+    let error = run(&dir, &coordinate, &["PAIRED_RUN=false", "NUM=1"]).expect_err("sort order");
+    assert!(matches!(error, Error::Metric(_)), "{error}");
+    let error = run(&dir, &star, &["PAIRED_RUN=false", "COMPRESSION_LEVEL=10"]).expect_err("level");
+    assert!(matches!(error, Error::Usage(_)), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}

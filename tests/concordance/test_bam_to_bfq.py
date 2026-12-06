@@ -106,6 +106,9 @@ def compare_bfq(source, args, outcome="equal", label=None, bammetrics_args=None)
         if outcome == "fail" or (outcome == "same" and picard_failed):
             assert picard_failed, f"{what}: Picard succeeded"
             assert done["bammetrics"].returncode != 0, f"{what}: Picard failed, bammetrics succeeded"
+            assert done["bammetrics"].returncode == done["picard"].returncode, (
+                f"{what}: exit {done['bammetrics'].returncode}, Picard "
+                f"{done['picard'].returncode}:\n{done['bammetrics'].stderr}")
             left = sorted(written_files(dirs["bammetrics"]))
             assert not left, f"{what}: bammetrics failed and left {left}"
             RESULTS.append((what, 0, 0, "both fail"))
@@ -407,6 +410,21 @@ def test_the_verb(tmp_path):
                             f"ANALYSIS_DIR={tmp_path / 'p'}", "PE=true", "F=v", "CHUNK=2"],
                            capture_output=True, text=True)
     assert again.returncode != 0, "ANALYSIS_DIR is not made by the Picard face"
+
+
+@pytest.mark.parametrize("key", ["odd", "unmatched", "unpaired_flag", "same_end", "xt_string",
+                                 "bad_base", "no_qual", "coordinate"])
+def test_the_verb_exits_1_on_a_data_error(texts, key, tmp_path):
+    paired = key in ("odd", "unmatched", "unpaired_flag", "same_end")
+    extra = ["--reads-to-align", "2"] if key == "coordinate" else []
+    done = subprocess.run([str(BAMMETRICS), "bam-to-bfq", str(texts[key]), "-o", str(tmp_path),
+                           "--paired-run", "true" if paired else "false", "-F", "x", *extra],
+                          capture_output=True, text=True)
+    assert done.returncode == 1, f"{key}: exit {done.returncode}: {done.stderr}"
+    bad = subprocess.run([str(BAMMETRICS), "bam-to-bfq", str(texts[key]), "-o", str(tmp_path),
+                          "--paired-run", "false", "-F", "x", "--compression-level", "10"],
+                         capture_output=True, text=True)
+    assert bad.returncode == 2, f"an option error is a usage error: {bad.stderr}"
 
 
 def test_a_failed_run_leaves_no_file(texts, tmp_path):
