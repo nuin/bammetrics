@@ -95,6 +95,7 @@ pub mod mark_duplicates;
 pub mod mark_illumina_adapters;
 pub mod md5;
 pub mod mean_quality_by_cycle;
+pub mod merge_bam_alignment;
 pub mod merge_ped_into_vcf;
 pub mod merge_sam_files;
 pub mod merge_vcfs;
