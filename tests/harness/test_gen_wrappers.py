@@ -252,7 +252,7 @@ def test_snakemake_wrappers(model):
         snakefile = files[f"{d}/test/Snakefile"]
         assert 'wrapper:\n        f"file:{workflow.basedir}/.."' in snakefile
         assert "    log:\n" in snakefile
-        assert "bammetrics =0.39" in files[f"{d}/environment.yaml"]
+        assert "bammetrics =0.40" in files[f"{d}/environment.yaml"]
         assert files[f"{d}/meta.yaml"].count("verb: one of") == 1
 
 
