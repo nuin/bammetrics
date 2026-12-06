@@ -1608,3 +1608,117 @@ argv = [
 needs = ["tests/concordance/n_run_refs.py"]
 max_rss_mib = 64
 max_seconds = 30
+
+# Wave W22: BamToBfq. A record at a time into two open gzip files, so the peak does not
+# follow the input. The fixture row reads tests/data/insert_size.bam as pairs in 2-pair chunks.
+[[command]]
+name = "bam-to-bfq fixture"
+argv = ["sh", "-c", "mkdir {out}/bfq && {bin} bam-to-bfq tests/data/insert_size.bam -o {out}/bfq -F f --paired-run --read-chunk-size 2"]
+needs = ["tests/data/insert_size.bam"]
+max_rss_mib = 256
+
+# Wave W22: FASTQ and uBAM tools. Fixture rows read tests/data inputs; each streams or sorts a
+# handful of records, so 256 MiB bounds the process, not the data.
+[[command]]
+name = "fastq-to-sam fixture"
+argv = ["{bin}", "fastq-to-sam", "tests/data/fastq/pair_1.fastq", "tests/data/fastq/pair_2.fastq", "-o", "{out}/u.bam", "--sample-name", "s1", "--tmp-dir", "{out}/tmp"]
+needs = ["tests/data/fastq/pair_1.fastq", "tests/data/fastq/pair_2.fastq"]
+max_rss_mib = 256
+
+[[command]]
+name = "sam-to-fastq fixture"
+argv = ["{bin}", "sam-to-fastq", "tests/data/mate_filter.queryname.bam", "-o", "{out}/r1.fastq", "--second-end-fastq", "{out}/r2.fastq", "--unpaired-fastq", "{out}/u.fastq"]
+needs = ["tests/data/mate_filter.queryname.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "sam-to-fastq-with-tags fixture"
+argv = ["{bin}", "SamToFastqWithTags", "I=tests/data/ubam_tags.bam", "F={out}/r1.fastq", "F2={out}/r2.fastq", "STG=CR,UR", "QTG=CY,UY"]
+needs = ["tests/data/ubam_tags.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "revert-sam fixture"
+argv = ["{bin}", "revert-sam", "tests/data/markdup.bam", "-o", "{out}/u.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "chain fastq four read-level collectors fixture"
+argv = ["{bin}", "chain", "tests/data/fastq/pair_1.fastq", "-o", "{out}/q", "fastq-to-sam", "--fastq2", "tests/data/fastq/pair_2.fastq", "--sample-name", "s1", "+", "quality-yield", "+", "mean-quality-by-cycle", "+", "base-distribution-by-cycle", "+", "quality-score-distribution"]
+needs = ["tests/data/fastq/pair_1.fastq", "tests/data/fastq/pair_2.fastq"]
+max_rss_mib = 256
+
+# Scale rows (R11 of the W22 plan, not run: they need about 60 GiB free and ~/data had 12 GiB).
+# waves/w22/exome_1.fastq.gz and exome_2.fastq.gz are the exome BAM cut to FASTQ once with
+# samtools fastq; run the rows one at a time, alone, after the wave merges.
+[[command]]
+name = "sam-to-fastq exome"
+tier = "scale"
+argv = ["{bin}", "sam-to-fastq", "~/data/bammetrics-scale/exome/HG002.exome.bam",
+        "-o", "{out}/r1.fastq.gz", "--second-end-fastq", "{out}/r2.fastq.gz",
+        "--unpaired-fastq", "{out}/u.fastq.gz"]
+needs = ["~/data/bammetrics-scale/exome/HG002.exome.bam"]
+max_rss_mib = 2048   # the mate map of a coordinate input; set from the first run
+
+[[command]]
+name = "sam-to-fastq per read group slice"
+tier = "scale"
+argv = ["{bin}", "sam-to-fastq", "~/data/bammetrics-scale/waves/w05/slice.chr20_21.bam",
+        "--output-per-rg", "--compress-outputs-per-rg", "--output-dir", "{out}/rg"]
+needs = ["~/data/bammetrics-scale/waves/w05/slice.chr20_21.bam"]
+max_rss_mib = 2048
+
+[[command]]
+name = "revert-sam exome"
+tier = "scale"
+argv = ["{bin}", "revert-sam", "~/data/bammetrics-scale/exome/HG002.exome.bam",
+        "-o", "{out}/u.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["~/data/bammetrics-scale/exome/HG002.exome.bam"]
+max_rss_mib = 3072   # queryname sort, MAX_RECORDS_IN_RAM 500,000 (as "sort-sam queryname slice")
+spill_dir = "{out}/tmp"
+max_spill_mib = 12288
+
+[[command]]
+name = "revert-sam by read group sanitize slice"
+tier = "scale"
+argv = ["{bin}", "revert-sam", "~/data/bammetrics-scale/waves/w05/slice.chr20_21.bam",
+        "--output-by-readgroup", "-o", "{out}/rg", "--sanitize", "--tmp-dir", "{out}/tmp"]
+needs = ["~/data/bammetrics-scale/waves/w05/slice.chr20_21.bam"]
+max_rss_mib = 3072   # Picard keeps one SortingCollection per read group (12 here)
+spill_dir = "{out}/tmp"
+max_spill_mib = 1843
+
+[[command]]
+name = "chain revert-sam write exome"
+tier = "scale"
+argv = ["{bin}", "chain", "~/data/bammetrics-scale/exome/HG002.exome.bam",
+        "--sort-memory", "2G", "--tmp-dir", "{out}/tmp", "-o", "{out}/c",
+        "+", "revert-sam", "+", "write", "{out}/u.bam"]
+needs = ["~/data/bammetrics-scale/exome/HG002.exome.bam"]
+max_rss_mib = 3072
+spill_dir = "{out}/tmp"
+max_spill_mib = 12288
+
+[[command]]
+name = "fastq-to-sam exome"
+tier = "scale"
+argv = ["{bin}", "fastq-to-sam", "~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz",
+        "--fastq2", "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz",
+        "--sample-name", "HG002", "-o", "{out}/u.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz",
+         "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz"]
+max_rss_mib = 3072   # SORT_ORDER queryname by default: a writer sort
+spill_dir = "{out}/tmp"
+max_spill_mib = 12288
+
+[[command]]
+name = "chain fastq four read-level collectors exome"
+tier = "scale"
+argv = ["{bin}", "chain", "~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz", "-o", "{out}/q",
+        "fastq-to-sam", "--fastq2", "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz",
+        "--sample-name", "HG002", "+", "quality-yield", "+", "mean-quality-by-cycle",
+        "+", "base-distribution-by-cycle", "+", "quality-score-distribution"]
+needs = ["~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz",
+         "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz"]
+max_rss_mib = 1024   # streaming: no sort on this path

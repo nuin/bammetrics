@@ -2026,6 +2026,164 @@ def sort_gff(
     the comments and sequence regions, with ### where no later feature links to an
     earlier one. Returns one row: the features written."""
 
+def fastq_to_sam(
+    fastq: _Path,
+    output: _Path,
+    sample_name: str,
+    *,
+    fastq2: _Path | None = None,
+    use_sequential_fastqs: bool | None = None,
+    quality_format: str | None = None,
+    read_group_name: str | None = None,
+    library_name: str | None = None,
+    platform_unit: str | None = None,
+    platform: str | None = None,
+    sequencing_center: str | None = None,
+    predicted_insert_size: int | None = None,
+    program_group: str | None = None,
+    platform_model: str | None = None,
+    comment: str | Sequence[str] | None = None,
+    description: str | None = None,
+    run_date: str | None = None,
+    sort_order: str | None = None,
+    min_q: int | None = None,
+    max_q: int | None = None,
+    allow_and_ignore_empty_lines: bool | None = None,
+    allow_empty_fastq: bool | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    reference_sequence: _Path | None = None,
+) -> list[dict[str, Any]]:
+    """FastqToSam: no rows; OUTPUT gets one unaligned record per FASTQ record (two per pair
+    with FASTQ2) under @HD, one @RG line and the COMMENT lines, in SORT_ORDER: a BAM,
+    SAM text for a name ending in .sam, or a CRAM for one ending in .cram."""
+
+def sam_to_fastq(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    second_end_fastq: _Path | None = None,
+    unpaired_fastq: _Path | None = None,
+    output_per_rg: bool | None = None,
+    compress_outputs_per_rg: bool | None = None,
+    rg_tag: str | None = None,
+    output_dir: _Path | None = None,
+    re_reverse: bool | None = None,
+    interleave: bool | None = None,
+    include_non_pf_reads: bool | None = None,
+    clipping_attribute: str | None = None,
+    clipping_action: str | None = None,
+    clipping_min_length: int | None = None,
+    read1_trim: int | None = None,
+    read1_max_bases_to_write: int | None = None,
+    read2_trim: int | None = None,
+    read2_max_bases_to_write: int | None = None,
+    quality: int | None = None,
+    include_non_primary_alignments: bool | None = None,
+    compression_level: int | None = None,
+    create_md5_file: bool | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> list[dict[str, Any]]:
+    """SamToFastq: no rows; FASTQ (and SECOND_END_FASTQ, UNPAIRED_FASTQ), or a FASTQ per
+    read group in OUTPUT_DIR, gets the reads of a SAM, BAM or CRAM, pairs as /1 and /2."""
+
+def revert_sam(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    output_map: _Path | None = None,
+    output_by_readgroup: bool | None = None,
+    output_by_readgroup_file_format: str | None = None,
+    sort_order: str | None = None,
+    restore_original_qualities: bool | None = None,
+    remove_duplicate_information: bool | None = None,
+    remove_alignment_information: bool | None = None,
+    attribute_to_clear: str | Sequence[str] | None = None,
+    attribute_to_reverse: str | Sequence[str] | None = None,
+    attribute_to_reverse_complement: str | Sequence[str] | None = None,
+    restore_hardclips: bool | None = None,
+    sanitize: bool | None = None,
+    max_discard_fraction: float | None = None,
+    keep_first_duplicate: bool | None = None,
+    sample_alias: str | None = None,
+    library_name: str | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """RevertSam: no rows; OUTPUT gets every primary record unaligned: QUAL restored from
+    OQ, the duplicate flag cleared, reverse-strand reads reverse complemented, no
+    placement, CIGAR or mate, hard clips restored from XB and XQ, the alignment tags
+    cleared, in SORT_ORDER (default queryname): a BAM, SAM text for a name ending in
+    .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram. With
+    OUTPUT_BY_READGROUP, one file per read group."""
+
+def sam_to_fastq_with_tags(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    second_end_fastq: _Path | None = None,
+    unpaired_fastq: _Path | None = None,
+    output_per_rg: bool | None = None,
+    compress_outputs_per_rg: bool | None = None,
+    rg_tag: str | None = None,
+    output_dir: _Path | None = None,
+    re_reverse: bool | None = None,
+    interleave: bool | None = None,
+    include_non_pf_reads: bool | None = None,
+    clipping_attribute: str | None = None,
+    clipping_action: str | None = None,
+    clipping_min_length: int | None = None,
+    read1_trim: int | None = None,
+    read1_max_bases_to_write: int | None = None,
+    read2_trim: int | None = None,
+    read2_max_bases_to_write: int | None = None,
+    quality: int | None = None,
+    include_non_primary_alignments: bool | None = None,
+    sequence_tag_group: str | Sequence[str] | None = None,
+    quality_tag_group: str | Sequence[str] | None = None,
+    tag_group_seperator: str | Sequence[str] | None = None,
+    compress_outputs_per_tag_group: bool | None = None,
+    compression_level: int | None = None,
+    create_md5_file: bool | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> list[dict[str, Any]]:
+    """SamToFastqWithTags: no rows; the FASTQ files of SamToFastq, and one FASTQ per
+    SEQUENCE_TAG_GROUP whose bases are the values of its tags and whose qualities those
+    of QUALITY_TAG_GROUP."""
+
+def bam_to_bfq(
+    input: _Path,
+    *,
+    analysis_dir: _Path,
+    flowcell_barcode: str | None = None,
+    lane: int | None = None,
+    output_file_prefix: str | None = None,
+    reads_to_align: int | None = None,
+    read_chunk_size: int | None = None,
+    paired_run: bool,
+    run_barcode: str | None = None,
+    read_name_prefix: str | None = None,
+    include_non_pf_reads: bool | None = None,
+    clip_adapters: bool | None = None,
+    bases_to_write: int | None = None,
+    compression_level: int | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """BamToBfq: no rows; ANALYSIS_DIR gets <prefix><chunk>.<end>.bfq, a gzip file of
+    binary fastq records (name, base count, one byte per base: base << 6 | quality), a
+    new chunk every READ_CHUNK_SIZE reads or pairs."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2279,6 +2437,7 @@ _StepVerb = Literal[
     "set_nm_and_uq_tags",
     "add_or_replace_read_groups",
     "revert_original_base_qualities_and_add_mate_cigar",
+    "revert_sam",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",
@@ -2302,6 +2461,9 @@ _StepVerb = Literal[
     "liftover_vcf",
     "find_mendelian_violations",
     "merge_ped_into_vcf",
+    "fastq_to_sam",
+    "sam_to_fastq",
+    "sam_to_fastq_with_tags",
     "write",
     "qc",
 ]

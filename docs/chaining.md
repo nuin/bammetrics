@@ -674,7 +674,7 @@ run.metrics["insert-size"]          # out/NA12878.insert_size_metrics, parsed
 | `step_table(name)` | A `StepTable` for a verb named in snake or kebab case, by its Picard class or by its function name: `verb`, `role`, `keywords`. An unknown name is a usage error with the closest step |
 | `StepTable::keyword(name)` | One keyword, or the usage error with the closest name. `input` (except on `merge_sam_files`, `gather_bam_files` and `jumping_library`, where it names the further inputs) and `output` of `mark_duplicates` are refused with the reason |
 | `Keyword` | `name`, `long` (the flag it spells), `ty`, `many` (`One`, `Repeated`: one occurrence per item, `Joined`: one comma list) |
-| `step_names()` | The 66 names `step` takes, snake case: the 64 tool verbs in `bammetrics tools` order (53 steps of a BAM stream, 11 of a VCF stream), then `write` and `qc` |
+| `step_names()` | The 71 names `step` takes, snake case: the 69 tool verbs in `bammetrics tools` order (56 steps of a BAM stream, 12 of a VCF stream, `fastq_to_sam` of a FASTQ stream), then `write` and `qc` |
 | `metric_key(chain, step, path)` | The key of a metrics file in `Run.metrics`: the verb, `STREAM.` in front for a tap that does not read the last stream, `.FILE` after it for a further file |
 | `stubs()` | The `bammetrics.pyi` entries: `_StepVerb`, `step`, three `chain` overloads |
 
@@ -2640,3 +2640,55 @@ bammetrics chain calls.bcf -o calls.vcf.gz        # a BCF to a BGZF VCF with its
 | `crates/cli/tests/bcf_inputs.rs` | `make-sites-only-vcf` and `rename-sample-in-vcf` before `write r.bcf` chained equal staged, `-o r.bcf` too; the stored floats through `sort-vcf`, `liftover-vcf` and a spill |
 | `tests/concordance/test_bcf_inputs.py` | 54 cases against Picard: every VCF tool on a Picard BCF, a `.bcf` `OUTPUT` per writing tool, bytes equal |
 | `crates/cli/tests/chain_positions.rs` | `vcf-format-converter` refused as a step |
+
+## 38. W22: a FASTQ source, `revert-sam` and the `sam-to-fastq` steps
+
+A chain whose source is named `.fastq`, `.fq`, `.fastq.gz` or `.fq.gz` (any case) is a FASTQ
+chain. Its step 1 is `fastq-to-sam`, which takes every `FastqToSam` option, reads the source as
+`FASTQ` and hands on the unaligned records as the stream `unaligned`. `revert-sam` is a
+transform with the stream `reverted`, and `sam-to-fastq` and `sam-to-fastq-with-tags` write
+FASTQ files from the records at their position.
+
+```bash
+bammetrics chain R1.fastq.gz fastq-to-sam --fastq2 R2.fastq.gz --sample-name S \
+    + quality-yield + mean-quality-by-cycle + base-distribution-by-cycle \
+    + quality-score-distribution + write u.bam
+bammetrics chain aligned.bam revert-sam + sam-to-fastq -o r_1.fastq --second-end-fastq r_2.fastq
+bammetrics chain aligned.bam + sam-to-fastq --output-per-rg --output-dir fq
+```
+
+- A FASTQ source is told by its name: FASTQ and SAM text both start with `@`. A gzip or
+  bgzip FASTQ is read by its first bytes, as `fastq-to-sam` reads it.
+- `fastq-to-sam` sorts in `SORT_ORDER` (queryname by default): a barrier. With
+  `SORT_ORDER=unsorted` it streams the records in file order. The records are those
+  `FastqToSam` writes, so a tap on `unaligned` equals the tool run on the BAM `FastqToSam`
+  wrote, and `write u.bam` writes that BAM's records.
+- `fastq-to-sam` on a stream of alignments exits 2, and so does `fastq-to-sam` at any step but
+  1, and a FASTQ chain whose step 1 is another verb. `qc` in a FASTQ chain exits 2: it reads
+  the coverage of aligned records. `OUTPUT`, `COMPRESSION_LEVEL`, `CREATE_INDEX` and
+  `CREATE_MD5_FILE` on the step exit 2: they belong to `write`.
+- `revert-sam` sorts in its `SORT_ORDER` (queryname by default) when the stream is in another
+  order, and streams when it is already in that order or `SORT_ORDER=unsorted`. Its records
+  equal the tool's (`chain_positions.rs`, first, middle and last). `OUTPUT_BY_READGROUP`,
+  `OUTPUT_MAP`, `SANITIZE`, `MAX_DISCARD_FRACTION` and `KEEP_FIRST_DUPLICATE` exit 2 in a
+  chain, each with a sentence naming `RevertSam`: the first two write a file per read group
+  and the last three read every record before writing one.
+- `sam-to-fastq` and `sam-to-fastq-with-tags` are sinks: `-o` is `FASTQ`, and every option of
+  the tool applies. The files are planned before the read (`FASTQ`, `SECOND_END_FASTQ`,
+  `UNPAIRED_FASTQ`, one name for the files of every read group under `OUTPUT_PER_RG`), each
+  file is claimed against the chain's other files when the step starts, and every file is
+  renamed into place with the others after the last record. The chain's
+  `--validation-stringency` is the step's `VALIDATION_STRINGENCY` (`MATE_NOT_FOUND`).
+- `write r.fastq` (`.fq`, with or without `.gz`) exits 2 naming the `sam-to-fastq` step.
+  `bam-to-bfq` exits 2 at any position: it writes chunks of binary FASTQ from a file.
+- `chain_positions.rs`: 56 steps, 42 refusals (`fastq-to-sam` on a BAM stream among them).
+  Python's `_StepVerb` holds 71 names.
+
+### 38.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/fastq_chain.rs` | a FASTQ chain with the four read-level taps and `write` equals `fastq-to-sam` then each verb, in every sort order, one file and gzip; `mark-duplicates` after it; the `sam-to-fastq` sinks equal the tools' files, per read group too; every refusal with its sentence |
+| `crates/cli/tests/chain_positions.rs` | `revert-sam`, `sam-to-fastq` and `sam-to-fastq-with-tags` at the first, a middle and the last position equal the staged run |
+| `tests/concordance/test_fastq_to_sam.py` | the collector gate: a FASTQ chain against Picard `FastqToSam` then each of the four Picard tools, every cell and the file after the header lines |
+| `crates/cli/tests/golden.rs` (`FASTQ_CHAIN_CASES`) | the chain forms and their refusals |

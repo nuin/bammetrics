@@ -1585,7 +1585,7 @@ fn usage_errors_exit_2_before_anything_runs() {
         ),
         (
             &[source, "+", "write", &fastq],
-            "out.fastq.gz: bammetrics writes BAM, SAM and CRAM only: FASTQ output is wave W22",
+            "out.fastq.gz: the write step writes BAM, SAM or CRAM, and a sam-to-fastq step writes FASTQ",
         ),
         // A stream name another transform took.
         (

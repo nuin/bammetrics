@@ -1,0 +1,12 @@
+## argv
+bam-to-bfq
+tests/data/markdup.bam
+-F
+FC
+--no-paired-run
+## exit
+2
+## stdout
+## stderr
+bammetrics bam-to-bfq: missing --analysis-dir (Picard: ANALYSIS_DIR)
+  every option: bammetrics help bam-to-bfq

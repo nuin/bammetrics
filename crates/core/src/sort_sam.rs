@@ -40,7 +40,8 @@ use crate::sam_sort::{self, Limits, RecordSorter};
 use crate::sam_text::{self, SamWriter};
 use crate::spill::{SortStats, TempDir};
 use crate::stage::{
-    Barrier, Counters, Frame, Next, Products, Sealed, Stage, WriteFormat, later_kind,
+    Barrier, Counters, Frame, Next, Products, Sealed, Stage, WriteFormat, fastq_name,
+    fastq_output_refusal,
 };
 
 /// Picard's `MAX_RECORDS_IN_RAM` default.
@@ -224,12 +225,8 @@ impl Out {
 /// Refuse an `OUTPUT` that would destroy an input, or that `SortSam`
 /// cannot write, before anything is read.
 fn check_output(opts: &Options) -> Result<()> {
-    if let Some((kind, wave)) = later_kind(&opts.output) {
-        return Err(Error::Usage(format!(
-            "OUTPUT={}: bammetrics writes BAM, SAM and CRAM only: {kind} output is wave {wave} \
-             of docs/07_full_parity_program.md",
-            opts.output.display()
-        )));
+    if fastq_name(&opts.output) {
+        return Err(fastq_output_refusal(&opts.output));
     }
     let cram = WriteFormat::of(&opts.output) == WriteFormat::Cram;
     if cram && opts.create_index {

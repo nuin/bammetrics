@@ -206,6 +206,29 @@ fn split_step(
     Ok(split_sam::chain_step(&step.label, split))
 }
 
+/// A `sam-to-fastq` or `sam-to-fastq-with-tags` step: its options, every
+/// file the chain reads, and the claims of the chain's steps.
+fn fastq_sink_step(
+    chain: &Chain,
+    step: &Planned,
+    tool: &'static registry::Tool,
+    inv: &registry::Invocation,
+    claims: &Claims,
+) -> bammetrics_core::Result<Step> {
+    let opts = bammetrics_core::sam_to_fastq::options_of(tool, inv)?;
+    let mut reads = vec![chain.source_path.clone()];
+    if let Some(reference) = &chain.reference {
+        reads.extend(bammetrics_core::reference::files_read(reference));
+    }
+    reads.extend(chain.steps.iter().flat_map(|s| s.inputs.iter().cloned()));
+    Ok(bammetrics_core::sam_to_fastq::chain_step(
+        &step.label,
+        opts,
+        reads,
+        Arc::clone(claims),
+    ))
+}
+
 /// The step of the stage layer for `step`, under its label.
 fn core_step(
     chain: &Chain,
@@ -226,6 +249,9 @@ fn core_step(
             inv.read_dash_from_stdin();
             match step.role {
                 Role::Transform => Step::tool_stage(tool, inv).ok_or_else(unfit)?,
+                Role::Split if bammetrics_core::sam_to_fastq::is_chain_sink(tool) => {
+                    fastq_sink_step(chain, step, tool, &inv, claims).map_err(failed)?
+                }
                 Role::Split => split_step(chain, step, tool, &inv, claims).map_err(failed)?,
                 Role::Materialize => Step::materialize(
                     &step.label,
@@ -441,6 +467,15 @@ pub fn sample_name(chain: &Chain) -> String {
     if let Some(sample) = &chain.sample {
         return sample.clone();
     }
+    if chain.fastq
+        && let Some(sample) = chain.steps[0]
+            .argv
+            .iter()
+            .rev()
+            .find_map(|arg| arg.strip_prefix("SAMPLE_NAME="))
+    {
+        return sample.to_owned();
+    }
     let from_header = chain
         .replayable()
         .then(|| bammetrics_core::pass::read_header(&chain.source_path).ok())
@@ -587,13 +622,20 @@ fn read_stream(
     if steps.is_empty() {
         return Ok((Vec::new(), slots));
     }
-    let source = match &resume.start {
-        Some((_, kept)) => FileSource::new(kept, chain.reference.as_deref())
-            .decoded_from_cram(bammetrics_core::cram::is_cram(&chain.source_path)),
-        None => FileSource::new(&chain.source_path, chain.reference.as_deref()),
+    let source: Box<dyn stage::Source> = match &resume.start {
+        Some((_, kept)) => Box::new(
+            FileSource::new(kept, chain.reference.as_deref())
+                .decoded_from_cram(bammetrics_core::cram::is_cram(&chain.source_path))
+                .with_stringency(chain.stringency),
+        ),
+        None if chain.fastq => Box::new(fastq_source(chain)?),
+        None => Box::new(
+            FileSource::new(&chain.source_path, chain.reference.as_deref())
+                .with_stringency(chain.stringency),
+        ),
     };
     let plan = ChainPlan {
-        source: Box::new(source.with_stringency(chain.stringency)),
+        source,
         steps,
         threads: chain.threads,
         tmp_dir: chain.tmp_dir.clone(),
@@ -602,6 +644,22 @@ fn read_stream(
     let results = stage::run_chain(plan, None).map_err(|e| VerbError::core(VERB, &e))?;
     bammetrics_core::cancel::check().map_err(|e| VerbError::core(VERB, &e))?;
     Ok((results, slots))
+}
+
+/// The source of a FASTQ chain: the records `FastqToSam` makes of the
+/// files its step 1 names.
+fn fastq_source(chain: &Chain) -> Result<bammetrics_core::fastq_to_sam::FastqSource, VerbError> {
+    let step = &chain.steps[0];
+    let failed = |e: bammetrics_core::Error| step_error(&step.label, &e);
+    let tool = step.tool.ok_or_else(|| {
+        super::usage(format!(
+            "{}: a FASTQ source is read by fastq-to-sam",
+            step.label
+        ))
+    })?;
+    let mut inv = tool.parse(&step.argv).map_err(failed)?;
+    inv.threads = chain.threads;
+    bammetrics_core::fastq_to_sam::FastqSource::new(&inv).map_err(failed)
 }
 
 /// The one read of a chain whose source is a VCF (docs/chaining.md

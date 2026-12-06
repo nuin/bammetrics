@@ -40,6 +40,9 @@ enum Out {
     Bam,
     /// BAMs in `-o DIR` (a split).
     Dir,
+    /// FASTQ files: `-o OUT_1.fastq` and the further files the case names
+    /// (`OUT_2.fastq`), every file of the directory compared whole.
+    Fastq,
 }
 
 struct Case {
@@ -301,7 +304,32 @@ const CASES: &[Case] = &[
         &["-P", "0.6", "--strategy", "HighAccuracy"],
         Out::Bam,
     ),
+    case("RevertSam", "revert-sam", MD, &[], Out::Bam),
     // Splits.
+    case(
+        "SamToFastq",
+        "sam-to-fastq",
+        "tests/data/mate_filter.queryname.bam",
+        &[
+            "--second-end-fastq",
+            "OUT_2.fastq",
+            "--unpaired-fastq",
+            "OUT_u.fastq",
+        ],
+        Out::Fastq,
+    ),
+    case(
+        "SamToFastqWithTags",
+        "sam-to-fastq-with-tags",
+        "tests/data/ubam_tags.bam",
+        &[
+            "--second-end-fastq",
+            "OUT_2.fastq",
+            "--sequence-tag-group",
+            "CR",
+        ],
+        Out::Fastq,
+    ),
     case(
         "SplitSamByLibrary",
         "split-sam-by-library",
@@ -557,6 +585,16 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads a LIST file",
     ),
     ("SortGff", "sort-gff", "reads a GFF file and no BAM"),
+    (
+        "FastqToSam",
+        "fastq-to-sam",
+        "reads FASTQ files and makes the records of a BAM",
+    ),
+    (
+        "BamToBfq",
+        "bam-to-bfq",
+        "writes binary fastq files in chunks",
+    ),
 ];
 
 fn root() -> PathBuf {
@@ -638,6 +676,7 @@ fn target(case: &Case, dir: &Path) -> PathBuf {
         Out::Prefix => dir.join("out"),
         Out::Bam => dir.join("out.bam"),
         Out::Dir => dir.join("split"),
+        Out::Fastq => dir.join("out_1.fastq"),
     }
 }
 
@@ -648,6 +687,10 @@ fn args(case: &Case, dir: &Path, refflat: &Path) -> Vec<String> {
         .map(|arg| match *arg {
             "REFFLAT" => refflat.display().to_string(),
             "OUT.duplication_metrics" => dir.join("dup.txt").display().to_string(),
+            other if other.starts_with("OUT_") => dir
+                .join(format!("out{}", &other[3..]))
+                .display()
+                .to_string(),
             other => other.to_owned(),
         })
         .collect()
@@ -762,6 +805,29 @@ fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
     match case.out {
         Out::File => (body(chained) != body(staged)).then(|| "the files differ".to_owned()),
         Out::Bam => (bam(chained) != bam(staged)).then(|| "the BAMs differ".to_owned()),
+        Out::Fastq => {
+            let (ours, theirs) = (
+                chained.parent().expect("dir"),
+                staged.parent().expect("dir"),
+            );
+            let fastq = |dir: &Path| -> Vec<String> {
+                listing(dir)
+                    .into_iter()
+                    .filter(|name| name.starts_with("out_"))
+                    .collect()
+            };
+            if fastq(ours) != fastq(theirs) || fastq(ours).is_empty() {
+                return Some(format!(
+                    "files {:?} against {:?}",
+                    fastq(ours),
+                    fastq(theirs)
+                ));
+            }
+            fastq(ours)
+                .into_iter()
+                .find(|name| fs::read(ours.join(name)).ok() != fs::read(theirs.join(name)).ok())
+                .map(|name| format!("{name} differs"))
+        }
         Out::Prefix | Out::Dir => {
             let (ours, theirs, stem) = match case.out {
                 Out::Prefix => (
@@ -845,7 +911,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 40));
+    assert_eq!((CASES.len(), REFUSED.len()), (56, 42));
 }
 
 #[test]

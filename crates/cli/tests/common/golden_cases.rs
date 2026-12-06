@@ -56,6 +56,8 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("PLAN_SELF", "tests/data/chain_writes_plan.toml"),
     ("PLAN_KEEP_TAP", "tests/data/chain_keep_on_tap.toml"),
     ("MD_SAM", "tests/data/markdup.sam"),
+    ("UBAM", "tests/data/ubam_tags.bam"),
+    ("REVERT", "tests/data/revert.bam"),
     ("MT", "tests/data/mt_copy_number.bam"),
     ("MT_TARGETS", "tests/data/mt_targets.bed"),
     ("MT_NUMTS", "tests/data/mt_numts.bed"),
@@ -182,6 +184,16 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("VC_LIST", "tests/data/vcf_combine/wells.list"),
     ("VC_SHORT", "tests/data/vcf_combine/short.vcf"),
     ("VC_NOCONTIGS", "tests/data/vcf_combine/nocontigs.vcf"),
+    ("FQ_P1", "tests/data/fastq/pair_1.fastq"),
+    ("FQ_P2", "tests/data/fastq/pair_2.fastq"),
+    ("FQ_P1_GZ", "tests/data/fastq/pair_1.fastq.gz"),
+    ("FQ_SINGLE", "tests/data/fastq/single.fastq"),
+    ("FQ_SOLEXA", "tests/data/fastq/solexa.fastq"),
+    ("FQ_EMPTY", "tests/data/fastq/empty.fastq"),
+    ("FQ_X001", "tests/data/fastq/x_001.fastq"),
+    ("FQ_CUT", "tests/data/fastq/cut_record.fastq"),
+    ("FQ_DIFFER", "tests/data/fastq/names_differ_2.fastq"),
+    ("FQ_EXCLUDED", "tests/data/fastq/all_excluded.fastq"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -963,6 +975,33 @@ pub const READ_GROUP_CASES: &[Case] = &[
     case!("error_chain_revert_original_base_qualities_examine", "chain", "RV", "+", "revert-original-base-qualities-and-add-mate-cigar", "--max-records-to-examine", "0", "+", "write", "OUT/out.bam"),
 ];
 
+/// `RevertSam` (`crates/core/src/revert_sam.rs`): the Picard face on BAM,
+/// SAM text and CRAM, every order, the tag lists, the header overrides,
+/// `SANITIZE`, a file per read group, the verb, the errors.
+#[rustfmt::skip]
+pub const REVERT_SAM_CASES: &[Case] = &[
+    case!("picard_revert_sam", "RevertSam", "I=RV", "O=OUT/reverted.bam"),
+    case!("picard_revert_sam_sam_text", "RevertSam", "I=RV_SAM", "O=OUT/reverted.sam", "SORT_ORDER=coordinate"),
+    case!("picard_revert_sam_markdup", "RevertSam", "I=MD", "O=OUT/reverted.sam", "SORT_ORDER=unsorted", "ATTRIBUTE_TO_CLEAR=RX", "RV=null", "SAMPLE_ALIAS=sample9"),
+    case!("picard_revert_sam_keep_alignment", "RevertSam", "I=MD", "O=OUT/reverted.sam", "REMOVE_ALIGNMENT_INFORMATION=false", "RESTORE_HARDCLIPS=false", "REMOVE_DUPLICATE_INFORMATION=false", "RESTORE_ORIGINAL_QUALITIES=false"),
+    case!("picard_revert_sam_cram", "RevertSam", "I=IS_CRAM", "R=REF", "O=OUT/reverted.bam", "SORT_ORDER=duplicate", "CREATE_MD5_FILE=true"),
+    case!("picard_revert_sam_sanitize", "RevertSam", "I=MD", "O=OUT/reverted.sam", "SANITIZE=true", "KEEP_FIRST_DUPLICATE=true", "MAX_DISCARD_FRACTION=0.5"),
+    case!("picard_revert_sam_by_read_group", "RevertSam", "I=RV", "O=OUT", "OUTPUT_BY_READGROUP=true"),
+    case!("picard_revert_sam_by_read_group_sam", "RevertSam", "I=MD", "O=OUT", "OBR=true", "OBRFF=sam", "SORT_ORDER=coordinate"),
+    case!("verb_revert_sam", "revert-sam", "OXOG", "-o", "OUT/reverted.bam", "--sort-order", "queryname", "--max-records-in-ram", "7"),
+    case!("verb_revert_sam_by_read_group", "revert-sam", "RV_SAM", "-o", "OUT", "--output-by-readgroup", "--sanitize", "--max-discard-fraction", "1"),
+    case!("error_revert_sam_no_output", "RevertSam", "I=RV"),
+    case!("error_revert_sam_validation", "RevertSam", "I=RV", "O=OUT", "SANITIZE=true", "SORT_ORDER=coordinate", "KEEP_FIRST_DUPLICATE=true"),
+    case!("error_revert_sam_unknown_order", "RevertSam", "I=RV", "O=OUT/reverted.bam", "SORT_ORDER=unknown"),
+    case!("error_revert_sam_hardclips", "RevertSam", "I=RV", "O=OUT/reverted.bam", "REMOVE_ALIGNMENT_INFORMATION=false"),
+    case!("error_revert_sam_library_name", "RevertSam", "I=MD", "O=OUT/reverted.bam", "LIBRARY_NAME=lib9"),
+    case!("error_revert_sam_sanitize_discards", "RevertSam", "I=MD", "O=OUT/reverted.bam", "SANITIZE=true"),
+    case!("error_revert_sam_reverse_integer", "RevertSam", "I=RV", "O=OUT/reverted.bam", "RV=MQ", "SORT_ORDER=unsorted"),
+    case!("error_revert_sam_input_output", "RevertSam", "I=RV", "O=RV"),
+    case!("error_revert_sam_by_read_group_file", "RevertSam", "I=RV", "O=OUT/reverted.bam", "OBR=true"),
+    case!("error_verb_revert_sam_cram_per_read_group", "revert-sam", "RV", "-o", "OUT", "--output-by-readgroup", "--output-by-readgroup-file-format", "cram"),
+];
+
 /// `SplitSamByLibrary` and `SplitSamByNumberOfReads`
 /// (`crates/core/src/split_sam.rs`): the Picard face, the verbs, SAM text
 /// and CRAM in, the errors, the split as a chain step.
@@ -1597,6 +1636,102 @@ pub const SORT_GFF_CASES: &[Case] = &[
     case!("error_chain_sort_gff", "chain", "MD", "sort-gff", "-o", "OUT/r"),
 ];
 
+/// `FastqToSam` (wave W22) on tests/data/fastq
+/// (tests/data/make_fastq_fixtures.py): the Picard face with every read group
+/// field, SAM text, the index and MD5 of a coordinate sort, Solexa and
+/// sequential input, the verb with a gzip pair and an empty file, the errors
+/// and the refusal on a BAM stream.
+#[rustfmt::skip]
+pub const FASTQ_TO_SAM_CASES: &[Case] = &[
+    case!("picard_fastq_to_sam", "FastqToSam", "F1=FQ_P1", "F2=FQ_P2", "O=OUT/u.bam", "SM=s1", "RG=rg1", "LB=lib", "PL=ILLUMINA", "PU=fc.1", "CN=bi", "PI=300", "DS=desc", "DT=2024-01-02T03:04:05+0200", "PM=nova", "PG=pg", "CO=first", "CO=second"),
+    case!("picard_fastq_to_sam_sam_unsorted", "FastqToSam", "FASTQ=FQ_SINGLE", "OUTPUT=OUT/u.sam", "SAMPLE_NAME=s1", "SORT_ORDER=unsorted"),
+    case!("picard_fastq_to_sam_coordinate_index", "FastqToSam", "FASTQ=FQ_SINGLE", "OUTPUT=OUT/u.bam", "SAMPLE_NAME=s1", "SORT_ORDER=coordinate", "CREATE_INDEX=true", "CREATE_MD5_FILE=true"),
+    case!("picard_fastq_to_sam_solexa", "FastqToSam", "FASTQ=FQ_SOLEXA", "OUTPUT=OUT/u.sam", "SAMPLE_NAME=s1", "QUALITY_FORMAT=Solexa", "MAX_Q=40"),
+    case!("picard_fastq_to_sam_sequential", "FastqToSam", "FASTQ=FQ_X001", "OUTPUT=OUT/u.sam", "SAMPLE_NAME=s1", "USE_SEQUENTIAL_FASTQS=true", "MAX_RECORDS_IN_RAM=1"),
+    case!("verb_fastq_to_sam", "fastq-to-sam", "FQ_P1_GZ", "FQ_P2", "-o", "OUT/u.bam", "--sample-name", "s1", "--sort-order", "duplicate"),
+    case!("verb_fastq_to_sam_empty", "fastq-to-sam", "FQ_EMPTY", "-o", "OUT/u.sam", "--sample-name", "s1", "--allow-empty-fastq"),
+    case!("error_fastq_to_sam_names_differ", "FastqToSam", "F1=FQ_P1", "F2=FQ_DIFFER", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_lengths_differ", "FastqToSam", "F1=FQ_X001", "F2=FQ_SINGLE", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_empty", "FastqToSam", "F1=FQ_EMPTY", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_cut_record", "FastqToSam", "F1=FQ_CUT", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_all_excluded", "FastqToSam", "F1=FQ_EXCLUDED", "O=OUT/u.bam", "SM=s1"),
+    case!("error_fastq_to_sam_min_q", "FastqToSam", "F1=FQ_SINGLE", "O=OUT/u.bam", "SM=s1", "MIN_Q=30"),
+    case!("error_fastq_to_sam_no_sample", "FastqToSam", "F1=FQ_SINGLE", "O=OUT/u.bam"),
+    case!("error_fastq_to_sam_unknown_order", "FastqToSam", "F1=FQ_SINGLE", "O=OUT/u.bam", "SM=s1", "SO=unknown"),
+    case!("error_fastq_to_sam_sequential_name", "FastqToSam", "F1=FQ_SINGLE", "O=OUT/u.bam", "SM=s1", "USE_SEQUENTIAL_FASTQS=true"),
+    case!("error_verb_fastq_to_sam_three_inputs", "fastq-to-sam", "FQ_P1", "FQ_P2", "FQ_SINGLE", "-o", "OUT/u.bam", "--sample-name", "s1"),
+    case!("error_chain_fastq_to_sam", "chain", "MD", "-o", "OUT/s", "+", "fastq-to-sam"),
+];
+
+/// `SamToFastq` and `SamToFastqWithTags` (wave W22) on tests/data/ubam_tags.bam
+/// (tests/data/make_ubam_fixtures.py), `revert.bam` and `markdup.bam`: the
+/// Picard face and the verbs, each output shape, the clipping and trims,
+/// gzip and MD5 files, the files per read group, the tag groups, the errors
+/// and the chain refusal.
+#[rustfmt::skip]
+pub const SAM_TO_FASTQ_CASES: &[Case] = &[
+    case!("picard_sam_to_fastq", "SamToFastq", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "FU=OUT/u.fastq"),
+    case!("picard_sam_to_fastq_interleave", "SamToFastq", "I=REVERT", "F=OUT/r.fastq", "INTERLEAVE=true", "RE_REVERSE=false"),
+    case!("picard_sam_to_fastq_clip", "SamToFastq", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "CLIPPING_ATTRIBUTE=XT", "CLIPPING_ACTION=N", "CLIPPING_MIN_LENGTH=8", "READ2_TRIM=2", "QUALITY=20"),
+    case!("picard_sam_to_fastq_gzip_md5", "SamToFastq", "I=MD", "F=OUT/r1.fastq.gz", "F2=OUT/r2.fastq", "CREATE_MD5_FILE=true", "COMPRESSION_LEVEL=1"),
+    case!("picard_sam_to_fastq_per_rg", "SamToFastq", "I=UBAM", "OUTPUT_PER_RG=true", "RG_TAG=ID", "OUTPUT_DIR=OUT"),
+    case!("picard_sam_to_fastq_with_tags", "SamToFastqWithTags", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "STG=CR,UR", "QTG=CY,UY", "SEP=AA", "STG=CB"),
+    case!("verb_sam_to_fastq", "sam-to-fastq", "REVERT", "-o", "OUT/r1.fastq", "--second-end-fastq", "OUT/r2.fastq", "--unpaired-fastq", "OUT/u.fastq"),
+    case!("verb_sam_to_fastq_per_rg", "sam-to-fastq", "MD", "--output-per-rg", "true", "--output-dir", "OUT", "--compress-outputs-per-rg", "true"),
+    case!("verb_sam_to_fastq_with_tags", "sam-to-fastq-with-tags", "UBAM", "-o", "OUT/r.fastq", "--interleave", "true", "--sequence-tag-group", "UR", "--compress-outputs-per-tag-group", "true"),
+    case!("verb_sam_to_fastq_lenient", "sam-to-fastq", "MD", "-o", "OUT/r1.fastq", "--second-end-fastq", "OUT/r2.fastq", "--include-non-primary-alignments", "true", "--validation-stringency", "LENIENT"),
+    case!("error_sam_to_fastq_no_second_end", "SamToFastq", "I=UBAM", "F=OUT/r.fastq"),
+    case!("error_sam_to_fastq_unpaired_mates", "SamToFastq", "I=MD", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "INCLUDE_NON_PRIMARY_ALIGNMENTS=true"),
+    case!("error_sam_to_fastq_rg_tag_pu", "SamToFastq", "I=UBAM", "OUTPUT_PER_RG=true", "OUTPUT_DIR=OUT"),
+    case!("error_sam_to_fastq_clip_range", "SamToFastq", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "READ1_TRIM=21"),
+    case!("error_sam_to_fastq_mutex", "SamToFastq", "I=UBAM", "F=OUT/r.fastq", "OUTPUT_PER_RG=true", "OUTPUT_DIR=OUT"),
+    case!("error_sam_to_fastq_validation", "SamToFastq", "I=UBAM", "F=OUT/r.fastq", "FU=OUT/u.fastq", "CLIPPING_ACTION=x"),
+    case!("error_sam_to_fastq_same_file", "SamToFastq", "I=UBAM", "F=OUT/r.fastq", "F2=OUT/r2.fastq", "FU=OUT/r.fastq"),
+    case!("error_sam_to_fastq_with_tags_missing_tag", "SamToFastqWithTags", "I=MD", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "STG=CR"),
+    case!("error_sam_to_fastq_with_tags_counts", "SamToFastqWithTags", "I=UBAM", "F=OUT/r1.fastq", "F2=OUT/r2.fastq", "STG=CR", "STG=UR", "QTG=CY"),
+    case!("error_chain_sam_to_fastq", "chain", "MD", "sam-to-fastq", "-o", "OUT/r"),
+];
+
+/// `BamToBfq` (wave W22): the Picard face and the verb on a single-end and a
+/// paired fixture, chunk files, a CRAM with `R=`, and the errors Picard
+/// gives before or at the first record. Each `.bfq` is recorded decoded.
+#[rustfmt::skip]
+pub const BAM_TO_BFQ_CASES: &[Case] = &[
+    case!("picard_bam_to_bfq", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC", "L=1", "PE=false"),
+    case!("picard_bam_to_bfq_paired_chunks", "BamToBfq", "I=IS", "ANALYSIS_DIR=OUT", "OUTPUT_FILE_PREFIX=ins", "PE=true", "CHUNK=2"),
+    case!("picard_bam_to_bfq_options", "BamToBfq", "I=MD_SAM", "ANALYSIS_DIR=OUT", "F=FC", "PE=false", "RB=M1", "BASES_TO_WRITE=40", "CLIP_ADAPTERS=false", "NONPF=true", "COMPRESSION_LEVEL=1"),
+    case!("picard_bam_to_bfq_cram", "BamToBfq", "I=IS_CRAM", "R=REF", "ANALYSIS_DIR=OUT", "F=FC", "PE=true"),
+    case!("verb_bam_to_bfq", "bam-to-bfq", "IS", "-o", "OUT/bfq", "--output-file-prefix", "v", "--paired-run", "--read-chunk-size", "5"),
+    case!("verb_bam_to_bfq_analysis_dir", "bam-to-bfq", "MD", "--analysis-dir", "OUT", "-F", "FC", "--no-paired-run", "--read-name-prefix", "M1:"),
+    case!("error_bam_to_bfq_paired_names", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC", "PE=true"),
+    case!("error_bam_to_bfq_reads_to_align", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC", "PE=false", "NUM=5"),
+    case!("error_bam_to_bfq_no_paired_run", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC"),
+    case!("error_bam_to_bfq_prefix_and_flowcell", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT", "F=FC", "OUTPUT_FILE_PREFIX=x", "PE=false"),
+    case!("error_bam_to_bfq_missing_directory", "BamToBfq", "I=MD", "ANALYSIS_DIR=OUT/missing", "F=FC", "PE=false"),
+    case!("error_bam_to_bfq_no_directory", "bam-to-bfq", "MD", "-F", "FC", "--no-paired-run"),
+];
+
+/// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
+/// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
+/// `sam-to-fastq` sinks, and each refusal.
+#[rustfmt::skip]
+pub const FASTQ_CHAIN_CASES: &[Case] = &[
+    case!("chain_fastq_read_level", "chain", "FQ_P1", "-o", "OUT/q", "fastq-to-sam", "--fastq2", "FQ_P2", "--sample-name", "s1", "+", "quality-yield", "+", "mean-quality-by-cycle", "+", "base-distribution-by-cycle", "+", "quality-score-distribution", "+", "write", "OUT/u.bam"),
+    case!("chain_fastq_unsorted_short_form", "chain", "FQ_P1_GZ", "fastq-to-sam", "--fastq2", "FQ_P2", "--sample-name", "s1", "--sort-order", "unsorted", "quality-yield", "-o", "OUT/u.bam"),
+    case!("chain_fastq_dry_run", "chain", "FQ_SINGLE", "--dry-run", "-o", "OUT/q", "+", "fastq-to-sam", "--sample-name", "s1", "+", "quality-yield"),
+    case!("chain_revert_sam", "chain", "MD", "-o", "OUT/s", "+", "revert-sam", "+", "write", "OUT/u.bam"),
+    case!("chain_revert_sam_to_fastq", "chain", "REVERT", "revert-sam", "+", "sam-to-fastq", "-o", "OUT/r1.fastq", "--second-end-fastq", "OUT/r2.fastq", "--unpaired-fastq", "OUT/u.fastq"),
+    case!("chain_sam_to_fastq_with_tags", "chain", "UBAM", "+", "sam-to-fastq-with-tags", "-o", "OUT/r1.fastq", "--second-end-fastq", "OUT/r2.fastq", "--sequence-tag-group", "CR"),
+    case!("chain_sam_to_fastq_per_rg", "chain", "UBAM", "+", "sam-to-fastq", "--output-per-rg", "--rg-tag", "ID", "--output-dir", "OUT"),
+    case!("error_chain_fastq_first_step", "chain", "FQ_P1", "-o", "OUT/q", "+", "quality-yield"),
+    case!("error_chain_fastq_twice", "chain", "FQ_SINGLE", "-o", "OUT/q", "+", "fastq-to-sam", "--sample-name", "s1", "+", "fastq-to-sam", "--sample-name", "s1"),
+    case!("error_chain_fastq_qc", "chain", "FQ_SINGLE", "-o", "OUT/q", "+", "fastq-to-sam", "--sample-name", "s1", "+", "qc"),
+    case!("error_chain_fastq_writer_option", "chain", "FQ_SINGLE", "-o", "OUT/q", "+", "fastq-to-sam", "--sample-name", "s1", "--compression-level", "1"),
+    case!("error_chain_revert_sam_sanitize", "chain", "MD", "-o", "OUT/s", "+", "revert-sam", "--sanitize"),
+    case!("error_chain_revert_sam_by_read_group", "chain", "MD", "-o", "OUT/s", "+", "revert-sam", "--output-by-readgroup"),
+    case!("error_chain_bam_to_bfq", "chain", "MD", "-o", "OUT/s", "+", "bam-to-bfq"),
+];
+
 /// `MergeVcfs` (wave W18) on tests/data/vcf_gather: the Picard face and the
 /// verb, shards given out of order, a list, `COMMENT`, the errors and the
 /// chain refusal on both stream kinds.
@@ -1977,10 +2112,28 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
             text.push_str(&bcf_text(&path));
             continue;
         }
+        // A bfq file is one gzip member whose bytes depend on the deflater;
+        // it is recorded as its records, inflated and decoded
+        // (tests/concordance/test_bam_to_bfq.py holds them to Picard's).
+        if name.ends_with(".bfq") {
+            text.push_str(&bfq_text(&path));
+            continue;
+        }
         // A block-compressed VCF is recorded as its text, its .tbi as a
         // line: the index holds offsets into the compressed bytes, and
         // tests/concordance/test_vcf_writer.py holds its queries to Picard's.
         if name.ends_with(".vcf.gz") || name.ends_with(".vcf.bgz") {
+            text.push_str(&bgzf_text(&path));
+            continue;
+        }
+        // A gzip FASTQ is recorded inflated: zlib-rs deflates other bytes
+        // than Picard's Java zlib, and tests/concordance/test_sam_to_fastq.py
+        // holds the inflated text to Picard's.
+        if [".fastq.gz", ".fq.gz", ".gzip", ".bfq"]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
+        {
+            text.push_str("<gzip, inflated>\n");
             text.push_str(&bgzf_text(&path));
             continue;
         }
@@ -2035,6 +2188,39 @@ pub fn bcf_text(path: &Path) -> String {
     while lines.next_line(&mut line).expect("a BCF record") {
         text.push_str(&line);
         text.push('\n');
+    }
+    text
+}
+
+/// The records of a bfq file, inflated: one line per record with the name,
+/// the base count and the bytes in hex; the deflated bytes, which are the
+/// deflater's, are not recorded.
+pub fn bfq_text(path: &Path) -> String {
+    use std::io::Read;
+    let file = fs::File::open(path).expect("open the bfq file");
+    let mut data = Vec::new();
+    bammetrics_core::gzip::GzipReader::new(std::io::BufReader::new(file))
+        .read_to_end(&mut data)
+        .expect("inflate the bfq file");
+    let int = |at: usize| {
+        usize::try_from(i32::from_le_bytes(data[at..at + 4].try_into().expect("4")))
+            .expect("positive")
+    };
+    let (mut at, mut text) = (0, String::new());
+    while at < data.len() {
+        let name_length = int(at);
+        let name = String::from_utf8_lossy(&data[at + 4..at + 3 + name_length]).into_owned();
+        at += 4 + name_length;
+        let count = int(at);
+        let bytes: String = data[at + 4..at + 4 + count]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        text.push_str(&format!("{name}\t{count}\t{bytes}\n"));
+        at += 4 + count;
+    }
+    if text.is_empty() {
+        text.push_str("<no record>\n");
     }
     text
 }
@@ -2469,6 +2655,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         CLEAN_SAM_CASES,
         SET_NM_CASES,
         READ_GROUP_CASES,
+        REVERT_SAM_CASES,
         SPLIT_CASES,
         GATHER_CHECKSUM_CASES,
         SNVQ_UMI_CASES,
@@ -2497,6 +2684,9 @@ pub fn all_cases() -> Vec<&'static Case> {
         SORT_VCF_CASES,
         LIFTOVER_VCF_CASES,
         SORT_GFF_CASES,
+        FASTQ_TO_SAM_CASES,
+        SAM_TO_FASTQ_CASES,
+        BAM_TO_BFQ_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

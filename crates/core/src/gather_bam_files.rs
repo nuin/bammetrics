@@ -62,7 +62,7 @@ use crate::pass;
 use crate::record_edit::{self, Mode, Out, Restore};
 use crate::reference::files_read;
 use crate::registry::{self, Invocation, Opt, Tool};
-use crate::stage::{WriteFormat, later_kind};
+use crate::stage::{WriteFormat, fastq_name, fastq_output_refusal};
 
 pub const TOOL: Tool = Tool {
     name: "GatherBamFiles",
@@ -305,7 +305,7 @@ impl Gather {
     fn check_output(&self) -> Result<()> {
         let output = &self.opts.output;
         if self.block_copy() && WriteFormat::of(output) != WriteFormat::Bam
-            || self.block_copy() && later_kind(output).is_some()
+            || self.block_copy() && fastq_name(output)
         {
             return Err(Error::Usage(format!(
                 "OUTPUT={}: every input is a BAM, whose blocks are copied, and Picard writes BAM \
@@ -313,12 +313,8 @@ impl Gather {
                 output.display()
             )));
         }
-        if let Some((kind, wave)) = later_kind(output) {
-            return Err(Error::Usage(format!(
-                "OUTPUT={}: bammetrics writes BAM, SAM and CRAM only: {kind} output is wave \
-                 {wave} of docs/07_full_parity_program.md",
-                output.display()
-            )));
+        if fastq_name(output) {
+            return Err(fastq_output_refusal(output));
         }
         if self.opts.create_index && WriteFormat::of(output) == WriteFormat::Cram {
             return Err(crate::cram_writer::index_refusal(&format!(

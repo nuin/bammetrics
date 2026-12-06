@@ -1742,3 +1742,171 @@ extract_sequences <- function(interval_list, output, reference_sequence, line_le
 sort_gff <- function(input, output, sequence_dictionary = NULL, nrecordsinmemory = NULL, tmp_dir = NULL) {
   .bm_tool("SortGff", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, nRecordsInMemory = nrecordsinmemory, TMP_DIR = tmp_dir))
 }
+
+#' FastqToSam: no rows; OUTPUT gets one unaligned record per FASTQ record (two per pair
+#' with FASTQ2) under @HD, one @RG line and the COMMENT lines, in SORT_ORDER: a BAM, SAM
+#' text for a name ending in .sam, or a CRAM for one ending in .cram.
+#' @param fastq character (Picard FASTQ)
+#' @param output character (Picard OUTPUT)
+#' @param sample_name character (Picard SAMPLE_NAME)
+#' @param fastq2 character (Picard FASTQ2)
+#' @param use_sequential_fastqs logical (Picard USE_SEQUENTIAL_FASTQS)
+#' @param quality_format character (Picard QUALITY_FORMAT)
+#' @param read_group_name character (Picard READ_GROUP_NAME)
+#' @param library_name character (Picard LIBRARY_NAME)
+#' @param platform_unit character (Picard PLATFORM_UNIT)
+#' @param platform character (Picard PLATFORM)
+#' @param sequencing_center character (Picard SEQUENCING_CENTER)
+#' @param predicted_insert_size integer (Picard PREDICTED_INSERT_SIZE)
+#' @param program_group character (Picard PROGRAM_GROUP)
+#' @param platform_model character (Picard PLATFORM_MODEL)
+#' @param comment character vector (Picard COMMENT)
+#' @param description character (Picard DESCRIPTION)
+#' @param run_date character (Picard RUN_DATE)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param min_q integer (Picard MIN_Q)
+#' @param max_q integer (Picard MAX_Q)
+#' @param allow_and_ignore_empty_lines logical (Picard ALLOW_AND_IGNORE_EMPTY_LINES)
+#' @param allow_empty_fastq logical (Picard ALLOW_EMPTY_FASTQ)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+fastq_to_sam <- function(fastq, output, sample_name, fastq2 = NULL, use_sequential_fastqs = NULL, quality_format = NULL, read_group_name = NULL, library_name = NULL, platform_unit = NULL, platform = NULL, sequencing_center = NULL, predicted_insert_size = NULL, program_group = NULL, platform_model = NULL, comment = NULL, description = NULL, run_date = NULL, sort_order = NULL, min_q = NULL, max_q = NULL, allow_and_ignore_empty_lines = NULL, allow_empty_fastq = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL) {
+  .bm_tool("FastqToSam", list(FASTQ = fastq, OUTPUT = output, SAMPLE_NAME = sample_name, FASTQ2 = fastq2, USE_SEQUENTIAL_FASTQS = use_sequential_fastqs, QUALITY_FORMAT = quality_format, READ_GROUP_NAME = read_group_name, LIBRARY_NAME = library_name, PLATFORM_UNIT = platform_unit, PLATFORM = platform, SEQUENCING_CENTER = sequencing_center, PREDICTED_INSERT_SIZE = predicted_insert_size, PROGRAM_GROUP = program_group, PLATFORM_MODEL = platform_model, COMMENT = comment, DESCRIPTION = description, RUN_DATE = run_date, SORT_ORDER = sort_order, MIN_Q = min_q, MAX_Q = max_q, ALLOW_AND_IGNORE_EMPTY_LINES = allow_and_ignore_empty_lines, ALLOW_EMPTY_FASTQ = allow_empty_fastq, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' SamToFastq: no rows; FASTQ (and SECOND_END_FASTQ, UNPAIRED_FASTQ), or a FASTQ per read
+#' group in OUTPUT_DIR, gets the reads of a SAM, BAM or CRAM, pairs as /1 and /2.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard FASTQ)
+#' @param second_end_fastq character (Picard SECOND_END_FASTQ)
+#' @param unpaired_fastq character (Picard UNPAIRED_FASTQ)
+#' @param output_per_rg logical (Picard OUTPUT_PER_RG)
+#' @param compress_outputs_per_rg logical (Picard COMPRESS_OUTPUTS_PER_RG)
+#' @param rg_tag character (Picard RG_TAG)
+#' @param output_dir character (Picard OUTPUT_DIR)
+#' @param re_reverse logical (Picard RE_REVERSE)
+#' @param interleave logical (Picard INTERLEAVE)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param clipping_attribute character (Picard CLIPPING_ATTRIBUTE)
+#' @param clipping_action character (Picard CLIPPING_ACTION)
+#' @param clipping_min_length integer (Picard CLIPPING_MIN_LENGTH)
+#' @param read1_trim integer (Picard READ1_TRIM)
+#' @param read1_max_bases_to_write integer (Picard READ1_MAX_BASES_TO_WRITE)
+#' @param read2_trim integer (Picard READ2_TRIM)
+#' @param read2_max_bases_to_write integer (Picard READ2_MAX_BASES_TO_WRITE)
+#' @param quality integer (Picard QUALITY)
+#' @param include_non_primary_alignments logical (Picard INCLUDE_NON_PRIMARY_ALIGNMENTS)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+sam_to_fastq <- function(input, output = NULL, second_end_fastq = NULL, unpaired_fastq = NULL, output_per_rg = NULL, compress_outputs_per_rg = NULL, rg_tag = NULL, output_dir = NULL, re_reverse = NULL, interleave = NULL, include_non_pf_reads = NULL, clipping_attribute = NULL, clipping_action = NULL, clipping_min_length = NULL, read1_trim = NULL, read1_max_bases_to_write = NULL, read2_trim = NULL, read2_max_bases_to_write = NULL, quality = NULL, include_non_primary_alignments = NULL, compression_level = NULL, create_md5_file = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("SamToFastq", list(INPUT = input, FASTQ = output, SECOND_END_FASTQ = second_end_fastq, UNPAIRED_FASTQ = unpaired_fastq, OUTPUT_PER_RG = output_per_rg, COMPRESS_OUTPUTS_PER_RG = compress_outputs_per_rg, RG_TAG = rg_tag, OUTPUT_DIR = output_dir, RE_REVERSE = re_reverse, INTERLEAVE = interleave, INCLUDE_NON_PF_READS = include_non_pf_reads, CLIPPING_ATTRIBUTE = clipping_attribute, CLIPPING_ACTION = clipping_action, CLIPPING_MIN_LENGTH = clipping_min_length, READ1_TRIM = read1_trim, READ1_MAX_BASES_TO_WRITE = read1_max_bases_to_write, READ2_TRIM = read2_trim, READ2_MAX_BASES_TO_WRITE = read2_max_bases_to_write, QUALITY = quality, INCLUDE_NON_PRIMARY_ALIGNMENTS = include_non_primary_alignments, COMPRESSION_LEVEL = compression_level, CREATE_MD5_FILE = create_md5_file, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' RevertSam: no rows; OUTPUT gets every primary record unaligned: QUAL restored from OQ,
+#' the duplicate flag cleared, reverse-strand reads reverse complemented, no placement,
+#' CIGAR or mate, hard clips restored from XB and XQ, the alignment tags cleared, in
+#' SORT_ORDER (default queryname): a BAM, SAM text for a name ending in .sam, or a CRAM
+#' (with REFERENCE_SEQUENCE) for one ending in .cram. With OUTPUT_BY_READGROUP, one file
+#' per read group.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param output_map character (Picard OUTPUT_MAP)
+#' @param output_by_readgroup logical (Picard OUTPUT_BY_READGROUP)
+#' @param output_by_readgroup_file_format character (Picard OUTPUT_BY_READGROUP_FILE_FORMAT)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param restore_original_qualities logical (Picard RESTORE_ORIGINAL_QUALITIES)
+#' @param remove_duplicate_information logical (Picard REMOVE_DUPLICATE_INFORMATION)
+#' @param remove_alignment_information logical (Picard REMOVE_ALIGNMENT_INFORMATION)
+#' @param attribute_to_clear character vector (Picard ATTRIBUTE_TO_CLEAR)
+#' @param attribute_to_reverse character vector (Picard ATTRIBUTE_TO_REVERSE)
+#' @param attribute_to_reverse_complement character vector (Picard ATTRIBUTE_TO_REVERSE_COMPLEMENT)
+#' @param restore_hardclips logical (Picard RESTORE_HARDCLIPS)
+#' @param sanitize logical (Picard SANITIZE)
+#' @param max_discard_fraction numeric (Picard MAX_DISCARD_FRACTION)
+#' @param keep_first_duplicate logical (Picard KEEP_FIRST_DUPLICATE)
+#' @param sample_alias character (Picard SAMPLE_ALIAS)
+#' @param library_name character (Picard LIBRARY_NAME)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+revert_sam <- function(input, output = NULL, output_map = NULL, output_by_readgroup = NULL, output_by_readgroup_file_format = NULL, sort_order = NULL, restore_original_qualities = NULL, remove_duplicate_information = NULL, remove_alignment_information = NULL, attribute_to_clear = NULL, attribute_to_reverse = NULL, attribute_to_reverse_complement = NULL, restore_hardclips = NULL, sanitize = NULL, max_discard_fraction = NULL, keep_first_duplicate = NULL, sample_alias = NULL, library_name = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("RevertSam", list(INPUT = input, OUTPUT = output, OUTPUT_MAP = output_map, OUTPUT_BY_READGROUP = output_by_readgroup, OUTPUT_BY_READGROUP_FILE_FORMAT = output_by_readgroup_file_format, SORT_ORDER = sort_order, RESTORE_ORIGINAL_QUALITIES = restore_original_qualities, REMOVE_DUPLICATE_INFORMATION = remove_duplicate_information, REMOVE_ALIGNMENT_INFORMATION = remove_alignment_information, ATTRIBUTE_TO_CLEAR = attribute_to_clear, ATTRIBUTE_TO_REVERSE = attribute_to_reverse, ATTRIBUTE_TO_REVERSE_COMPLEMENT = attribute_to_reverse_complement, RESTORE_HARDCLIPS = restore_hardclips, SANITIZE = sanitize, MAX_DISCARD_FRACTION = max_discard_fraction, KEEP_FIRST_DUPLICATE = keep_first_duplicate, SAMPLE_ALIAS = sample_alias, LIBRARY_NAME = library_name, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' SamToFastqWithTags: no rows; the FASTQ files of SamToFastq, and one FASTQ per
+#' SEQUENCE_TAG_GROUP whose bases are the values of its tags and whose qualities those of
+#' QUALITY_TAG_GROUP.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard FASTQ)
+#' @param second_end_fastq character (Picard SECOND_END_FASTQ)
+#' @param unpaired_fastq character (Picard UNPAIRED_FASTQ)
+#' @param output_per_rg logical (Picard OUTPUT_PER_RG)
+#' @param compress_outputs_per_rg logical (Picard COMPRESS_OUTPUTS_PER_RG)
+#' @param rg_tag character (Picard RG_TAG)
+#' @param output_dir character (Picard OUTPUT_DIR)
+#' @param re_reverse logical (Picard RE_REVERSE)
+#' @param interleave logical (Picard INTERLEAVE)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param clipping_attribute character (Picard CLIPPING_ATTRIBUTE)
+#' @param clipping_action character (Picard CLIPPING_ACTION)
+#' @param clipping_min_length integer (Picard CLIPPING_MIN_LENGTH)
+#' @param read1_trim integer (Picard READ1_TRIM)
+#' @param read1_max_bases_to_write integer (Picard READ1_MAX_BASES_TO_WRITE)
+#' @param read2_trim integer (Picard READ2_TRIM)
+#' @param read2_max_bases_to_write integer (Picard READ2_MAX_BASES_TO_WRITE)
+#' @param quality integer (Picard QUALITY)
+#' @param include_non_primary_alignments logical (Picard INCLUDE_NON_PRIMARY_ALIGNMENTS)
+#' @param sequence_tag_group character vector (Picard SEQUENCE_TAG_GROUP)
+#' @param quality_tag_group character vector (Picard QUALITY_TAG_GROUP)
+#' @param tag_group_seperator character vector (Picard TAG_GROUP_SEPERATOR)
+#' @param compress_outputs_per_tag_group logical (Picard COMPRESS_OUTPUTS_PER_TAG_GROUP)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+sam_to_fastq_with_tags <- function(input, output = NULL, second_end_fastq = NULL, unpaired_fastq = NULL, output_per_rg = NULL, compress_outputs_per_rg = NULL, rg_tag = NULL, output_dir = NULL, re_reverse = NULL, interleave = NULL, include_non_pf_reads = NULL, clipping_attribute = NULL, clipping_action = NULL, clipping_min_length = NULL, read1_trim = NULL, read1_max_bases_to_write = NULL, read2_trim = NULL, read2_max_bases_to_write = NULL, quality = NULL, include_non_primary_alignments = NULL, sequence_tag_group = NULL, quality_tag_group = NULL, tag_group_seperator = NULL, compress_outputs_per_tag_group = NULL, compression_level = NULL, create_md5_file = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("SamToFastqWithTags", list(INPUT = input, FASTQ = output, SECOND_END_FASTQ = second_end_fastq, UNPAIRED_FASTQ = unpaired_fastq, OUTPUT_PER_RG = output_per_rg, COMPRESS_OUTPUTS_PER_RG = compress_outputs_per_rg, RG_TAG = rg_tag, OUTPUT_DIR = output_dir, RE_REVERSE = re_reverse, INTERLEAVE = interleave, INCLUDE_NON_PF_READS = include_non_pf_reads, CLIPPING_ATTRIBUTE = clipping_attribute, CLIPPING_ACTION = clipping_action, CLIPPING_MIN_LENGTH = clipping_min_length, READ1_TRIM = read1_trim, READ1_MAX_BASES_TO_WRITE = read1_max_bases_to_write, READ2_TRIM = read2_trim, READ2_MAX_BASES_TO_WRITE = read2_max_bases_to_write, QUALITY = quality, INCLUDE_NON_PRIMARY_ALIGNMENTS = include_non_primary_alignments, SEQUENCE_TAG_GROUP = sequence_tag_group, QUALITY_TAG_GROUP = quality_tag_group, TAG_GROUP_SEPERATOR = tag_group_seperator, COMPRESS_OUTPUTS_PER_TAG_GROUP = compress_outputs_per_tag_group, COMPRESSION_LEVEL = compression_level, CREATE_MD5_FILE = create_md5_file, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' BamToBfq: no rows; ANALYSIS_DIR gets <prefix><chunk>.<end>.bfq, a gzip file of binary
+#' fastq records (name, base count, one byte per base: base << 6 | quality), a new chunk
+#' every READ_CHUNK_SIZE reads or pairs.
+#' @param input character (Picard INPUT)
+#' @param analysis_dir character (Picard ANALYSIS_DIR)
+#' @param flowcell_barcode character (Picard FLOWCELL_BARCODE)
+#' @param lane integer (Picard LANE)
+#' @param output_file_prefix character (Picard OUTPUT_FILE_PREFIX)
+#' @param reads_to_align integer (Picard READS_TO_ALIGN)
+#' @param read_chunk_size integer (Picard READ_CHUNK_SIZE)
+#' @param paired_run logical (Picard PAIRED_RUN)
+#' @param run_barcode character (Picard RUN_BARCODE)
+#' @param read_name_prefix character (Picard READ_NAME_PREFIX)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param clip_adapters logical (Picard CLIP_ADAPTERS)
+#' @param bases_to_write integer (Picard BASES_TO_WRITE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+bam_to_bfq <- function(input, analysis_dir, flowcell_barcode = NULL, lane = NULL, output_file_prefix = NULL, reads_to_align = NULL, read_chunk_size = NULL, paired_run, run_barcode = NULL, read_name_prefix = NULL, include_non_pf_reads = NULL, clip_adapters = NULL, bases_to_write = NULL, compression_level = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("BamToBfq", list(INPUT = input, ANALYSIS_DIR = analysis_dir, FLOWCELL_BARCODE = flowcell_barcode, LANE = lane, OUTPUT_FILE_PREFIX = output_file_prefix, READS_TO_ALIGN = reads_to_align, READ_CHUNK_SIZE = read_chunk_size, PAIRED_RUN = paired_run, RUN_BARCODE = run_barcode, READ_NAME_PREFIX = read_name_prefix, INCLUDE_NON_PF_READS = include_non_pf_reads, CLIP_ADAPTERS = clip_adapters, BASES_TO_WRITE = bases_to_write, COMPRESSION_LEVEL = compression_level, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}

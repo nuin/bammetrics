@@ -94,7 +94,10 @@ def test_the_committed_table_parses_and_names_both_tiers():
                        "make-sites-only-vcf at the header cap",
                        "make-sites-only-vcf 200,000 format keys",
                        "split-vcfs dictionary at the cap",
-                       "extract-sequences negative interval"]
+                       "extract-sequences negative interval", "bam-to-bfq fixture",
+                           "fastq-to-sam fixture", "sam-to-fastq fixture",
+                           "sam-to-fastq-with-tags fixture", "revert-sam fixture",
+                           "chain fastq four read-level collectors fixture"]
     for r in rows:
         # A row whose input a script writes first runs both in one `sh -c`.
         shell = r.argv[0] in ("sh", "/bin/sh") and r.argv[1:2] == ["-c"] and "{bin}" in r.argv[2]

@@ -162,7 +162,8 @@ def _tool_outputs(name: str, entry: dict, cfg: dict, by: dict) -> tuple[list[Out
     for oid, suffix in cfg.get("extra_out", {}).items():
         outs.append(Output(oid, "{prefix}" + suffix, out_kind(suffix), True))
     for opt in by.values():
-        if opt["kind"] == "output" and opt["names"][0] not in (
+        # The output row -o fills (sam-to-fastq: FASTQ) is the main output above.
+        if opt["kind"] == "output" and opt["flag"] != "--output" and opt["names"][0] not in (
             "OUTPUT", "OUTPUT_BASE", "METRICS_FILE_PREFIX", "METRICS_FILE", *cfg.get("written_out", {})
         ):
             raise ValueError(f"{name}: output option {opt['names'][0]} has no rule in verbs.toml")

@@ -116,10 +116,6 @@ impl Sink for CollectorSink {
     }
 }
 
-/// The file kinds `write` picks by extension in a later wave of docs/07:
-/// the extension, the kind and the wave.
-const LATER_KINDS: [(&str, &str, &str); 2] = [("fastq", "FASTQ", "W22"), ("fq", "FASTQ", "W22")];
-
 /// The lower-case endings of a name the VCF writer writes as a VCF or a
 /// BCF (`vcf_writer::VcfFormat::of`) that say `.vcf` or `.bcf`: the
 /// `write` step of an alignment stream refuses them, as `-o` on such a
@@ -133,17 +129,29 @@ const VCF_NAMES: [&str; 6] = [
     ".bcf",
 ];
 
-/// The kind and wave of a name `write` cannot make yet (`out.fastq.gz`);
-/// `None` for any other name, which is written as a BAM or, for `out.sam`
-/// and `out.cram`, as SAM text and as a CRAM.
-pub fn later_kind(path: &Path) -> Option<(&'static str, &'static str)> {
-    let name = path.file_name()?.to_str()?.to_ascii_lowercase();
+/// True for a name that asks for FASTQ (`out.fastq`, `r.fq.gz`): the
+/// extension `fastq` or `fq`, any case, after one `.gz` is taken off. The
+/// `write` step refuses it, and so does the `OUTPUT` of a tool that writes
+/// BAM, SAM text or a CRAM ([`fastq_output_refusal`]): a `sam-to-fastq`
+/// step or `SamToFastq` writes FASTQ.
+pub fn fastq_name(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    let name = name.to_ascii_lowercase();
     let name = name.strip_suffix(".gz").unwrap_or(&name);
-    let extension = name.rsplit_once('.')?.1;
-    LATER_KINDS
-        .iter()
-        .find(|(ext, _, _)| *ext == extension)
-        .map(|(_, kind, wave)| (*kind, *wave))
+    name.rsplit_once('.')
+        .is_some_and(|(_, extension)| matches!(extension, "fastq" | "fq"))
+}
+
+/// The refusal of a FASTQ name as the `OUTPUT` of a tool that writes BAM,
+/// SAM text or a CRAM. Picard writes BAM bytes under that name (docs/07).
+pub fn fastq_output_refusal(output: &Path) -> Error {
+    Error::Usage(format!(
+        "OUTPUT={}: this tool writes BAM, SAM or CRAM, and Picard writes BAM bytes under a \
+         FASTQ name: name the OUTPUT .bam, then run sam-to-fastq (SamToFastq) on it for FASTQ",
+        output.display()
+    ))
 }
 
 /// The kind of file the `write` step writes.
@@ -226,16 +234,16 @@ impl WriteOptions {
         }
     }
 
-    /// A usage error for a name the step cannot write yet: the file is a
-    /// BAM, SAM text or a CRAM, and the error names the wave of docs/07
-    /// that adds the kind the name asks for. A `.bai` beside SAM text or a
+    /// A usage error for a name the step cannot write: the file is a BAM,
+    /// SAM text or a CRAM, and a FASTQ name is refused with the
+    /// `sam-to-fastq` step that writes FASTQ. A `.bai` beside SAM text or a
     /// CRAM is refused too. The caller of a chain asks before the first read; the step
     /// asks again when it is built.
     pub fn check(&self) -> Result<()> {
-        if let Some((kind, wave)) = later_kind(&self.path) {
+        if fastq_name(&self.path) {
             return Err(Error::Usage(format!(
-                "{}: bammetrics writes BAM, SAM and CRAM only: {kind} output is wave {wave} of \
-                 docs/07_full_parity_program.md",
+                "{}: the write step writes BAM, SAM or CRAM, and a sam-to-fastq step writes \
+                 FASTQ: + sam-to-fastq -o r_1.fastq --second-end-fastq r_2.fastq",
                 self.path.display()
             )));
         }

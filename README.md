@@ -168,13 +168,14 @@ verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
 `split-sam-by-number-of-reads`), a materialized tool (17 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 53 of the 93, but four with a
-reason of their own: `build-bam-index`, `sam-format-converter` (`write` does each), and
+Every tool that reads a BAM is a step at any position, 56 of the 98 (`revert-sam` a
+transform, `sam-to-fastq` and `sam-to-fastq-with-tags` FASTQ sinks), but five with a
+reason of their own (`bam-to-bfq` writes chunk files from a file): `build-bam-index`, `sam-format-converter` (`write` does each), and
 `compare-s-a-ms` and `check-terminator-block`, which read whole files. A chain whose source
 is a VCF or a BCF carries its records to `write`, `variant-calling`, `genotype-concordance`,
 `make-sites-only-vcf`, `rename-sample-in-vcf`, `update-vcf-sequence-dictionary`,
 `filter-vcf`, `fix-vcf-header --header`, `sort-vcf`, `merge-ped-into-vcf`, `liftover-vcf`,
-`find-mendelian-violations` and `split-vcfs` (docs/chaining.md sections 33 to 37); `write r.bcf` and `-o r.bcf` write a BCF. Transforms may follow
+`find-mendelian-violations` and `split-vcfs` (docs/chaining.md sections 33 to 37); `write r.bcf` and `-o r.bcf` write a BCF. A chain whose source is a FASTQ starts with `fastq-to-sam` (`chain R1.fastq fastq-to-sam --fastq2 R2.fastq --sample-name S + quality-yield`, section 38). Transforms may follow
 one another:
 `+ sort-sam --sort-order queryname + mark-duplicates + sort-sam --sort-order coordinate +
 write out.bam --index` sorts, marks and sorts back in one process, a sort holding at most
@@ -305,6 +306,7 @@ the sizes and a Chrome recipe for a build without the feature.
 | SetNmAndUqTags (Picard's deprecated name of SetNmMdAndUqTags: the same options and output) | | `set_nm_and_uq_tags()` |
 | AddOrReplaceReadGroups (every `@RG` line replaced by the one read group `RGID`, `RGLB`, `RGPL`, `RGPU`, `RGSM` and the optional fields give, `RG` set on every record; `RGDT` written in UTC; `SORT_ORDER` sorts when it differs from the input's; a chain transform, a barrier when it sorts) | | `add_or_replace_read_groups()` |
 | RevertOriginalBaseQualitiesAndAddMateCigar (`QUAL` restored from `OQ`, `MC`, `MQ` and the mate fields set from each mate after a name sort, then `SORT_ORDER`; Picard's early exit for a file in shape; `CREATE_INDEX` and `CREATE_MD5_FILE` on by default; a chain barrier) | | `revert_original_base_qualities_and_add_mate_cigar()` |
+| RevertSam (every primary record unaligned: `QUAL` from `OQ`, the duplicate flag cleared, reverse-strand reads reverse complemented with `E2`, `SQ`, `OQ`, `U2`, no placement, CIGAR or mate, hard clips from `XB` and `XQ`, the alignment tags cleared; `@HD`, `@RG` and, when alignments are kept, `@SQ` and `@PG`; `SORT_ORDER` default queryname; `SANITIZE` with `KEEP_FIRST_DUPLICATE` and `MAX_DISCARD_FRACTION`; `OUTPUT_BY_READGROUP` with `OUTPUT_MAP`, BAM or SAM text per read group; `SAMPLE_ALIAS`, `LIBRARY_NAME`) | | `revert_sam()` |
 | SplitSamByLibrary (one BAM, or SAM text for SAM input, per library into the `OUTPUT` directory, `unknown.bam` for the records without a library; the names htsjdk makes safe; every file renamed into place after the last record, at most 64 open at once; a chain split) | | `split_sam_by_library()` |
 | SplitSamByNumberOfReads (the records in file order over files of about one size, `shard_0001.bam` on; `SPLIT_TO_N_FILES` or `SPLIT_TO_N_READS`, a run of one record name never cut; `TOTAL_READS_IN_INPUT`, `OUT_PREFIX`; a chain split) | | `split_sam_by_number_of_reads()` |
 | GatherBamFiles (the records of every `INPUT` in order under the first header; BAM inputs block copied as Picard copies them, byte for byte at `COMPRESSION_LEVEL=0`; lists of paths; SAM or CRAM read record by record) | | `gather_bam_files()` |
@@ -348,6 +350,10 @@ the sizes and a Chrome recipe for a build without the feature.
 | MergePedIntoVcf (a single-sample arrays VCF with each genotype replaced by the zCall alleles of a one-line `PED_FILE` over its `MAP_FILE`: `GT` and `GTZ` the zCall alleles, `GTA` the original genotype, `AN`, `AC`, `AF` recomputed, `zthresh_X` and `zthresh_Y` from `ZCALL_THRESHOLDS_FILE`; `##zcallVersion`, `##zcallThresholds` and the four header lines added unless held; always a `.tbi` or `.idx`; a transform of a VCF chain) | | `merge_ped_into_vcf()` |
 | LiftOverIntervalList (each interval of a list lifted through a UCSC chain file: one chain holding `MIN_LIFTOVER_PCT` of its bases, the span over the gaps, strand flipped on a minus chain; `OUTPUT` sorted under the dictionary of `SEQUENCE_DICTIONARY`, `REJECT` in input order; Picard's log lines; exit 1 when any interval was rejected) | | `lift_over_interval_list()` |
 | SortGff (the features of a GFF3 sorted by contig (`SEQUENCE_DICTIONARY` order, else by name) and start, ties in Picard's order, after its comments and sequence regions, with `###` where no later feature links to an earlier one; `nRecordsInMemory` with Picard's write-and-read-back past it; not a chain step) | | `sort_gff()` |
+| FastqToSam (a FASTQ, or two of a pair, as unaligned records: `@HD`, one `@RG` from the read group options, `@CO` lines; names cut at the first space without `/1` and `/2`, flags 4 or 77 and 141; qualities as `QUALITY_FORMAT` or as htsjdk detects them; `USE_SEQUENTIAL_FASTQS`; sorted as `SORT_ORDER`; BAM, SAM text or CRAM out; gzip input by its first bytes) | | `fastq_to_sam()` |
+| SamToFastq (the reads of a SAM, BAM or CRAM as FASTQ: first ends and single reads to `FASTQ`, second ends to `SECOND_END_FASTQ` as `/1` and `/2`, a pair written when its second record comes, reads not flagged paired to `UNPAIRED_FASTQ`; or `OUTPUT_PER_RG` files per read group; clipping, trims, `QUALITY`, `RE_REVERSE`, `INTERLEAVE`; `.gz` names gzip; the files renamed into place together, none after a failure; not a chain step yet) | | `sam_to_fastq()` |
+| SamToFastqWithTags (the files of SamToFastq and one FASTQ per `SEQUENCE_TAG_GROUP`: the values of its tags joined by `TAG_GROUP_SEPERATOR` as bases, those of `QUALITY_TAG_GROUP` or `~` as qualities; not a chain step yet) | | `sam_to_fastq_with_tags()` |
+| BamToBfq (the reads of a SAM, BAM or CRAM as binary fastq into the `ANALYSIS_DIR` directory: `PREFIX.CHUNK.END.bfq`, each one gzip member of records (name with `/1` or `/2`, base count, one byte per base, `base << 6 \| quality`); `CLIP_ADAPTERS` from `XT`, `READS_TO_ALIGN`, `READ_CHUNK_SIZE`; every file renamed into place as one set; not a chain step) | | `bam_to_bfq()` |
 | the first four in one pass | | `collect()` |
 | CRAM input (3.0, 3.1) for every tool above that reads a BAM, with `R=` the reference | | `reference_sequence=` |
 | CRAM output (3.0) for an `OUTPUT` ending in `.cram`, with `R=` the reference: SortSam, MarkDuplicates, the record-editing tools that rewrite their records, and the chain `write` step with `-R` | | `reference_sequence=` |

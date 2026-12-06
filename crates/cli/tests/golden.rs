@@ -126,6 +126,11 @@ fn documented_read_group_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_revert_sam_commands_on_the_fixtures() {
+    check(REVERT_SAM_CASES);
+}
+
+#[test]
 fn documented_split_commands_on_the_fixtures() {
     check(SPLIT_CASES);
 }
@@ -287,6 +292,26 @@ fn documented_sort_gff_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_fastq_to_sam_commands_on_the_fixtures() {
+    check(FASTQ_TO_SAM_CASES);
+}
+
+#[test]
+fn documented_sam_to_fastq_commands_on_the_fixtures() {
+    check(SAM_TO_FASTQ_CASES);
+}
+
+#[test]
+fn documented_bam_to_bfq_commands_on_the_fixtures() {
+    check(BAM_TO_BFQ_CASES);
+}
+
+#[test]
+fn documented_fastq_chain_commands_on_the_fixtures() {
+    check(FASTQ_CHAIN_CASES);
+}
+
+#[test]
 fn documented_find_mendelian_violations_commands_on_the_fixtures() {
     check(MENDELIAN_CASES);
 }
@@ -416,6 +441,7 @@ fn case_names_are_unique() {
         .chain(CLEAN_SAM_CASES)
         .chain(SET_NM_CASES)
         .chain(READ_GROUP_CASES)
+        .chain(REVERT_SAM_CASES)
         .chain(SPLIT_CASES)
         .chain(GATHER_CHECKSUM_CASES)
         .chain(SNVQ_UMI_CASES)
@@ -444,6 +470,10 @@ fn case_names_are_unique() {
         .chain(SORT_VCF_CASES)
         .chain(LIFTOVER_VCF_CASES)
         .chain(SORT_GFF_CASES)
+        .chain(FASTQ_TO_SAM_CASES)
+        .chain(SAM_TO_FASTQ_CASES)
+        .chain(BAM_TO_BFQ_CASES)
+        .chain(FASTQ_CHAIN_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)
         .chain(COMBINE_ARRAYS_CASES)

@@ -618,19 +618,16 @@ fn write_options_name_their_files_and_refuse_the_kinds_of_later_waves() {
         ["dir/out.bam", "dir/out.bai", "dir/out.bam.md5"].map(PathBuf::from)
     );
     options.check().expect("a BAM name");
-    for (name, kind, wave) in [
-        ("dir/reads.fastq", "FASTQ", "W22"),
-        ("reads.fq.gz", "FASTQ", "W22"),
-    ] {
-        assert_eq!(later_kind(Path::new(name)), Some((kind, wave)), "{name}");
+    for name in ["dir/reads.fastq", "reads.fq.gz", "R.FASTQ"] {
+        assert!(fastq_name(Path::new(name)), "{name}");
         let Err(Error::Usage(text)) = WriteOptions::new(Path::new(name)).check() else {
             panic!("{name} is refused");
         };
         assert_eq!(
             text,
             format!(
-                "{name}: bammetrics writes BAM, SAM and CRAM only: {kind} output is wave {wave} of \
-                 docs/07_full_parity_program.md"
+                "{name}: the write step writes BAM, SAM or CRAM, and a sam-to-fastq step writes \
+                 FASTQ: + sam-to-fastq -o r_1.fastq --second-end-fastq r_2.fastq"
             )
         );
     }
@@ -686,7 +683,7 @@ fn write_options_name_their_files_and_refuse_the_kinds_of_later_waves() {
         "out.cram",
         "out.CRAM",
     ] {
-        assert_eq!(later_kind(Path::new(name)), None, "{name}");
+        assert!(!fastq_name(Path::new(name)), "{name}");
     }
 }
 
@@ -949,10 +946,7 @@ fn the_write_step_copies_the_stream_into_a_bam_with_its_index_and_md5() {
 
     let refusals = [
         (source.clone(), "it is the input"),
-        (
-            dir.join("out.fastq"),
-            "bammetrics writes BAM, SAM and CRAM only",
-        ),
+        (dir.join("out.fastq"), "a sam-to-fastq step writes FASTQ"),
         // A CRAM of placed records needs the chain's reference.
         (dir.join("out.cram"), "A reference must be supplied"),
         (dir.join("missing").join("out.bam"), "No such file"),

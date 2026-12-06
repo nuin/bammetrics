@@ -1,0 +1,11 @@
+## argv
+BamToBfq
+I=tests/data/markdup.bam
+ANALYSIS_DIR=OUT/missing
+F=FC
+PE=false
+## exit
+1
+## stdout
+## stderr
+bammetrics: OUT/missing/FC.null.0.1.bfq: No such file or directory (os error 2)

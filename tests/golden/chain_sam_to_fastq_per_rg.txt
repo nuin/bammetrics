@@ -1,0 +1,15 @@
+## argv
+chain
+tests/data/ubam_tags.bam
++
+sam-to-fastq
+--output-per-rg
+--rg-tag
+tests/data/index_depth.bam
+--output-dir
+OUT
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (sam-to-fastq): RG_TAG must be: PU or ID

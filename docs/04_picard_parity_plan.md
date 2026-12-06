@@ -101,11 +101,11 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | AddCommentsToBam | Read data | core | Shipped in 0.27.0 (wave W09 of docs/07, the record-editing shape `record_edit.rs`; a chain transform): one `@CO` line per `COMMENT`, the BAM's records copied as Picard copies its blocks. S | samtools reheader |
 | AddOATag | Read data | core | Shipped in 0.27.0 (wave W09 of docs/07, the record-editing shape `record_edit.rs`; a chain transform): each record's alignment appended to its `OA` tag, `INTERVAL_LIST`. S | none |
 | AddOrReplaceReadGroups | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, the record-editing shape `record_edit.rs`; a chain transform, a barrier when it sorts): every `@RG` line replaced by one read group, `RG` on every record, `RGDT` in UTC, `SORT_ORDER` sorted as Picard's writer sorts. S | samtools addreplacerg |
-| BamToBfq | Read data | out | Obsolete aligner format. | none |
+| BamToBfq | Read data | core | Shipped in wave W22 of docs/07 (0.39.0): binary fastq into `ANALYSIS_DIR`, one gzip member per chunk file, equal to Picard's after inflation (D324); a CRAM is read with `REFERENCE_SEQUENCE` (D355); not a chain step (D365). | none |
 | CleanSam | Read data | core | Shipped in 0.27.0 (wave W09 of docs/07, the record-editing shape `record_edit.rs`; a chain transform): alignments and mate CIGARs past a contig end soft-clipped, MAPQ 0 on unmapped records. S | none |
 | DownsampleSam | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07): the three htsjdk strategies with Picard's seeds, records equal to Picard's for 50 seeds per strategy at five probabilities; a chain transform. S | samtools view -s |
 | PositionBasedDownsampleSam | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07): Picard's two reads and its circle per tile, records equal to Picard's; a materialized chain step (W14). S | none |
-| FastqToSam | Read data | later | Harness builds unaligned fixtures. | samtools import, fgbio |
+| FastqToSam | Read data | core | Shipped in wave W22 of docs/07 (0.39.0) over a port of htsjdk's `FastqReader` and quality detector: one or two files or a sequential series, every `SORT_ORDER`, SAM, BAM or CRAM output; step 1 of a chain whose source is a FASTQ (D361). | samtools import, fgbio |
 | FilterSamReads | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07; the record-editing shape `record_edit.rs`; a chain transform, a barrier when it sorts): every `FILTER` but `includeJavascript` (Q6, D16), `WRITE_READS_FILES`. S | samtools view |
 | GatherBamFiles | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, `bgzf_copy.rs`): BAM inputs block copied as htsjdk copies them, byte for byte at `COMPRESSION_LEVEL=0`; SAM or CRAM inputs read record by record. S | samtools cat |
 | MergeSamFiles | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07; `merge_sam_files.rs` over `header_merge.rs`): read group and program IDs renamed on a collision, `MERGE_SEQUENCE_DICTIONARIES`, the priority-queue merge of presorted inputs, else the `SortSam` sort; `INTERVALS`; a materialized chain step (W14). S | samtools merge |
@@ -113,9 +113,9 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | ReorderSam | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07; `reorder_sam.rs`, a record edit): references matched by name, records on a lost contig made unplaced, the input's order sorted again; a chain barrier. S | none |
 | ReplaceSamHeader | Read data | core | Shipped in 0.27.0 (wave W09 of docs/07, the record-editing shape `record_edit.rs`; a chain transform): the header of `HEADER` over every record, Picard's sort order checks. S | samtools reheader |
 | RevertOriginalBaseQualitiesAndAddMateCigar | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, the record-editing shape `record_edit.rs`; a chain barrier): `QUAL` from `OQ`, `MC`, `MQ` and the mate fields from each mate after a name sort, `SORT_ORDER`, Picard's early exit. S | samtools fixmate (MC only) |
-| RevertSam | Read data | out | BAM to uBAM. | none |
-| SamToFastq | Read data | out | Export. | samtools fastq |
-| SamToFastqWithTags | Read data | out | Export with tags. | samtools fastq -T |
+| RevertSam | Read data | core | Shipped in wave W22 of docs/07 (0.39.0): every option, `SANITIZE`, `OUTPUT_BY_READGROUP`; a transform with stream `reverted` (D363). | none |
+| SamToFastq | Read data | core | Shipped in wave W22 of docs/07 (0.39.0): pairs, `OUTPUT_PER_RG`, clipping; a sink of a chain (D364). | samtools fastq |
+| SamToFastqWithTags | Read data | core | Shipped in wave W22 of docs/07 (0.39.0): the files of SamToFastq and one FASTQ per tag group; a sink of a chain (D364). | samtools fastq -T |
 | SplitSamByLibrary | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, the fan-out writer `split_sam.rs`; a chain split): one BAM or SAM text per library, `unknown` for the rest, Picard's safe names and exit 2 without a library; a CRAM input exits 2 (docs/07 D58, D213). S | samtools split |
 | SplitSamByNumberOfReads | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, the fan-out writer `split_sam.rs`; a chain split with `TOTAL_READS_IN_INPUT`): files of about one size, a run of one name never cut, `shard_0001` names. S | samtools split |
 | ViewSam | Diagnostics | core | Prints the header and the records as htsjdk writes SAM text. Shipped in 0.23.0 (wave W05 of docs/07) with the SAM text reader and writer. S | samtools view |
@@ -158,7 +158,7 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 Scheduling update (2026-11-09): the 65 `out` tools and the 26 unbuilt `later` tools are now scheduled. `docs/07_full_parity_program.md` places each of the 91 in a wave (section 5 there) with its oracle tier and acceptance line. The `out` decision in the table above records the 2026-10-29 reasoning and the covering tool; it no longer means "not built". The rows are rewritten to `build (docs/07 Wnn)` one wave at a time, closing at the 1.0.0 parity gate (docs/07 W40, change D1).
 
 Rules that followed from the table, and their status:
-- "later" harness-prep tools (SortSam, BuildBamIndex, FixMateInformation, SetNmMdAndUqTags, AddOrReplaceReadGroups, CleanSam, DownsampleSam, FastqToSam) were never to be built as Rust ports. Reversed by docs/07 (change D2): they are built in waves W05, W09, W13 and W22. SortSam landed in W05. Until each other one lands, the harness still calls samtools or Picard for it.
+- "later" harness-prep tools (SortSam, BuildBamIndex, FixMateInformation, SetNmMdAndUqTags, AddOrReplaceReadGroups, CleanSam, DownsampleSam, FastqToSam) were never to be built as Rust ports. Reversed by docs/07 (change D2): they are built in waves W05, W09, W13 and W22. SortSam landed in W05 and FastqToSam in W22. Until each other one lands, the harness still calls samtools or Picard for it.
 - Out-of-scope tools got one line in the README. Replaced by docs/07 (change D3): the README lists all 121 tools with wave, oracle tier and covering tool at the 1.0.0 gate.
 
 ## 2. Feature inventory
