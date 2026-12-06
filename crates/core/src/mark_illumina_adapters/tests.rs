@@ -265,3 +265,17 @@ fn empty_histogram_writes_header_lines_only() {
         "{text:?}"
     );
 }
+
+#[test]
+fn unknown_adapter_name_prints_picards_error_line() {
+    let args: Vec<String> = ["I=x.sam", "M=m.txt", "ADAPTERS=nextera_v1"]
+        .iter()
+        .map(|a| (*a).to_owned())
+        .collect();
+    let inv = TOOL.parse(&args).expect("parse");
+    let error = marking_options(&inv).expect_err("refused");
+    assert_eq!(
+        error.to_string(),
+        "ERROR: 'nextera_v1' is not a valid value for IlluminaAdapterPair."
+    );
+}

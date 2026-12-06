@@ -182,7 +182,7 @@ fn marking_options(inv: &Invocation) -> Result<(Vec<AdapterPair>, MarkerOptions)
         .list("ADAPTERS", DEFAULT_ADAPTERS.to_vec(), |text| {
             IlluminaAdapterPair::parse(text).ok_or_else(|| {
                 Error::Usage(format!(
-                    "'{text}' is not a valid value for IlluminaAdapterPair."
+                    "ERROR: '{text}' is not a valid value for IlluminaAdapterPair."
                 ))
             })
         })?

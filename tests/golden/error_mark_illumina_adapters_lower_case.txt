@@ -7,4 +7,4 @@ ADAPTERS=nextera_v1
 1
 ## stdout
 ## stderr
-bammetrics: 'nextera_v1' is not a valid value for IlluminaAdapterPair.
+bammetrics: ERROR: 'nextera_v1' is not a valid value for IlluminaAdapterPair.
