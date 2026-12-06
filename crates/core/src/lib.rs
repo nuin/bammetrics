@@ -2,6 +2,7 @@
 
 pub mod accumulate_quality_yield;
 pub mod adapter;
+pub mod adapter_clip;
 pub mod adapter_content;
 pub mod add_comments_to_bam;
 pub mod add_oa_tag;
