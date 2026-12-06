@@ -11,8 +11,9 @@
 //! - [`Writer`] is `BasicFastqWriter`: `@name`, bases, `+`, qualities, each
 //!   ended by `\n`; a name ending `.gz`, `.gzip` or `.bfq` is written as one
 //!   gzip member with Java's header ([`GzipWriter`]). Written under a
-//!   temporary name and renamed on commit; `CREATE_MD5_FILE` writes the MD5
-//!   of the bytes on disk beside it.
+//!   temporary name and renamed on commit; `CREATE_MD5_FILE` writes beside
+//!   it the MD5 of the FASTQ text, before any gzip, as htsjdk's
+//!   `Md5CalculatingOutputStream` sits above the gzip stream.
 //! - [`quality_format`] is `QualityEncodingDetector`, the Solexa table and
 //!   FastqToSam's conversion of a quality character.
 //!
