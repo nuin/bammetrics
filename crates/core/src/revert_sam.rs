@@ -457,7 +457,7 @@ fn map_text(rows: &[(String, PathBuf)]) -> String {
 }
 
 /// An `@RG` `ID` becomes a file name under `OUTPUT`: one that holds `/` or
-/// NUL, or is `.` or `..`, would write outside the directory (D-row: Picard
+/// NUL, or is `.` or `..`, would write outside the directory (D353: Picard
 /// joins the name unchecked).
 fn refuse_escaping_id(id: &str) -> Result<()> {
     if id.contains(['/', '\0']) || id == "." || id == ".." {

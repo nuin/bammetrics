@@ -608,3 +608,29 @@ fn a_read_group_id_that_leaves_the_directory_is_refused() {
     let files = group_files(&options, &header).expect("a space is Picard's name");
     assert_eq!(files[0].1, dir.join("a b.bam"));
 }
+
+#[test]
+fn a_run_with_an_escaping_read_group_id_makes_no_file() {
+    let dir = scratch("obr-escape");
+    let out = dir.join("out");
+    std::fs::create_dir_all(&out).expect("out");
+    let sam = dir.join("in.sam");
+    std::fs::write(
+        &sam,
+        "@HD\tVN:1.6\tSO:queryname\n@SQ\tSN:c1\tLN:1000\n@RG\tID:../x\tSM:s\n\
+         r1\t4\t*\t0\t0\t*\t*\t0\t0\tACGT\tIIII\tRG:Z:../x\n",
+    )
+    .expect("sam");
+    let inv = invocation(&[
+        &format!("I={}", sam.display()),
+        &format!("O={}", out.display()),
+        "OUTPUT_BY_READGROUP=true",
+    ]);
+    let error = run_tool(&inv).expect_err("an ID with / names a file outside OUTPUT");
+    assert!(matches!(error, Error::Usage(_)), "{error}");
+    assert!(error.to_string().contains("../x"), "{error}");
+    assert!(!dir.join("x.bam").exists());
+    assert!(!dir.join("x.sam").exists());
+    let made: Vec<_> = std::fs::read_dir(&out).expect("out").collect();
+    assert!(made.is_empty(), "{made:?}");
+}
