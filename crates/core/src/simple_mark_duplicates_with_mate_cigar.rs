@@ -73,6 +73,10 @@ const DUPLICATE: u16 = 0x400;
 /// Every option, parsed.
 #[derive(Clone, Debug)]
 pub struct Options {
+    /// The Picard class name, for messages.
+    pub name: &'static str,
+    /// The verb, the purpose of the temporary directory.
+    pub verb: &'static str,
     pub inputs: Vec<PathBuf>,
     /// `OUTPUT`; empty in a chain.
     pub output: PathBuf,
@@ -98,20 +102,27 @@ pub struct Options {
 
 impl Options {
     pub fn from_invocation(inv: &Invocation) -> Result<Self> {
-        Self::parse(inv, false)
+        Self::parse(inv, false, NAME, VERB)
     }
 
     /// The options of a chain step: no `OUTPUT` and no option of that
     /// file, one `INPUT` (the stream), and `METRICS_FILE` required.
     pub fn for_stage(inv: &Invocation) -> Result<Self> {
-        Self::parse(inv, true)
+        Self::parse(inv, true, NAME, VERB)
     }
 
-    fn parse(inv: &Invocation, staged: bool) -> Result<Self> {
+    /// The options of another tool built on this one (`name` and `verb` as
+    /// `NAME` and `VERB` are here): `staged` is a chain step.
+    pub fn parse(
+        inv: &Invocation,
+        staged: bool,
+        name: &'static str,
+        verb: &'static str,
+    ) -> Result<Self> {
         let assume_sort_order = assume_order(inv)?;
         let strategy = strategy(inv)?;
         let inputs: Vec<PathBuf> = inv.all("INPUT").iter().map(PathBuf::from).collect();
-        let (output, metrics, write) = files(inv, staged, &inputs, NAME, VERB)?;
+        let (output, metrics, write) = files(inv, staged, &inputs, name, verb)?;
         let (limits, tmp_dir) = if staged {
             (record_edit::stage_limits(inv, 2)?, None)
         } else {
@@ -138,6 +149,8 @@ impl Options {
             }),
         };
         Ok(Self {
+            name,
+            verb,
             inputs,
             output,
             metrics,
@@ -228,6 +241,33 @@ pub fn flag_set(set: &mut [Member]) -> Result<()> {
         first.record.set_flags(flags & !DUPLICATE);
     }
     Ok(())
+}
+
+/// What a tool built on this one does with a flagged duplicate set before
+/// it is walked: the set arrives after [`flag_set`], and each subset handed
+/// back is flagged again and walked in order. `UmiAwareMarkDuplicatesWithMateCigar`
+/// cuts a set into UMI families.
+pub trait Split {
+    /// The subsets of `set`, in walk order; every member goes to one subset.
+    fn split(&mut self, set: Vec<Member>) -> Result<Vec<Vec<Member>>>;
+
+    /// Whether each subset is flagged again before the walk.
+    fn reflag(&self) -> bool {
+        true
+    }
+}
+
+/// The tool itself: a set is its own subset, flagged once.
+pub struct NoSplit;
+
+impl Split for NoSplit {
+    fn split(&mut self, set: Vec<Member>) -> Result<Vec<Vec<Member>>> {
+        Ok(vec![set])
+    }
+
+    fn reflag(&self) -> bool {
+        false
+    }
 }
 
 /// The per-set walk of `doWork`: counts, optical duplicates, `PG` removal
@@ -398,16 +438,22 @@ fn read_group(record: &RawRecord) -> Result<Option<Vec<u8>>> {
 
 /// The duplicate-sorted records through the set walk, each kept record
 /// pushed to `out`.
-fn mark(
+fn mark<S: Split>(
     sorter: RecordSorter<'_>,
     walk: &mut SetWalk,
+    split: &mut S,
     out: &mut dyn FnMut(RawRecord) -> Result<()>,
 ) -> Result<SortStats> {
     let (mut sorted, stats) = sorter.finish()?;
     let mut sets = DuplicateSets::new(members(&mut sorted));
     while let Some(mut set) = sets.next_set()? {
         flag_set(&mut set)?;
-        walk.set(set, out)?;
+        for mut subset in split.split(set)? {
+            if split.reflag() {
+                flag_set(&mut subset)?;
+            }
+            walk.set(subset, out)?;
+        }
     }
     Ok(stats)
 }
@@ -565,13 +611,22 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 /// under a temporary name and renamed at the end, so a failed run leaves
 /// none.
 pub fn run(opts: &Options, inv: &Invocation) -> Result<MetricsOutput> {
+    run_with(opts, inv, &mut NoSplit)
+}
+
+/// [`run`] with a hook on each flagged set.
+pub fn run_with<S: Split>(
+    opts: &Options,
+    inv: &Invocation,
+    split: &mut S,
+) -> Result<MetricsOutput> {
     let write = opts
         .write
         .as_ref()
-        .ok_or_else(|| Error::Usage(format!("{NAME}: OUTPUT is required")))?;
+        .ok_or_else(|| Error::Usage(format!("{}: OUTPUT is required", opts.name)))?;
     record_edit::check_output(write)?;
     check_metrics(&opts.inputs, &opts.metrics, write)?;
-    let temp = TempDir::new(opts.tmp_dir.as_deref(), VERB);
+    let temp = TempDir::new(opts.tmp_dir.as_deref(), opts.verb);
     let reference = write.reference.as_deref();
     inputs::open(
         &opts.inputs,
@@ -594,7 +649,9 @@ pub fn run(opts: &Options, inv: &Invocation) -> Result<MetricsOutput> {
             }
             let mut walk = SetWalk::new(&stream.header, opts);
             let mut coordinate = RecordSorter::new(Order::Coordinate, &header, &temp, opts.limits);
-            mark(sorter, &mut walk, &mut |record| coordinate.push(record))?;
+            mark(sorter, &mut walk, split, &mut |record| {
+                coordinate.push(record)
+            })?;
             let references = header.reference_sequences().len();
             let (mut sorted, _) = coordinate.finish()?;
             while let Some(mut record) = sorted.next_record()? {
@@ -620,6 +677,20 @@ pub fn check_stage(inv: &Invocation) -> Result<()> {
 /// metrics.
 pub fn stage<'t>(inv: &Invocation, frame: &Frame, temp: &'t TempDir) -> Result<Stage<'t>> {
     let opts = Options::for_stage(inv)?;
+    stage_with(inv, frame, temp, opts, NoSplit, |_, metrics| metrics.into())
+}
+
+/// [`stage`] for a tool built on this one: its options, its set hook, and
+/// `finish`, which turns the hook (taken back at the end) and the metrics
+/// into the step's output.
+pub fn stage_with<'t, S: Split + Send + 't>(
+    inv: &Invocation,
+    frame: &Frame,
+    temp: &'t TempDir,
+    opts: Options,
+    split: S,
+    finish: fn(S, MetricsOutput) -> ToolOutput,
+) -> Result<Stage<'t>> {
     let mut input = frame.header.clone();
     if let Some(order) = opts.assume_sort_order {
         inputs::set_header_tag(&mut input, HeaderTag::SortOrder, order.name());
@@ -627,6 +698,8 @@ pub fn stage<'t>(inv: &Invocation, frame: &Frame, temp: &'t TempDir) -> Result<S
     check_coordinate(&input)?;
     let header = record_edit::with_version(with_comments(&input, &opts.comments), true);
     Ok(Stage::Barrier(Box::new(Marking {
+        split,
+        finish,
         sorter: RecordSorter::scored(&input, temp, opts.limits, opts.strategy),
         restore: Restore::new(frame.cram, Mode::Chain, inv.reference(), &frame.header)?,
         walk: SetWalk::new(&input, &opts),
@@ -638,7 +711,9 @@ pub fn stage<'t>(inv: &Invocation, frame: &Frame, temp: &'t TempDir) -> Result<S
 }
 
 /// The barrier of [`stage`].
-struct Marking<'t> {
+struct Marking<'t, S> {
+    split: S,
+    finish: fn(S, MetricsOutput) -> ToolOutput,
     sorter: RecordSorter<'t>,
     restore: Restore,
     walk: SetWalk,
@@ -648,7 +723,7 @@ struct Marking<'t> {
     records_in: u64,
 }
 
-impl<'t> Barrier<'t> for Marking<'t> {
+impl<'t, S: Split + Send + 't> Barrier<'t> for Marking<'t, S> {
     fn push(&mut self, batch: &[RawRecord]) -> Result<()> {
         for record in batch {
             let mut record = record.clone();
@@ -661,6 +736,8 @@ impl<'t> Barrier<'t> for Marking<'t> {
 
     fn seal(self: Box<Self>) -> Result<Sealed<'t>> {
         let Marking {
+            mut split,
+            finish,
             sorter,
             mut walk,
             header,
@@ -672,7 +749,7 @@ impl<'t> Barrier<'t> for Marking<'t> {
         let mut coordinate = RecordSorter::new(Order::Coordinate, &header, temp, limits);
         let references = header.reference_sequences().len();
         let (mut records_out, mut changed) = (0, 0);
-        let first = mark(sorter, &mut walk, &mut |mut record| {
+        let first = mark(sorter, &mut walk, &mut split, &mut |mut record| {
             record_edit::check_reference_ids(&record, references)?;
             record.set_codec_bin();
             records_out += 1;
@@ -700,7 +777,7 @@ impl<'t> Barrier<'t> for Marking<'t> {
             header,
             next: Next::Records(Box::new(sorted)),
             products: Products {
-                output: walk.metrics().into(),
+                output: finish(split, walk.metrics()),
                 counters: Some(counters),
                 notes,
                 ..Products::default()
