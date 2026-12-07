@@ -2,7 +2,7 @@
   "schema": "bammetrics.tools/1",
   "bammetrics": {
     "name": "bammetrics",
-    "version": "0.41.0",
+    "version": "0.42.0",
     "commit": "d6699ed4",
     "features": [
       "parquet"
