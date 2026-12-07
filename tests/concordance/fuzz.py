@@ -479,9 +479,10 @@ def random_commands(rng, bam, fasta):
     mate_cigar = {"MarkDuplicatesWithMateCigar": [], "SimpleMarkDuplicatesWithMateCigar": []}
     for tool, args in mate_cigar.items():
         simple = tool.startswith("Simple")
-        if rng.random() < 0.5:
+        # Simple extends MarkDuplicates: Picard has neither option there.
+        if not simple and rng.random() < 0.5:
             args.append(f"MINIMUM_DISTANCE={rng.choice((-1, 50, 300, 2000))}")
-        if rng.random() < 0.3:
+        if not simple and rng.random() < 0.3:
             args.append("SKIP_PAIRS_WITH_NO_MATE_CIGAR=false")
         if rng.random() < 0.3:
             args.append("REMOVE_DUPLICATES=true")
@@ -516,15 +517,18 @@ def run_picard(tool, bam, key, args, out_dir, cache):
     """Picard's files for one command, from the cache when seen before.
     Returns {suffix: bytes} or None when Picard failed."""
     entry = cache / cache_key(bam, tool, args)
-    if not (entry / "status.json").exists():
+    if not (entry / "status.json").exists() or (
+            json.loads((entry / "status.json").read_text())["exit"] != 0
+            and not (entry / "stderr.txt").exists()):
         work = out_dir / "picard_work"
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
         bam_out = [f"O={work / 'out.bam'}"] if tool in BAM_TOOLS else []
         result = subprocess.run(["picard", tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, SILENT, *args,
                                  "QUIET=true", "VERBOSITY=ERROR"], env=picard_env(),
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         entry.mkdir(parents=True, exist_ok=True)
+        (entry / "stderr.txt").write_bytes(result.stderr)
         for path in work.glob("out*"):
             shutil.copy(path, entry / path.name)
         (entry / "status.json").write_text(json.dumps({"exit": result.returncode}))
@@ -604,7 +608,10 @@ def run_example(spec, commands_seed, out_dir, cache):
         args = [a.replace("R=" + str(fasta), f"R={fasta}") for a in args]
         outcome = compare_command(tool, key, args, mc_bam if tool in BAM_TOOLS else bam, out_dir, cache)
         if outcome == "both-err":
-            outcomes.append((tool, "both-err", last_error(out_dir)))
+            picard = picard_error(cache / cache_key(mc_bam if tool in BAM_TOOLS else bam, tool, args))
+            ours = last_error(out_dir)
+            same = "same message" if same_message(ours, picard) else f"Picard: {picard}"
+            outcomes.append((tool, "both-err", f"{ours} | {same}"))
         elif outcome is not None:
             mismatches.append((tool, key, args, outcome))
             outcomes.append((tool, "mismatch", outcome))
@@ -613,11 +620,31 @@ def run_example(spec, commands_seed, out_dir, cache):
     return mismatches, outcomes
 
 
+def picard_error(entry):
+    """The message of Picard's exception in a cache entry's standard error,
+    else its first `ERROR` line."""
+    path = entry / "stderr.txt"
+    lines = path.read_text(errors="replace").splitlines() if path.exists() else []
+    for line in lines:
+        if "Exception: " in line or "Exception in thread" in line:
+            return line.split("Exception: ", 1)[-1].strip()[:160]
+    for line in lines:
+        if "ERROR" in line:
+            return line.strip()[:160]
+    return ""
+
+
+def same_message(ours, picard):
+    """True when bammetrics's error line holds Picard's message (its first 40
+    characters, as a Java message runs on past one line)."""
+    return bool(picard) and picard[:40] in ours
+
+
 def last_error(out_dir):
-    """The last line bammetrics wrote on standard error in `out_dir`."""
+    """The first line bammetrics wrote on standard error in `out_dir`."""
     path = out_dir / "bammetrics_work" / "stderr.txt"
     lines = path.read_text().strip().splitlines() if path.exists() else []
-    return lines[-1][:160] if lines else ""
+    return lines[0][:160] if lines else ""
 
 
 # --- shrinking ------------------------------------------------------------------------

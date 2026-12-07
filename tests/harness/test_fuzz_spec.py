@@ -90,3 +90,18 @@ def test_equals_samtools_fixmate(tmp_path):
                 assert (mc[0] if mc else None) == ours[key], line
                 compared += 1
     assert compared > 200, compared
+
+
+def test_picard_error_and_same_message(tmp_path):
+    """A both-fail case names Picard's exception message and checks that
+    bammetrics's error line holds it."""
+    (tmp_path / "stderr.txt").write_text(
+        "INFO\tstarting\n"
+        'Exception in thread "main" picard.PicardException: Found a samRecordWithOrdinal with '
+        "sufficiently large clipping that we may have\n\tat picard.sam.markduplicates.X\n")
+    picard = fuzz.picard_error(tmp_path)
+    assert picard.startswith("Found a samRecordWithOrdinal with sufficiently large clipping")
+    assert fuzz.same_message("bammetrics: Found a samRecordWithOrdinal with sufficiently large "
+                             "clipping that we may have", picard)
+    assert not fuzz.same_message("bammetrics: option MINIMUM_DISTANCE is not implemented", picard)
+    assert not fuzz.same_message("anything", fuzz.picard_error(tmp_path / "missing"))
