@@ -416,6 +416,14 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: marked,
         },
         Case {
+            verb: "mark-illumina-adapters",
+            class: "MarkIlluminaAdapters",
+            verb_args: strings(&["tests/data/illumina_adapters/paired.sam"]),
+            picard_args: strings(&["I=tests/data/illumina_adapters/paired.sam"]),
+            option: Some(("ADAPTER_TRUNCATION_LENGTH", "12")),
+            picard_outputs: marked,
+        },
+        Case {
             verb: "sequencing-artifact",
             class: "CollectSequencingArtifactMetrics",
             verb_args: strings(&[ART, "-R", REF]),
@@ -1147,7 +1155,10 @@ fn every_verb_reads_three_spellings_as_the_picard_face_does() {
             let mut args = vec![case.verb.to_owned()];
             args.extend(case.verb_args.iter().cloned());
             args.extend(form.iter().cloned());
-            if matches!(case.verb, "mark-duplicates" | "downsample-sam") {
+            if matches!(
+                case.verb,
+                "mark-duplicates" | "downsample-sam" | "mark-illumina-adapters"
+            ) {
                 args.extend([
                     "-o".to_owned(),
                     format!("{out}.bam"),
@@ -1198,6 +1209,8 @@ fn every_registry_tool_is_in_the_matrix() {
     // tests/lift_over_interval_list.rs compares its spellings.
     // LiftoverVcf needs a chain, a target FASTA and a reject file:
     // tests/liftover_vcf.rs compares its spellings.
+    // MergeBamAlignment writes only a BAM or SAM text and reads no INPUT:
+    // tests/merge_bam_alignment.rs compares its spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
         "FifoBuffer",
@@ -1208,13 +1221,14 @@ fn every_registry_tool_is_in_the_matrix() {
         "MergePedIntoVcf",
         "LiftOverIntervalList",
         "LiftoverVcf",
+        "MergeBamAlignment",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 98);
+    assert_eq!(classes.len(), 100);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

@@ -1,0 +1,10 @@
+## argv
+MarkIlluminaAdapters
+I=tests/data/illumina_adapters/coordinate_pairs.sam
+O=OUT/marked.bam
+M=OUT/adapters.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Input file must be sorted by queryname

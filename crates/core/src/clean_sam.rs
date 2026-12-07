@@ -8,7 +8,7 @@
 //!    alignment end less the reference length, `clipFrom` is the read
 //!    length (the bases of `SEQ`, 0 for `*`) less `overhang` plus 1, less
 //!    the length of a trailing `S`; then htsjdk 5.0.0 `CigarUtil.
-//!    softClipEndOfRead` ([`soft_clip_end_of_read`]). The clip is at the
+//!    softClipEndOfRead` ([`crate::cigar_util::soft_clip_end_of_read`]). The clip is at the
 //!    end of the CIGAR whatever the strand, and the start stays. `overhang`
 //!    counts reference bases and `clipFrom` read bases, so a deletion or
 //!    an insertion before the clip point moves it, as in Picard. A trailing
@@ -41,6 +41,9 @@
 use noodles::sam;
 
 use crate::bam_raw::{RawRecord, TagValue};
+#[cfg(test)]
+use crate::cigar_util::soft_clip_end_of_read;
+use crate::cigar_util::{SOFT_CLIP, clip_off_end, element, int, read_length, reference_length};
 use crate::error::{Error, Result};
 use crate::metric::ToolOutput;
 use crate::record_edit::{self, Outcome, RecordEdit, Setup};
@@ -68,148 +71,6 @@ pub const TOOL: Tool = Tool {
     collector: None,
     status: None,
 };
-
-/// BAM CIGAR operator codes.
-const SOFT_CLIP: u8 = 4;
-const HARD_CLIP: u8 = 5;
-
-/// htsjdk `CigarOperator.consumesReadBases`: `M`, `I`, `S`, `=`, `X`.
-fn consumes_read(op: u8) -> bool {
-    matches!(op, 0 | 1 | 4 | 7 | 8)
-}
-
-/// htsjdk `CigarOperator.consumesReferenceBases`: `M`, `D`, `N`, `=`, `X`.
-fn consumes_reference(op: u8) -> bool {
-    matches!(op, 0 | 2 | 3 | 7 | 8)
-}
-
-/// A CIGAR length as a Java `int`.
-fn int(len: u32) -> i32 {
-    len as i32
-}
-
-/// `Cigar.getReadLength`, summed as a Java `int`.
-fn read_length(cigar: &[(u32, u8)]) -> i32 {
-    cigar
-        .iter()
-        .filter(|(_, op)| consumes_read(*op))
-        .fold(0i32, |sum, (len, _)| sum.wrapping_add(int(*len)))
-}
-
-/// `Cigar.getReferenceLength`, summed as a Java `int`.
-fn reference_length(cigar: &[(u32, u8)]) -> i32 {
-    cigar
-        .iter()
-        .filter(|(_, op)| consumes_reference(*op))
-        .fold(0i32, |sum, (len, _)| sum.wrapping_add(int(*len)))
-}
-
-/// `new CigarElement(length, op)`: a negative length is an error.
-fn element(len: i32, op: u8) -> std::result::Result<(u32, u8), String> {
-    u32::try_from(len).map(|len| (len, op)).map_err(|_| {
-        format!(
-            "Cigar element being constructed with negative length: {len} and operation: {}",
-            op_name(op)
-        )
-    })
-}
-
-/// htsjdk `CigarOperator.name()`.
-fn op_name(op: u8) -> &'static str {
-    match op {
-        0 => "M",
-        1 => "I",
-        2 => "D",
-        3 => "N",
-        4 => "S",
-        5 => "H",
-        6 => "P",
-        7 => "EQ",
-        _ => "X",
-    }
-}
-
-/// htsjdk 5.0.0 `CigarUtil.softClipEndOfRead(clipFrom, elements)`: the
-/// elements before the one holding read position `clip_from` (1-based),
-/// then that element merged with a soft clip of every base from there to
-/// the end, then a trailing `H` when the CIGAR ended with one.
-pub fn soft_clip_end_of_read(
-    clip_from: i32,
-    cigar: &[(u32, u8)],
-) -> std::result::Result<Vec<(u32, u8)>, String> {
-    let clipped = read_length(cigar).wrapping_sub(clip_from).wrapping_add(1);
-    let trailing_hard = match cigar.last() {
-        Some(&(len, HARD_CLIP)) => int(len),
-        Some(_) => 0,
-        None => return Err("Index -1 out of bounds for length 0".to_owned()),
-    };
-    let mut out = Vec::with_capacity(cigar.len() + 2);
-    let mut pos = 1i32;
-    for &(len, op) in cigar {
-        let bases = if consumes_read(op) { int(len) } else { 0 };
-        let end = pos.wrapping_add(bases).wrapping_sub(1);
-        if end < clip_from.wrapping_sub(1) {
-            out.push((len, op));
-        } else {
-            let relative = clip_from.wrapping_sub(1).wrapping_sub(pos.wrapping_sub(1));
-            merge_clip(&mut out, op, relative, clipped, trailing_hard)?;
-            break;
-        }
-        pos = end.wrapping_add(1);
-    }
-    Ok(out)
-}
-
-/// htsjdk `CigarUtil.mergeClippingCigarElement` for a soft clip.
-fn merge_clip(
-    out: &mut Vec<(u32, u8)>,
-    op: u8,
-    relative: i32,
-    clipped: i32,
-    trailing_hard: i32,
-) -> std::result::Result<(), String> {
-    let mut clip = clipped;
-    if consumes_read(op) {
-        if consumes_reference(op) {
-            if relative > 0 {
-                out.push(element(relative, op)?);
-            }
-        } else {
-            clip = clipped.wrapping_add(relative);
-        }
-    } else if relative != 0 {
-        return Err(format!(
-            "Unexpected non-0 relativeClippedPosition {relative}"
-        ));
-    }
-    out.push(element(clip, SOFT_CLIP)?);
-    if trailing_hard > 0 {
-        out.push(element(trailing_hard, HARD_CLIP)?);
-    }
-    Ok(())
-}
-
-/// `createNewCigarIfMapsOffEndOfReference` for a mapped alignment ending at
-/// `end` on a reference of `reference_length` bases: the clipped CIGAR, or
-/// `None` when nothing hangs off.
-pub fn clip_off_end(
-    reference_length: i32,
-    end: i32,
-    read_length: i32,
-    cigar: &[(u32, u8)],
-) -> std::result::Result<Option<Vec<(u32, u8)>>, String> {
-    let overhang = end.wrapping_sub(reference_length);
-    if overhang <= 0 {
-        return Ok(None);
-    }
-    let mut clip_from = read_length.wrapping_sub(overhang).wrapping_add(1);
-    match cigar.last() {
-        Some(&(len, SOFT_CLIP)) => clip_from = clip_from.wrapping_sub(int(len)),
-        Some(_) => {}
-        None => return Err("Index -1 out of bounds for length 0".to_owned()),
-    }
-    soft_clip_end_of_read(clip_from, cigar).map(Some)
-}
 
 /// htsjdk `BAMRecord.isSentinelCigar`: `kSmN` with `k` the read length,
 /// the CIGAR a BAM holds when the real one is in the `CG` tag.

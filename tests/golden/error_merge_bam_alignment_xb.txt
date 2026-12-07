@@ -1,0 +1,12 @@
+## argv
+MergeBamAlignment
+UNMAPPED_BAM=tests/data/merge_alignment/ubam_xb.sam
+ALIGNED_BAM=tests/data/merge_alignment/overlap.sam
+R=tests/data/merge_alignment/ref.fa
+O=OUT/merged.bam
+HARD_CLIP_OVERLAPPING_READS=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: Record p03 already contains tags for restoring hard-clipped bases.  This operation will permanently erase information if it proceeds.

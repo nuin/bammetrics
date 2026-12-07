@@ -2184,6 +2184,82 @@ def bam_to_bfq(
     binary fastq records (name, base count, one byte per base: base << 6 | quality), a
     new chunk every READ_CHUNK_SIZE reads or pairs."""
 
+def mark_illumina_adapters(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    metrics: _Path,
+    min_match_bases_se: int | None = None,
+    min_match_bases_pe: int | None = None,
+    max_error_rate_se: float | None = None,
+    max_error_rate_pe: float | None = None,
+    adapters: str | Sequence[str] | None = None,
+    five_prime_adapter: str | None = None,
+    three_prime_adapter: str | None = None,
+    adapter_truncation_length: int | None = None,
+    prune_adapter_list_after_this_many_adapters_seen: int | None = None,
+    num_adapters_to_keep: int | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """MarkIlluminaAdapters: the clipped_bases histogram (read length less XT plus one, by
+    read_count) of the reads given an XT tag; OUTPUT, when given, gets every record with
+    XT:i set to the 1-based position of the first adapter base, as Picard's
+    MarkIlluminaAdapters does."""
+
+def merge_bam_alignment(
+    unmapped_bam: _Path,
+    output: _Path,
+    reference_sequence: _Path,
+    *,
+    aligned_bam: _Path | Sequence[_Path] | None = None,
+    read1_aligned_bam: _Path | Sequence[_Path] | None = None,
+    read2_aligned_bam: _Path | Sequence[_Path] | None = None,
+    program_record_id: str | None = None,
+    program_group_version: str | None = None,
+    program_group_command_line: str | None = None,
+    program_group_name: str | None = None,
+    jump_size: int | None = None,
+    clip_adapters: bool | None = None,
+    is_bisulfite_sequence: bool | None = None,
+    aligned_reads_only: bool | None = None,
+    max_insertions_or_deletions: int | None = None,
+    attributes_to_retain: str | Sequence[str] | None = None,
+    attributes_to_remove: str | Sequence[str] | None = None,
+    attributes_to_reverse: str | Sequence[str] | None = None,
+    attributes_to_reverse_complement: str | Sequence[str] | None = None,
+    read1_trim: int | None = None,
+    read2_trim: int | None = None,
+    expected_orientations: str | Sequence[str] | None = None,
+    aligner_proper_pair_flags: bool | None = None,
+    sort_order: str | None = None,
+    primary_alignment_strategy: str | None = None,
+    clip_overlapping_reads: bool | None = None,
+    hard_clip_overlapping_reads: bool | None = None,
+    include_secondary_alignments: bool | None = None,
+    add_mate_cigar: bool | None = None,
+    unmap_contaminant_reads: bool | None = None,
+    min_unclipped_bases: int | None = None,
+    matching_dictionary_tags: str | Sequence[str] | None = None,
+    unmapped_read_strategy: str | None = None,
+    add_pg_tag_to_reads: bool | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """MergeBamAlignment: no rows; OUTPUT gets the reads of UNMAPPED_BAM with the
+    alignments of ALIGNED_BAM (or READ1_ALIGNED_BAM and READ2_ALIGNED_BAM) matched by
+    read name, the uBAM's tags and read groups kept, adapters clipped from XT,
+    overlapping mates clipped, mate fields set, and NM, MD and UQ recomputed on
+    coordinate output: a BAM, SAM text for a name ending in .sam, or a CRAM for one
+    ending in .cram."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2438,6 +2514,7 @@ _StepVerb = Literal[
     "add_or_replace_read_groups",
     "revert_original_base_qualities_and_add_mate_cigar",
     "revert_sam",
+    "mark_illumina_adapters",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

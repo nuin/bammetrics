@@ -88,7 +88,7 @@ const MAX_ADJACENT_INDEL_ERRORS: usize = 100;
 
 /// `Cigar.isValid`: each error as its `SAMValidationError` type (with the
 /// severity) and message.
-fn cigar_errors(cigar: &[(u32, u8)]) -> Vec<(&'static str, &'static str)> {
+pub(crate) fn cigar_errors(cigar: &[(u32, u8)]) -> Vec<(&'static str, &'static str)> {
     const INVALID: &str = "ERROR::INVALID_CIGAR";
     let real = |op: u8| matches!(op, 0 | 1 | 2 | 3 | 7 | 8);
     // htsjdk reports an `I` or `D` once for each later operator of the

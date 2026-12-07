@@ -1455,7 +1455,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 56 of the 98 (docs/chaining.md sections 31 and 38). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 57 of the 100 (docs/chaining.md sections 31 and 38). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3297,6 +3297,106 @@ Maq or bfast pipeline reads.
   read with `-R`; Picard fails without a reference at the write pass.
 - Not a chain step: a paired run needs adjacent mates. Python `bam_to_bfq("by_name.bam",
   analysis_dir="bfq", flowcell_barcode="FC", paired_run=True)` returns no row.
+
+### mark-illumina-adapters
+
+```bash
+bammetrics mark-illumina-adapters unaligned.bam --metrics adapters.txt -o marked.bam
+bammetrics mark-illumina-adapters unaligned.bam --metrics adapters.txt --adapters null --adapters NEXTERA_V2
+bammetrics MarkIlluminaAdapters I=unaligned.bam O=marked.bam M=adapters.txt APT=1000
+bammetrics chain unaligned.bam mark-illumina-adapters --metrics adapters.txt -o marked.bam
+```
+
+Picard 3.5.0's `MarkIlluminaAdapters`: each read gets `XT:i`, the 1-based position of the
+first adapter base in sequencing order (a reverse-strand read is matched on its reverse
+complement), from Picard's `ClippingUtility` and `AdapterMarker`.
+
+- `--adapters` takes the `IlluminaAdapterPair` names (`PAIRED_END`, `INDEXED`, `SINGLE_END`,
+  `NEXTERA_V1`, `NEXTERA_V2`, `DUAL_INDEXED`, `FLUIDIGM`, `TRUSEQ_SMALLRNA`,
+  `ALTERNATIVE_SINGLE_END`, case-sensitive); each adds to the default `INDEXED`,
+  `DUAL_INDEXED`, `PAIRED_END`, and `null` clears. `--five-prime-adapter` and
+  `--three-prime-adapter` add a custom pair after them; one without the other is a usage
+  error.
+- Each adapter is cut to `--adapter-truncation-length` bases (default 30) and trailing `N`s;
+  pairs equal after the cut are one. A single read is matched against the 3' adapter
+  (`--min-match-bases-se` 12, `--max-error-rate-se` 0.1), read 1 of a pair against the 3'
+  adapter and read 2 against the 5' adapter in read order (`--min-match-bases-pe` 6,
+  `--max-error-rate-pe` 0.1); one end alone needs twice the pair minimum.
+- After `--prune-adapter-list-after-this-many-adapters-seen` reads with an adapter (`APT`,
+  default 100; below 1 never) only the `--num-adapters-to-keep` most frequent pairs (default
+  1, at least 1) are matched. Two pairs with one count keep one, as Picard's `TreeMap` does.
+  The read or pair of the call that reaches the count loses its `XT` when its pair is
+  dropped; Picard strips the same from the records it still holds, which a SAM or BAM
+  writer has written already. A CRAM `-o` differs there: htsjdk's CRAM writer still holds
+  the records of its open container and Picard strips those too.
+- Paired records need `SO:queryname` and their mate as the next record (Picard's errors:
+  `Input file must be sorted by queryname`, `Missing mate pair for paired read`,
+  `Adjacent reads expected to be mate-pairs have different names`, `Two reads with same
+  name but not correctly marked as 1st/2nd of pair`). Single reads take any order. No
+  record is filtered; an `XT` already there is removed first.
+- `--metrics` (Picard `METRICS`, required) gets the histogram `clipped_bases` (read length
+  less `XT` plus one) by `read_count`, mates counted apart; with no `XT` the file has its
+  header lines only. `-o` is optional: every record in input order under the input header
+  with `@HD VN:1.6`, no `@PG`; SAM text for a `.sam` name, a CRAM with `-R` for `.cram`.
+  Every file is renamed into place when complete; a failed run leaves none.
+- A chain transform (stream `adapters`); `--metrics` is required on the step and the BAM
+  options belong to `write`. Python `mark_illumina_adapters("u.bam", metrics="m.txt",
+  output="marked.bam")` returns the histogram rows.
+
+### merge-bam-alignment
+
+```bash
+bammetrics merge-bam-alignment --unmapped-bam unaligned.bam --aligned-bam aligned.bam -R ref.fa -o merged.bam
+bammetrics merge-bam-alignment --unmapped-bam u.bam --read1-aligned-bam r1.bam --read2-aligned-bam r2.bam -R ref.fa -o merged.bam --sort-order queryname
+bammetrics MergeBamAlignment UNMAPPED_BAM=u.bam ALIGNED_BAM=a.bam R=ref.fa O=merged.bam HARD_CLIP_OVERLAPPING_READS=true
+```
+
+Picard 3.5.0's `MergeBamAlignment`: each read of the unmapped BAM (query-name order) takes
+the hits of the aligned files that carry its name; a read without one is written as it is,
+unless `--aligned-reads-only`.
+
+- Aligned input: `--aligned-bam` (repeated: merged in query-name order, the dictionaries
+  equal), or `--read1-aligned-bam` and `--read2-aligned-bam` together, whose names lose
+  `/1` and `/2`. An aligned input out of query-name order (bwa's output) is sorted by
+  `SAMRecordQueryNameComparator` in runs of 500,000 records under `--tmp-dir` and walked
+  again; an unmapped BAM that is not a regular file then fails with Picard's sentence.
+- `-R` needs its `.dict` (merged with the aligned dictionary by
+  `--matching-dictionary-tags`, which must hold `M5` and `LN`) and its `.fai`. The header
+  is new: `@HD VN:1.6 SO:<order>`, the merged `@SQ`, the unmapped BAM's `@RG`, and one
+  `@PG` (the `--program-record-id` options, else the aligned file's single `@PG`); each
+  read gets `PG:Z` unless `--add-pg-tag-to-reads false`.
+- Several hits of a read: `--primary-alignment-strategy` `BestMapq` (default; ties drawn
+  from `java.util.Random(1)`), `EarliestFragment` (unpaired reads only), `BestEndMapq`,
+  `MostDistant`. `--max-insertions-or-deletions` (default 1, -1 none) drops alignments
+  with more `I` and `D` elements; `--include-secondary-alignments false` drops secondary
+  records.
+- Per record: the aligner's tags except reserved ones (lower case first, `X`, `Y`, `Z`;
+  `--attributes-to-retain` keeps some, `--attributes-to-remove` drops some and wins); on
+  the reverse strand the bases reverse complemented, `--attributes-to-reverse-complement`
+  (default `E2`, `SQ`) then `--attributes-to-reverse` (default `OQ`, `U2`) in sorted
+  order; an alignment past its contig end soft-clipped there; `--read1-trim` and
+  `--read2-trim` and unwritten bases as soft clips; `XT` clipped with `--clip-adapters`
+  (default true); a record left with no aligned base or starting past its contig made
+  unmapped.
+- Pairs: `--clip-overlapping-reads` (default true) soft-clips each end past its mate's 5'
+  end, `--hard-clip-overlapping-reads` then hard-clips past the unclipped ends with the
+  bases in `XB` and `XQ`; mate fields, `MQ`, `MC` (`--add-mate-cigar`), `TLEN`; the
+  proper-pair flag by `--expected-orientations` (default FR; `--jump-size` makes it RF)
+  unless `--aligner-proper-pair-flags`. Supplementary records take the mate's primary.
+- `--unmap-contaminant-reads`: a template whose earliest primary hit has fewer than
+  `--min-unclipped-bases` (default 32) aligned bases between two soft clips is unmapped
+  as `--unmapped-read-strategy` says (`DO_NOT_CHANGE`, `COPY_TO_TAG` and `MOVE_TO_TAG`
+  with `OA`, `DO_NOT_CHANGE_INVALID`), with `CO:Z:Cross-species contamination`.
+- `--sort-order` coordinate (default) sorts after the walk and computes `NM`, `MD` and `UQ`
+  from `-R` (`--is-bisulfite-sequence` counts `NM` as for bisulfite reads); queryname,
+  unsorted, unknown and duplicate write as walked and keep the aligner's `NM` and `MD`.
+  `--read1-trim` or `--read2-trim` past the read fails on any order (Picard writes the
+  record on the presorted ones).
+- `-o` is a BAM, SAM text for `.sam`, a CRAM for `.cram`; renamed into place when
+  complete, so a failed run leaves no file. Picard's log lines are not printed. Not a
+  chain step: it reads an unmapped BAM and aligned BAMs together. Python
+  `merge_bam_alignment("u.bam", aligned_bam=["a.bam"], reference_sequence="ref.fa",
+  output="merged.bam")` returns no row.
 
 ### report
 

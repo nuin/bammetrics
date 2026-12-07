@@ -456,6 +456,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::revert_sam::TOOL,
     &crate::sam_to_fastq::WITH_TAGS_TOOL,
     &crate::bam_to_bfq::TOOL,
+    &crate::mark_illumina_adapters::TOOL,
+    &crate::merge_bam_alignment::TOOL,
 ];
 
 /// The tool named `name`.
@@ -869,6 +871,16 @@ impl Tool {
             .iter()
             .filter(|o| matches!(o.kind, Kind::Value))
             .map(|o| o.names[0])
+    }
+
+    /// The Picard names of the positional arguments of a tool without
+    /// `INPUT`: the required value rows in table order, as the stub lists
+    /// them.
+    pub fn positional_options(&self) -> Vec<&'static str> {
+        python_positional(self)
+            .into_iter()
+            .map(|opt| opt.names[0])
+            .collect()
     }
 
     /// Parse and compute. The invocation is returned for its output path

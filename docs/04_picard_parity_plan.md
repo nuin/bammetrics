@@ -109,7 +109,7 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | FilterSamReads | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07; the record-editing shape `record_edit.rs`; a chain transform, a barrier when it sorts): every `FILTER` but `includeJavascript` (Q6, D16), `WRITE_READS_FILES`. S | samtools view |
 | GatherBamFiles | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, `bgzf_copy.rs`): BAM inputs block copied as htsjdk copies them, byte for byte at `COMPRESSION_LEVEL=0`; SAM or CRAM inputs read record by record. S | samtools cat |
 | MergeSamFiles | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07; `merge_sam_files.rs` over `header_merge.rs`): read group and program IDs renamed on a collision, `MERGE_SEQUENCE_DICTIONARIES`, the priority-queue merge of presorted inputs, else the `SortSam` sort; `INTERVALS`; a materialized chain step (W14). S | samtools merge |
-| MergeBamAlignment | Read data | out | uBAM merge step. | fgbio ZipperBams |
+| MergeBamAlignment | Read data | core | Shipped in wave W23 of docs/07 (0.40.0): `UNMAPPED_BAM` with `ALIGNED_BAM` or `READ1_ALIGNED_BAM` and `READ2_ALIGNED_BAM`, every option, the four primary strategies, overlap and adapter clipping, contaminants, `NM`, `MD` and `UQ`; the retry on an aligned input out of order (D376); not a chain step (D380). | fgbio ZipperBams |
 | ReorderSam | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07; `reorder_sam.rs`, a record edit): references matched by name, records on a lost contig made unplaced, the input's order sorted again; a chain barrier. S | none |
 | ReplaceSamHeader | Read data | core | Shipped in 0.27.0 (wave W09 of docs/07, the record-editing shape `record_edit.rs`; a chain transform): the header of `HEADER` over every record, Picard's sort order checks. S | samtools reheader |
 | RevertOriginalBaseQualitiesAndAddMateCigar | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, the record-editing shape `record_edit.rs`; a chain barrier): `QUAL` from `OQ`, `MC`, `MQ` and the mate fields from each mate after a name sort, `SORT_ORDER`, Picard's early exit. S | samtools fixmate (MC only) |
@@ -129,7 +129,7 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | ExtractIlluminaBarcodes | Base calling | out | Demultiplexing. | bcl-convert |
 | IlluminaBasecallsToFastq | Base calling | out | BCL conversion. | bcl-convert |
 | IlluminaBasecallsToSam | Base calling | out | BCL conversion. | bcl-convert |
-| MarkIlluminaAdapters | Base calling | out | Adapter tagging in uBAM pipelines. | fastp, cutadapt |
+| MarkIlluminaAdapters | Base calling | core | Shipped in wave W23 of docs/07 (0.40.0) over `adapter_clip.rs` (`ClippingUtility`, `AdapterMarker`): every option and the nine adapter pairs, `XT` equal on three aligned inputs; a streaming transform of a chain, stream `adapters` (D379). | fastp, cutadapt |
 | BpmToNormalizationManifestCsv | Arrays | out | Array manifest. | none |
 | CombineGenotypingArrayVcfs | Arrays | core | Shipped in wave W18 of docs/07 (0.36.0): single-sample arrays VCFs merged site by site, genotypes pooled, `DP` summed, the headers merged in input order (D272); not a chain step. M | bcftools merge |
 | CompareGtcFiles | Arrays | out | GTC diff. | none |

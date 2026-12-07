@@ -55,6 +55,8 @@ set-nm-and-uq-tags                                 SetNmAndUqTags
 add-or-replace-read-groups                         AddOrReplaceReadGroups
 revert-original-base-qualities-and-add-mate-cigar  RevertOriginalBaseQualitiesAndAddMateCigar
 revert-sam                                         RevertSam
+mark-illumina-adapters                             MarkIlluminaAdapters
+merge-bam-alignment                                MergeBamAlignment
 split-sam-by-library                               SplitSamByLibrary
 split-sam-by-number-of-reads                       SplitSamByNumberOfReads
 gather-bam-files                                   GatherBamFiles

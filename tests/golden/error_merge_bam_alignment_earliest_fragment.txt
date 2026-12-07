@@ -1,0 +1,12 @@
+## argv
+MergeBamAlignment
+UNMAPPED_BAM=tests/data/merge_alignment/ubam.bam
+ALIGNED_BAM=tests/data/merge_alignment/multi_hits.sam
+R=tests/data/merge_alignment/ref.fa
+O=OUT/merged.bam
+PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment
+## exit
+1
+## stdout
+## stderr
+bammetrics: getFragment called for paired read: p01	65	m1	1001	0	100M	=	1201	300	AAGCTGAAGGACAATGAGCGTGTTGCAAATTAGTACCAGACCCGACAGATAGGCACACTAATTGCAGTGTAGATAGCGGCCAAAACGACTGTCCTATAGT	*	HI:i:1	AS:i:95

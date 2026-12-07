@@ -528,6 +528,8 @@ MarkDuplicates	CoverageMult	float	Expected multiple of today's unique pairs seen
 MarkDuplicates	all_sets	float	Duplicate sets of pairs with this many pairs, over every library. A pair with no duplicate is a set of 1. Only sets of 1 count when READ_NAME_REGEX is null.
 MarkDuplicates	optical_sets	float	Duplicate sets of pairs with this many optical duplicates plus one.
 MarkDuplicates	non_optical_sets	float	Duplicate sets of pairs by set size less their optical duplicates.
+MarkIlluminaAdapters	clipped_bases	int	Histogram key: the bases from the first adapter base to the read end, read length less XT plus one.
+MarkIlluminaAdapters	read_count	float	Records with an XT tag that clips this many bases; the two reads of a pair count apart.
 EstimateLibraryComplexity	duplication_group_count	int	Histogram key: the number of pairs in a duplicate set.
 EstimateLibraryComplexity	*	float	Per library (the label is the library name): number of groups of identical pairs of this size. Size 1 counts pairs with no duplicate, and every size is listed, including those under MIN_GROUP_COUNT that the metrics row leaves out.
 QualityScoreDistribution	QUALITY	int	Histogram key: a Phred base quality.

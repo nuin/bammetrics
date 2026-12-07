@@ -103,6 +103,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a BAM, SAM text or a CRAM with OQ restored and mate tags set: no metrics file, no row, no column",
     ),
     (
+        "MergeBamAlignment",
+        "writes a BAM, SAM text or a CRAM of merged reads: no metrics file, no row, no column",
+    ),
+    (
         "RevertSam",
         "writes an unaligned BAM, SAM text or a CRAM, or one file per read group: no metrics file, no row, no column",
     ),
@@ -581,6 +585,13 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             out("downsampled.bam"),
             "P=0.5".to_owned(),
             format!("M={}", dir.join("downsample_metrics").display()),
+        ],
+    );
+    args.insert(
+        "MarkIlluminaAdapters",
+        vec![
+            format!("I={DATA}/illumina_adapters/ubam.bam"),
+            format!("M={}", dir.join("adapter_metrics").display()),
         ],
     );
     // Wave W15: the SamComparisonMetric row and the COMPARE_MQ histogram.

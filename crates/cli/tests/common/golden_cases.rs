@@ -194,6 +194,33 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("FQ_CUT", "tests/data/fastq/cut_record.fastq"),
     ("FQ_DIFFER", "tests/data/fastq/names_differ_2.fastq"),
     ("FQ_EXCLUDED", "tests/data/fastq/all_excluded.fastq"),
+    ("MIA_UBAM", "tests/data/illumina_adapters/ubam.bam"),
+    ("MIA_SE", "tests/data/illumina_adapters/single.sam"),
+    ("MIA_PE", "tests/data/illumina_adapters/paired.sam"),
+    ("MIA_PRUNE", "tests/data/illumina_adapters/prune.sam"),
+    ("MIA_UNSIGNED", "tests/data/illumina_adapters/unsigned.sam"),
+    ("MIA_LONE", "tests/data/illumina_adapters/lone_mate.sam"),
+    (
+        "MIA_RENAMED",
+        "tests/data/illumina_adapters/renamed_mate.sam",
+    ),
+    ("MIA_FIRST", "tests/data/illumina_adapters/both_first.sam"),
+    (
+        "MIA_COORD",
+        "tests/data/illumina_adapters/coordinate_pairs.sam",
+    ),
+    ("MBA_UBAM", "tests/data/merge_alignment/ubam.bam"),
+    ("MBA_ALIGNED", "tests/data/merge_alignment/aligned.bam"),
+    ("MBA_R1", "tests/data/merge_alignment/r1.aligned.bam"),
+    ("MBA_R2", "tests/data/merge_alignment/r2.aligned.bam"),
+    ("MBA_REF", "tests/data/merge_alignment/ref.fa"),
+    ("MBA_OVERLAP", "tests/data/merge_alignment/overlap.sam"),
+    ("MBA_CONTAM", "tests/data/merge_alignment/contaminants.sam"),
+    ("MBA_MULTI", "tests/data/merge_alignment/multi_hits.sam"),
+    ("MBA_TRIMMED", "tests/data/merge_alignment/trimmed.sam"),
+    ("MBA_DICT", "tests/data/merge_alignment/dict_mismatch.sam"),
+    ("MBA_MAPPED", "tests/data/merge_alignment/ubam_mapped.sam"),
+    ("MBA_XB", "tests/data/merge_alignment/ubam_xb.sam"),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -1711,6 +1738,62 @@ pub const BAM_TO_BFQ_CASES: &[Case] = &[
     case!("error_bam_to_bfq_no_directory", "bam-to-bfq", "MD", "-F", "FC", "--no-paired-run"),
 ];
 
+/// `MarkIlluminaAdapters` (wave W23) on tests/data/illumina_adapters: the
+/// Picard face and the verb, with and without `OUTPUT`, `ADAPTERS=null`, a
+/// custom pair, pruning at the tie of `APT=6`, SAM output, the step of a
+/// chain, and the errors Picard gives.
+#[rustfmt::skip]
+pub const MARK_ILLUMINA_ADAPTERS_CASES: &[Case] = &[
+    case!("picard_mark_illumina_adapters", "MarkIlluminaAdapters", "I=MIA_UBAM", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("picard_mark_illumina_adapters_metrics_only", "MarkIlluminaAdapters", "I=MIA_SE", "M=OUT/adapters.txt"),
+    case!("picard_mark_illumina_adapters_single_sam", "MarkIlluminaAdapters", "I=MIA_SE", "O=OUT/marked.sam", "M=OUT/adapters.txt"),
+    case!("picard_mark_illumina_adapters_paired_sam", "MarkIlluminaAdapters", "I=MIA_PE", "O=OUT/marked.sam", "M=OUT/adapters.txt"),
+    case!("picard_mark_illumina_adapters_no_adapters", "MarkIlluminaAdapters", "I=MIA_SE", "O=OUT/marked.sam", "M=OUT/adapters.txt", "ADAPTERS=null"),
+    case!("picard_mark_illumina_adapters_custom", "MarkIlluminaAdapters", "I=MIA_SE", "O=OUT/marked.sam", "M=OUT/adapters.txt", "ADAPTERS=null", "FIVE_PRIME_ADAPTER=AATGATACGGCGACCACCGAGATCTACAC", "THREE_PRIME_ADAPTER=agatcggaagagcacacg"),
+    case!("picard_mark_illumina_adapters_prune", "MarkIlluminaAdapters", "I=MIA_PRUNE", "O=OUT/marked.sam", "M=OUT/adapters.txt", "APT=6"),
+    case!("picard_mark_illumina_adapters_unsigned", "MarkIlluminaAdapters", "I=MIA_UNSIGNED", "O=OUT/marked.sam", "M=OUT/adapters.txt", "APT=6"),
+    case!("verb_mark_illumina_adapters", "mark-illumina-adapters", "MIA_UBAM", "-o", "OUT/marked.bam", "--metrics", "OUT/adapters.txt", "--adapter-truncation-length", "12"),
+    case!("verb_mark_illumina_adapters_metrics_only", "mark-illumina-adapters", "MIA_PE", "--metrics", "OUT/adapters.txt"),
+    case!("verb_mark_illumina_adapters_json", "mark-illumina-adapters", "MIA_PE", "--metrics", "OUT/adapters.txt", "--format", "picard,json"),
+    case!("chain_mark_illumina_adapters", "chain", "MIA_UBAM", "-o", "OUT/s", "+", "mark-illumina-adapters", "--metrics", "OUT/adapters.txt", "+", "quality-yield", "+", "write", "OUT/marked.bam"),
+    case!("error_mark_illumina_adapters_coordinate", "MarkIlluminaAdapters", "I=MIA_COORD", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("error_mark_illumina_adapters_lone_mate", "MarkIlluminaAdapters", "I=MIA_LONE", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("error_mark_illumina_adapters_renamed_mate", "MarkIlluminaAdapters", "I=MIA_RENAMED", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("error_mark_illumina_adapters_both_first", "MarkIlluminaAdapters", "I=MIA_FIRST", "O=OUT/marked.bam", "M=OUT/adapters.txt"),
+    case!("error_mark_illumina_adapters_one_custom", "MarkIlluminaAdapters", "I=MIA_SE", "M=OUT/adapters.txt", "THREE_PRIME_ADAPTER=AGATCGGAAGAG"),
+    case!("error_mark_illumina_adapters_keep_zero", "MarkIlluminaAdapters", "I=MIA_SE", "O=OUT/marked.bam", "M=OUT/adapters.txt", "NUM_ADAPTERS_TO_KEEP=0"),
+    case!("error_mark_illumina_adapters_lower_case", "MarkIlluminaAdapters", "I=MIA_SE", "M=OUT/adapters.txt", "ADAPTERS=nextera_v1"),
+    case!("error_chain_mark_illumina_adapters_no_metrics", "chain", "MIA_UBAM", "-o", "OUT/s", "+", "mark-illumina-adapters", "+", "write", "OUT/marked.bam"),
+];
+
+/// `MergeBamAlignment` (wave W23) on tests/data/merge_alignment: the Picard
+/// face by default, in queryname order, without the adapter clip, with the
+/// hard overlap clip, contaminants moved to `OA`, the two ends aligned
+/// apart, the `@PG` options and SAM output; the verb; the chain refusal and
+/// the errors Picard gives.
+#[rustfmt::skip]
+pub const MERGE_BAM_ALIGNMENT_CASES: &[Case] = &[
+    case!("picard_merge_bam_alignment", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_ALIGNED", "R=MBA_REF", "O=OUT/merged.bam"),
+    case!("picard_merge_bam_alignment_queryname", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_ALIGNED", "R=MBA_REF", "O=OUT/merged.bam", "SORT_ORDER=queryname"),
+    case!("picard_merge_bam_alignment_no_clip", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_ALIGNED", "R=MBA_REF", "O=OUT/merged.bam", "CLIP_ADAPTERS=false"),
+    case!("picard_merge_bam_alignment_hard_clip", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_OVERLAP", "R=MBA_REF", "O=OUT/merged.bam", "HARD_CLIP_OVERLAPPING_READS=true"),
+    case!("picard_merge_bam_alignment_contaminants", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_CONTAM", "R=MBA_REF", "O=OUT/merged.bam", "UNMAP_CONTAMINANT_READS=true", "UNMAPPED_READ_STRATEGY=MOVE_TO_TAG"),
+    case!("picard_merge_bam_alignment_separate_ends", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "READ1_ALIGNED_BAM=MBA_R1", "READ2_ALIGNED_BAM=MBA_R2", "R=MBA_REF", "O=OUT/merged.bam"),
+    case!("picard_merge_bam_alignment_program", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_ALIGNED", "R=MBA_REF", "O=OUT/merged.bam", "PROGRAM_RECORD_ID=myal", "PROGRAM_GROUP_VERSION=1.0", "PROGRAM_GROUP_COMMAND_LINE=myal run", "PROGRAM_GROUP_NAME=nm"),
+    case!("picard_merge_bam_alignment_sam", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_MULTI", "R=MBA_REF", "O=OUT/merged.sam"),
+    case!("verb_merge_bam_alignment", "merge-bam-alignment", "--unmapped-bam", "MBA_UBAM", "--aligned-bam", "MBA_ALIGNED", "-R", "MBA_REF", "-o", "OUT/merged.bam", "--sort-order", "queryname"),
+    case!("error_chain_merge_bam_alignment", "chain", "MBA_UBAM", "-o", "OUT/s", "+", "merge-bam-alignment", "--aligned-bam", "MBA_ALIGNED", "+", "write", "OUT/merged.bam"),
+    case!("error_merge_bam_alignment_dictionary", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_DICT", "R=MBA_REF", "O=OUT/merged.bam"),
+    case!("error_merge_bam_alignment_mapped_ubam", "MergeBamAlignment", "UNMAPPED_BAM=MBA_MAPPED", "ALIGNED_BAM=MBA_ALIGNED", "R=MBA_REF", "O=OUT/merged.bam"),
+    case!("error_merge_bam_alignment_xb", "MergeBamAlignment", "UNMAPPED_BAM=MBA_XB", "ALIGNED_BAM=MBA_OVERLAP", "R=MBA_REF", "O=OUT/merged.bam", "HARD_CLIP_OVERLAPPING_READS=true"),
+    case!("error_merge_bam_alignment_matching_tags", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_ALIGNED", "R=MBA_REF", "O=OUT/merged.bam", "MATCHING_DICTIONARY_TAGS=null", "MATCHING_DICTIONARY_TAGS=LN"),
+    case!("error_merge_bam_alignment_program", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_ALIGNED", "R=MBA_REF", "O=OUT/merged.bam", "PROGRAM_RECORD_ID=myal"),
+    case!("error_merge_bam_alignment_min_unclipped", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_ALIGNED", "R=MBA_REF", "O=OUT/merged.bam", "MIN_UNCLIPPED_BASES=-1"),
+    case!("error_merge_bam_alignment_earliest_fragment", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_MULTI", "R=MBA_REF", "O=OUT/merged.bam", "PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment"),
+    case!("error_merge_bam_alignment_trim", "MergeBamAlignment", "UNMAPPED_BAM=MBA_UBAM", "ALIGNED_BAM=MBA_TRIMMED", "R=MBA_REF", "O=OUT/merged.bam", "READ1_TRIM=50", "SORT_ORDER=queryname"),
+    case!("error_merge_bam_alignment_no_aligned", "merge-bam-alignment", "--unmapped-bam", "MBA_UBAM", "-R", "MBA_REF", "-o", "OUT/merged.bam"),
+];
+
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
 /// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
 /// `sam-to-fastq` sinks, and each refusal.
@@ -2687,6 +2770,8 @@ pub fn all_cases() -> Vec<&'static Case> {
         FASTQ_TO_SAM_CASES,
         SAM_TO_FASTQ_CASES,
         BAM_TO_BFQ_CASES,
+        MARK_ILLUMINA_ADAPTERS_CASES,
+        MERGE_BAM_ALIGNMENT_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

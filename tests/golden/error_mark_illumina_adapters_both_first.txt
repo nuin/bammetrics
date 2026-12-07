@@ -1,0 +1,10 @@
+## argv
+MarkIlluminaAdapters
+I=tests/data/illumina_adapters/both_first.sam
+O=OUT/marked.bam
+M=OUT/adapters.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Two reads with same name but not correctly marked as 1st/2nd of pair: pe_both_off10

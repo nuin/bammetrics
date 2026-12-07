@@ -1,0 +1,11 @@
+## argv
+MergeBamAlignment
+UNMAPPED_BAM=tests/data/merge_alignment/ubam.bam
+ALIGNED_BAM=tests/data/merge_alignment/dict_mismatch.sam
+R=tests/data/merge_alignment/ref.fa
+O=OUT/merged.bam
+## exit
+1
+## stdout
+## stderr
+bammetrics: Cannot merge dictionaries. Found sequence entry for which tags differ: m1 and tag M5 has the two values: 00000000000000000000000000000000 and a3d8f9cdd48712797f6643b4ff9666ce.
