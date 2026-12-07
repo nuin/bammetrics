@@ -13,9 +13,11 @@ missing), MQ, SA, XN, OQ, RG, NM, MD, BC and BX, Illumina-style or plain
 read names with clustered tile coordinates, duplicate sets with copies of
 the sequence, unmapped mates and templates, and empty files.
 
-Each example runs three commands on both tools, with options drawn from a
+Each example runs five commands on both tools, with options drawn from a
 small menu: CollectMultipleMetrics with every program (seven files),
-CollectDuplicateMetrics and EstimateLibraryComplexity. Picard output is
+CollectDuplicateMetrics, EstimateLibraryComplexity, MarkDuplicatesWithMateCigar
+and SimpleMarkDuplicatesWithMateCigar (the last two also write a BAM, compared
+as `samtools view` text). Picard output is
 cached by the sha256 of the BAM bytes and the arguments under
 `<out>/cache`. A mismatch is any file present on one side only, any file
 differing after the header lines, or one tool failing where the other
@@ -43,10 +45,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from cases import BAMMETRICS, ROOT  # noqa: E402
-from compare import body  # noqa: E402
+from compare import body, diff_bam  # noqa: E402
 from run_picard import picard_env  # noqa: E402
 
 REGRESSIONS = Path(__file__).parent / "regressions"
+# Tools that write a BAM: `O=` is added beside the metrics file, and the BAMs
+# are compared as `samtools view` text.
+BAM_TOOLS = {"MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar"}
 PAIRED, PROPER, UNMAPPED, MATE_UNMAPPED, REVERSE, MATE_REVERSE = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
 FIRST, SECOND, SECONDARY, QCFAIL, DUPLICATE, SUPPLEMENTARY = 0x40, 0x80, 0x100, 0x200, 0x400, 0x800
 READ_LENGTHS = (1, 36, 100, 150, 1000)
@@ -438,8 +443,34 @@ def random_commands(rng, bam, fasta):
         complexity.append(f"MAX_READ_LENGTH={rng.choice((20, 50))}")
     if rng.random() < 0.2:
         complexity.append(f"{rng.choice(('BARCODE_TAG=BC', 'READ_ONE_BARCODE_TAG=BX'))}")
+    # Drawn after the three old commands, so their arguments and cache keys stay.
+    mate_cigar = {"MarkDuplicatesWithMateCigar": [], "SimpleMarkDuplicatesWithMateCigar": []}
+    for tool, args in mate_cigar.items():
+        simple = tool.startswith("Simple")
+        if rng.random() < 0.5:
+            args.append(f"MINIMUM_DISTANCE={rng.choice((-1, 50, 300, 2000))}")
+        if rng.random() < 0.3:
+            args.append("SKIP_PAIRS_WITH_NO_MATE_CIGAR=false")
+        if rng.random() < 0.3:
+            args.append("REMOVE_DUPLICATES=true")
+        if rng.random() < 0.5:
+            strategies = ["TOTAL_MAPPED_REFERENCE_LENGTH", "RANDOM"]
+            if simple:
+                strategies.append("SUM_OF_BASE_QUALITIES")
+            args.append(f"DUPLICATE_SCORING_STRATEGY={rng.choice(strategies)}")
+        if rng.random() < 0.2:
+            args.append("READ_NAME_REGEX=null")
+        if rng.random() < 0.4:
+            args.append(f"OPTICAL_DUPLICATE_PIXEL_DISTANCE={rng.choice((10, 100, 2500))}")
+        if rng.random() < 0.2:
+            args.append("PROGRAM_RECORD_ID=null")
+        if rng.random() < 0.4:
+            args.append("MAX_RECORDS_IN_RAM=7" if simple else "BLOCK_SIZE=2")
+            if not simple:
+                args.append("MAX_RECORDS_IN_RAM=3")
     return [("CollectMultipleMetrics", "O", multiple), ("CollectDuplicateMetrics", "M", duplicate),
-            ("EstimateLibraryComplexity", "O", complexity)]
+            ("EstimateLibraryComplexity", "O", complexity),
+            *[(tool, "M", args) for tool, args in mate_cigar.items()]]
 
 
 def cache_key(bam, tool, args):
@@ -457,7 +488,8 @@ def run_picard(tool, bam, key, args, out_dir, cache):
         work = out_dir / "picard_work"
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
-        result = subprocess.run(["picard", tool, f"I={bam}", f"{key}={work / 'out'}", SILENT, *args,
+        bam_out = [f"O={work / 'out.bam'}"] if tool in BAM_TOOLS else []
+        result = subprocess.run(["picard", tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, SILENT, *args,
                                  "QUIET=true", "VERBOSITY=ERROR"], env=picard_env(),
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         entry.mkdir(parents=True, exist_ok=True)
@@ -474,7 +506,8 @@ def run_bammetrics(tool, bam, key, args, out_dir):
     work = out_dir / "bammetrics_work"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / 'out'}", *args],
+    bam_out = [f"O={work / 'out.bam'}"] if tool in BAM_TOOLS else []
+    result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, *args],
                             capture_output=True, text=True)
     if result.returncode != 0:
         return None, result.stderr
@@ -495,9 +528,22 @@ def compare_command(tool, key, args, bam, out_dir, cache):
     if set(picard) != set(ours):
         return f"{tool}: files Picard {sorted(picard)} bammetrics {sorted(ours)}"
     for suffix in sorted(picard):
-        if strip_headers(picard[suffix]) != strip_headers(ours[suffix]):
+        if suffix == ".bam":
+            problems = diff_bam_bytes_as_text(picard[suffix], ours[suffix], out_dir)
+            if problems:
+                return f"{tool}: {problems[0]}"
+        elif strip_headers(picard[suffix]) != strip_headers(ours[suffix]):
             return f"{tool}: file {suffix!r} differs"
     return None
+
+
+def diff_bam_bytes_as_text(picard_bytes, ours_bytes, out_dir):
+    """compare.diff_bam on two BAMs held as bytes."""
+    work = out_dir / "bam_diff"
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "picard.bam").write_bytes(picard_bytes)
+    (work / "ours.bam").write_bytes(ours_bytes)
+    return diff_bam(work / "picard.bam", work / "ours.bam")
 
 
 def strip_headers(data):
@@ -561,6 +607,13 @@ def shrink(spec, failing, out_dir, cache):
     return spec.subset(templates)
 
 
+def bam_text(data):
+    """`samtools view -h` text of BAM bytes."""
+    done = subprocess.run(["samtools", "view", "-h", "--no-PG", "-"], input=data,
+                          capture_output=True, check=True)
+    return done.stdout.decode(errors="replace")
+
+
 def save_regression(spec, failing, picard_files):
     REGRESSIONS.mkdir(exist_ok=True)
     text = spec.sam_text()
@@ -576,7 +629,10 @@ def save_regression(spec, failing, picard_files):
     with open(REGRESSIONS / f"{sha8}.picard.txt", "w") as out:
         for suffix, data in sorted((picard_files or {}).items()):
             out.write(f"### {suffix}\n")
-            out.write(data.decode(errors="replace"))
+            if suffix == ".bam":
+                out.write(bam_text(data))
+            else:
+                out.write(data.decode(errors="replace"))
     return sha8
 
 
