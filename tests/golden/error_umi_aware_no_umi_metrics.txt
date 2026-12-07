@@ -1,0 +1,10 @@
+## argv
+UmiAwareMarkDuplicatesWithMateCigar
+I=tests/data/umi_aware.bam
+O=OUT/marked.bam
+M=OUT/dup.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Option 'UMI_METRICS_FILE' is required.

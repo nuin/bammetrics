@@ -161,6 +161,7 @@ pub mod text_input;
 pub mod timsort;
 pub mod toml;
 pub mod tree_set;
+pub mod umi_aware_mark_duplicates_with_mate_cigar;
 pub mod umi_graph;
 pub mod umi_metrics;
 pub mod umi_prevalence;

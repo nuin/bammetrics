@@ -2054,3 +2054,39 @@ mark_duplicates_with_mate_cigar <- function(input, output, metrics_file, minimum
 simple_mark_duplicates_with_mate_cigar <- function(input, output, metrics_file, max_records_in_ram = NULL, tmp_dir = NULL, remove_duplicates = NULL, assume_sorted = NULL, assume_sort_order = NULL, duplicate_scoring_strategy = NULL, program_record_id = NULL, comment = NULL, read_name_regex = NULL, optical_duplicate_pixel_distance = NULL, max_optical_duplicate_set_size = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
   .bm_tool("SimpleMarkDuplicatesWithMateCigar", list(INPUT = input, OUTPUT = output, METRICS_FILE = metrics_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REMOVE_DUPLICATES = remove_duplicates, ASSUME_SORTED = assume_sorted, ASSUME_SORT_ORDER = assume_sort_order, DUPLICATE_SCORING_STRATEGY = duplicate_scoring_strategy, PROGRAM_RECORD_ID = program_record_id, COMMENT = comment, READ_NAME_REGEX = read_name_regex, OPTICAL_DUPLICATE_PIXEL_DISTANCE = optical_duplicate_pixel_distance, MAX_OPTICAL_DUPLICATE_SET_SIZE = max_optical_duplicate_set_size, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' UmiAwareMarkDuplicatesWithMateCigar: one row per library (DuplicationMetrics) plus the
+#' set_size histograms, and one UmiMetrics row per library in UMI_METRICS_FILE; OUTPUT
+#' gets every record in coordinate order with the duplicate flag of its UMI family (each
+#' duplicate set of SimpleMarkDuplicatesWithMateCigar cut where UMIs are more than
+#' MAX_EDIT_DISTANCE_TO_JOIN apart); METRICS_FILE the metrics.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param metrics_file character (Picard METRICS_FILE)
+#' @param umi_metrics_file character (Picard UMI_METRICS_FILE)
+#' @param max_edit_distance_to_join integer (Picard MAX_EDIT_DISTANCE_TO_JOIN)
+#' @param umi_tag_name character (Picard UMI_TAG_NAME)
+#' @param allow_missing_umis logical (Picard ALLOW_MISSING_UMIS)
+#' @param molecular_identifier_tag character (Picard MOLECULAR_IDENTIFIER_TAG)
+#' @param duplex_umi logical (Picard DUPLEX_UMI)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param remove_duplicates logical (Picard REMOVE_DUPLICATES)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param assume_sort_order character (Picard ASSUME_SORT_ORDER)
+#' @param duplicate_scoring_strategy character (Picard DUPLICATE_SCORING_STRATEGY)
+#' @param program_record_id character (Picard PROGRAM_RECORD_ID)
+#' @param comment character vector (Picard COMMENT)
+#' @param read_name_regex character (Picard READ_NAME_REGEX)
+#' @param optical_duplicate_pixel_distance integer (Picard OPTICAL_DUPLICATE_PIXEL_DISTANCE)
+#' @param max_optical_duplicate_set_size integer (Picard MAX_OPTICAL_DUPLICATE_SET_SIZE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+umi_aware_mark_duplicates_with_mate_cigar <- function(input, output, metrics_file, umi_metrics_file, max_edit_distance_to_join = NULL, umi_tag_name = NULL, allow_missing_umis = NULL, molecular_identifier_tag = NULL, duplex_umi = NULL, max_records_in_ram = NULL, tmp_dir = NULL, remove_duplicates = NULL, assume_sorted = NULL, assume_sort_order = NULL, duplicate_scoring_strategy = NULL, program_record_id = NULL, comment = NULL, read_name_regex = NULL, optical_duplicate_pixel_distance = NULL, max_optical_duplicate_set_size = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("UmiAwareMarkDuplicatesWithMateCigar", list(INPUT = input, OUTPUT = output, METRICS_FILE = metrics_file, UMI_METRICS_FILE = umi_metrics_file, MAX_EDIT_DISTANCE_TO_JOIN = max_edit_distance_to_join, UMI_TAG_NAME = umi_tag_name, ALLOW_MISSING_UMIS = allow_missing_umis, MOLECULAR_IDENTIFIER_TAG = molecular_identifier_tag, DUPLEX_UMI = duplex_umi, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REMOVE_DUPLICATES = remove_duplicates, ASSUME_SORTED = assume_sorted, ASSUME_SORT_ORDER = assume_sort_order, DUPLICATE_SCORING_STRATEGY = duplicate_scoring_strategy, PROGRAM_RECORD_ID = program_record_id, COMMENT = comment, READ_NAME_REGEX = read_name_regex, OPTICAL_DUPLICATE_PIXEL_DISTANCE = optical_duplicate_pixel_distance, MAX_OPTICAL_DUPLICATE_SET_SIZE = max_optical_duplicate_set_size, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}

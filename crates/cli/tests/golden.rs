@@ -322,6 +322,11 @@ fn documented_mate_cigar_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_umi_aware_commands_on_the_fixtures() {
+    check(UMI_AWARE_CASES);
+}
+
+#[test]
 fn documented_fastq_chain_commands_on_the_fixtures() {
     check(FASTQ_CHAIN_CASES);
 }
@@ -491,6 +496,7 @@ fn case_names_are_unique() {
         .chain(MARK_ILLUMINA_ADAPTERS_CASES)
         .chain(MERGE_BAM_ALIGNMENT_CASES)
         .chain(MATE_CIGAR_CASES)
+        .chain(UMI_AWARE_CASES)
         .chain(FASTQ_CHAIN_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)

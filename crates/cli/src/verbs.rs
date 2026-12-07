@@ -590,6 +590,25 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "marks duplicate reads as Picard's UmiAwareMarkDuplicatesWithMateCigar does: the \
+             duplicate sets of simple-mark-duplicates-with-mate-cigar cut into UMI families \
+             (the UMI tag, RX by default, joined at Hamming distance MAX_EDIT_DISTANCE_TO_JOIN), \
+             each family flagged; -o gets every record in coordinate order with the duplicate \
+             flag (0x400) of its family, --metrics-file the DuplicationMetrics rows per library \
+             and the set_size histograms, --umi-metrics-file the UmiMetrics rows per library. \
+             Every record needs the UMI tag unless --allow-missing-umis.",
+        ),
+        writes: "BAM",
+        aliases: &[("METRICS", "METRICS_FILE")],
+        also_writes: &["UMI_METRICS_FILE"],
+        ..verb(
+            "umi-aware-mark-duplicates-with-mate-cigar",
+            "UmiAwareMarkDuplicatesWithMateCigar",
+            Files::Bam,
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \

@@ -214,6 +214,15 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("MC_BAD", "tests/data/mate_cigar/bad_mc.sam"),
     ("MC_NOMC", "tests/data/mate_cigar/nomc.bam"),
     ("MC_SPLIT", "tests/data/mate_cigar/split.sam"),
+    ("UMI_BAM", "tests/data/umi_aware.bam"),
+    ("UMI_DUPLEX", "tests/data/umi_aware/duplex.sam"),
+    ("UMI_MISSING", "tests/data/umi_aware/missing.sam"),
+    ("UMI_D", "tests/data/umi_aware/d.sam"),
+    ("UMI_D2", "tests/data/umi_aware/d2.sam"),
+    ("UMI_E", "tests/data/umi_aware/e.sam"),
+    ("UMI_F1", "tests/data/umi_aware/f1.sam"),
+    ("UMI_F3", "tests/data/umi_aware/f3.sam"),
+    ("UMI_G1", "tests/data/umi_aware/g1.sam"),
     ("MBA_UBAM", "tests/data/merge_alignment/ubam.bam"),
     ("MBA_ALIGNED", "tests/data/merge_alignment/aligned.bam"),
     ("MBA_R1", "tests/data/merge_alignment/r1.aligned.bam"),
@@ -1848,6 +1857,37 @@ pub const MATE_CIGAR_CASES: &[Case] = &[
     case!("error_smdwmc_as_and_aso", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "AS=true", "ASO=coordinate"),
 ];
 
+/// `UmiAwareMarkDuplicatesWithMateCigar` (wave W25) on umi_aware.bam and the
+/// probe SAMs of tests/data/make_umi_aware_fixtures.py: the Picard face, the
+/// verb, the UMI options, two read groups without a library or with `N`
+/// UMIs only, the chain barrier, and the errors Picard gives (R13 for the
+/// NullPointerException of a record without a read group).
+#[rustfmt::skip]
+pub const UMI_AWARE_CASES: &[Case] = &[
+    case!("picard_umi_aware_mark_duplicates_with_mate_cigar", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_BAM", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt"),
+    case!("verb_umi_aware_mark_duplicates_with_mate_cigar", "umi-aware-mark-duplicates-with-mate-cigar", "UMI_BAM", "-o", "OUT/marked.bam", "--metrics-file", "OUT/dup.txt", "--umi-metrics-file", "OUT/umi.txt"),
+    case!("verb_umi_aware_json", "umi-aware-mark-duplicates-with-mate-cigar", "UMI_BAM", "-o", "OUT/marked.bam", "--metrics-file", "OUT/dup.txt", "--umi-metrics-file", "OUT/umi.txt", "--format", "picard,json"),
+    case!("picard_umi_aware_distance_0", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_BAM", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt", "MAX_EDIT_DISTANCE_TO_JOIN=0", "MOLECULAR_IDENTIFIER_TAG=MI"),
+    case!("picard_umi_aware_distance_2", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_BAM", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt", "MAX_EDIT_DISTANCE_TO_JOIN=2", "MOLECULAR_IDENTIFIER_TAG=MI"),
+    case!("picard_umi_aware_mi", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_BAM", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt", "MOLECULAR_IDENTIFIER_TAG=MI"),
+    case!("picard_umi_aware_duplex", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_DUPLEX", "O=OUT/marked.sam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt", "DUPLEX_UMI=true", "MOLECULAR_IDENTIFIER_TAG=MI"),
+    case!("picard_umi_aware_allow_missing", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_MISSING", "O=OUT/marked.sam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt", "ALLOW_MISSING_UMIS=true", "MOLECULAR_IDENTIFIER_TAG=MI"),
+    case!("picard_umi_aware_remove_duplicates", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_BAM", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt", "REMOVE_DUPLICATES=true"),
+    case!("picard_umi_aware_libraries", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_D2", "O=OUT/marked.sam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt"),
+    case!("chain_umi_aware_insert_size", "chain", "UMI_BAM", "-o", "OUT/s", "+", "umi-aware-mark-duplicates-with-mate-cigar", "--metrics-file", "OUT/dup.txt", "--umi-metrics-file", "OUT/umi.txt", "--molecular-identifier-tag", "MI", "+", "insert-size", "+", "write", "OUT/marked.bam"),
+    case!("plan_chain_umi_aware", "chain", "UMI_BAM", "--dry-run", "-o", "OUT/s", "+", "umi-aware-mark-duplicates-with-mate-cigar", "--metrics-file", "OUT/dup.txt", "--umi-metrics-file", "OUT/umi.txt", "+", "insert-size"),
+    case!("error_umi_aware_missing_umi", "UmiAwareMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt"),
+    case!("error_umi_aware_no_umi_metrics", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_BAM", "O=OUT/marked.bam", "M=OUT/dup.txt"),
+    case!("error_umi_aware_illegal_umi", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_F1", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt"),
+    case!("error_umi_aware_lengths", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_F3", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt"),
+    case!("error_umi_aware_two_libraries", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_D", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt"),
+    case!("error_umi_aware_duplex_form", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_G1", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt", "DUPLEX_UMI=true"),
+    case!("error_umi_aware_no_read_group", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_E", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt"),
+    case!("error_umi_aware_minimum_distance", "UmiAwareMarkDuplicatesWithMateCigar", "I=UMI_BAM", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt", "MINIMUM_DISTANCE=10"),
+    case!("error_umi_aware_queryname", "UmiAwareMarkDuplicatesWithMateCigar", "I=MF_QN", "O=OUT/marked.bam", "M=OUT/dup.txt", "UMI_METRICS=OUT/umi.txt"),
+    case!("error_chain_umi_aware_no_umi_metrics_file", "chain", "UMI_BAM", "-o", "OUT/s", "+", "umi-aware-mark-duplicates-with-mate-cigar", "--metrics-file", "OUT/dup.txt", "+", "write", "OUT/marked.bam"),
+];
+
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
 /// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
 /// `sam-to-fastq` sinks, and each refusal.
@@ -2827,6 +2867,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         MARK_ILLUMINA_ADAPTERS_CASES,
         MERGE_BAM_ALIGNMENT_CASES,
         MATE_CIGAR_CASES,
+        UMI_AWARE_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

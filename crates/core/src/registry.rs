@@ -460,6 +460,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::merge_bam_alignment::TOOL,
     &crate::mark_duplicates_with_mate_cigar::TOOL,
     &crate::simple_mark_duplicates_with_mate_cigar::TOOL,
+    &crate::umi_aware_mark_duplicates_with_mate_cigar::TOOL,
 ];
 
 /// The tool named `name`.

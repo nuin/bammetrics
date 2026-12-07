@@ -604,6 +604,18 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         ],
     );
     args.insert(
+        "UmiAwareMarkDuplicatesWithMateCigar",
+        vec![
+            format!("I={DATA}/umi_aware.bam"),
+            out("umi_aware.bam"),
+            format!("M={}", dir.join("umi_aware_metrics").display()),
+            format!(
+                "UMI_METRICS={}",
+                dir.join("umi_aware_umi_metrics").display()
+            ),
+        ],
+    );
+    args.insert(
         "MarkIlluminaAdapters",
         vec![
             format!("I={DATA}/illumina_adapters/ubam.bam"),

@@ -861,7 +861,7 @@ fn file_kind(tool: &Tool, option: &str) -> &'static str {
         .any(|(name, _)| *name == option);
     match option {
         "GAPS_FILE" => "gaps",
-        _ if in_table || option == tool.output_name() => "metrics",
+        _ if in_table || option == tool.output_name() || option == "UMI_METRICS_FILE" => "metrics",
         _ => "file",
     }
 }

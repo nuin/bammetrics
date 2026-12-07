@@ -26,6 +26,7 @@ use bammetrics_core::sam_text::Stringency;
 const REF: &str = "tests/data/ref_100k.fa";
 const IL: &str = "tests/data/targets.interval_list";
 const MD: &str = "tests/data/markdup.bam";
+const UMI: &str = "tests/data/umi_aware.bam";
 const IS: &str = "tests/data/insert_size.bam";
 const OXOG: &str = "tests/data/oxog.bam";
 
@@ -317,6 +318,18 @@ const CASES: &[Case] = &[
         "simple-mark-duplicates-with-mate-cigar",
         MD,
         &["--metrics-file", "OUT.duplication_metrics"],
+        Out::Bam,
+    ),
+    case(
+        "UmiAwareMarkDuplicatesWithMateCigar",
+        "umi-aware-mark-duplicates-with-mate-cigar",
+        UMI,
+        &[
+            "--metrics-file",
+            "OUT.duplication_metrics",
+            "--umi-metrics-file",
+            "OUT.umi_metrics",
+        ],
         Out::Bam,
     ),
     case(
@@ -937,7 +950,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (59, 43));
+    assert_eq!((CASES.len(), REFUSED.len()), (60, 43));
 }
 
 #[test]

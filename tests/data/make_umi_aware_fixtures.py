@@ -18,8 +18,10 @@ header; `j` a placed unmapped mate, a cross-contig pair and a secondary.
 * `missing.sam`: the `c2` shape under other names.
 
 `tests/data/umi_aware.bam` is `tests/data/markdup.bam` with an `RX` of 6 bases
-on every record (the two ends of a pair equal, `MC` kept): copies of one set
-carry UMIs at edit distance 0, 1 and 2, and one template has an `N`.
+on every record (the two ends of a pair equal, `MC` kept) and both read groups
+in library `lib1`: copies of one set carry UMIs at edit distance 0, 1 and 2,
+and one template has an `N`. Picard fails a second library whose UMIs hold no
+`N`, so the fixture has one.
 """
 import sys
 from pathlib import Path
@@ -222,7 +224,12 @@ def umi_aware_bam(path):
     with pysam.AlignmentFile(str(HERE / "markdup.bam")) as src:
         records = list(src)
         umis = template_umis(records)
-        with pysam.AlignmentFile(str(path), "wb", header=src.header) as out:
+        # One library: Picard fails a second library whose UMIs hold no `N`
+        # (`UMIs of differing lengths were found.`), so `rg2` joins `lib1`.
+        header = src.header.to_dict()
+        for group in header["RG"]:
+            group["LB"] = "lib1"
+        with pysam.AlignmentFile(str(path), "wb", header=header) as out:
             for r in records:
                 start = min(r.reference_start, r.next_reference_start) \
                     if r.is_paired and not r.mate_is_unmapped else r.reference_start

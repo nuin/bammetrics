@@ -3482,6 +3482,43 @@ position from `MC`), each set flagged, then sorted back to coordinate order.
   `write`. Python `simple_mark_duplicates_with_mate_cigar("in.bam", output="marked.bam",
   metrics_file="dup.txt")` returns the metrics rows.
 
+### umi-aware-mark-duplicates-with-mate-cigar
+
+```bash
+bammetrics umi-aware-mark-duplicates-with-mate-cigar sorted.bam -o marked.bam --metrics-file dup.txt --umi-metrics-file umi.txt
+bammetrics UmiAwareMarkDuplicatesWithMateCigar I=sorted.bam O=marked.bam M=dup.txt UMI_METRICS=umi.txt MOLECULAR_IDENTIFIER_TAG=MI
+bammetrics chain sorted.bam umi-aware-mark-duplicates-with-mate-cigar --metrics-file dup.txt --umi-metrics-file umi.txt insert-size -o out/s
+```
+
+Picard 3.5.0's `UmiAwareMarkDuplicatesWithMateCigar`: `simple-mark-duplicates-with-mate-cigar`
+with each duplicate set cut into UMI families before it is flagged and counted.
+
+- Every record needs the UMI tag (`--umi-tag-name`, default `RX`), unmapped and secondary
+  records included: else `Read NAME does not contain a UMI with the RX attribute.`. With
+  `--allow-missing-umis` a missing UMI reads as empty and an empty UMI tag is removed from
+  its record.
+- A UMI holds only `ATCGNatcgn-`. Two UMIs of one set join a family when their Hamming
+  distance is at most `--max-edit-distance-to-join` (default 1; below 0 only equal UMIs
+  join); families chain (`A` near `B`, `B` near `C`). UMIs of one set must have one length.
+- Each family is a set of its own: its best record keeps 0x400 cleared, every other mapped
+  primary record of another name gets it.
+- `--molecular-identifier-tag MI` writes `contig:position/UMI` on each record: the record's
+  start when reverse, else its mate's; `null` as the contig of an unmapped record; the UMI the
+  most frequent one of the family without `N` (a tie to the best record).
+- `--duplex-umi`: UMIs are `X-Y`; a bottom-strand read's UMI reads as `Y-X`, and the
+  molecular identifier ends `/A` (top) or `/B` (bottom). A mapped unpaired record fails
+  (`Inappropriate call if not paired read`).
+- `--umi-metrics-file` (required) gets one `UmiMetrics` row per library, in the order of
+  Picard's `HashMap`, after `--metrics-file`. Only the first library with an `N`-free UMI
+  can have UMIs: any other library with one fails `UMIs of differing lengths were found.`, as
+  Picard does.
+- `MINIMUM_DISTANCE`, `BLOCK_SIZE`, `SKIP_PAIRS_WITH_NO_MATE_CIGAR` and `ASSIGNED_UMI_TAG`
+  are unknown options, as in Picard. Every other option is the Simple tool's.
+- A chain barrier that holds the stream in both sorts (stream `marked`); `--metrics-file`
+  and `--umi-metrics-file` are required on the step, the BAM options belong to `write`.
+  Python `umi_aware_mark_duplicates_with_mate_cigar("in.bam", output="marked.bam",
+  metrics_file="dup.txt", umi_metrics_file="umi.txt")` returns the duplication rows.
+
 ### report
 
 ```bash

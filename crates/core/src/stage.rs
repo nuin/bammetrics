@@ -607,6 +607,13 @@ const STAGES: &[StageRow] = &[
         kind: StageKind::Holds,
         check: crate::simple_mark_duplicates_with_mate_cigar::check_stage,
     },
+    StageRow {
+        tool: "UmiAwareMarkDuplicatesWithMateCigar",
+        build: crate::umi_aware_mark_duplicates_with_mate_cigar::stage,
+        label: "marked",
+        kind: StageKind::Holds,
+        check: crate::umi_aware_mark_duplicates_with_mate_cigar::check_stage,
+    },
 ];
 
 fn stage_row(tool: &Tool) -> Option<&'static StageRow> {

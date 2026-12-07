@@ -1,0 +1,12 @@
+## argv
+UmiAwareMarkDuplicatesWithMateCigar
+I=tests/data/umi_aware/g1.sam
+O=OUT/marked.bam
+M=OUT/dup.txt
+UMI_METRICS=OUT/umi.txt
+DUPLEX_UMI=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: Duplex UMIs must be of the form X-Y where X and Y are equal length UMIs, for example AT-GA.  Found UMI, AAACCC

@@ -179,6 +179,17 @@ picard.sam.DuplicationMetrics	READ_PAIR_DUPLICATES	int	CollectDuplicateMetrics: 
 picard.sam.DuplicationMetrics	READ_PAIR_OPTICAL_DUPLICATES	int	Duplicate pairs within OPTICAL_DUPLICATE_PIXEL_DISTANCE of another pair on the same tile. Found among the pairs of each duplicate set against the pair kept. 0 from CollectDuplicateMetrics, which has no read positions.
 picard.sam.DuplicationMetrics	PERCENT_DUPLICATION	float	Fraction of examined reads that are duplicates, from 0 to 1 (0.25 is 25%): (UNPAIRED_READ_DUPLICATES + 2 x READ_PAIR_DUPLICATES) / (UNPAIRED_READS_EXAMINED + 2 x READ_PAIRS_EXAMINED). 0 when nothing was examined.
 picard.sam.DuplicationMetrics	ESTIMATED_LIBRARY_SIZE	int	Distinct molecules in the library, from the Lander-Waterman equation over the non-optical pairs and the unique pairs (pairs minus duplicates), truncated to a whole number. Empty when there are no pairs or no duplicate pair beyond the optical ones.
+picard.sam.markduplicates.UmiMetrics	LIBRARY	string	Library (@RG LB) of the duplicate sets the row counts, from the first record of each set; empty for a read group without LB.
+picard.sam.markduplicates.UmiMetrics	MEAN_UMI_LENGTH	float	Length of the UMIs without N, dashes left out: set by the first such UMI of the run, so it is 0 for a library whose UMIs all hold an N. Two lengths fail the run.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_UNIQUE_UMIS	int	Distinct UMIs read from the records, UMIs with an upper-case N left out.
+picard.sam.markduplicates.UmiMetrics	INFERRED_UNIQUE_UMIS	int	Distinct UMIs assigned to the UMI families, counted over the records whose own UMI holds no N.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_BASE_ERRORS	int	Sum over the records whose UMI holds no N of the Hamming distance between the UMI read and the one assigned to its family.
+picard.sam.markduplicates.UmiMetrics	DUPLICATE_SETS_IGNORING_UMI	int	Duplicate sets as SimpleMarkDuplicatesWithMateCigar cuts them, before the UMIs split them; unmapped and secondary records are sets of one.
+picard.sam.markduplicates.UmiMetrics	DUPLICATE_SETS_WITH_UMI	int	UMI families: the duplicate sets after each is cut where UMIs are more than MAX_EDIT_DISTANCE_TO_JOIN apart.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_UMI_ENTROPY	float	Entropy of the UMIs read (N-free ones), in base 4: -sum p log p over the distinct UMIs divided by log 4, summed in UMI text order with Kahan compensation.
+picard.sam.markduplicates.UmiMetrics	INFERRED_UMI_ENTROPY	float	The same entropy over the assigned UMIs of the records whose own UMI holds no N.
+picard.sam.markduplicates.UmiMetrics	UMI_BASE_QUALITIES	float	Phred quality of the UMI bases: -10 log10(OBSERVED_BASE_ERRORS / UMI bases, dashes counted), rounded and cut to a Java int: -1 with no error, 0 with no N-free UMI.
+picard.sam.markduplicates.UmiMetrics	PCT_UMI_WITH_N	float	Fraction of the records with a UMI whose UMI holds an upper-case N; ? when no record has a UMI.
 picard.analysis.BaseDistributionByCycleMetrics	READ_END	int	1 for unpaired and first-of-pair records, 2 for second-of-pair records. Secondary and supplementary records are not counted, and PF_READS_ONLY and ALIGNED_READS_ONLY narrow the rest.
 picard.analysis.BaseDistributionByCycleMetrics	CYCLE	int	Sequencing cycle, 1-based, with reverse-strand records flipped. READ_END 2 cycles are numbered after the last READ_END 1 cycle, so the first base of the second read prints as the first read's length plus 1.
 picard.analysis.BaseDistributionByCycleMetrics	PCT_A	float	Percent of the bases at this cycle that are A.
