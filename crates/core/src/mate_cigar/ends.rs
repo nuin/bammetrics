@@ -3,6 +3,7 @@
 //! 5' position from `MC`; and the two comparators of `MarkQueue`.
 
 use std::cmp::{Ordering, Reverse};
+use std::collections::{HashMap, HashSet};
 
 use crate::bam_raw::RawRecord;
 use crate::error::Result;
@@ -252,29 +253,46 @@ impl Member {
 
 /// `PhysicalLocationForMateCigarSet`: the ends at one key, one per distinct
 /// place. Ends are told apart by their ordinal, as Java's `HashSet` of
-/// `ReadEnds` tells them by identity.
+/// `ReadEnds` tells them by identity. Picard holds two `HashSet`s; here the
+/// places are a `HashSet` and the members a vector in insertion order with
+/// a hash index by ordinal, so `add`, `remove` and `replace` cost O(1) and
+/// `read_ends` hands the members back in the order they joined.
 #[derive(Clone, Debug, Default)]
 pub struct LocationSet {
-    members: Vec<Member>,
-    places: Vec<Place>,
+    /// Members in insertion order; `None` where a member left.
+    members: Vec<Option<Member>>,
+    /// The slot in `members` of each member, by ordinal.
+    slots: HashMap<u64, usize>,
+    places: HashSet<Place>,
 }
 
 impl LocationSet {
     /// `add`: the end joins when no member holds its place.
     pub fn add(&mut self, member: Member) {
-        if !self.places.contains(&member.place) {
-            self.places.push(member.place);
-            self.members.push(member);
+        if self.places.insert(member.place) && !self.slots.contains_key(&member.ordinal) {
+            self.slots.insert(member.ordinal, self.members.len());
+            self.members.push(Some(member));
         }
     }
 
     /// `remove`: when its place is held, the end leaves (if it is a member)
     /// and so does the place.
     fn remove(&mut self, end: &EndMc) {
-        let place = end.place();
-        if let Some(i) = self.places.iter().position(|p| *p == place) {
-            self.members.retain(|m| m.ordinal != end.ordinal);
-            self.places.remove(i);
+        if self.places.remove(&end.place())
+            && let Some(slot) = self.slots.remove(&end.ordinal)
+        {
+            self.members[slot] = None;
+            if self.slots.len() * 2 < self.members.len() {
+                self.compact();
+            }
+        }
+    }
+
+    /// Drops the empty slots, keeping the members' order.
+    fn compact(&mut self) {
+        self.members.retain(Option::is_some);
+        for (slot, member) in self.members.iter().flatten().enumerate() {
+            self.slots.insert(member.ordinal, slot);
         }
     }
 
@@ -291,11 +309,15 @@ impl LocationSet {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.members.is_empty()
+        self.slots.is_empty()
     }
 
     /// The members as `trackOpticalDuplicates` takes them.
     pub fn read_ends(&self) -> Vec<ReadEnds> {
-        self.members.iter().map(|m| m.ends.clone()).collect()
+        self.members
+            .iter()
+            .flatten()
+            .map(|m| m.ends.clone())
+            .collect()
     }
 }

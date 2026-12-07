@@ -737,3 +737,40 @@ fn spill_files_removed() {
     assert_eq!(left, 0);
     assert_eq!(flags(&out), MARKDUP_FLAGS);
 }
+
+/// A location set of 100,000 ends at one key, each at its own place, built
+/// and then emptied by `replace`, stays linear: Picard holds two `HashSet`s,
+/// and a scan per call made this quadratic (277 s in a debug build, 0.36 s
+/// with the hash sets).
+#[test]
+fn location_set_of_many_places_is_linear() {
+    const N: i32 = 100_000;
+    let placed = |i: i32, ordinal: u64| {
+        let mut e = end("r", 100, 0, -1, 10, true);
+        e.tile = 1101;
+        e.x = i % 1000;
+        e.y = i / 1000;
+        e.ordinal = ordinal;
+        e
+    };
+    let started = std::time::Instant::now();
+    let mut set = LocationSet::default();
+    let ends: Vec<EndMc> = (0..N).map(|i| placed(i, i as u64)).collect();
+    for e in &ends {
+        set.add(Member::of(e));
+    }
+    assert_eq!(set.read_ends().len(), N as usize);
+    for (i, e) in ends.iter().enumerate() {
+        let other = placed(N + i as i32, (N as usize + i) as u64);
+        set.replace(e, &other).unwrap();
+    }
+    let kept = set.read_ends();
+    assert_eq!(kept.len(), N as usize);
+    assert_eq!((kept[0].x, kept[0].y), (0, N / 1000));
+    assert_eq!(
+        (kept[N as usize - 1].x, kept[N as usize - 1].y),
+        (999, 2 * N / 1000 - 1)
+    );
+    let took = started.elapsed();
+    assert!(took.as_secs_f64() < 4.0, "{N} members took {took:?}");
+}
