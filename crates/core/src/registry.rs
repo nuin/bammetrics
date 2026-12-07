@@ -873,6 +873,16 @@ impl Tool {
             .map(|o| o.names[0])
     }
 
+    /// The Picard names of the positional arguments of a tool without
+    /// `INPUT`: the required value rows in table order, as the stub lists
+    /// them.
+    pub fn positional_options(&self) -> Vec<&'static str> {
+        python_positional(self)
+            .into_iter()
+            .map(|opt| opt.names[0])
+            .collect()
+    }
+
     /// Parse and compute. The invocation is returned for its output path
     /// and header.
     pub fn execute(&self, args: &[String]) -> Result<(Invocation, ToolOutput)> {

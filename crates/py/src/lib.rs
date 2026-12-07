@@ -816,11 +816,12 @@ fn run_registered<'py>(
         options.extend(inputs.iter().map(|i| format!("INPUT={i}")));
     } else {
         // A tool without INPUT (`genotype_concordance(truth_vcf, call_vcf)`)
-        // takes its first value options by position.
-        for (value, name) in args.iter().zip(tool.value_options()) {
+        // takes its required value options by position, in the stub's order.
+        let positional = tool.positional_options();
+        for (value, name) in args.iter().zip(&positional) {
             options.push(format!("{name}={}", value.str()?));
         }
-        if args.len() > tool.value_options().count() {
+        if args.len() > positional.len() {
             return Err(usage_error(format!(
                 "{}: too many positional arguments",
                 tool.name

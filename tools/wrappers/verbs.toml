@@ -242,6 +242,16 @@ group = "sort-and-edit"
 out = ".bam"
 input_roles = { OUTPUT_MAP = "text" }
 
+[verb.mark-illumina-adapters]
+group = "sort-and-edit"
+out = ".bam"
+written_out = { METRICS = ".adapter_metrics" }
+
+[verb.merge-bam-alignment]
+group = "sort-and-edit"
+out = ".bam"
+input_roles = { UNMAPPED_BAM = "bam", ALIGNED_BAM = "bam", READ1_ALIGNED_BAM = "bam", READ2_ALIGNED_BAM = "bam" }
+
 [verb.split-sam-by-library]
 group = "split-and-merge"
 out = ".d"

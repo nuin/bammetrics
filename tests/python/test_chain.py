@@ -849,3 +849,19 @@ def test_a_vcf_source_carries_vcf_records(tmp_path):
         assert sum(1 for _ in written.fetch("c1")) > 0
     with pytest.raises(bm.UsageError, match="this chain's stream holds VCF records"):
         bm.chain(calls, ["insert_size"], output=tmp_path / "x")
+
+
+def test_step_mark_illumina_adapters_equals_staged(tmp_path):
+    ubam = DATA / "illumina_adapters" / "ubam.bam"
+    staged = tmp_path / "staged.bam"
+    bm.mark_illumina_adapters(ubam, output=staged, metrics=tmp_path / "staged.txt")
+    step = bm.step("mark_illumina_adapters", metrics=tmp_path / "chain.txt")
+    assert step.verb == "mark-illumina-adapters"
+    run = bm.chain(ubam, [step, "quality_yield", bm.step("write")],
+                   output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    chained = tmp_path / "chain.adapters.bam"
+    if not chained.exists():
+        chained = next(tmp_path.glob("chain*.bam"))
+    assert bam(chained)[1] == bam(staged)[1]
+    assert body(tmp_path / "chain.txt") == body(tmp_path / "staged.txt")
