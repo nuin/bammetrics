@@ -97,7 +97,11 @@ def test_the_committed_table_parses_and_names_both_tiers():
                        "extract-sequences negative interval", "bam-to-bfq fixture",
                            "fastq-to-sam fixture", "sam-to-fastq fixture",
                            "sam-to-fastq-with-tags fixture", "revert-sam fixture",
-                           "chain fastq four read-level collectors fixture"]
+                           "chain fastq four read-level collectors fixture",
+                           "mark-illumina-adapters fixture",
+                           "chain mark-illumina-adapters insert-size fixture",
+                           "merge-bam-alignment fixture",
+                           "merge-bam-alignment queryname fixture"]
     for r in rows:
         # A row whose input a script writes first runs both in one `sh -c`.
         shell = r.argv[0] in ("sh", "/bin/sh") and r.argv[1:2] == ["-c"] and "{bin}" in r.argv[2]
