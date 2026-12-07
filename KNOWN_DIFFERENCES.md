@@ -2234,6 +2234,38 @@ Decision numbers are the rows of docs/07 (D324 to D368).
   `bam-to-bfq` are refused (D365). `SortSam`, the record-editing tools, `GatherBamFiles`
   and `FixMateInformation` refuse `OUTPUT=x.fastq`, where Picard writes BAM bytes (D366).
 
+## Adapter clipping and MergeBamAlignment (wave W23)
+
+Decision numbers are the rows of docs/07 (D370 to D384).
+
+- `MarkIlluminaAdapters` to a CRAM `OUTPUT` strips `XT` only from the record or pair of the
+  threshold call, as on the BAM path. Picard's CRAM writer still holds the records of its
+  open container and strips those too. SAM and BAM output equal Picard's (D370).
+- The marker holds no record. Picard keeps every tagged record before the threshold, for ever
+  with `PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN` under 1; the output is equal (D371).
+- At the threshold the stripped record has its tags set again as htsjdk does: `B:C`, `B:S` and
+  `B:I` become `B:c`, `B:s` and `B:i` over the same bytes. Equal to Picard (D372).
+- A failed run of either tool leaves no file. Picard leaves a partial `MarkIlluminaAdapters`
+  `OUTPUT` and a 0-byte `MergeBamAlignment` `OUTPUT`. `NUM_ADAPTERS_TO_KEEP <= 0` and a
+  negative `ADAPTER_TRUNCATION_LENGTH` fail before the input opens (D373).
+- Picard's INFO and WARN lines (`Processing SAM file(s)`, `Wrote N alignment records ...`,
+  the retry warning, the dictionary-tag warning) are not printed (D374).
+- Java exceptions without a Picard sentence are bammetrics sentences that name the record:
+  `Inappropriate call if not paired read`, a uBAM that ends after the first of a pair,
+  `ALIGNED_BAM` dictionaries that differ, a hit with no fragment alignment, a hard clip on a
+  record without qualities, an `MC` whose mate reference is not in the dictionary (D375).
+- `MergeBamAlignment` sorts an aligned input that is out of query-name order and walks it
+  again with the same `Random(1)`, as Picard does; the input is read twice. A uBAM that is not
+  a regular file fails with Picard's sentence and the first error (D376).
+- `R` needs its `.fai` as well as its `.dict`; Picard reads an unindexed FASTA (D377).
+- `READ1_TRIM` or `READ2_TRIM` past the read fails on every `SORT_ORDER`; Picard fails only on
+  coordinate output and writes an invalid record on the others (D378).
+- The output header is built before the first aligned group is read, and a negative
+  `MIN_UNCLIPPED_BASES` fails before the files are checked: a run with two errors can report
+  the other one first (D382).
+- `mark-illumina-adapters` is a chain transform (stream `adapters`, `--metrics` required);
+  `merge-bam-alignment` is refused as a step (D379, D380).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

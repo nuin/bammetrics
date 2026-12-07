@@ -1,17 +1,17 @@
-# Picard parity status at 0.39.0
+# Picard parity status at 0.40.0
 
-This page is the state of the Picard port at 0.39.0 for a maintainer. It is a snapshot of branch w22/fastq-ubam. Recount with the commands in section 6 before quoting a number.
+This page is the state of the Picard port at 0.40.0 for a maintainer. It is a snapshot of branch w23/adapters-mergebam. Recount with the commands in section 6 before quoting a number.
 
 ## 1. Summary
 
-- Registry rows: 98 (`TOOLS` in `crates/core/src/registry.rs`).
-- Picard tools ported: 90 of 121. The other 8 rows are not Picard programs (section 2.2).
-- Picard tools remaining: 31. Every one has a wave in docs/07 (W23 to W39).
-- Waves left to 1.0.0: 18 (W23 to W40). W21 shipped early as 0.31.0.
+- Registry rows: 100 (`TOOLS` in `crates/core/src/registry.rs`).
+- Picard tools ported: 92 of 121. The other 8 rows are not Picard programs (section 2.2).
+- Picard tools remaining: 29. Every one has a wave in docs/07 (W24 to W39).
+- Waves left to 1.0.0: 17 (W24 to W40). W21 shipped early as 0.31.0.
 - Waves beyond Picard: 7 (W41 to W47, 1.1.0 to 1.7.0).
-- Registry after W40: 129 rows (98 plus 31), 121 of them Picard.
-- Release state: 0.39.0 (wave W22, 98 tools, decisions D324 to D369) is on branch w22/fastq-ubam, unmerged. No PyPI or bioconda release exists.
-- Chain coverage: 56 of 98 tools are steps on a BAM stream. 42 are refused there with a reason (`crates/cli/tests/chain_positions.rs`, `assert_eq!((CASES.len(), REFUSED.len()), (56, 42))`). A source named `.fastq` starts with `fastq-to-sam` (D361). On a VCF stream 4 W17 tools and `SortVcf`, `MergePedIntoVcf` and `LiftoverVcf` are transforms and `FindMendelianViolations` is a tap; `GatherVcfs`, `MergeVcfs`, `CombineGenotypingArrayVcfs`, the four other W19 tools and `VcfFormatConverter` are refused on both kinds. A BCF 2.1 is a VCF source.
+- Registry after W40: 129 rows (100 plus 29), 121 of them Picard.
+- Release state: 0.40.0 (wave W23, 100 tools, decisions D370 to D384) is on branch w23/adapters-mergebam, stacked on w22/fastq-ubam (0.39.0), unmerged. No PyPI or bioconda release exists.
+- Chain coverage: 57 of 100 tools are steps on a BAM stream. 43 are refused there with a reason (`crates/cli/tests/chain_positions.rs`, `assert_eq!((CASES.len(), REFUSED.len()), (57, 43))`). `MarkIlluminaAdapters` is a transform with stream `adapters` (D379); `MergeBamAlignment` is refused (D380). A source named `.fastq` starts with `fastq-to-sam` (D361). On a VCF stream 4 W17 tools and `SortVcf`, `MergePedIntoVcf` and `LiftoverVcf` are transforms and `FindMendelianViolations` is a tap; `GatherVcfs`, `MergeVcfs`, `CombineGenotypingArrayVcfs`, the four other W19 tools and `VcfFormatConverter` are refused on both kinds. A BCF 2.1 is a VCF source.
 
 ## 2. Shipped
 
@@ -111,6 +111,8 @@ Chain role is the role on a BAM stream. T is transform, tap is tap, M is materia
 | RevertSam | revert-sam | 0.39.0 | T (stream `reverted`) | yes |
 | SamToFastqWithTags | sam-to-fastq-with-tags | 0.39.0 | S (sink) | yes |
 | BamToBfq | bam-to-bfq | 0.39.0 | R (no step on any stream) | yes |
+| MarkIlluminaAdapters | mark-illumina-adapters | 0.40.0 | T (stream `adapters`, streams) | yes |
+| MergeBamAlignment | merge-bam-alignment | 0.40.0 | R (no step on any stream) | yes |
 | CollectCoverageGaps | coverage-gaps | 0.19.0 | tap | no |
 | CollectSexCheckMetrics | sex-check | 0.19.0 | tap | no |
 | CollectMtCopyNumberMetrics | mt-copy-number | 0.25.0 | tap | no |
@@ -120,7 +122,7 @@ Chain role is the role on a BAM stream. T is transform, tap is tap, M is materia
 | CollectTelomereMetrics | telomere | 0.26.0 | tap | no |
 | CollectIndexDepthMetrics | index-depth | 0.26.0 | M (indexed BAM) | no |
 
-Role counts on a BAM stream: 15 transforms, 20 taps, 4 splits, 17 materialized, 42 refused. The sum is 98. The last 8 rows are not Picard programs.
+Role counts on a BAM stream: 16 transforms, 20 taps, 4 splits, 17 materialized, 43 refused. The sum is 100. The last 8 rows are not Picard programs.
 
 ### 2.2 Checks with no Picard program
 
@@ -149,8 +151,8 @@ Role counts on a BAM stream: 15 transforms, 20 taps, 4 splits, 17 materialized, 
 - Chain grammar 2 (0.32.0, W14): steps without `+`, `-o` naming the BAM, config file, recipes (`prep`, `qc-only`, `downsample`), manifest 2, `--resume`, `--keep`, `qc` as last step, materialize fallback for 17 tools.
 - CRAM reader (0.17.0, CRAM 3.0 and 3.1, needs `R=`). CRAM writer (0.33.0, W15, CRAM 3.0, by `.cram` name).
 - SAM text in and out (0.23.0, W05), read as htsjdk reads it.
-- VCF writer and VCF stream of a chain (0.34.0, W16, docs/chaining.md sections 33 and 34). Four VCF transforms and `GatherVcfs`, the tribble `.idx` of a plain VCF (0.35.0, W17). The VCF sort and merge, the PED reader and five tools (0.36.0, W18). The chain reader, the FASTA reader and writer, the GFF3 codec and five tools (0.37.0, W19). BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool and `VcfFormatConverter` (0.38.0, W20, docs/chaining.md section 37). The FASTQ reader and writer, a FASTQ chain source and five tools (0.39.0, W22, docs/chaining.md section 38).
-- Gates: golden suite (955 records at 0.34.0, 993 at 0.35.0, 1,047 record files in `tests/golden` at 0.36.0, 1,088 at 0.37.0, 1,098 at 0.38.0, 1,182 at 0.39.0), Picard concordance, fuzzer, `make memgate`, `make budgets`, VCF header inventory over 21 Picard VCF tools.
+- VCF writer and VCF stream of a chain (0.34.0, W16, docs/chaining.md sections 33 and 34). Four VCF transforms and `GatherVcfs`, the tribble `.idx` of a plain VCF (0.35.0, W17). The VCF sort and merge, the PED reader and five tools (0.36.0, W18). The chain reader, the FASTA reader and writer, the GFF3 codec and five tools (0.37.0, W19). BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool and `VcfFormatConverter` (0.38.0, W20, docs/chaining.md section 37). The FASTQ reader and writer, a FASTQ chain source and five tools (0.39.0, W22, docs/chaining.md section 38). Adapter clipping (`ClippingUtility`, `AdapterMarker`), `MarkIlluminaAdapters` as a chain transform and `MergeBamAlignment` (0.40.0, W23, docs/chaining.md section 39).
+- Gates: golden suite (955 records at 0.34.0, 993 at 0.35.0, 1,047 record files in `tests/golden` at 0.36.0, 1,088 at 0.37.0, 1,098 at 0.38.0, 1,182 at 0.39.0, 1,221 at 0.40.0), Picard concordance, fuzzer, `make memgate`, `make budgets`, VCF header inventory over 21 Picard VCF tools.
 
 ## 3. Gaps in shipped tools
 
@@ -188,11 +190,10 @@ Tools never built: the 31 of section 4.
 
 Each wave runs under the base gate: fmt, clippy, tests, golden, concordance, round trip, chained equals staged, python-test, wheel-check, budgets, memgate, version bump. The exit gate column is the extra gate. Truth tiers: A is Picard text equal, B is Picard BAM or VCF decoded equal, C is Picard model output equal on synthetic input, D is best effort, E is an outside tool.
 
-### 4.1 Waves W23 to W40 (31 Picard tools)
+### 4.1 Waves W24 to W40 (29 Picard tools)
 
 | Wave | Version | Tools | Depends on | Truth tier | Exit gate | Data needed |
 |---|---|---|---|---|---|---|
-| W23 | 0.41.0 | MarkIlluminaAdapters, MergeBamAlignment (2) | W22 | B | Every option equal on 3 aligned inputs; XT tags equal | Missing: uBAM, bwa-aligned BAMs (made in the wave). |
 | W24 | 0.42.0 | MarkDuplicatesWithMateCigar, SimpleMarkDuplicatesWithMateCigar (2) | W13 | B for BAM, A for metrics | Equal on the markdup corpus and `make fuzz SEED=1 N=200` | Exists: markdup corpus. Q8 licence spike for 1000 Genomes and gnomAD site sets. |
 | W25 | 0.43.0 | UmiAwareMarkDuplicatesWithMateCigar, CollectIndependentReplicateMetrics (2) | W24 | B and A, D for the replicate tool | UMI inference equal; replicate tool labelled if two Picard runs differ | Missing: UMI families at edit distance 1, replicate sets of 2 and 3 (hand built). |
 | W26 | 0.44.0 | CheckFingerprint, ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap (3) | W19, W20 | C | 100 seeded cases, LOD equal at 6 digits, log10 summation order ported | Missing: haplotype map and people genotypes. All synthetic. |
@@ -211,9 +212,9 @@ Each wave runs under the base gate: fmt, clippy, tests, golden, concordance, rou
 | W39 | 0.57.0 | GtcToVcf, VcfToAdpc (2) | W38 | A for adpc, B for VCF | adpc `cmp` equal | As W38. |
 | W40 | 1.0.0 | none (gate) | W39 | all | 121 Picard tools registered; `fuzz N=500` on BAM writers; docs/04 and docs/05 edits (D1, D3); README table with wave, tier and covering tool; PyPI release | None new. Scale run. |
 
-Tools by wave sum to 31: 2+2+2+3+3+3+1+1+2+3+2+2+3+2. W18 shipped at 0.36.0, W19 at 0.37.0, W20 at 0.38.0 and W22 at 0.39.0 (section 2.1).
+Tools by wave sum to 29: 2+2+3+3+3+1+1+2+3+2+2+3+2. W18 shipped at 0.36.0, W19 at 0.37.0, W20 at 0.38.0, W22 at 0.39.0 and W23 at 0.40.0 (section 2.1).
 
-Agent budget in docs/07: W22 to W40 without W21 sum to 218 (W22 is spent and not subtracted here) (W17 to W19 used their 14 each, W20 its 6), W41 to W47 sum to 78. Total 330.
+Agent budget in docs/07: W22 to W40 without W21 sum to 218 (W22 and W23 are spent and not subtracted here) (W17 to W19 used their 14 each, W20 its 6), W41 to W47 sum to 78. Total 330.
 
 ### 4.2 Waves W41 to W47 (beyond Picard)
 
@@ -236,7 +237,6 @@ Out of the open crates by the docs/07 section 7 boundary: stored cohorts, runs o
 The tree has no GTC, BPM, EGT, BCL or CBCL file under `tests/data`. W22 added FASTQ files and uBAMs (`tests/data/fastq`, `tests/data/ubam_tags.bam`). W18 added PED, MAP and zCall files (`tests/data/mendelian`, `tests/data/zcall`). W19 added chain files, a second reference and GFF3 files (`tests/data/liftover`, `tests/data/sort_gff`). W20 added Picard BCFs, bcftools BCFs and damaged BCFs (`tests/data/bcf`, `tests/data/make_bcf_fixtures.py`).
 
 - W17: multi-shard VCF set.
-- W23: uBAM and bwa-aligned BAMs.
 - W25 to W28: UMI families, replicate sets, haplotype maps, mixed samples.
 - W29 to W31: about 70 one-record broken files.
 - W34: an Ultima BAM.
@@ -264,7 +264,7 @@ Real-data check gaps: 6 scale memgate rows are skipped (`TIER=scale make memgate
 
 ### 5.3 Open problems
 
-- 0.39.0 is unmerged: branch w22/fastq-ubam has no pull request yet. gzip FASTQ and bfq equal Picard after inflation only (D324); a C zlib is an owner question. The scale rows of `benches/memgate.toml` for W22 need about 60 GiB and `~/data` has 12 GiB free. A fix PR comes before each release merge. No CI minutes exist, so local checks are the gate.
+- 0.40.0 is unmerged and stacked on 0.39.0: branch w23/adapters-mergebam (base w22/fastq-ubam) has no pull request yet. The scale rows of `benches/memgate.toml` for W23 need the exome through RevertSam, `MarkIlluminaAdapters` and bwa, which the machine lacks. 0.39.0 is unmerged: branch w22/fastq-ubam has no pull request yet. gzip FASTQ and bfq equal Picard after inflation only (D324); a C zlib is an owner question. The scale rows of `benches/memgate.toml` for W22 need about 60 GiB and `~/data` has 12 GiB free. A fix PR comes before each release merge. No CI minutes exist, so local checks are the gate.
 - Clinical-panel gap and sex rules, and every threshold of generic, wgs and rna-seq, are starting values. The rest of clinical-panel is marked reviewed defaults.
 - D255 (no sink finishes until every sink took every batch) does not cover a sink that fails while closing its files.
 - CRAM writer departures D206 to D223 stay. One input was written at scale (HG002 exome). Output is 16.6 percent larger and 3.7 times slower than samtools' CRAM. CRAM bytes are never compared with Picard's.
@@ -288,11 +288,11 @@ Recount commands:
 
 ```bash
 git fetch -q origin
-git grep -cE '^    &crate::' w22/fastq-ubam -- crates/core/src/registry.rs   # 98, the rows of TOOLS
+git grep -cE '^    &crate::' w23/adapters-mergebam -- crates/core/src/registry.rs   # 100, the rows of TOOLS
 cargo test -p bammetrics-cli --test registration                      # every tool has a verb, glossary row, concordance module, doc line
-cargo test -p bammetrics-cli --test chain_positions                   # asserts (53, 40)
+cargo test -p bammetrics-cli --test chain_positions                   # asserts (57, 43)
 git grep -n 'REFUSED' crates/cli/tests/chain_positions.rs
 git show origin/fix/0.34.0-review:docs/04_picard_parity_plan.md | awk 'NR>=28 && NR<=163' | grep -E '^\| [A-Z][A-Za-z]+ \|'   # section 1.2, the tool table: 124 lines, a header and 123 rows (docs/04 states 121 Picard tools; the 2 extra rows are not traced here)
 ```
 
-To recount the remaining 31, list the docs/04 tool names, remove every `Tool.name` in `TOOLS` and the 8 non-Picard rows, and match the rest against the Items cells of docs/07 section 5.
+To recount the remaining 29, list the docs/04 tool names, remove every `Tool.name` in `TOOLS` and the 8 non-Picard rows, and match the rest against the Items cells of docs/07 section 5.

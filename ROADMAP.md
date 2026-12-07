@@ -91,7 +91,9 @@ as htsjdk 5.0.0 does, by every VCF tool, with `VcfFormatConverter` (tool 93, 0.3
 W20; docs/chaining.md section 37, docs/07 D301 to D322), and FASTQ read and written as
 htsjdk 5.0.0 does, with `FastqToSam`, `SamToFastq`, `RevertSam`, `SamToFastqWithTags` and
 `BamToBfq` (tools 94 to 98, 0.39.0, wave W22; docs/chaining.md section 38, docs/07 D324
-to D369).
+to D369), and Picard's adapter clipping with `MarkIlluminaAdapters` and
+`MergeBamAlignment` (tools 99 and 100, 0.40.0, wave W23; docs/chaining.md section 39,
+docs/07 D370 to D384).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:

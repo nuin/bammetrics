@@ -4,7 +4,28 @@
 
 ## 0.40.0
 
-Wave W23: Picard's adapter clipping (`ClippingUtility`, `AdapterMarker`, the nine `IlluminaAdapterPair` values) and the Picard tools MarkIlluminaAdapters and MergeBamAlignment. Filled by the last task of the wave.
+Wave W23: Picard's adapter clipping (`ClippingUtility`, `AdapterMarker`, the nine `IlluminaAdapterPair` values) and the Picard tools MarkIlluminaAdapters and MergeBamAlignment. 100 registry tools (98 at 0.39.0). Decisions D370 to D384 in docs/07. `chain_positions.rs` lists 57 steps and 43 refusals (56 and 42). Python's `step` keeps 72 names (71).
+
+### Added
+
+- `crates/core/src/adapter_clip.rs`: `ClippingUtility.findIndexOfClipSequence`, the nine `IlluminaAdapterPair` values, a custom 5' and 3' pair, and `AdapterMarker` (the per-pair tally, `PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN`, `NUM_ADAPTERS_TO_KEEP`, the tie in `HashMap` order).
+- `MarkIlluminaAdapters` (verb `mark-illumina-adapters`): `XT:i` on each read from the first adapter base in sequencing order, the `clipped_bases` histogram in `METRICS`, every option. A streaming transform of a chain with stream `adapters` (D379).
+- `MergeBamAlignment` (verb `merge-bam-alignment`): `UNMAPPED_BAM` with `ALIGNED_BAM` or `READ1_ALIGNED_BAM` and `READ2_ALIGNED_BAM`, every option, the four `PRIMARY_ALIGNMENT_STRATEGY` values with `Random(1)`, reverse-strand transfer, adapter and overlap clipping, contaminants, mate information, `NM`, `MD` and `UQ` on coordinate output, and Picard's retry on an aligned input out of query-name order (D376). Not a chain step (D380).
+- `crates/core/src/cigar_util.rs` (htsjdk `CigarUtil`, moved from `clean_sam.rs` and extended) and `crates/core/src/sam_pair.rs` (`SamPairUtil`, moved from `RevertOriginalBaseQualitiesAndAddMateCigar`); `CleanSam` and the reverting tool call them and their records are unchanged.
+- Concordance against Picard 3.5.0: `test_mark_illumina_adapters.py` (128 tests; `XT` equal on every record of t1, t2 and t3) and `test_merge_bam_alignment.py` (287 tests: default, unsorted, queryname and coordinate output on three aligned inputs, 26 option sets, contaminants, the R1 and R2 split, 19 error cases). Golden suite 39 records (1,221 record files). Wrappers regenerated (106 CWL files; both tools in `sort-and-edit`).
+- `benches/memgate.toml`: fixture rows for both tools and the chain, and scale rows (not run: the exome through RevertSam, `MarkIlluminaAdapters` and bwa needs data and disk the machine lacks).
+
+### Changed
+
+- Python: a tool without `INPUT` takes its required value rows as positional arguments in table order, the order of the stub (`merge_bam_alignment(unmapped_bam, output, reference_sequence, ...)`); before, the order of all value rows (D381).
+- `verbs.rs`: a BAM verb without `-o` no longer compares its metrics file with itself.
+
+### Known differences
+
+- A failed run of either tool leaves no file; `NUM_ADAPTERS_TO_KEEP <= 0` fails before the input opens (D373). Picard's INFO and WARN lines are not printed (D374). Java exceptions are bammetrics sentences that name the record (D375).
+- CRAM `OUTPUT` of `MarkIlluminaAdapters` keeps `XT` on the records Picard's CRAM writer still holds in its open container; SAM and BAM output equal Picard's (D370).
+- `MergeBamAlignment` needs the `.fai` of `R` as well as its `.dict` (D377), and refuses a trim past the read on every `SORT_ORDER` where Picard writes an invalid record on the presorted ones (D378). See KNOWN_DIFFERENCES.md, section "Adapter clipping and MergeBamAlignment".
+
 
 ## 0.39.0
 

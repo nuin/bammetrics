@@ -674,7 +674,7 @@ run.metrics["insert-size"]          # out/NA12878.insert_size_metrics, parsed
 | `step_table(name)` | A `StepTable` for a verb named in snake or kebab case, by its Picard class or by its function name: `verb`, `role`, `keywords`. An unknown name is a usage error with the closest step |
 | `StepTable::keyword(name)` | One keyword, or the usage error with the closest name. `input` (except on `merge_sam_files`, `gather_bam_files` and `jumping_library`, where it names the further inputs) and `output` of `mark_duplicates` are refused with the reason |
 | `Keyword` | `name`, `long` (the flag it spells), `ty`, `many` (`One`, `Repeated`: one occurrence per item, `Joined`: one comma list) |
-| `step_names()` | The 71 names `step` takes, snake case: the 69 tool verbs in `bammetrics tools` order (56 steps of a BAM stream, 12 of a VCF stream, `fastq_to_sam` of a FASTQ stream), then `write` and `qc` |
+| `step_names()` | The 72 names `step` takes, snake case: the 70 tool verbs in `bammetrics tools` order (57 steps of a BAM stream, 12 of a VCF stream, `fastq_to_sam` of a FASTQ stream), then `write` and `qc` |
 | `metric_key(chain, step, path)` | The key of a metrics file in `Run.metrics`: the verb, `STREAM.` in front for a tap that does not read the last stream, `.FILE` after it for a further file |
 | `stubs()` | The `bammetrics.pyi` entries: `_StepVerb`, `step`, three `chain` overloads |
 
@@ -1903,7 +1903,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2692,3 +2692,34 @@ bammetrics chain aligned.bam + sam-to-fastq --output-per-rg --output-dir fq
 | `crates/cli/tests/chain_positions.rs` | `revert-sam`, `sam-to-fastq` and `sam-to-fastq-with-tags` at the first, a middle and the last position equal the staged run |
 | `tests/concordance/test_fastq_to_sam.py` | the collector gate: a FASTQ chain against Picard `FastqToSam` then each of the four Picard tools, every cell and the file after the header lines |
 | `crates/cli/tests/golden.rs` (`FASTQ_CHAIN_CASES`) | the chain forms and their refusals |
+
+## 39. W23: `mark-illumina-adapters` as a step
+
+`mark-illumina-adapters` is a transform with the stream `adapters`. It sets `XT:i` on each
+read and writes the adapter histogram to the file its `--metrics` names, so `--metrics` is
+required on the step (`missing --metrics (Picard: METRICS)`, exit 2). The chain writes the
+metrics file; the step takes no `OUTPUT`, `CREATE_INDEX` or `CREATE_MD5_FILE` (`write` does).
+
+```bash
+bammetrics chain unaligned.bam -o out/s mark-illumina-adapters --metrics out/s.adapter_metrics insert-size
+```
+
+- The step streams. It holds at most one paired record, waiting for its mate, so the chain
+  needs no spool and no sort. The input must be in queryname order, as the tool needs
+  (`Input file must be sorted by queryname`, exit 1, from the step).
+- At the threshold call (`PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN`) the record or pair
+  of that call loses its `XT` when its adapter pair is dropped, as in the stand-alone run
+  (docs/07 D371, D372); records after it are marked from the kept pairs.
+- `merge-bam-alignment` is refused at any position, with the reason `reads an unmapped BAM and
+  aligned BAMs together` (D380): it takes two kinds of input at once, and a chain has one
+  stream.
+- `chain_positions.rs`: 57 steps, 43 refusals. `stage::STAGES` holds 16 rows. Python's `_StepVerb` holds 72 names.
+
+### 39.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/mark_illumina_adapters.rs` | the step at the first, a middle and the last position equals the staged run, records and metrics; the usage errors |
+| `crates/cli/tests/chain_positions.rs` | `mark-illumina-adapters` equals the staged run at three positions; `merge-bam-alignment` is refused with its reason |
+| `tests/concordance/test_mark_illumina_adapters.py` | the step of a chain against Picard's `MarkIlluminaAdapters` |
+| `crates/cli/tests/golden.rs` (`MARK_ILLUMINA_ADAPTERS_CASES`) | the chain form and its refusal |

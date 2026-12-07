@@ -1722,3 +1722,54 @@ argv = ["{bin}", "chain", "~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz", 
 needs = ["~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz",
          "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz"]
 max_rss_mib = 1024   # streaming: no sort on this path
+
+# Wave W23: MarkIlluminaAdapters and MergeBamAlignment. The fixture rows read tests/data inputs,
+# so 256 MiB bounds the process, not the data. MarkIlluminaAdapters holds one paired record; the
+# MergeBamAlignment coordinate sink holds MAX_RECORDS_IN_RAM records before it spills.
+[[command]]
+name = "mark-illumina-adapters fixture"
+argv = ["{bin}", "mark-illumina-adapters", "tests/data/illumina_adapters/ubam.bam", "-o", "{out}/marked.bam", "--metrics", "{out}/m.txt"]
+needs = ["tests/data/illumina_adapters/ubam.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "chain mark-illumina-adapters insert-size fixture"
+argv = ["{bin}", "chain", "tests/data/illumina_adapters/ubam.bam", "-o", "{out}/c", "mark-illumina-adapters", "--metrics", "{out}/m.txt", "insert-size"]
+needs = ["tests/data/illumina_adapters/ubam.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "merge-bam-alignment fixture"
+argv = ["{bin}", "merge-bam-alignment", "--unmapped-bam", "tests/data/merge_alignment/ubam.bam", "--aligned-bam", "tests/data/merge_alignment/aligned.bam", "-R", "tests/data/merge_alignment/ref.fa", "-o", "{out}/merged.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["tests/data/merge_alignment/ubam.bam", "tests/data/merge_alignment/aligned.bam", "tests/data/merge_alignment/ref.fa"]
+max_rss_mib = 256
+
+[[command]]
+name = "merge-bam-alignment queryname fixture"
+argv = ["{bin}", "merge-bam-alignment", "--unmapped-bam", "tests/data/merge_alignment/ubam.bam", "--read1-aligned-bam", "tests/data/merge_alignment/r1.aligned.bam", "--read2-aligned-bam", "tests/data/merge_alignment/r2.aligned.bam", "-R", "tests/data/merge_alignment/ref.fa", "-o", "{out}/merged.bam", "--sort-order", "queryname", "--tmp-dir", "{out}/tmp"]
+needs = ["tests/data/merge_alignment/ubam.bam", "tests/data/merge_alignment/r1.aligned.bam", "tests/data/merge_alignment/r2.aligned.bam", "tests/data/merge_alignment/ref.fa"]
+max_rss_mib = 256
+
+# Scale rows (R22 of the W23 plan, not run: the inputs are the exome through RevertSam,
+# MarkIlluminaAdapters and bwa, which need data and disk this machine lacks). Run one at a time,
+# alone, after the wave merges.
+[[command]]
+name = "mark-illumina-adapters exome"
+tier = "scale"
+argv = ["{bin}", "mark-illumina-adapters", "~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam",
+        "-o", "{out}/marked.bam", "--metrics", "{out}/m.txt"]
+needs = ["~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam"]
+max_rss_mib = 512   # a record at a time; set from the first run
+
+[[command]]
+name = "merge-bam-alignment exome coordinate"
+tier = "scale"
+argv = ["{bin}", "merge-bam-alignment", "--unmapped-bam", "~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam",
+        "--aligned-bam", "~/data/bammetrics-scale/waves/w23/exome.aligned.bam",
+        "-R", "~/data/bammetrics-scale/waves/w23/ref.fa", "-o", "{out}/merged.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam",
+         "~/data/bammetrics-scale/waves/w23/exome.aligned.bam",
+         "~/data/bammetrics-scale/waves/w23/ref.fa"]
+max_rss_mib = 3072   # the coordinate sort at MAX_RECORDS_IN_RAM 500,000 and the retry's sort; set from the first run
+spill_dir = "{out}/tmp"
+max_spill_mib = 12288
