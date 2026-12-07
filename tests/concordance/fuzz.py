@@ -17,7 +17,10 @@ Each example runs five commands on both tools, with options drawn from a
 small menu: CollectMultipleMetrics with every program (seven files),
 CollectDuplicateMetrics, EstimateLibraryComplexity, MarkDuplicatesWithMateCigar
 and SimpleMarkDuplicatesWithMateCigar (the last two also write a BAM, compared
-as `samtools view` text). Picard output is
+as `samtools view` text). The two mate-cigar tools read the example with
+every `MC` tag right (`mate_cigar_spec`: the mate's CIGAR on each record
+whose mate is mapped, none elsewhere), as `samtools fixmate -m` leaves a
+coordinate-sorted BAM; the other three read the example as drawn. Picard output is
 cached by the sha256 of the BAM bytes and the arguments under
 `<out>/cache`. A mismatch is any file present on one side only, any file
 differing after the header lines, or one tool failing where the other
@@ -231,6 +234,35 @@ def random_tags(rng, mapped, mate_cigar, mate_mapq, rg, seq):
     if rng.random() < 0.2:
         tags.append(f"BX:Z:{rng.choice(('AAAA', 'CCCC'))}")
     return tags
+
+
+def mate_cigar_spec(spec):
+    """The spec with every `MC` tag right: each paired primary record whose
+    mate is mapped carries the mate's CIGAR, every other record none. The
+    random draws of `random_tags` (a wrong or missing `MC`) are undone, so the
+    mate-cigar tools read what `samtools fixmate -m` writes. Draws nothing."""
+    templates = []
+    for template in spec.templates:
+        fields = [record.split("\t") for record in template.records]
+        primary = [f for f in fields
+                   if int(f[0]) & PAIRED and not int(f[0]) & (SECONDARY | SUPPLEMENTARY)]
+        records = []
+        for f in fields:
+            kept = [t for t in f[10:] if not t.startswith("MC:")]
+            flag = int(f[0])
+            mates = [m for m in primary if m is not f
+                     and (int(m[0]) & (FIRST | SECOND)) != (flag & (FIRST | SECOND))]
+            if (any(f is m for m in primary) and len(primary) == 2 and mates and not flag & MATE_UNMAPPED
+                    and mates[0][4] != "*"):
+                kept.append(f"MC:Z:{mates[0][4]}")
+            records.append("\t".join(f[:10] + kept))
+        templates.append(Template(template.name, records))
+    return spec.subset(templates)
+
+
+def input_spec(tool, spec):
+    """The spec a tool reads: the mate-cigar tools get every `MC` right (R9)."""
+    return mate_cigar_spec(spec) if tool in BAM_TOOLS else spec
 
 
 def random_spec(rng):
@@ -509,6 +541,7 @@ def run_bammetrics(tool, bam, key, args, out_dir):
     bam_out = [f"O={work / 'out.bam'}"] if tool in BAM_TOOLS else []
     result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, *args],
                             capture_output=True, text=True)
+    (work / "stderr.txt").write_text(result.stderr)
     if result.returncode != 0:
         return None, result.stderr
     return {p.name[3:]: p.read_bytes() for p in work.glob("out*")}, ""
@@ -561,18 +594,30 @@ def strip_headers(data):
 
 
 def run_example(spec, commands_seed, out_dir, cache):
-    """Every command of one example. Returns (mismatches, both_err_count)."""
+    """Every command of one example. Returns (mismatches, outcomes): outcomes
+    holds (tool, 'agree' | 'both-err' | 'mismatch', bammetrics's error line)."""
     bam, fasta = write_inputs(spec, out_dir)
+    mc_bam, _ = write_inputs(mate_cigar_spec(spec), out_dir / "mate_cigar")
     rng = random.Random(commands_seed)
-    mismatches, both_err = [], 0
+    mismatches, outcomes = [], []
     for tool, key, args in random_commands(rng, bam, fasta):
         args = [a.replace("R=" + str(fasta), f"R={fasta}") for a in args]
-        outcome = compare_command(tool, key, args, bam, out_dir, cache)
+        outcome = compare_command(tool, key, args, mc_bam if tool in BAM_TOOLS else bam, out_dir, cache)
         if outcome == "both-err":
-            both_err += 1
+            outcomes.append((tool, "both-err", last_error(out_dir)))
         elif outcome is not None:
             mismatches.append((tool, key, args, outcome))
-    return mismatches, both_err
+            outcomes.append((tool, "mismatch", outcome))
+        else:
+            outcomes.append((tool, "agree", ""))
+    return mismatches, outcomes
+
+
+def last_error(out_dir):
+    """The last line bammetrics wrote on standard error in `out_dir`."""
+    path = out_dir / "bammetrics_work" / "stderr.txt"
+    lines = path.read_text().strip().splitlines() if path.exists() else []
+    return lines[-1][:160] if lines else ""
 
 
 # --- shrinking ------------------------------------------------------------------------
@@ -583,7 +628,7 @@ def shrink(spec, failing, out_dir, cache):
     tool, key, args, _ = failing
 
     def fails(templates):
-        reduced = spec.subset(templates)
+        reduced = input_spec(tool, spec.subset(templates))
         bam, fasta = write_inputs(reduced, out_dir / "shrink")
         args_here = [a if not a.startswith("R=") else f"R={fasta}" for a in args]
         outcome = compare_command(tool, key, args_here, bam, out_dir / "shrink", cache)
@@ -657,14 +702,22 @@ def main():
         rng = random.Random(options.seed * 1_000_003 + index)
         spec = random_spec(rng)
         out_dir = options.out / f"seed{options.seed}" / f"{index:05d}"
-        mismatches, both_err = run_example(spec, options.seed * 7_919 + index, out_dir, cache)
+        mismatches, outcomes = run_example(spec, options.seed * 7_919 + index, out_dir, cache)
         if not mismatches:
             shutil.rmtree(out_dir, ignore_errors=True)
-        return index, spec, mismatches, both_err
+        return index, spec, mismatches, outcomes
 
+    per_tool = {}
     with ThreadPoolExecutor(max_workers=options.jobs) as pool:
-        for index, spec, mismatches, both_err in pool.map(one, range(options.n)):
-            both_err_total += both_err
+        for index, spec, mismatches, outcomes in pool.map(one, range(options.n)):
+            for tool, outcome, error in outcomes:
+                counts = per_tool.setdefault(tool, {"agree": 0, "both-err": 0, "mismatch": 0,
+                                                    "both_err_reasons": {}})
+                counts[outcome] += 1
+                if outcome == "both-err":
+                    reasons = counts["both_err_reasons"]
+                    reasons[error] = reasons.get(error, 0) + 1
+            both_err_total += sum(1 for _, outcome, _ in outcomes if outcome == "both-err")
             templates_total += len(spec.templates)
             if mismatches:
                 failures.append((index, spec, mismatches))
@@ -673,16 +726,25 @@ def main():
         failing = mismatches[0]
         out_dir = options.out / f"seed{options.seed}" / f"{index:05d}"
         reduced = spec if options.no_shrink else shrink(spec, failing, out_dir, cache)
-        bam, fasta = write_inputs(reduced, out_dir / "final")
         tool, key, args, _ = failing
+        bam, fasta = write_inputs(input_spec(tool, reduced), out_dir / "final")
         args = [a if not a.startswith("R=") else f"R={fasta}" for a in args]
         picard_files = run_picard(tool, bam, key, args, out_dir / "final", cache)
-        sha8 = save_regression(reduced, failing, picard_files)
+        sha8 = save_regression(input_spec(tool, reduced), failing, picard_files)
         print(f"example {index}: shrunk {len(spec.templates)} -> {len(reduced.templates)} templates, "
               f"saved tests/concordance/regressions/{sha8}.sam")
     elapsed = time.time() - started
     print(f"seed {options.seed}: {options.n} examples, {templates_total} templates, "
           f"{len(failures)} failures, {both_err_total} both-err commands, {elapsed:.0f} s")
+    for tool, counts in sorted(per_tool.items()):
+        print(f"  {tool}: {counts['agree']} agree, {counts['both-err']} both-err, "
+              f"{counts['mismatch']} mismatch")
+        for reason, n in sorted(counts["both_err_reasons"].items(), key=lambda item: -item[1])[:3]:
+            print(f"    {n} x {reason}")
+    summary = options.out / f"summary_seed{options.seed}_n{options.n}.json"
+    summary.write_text(json.dumps({"seed": options.seed, "n": options.n, "failures": len(failures),
+                                   "templates": templates_total, "seconds": round(elapsed),
+                                   "tools": per_tool}, indent=2, sort_keys=True) + "\n")
     return 1 if failures else 0
 
 
