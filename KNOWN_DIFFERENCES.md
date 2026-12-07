@@ -2305,8 +2305,12 @@ Decision numbers are the rows of docs/07 (D386 to D402).
   bytes (D387); `simple-mark-duplicates-with-mate-cigar` holds the stream
   in two sorts (D388). A stream that is not coordinate sorted fails when the step's segment
   starts, not at plan time (D400).
-- The foundation and exome corpora fail in both tools: they hold secondary records with a
-  mapped mate and no `MC` that `samtools fixmate -m` skips (D396).
+- `SimpleMarkDuplicatesWithMateCigar` fails in both tools on the foundation and exome
+  corpora with `Mate CIGAR (Tag MC) not found`: they hold secondary records with a mapped
+  mate and no `MC` that `samtools fixmate -m` skips (D396). `MarkDuplicatesWithMateCigar`
+  equals Picard on the exome corpus and fails in both tools on the foundation corpus with
+  `Records out of order: -1 < 3`: an unmapped record at the end of the file with a mapped
+  mate and no `MC` is buffered as Picard buffers it, and its reference -1 is out of order.
 
 ## Not in Picard
 
