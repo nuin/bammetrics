@@ -103,7 +103,8 @@ def markdup_inputs():
         names.write_text(json.dumps({k: str(v) for k, v in bams.items()}, sort_keys=True))
 
     cached(marker, key, make)
-    bams = {k: Path(v) for k, v in json.loads(names.read_text()).items()}
+    # names.json holds the paths of the checkout that wrote it; take the file names.
+    bams = {k: out / Path(v).name for k, v in json.loads(names.read_text()).items()}
     bams["markdup_no_mate_unmapped"] = cached(
         out / "markdup_no_mate_unmapped.bam",
         {"source": sha256(bams["markdup"]), "script": sha256(Path(__file__))},
