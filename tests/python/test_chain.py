@@ -865,3 +865,25 @@ def test_step_mark_illumina_adapters_equals_staged(tmp_path):
         chained = next(tmp_path.glob("chain*.bam"))
     assert bam(chained)[1] == bam(staged)[1]
     assert body(tmp_path / "chain.txt") == body(tmp_path / "staged.txt")
+
+
+def check_mate_cigar_step(tmp_path, name):
+    staged = tmp_path / "staged.bam"
+    getattr(bm, name)(MARKDUP, output=staged, metrics_file=tmp_path / "staged.txt")
+    step = bm.step(name, metrics_file=tmp_path / "chain.txt")
+    assert step.verb == name.replace("_", "-")
+    run = bm.chain(MARKDUP, [step, "quality_yield", bm.step("write")], output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    chained = next(tmp_path.glob("chain*.bam"))
+    assert bam(chained)[1] == bam(staged)[1]
+    assert body(tmp_path / "chain.txt") == body(tmp_path / "staged.txt")
+
+
+@needs_cli
+def test_step_mark_duplicates_with_mate_cigar_equals_staged(tmp_path):
+    check_mate_cigar_step(tmp_path, "mark_duplicates_with_mate_cigar")
+
+
+@needs_cli
+def test_step_simple_mark_duplicates_with_mate_cigar_equals_staged(tmp_path):
+    check_mate_cigar_step(tmp_path, "simple_mark_duplicates_with_mate_cigar")
