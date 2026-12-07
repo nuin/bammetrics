@@ -2266,6 +2266,47 @@ Decision numbers are the rows of docs/07 (D370 to D384).
 - `mark-illumina-adapters` is a chain transform (stream `adapters`, `--metrics` required);
   `merge-bam-alignment` is refused as a step (D379, D380).
 
+## Mate-CIGAR duplicate marking (wave W24)
+
+Decision numbers are the rows of docs/07 (D386 to D402).
+
+- A failed `MarkDuplicatesWithMateCigar` or `SimpleMarkDuplicatesWithMateCigar` leaves no
+  file: `OUTPUT`, its `.bai` and `.md5` and `METRICS_FILE` are written through `AtomicFile`.
+  Picard leaves a partial `OUTPUT` (D392).
+- Picard's INFO and WARN lines (`Processed N records`, `Found N records with no mate cigar
+  optional tag.`, `Marking N records as duplicates.`, `Found N optical duplicate clusters.`,
+  the `PG` warnings, `Skipped optical duplicate cluster discovery`) are not printed. The
+  window error carries the held record as SAM text; Picard prints both records on standard
+  error (D394).
+- A malformed `MC` fails `Read NAME has a mate cigar ("MC") tag that is not a CIGAR: TEXT`,
+  a non-string `MC` `Read NAME has a mate cigar ("MC") tag that is not a string`, where
+  Picard throws `IllegalArgumentException` and `SAMException`. `SimpleMarkDuplicatesWithMateCigar`
+  keeps Picard's words (D390).
+- An end that never gets a result and has no unmapped tail fails `Read NAME was never
+  resolved as a duplicate or not: its other end never reached the mark queue`. Picard 3.5.0
+  dies with a `StackOverflowError` (D391).
+- Under `DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH`, an unmapped record with
+  a mapped mate and no `MC` that a tie scores fails `Read NAME has a mapped mate but no mate
+  cigar ("MC") tag, which DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH needs`;
+  Picard throws a `NullPointerException` (D396).
+- `BLOCK_SIZE` below 0 fails `maxRecordsInRamQueue must be >= 0` before the input opens;
+  Picard fails at the first buffered record, so a run whose records all lie in the unmapped
+  tail succeeds there. `MAX_RECORDS_IN_RAM` below 0 (`MarkDuplicatesWithMateCigar`) and
+  below 1 (`SimpleMarkDuplicatesWithMateCigar`) are refused the same way (D395, D401).
+- `MINIMUM_DISTANCE=-1` is `max(2 * read length, 100)`, as Picard's code has it; its help
+  text says "smaller" (D389).
+- `SimpleMarkDuplicatesWithMateCigar` writes no `@PG` line and removes every record's `PG`
+  tag unless `PROGRAM_RECORD_ID=null`, as Picard does. It accepts and ignores the options
+  `MarkDuplicates` has and it never reads (D393, D397).
+- Every record is written with its tags in htsjdk's order, as Picard writes them. A CRAM
+  `OUTPUT` holds Picard's records with the tags in bammetrics' CRAM writer order (D399).
+- As chain steps, `mark-duplicates-with-mate-cigar` streams and spills held records outside
+  the plan's disk estimate (D387); `simple-mark-duplicates-with-mate-cigar` holds the stream
+  in two sorts (D388). A stream that is not coordinate sorted fails when the step's segment
+  starts, not at plan time (D400).
+- The foundation and exome corpora fail in both tools: they hold secondary records with a
+  mapped mate and no `MC` that `samtools fixmate -m` skips (D396).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))
