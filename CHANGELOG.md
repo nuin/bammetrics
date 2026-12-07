@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.42.0
+
+Wave W25: Picard's UMI-aware mate-CIGAR duplicate marking and the replicate metrics, the Picard tools UmiAwareMarkDuplicatesWithMateCigar and CollectIndependentReplicateMetrics. Filled by the last task of the wave.
+
 ## 0.41.0
 
 Wave W24: Picard's mate-CIGAR duplicate marking, the Picard tools MarkDuplicatesWithMateCigar and SimpleMarkDuplicatesWithMateCigar, and the Q8 site-set note. 102 registry tools (100 at 0.40.0). Decisions D386 to D402 in docs/07. `chain_positions.rs` lists 59 steps and 43 refusals, `stage::STAGES` holds 19 rows, Python's `_StepVerb` holds 74 names.
