@@ -179,6 +179,71 @@ def test_xt_clip_on_tiers(name):
     assert [line for line in kept.records if "\tXT:i:" in line]
 
 
+def split_aligned(built, directory, collide, sort):
+    """`aligned.bam` of a tier as two `ALIGNED_BAM`s, read names alternating between
+    them by first appearance. Both keep bwa's `@PG ID:bwa` and gain `@RG ID:al`, and
+    every record carries `PG:Z:bwa` and `RG:Z:al`. With `collide`, the second file's
+    `@PG` and `@RG` lines differ, so the header merge renames both IDs in it and in its
+    records. With `sort`, each file is sorted by query name (bammetrics SortSam)."""
+    header = sam_view(built / "aligned.bam", header=True)
+    records = sam_view(built / "aligned.bam")
+    names = {}
+    for line in records:
+        names.setdefault(line.split("\t", 1)[0], len(names))
+    paths = []
+    for part in (0, 1):
+        own = []
+        for line in header:
+            if line.startswith("@PG") and collide and part:
+                line = line.replace("\tVN:", "\tVN:second-")
+            own.append(line)
+        own.append(f"@RG\tID:al\tSM:{'other' if collide and part else 'aligned'}")
+        kept = [f"{line}\tPG:Z:bwa\tRG:Z:al" for line in records
+                if names[line.split("\t", 1)[0]] % 2 == part]
+        sam = directory / f"part{part}.sam"
+        sam.write_text("".join(f"{line}\n" for line in own + kept), encoding="latin-1")
+        bam = directory / f"part{part}.bam"
+        subprocess.run(["samtools", "view", "--no-PG", "-b", "-o", str(bam), str(sam)],
+                       check=True, capture_output=True)
+        if sort:
+            sorted_bam = directory / f"part{part}.qn.bam"
+            subprocess.run([str(BAMMETRICS), "SortSam", f"I={bam}", f"O={sorted_bam}",
+                            "SO=queryname"], check=True, capture_output=True)
+            bam = sorted_bam
+        paths.append(bam)
+    return paths
+
+
+SPLIT = [
+    ("t1", False, False, []),
+    ("t1", True, False, []),
+    ("t1", True, True, []),
+    ("t1", True, False, ["ADD_PG_TAG_TO_READS=false"]),
+    ("t1", True, True, ["ADD_PG_TAG_TO_READS=false", "SORT_ORDER=queryname"]),
+    ("t1", True, False, ["PROGRAM_RECORD_ID=myal", "PROGRAM_GROUP_VERSION=1.0",
+                         "PROGRAM_GROUP_COMMAND_LINE=x y"]),
+    ("t2", True, False, []),
+    ("t2", True, True, ["SORT_ORDER=queryname"]),
+    ("t3", True, False, []),
+]
+
+
+@pytest.mark.parametrize("name,collide,sort,args", SPLIT, ids=lambda x: str(x))
+def test_several_aligned_bams(name, collide, sort, args, tmp_path):
+    """Two `ALIGNED_BAM`s that share `@PG ID:bwa`: the dictionaries checked, the
+    headers merged (colliding `@PG` and `@RG` IDs renamed, the record tags with them),
+    the program record chained after the aligner's."""
+    built = tier(name)
+    parts = split_aligned(built, tmp_path, collide, sort)
+    written = compare(built / "marked.bam", parts, list(args),
+                      f"{name} two ALIGNED_BAM collide={collide} sort={sort} {' '.join(args)}",
+                      ref=CORPUS_REF)
+    pg = {f for line in written.records for f in line.split("\t")[11:]
+          if f.startswith("PG:Z:")}
+    assert {"PG:Z:bwa", "PG:Z:bwa.1"} & pg == ({"PG:Z:bwa", "PG:Z:bwa.1"} if collide
+                                                else {"PG:Z:bwa"}), sorted(pg)
+
+
 def test_retry_on_unsorted_aligned():
     """bwa's output is out of queryname order: both tools sort it and walk again."""
     fixture("aligned.bam")
