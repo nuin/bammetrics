@@ -2705,8 +2705,9 @@ bammetrics chain unaligned.bam -o out/s mark-illumina-adapters --metrics out/s.a
 ```
 
 - The step streams. It holds at most one paired record, waiting for its mate, so the chain
-  needs no spool and no sort. The input must be in queryname order, as the tool needs
-  (`Input file must be sorted by queryname`, exit 1, from the step).
+  needs no spool and no sort. At the first paired record the header must say
+  `SO:queryname`, as Picard checks it (`Input file must be sorted by queryname`, exit 1,
+  from the step); a stream of unpaired records is not checked.
 - At the threshold call (`PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN`) the record or pair
   of that call loses its `XT` when its adapter pair is dropped, as in the stand-alone run
   (docs/07 D371, D372); records after it are marked from the kept pairs.
