@@ -3439,6 +3439,49 @@ one is marked at once. Each end of a pair is decided at its own key.
   `mark_duplicates_with_mate_cigar("in.bam", output="marked.bam", metrics_file="dup.txt")`
   returns the metrics rows.
 
+### simple-mark-duplicates-with-mate-cigar
+
+```bash
+bammetrics simple-mark-duplicates-with-mate-cigar sorted.bam -o marked.bam --metrics-file dup.txt
+bammetrics SimpleMarkDuplicatesWithMateCigar I=sorted.bam O=marked.bam M=dup.txt DS=RANDOM
+bammetrics chain sorted.bam simple-mark-duplicates-with-mate-cigar --metrics-file dup.txt insert-size -o out/s
+```
+
+Picard 3.5.0's `SimpleMarkDuplicatesWithMateCigar`: every record is sorted in htsjdk's
+duplicate order, cut into duplicate sets (records with the same library, reference, unclipped
+5' position, orientation and, for a pair with both ends mapped, the mate's unclipped 5'
+position from `MC`), each set flagged, then sorted back to coordinate order.
+
+- The input header must say `SO:coordinate` (after `--assume-sort-order`); else `This
+  program requires inputs in coordinate SortOrder`. The records are not checked for order.
+  Several inputs are merged as `mark-duplicates` merges them.
+- `--duplicate-scoring-strategy` `SUM_OF_BASE_QUALITIES` (default; each record alone, so
+  the two ends of a pair may keep different templates), `TOTAL_MAPPED_REFERENCE_LENGTH` or
+  `RANDOM` (by read name, so both ends agree). A record of a pair with both ends mapped and
+  no `MC` fails (`Mate CIGAR (Tag MC) not found: NAME`); under
+  `TOTAL_MAPPED_REFERENCE_LENGTH` so does an unmapped record with a mapped mate and no `MC`
+  that Picard scores.
+- In each set the best record keeps 0x400 cleared and every other mapped primary record of
+  another name gets it. An unmapped, secondary or supplementary record keeps the duplicate
+  flag it was read with, and an unmapped one is counted by it.
+- Optical duplicates are searched per set whose best record is the first end of a pair with
+  both ends mapped, one entry per read name; sets of one record are not counted in the
+  `set_size` histograms. `--read-name-regex null` turns the search off.
+- No `@PG` line is added. Every record's `PG` tag is removed unless `--program-record-id
+  null`; `--comment` adds `@CO` lines. `DT` tags pass through. `--remove-duplicates` drops
+  every record flagged after the sets, unmapped and secondary ones included.
+- The MarkDuplicates options Picard accepts and this tool does not read (`TAGGING_POLICY`,
+  `BARCODE_TAG`, `FLOW_MODE`, ...) are accepted and change nothing.
+- Both sorts hold `--max-records-in-ram` records (default 500000) and spill to `--tmp-dir`;
+  the output does not depend on either.
+- `-o` is a BAM, SAM text for `.sam`, a CRAM with `-R` for `.cram`; `--metrics-file` gets
+  the `DuplicationMetrics` rows and the `set_size` histograms. Every file is renamed into
+  place when complete; a failed run leaves none. Picard's log lines are not printed.
+- A chain barrier that holds the stream in both sorts (stream `marked`), each with half of
+  `--sort-memory`; `--metrics-file` is required on the step, the BAM options belong to
+  `write`. Python `simple_mark_duplicates_with_mate_cigar("in.bam", output="marked.bam",
+  metrics_file="dup.txt")` returns the metrics rows.
+
 ### report
 
 ```bash

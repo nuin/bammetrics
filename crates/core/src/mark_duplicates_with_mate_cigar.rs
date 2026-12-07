@@ -25,7 +25,7 @@
 mod tests;
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use noodles::sam;
 use noodles::sam::header::record::value::Map;
@@ -104,7 +104,13 @@ impl Options {
         let scoring = scoring(inv)?;
         let (block_size, ram) = limits(inv, staged)?;
         let inputs: Vec<PathBuf> = inv.all("INPUT").iter().map(PathBuf::from).collect();
-        let (output, metrics, write) = files(inv, staged, &inputs)?;
+        let (output, metrics, write) = files(
+            inv,
+            staged,
+            &inputs,
+            NAME,
+            "mark-duplicates-with-mate-cigar",
+        )?;
         Ok(Self {
             inputs,
             output,
@@ -141,7 +147,7 @@ impl Options {
 
 /// `ASSUME_SORT_ORDER`, or `coordinate` for `ASSUME_SORTED=true`; the two
 /// together are refused (Picard's `mutex`).
-fn assume_order(inv: &Invocation) -> Result<Option<SortOrder>> {
+pub(crate) fn assume_order(inv: &Invocation) -> Result<Option<SortOrder>> {
     if inv.get("ASSUME_SORTED").is_some() && inv.get("ASSUME_SORT_ORDER").is_some() {
         return Err(Error::Usage(
             "ASSUME_SORTED and ASSUME_SORT_ORDER cannot be used together".to_owned(),
@@ -203,13 +209,15 @@ fn limits(inv: &Invocation, staged: bool) -> Result<(i32, BufferLimits)> {
     Ok((block_size, ram))
 }
 
-/// `OUTPUT`, `METRICS_FILE` and the options of `OUTPUT`. A chain step
-/// writes no BAM: the options of that file are refused, so is a second
-/// `INPUT`, and `METRICS_FILE` is required.
-fn files(
+/// `OUTPUT`, `METRICS_FILE` and the options of `OUTPUT` of `tool` (its
+/// chain step `verb`). A chain step writes no BAM: the options of that file
+/// are refused, so is a second `INPUT`, and `METRICS_FILE` is required.
+pub(crate) fn files(
     inv: &Invocation,
     staged: bool,
     inputs: &[PathBuf],
+    tool: &str,
+    verb: &str,
 ) -> Result<(PathBuf, PathBuf, Option<record_edit::Options>)> {
     if staged {
         if let Some(name) = record_edit::WRITER_OPTIONS
@@ -217,32 +225,31 @@ fn files(
             .find(|name| inv.get(name).is_some())
         {
             return Err(Error::Usage(format!(
-                "{NAME} in a chain: {name} belongs to the write step; this step hands its \
+                "{tool} in a chain: {name} belongs to the write step; this step hands its \
                  records to the next step"
             )));
         }
         if inputs.len() > 1 {
             return Err(Error::Usage(format!(
-                "{NAME} in a chain reads the chain's one source: a second INPUT is not merged"
+                "{tool} in a chain reads the chain's one source: a second INPUT is not merged"
             )));
         }
         let metrics = inv.output.clone().ok_or_else(|| {
-            Error::Usage(
-                "the mark-duplicates-with-mate-cigar step needs --metrics-file FILE (Picard: \
-                 METRICS_FILE), the duplication metrics"
-                    .to_owned(),
-            )
+            Error::Usage(format!(
+                "the {verb} step needs --metrics-file FILE (Picard: METRICS_FILE), the \
+                 duplication metrics"
+            ))
         })?;
         return Ok((PathBuf::new(), metrics, None));
     }
     let output = inv
         .get("OUTPUT")
         .map(PathBuf::from)
-        .ok_or_else(|| Error::Usage(format!("{NAME}: OUTPUT is required")))?;
+        .ok_or_else(|| Error::Usage(format!("{tool}: OUTPUT is required")))?;
     let metrics = inv
         .output
         .clone()
-        .ok_or_else(|| Error::Usage(format!("{NAME}: METRICS_FILE is required")))?;
+        .ok_or_else(|| Error::Usage(format!("{tool}: METRICS_FILE is required")))?;
     let mut write = record_edit::Options::with_output(inv, output.clone())?;
     if let Some((first, rest)) = inputs.split_first() {
         write.input = first.clone();
@@ -274,11 +281,7 @@ fn program(inv: &Invocation) -> Option<ProgramOptions> {
 /// order (`setPGIdsSeen`, `getChainedPgIds`). No `@PG` in, none out; none
 /// either for `PROGRAM_RECORD_ID=null`.
 pub fn output_header(input: &sam::Header, opts: &Options) -> Result<(sam::Header, Leaves)> {
-    let mut out = input.clone();
-    for comment in &opts.comments {
-        let text = comment.strip_prefix("@CO\t").unwrap_or(comment);
-        out.comments_mut().push(java_text(text).into());
-    }
+    let mut out = with_comments(input, &opts.comments);
     let Some(program) = opts.program.as_ref() else {
         return Ok((out, Leaves::new()));
     };
@@ -336,6 +339,17 @@ pub fn output_header(input: &sam::Header, opts: &Options) -> Result<(sam::Header
     Ok((out, chained))
 }
 
+/// `input` with a `@CO` line per `COMMENT` value (`addComment`, which
+/// drops a leading `@CO` and tab).
+pub(crate) fn with_comments(input: &sam::Header, comments: &[String]) -> sam::Header {
+    let mut out = input.clone();
+    for comment in comments {
+        let text = comment.strip_prefix("@CO\t").unwrap_or(comment);
+        out.comments_mut().push(java_text(text).into());
+    }
+    out
+}
+
 /// `updateProgramRecord` on a record as htsjdk holds it after an eager
 /// decode: the tags in htsjdk's order ([`crate::bam_raw::Tags`]), and a
 /// `PG` that names a leaf set to the new ID. A record without `PG`, or with
@@ -359,7 +373,7 @@ pub fn retag(record: &mut RawRecord, leaves: &Leaves) -> Result<()> {
 
 /// The `SO:coordinate` check of `doWork`, on the header with
 /// `ASSUME_SORT_ORDER` applied.
-fn check_coordinate(header: &sam::Header) -> Result<()> {
+pub(crate) fn check_coordinate(header: &sam::Header) -> Result<()> {
     if SortOrder::of(header) == SortOrder::Coordinate {
         return Ok(());
     }
@@ -495,28 +509,31 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 /// Refuse a `METRICS_FILE` that is an input, the reference or `OUTPUT`
 /// (or one of its companions), and one in a directory that cannot be
 /// written, before anything is read.
-fn check_metrics(opts: &Options, write: &record_edit::Options) -> Result<()> {
-    let read = opts
-        .inputs
+pub(crate) fn check_metrics(
+    inputs: &[PathBuf],
+    metrics: &Path,
+    write: &record_edit::Options,
+) -> Result<()> {
+    let read = inputs
         .iter()
         .chain(&write.reference)
         .filter(|p| !p.starts_with("/dev"));
-    if let Some(input) = read.into_iter().find(|p| same_file(p, &opts.metrics)) {
+    if let Some(input) = read.into_iter().find(|p| same_file(p, metrics)) {
         return Err(Error::Usage(format!(
             "METRICS_FILE={}: it is the input {}; writing it would destroy it",
-            opts.metrics.display(),
+            metrics.display(),
             input.display()
         )));
     }
-    if let Some(file) = write.written().iter().find(|p| same_file(p, &opts.metrics)) {
+    if let Some(file) = write.written().iter().find(|p| same_file(p, metrics)) {
         return Err(Error::Usage(format!(
             "METRICS_FILE={}: OUTPUT writes {} there; one file cannot hold both",
-            opts.metrics.display(),
+            metrics.display(),
             file.display()
         )));
     }
-    crate::cleanup::AtomicFile::probe(&opts.metrics).map_err(|source| Error::Output {
-        path: opts.metrics.clone(),
+    crate::cleanup::AtomicFile::probe(metrics).map_err(|source| Error::Output {
+        path: metrics.to_path_buf(),
         source,
     })
 }
@@ -531,7 +548,7 @@ pub fn run(opts: &Options, inv: &Invocation) -> Result<MetricsOutput> {
         .as_ref()
         .ok_or_else(|| Error::Usage(format!("{NAME}: OUTPUT is required")))?;
     record_edit::check_output(write)?;
-    check_metrics(opts, write)?;
+    check_metrics(&opts.inputs, &opts.metrics, write)?;
     let temp = TempDir::new(opts.tmp_dir.as_deref(), "mark-duplicates-with-mate-cigar");
     let reference = write.reference.as_deref();
     inputs::open(

@@ -51,6 +51,10 @@ use noodles::sam::header::record::value::map::read_group::tag::LIBRARY;
 use crate::bam_raw::{RawRecord, TagValue};
 use crate::error::{Error, Result};
 use crate::mark_duplicates::unclipped;
+
+/// `DuplicateScoringStrategy.ScoringStrategy`, the one enum
+/// `MarkDuplicates` reads.
+pub use crate::mark_duplicates::Scoring as ScoringStrategy;
 use crate::sam_text::parse_cigar;
 use crate::spill::{need_bytes, need_i64, need_u64, put_bytes, put_i64, put_u64};
 
@@ -399,12 +403,30 @@ pub struct DuplicateKey<'a> {
 }
 
 impl<'a> DuplicateKey<'a> {
-    /// The key of `record`. A mapped record of a pair whose mate is mapped
-    /// needs an `MC` tag, as in htsjdk, which reads the mate's coordinate
-    /// from it for every record it compares. An unmapped record with a
-    /// mapped mate needs `MC` for its score alone: without it the key is
-    /// [`DuplicateKey::unscored`].
+    /// The key of `record` scored by `TOTAL_MAPPED_REFERENCE_LENGTH`, the
+    /// strategy of `SortSam` and `CompareSAMs`: [`DuplicateKey::of_scored`].
     pub fn of(record: &'a RawRecord, libraries: &Libraries) -> Result<Self> {
+        Self::of_scored(
+            record,
+            libraries,
+            ScoringStrategy::TotalMappedReferenceLength,
+        )
+    }
+
+    /// The key of `record` with its score by `strategy`
+    /// (`setScoringStrategy`). A mapped record of a pair whose mate is
+    /// mapped needs an `MC` tag under every strategy, as in htsjdk, which
+    /// reads the mate's coordinate from it for every record it compares.
+    /// Under `TOTAL_MAPPED_REFERENCE_LENGTH` an unmapped record with a
+    /// mapped mate needs `MC` for its score: without it the key is
+    /// [`DuplicateKey::unscored`]. `SUM_OF_BASE_QUALITIES` and `RANDOM`
+    /// score the record alone (`mark_duplicates::build::score`).
+    pub fn of_scored(
+        record: &'a RawRecord,
+        libraries: &Libraries,
+        strategy: ScoringStrategy,
+    ) -> Result<Self> {
+        let by_length = strategy == ScoringStrategy::TotalMappedReferenceLength;
         let flags = record.flags();
         let name = || String::from_utf8_lossy(record.name()).into_owned();
         let string_tag = |tag: [u8; 2]| match record.tag(tag).map_err(Error::Record)? {
@@ -440,13 +462,13 @@ impl<'a> DuplicateKey<'a> {
         let mate_mapped = flags & PAIRED != 0 && flags & MATE_UNMAPPED == 0;
         let mut mate_reference_id = -1;
         let mut mate_coordinate = -1;
-        let mate_cigar = if mate_mapped {
+        let mate_cigar = if mate_mapped && (by_length || !unmapped) {
             string_tag(*b"MC")?
         } else {
             None
         };
-        let unscored = mate_mapped && mate_cigar.is_none();
-        if unscored && !unmapped {
+        let unscored = by_length && mate_mapped && mate_cigar.is_none();
+        if mate_mapped && !unmapped && mate_cigar.is_none() {
             return Err(Error::Metric(format!(
                 "Mate CIGAR (Tag MC) not found: {}",
                 name()
@@ -454,8 +476,10 @@ impl<'a> DuplicateKey<'a> {
         }
         if let Some(mate_cigar) = mate_cigar {
             let ops = parse_cigar(&mate_cigar).map_err(Error::Metric)?;
-            let reference_length = crate::bam_raw::reference_length(ops.iter().copied());
-            score = score.wrapping_add(reference_length.min(cap) as i16);
+            if by_length {
+                let reference_length = crate::bam_raw::reference_length(ops.iter().copied());
+                score = score.wrapping_add(reference_length.min(cap) as i16);
+            }
             if !unmapped {
                 let (mate_start, mate_end) = unclipped(record.mate_alignment_start(), &ops);
                 mate_reference_id = record.mate_reference_id();
@@ -468,6 +492,9 @@ impl<'a> DuplicateKey<'a> {
         }
         if flags & QC_FAIL != 0 {
             score = score.wrapping_add(i16::MIN / 2);
+        }
+        if !by_length {
+            score = crate::mark_duplicates::build::score(record, strategy);
         }
         Ok(Self {
             library: libraries.id(read_group.as_deref()),
@@ -702,9 +729,21 @@ impl<'a> DuplicateKey<'a> {
 pub struct Scoring {
     /// The last key, without its read group; its name only when unscored.
     last: Option<DuplicateKey<'static>>,
+    /// Name the strategy in the failure, where Picard 3.5.0
+    /// `SimpleMarkDuplicatesWithMateCigar` throws a bare
+    /// `NullPointerException`.
+    names_strategy: bool,
 }
 
 impl Scoring {
+    /// The watch of a sort whose failure names the scoring strategy.
+    pub fn naming_strategy() -> Self {
+        Self {
+            last: None,
+            names_strategy: true,
+        }
+    }
+
     /// The next key of the sorted stream.
     pub fn next(&mut self, key: &DuplicateKey<'_>) -> Result<()> {
         if let Some(last) = &self.last
@@ -713,11 +752,15 @@ impl Scoring {
         {
             // The words of the failure a mapped record without `MC` gives
             // when its key is built: one message for a missing mate CIGAR.
-            let name = if last.unscored { &last.name } else { &key.name };
-            return Err(Error::Metric(format!(
-                "Mate CIGAR (Tag MC) not found: {}",
-                String::from_utf8_lossy(name)
-            )));
+            let name = String::from_utf8_lossy(if last.unscored { &last.name } else { &key.name });
+            return Err(Error::Metric(if self.names_strategy {
+                format!(
+                    "Read {name} has a mapped mate but no mate cigar (\"MC\") tag, which \
+                     DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH needs"
+                )
+            } else {
+                format!("Mate CIGAR (Tag MC) not found: {name}")
+            }));
         }
         let name = if key.unscored {
             Cow::Owned(key.name.to_vec())

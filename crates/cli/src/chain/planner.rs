@@ -5,8 +5,8 @@
 //! Each barrier reads its input once and then hands the stream on:
 //! * `sort-sam` holds its records ([`Next::Records`]). It keeps at most
 //!   `--sort-memory` bytes and spills the rest as sorted runs. So do
-//!   `reorder-sam` (one sort), `fix-mate-information` and the reverting
-//!   step (two sorts each).
+//!   `reorder-sam` (one sort), `fix-mate-information`, the reverting
+//!   step and `simple-mark-duplicates-with-mate-cigar` (two sorts each).
 //! * `mark-duplicates` reads its input twice. It replays the source when it
 //!   reads the source itself. Behind another transform it writes a spool of
 //!   its input and replays that. A pipe source in front of it is copied to
@@ -407,10 +407,16 @@ const REVERT: &str = "RevertOriginalBaseQualitiesAndAddMateCigar";
 /// `FixMateInformation`: holds and sorts twice, as the reverting step.
 const FIX_MATE: &str = "FixMateInformation";
 
-/// True for a step that sorts by name, sets the mates, then sorts in its
-/// order (default the stream's).
+/// `SimpleMarkDuplicatesWithMateCigar`: holds and sorts twice, in
+/// duplicate order then in the stream's coordinate order.
+const SIMPLE_MARK: &str = "SimpleMarkDuplicatesWithMateCigar";
+
+/// True for a step that holds its records in two sorts, the second in its
+/// order (default the stream's): by name, then the mates set, for the
+/// reverting step and `fix-mate-information`; by duplicate key, then the
+/// sets flagged, for `simple-mark-duplicates-with-mate-cigar`.
 fn sorts_twice(name: &str) -> bool {
-    name == REVERT || name == FIX_MATE
+    name == REVERT || name == FIX_MATE || name == SIMPLE_MARK
 }
 
 /// `ReorderSam`: holds its records and sorts them once, in the stream's

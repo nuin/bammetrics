@@ -1,0 +1,10 @@
+## argv
+SimpleMarkDuplicatesWithMateCigar
+I=tests/data/mate_cigar/nomc.bam
+O=OUT/marked.bam
+M=OUT/dup.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Mate CIGAR (Tag MC) not found: M1:7:FC1:1:1101:1000:2000

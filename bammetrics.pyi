@@ -2294,6 +2294,33 @@ def mark_duplicates_with_mate_cigar(
     set or cleared, each end decided at its own 5' position with the mate's from MC;
     METRICS_FILE the metrics."""
 
+def simple_mark_duplicates_with_mate_cigar(
+    input: _Paths,
+    *,
+    output: _Path,
+    metrics_file: _Path,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    remove_duplicates: bool | None = None,
+    assume_sorted: bool | None = None,
+    assume_sort_order: str | None = None,
+    duplicate_scoring_strategy: str | None = None,
+    program_record_id: str | None = None,
+    comment: str | Sequence[str] | None = None,
+    read_name_regex: str | None = None,
+    optical_duplicate_pixel_distance: int | None = None,
+    max_optical_duplicate_set_size: int | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """SimpleMarkDuplicatesWithMateCigar: one row per library (DuplicationMetrics) plus the
+    set_size histograms; OUTPUT gets every record in coordinate order with the duplicate
+    flag of its duplicate set (htsjdk's DuplicateSetIterator over a duplicate-order
+    sort); METRICS_FILE the metrics."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2550,6 +2577,7 @@ _StepVerb = Literal[
     "revert_sam",
     "mark_illumina_adapters",
     "mark_duplicates_with_mate_cigar",
+    "simple_mark_duplicates_with_mate_cigar",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

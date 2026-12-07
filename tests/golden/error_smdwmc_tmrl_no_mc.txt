@@ -1,0 +1,11 @@
+## argv
+SimpleMarkDuplicatesWithMateCigar
+I=tests/data/markdup.bam
+O=OUT/marked.bam
+M=OUT/dup.txt
+DS=TOTAL_MAPPED_REFERENCE_LENGTH
+## exit
+1
+## stdout
+## stderr
+bammetrics: Read mateless has a mapped mate but no mate cigar ("MC") tag, which DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH needs

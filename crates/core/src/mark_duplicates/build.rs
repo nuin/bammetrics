@@ -91,7 +91,7 @@ impl ReadGroups {
         }
     }
 
-    fn contains(&self, rg: &[u8]) -> bool {
+    pub fn contains(&self, rg: &[u8]) -> bool {
         self.groups.contains_key(rg)
     }
 }

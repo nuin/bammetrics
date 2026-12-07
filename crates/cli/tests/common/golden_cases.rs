@@ -212,6 +212,8 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("MC_CLIP", "tests/data/mate_cigar/clip.sam"),
     ("MC_SKIP_N", "tests/data/mate_cigar/skip_n.sam"),
     ("MC_BAD", "tests/data/mate_cigar/bad_mc.sam"),
+    ("MC_NOMC", "tests/data/mate_cigar/nomc.bam"),
+    ("MC_SPLIT", "tests/data/mate_cigar/split.sam"),
     ("MBA_UBAM", "tests/data/merge_alignment/ubam.bam"),
     ("MBA_ALIGNED", "tests/data/merge_alignment/aligned.bam"),
     ("MBA_R1", "tests/data/merge_alignment/r1.aligned.bam"),
@@ -1826,6 +1828,24 @@ pub const MATE_CIGAR_CASES: &[Case] = &[
     case!("error_mdwmc_bad_mc", "MarkDuplicatesWithMateCigar", "I=MC_BAD", "O=OUT/marked.bam", "M=OUT/dup.txt"),
     case!("error_mdwmc_unknown_option", "MarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "TAGGING_POLICY=All"),
     case!("error_chain_mdwmc_after_queryname_sort", "chain", "MD", "-o", "OUT/s", "+", "sort-sam", "--sort-order", "queryname", "+", "mark-duplicates-with-mate-cigar", "--metrics-file", "OUT/dup.txt", "+", "write", "OUT/marked.bam"),
+    case!("picard_simple_mark_duplicates_with_mate_cigar", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt"),
+    case!("verb_simple_mark_duplicates_with_mate_cigar", "simple-mark-duplicates-with-mate-cigar", "MD", "-o", "OUT/marked.bam", "--metrics-file", "OUT/dup.txt"),
+    case!("picard_smdwmc_random", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "DS=RANDOM"),
+    case!("picard_smdwmc_remove_duplicates", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "REMOVE_DUPLICATES=true"),
+    case!("picard_smdwmc_pg_null", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "PROGRAM_RECORD_ID=null", "COMMENT=kept"),
+    case!("picard_smdwmc_regex_null", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "READ_NAME_REGEX=null"),
+    case!("picard_smdwmc_two_inputs", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "I=OXOG", "O=OUT/marked.bam", "M=OUT/dup.txt"),
+    case!("picard_smdwmc_split", "SimpleMarkDuplicatesWithMateCigar", "I=MC_SPLIT", "O=OUT/marked.sam", "M=OUT/dup.txt"),
+    case!("picard_smdwmc_ignored_options", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "TAGGING_POLICY=All", "TAG_DUPLICATE_SET_MEMBERS=true", "REMOVE_SEQUENCING_DUPLICATES=true", "BARCODE_TAG=RX", "DUPLEX_UMI=true", "FLOW_MODE=true"),
+    case!("chain_smdwmc_insert_size", "chain", "MD", "-o", "OUT/s", "+", "simple-mark-duplicates-with-mate-cigar", "--metrics-file", "OUT/dup.txt", "+", "insert-size", "+", "write", "OUT/marked.bam"),
+    case!("plan_chain_smdwmc", "chain", "MD", "--dry-run", "-o", "OUT/s", "+", "simple-mark-duplicates-with-mate-cigar", "--metrics-file", "OUT/dup.txt", "+", "insert-size"),
+    // mate_filter.queryname.bam has no MC: AS=true passes the header check,
+    // then the duplicate sort fails on its first pair, as Picard does.
+    case!("error_smdwmc_assume_sorted", "SimpleMarkDuplicatesWithMateCigar", "I=MF_QN", "AS=true", "O=OUT/marked.bam", "M=OUT/dup.txt"),
+    case!("error_smdwmc_tmrl_no_mc", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "DS=TOTAL_MAPPED_REFERENCE_LENGTH"),
+    case!("error_smdwmc_no_mc", "SimpleMarkDuplicatesWithMateCigar", "I=MC_NOMC", "O=OUT/marked.bam", "M=OUT/dup.txt"),
+    case!("error_smdwmc_queryname", "SimpleMarkDuplicatesWithMateCigar", "I=MF_QN", "O=OUT/marked.bam", "M=OUT/dup.txt"),
+    case!("error_smdwmc_as_and_aso", "SimpleMarkDuplicatesWithMateCigar", "I=MD", "O=OUT/marked.bam", "M=OUT/dup.txt", "AS=true", "ASO=coordinate"),
 ];
 
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a

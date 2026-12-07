@@ -1,4 +1,4 @@
-# 779 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 794 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -76,6 +76,7 @@ chain_set_nm_md_and_uq_tags
 chain_short_form_long
 chain_short_form_merge
 chain_short_form_qc
+chain_smdwmc_insert_size
 chain_split_sam_by_library
 chain_stdout_tap
 chain_taps
@@ -464,6 +465,11 @@ error_sequencing_artifact_no_reference
 error_set_nm_md_and_uq_tags_input_output
 error_set_nm_md_and_uq_tags_no_reference
 error_set_nm_md_and_uq_tags_queryname
+error_smdwmc_as_and_aso
+error_smdwmc_assume_sorted
+error_smdwmc_no_mc
+error_smdwmc_queryname
+error_smdwmc_tmrl_no_mc
 error_sort_gff_extension
 error_sort_gff_no_version
 error_sort_gff_trailing_semicolon
@@ -721,6 +727,14 @@ picard_set_nm_md_and_uq_tags_cram
 picard_set_nm_md_and_uq_tags_sam
 picard_sex_check
 picard_sex_check_stdout
+picard_simple_mark_duplicates_with_mate_cigar
+picard_smdwmc_ignored_options
+picard_smdwmc_pg_null
+picard_smdwmc_random
+picard_smdwmc_regex_null
+picard_smdwmc_remove_duplicates
+picard_smdwmc_split
+picard_smdwmc_two_inputs
 picard_sort_gff
 picard_sort_gff_spilled
 picard_sort_sam_coordinate_index
@@ -760,6 +774,7 @@ picard_view_sam_intervals
 picard_view_sam_sam
 picard_wgs_metrics_cram
 plan_chain_materialize
+plan_chain_smdwmc
 plan_chain_vcf
 plan_chain_vcf_liftover
 plan_chain_vcf_merge_ped

@@ -596,6 +596,14 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         ],
     );
     args.insert(
+        "SimpleMarkDuplicatesWithMateCigar",
+        vec![
+            format!("I={DATA}/markdup.bam"),
+            out("simple_mate_cigar.bam"),
+            format!("M={}", dir.join("simple_mate_cigar_metrics").display()),
+        ],
+    );
+    args.insert(
         "MarkIlluminaAdapters",
         vec![
             format!("I={DATA}/illumina_adapters/ubam.bam"),
