@@ -1,0 +1,12 @@
+## argv
+MergeBamAlignment
+UNMAPPED_BAM=tests/data/merge_alignment/ubam.bam
+ALIGNED_BAM=tests/data/merge_alignment/aligned.bam
+R=tests/data/merge_alignment/ref.fa
+O=OUT/merged.bam
+PROGRAM_RECORD_ID=myal
+## exit
+1
+## stdout
+## stderr
+bammetrics: PROGRAM_RECORD_ID, PROGRAM_GROUP_VERSION, and PROGRAM_GROUP_COMMAND_LINE must all be supplied or none should be included.

@@ -124,7 +124,7 @@ fn element_width(subtype: u8) -> usize {
 /// `ATTRIBUTE_TO_REVERSE_COMPLEMENT`: a string or a byte array reverse
 /// complemented. htsjdk sets the value back with `setAttribute`, so an
 /// unsigned array is written signed (`B:C` as `B:c`).
-fn reverse_complement_tag(value: &mut TagValue) -> std::result::Result<(), String> {
+pub(crate) fn reverse_complement_tag(value: &mut TagValue) -> std::result::Result<(), String> {
     match value {
         TagValue::String(text) | TagValue::Hex(text) => reverse_complement(text),
         TagValue::Array(subtype @ (b'c' | b'C'), _, bytes) => {
@@ -143,7 +143,7 @@ fn reverse_complement_tag(value: &mut TagValue) -> std::result::Result<(), Strin
 
 /// The same for a tag of `ATTRIBUTE_TO_REVERSE`: a string, a byte, short,
 /// int or float array reversed.
-fn reverse_tag(value: &mut TagValue) -> std::result::Result<(), String> {
+pub(crate) fn reverse_tag(value: &mut TagValue) -> std::result::Result<(), String> {
     match value {
         TagValue::String(text) | TagValue::Hex(text) => text.reverse(),
         TagValue::Array(subtype, _, bytes) => {

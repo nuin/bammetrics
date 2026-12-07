@@ -501,6 +501,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ),
     ("FifoBuffer", "fifo-buffer", "a chain has no pipe"),
     (
+        "MergeBamAlignment",
+        "merge-bam-alignment",
+        "reads an unmapped BAM and aligned BAMs together",
+    ),
+    (
         "CreateBafRegressMetricsFile",
         "create-baf-regress-file",
         "no BAM",
@@ -918,7 +923,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (57, 42));
+    assert_eq!((CASES.len(), REFUSED.len()), (57, 43));
 }
 
 #[test]

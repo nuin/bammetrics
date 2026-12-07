@@ -48,12 +48,13 @@ use noodles::sam;
 
 use crate::add_or_replace_read_groups::htsjdk_qualities;
 use crate::bam_raw::{RawRecord, TagValue};
-use crate::clean_sam::{Clean, cigar_text};
+use crate::clean_sam::Clean;
 use crate::error::{Error, Result};
 use crate::header_merge::{HeaderTag, SortOrder, set_header_tag};
 use crate::metric::ToolOutput;
 use crate::record_edit::{self, Gate, Outcome, RecordEdit, Reorder, Setup, WriterOrder};
 use crate::registry::{Invocation, Opt, Tool};
+use crate::sam_pair::{set_mate_info, set_mate_info_on_supplemental};
 use crate::sam_text::parse_cigar;
 use crate::spill::TempDir;
 use crate::stage::{Frame, Stage, WriteFormat};
@@ -107,9 +108,12 @@ pub const TOOL: Tool = Tool {
 };
 
 const PAIRED: u16 = 0x1;
+#[cfg(test)]
 const UNMAPPED: u16 = 0x4;
 const MATE_UNMAPPED: u16 = 0x8;
+#[cfg(test)]
 const REVERSE: u16 = 0x10;
+#[cfg(test)]
 const MATE_REVERSE: u16 = 0x20;
 const FIRST: u16 = 0x40;
 const SECOND: u16 = 0x80;
@@ -300,138 +304,6 @@ impl RecordEdit for Ordered {
     }
 }
 
-fn set_tag_int(record: &mut RawRecord, name: [u8; 2], value: Option<i64>) -> Result<()> {
-    let mut tags = record.tags().map_err(Error::Record)?;
-    match value {
-        Some(value) => tags.set(name, TagValue::Int(value)),
-        None => tags.remove(name),
-    }
-    record.set_tags(&tags).map_err(Error::Record)
-}
-
-fn set_mate_cigar(record: &mut RawRecord, cigar: Option<Vec<u8>>) -> Result<()> {
-    let mut tags = record.tags().map_err(Error::Record)?;
-    match cigar {
-        Some(text) => tags.set(*b"MC", TagValue::String(text)),
-        None => tags.remove(*b"MC"),
-    }
-    record.set_tags(&tags).map_err(Error::Record)
-}
-
-fn set_flag(record: &mut RawRecord, flag: u16, on: bool) {
-    let flags = record.flags();
-    record.set_flags(if on { flags | flag } else { flags & !flag });
-}
-
-/// The mate fields of `record` from `mate`: reference, start, strand, the
-/// mate-unmapped flag as given.
-fn mate_fields(record: &mut RawRecord, mate: &RawRecord, mate_unmapped: bool) {
-    record.set_reference_ids(record.reference_id(), mate.reference_id());
-    record.set_mate_alignment_start(mate.alignment_start());
-    set_flag(record, MATE_REVERSE, mate.flags() & REVERSE != 0);
-    set_flag(record, MATE_UNMAPPED, mate_unmapped);
-}
-
-/// `getCigarString`: `*` for no operator.
-fn cigar_string(record: &RawRecord) -> Vec<u8> {
-    cigar_text(&record.cigar().collect::<Vec<_>>())
-}
-
-/// htsjdk `getAlignmentEnd`: the last reference base, 0 when unmapped.
-fn alignment_end(record: &RawRecord) -> i32 {
-    if record.flags() & UNMAPPED != 0 {
-        return 0;
-    }
-    record
-        .alignment_start()
-        .wrapping_add(record.reference_length())
-        .wrapping_sub(1)
-}
-
-/// `SamPairUtil.computeInsertSize`, in Java `int` arithmetic.
-fn compute_insert_size(a: &RawRecord, b: &RawRecord) -> i32 {
-    if a.flags() & UNMAPPED != 0 || b.flags() & UNMAPPED != 0 {
-        return 0;
-    }
-    if a.reference_id() != b.reference_id() {
-        return 0;
-    }
-    let five_prime = |r: &RawRecord| {
-        if r.flags() & REVERSE != 0 {
-            alignment_end(r)
-        } else {
-            r.alignment_start()
-        }
-    };
-    let (first, second) = (five_prime(a), five_prime(b));
-    let adjustment = if second >= first { 1 } else { -1 };
-    second.wrapping_sub(first).wrapping_add(adjustment)
-}
-
-/// `SamPairUtil.setMateInfo(a, b, mate_cigar)`: without `mate_cigar` no
-/// record keeps an `MC`.
-fn set_mate_info(a: &mut RawRecord, b: &mut RawRecord, mate_cigar: bool) -> Result<()> {
-    let a_unmapped = a.flags() & UNMAPPED != 0;
-    let b_unmapped = b.flags() & UNMAPPED != 0;
-    if !a_unmapped && !b_unmapped {
-        mate_fields(a, b, false);
-        set_tag_int(a, *b"MQ", Some(i64::from(b.mapping_quality())))?;
-        mate_fields(b, a, false);
-        set_tag_int(b, *b"MQ", Some(i64::from(a.mapping_quality())))?;
-        let (a_cigar, b_cigar) = (cigar_string(a), cigar_string(b));
-        set_mate_cigar(a, mate_cigar.then_some(b_cigar))?;
-        set_mate_cigar(b, mate_cigar.then_some(a_cigar))?;
-    } else if a_unmapped && b_unmapped {
-        let (a_reverse, b_reverse) = (a.flags() & REVERSE != 0, b.flags() & REVERSE != 0);
-        for (record, mate_reverse) in [(&mut *a, b_reverse), (&mut *b, a_reverse)] {
-            record.set_reference_ids(-1, -1);
-            record.set_alignment_start(0);
-            record.set_mate_alignment_start(0);
-            set_flag(record, MATE_REVERSE, mate_reverse);
-            set_flag(record, MATE_UNMAPPED, true);
-            set_tag_int(record, *b"MQ", None)?;
-            set_mate_cigar(record, None)?;
-            record.set_template_length(0);
-        }
-    } else {
-        let (mapped, unmapped) = if a_unmapped {
-            (&mut *b, &mut *a)
-        } else {
-            (&mut *a, &mut *b)
-        };
-        unmapped.set_reference_ids(mapped.reference_id(), unmapped.mate_reference_id());
-        unmapped.set_alignment_start(mapped.alignment_start());
-        mate_fields(mapped, unmapped, true);
-        set_tag_int(mapped, *b"MQ", None)?;
-        set_mate_cigar(mapped, None)?;
-        mapped.set_template_length(0);
-        mate_fields(unmapped, mapped, false);
-        set_tag_int(unmapped, *b"MQ", Some(i64::from(mapped.mapping_quality())))?;
-        set_mate_cigar(unmapped, mate_cigar.then(|| cigar_string(mapped)))?;
-        unmapped.set_template_length(0);
-    }
-    let insert = compute_insert_size(a, b);
-    a.set_template_length(insert);
-    b.set_template_length(insert.wrapping_neg());
-    Ok(())
-}
-
-/// `setMateInformationOnSupplementalAlignment(record, mate, mate_cigar)`.
-fn set_supplementary_mate(
-    record: &mut RawRecord,
-    mate: &RawRecord,
-    mate_cigar: bool,
-) -> Result<()> {
-    let mate_unmapped = mate.flags() & UNMAPPED != 0;
-    mate_fields(record, mate, mate_unmapped);
-    record.set_template_length(mate.template_length().wrapping_neg());
-    set_mate_cigar(
-        record,
-        (mate_cigar && !mate_unmapped).then(|| cigar_string(mate)),
-    )?;
-    set_tag_int(record, *b"MQ", Some(i64::from(mate.mapping_quality())))
-}
-
 /// Two distinct records of `group` at once.
 fn two(group: &mut [RawRecord], i: usize, j: usize) -> (&mut RawRecord, &mut RawRecord) {
     if i < j {
@@ -534,7 +406,7 @@ fn set_mates(
             } else {
                 &first_record
             };
-            set_supplementary_mate(record, mate, mate_cigar)?;
+            set_mate_info_on_supplemental(record, mate, mate_cigar)?;
         }
     }
     Ok(())

@@ -1938,3 +1938,54 @@ bam_to_bfq <- function(input, analysis_dir, flowcell_barcode = NULL, lane = NULL
 mark_illumina_adapters <- function(input, output = NULL, metrics, min_match_bases_se = NULL, min_match_bases_pe = NULL, max_error_rate_se = NULL, max_error_rate_pe = NULL, adapters = NULL, five_prime_adapter = NULL, three_prime_adapter = NULL, adapter_truncation_length = NULL, prune_adapter_list_after_this_many_adapters_seen = NULL, num_adapters_to_keep = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
   .bm_tool("MarkIlluminaAdapters", list(INPUT = input, OUTPUT = output, METRICS = metrics, MIN_MATCH_BASES_SE = min_match_bases_se, MIN_MATCH_BASES_PE = min_match_bases_pe, MAX_ERROR_RATE_SE = max_error_rate_se, MAX_ERROR_RATE_PE = max_error_rate_pe, ADAPTERS = adapters, FIVE_PRIME_ADAPTER = five_prime_adapter, THREE_PRIME_ADAPTER = three_prime_adapter, ADAPTER_TRUNCATION_LENGTH = adapter_truncation_length, PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN = prune_adapter_list_after_this_many_adapters_seen, NUM_ADAPTERS_TO_KEEP = num_adapters_to_keep, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' MergeBamAlignment: no rows; OUTPUT gets the reads of UNMAPPED_BAM with the alignments
+#' of ALIGNED_BAM (or READ1_ALIGNED_BAM and READ2_ALIGNED_BAM) matched by read name, the
+#' uBAM's tags and read groups kept, adapters clipped from XT, overlapping mates clipped,
+#' mate fields set, and NM, MD and UQ recomputed on coordinate output: a BAM, SAM text for
+#' a name ending in .sam, or a CRAM for one ending in .cram.
+#' @param unmapped_bam character (Picard UNMAPPED_BAM)
+#' @param output character (Picard OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param aligned_bam character vector (Picard ALIGNED_BAM)
+#' @param read1_aligned_bam character vector (Picard READ1_ALIGNED_BAM)
+#' @param read2_aligned_bam character vector (Picard READ2_ALIGNED_BAM)
+#' @param program_record_id character (Picard PROGRAM_RECORD_ID)
+#' @param program_group_version character (Picard PROGRAM_GROUP_VERSION)
+#' @param program_group_command_line character (Picard PROGRAM_GROUP_COMMAND_LINE)
+#' @param program_group_name character (Picard PROGRAM_GROUP_NAME)
+#' @param jump_size integer (Picard JUMP_SIZE)
+#' @param clip_adapters logical (Picard CLIP_ADAPTERS)
+#' @param is_bisulfite_sequence logical (Picard IS_BISULFITE_SEQUENCE)
+#' @param aligned_reads_only logical (Picard ALIGNED_READS_ONLY)
+#' @param max_insertions_or_deletions integer (Picard MAX_INSERTIONS_OR_DELETIONS)
+#' @param attributes_to_retain character vector (Picard ATTRIBUTES_TO_RETAIN)
+#' @param attributes_to_remove character vector (Picard ATTRIBUTES_TO_REMOVE)
+#' @param attributes_to_reverse character vector (Picard ATTRIBUTES_TO_REVERSE)
+#' @param attributes_to_reverse_complement character vector (Picard ATTRIBUTES_TO_REVERSE_COMPLEMENT)
+#' @param read1_trim integer (Picard READ1_TRIM)
+#' @param read2_trim integer (Picard READ2_TRIM)
+#' @param expected_orientations character vector (Picard EXPECTED_ORIENTATIONS)
+#' @param aligner_proper_pair_flags logical (Picard ALIGNER_PROPER_PAIR_FLAGS)
+#' @param sort_order character (Picard SORT_ORDER)
+#' @param primary_alignment_strategy character (Picard PRIMARY_ALIGNMENT_STRATEGY)
+#' @param clip_overlapping_reads logical (Picard CLIP_OVERLAPPING_READS)
+#' @param hard_clip_overlapping_reads logical (Picard HARD_CLIP_OVERLAPPING_READS)
+#' @param include_secondary_alignments logical (Picard INCLUDE_SECONDARY_ALIGNMENTS)
+#' @param add_mate_cigar logical (Picard ADD_MATE_CIGAR)
+#' @param unmap_contaminant_reads logical (Picard UNMAP_CONTAMINANT_READS)
+#' @param min_unclipped_bases integer (Picard MIN_UNCLIPPED_BASES)
+#' @param matching_dictionary_tags character vector (Picard MATCHING_DICTIONARY_TAGS)
+#' @param unmapped_read_strategy character (Picard UNMAPPED_READ_STRATEGY)
+#' @param add_pg_tag_to_reads logical (Picard ADD_PG_TAG_TO_READS)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+merge_bam_alignment <- function(unmapped_bam, output, reference_sequence, aligned_bam = NULL, read1_aligned_bam = NULL, read2_aligned_bam = NULL, program_record_id = NULL, program_group_version = NULL, program_group_command_line = NULL, program_group_name = NULL, jump_size = NULL, clip_adapters = NULL, is_bisulfite_sequence = NULL, aligned_reads_only = NULL, max_insertions_or_deletions = NULL, attributes_to_retain = NULL, attributes_to_remove = NULL, attributes_to_reverse = NULL, attributes_to_reverse_complement = NULL, read1_trim = NULL, read2_trim = NULL, expected_orientations = NULL, aligner_proper_pair_flags = NULL, sort_order = NULL, primary_alignment_strategy = NULL, clip_overlapping_reads = NULL, hard_clip_overlapping_reads = NULL, include_secondary_alignments = NULL, add_mate_cigar = NULL, unmap_contaminant_reads = NULL, min_unclipped_bases = NULL, matching_dictionary_tags = NULL, unmapped_read_strategy = NULL, add_pg_tag_to_reads = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, validation_stringency = NULL) {
+  .bm_tool("MergeBamAlignment", list(UNMAPPED_BAM = unmapped_bam, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, ALIGNED_BAM = aligned_bam, READ1_ALIGNED_BAM = read1_aligned_bam, READ2_ALIGNED_BAM = read2_aligned_bam, PROGRAM_RECORD_ID = program_record_id, PROGRAM_GROUP_VERSION = program_group_version, PROGRAM_GROUP_COMMAND_LINE = program_group_command_line, PROGRAM_GROUP_NAME = program_group_name, JUMP_SIZE = jump_size, CLIP_ADAPTERS = clip_adapters, IS_BISULFITE_SEQUENCE = is_bisulfite_sequence, ALIGNED_READS_ONLY = aligned_reads_only, MAX_INSERTIONS_OR_DELETIONS = max_insertions_or_deletions, ATTRIBUTES_TO_RETAIN = attributes_to_retain, ATTRIBUTES_TO_REMOVE = attributes_to_remove, ATTRIBUTES_TO_REVERSE = attributes_to_reverse, ATTRIBUTES_TO_REVERSE_COMPLEMENT = attributes_to_reverse_complement, READ1_TRIM = read1_trim, READ2_TRIM = read2_trim, EXPECTED_ORIENTATIONS = expected_orientations, ALIGNER_PROPER_PAIR_FLAGS = aligner_proper_pair_flags, SORT_ORDER = sort_order, PRIMARY_ALIGNMENT_STRATEGY = primary_alignment_strategy, CLIP_OVERLAPPING_READS = clip_overlapping_reads, HARD_CLIP_OVERLAPPING_READS = hard_clip_overlapping_reads, INCLUDE_SECONDARY_ALIGNMENTS = include_secondary_alignments, ADD_MATE_CIGAR = add_mate_cigar, UNMAP_CONTAMINANT_READS = unmap_contaminant_reads, MIN_UNCLIPPED_BASES = min_unclipped_bases, MATCHING_DICTIONARY_TAGS = matching_dictionary_tags, UNMAPPED_READ_STRATEGY = unmapped_read_strategy, ADD_PG_TAG_TO_READS = add_pg_tag_to_reads, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency))
+}

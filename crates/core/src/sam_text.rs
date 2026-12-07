@@ -48,6 +48,7 @@ mod parse;
 mod read;
 mod write;
 
+pub(crate) use parse::cigar_errors;
 pub use parse::{LineParser, parse_cigar};
 pub use read::{Reader, RecordStream, Records, WideNames};
 pub(crate) use read::{clean_header_line, held_bytes};

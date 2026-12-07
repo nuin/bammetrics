@@ -1209,6 +1209,8 @@ fn every_registry_tool_is_in_the_matrix() {
     // tests/lift_over_interval_list.rs compares its spellings.
     // LiftoverVcf needs a chain, a target FASTA and a reject file:
     // tests/liftover_vcf.rs compares its spellings.
+    // MergeBamAlignment writes only a BAM or SAM text and reads no INPUT:
+    // tests/merge_bam_alignment.rs compares its spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
         "FifoBuffer",
@@ -1219,13 +1221,14 @@ fn every_registry_tool_is_in_the_matrix() {
         "MergePedIntoVcf",
         "LiftOverIntervalList",
         "LiftoverVcf",
+        "MergeBamAlignment",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 99);
+    assert_eq!(classes.len(), 100);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

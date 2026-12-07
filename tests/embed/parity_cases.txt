@@ -1,4 +1,4 @@
-# 741 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 758 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -192,6 +192,7 @@ error_chain_materialize_no_index
 error_chain_materialize_output
 error_chain_materialize_value
 error_chain_materialize_write_option
+error_chain_merge_bam_alignment
 error_chain_merge_ped_on_bam
 error_chain_merge_vcfs
 error_chain_merge_vcfs_on_bam
@@ -362,6 +363,14 @@ error_mark_illumina_adapters_lone_mate
 error_mark_illumina_adapters_lower_case
 error_mark_illumina_adapters_one_custom
 error_mark_illumina_adapters_renamed_mate
+error_merge_bam_alignment_dictionary
+error_merge_bam_alignment_earliest_fragment
+error_merge_bam_alignment_mapped_ubam
+error_merge_bam_alignment_matching_tags
+error_merge_bam_alignment_min_unclipped
+error_merge_bam_alignment_program
+error_merge_bam_alignment_trim
+error_merge_bam_alignment_xb
 error_merge_ped_into_vcf_missing_ped
 error_merge_ped_into_vcf_output_is_input
 error_merge_ped_into_vcf_two_samples
@@ -612,6 +621,14 @@ picard_mark_illumina_adapters_prune
 picard_mark_illumina_adapters_single_sam
 picard_mark_illumina_adapters_unsigned
 picard_mean_quality_by_cycle_stdout
+picard_merge_bam_alignment
+picard_merge_bam_alignment_contaminants
+picard_merge_bam_alignment_hard_clip
+picard_merge_bam_alignment_no_clip
+picard_merge_bam_alignment_program
+picard_merge_bam_alignment_queryname
+picard_merge_bam_alignment_sam
+picard_merge_bam_alignment_separate_ends
 picard_merge_ped_into_vcf
 picard_merge_ped_into_vcf_gz
 picard_merge_sam_files

@@ -1,0 +1,13 @@
+## argv
+MergeBamAlignment
+UNMAPPED_BAM=tests/data/merge_alignment/ubam.bam
+ALIGNED_BAM=tests/data/merge_alignment/aligned.bam
+R=tests/data/merge_alignment/ref.fa
+O=OUT/merged.bam
+MATCHING_DICTIONARY_TAGS=null
+MATCHING_DICTIONARY_TAGS=LN
+## exit
+1
+## stdout
+## stderr
+bammetrics: Both M5 and LN must be matched when merging dictionaries. Found: LN

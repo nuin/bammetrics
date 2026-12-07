@@ -36,30 +36,56 @@ use crate::bam_raw::RawRecord;
 use crate::error::{Error, Result};
 use crate::header_merge::{HeaderMerger, MergeOrder, Merger, RecordSource, SortOrder};
 use crate::java_random::JavaRandom;
+use crate::metric::ToolOutput;
 use crate::pass;
 use crate::record_edit;
 use crate::reference::Reference;
+use crate::registry::{Invocation, Tool};
 use crate::sam_order::Order;
 use crate::sam_sort::{Limits, RecordSorter};
 use crate::sam_text::Stringency;
 use crate::spill::TempDir;
 
+mod contaminant;
 mod header;
 mod hits;
 mod inputs;
 mod options;
+mod overlap;
 mod sink;
 mod strategy;
+mod transfer;
 mod walk;
 
 pub use header::{merge_dictionaries, merged_header};
 pub use hits::HitsForInsert;
 pub use options::{DEFAULT_RECORDS_IN_RAM, OPTIONS, Options, Strategy, UnmappingStrategy};
 pub use strategy::pick_primary;
+pub use transfer::{PicardTransfer, fix_nm_md_uq, make_read_unmapped};
 pub use walk::{Context, Counts, walk};
 
 use inputs::{Empty, Merged, SeparateEnds, Sorted, StreamSource, assert_same_dictionary};
 use sink::Sink;
+
+pub const TOOL: Tool = Tool {
+    name: "MergeBamAlignment",
+    summary: "no rows; OUTPUT gets the reads of UNMAPPED_BAM with the alignments of ALIGNED_BAM \
+              (or READ1_ALIGNED_BAM and READ2_ALIGNED_BAM) matched by read name, the uBAM's \
+              tags and read groups kept, adapters clipped from XT, overlapping mates clipped, \
+              mate fields set, and NM, MD and UQ recomputed on coordinate output: a BAM, SAM \
+              text for a name ending in .sam, or a CRAM for one ending in .cram.",
+    options: OPTIONS,
+    run: run_tool,
+    collector: None,
+    status: None,
+};
+
+fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
+    let opts = Options::from_invocation(inv)?;
+    let mut transfer = PicardTransfer::new(&opts);
+    run_with(&opts, &mut transfer)?;
+    Ok(ToolOutput::NONE)
+}
 
 /// What one merged record takes from its alignment: Picard's
 /// `transferAlignmentInfoToFragment` and `transferAlignmentInfoToPairedRead`.

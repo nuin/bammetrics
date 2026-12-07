@@ -1,8 +1,11 @@
 //! `HitsForInsert`: the aligned records of one read name, the hits of
 //! each end lined up by index, and the supplementary records apart.
 
-use crate::bam_raw::{Fields, RawRecord, TagValue};
-use crate::error::{Error, Result};
+use crate::bam_raw::{RawRecord, TagValue};
+pub(crate) use crate::cigar_util::{
+    cigar_maps_no_bases_to_ref, replace_hard_with_soft_clips, set_tag,
+};
+use crate::error::Result;
 use crate::sam_order::hit_index;
 
 pub(crate) const PAIRED: u16 = 0x1;
@@ -164,80 +167,4 @@ fn sort_by_hit_index(list: &mut [Option<RawRecord>]) -> Result<()> {
 pub(crate) fn set_secondary(record: &mut RawRecord, secondary: bool) {
     let flags = record.flags() & !SECONDARY;
     record.set_flags(if secondary { flags | SECONDARY } else { flags });
-}
-
-/// `setAttribute(tag, value)`, `None` removing it.
-pub(crate) fn set_tag(record: &mut RawRecord, tag: [u8; 2], value: Option<TagValue>) -> Result<()> {
-    let mut tags = record.tags().map_err(Error::Record)?;
-    match value {
-        Some(value) => tags.set(tag, value),
-        None if tags.get(tag).is_none() => return Ok(()),
-        None => tags.remove(tag),
-    }
-    record.set_tags(&tags).map_err(Error::Record)
-}
-
-/// `MultiHitAlignedReadIterator.replaceHardWithSoftClips`: a leading or
-/// trailing `H` becomes `S`, the bases padded with `N` and the qualities
-/// with 2 at that end. Only the CIGAR and the read length of the aligned
-/// record reach the output; the bases come from the unmapped read.
-pub(crate) fn replace_hard_with_soft_clips(record: &mut RawRecord) -> Result<()> {
-    if record.flags() & UNMAPPED != 0 {
-        return Ok(());
-    }
-    let mut cigar: Vec<(u32, u8)> = record.cigar().collect();
-    let Some(&(first_len, first_op)) = cigar.first() else {
-        return Ok(());
-    };
-    const H: u8 = 5;
-    const S: u8 = 4;
-    let start = if first_op == H { first_len } else { 0 };
-    let end = match cigar.last() {
-        Some(&(len, H)) if cigar.len() > 1 => len,
-        _ => 0,
-    };
-    if start + end == 0 {
-        return Ok(());
-    }
-    let old_bases = record.bases();
-    let old_quals = record.qualities();
-    let has_quals = old_quals.first().is_some_and(|q| *q != 0xFF);
-    let length = old_bases.len() + (start + end) as usize;
-    let mut bases = vec![b'N'; length];
-    bases[start as usize..start as usize + old_bases.len()].copy_from_slice(&old_bases);
-    let mut quals = vec![2u8; length];
-    if has_quals {
-        quals[start as usize..start as usize + old_quals.len()].copy_from_slice(old_quals);
-    }
-    if start > 0 {
-        cigar[0] = (start, S);
-    }
-    if end > 0 {
-        let last = cigar.len() - 1;
-        cigar[last] = (end, S);
-    }
-    let tags = record.tags().map_err(Error::Record)?;
-    let rebuilt = RawRecord::from_fields(&Fields {
-        name: record.name(),
-        flags: record.flags(),
-        reference_id: record.reference_id(),
-        alignment_start: record.alignment_start(),
-        mapping_quality: record.mapping_quality(),
-        cigar: &cigar,
-        mate_reference_id: record.mate_reference_id(),
-        mate_alignment_start: record.mate_alignment_start(),
-        template_length: record.template_length(),
-        bases: &bases,
-        qualities: Some(&quals),
-        tags: &tags,
-    })
-    .map_err(Error::Record)?;
-    *record = rebuilt;
-    Ok(())
-}
-
-/// `SAMUtils.cigarMapsNoBasesToRef`: no element consumes both read and
-/// reference bases (`M`, `=`, `X`).
-pub(crate) fn cigar_maps_no_bases_to_ref(cigar: impl IntoIterator<Item = (u32, u8)>) -> bool {
-    !cigar.into_iter().any(|(_, op)| matches!(op, 0 | 7 | 8))
 }

@@ -352,7 +352,7 @@ mod tests {
         let names: Vec<&str> = tools.iter().map(|t| text(t, "verb")).collect();
         let expected: Vec<&str> = VERBS.iter().map(|v| v.name).collect();
         assert_eq!(names, expected);
-        assert_eq!(tools.len(), 99);
+        assert_eq!(tools.len(), 100);
         let members: Vec<&str> = doc
             .as_object()
             .expect("object")

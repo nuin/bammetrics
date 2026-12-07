@@ -537,6 +537,24 @@ pub const VERBS: &[Verb] = &[
         ..verb("mark-illumina-adapters", "MarkIlluminaAdapters", Files::Bam)
     },
     Verb {
+        input: "unmapped BAM",
+        about: Some(
+            "merges an unmapped BAM with its alignments as Picard's MergeBamAlignment does: \
+             each read of --unmapped-bam (query-name order) takes the hits of --aligned-bam \
+             (or --read1-aligned-bam and --read2-aligned-bam) with its name, keeps its own \
+             tags and read group, is clipped at its XT adapter position and where it overlaps \
+             its mate, and gets its mate fields; -o is sorted by --sort-order (default \
+             coordinate, where NM, MD and UQ are computed again from -R).",
+        ),
+        writes: "BAM",
+        reads: &["ALIGNED_BAM", "READ1_ALIGNED_BAM", "READ2_ALIGNED_BAM"],
+        usage: Some((
+            "--unmapped-bam U.bam --aligned-bam A.bam -R REF.fa -o OUT.bam",
+            "UNMAPPED_BAM=... ALIGNED_BAM=... R=... OUTPUT=... [KEY=VALUE ...]",
+        )),
+        ..verb("merge-bam-alignment", "MergeBamAlignment", Files::Bam)
+    },
+    Verb {
         about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \

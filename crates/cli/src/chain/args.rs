@@ -455,6 +455,18 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
             verb.name
         ));
     }
+    if verb.class == bammetrics_core::merge_bam_alignment::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads an unmapped BAM and aligned BAMs together, and a chain hands on \
+             the records of one stream: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on the files: bammetrics {} --unmapped-bam u.bam --aligned-bam a.bam -R \
+             ref.fa -o merged.bam",
+            verb.name
+        ));
+    }
     if verb.class == bammetrics_core::merge_vcfs::TOOL.name {
         return usage(format!(
             "{place}: {} reads several VCFs and merges their records, and a chain hands on the \
