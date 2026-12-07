@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.41.0
+
+Wave W24: Picard's mate-CIGAR duplicate marking, the Picard tools MarkDuplicatesWithMateCigar and SimpleMarkDuplicatesWithMateCigar, and the Q8 site-set note. Filled by the last task of the wave.
+
 ## 0.40.0
 
 Wave W23: Picard's adapter clipping (`ClippingUtility`, `AdapterMarker`, the nine `IlluminaAdapterPair` values) and the Picard tools MarkIlluminaAdapters and MergeBamAlignment. 100 registry tools (98 at 0.39.0). Decisions D370 to D384 in docs/07. `chain_positions.rs` lists 57 steps and 43 refusals (56 and 42). Python's `step` keeps 72 names (71).

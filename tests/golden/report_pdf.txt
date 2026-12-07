@@ -9,7 +9,7 @@ OUT
 ## exit
 0
 ## stdout
-1 sample, preset generic v1 (6dd89e), bammetrics 0.40.0
+1 sample, preset generic v1 (6dd89e), bammetrics 0.41.0
 PASS        NA12878  6 pass
 wrote 4 files to OUT, index OUT/index.html
 ## stderr
@@ -20,7 +20,7 @@ wrote 4 files to OUT, index OUT/index.html
 ## file NA12878.verdict.json
 {
   "schema": "bammetrics.verdict/1",
-  "tool_version": "0.40.0",
+  "tool_version": "0.41.0",
   "sample": "NA12878",
   "preset": {
     "name": "generic",
