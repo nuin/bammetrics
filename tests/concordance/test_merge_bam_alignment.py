@@ -1,0 +1,328 @@
+"""MergeBamAlignment against Picard 3.5.0.
+
+Each read of `UNMAPPED_BAM` takes the hits of the aligned file with its name: the
+aligner's tags that are not reserved, the alignment fields, the reverse complement on the
+reverse strand, soft clips for trimmed and unwritten bases, the adapter clip from `XT`, the
+overlap clip, the mate fields and the proper-pair flag; coordinate output gets `NM`, `MD`
+and `UQ` again from `R`. Every case goes through `compare.compare_bam`: the header lines
+(`@PG` by `ID` and `PP`), and every record as samtools prints it.
+
+Inputs: corpus t1, t2 (paired) and t3 (single end) from `merge_alignment_bams.py`
+(RevertSam, adapters planted by `adapter_reads.py`, Picard MarkIlluminaAdapters, SamToFastq,
+bwa mem, unsorted as bwa writes it, so every tier run goes through Picard's retry), and the
+fixtures of `tests/data/merge_alignment` (`make_merge_alignment_fixtures.py`). The exit
+criterion of docs/07 row W23 is `test_default_on_tiers` with `test_options_on_tiers`:
+every option equal on the three aligned inputs, and `test_xt_clip_on_tiers`: every record
+whose uBAM read carried `XT` equal with and without `CLIP_ADAPTERS`.
+"""
+import subprocess
+from pathlib import Path
+
+import pytest
+
+import merge_alignment_bams
+from cases import BAMMETRICS, FIXTURES
+from compare import compare_bam, sam_view
+from conftest import RESULTS
+from run_picard import picard_env
+
+TOOL = "MergeBamAlignment"
+DATA = FIXTURES / "merge_alignment"
+REF = DATA / "ref.fa"
+CORPUS_REF = Path(__file__).resolve().parents[2] / "tests" / "corpus" / "out" / "reference.fa"
+
+# Values seen per column over every equal run, for the distinct-value gate.
+SEEN = {"flag": set(), "cigar": set(), "mapq": set(), "tlen": set(), "nm": set()}
+
+
+def tier(name):
+    return merge_alignment_bams.build(name)
+
+
+def note(written, label):
+    if written.outcome == "equal":
+        for line in written.records:
+            fields = line.split("\t")
+            SEEN["flag"].add(fields[1])
+            SEEN["mapq"].add(fields[4])
+            SEEN["cigar"].add(fields[5])
+            SEEN["tlen"].add(fields[8])
+            SEEN["nm"].update(f for f in fields[11:] if f.startswith("NM:i:"))
+        detail = f"{len(written.records)} records equal"
+    else:
+        detail = "both fail"
+    RESULTS.append((f"{TOOL} {label}", len(written.records), len(written.records), detail))
+
+
+def compare(ubam, aligned, args, label, ref=REF, outcome="equal", suffix=".bam",
+            input_key="ALIGNED_BAM"):
+    """Both tools on one uBAM and its aligned files."""
+    full = [f"UNMAPPED_BAM={ubam}", f"R={ref}", *args]
+    written = compare_bam(TOOL, aligned, full, full, outcome=outcome, label=label,
+                          input_key=input_key, suffix=suffix, reference=ref)
+    note(written, label)
+    return written
+
+
+def fixture(aligned, args=(), label=None, ubam="ubam.bam", outcome="equal", suffix=".bam"):
+    return compare(DATA / ubam, [DATA / aligned], list(args),
+                   label or f"{aligned} {' '.join(args)}", outcome=outcome, suffix=suffix)
+
+
+def on_tier(name, args, label=None):
+    built = tier(name)
+    return compare(built / "marked.bam", [built / "aligned.bam"], list(args),
+                   label or f"{name} {' '.join(args)}", ref=CORPUS_REF)
+
+
+def run(side, args):
+    if side == "picard":
+        return subprocess.run(["picard", TOOL, *args, "VERBOSITY=ERROR", "QUIET=true"],
+                              env=picard_env(), capture_output=True, text=True)
+    return subprocess.run([str(BAMMETRICS), TOOL, *args], capture_output=True, text=True)
+
+
+ORDERS = ["SORT_ORDER=coordinate", "SORT_ORDER=queryname"]
+
+# Each option of the tool, the default left out.
+OPTIONS = [
+    ["CLIP_ADAPTERS=false"],
+    ["IS_BISULFITE_SEQUENCE=true"],
+    ["ALIGNED_READS_ONLY=true"],
+    ["MAX_INSERTIONS_OR_DELETIONS=-1"],
+    ["MAX_INSERTIONS_OR_DELETIONS=0"],
+    ["MAX_INSERTIONS_OR_DELETIONS=2"],
+    ["ATTRIBUTES_TO_RETAIN=XS"],
+    ["ATTRIBUTES_TO_REMOVE=AS"],
+    ["ATTRIBUTES_TO_RETAIN=XS", "ATTRIBUTES_TO_REMOVE=XS"],
+    ["RV=null", "RV=XA"],
+    ["RC=null", "RC=SA"],
+    ["EXPECTED_ORIENTATIONS=FR", "EXPECTED_ORIENTATIONS=RF"],
+    ["EXPECTED_ORIENTATIONS=TANDEM"],
+    ["JUMP_SIZE=3000"],
+    ["ALIGNER_PROPER_PAIR_FLAGS=true"],
+    ["PRIMARY_ALIGNMENT_STRATEGY=BestEndMapq"],
+    ["PRIMARY_ALIGNMENT_STRATEGY=MostDistant"],
+    ["CLIP_OVERLAPPING_READS=false"],
+    ["HARD_CLIP_OVERLAPPING_READS=true"],
+    ["INCLUDE_SECONDARY_ALIGNMENTS=false"],
+    ["ADD_MATE_CIGAR=false"],
+    ["UNMAP_CONTAMINANT_READS=true", "MIN_UNCLIPPED_BASES=60"],
+    ["MATCHING_DICTIONARY_TAGS=M5", "MATCHING_DICTIONARY_TAGS=LN",
+     "MATCHING_DICTIONARY_TAGS=UR"],
+    ["ADD_PG_TAG_TO_READS=false"],
+    ["PROGRAM_RECORD_ID=myal", "PROGRAM_GROUP_VERSION=1.0", "PROGRAM_GROUP_COMMAND_LINE=x y",
+     "PROGRAM_GROUP_NAME=nm"],
+    ["PAIRED_RUN=false"],
+]
+
+STRATEGIES = ["COPY_TO_TAG", "DO_NOT_CHANGE", "DO_NOT_CHANGE_INVALID", "MOVE_TO_TAG"]
+
+
+@pytest.mark.parametrize("name", ["t1", "t2", "t3"])
+def test_default_on_tiers(name):
+    on_tier(name, [], f"{name} default")
+
+
+@pytest.mark.parametrize("name", ["t1", "t2", "t3"])
+@pytest.mark.parametrize("order", ORDERS + ["SORT_ORDER=unsorted"])
+def test_orders_on_tiers(name, order):
+    on_tier(name, [order])
+
+
+@pytest.mark.parametrize("name", ["t1", "t2", "t3"])
+@pytest.mark.parametrize("args", OPTIONS, ids=lambda a: "_".join(a))
+@pytest.mark.parametrize("order", ORDERS)
+def test_options_on_tiers(name, args, order):
+    on_tier(name, [*args, order])
+
+
+@pytest.mark.parametrize("name", ["t1", "t2", "t3"])
+@pytest.mark.parametrize("strategy", STRATEGIES)
+@pytest.mark.parametrize("minimum", [32, 60])
+def test_contaminants_on_tiers(name, strategy, minimum):
+    on_tier(name, ["UNMAP_CONTAMINANT_READS=true", f"MIN_UNCLIPPED_BASES={minimum}",
+                   f"UNMAPPED_READ_STRATEGY={strategy}"])
+
+
+def test_strategies_on_tiers():
+    """BestMapq on t1; EarliestFragment equal on t3 (single end) and failing as Picard fails
+    on t2, whose paired groups have several hits; on t1 no group needs a choice."""
+    on_tier("t1", ["PRIMARY_ALIGNMENT_STRATEGY=BestMapq"])
+    on_tier("t3", ["PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment"])
+    on_tier("t1", ["PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment"])
+    built = tier("t2")
+    compare(built / "marked.bam", [built / "aligned.bam"],
+            ["PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment"], "t2 EarliestFragment",
+            ref=CORPUS_REF, outcome="fail")
+
+
+@pytest.mark.parametrize("name", ["t1", "t2"])
+@pytest.mark.parametrize("order", ORDERS)
+def test_separate_ends_on_tiers(name, order):
+    built = tier(name)
+    compare(built / "marked.bam", [built / "r1.aligned.bam"],
+            [f"READ2_ALIGNED_BAM={built / 'r2.aligned.bam'}", order], f"{name} R1/R2 {order}",
+            ref=CORPUS_REF, input_key="READ1_ALIGNED_BAM")
+
+
+@pytest.mark.parametrize("name", ["t1", "t2", "t3"])
+def test_xt_clip_on_tiers(name):
+    """Every record whose uBAM read carries XT: equal with and without the clip, and some
+    clipped. A clip may unmap a supplementary record, which is then not written, so the
+    counts may differ."""
+    clipped = on_tier(name, [], f"{name} XT clip")
+    kept = on_tier(name, ["CLIP_ADAPTERS=false"], f"{name} XT kept")
+    xt = [line for line in clipped.records if "\tXT:i:" in line]
+    assert xt, f"{name}: no record with XT"
+    assert any("S" in line.split("\t")[5] for line in xt)
+    assert [line for line in kept.records if "\tXT:i:" in line]
+
+
+def test_retry_on_unsorted_aligned():
+    """bwa's output is out of queryname order: both tools sort it and walk again."""
+    fixture("aligned.bam")
+    on_tier("t1", ["PRIMARY_ALIGNMENT_STRATEGY=BestMapq", "SORT_ORDER=queryname"],
+            "t1 retry queryname")
+
+
+HAND_BUILT = [
+    ("aligned.bam", []),
+    ("aligned.bam", ["SORT_ORDER=queryname"]),
+    ("aligned.bam", ["SORT_ORDER=unsorted"]),
+    ("aligned.bam", ["SORT_ORDER=unknown"]),
+    ("aligned.bam", ["SORT_ORDER=duplicate"]),
+    ("aligned.bam", ["CLIP_ADAPTERS=false", "CLIP_OVERLAPPING_READS=false"]),
+    ("aligned.bam", ["HARD_CLIP_OVERLAPPING_READS=true"]),
+    ("aligned.bam", ["HARD_CLIP_OVERLAPPING_READS=true", "SORT_ORDER=queryname"]),
+    ("aligned.bam", ["IS_BISULFITE_SEQUENCE=true"]),
+    ("aligned.bam", ["ADD_MATE_CIGAR=false"]),
+    ("aligned.bam", ["ALIGNED_READS_ONLY=true", "INCLUDE_SECONDARY_ALIGNMENTS=false"]),
+    ("multi_hits.sam", []),
+    ("multi_hits.sam", ["SORT_ORDER=queryname"]),
+    ("multi_hits.sam", ["PRIMARY_ALIGNMENT_STRATEGY=BestEndMapq"]),
+    ("multi_hits.sam", ["PRIMARY_ALIGNMENT_STRATEGY=MostDistant"]),
+    ("primaries.sam", []),
+    ("primaries.sam", ["SORT_ORDER=queryname"]),
+    ("fragments.sam", ["PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment"]),
+    ("fragments.sam", ["PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment", "SORT_ORDER=queryname"]),
+    ("fragments.sam", []),
+    ("chimera.sam", []),
+    ("chimera.sam", ["SORT_ORDER=queryname"]),
+    ("chimera.sam", ["PRIMARY_ALIGNMENT_STRATEGY=MostDistant"]),
+    ("chimera.sam", ["ADD_MATE_CIGAR=false"]),
+    ("indels.sam", []),
+    ("indels.sam", ["MAX_INSERTIONS_OR_DELETIONS=2"]),
+    ("indels.sam", ["MAX_INSERTIONS_OR_DELETIONS=0"]),
+    ("indels.sam", ["MAX_INSERTIONS_OR_DELETIONS=-1"]),
+    ("overlap.sam", []),
+    ("overlap.sam", ["SORT_ORDER=queryname"]),
+    ("overlap.sam", ["HARD_CLIP_OVERLAPPING_READS=true"]),
+    ("overlap.sam", ["HARD_CLIP_OVERLAPPING_READS=true", "SORT_ORDER=queryname"]),
+    ("overlap.sam", ["CLIP_ADAPTERS=false", "HARD_CLIP_OVERLAPPING_READS=true"]),
+    ("overlap.sam", ["CLIP_OVERLAPPING_READS=false"]),
+    ("trimmed.sam", ["READ1_TRIM=5", "READ2_TRIM=3"]),
+    ("trimmed.sam", ["READ1_TRIM=5", "READ2_TRIM=3", "SORT_ORDER=queryname"]),
+    ("dict_tags.sam", []),
+    ("dict_tags.sam", ["MATCHING_DICTIONARY_TAGS=M5", "MATCHING_DICTIONARY_TAGS=LN",
+                       "MATCHING_DICTIONARY_TAGS=SP"]),
+    ("aligned.bam", ["PROGRAM_RECORD_ID=myal", "PROGRAM_GROUP_VERSION=1.0",
+                     "PROGRAM_GROUP_COMMAND_LINE=x y", "PROGRAM_GROUP_NAME=nm"]),
+    ("aligned.bam", ["ADD_PG_TAG_TO_READS=false"]),
+    ("aligned.bam", ["ATTRIBUTES_TO_RETAIN=XS", "ATTRIBUTES_TO_REMOVE=AS"]),
+    ("aligned.bam", ["RV=null", "RC=null"]),
+    ("aligned.bam", ["RC=OQ"]),
+    ("aligned.bam", ["EXPECTED_ORIENTATIONS=RF"]),
+    ("aligned.bam", ["ALIGNER_PROPER_PAIR_FLAGS=true"]),
+] + [
+    ("contaminants.sam", ["UNMAP_CONTAMINANT_READS=true", f"MIN_UNCLIPPED_BASES={m}",
+                          f"UNMAPPED_READ_STRATEGY={s}", order])
+    for s in STRATEGIES for m in (32, 60) for order in ORDERS
+]
+
+
+@pytest.mark.parametrize("aligned,args", HAND_BUILT, ids=lambda x: str(x))
+def test_hand_built(aligned, args):
+    """Equal records, or both fail where Picard fails (duplicate order)."""
+    fixture(aligned, args, outcome="same")
+
+
+def test_sam_output():
+    fixture("aligned.bam", [], "aligned.bam .sam", suffix=".sam")
+    fixture("aligned.bam", ["SORT_ORDER=queryname"], "aligned.bam queryname .sam", suffix=".sam")
+
+
+def tags_sorted(line):
+    """A SAM line with its optional fields sorted: htsjdk's CRAM writer stores `RG` as a
+    read group index, so `RG` comes back last from Picard's CRAM (decision D209)."""
+    fields = line.split("\t")
+    return "\t".join(fields[:11] + sorted(fields[11:]))
+
+
+@pytest.mark.parametrize("order", ORDERS)
+def test_cram_output(order, tmp_path):
+    """CRAM output: every record equal with its tags sorted."""
+    lines = {}
+    for side in ("picard", "bammetrics"):
+        out = tmp_path / f"{side}.cram"
+        done = run(side, [f"UNMAPPED_BAM={DATA / 'ubam.bam'}",
+                          f"ALIGNED_BAM={DATA / 'aligned.bam'}", f"R={REF}", f"O={out}", order])
+        assert done.returncode == 0, f"{side}: {done.stderr[-800:]}"
+        lines[side] = [tags_sorted(line) for line in sam_view(out, False, REF)]
+    assert lines["picard"] == lines["bammetrics"]
+    RESULTS.append((f"{TOOL} aligned.bam CRAM {order}", len(lines["picard"]),
+                    len(lines["picard"]), "records equal, tags sorted"))
+
+
+def test_separate_ends_fixture():
+    compare(DATA / "ubam.bam", [DATA / "r1.aligned.bam"],
+            [f"READ2_ALIGNED_BAM={DATA / 'r2.aligned.bam'}"], "r1/r2 fixture",
+            input_key="READ1_ALIGNED_BAM")
+
+
+ERRORS = [
+    ("ubam.bam", "dict_mismatch.sam", []),
+    ("ubam_mapped.sam", "aligned.bam", []),
+    ("ubam_xb.sam", "overlap.sam", ["HARD_CLIP_OVERLAPPING_READS=true"]),
+    ("ubam.bam", "aligned.bam", ["MATCHING_DICTIONARY_TAGS=null", "MATCHING_DICTIONARY_TAGS=LN"]),
+    ("ubam.bam", "aligned.bam", ["PROGRAM_RECORD_ID=x"]),
+    ("ubam.bam", "aligned.bam", ["MIN_UNCLIPPED_BASES=-1"]),
+    ("ubam.bam", "multi_hits.sam", ["PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment"]),
+    ("ubam.bam", "trimmed.sam", ["READ1_TRIM=50", "READ2_TRIM=50"]),
+]
+
+
+@pytest.mark.parametrize("ubam,aligned,args", ERRORS, ids=lambda x: str(x))
+def test_errors(ubam, aligned, args, tmp_path):
+    """Both tools fail; bammetrics leaves no file and prints Picard's sentence."""
+    out = {side: tmp_path / f"{side}.bam" for side in ("picard", "bammetrics")}
+    done = {}
+    for side in out:
+        done[side] = run(side, [f"UNMAPPED_BAM={DATA / ubam}", f"ALIGNED_BAM={DATA / aligned}",
+                                f"R={REF}", f"O={out[side]}", *args])
+    assert done["picard"].returncode != 0, done["picard"].stderr[-500:]
+    assert done["bammetrics"].returncode != 0, done["bammetrics"].stderr
+    assert not out["bammetrics"].exists()
+    RESULTS.append((f"{TOOL} error {ubam} {aligned} {' '.join(args)}", 0, 0, "both fail"))
+
+
+def test_missing_dict_fails(tmp_path):
+    ref = tmp_path / "ref.fa"
+    ref.write_bytes(REF.read_bytes())
+    (tmp_path / "ref.fa.fai").write_bytes((DATA / "ref.fa.fai").read_bytes())
+    args = [f"UNMAPPED_BAM={DATA / 'ubam.bam'}", f"ALIGNED_BAM={DATA / 'aligned.bam'}",
+            f"R={ref}"]
+    picard = run("picard", [*args, f"O={tmp_path / 'p.bam'}"])
+    ours = run("bammetrics", [*args, f"O={tmp_path / 'b.bam'}"])
+    assert picard.returncode != 0 and ours.returncode != 0
+    assert "Could not find dictionary next to reference file" in picard.stderr
+    assert "Could not find dictionary next to reference file" in ours.stderr
+    assert not (tmp_path / "b.bam").exists()
+
+
+def test_values_are_distinct():
+    """Three distinct values of flag, CIGAR, MAPQ, TLEN and NM over the equal runs."""
+    if not SEEN["flag"]:
+        pytest.skip("no run in this session")
+    for column, values in SEEN.items():
+        assert len(values) >= 3, f"{column}: {sorted(values)[:10]}"
