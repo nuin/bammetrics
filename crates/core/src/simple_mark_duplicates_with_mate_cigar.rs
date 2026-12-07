@@ -248,6 +248,12 @@ pub fn flag_set(set: &mut [Member]) -> Result<()> {
 /// back is flagged again and walked in order. `UmiAwareMarkDuplicatesWithMateCigar`
 /// cuts a set into UMI families.
 pub trait Split {
+    /// Called once with the header of the input (several inputs merged)
+    /// before the first set.
+    fn start(&mut self, _header: &sam::Header) -> Result<()> {
+        Ok(())
+    }
+
     /// The subsets of `set`, in walk order; every member goes to one subset.
     fn split(&mut self, set: Vec<Member>) -> Result<Vec<Vec<Member>>>;
 
@@ -636,6 +642,7 @@ pub fn run_with<S: Split>(
         opts.assume_sort_order,
         |mut stream| {
             check_coordinate(&stream.header)?;
+            split.start(&stream.header)?;
             let header =
                 record_edit::with_version(with_comments(&stream.header, &opts.comments), true);
             let mut out = Out::create(write, &header)?;
@@ -688,7 +695,7 @@ pub fn stage_with<'t, S: Split + Send + 't>(
     frame: &Frame,
     temp: &'t TempDir,
     opts: Options,
-    split: S,
+    mut split: S,
     finish: fn(S, MetricsOutput) -> ToolOutput,
 ) -> Result<Stage<'t>> {
     let mut input = frame.header.clone();
@@ -696,6 +703,7 @@ pub fn stage_with<'t, S: Split + Send + 't>(
         inputs::set_header_tag(&mut input, HeaderTag::SortOrder, order.name());
     }
     check_coordinate(&input)?;
+    split.start(&input)?;
     let header = record_edit::with_version(with_comments(&input, &opts.comments), true);
     Ok(Stage::Barrier(Box::new(Marking {
         split,

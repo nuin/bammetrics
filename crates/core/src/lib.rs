@@ -161,6 +161,8 @@ pub mod text_input;
 pub mod timsort;
 pub mod toml;
 pub mod tree_set;
+pub mod umi_graph;
+pub mod umi_metrics;
 pub mod umi_prevalence;
 pub mod update_vcf_sequence_dictionary;
 pub mod variant_calling_metrics;
