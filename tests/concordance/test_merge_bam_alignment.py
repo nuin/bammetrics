@@ -280,30 +280,149 @@ def test_separate_ends_fixture():
             input_key="READ1_ALIGNED_BAM")
 
 
-ERRORS = [
-    ("ubam.bam", "dict_mismatch.sam", []),
-    ("ubam_mapped.sam", "aligned.bam", []),
-    ("ubam_xb.sam", "overlap.sam", ["HARD_CLIP_OVERLAPPING_READS=true"]),
-    ("ubam.bam", "aligned.bam", ["MATCHING_DICTIONARY_TAGS=null", "MATCHING_DICTIONARY_TAGS=LN"]),
-    ("ubam.bam", "aligned.bam", ["PROGRAM_RECORD_ID=x"]),
-    ("ubam.bam", "aligned.bam", ["MIN_UNCLIPPED_BASES=-1"]),
-    ("ubam.bam", "multi_hits.sam", ["PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment"]),
-    ("ubam.bam", "trimmed.sam", ["READ1_TRIM=50", "READ2_TRIM=50"]),
-]
+def message(stderr, expect):
+    """The text of the first stderr line holding `expect`, from `expect` on."""
+    for line in stderr.splitlines():
+        if expect in line:
+            return line[line.index(expect):].rstrip()
+    return None
 
 
-@pytest.mark.parametrize("ubam,aligned,args", ERRORS, ids=lambda x: str(x))
-def test_errors(ubam, aligned, args, tmp_path):
-    """Both tools fail; bammetrics leaves no file and prints Picard's sentence."""
+def both_fail(tmp_path, args, expect, label):
+    """Both tools fail on `args`; bammetrics leaves no file. With `expect`, the
+    line of each standard error from `expect` on is the same text."""
     out = {side: tmp_path / f"{side}.bam" for side in ("picard", "bammetrics")}
-    done = {}
-    for side in out:
-        done[side] = run(side, [f"UNMAPPED_BAM={DATA / ubam}", f"ALIGNED_BAM={DATA / aligned}",
-                                f"R={REF}", f"O={out[side]}", *args])
+    done = {side: run(side, [*args, f"O={out[side]}"]) for side in out}
     assert done["picard"].returncode != 0, done["picard"].stderr[-500:]
     assert done["bammetrics"].returncode != 0, done["bammetrics"].stderr
     assert not out["bammetrics"].exists()
-    RESULTS.append((f"{TOOL} error {ubam} {aligned} {' '.join(args)}", 0, 0, "both fail"))
+    if expect is not None:
+        picard = message(done["picard"].stderr, expect)
+        assert picard is not None, f"Picard: {done['picard'].stderr[-1500:]}"
+        assert message(done["bammetrics"].stderr, expect) == picard, done["bammetrics"].stderr
+    RESULTS.append((f"{TOOL} error {label}", 0, 0,
+                    "both fail" if expect is None else "both fail, same sentence"))
+
+
+# (uBAM, aligned file, options, the start of Picard's sentence). `None`: Picard
+# fails with `ArrayIndexOutOfBoundsException` and bammetrics names the record (R16).
+ERRORS = [
+    ("ubam.bam", "dict_mismatch.sam", [],
+     "Cannot merge dictionaries. Found sequence entry for which tags differ"),
+    ("ubam_mapped.sam", "aligned.bam", [], "UNMAPPED_BAM contains mapped reads."),
+    ("ubam_xb.sam", "overlap.sam", ["HARD_CLIP_OVERLAPPING_READS=true"],
+     "Record p03 already contains tags for restoring hard-clipped bases."),
+    ("ubam.bam", "aligned.bam", ["MATCHING_DICTIONARY_TAGS=null", "MATCHING_DICTIONARY_TAGS=LN"],
+     "Both M5 and LN must be matched when merging dictionaries."),
+    ("ubam.bam", "aligned.bam", ["PROGRAM_RECORD_ID=x"],
+     "PROGRAM_RECORD_ID, PROGRAM_GROUP_VERSION, and PROGRAM_GROUP_COMMAND_LINE must all"),
+    ("ubam.bam", "aligned.bam", ["MIN_UNCLIPPED_BASES=-1"],
+     "unclippedBasesThreshold must be non-negative"),
+    ("ubam.bam", "multi_hits.sam", ["PRIMARY_ALIGNMENT_STRATEGY=EarliestFragment"],
+     "getFragment called for paired read: "),
+    ("ubam.bam", "trimmed.sam", ["READ1_TRIM=50", "READ2_TRIM=50"], None),
+]
+
+
+@pytest.mark.parametrize("ubam,aligned,args,expect", ERRORS, ids=lambda x: str(x))
+def test_errors(ubam, aligned, args, expect, tmp_path):
+    """Both tools fail with the same sentence; bammetrics leaves no file."""
+    both_fail(tmp_path, [f"UNMAPPED_BAM={DATA / ubam}", f"ALIGNED_BAM={DATA / aligned}",
+                         f"R={REF}", *args], expect, f"{ubam} {aligned} {' '.join(args)}")
+
+
+# The aligned-file options of spec-walk section 2: the two parser mutexes, one
+# end's file without the other's, and no aligned file at all.
+OPTION_ERRORS = [
+    (["ALIGNED_BAM=aligned.bam", "READ1_ALIGNED_BAM=r1.aligned.bam",
+      "READ2_ALIGNED_BAM=r2.aligned.bam"],
+     "Option 'ALIGNED_BAM' cannot be used in conjunction with option(s)"),
+    (["ALIGNED_BAM=aligned.bam", "JUMP_SIZE=3000", "EXPECTED_ORIENTATIONS=FR"],
+     "Option 'JUMP_SIZE' cannot be used in conjunction with option(s)"),
+    (["READ1_ALIGNED_BAM=r1.aligned.bam"],
+     "READ1_ALIGNED_BAM and READ2_ALIGNED_BAM must both be supplied"),
+    (["READ2_ALIGNED_BAM=r2.aligned.bam"],
+     "READ1_ALIGNED_BAM and READ2_ALIGNED_BAM must both be supplied"),
+    ([], "Either ALIGNED_BAM or the combination of READ1_ALIGNED_BAM and READ2_ALIGNED_BAM"),
+]
+
+
+@pytest.mark.parametrize("args,expect", OPTION_ERRORS, ids=lambda x: str(x))
+def test_option_errors(args, expect, tmp_path):
+    files = []
+    for arg in args:
+        key, value = arg.split("=", 1)
+        files.append(f"{key}={DATA / value}" if value.endswith(".bam") else arg)
+    both_fail(tmp_path, [f"UNMAPPED_BAM={DATA / 'ubam.bam'}", f"R={REF}", *files], expect,
+              " ".join(args) or "no aligned file")
+
+
+def edited(tmp_path, name, source, edit):
+    """`source` of `DATA` as SAM text, its record lines passed through `edit`."""
+    header = sam_view(DATA / source, header=True)
+    records = [line.split("\t") for line in sam_view(DATA / source)]
+    path = tmp_path / name
+    path.write_text("".join(f"{line}\n" for line in header)
+                    + "".join("\t".join(fields) + "\n" for fields in edit(records)),
+                    encoding="latin-1")
+    return path
+
+
+def on_p01(index, column, value):
+    """An edit that sets `column` of the `index`th record named p01 to `value`."""
+    def edit(records):
+        p01 = [fields for fields in records if fields[0] == "p01"]
+        p01[index][column] = value
+        return records
+    return edit
+
+
+# The four checks of a uBAM pair, each on the pair p01.
+UBAM_PAIR_ERRORS = [
+    (on_p01(1, 0, "p01a"), "Second read from pair not found in unmapped bam: "),
+    (on_p01(0, 1, "141"), "First record in unmapped bam is not first of pair: "),
+    (on_p01(1, 1, "4"), "Second record in unmapped bam is not marked as paired: "),
+    (on_p01(1, 1, "77"), "Second record in unmapped bam is not second of pair: "),
+]
+
+
+@pytest.mark.parametrize("edit,expect", UBAM_PAIR_ERRORS, ids=lambda x: str(x))
+def test_ubam_pair_errors(edit, expect, tmp_path):
+    ubam = edited(tmp_path, "ubam.sam", "ubam.bam", edit)
+    both_fail(tmp_path, [f"UNMAPPED_BAM={ubam}", f"ALIGNED_BAM={DATA / 'aligned.bam'}",
+                         f"R={REF}"], expect, expect.rstrip(": "))
+
+
+def mixed_paired(records):
+    """p01 gains a secondary hit without the paired flag."""
+    first = next(i for i, fields in enumerate(records) if fields[0] == "p01")
+    extra = records[first][:]
+    extra[1:9] = ["256", "m1", "1501", "0", "100M", "*", "0", "0"]
+    extra[11:] = []
+    records.insert(first + 2, extra)
+    return records
+
+
+def trailing(records):
+    """Two names after the last uBAM read."""
+    template = next(fields for fields in records if fields[0] == "f01")
+    for name, start in (("z01", "8001"), ("z02", "9001")):
+        records.append([name, "0", "m1", start, "60", "100M", "*", "0", "0",
+                        template[9], template[10]])
+    return records
+
+
+ALIGNED_ERRORS = [
+    (mixed_paired, "Got a mix of paired and unpaired alignments for read "),
+    (trailing, "Reads remaining on alignment iterator: "),
+]
+
+
+@pytest.mark.parametrize("edit,expect", ALIGNED_ERRORS, ids=lambda x: str(x))
+def test_aligned_group_errors(edit, expect, tmp_path):
+    aligned = edited(tmp_path, "aligned.sam", "aligned.bam", edit)
+    both_fail(tmp_path, [f"UNMAPPED_BAM={DATA / 'ubam.bam'}", f"ALIGNED_BAM={aligned}",
+                         f"R={REF}"], expect, expect.rstrip(": "))
 
 
 def test_missing_dict_fails(tmp_path):
