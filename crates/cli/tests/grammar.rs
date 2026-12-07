@@ -416,6 +416,22 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: marked,
         },
         Case {
+            verb: "mark-duplicates-with-mate-cigar",
+            class: "MarkDuplicatesWithMateCigar",
+            verb_args: strings(&[MD]),
+            picard_args: strings(&[&format!("I={MD}")]),
+            option: Some(("MINIMUM_DISTANCE", "300")),
+            picard_outputs: marked,
+        },
+        Case {
+            verb: "simple-mark-duplicates-with-mate-cigar",
+            class: "SimpleMarkDuplicatesWithMateCigar",
+            verb_args: strings(&[MD]),
+            picard_args: strings(&[&format!("I={MD}")]),
+            option: Some(("DUPLICATE_SCORING_STRATEGY", "RANDOM")),
+            picard_outputs: marked,
+        },
+        Case {
             verb: "mark-illumina-adapters",
             class: "MarkIlluminaAdapters",
             verb_args: strings(&["tests/data/illumina_adapters/paired.sam"]),
@@ -1157,7 +1173,11 @@ fn every_verb_reads_three_spellings_as_the_picard_face_does() {
             args.extend(form.iter().cloned());
             if matches!(
                 case.verb,
-                "mark-duplicates" | "downsample-sam" | "mark-illumina-adapters"
+                "mark-duplicates"
+                    | "downsample-sam"
+                    | "mark-illumina-adapters"
+                    | "mark-duplicates-with-mate-cigar"
+                    | "simple-mark-duplicates-with-mate-cigar"
             ) {
                 args.extend([
                     "-o".to_owned(),
@@ -1228,7 +1248,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 100);
+    assert_eq!(classes.len(), 102);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

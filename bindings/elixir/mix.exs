@@ -4,7 +4,7 @@ defmodule Bammetrics.MixProject do
   def project do
     [
       app: :bammetrics,
-      version: "0.40.0",
+      version: "0.41.0",
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
@@ -16,7 +16,7 @@ defmodule Bammetrics.MixProject do
 
   def application, do: [extra_applications: [:logger]]
 
-  defp deps, do: [{:rustler, "~> 0.40.0", runtime: false}]
+  defp deps, do: [{:rustler, "~> 0.41.0", runtime: false}]
 
   # Build only (EQ9): nothing is published. The NIF crate depends on
   # crates/embed by path, so the package builds inside a checkout only.

@@ -1773,3 +1773,50 @@ needs = ["~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam",
 max_rss_mib = 3072   # the coordinate sort at MAX_RECORDS_IN_RAM 500,000 and the retry's sort; set from the first run
 spill_dir = "{out}/tmp"
 max_spill_mib = 12288
+
+# Wave W24: the mate-cigar duplicate markers. The spill row holds two records and
+# blocks of two, so the held records go to the temporary directory.
+[[command]]
+name = "mark-duplicates-with-mate-cigar fixture"
+argv = [
+    "{bin}", "mark-duplicates-with-mate-cigar", "tests/data/markdup.bam", "-o", "{out}/marked.bam",
+    "--metrics-file", "{out}/m.txt", "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "mark-duplicates-with-mate-cigar spill fixture"
+argv = [
+    "{bin}", "mark-duplicates-with-mate-cigar", "tests/data/markdup.bam", "-o", "{out}/marked.bam",
+    "--metrics-file", "{out}/m.txt", "--max-records-in-ram", "2", "--block-size", "2",
+    "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 96
+max_seconds = 30
+spill_dir = "{out}/tmp"
+max_spill_mib = 1
+
+[[command]]
+name = "simple-mark-duplicates-with-mate-cigar fixture"
+argv = [
+    "{bin}", "simple-mark-duplicates-with-mate-cigar", "tests/data/markdup.bam", "-o", "{out}/marked.bam",
+    "--metrics-file", "{out}/m.txt", "--max-records-in-ram", "5", "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 128
+max_seconds = 30
+spill_dir = "{out}/tmp"
+max_spill_mib = 1
+
+[[command]]
+name = "chain mark-duplicates-with-mate-cigar insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/markdup.bam", "-o", "{out}/c", "mark-duplicates-with-mate-cigar",
+    "--metrics-file", "{out}/m.txt", "insert-size",
+]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 96
+max_seconds = 30

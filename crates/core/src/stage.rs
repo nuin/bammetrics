@@ -593,6 +593,20 @@ const STAGES: &[StageRow] = &[
         kind: StageKind::Streams,
         check: crate::mark_illumina_adapters::check_stage,
     },
+    StageRow {
+        tool: "MarkDuplicatesWithMateCigar",
+        build: crate::mark_duplicates_with_mate_cigar::stage,
+        label: "marked",
+        kind: StageKind::Streams,
+        check: crate::mark_duplicates_with_mate_cigar::check_stage,
+    },
+    StageRow {
+        tool: "SimpleMarkDuplicatesWithMateCigar",
+        build: crate::simple_mark_duplicates_with_mate_cigar::stage,
+        label: "marked",
+        kind: StageKind::Holds,
+        check: crate::simple_mark_duplicates_with_mate_cigar::check_stage,
+    },
 ];
 
 fn stage_row(tool: &Tool) -> Option<&'static StageRow> {

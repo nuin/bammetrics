@@ -674,7 +674,7 @@ run.metrics["insert-size"]          # out/NA12878.insert_size_metrics, parsed
 | `step_table(name)` | A `StepTable` for a verb named in snake or kebab case, by its Picard class or by its function name: `verb`, `role`, `keywords`. An unknown name is a usage error with the closest step |
 | `StepTable::keyword(name)` | One keyword, or the usage error with the closest name. `input` (except on `merge_sam_files`, `gather_bam_files` and `jumping_library`, where it names the further inputs) and `output` of `mark_duplicates` are refused with the reason |
 | `Keyword` | `name`, `long` (the flag it spells), `ty`, `many` (`One`, `Repeated`: one occurrence per item, `Joined`: one comma list) |
-| `step_names()` | The 72 names `step` takes, snake case: the 70 tool verbs in `bammetrics tools` order (57 steps of a BAM stream, 12 of a VCF stream, `fastq_to_sam` of a FASTQ stream), then `write` and `qc` |
+| `step_names()` | The 74 names `step` takes, snake case: the 72 tool verbs in `bammetrics tools` order (59 steps of a BAM stream, 12 of a VCF stream, `fastq_to_sam` of a FASTQ stream), then `write` and `qc` |
 | `metric_key(chain, step, path)` | The key of a metrics file in `Run.metrics`: the verb, `STREAM.` in front for a tap that does not read the last stream, `.FILE` after it for a further file |
 | `stubs()` | The `bammetrics.pyi` entries: `_StepVerb`, `step`, three `chain` overloads |
 
@@ -1903,7 +1903,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2724,3 +2724,28 @@ bammetrics chain unaligned.bam -o out/s mark-illumina-adapters --metrics out/s.a
 | `crates/cli/tests/chain_positions.rs` | `mark-illumina-adapters` equals the staged run at three positions; `merge-bam-alignment` is refused with its reason |
 | `tests/concordance/test_mark_illumina_adapters.py` | the step of a chain against Picard's `MarkIlluminaAdapters` |
 | `crates/cli/tests/golden.rs` (`MARK_ILLUMINA_ADAPTERS_CASES`) | the chain form and its refusal |
+
+## 40. W24: the mate-CIGAR marking steps
+
+`mark-duplicates-with-mate-cigar` is a streaming transform and `simple-mark-duplicates-with-mate-cigar` a holding barrier. Both leave the stream `marked`, both need a coordinate-sorted stream, and both require `--metrics-file` on the step (`missing --metrics-file (Picard: METRICS_FILE)`, exit 2). The chain writes the metrics file; the step takes no `OUTPUT`, `CREATE_INDEX` or `CREATE_MD5_FILE` (`write` does) and reads the stream only: the chain's source is the one input (a second file is `one source expected, got 2`).
+
+```bash
+bammetrics chain sorted.bam mark-duplicates-with-mate-cigar --metrics-file out/s.dup_metrics insert-size -o out/s
+bammetrics chain sorted.bam simple-mark-duplicates-with-mate-cigar --metrics-file out/s.dup_metrics --as mc insert-size
+```
+
+- A second marking step in one chain names its stream `marked-2`; `--as NAME` renames it, as for `mark-duplicates`. The plan text shows `tap on mc` for a tap that reads the renamed stream.
+- The step checks the stream's coordinate order when its segment starts, after the steps in front have read the source: a queryname or unsorted stream fails with the tool's sentence, exit 1, no file (D400). `--assume-sort-order coordinate` on a step is written into the stream's header before that check, as the stand-alone tool writes it into the first input's header.
+- `mark-duplicates-with-mate-cigar` holds records in its own buffer until each has a result, in input order. Past `--sort-memory` bytes the held records spill, in files of `--block-size` records, under the chain's temporary directory, and the step prints `spilled N held records to the temporary directory` on standard error. The step refuses `--max-records-in-ram` (Picard: `MAX_RECORDS_IN_RAM`) before the first read, exit 2: its buffer is counted in `--sort-memory` bytes. The planner adds no disk estimate for this step: it streams, and how much it holds depends on how far a mate lies from its read (D387). A chain over a BAM whose mates are far apart can fill a disk the plan did not count; `--tmp-dir` moves it.
+- `simple-mark-duplicates-with-mate-cigar` holds the stream in two sorts, the duplicate order and then the coordinate order, each with half of `--sort-memory`. The planner counts both, as for `revert-original-base-qualities-and-add-mate-cigar` (D388): `plan` shows a `barrier` line and the temporary disk of two sorts, and the free-space refusal applies.
+- `chain_positions.rs`: 59 steps, 43 refusals. `stage::STAGES` holds 19 rows. Python's `_StepVerb` holds 74 names.
+
+### 40.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/mark_duplicates_with_mate_cigar.rs` | the step at the first, a middle and the last position equals the staged run, records and metrics; `--as`; the usage errors; a stream that is not coordinate sorted |
+| `crates/cli/tests/simple_mark_duplicates_with_mate_cigar.rs` | the same for the barrier; the plan counts two sorts |
+| `crates/cli/tests/chain_positions.rs` | both steps equal the staged run at three positions |
+| `tests/concordance/test_mark_duplicates_with_mate_cigar.py`, `test_simple_mark_duplicates_with_mate_cigar.py` | the tools against Picard's records, header lines and metrics (139 and 135 cases) |
+| `crates/cli/tests/golden.rs` (`MATE_CIGAR_CASES`) | the chain forms and the errors |

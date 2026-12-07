@@ -155,6 +155,16 @@ group = "duplicates"
 out = ".bam"
 written_out = { METRICS_FILE = ".duplicate_metrics" }
 
+[verb.mark-duplicates-with-mate-cigar]
+group = "duplicates"
+out = ".bam"
+written_out = { METRICS_FILE = ".duplicate_metrics" }
+
+[verb.simple-mark-duplicates-with-mate-cigar]
+group = "duplicates"
+out = ".bam"
+written_out = { METRICS_FILE = ".duplicate_metrics" }
+
 [verb.duplicate-metrics]
 group = "duplicates"
 

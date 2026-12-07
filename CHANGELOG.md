@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## 0.41.0
+
+Wave W24: Picard's mate-CIGAR duplicate marking, the Picard tools MarkDuplicatesWithMateCigar and SimpleMarkDuplicatesWithMateCigar, and the Q8 site-set note. 102 registry tools (100 at 0.40.0). Decisions D386 to D402 in docs/07. `chain_positions.rs` lists 59 steps and 43 refusals, `stage::STAGES` holds 19 rows, Python's `_StepVerb` holds 74 names.
+
+### Added
+
+- `crates/core/src/mate_cigar.rs` and `mate_cigar/`: Picard's `MarkDuplicatesWithMateCigarIterator`, `MarkQueue`, `ReadEndsForMateCigar` and htsjdk's `SamRecordTrackingBuffer` as a push engine (`Marker::push`, `Marker::finish`). Held records spill in files of `BLOCK_SIZE` records past `MAX_RECORDS_IN_RAM`; output does not depend on either size. 31 unit tests hold the flags to Picard's output on 21 probe fixtures.
+- `MarkDuplicatesWithMateCigar` (verb `mark-duplicates-with-mate-cigar`): every option, several inputs, BAM, SAM or CRAM output, the metrics file. A streaming transform of a chain with stream `marked`; `--metrics-file` is required on the step (D387).
+- `SimpleMarkDuplicatesWithMateCigar` (verb `simple-mark-duplicates-with-mate-cigar`): records sorted in duplicate order and flagged by set, `SUM_OF_BASE_QUALITIES`, `RANDOM` and `TOTAL_MAPPED_REFERENCE_LENGTH`, no `@PG` line. A holding barrier of a chain with stream `marked`, planned as two sorts (D388).
+- `sam_order::ScoringStrategy` and `DuplicateKey::of_scored`; `sam_sort::RecordSorter::scored`. `DuplicateKey::of` still scores by total mapped reference length, so `SortSam` and `CompareSAMs` are unchanged.
+- Concordance against Picard 3.5.0: `test_mark_duplicates_with_mate_cigar.py` (139 cases) and `test_simple_mark_duplicates_with_mate_cigar.py` (135 cases) on the markdup BAMs, the corpora (`mate_cigar_bams.py`) and 18 probe fixtures in `tests/data/mate_cigar/`; both tools in `tests/concordance/fuzz.py` on inputs with every `MC` tag right (`make fuzz SEED=1 N=200 JOBS=8`: 200 examples, 3,534 templates, 0 failures; Simple 200 compared, `MarkDuplicatesWithMateCigar` 125 compared and 75 failing in both with Picard's message).
+- Golden `MATE_CIGAR_CASES` (39 forms), 39 more records, 1,260 record files; `benches/memgate.toml` fixture rows for both tools and a chain; wrappers for both tools (101 of 102 tools wrapped); `tests/embed/parity_cases.txt` gains 36 cases.
+- docs/07 D386 answers Q8: site lists for W43 come from gnomAD (CC0 terms page), GRCh38 from v4.1 and GRCh37 from v2.1.1, derived offline with only the output committed; 1000 Genomes is the fallback with citation; somalier's sites files are not copied. No code.
+
+### Changed
+
+- Shared lifts, byte equal for their old callers: `duplicate_sets.rs` (`DuplicateSets`, from `CompareSAMs` and `CollectUmiPrevalenceMetrics`), `mark_duplicates/optical_sets.rs` (`track_optical_duplicates` with an optional keeper, `SetHistograms`) and `mark_duplicates::write::finalize_metrics` (D402). `mark_duplicates::{build, read_ends, optical_sets, write}` are `pub mod`.
+
+### Known differences
+
+- A failed run of either tool leaves no file (D392). Picard's INFO and WARN lines are not printed (D394). `BLOCK_SIZE` and `MAX_RECORDS_IN_RAM` out of range fail before the input opens (D395, D401).
+- Java exceptions without a sentence are bammetrics sentences that name the record: a malformed or non-string `MC` (D390), an end that is never resolved in place of `StackOverflowError` (D391), a mapped mate without `MC` under `TOTAL_MAPPED_REFERENCE_LENGTH` (D396).
+- `MINIMUM_DISTANCE=-1` follows Picard's code (`max(2 * read length, 100)`), not its help text (D389). A CRAM `OUTPUT` holds Picard's records with the tags in bammetrics' CRAM writer order (D399). See KNOWN_DIFFERENCES.md, section "Mate-CIGAR duplicate marking (wave W24)".
+
+
 ## 0.40.0
 
 Wave W23: Picard's adapter clipping (`ClippingUtility`, `AdapterMarker`, the nine `IlluminaAdapterPair` values) and the Picard tools MarkIlluminaAdapters and MergeBamAlignment. 100 registry tools (98 at 0.39.0). Decisions D370 to D384 in docs/07. `chain_positions.rs` lists 57 steps and 43 refusals (56 and 42). Python's `step` keeps 72 names (71).

@@ -93,14 +93,16 @@ htsjdk 5.0.0 does, with `FastqToSam`, `SamToFastq`, `RevertSam`, `SamToFastqWith
 `BamToBfq` (tools 94 to 98, 0.39.0, wave W22; docs/chaining.md section 38, docs/07 D324
 to D369), and Picard's adapter clipping with `MarkIlluminaAdapters` and
 `MergeBamAlignment` (tools 99 and 100, 0.40.0, wave W23; docs/chaining.md section 39,
-docs/07 D370 to D384).
+docs/07 D370 to D384), and the mate-CIGAR duplicate markers
+`MarkDuplicatesWithMateCigar` and `SimpleMarkDuplicatesWithMateCigar` (tools 101 and 102,
+0.41.0, wave W24; docs/chaining.md section 40, docs/07 D386 to D402).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
 
 - bioconda recipe and a PyPI release (first push of the branch runs the CI workflow).
 - The Picard tools still to build, further formats and DOCX reports: the program plan
-  `docs/07_full_parity_program.md` (waves W23 onward);
+  `docs/07_full_parity_program.md` (waves W25 onward);
   docs/04 section 4 holds the P9 queue.
 
 Exit criterion: a `pip install`-able library that produces correct, hand-verified numbers.
