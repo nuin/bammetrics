@@ -198,10 +198,21 @@ impl<'t> Marker<'t> {
     }
 
     /// The counts, with the optical total.
-    pub fn counts(self) -> Counts {
-        let mut counts = self.counts;
+    pub fn counts(mut self) -> Counts {
+        self.take_counts()
+    }
+
+    /// The counts, with the optical total, leaving empty ones behind: for
+    /// a caller that holds the engine by reference (a chain step).
+    pub fn take_counts(&mut self) -> Counts {
+        let mut counts = std::mem::take(&mut self.counts);
         counts.optical_clusters = counts.optical_by_library.values().sum::<f64>() as u64;
         counts
+    }
+
+    /// Records written to spill files so far.
+    pub fn spilled(&self) -> u64 {
+        self.buffer.spilled()
     }
 
     /// `LibraryIdGenerator.getLibraryName` of the loaded record.
@@ -337,9 +348,12 @@ impl<'t> Marker<'t> {
 
     /// The SAM line of the held record at `ordinal`, without its line end.
     fn sam_text(&mut self, ordinal: u64) -> Result<String> {
-        let Some(record) = self.buffer.record(ordinal)? else {
+        let Some(mut record) = self.buffer.record(ordinal)? else {
             return Ok(String::new());
         };
+        // htsjdk prints the record as it decoded it: the tags in its order.
+        let tags = record.tags().map_err(Error::Record)?;
+        record.set_tags(&tags).map_err(Error::Record)?;
         let mut line = Vec::new();
         crate::sam_text::write_record(&mut line, &record, &self.references)?;
         if line.last() == Some(&b'\n') {

@@ -3398,6 +3398,47 @@ unless `--aligned-reads-only`.
   `merge_bam_alignment("u.bam", aligned_bam=["a.bam"], reference_sequence="ref.fa",
   output="merged.bam")` returns no row.
 
+### mark-duplicates-with-mate-cigar
+
+```bash
+bammetrics mark-duplicates-with-mate-cigar sorted.bam -o marked.bam --metrics-file dup.txt
+bammetrics MarkDuplicatesWithMateCigar I=sorted.bam O=marked.bam M=dup.txt MINIMUM_DISTANCE=300
+bammetrics chain sorted.bam mark-duplicates-with-mate-cigar --metrics-file dup.txt insert-size -o out/s
+```
+
+Picard 3.5.0's `MarkDuplicatesWithMateCigar`: one pass over a coordinate-sorted input. Each
+mapped primary record is one end keyed by its own unclipped 5' position and, when its mate
+is mapped, the mate's unclipped 5' position from `MC`; the best end per key stays, a worse
+one is marked at once. Each end of a pair is decided at its own key.
+
+- The input header must say `SO:coordinate` (after `--assume-sort-order`); else `This
+  program requires inputs in coordinate SortOrder`. Several inputs are merged as
+  `mark-duplicates` merges them.
+- `--duplicate-scoring-strategy` `TOTAL_MAPPED_REFERENCE_LENGTH` (default; the read's and
+  its mate's reference length) or `RANDOM`; `SUM_OF_BASE_QUALITIES` is refused. Ties go to
+  the lower `RG:name`, then to the first of pair.
+- `--minimum-distance` (default -1: twice the first mapped read's length, at least 100, as
+  Picard's code does) is the window an end waits in. A record whose 5' clip or `N` reaches
+  past it fails with Picard's sentence and the distance it needs.
+- A record with a mapped mate and no `MC` is passed through unmarked
+  (`--skip-pairs-with-no-mate-cigar`, default true); false fails on it.
+- Input duplicate flags are cleared. `DT` tags pass through. `--remove-duplicates` drops
+  duplicates; unmapped reads at the end of the file are never dropped.
+- Held records spill to `--tmp-dir` past `--max-records-in-ram` (default 500000) in files of
+  `--block-size` records (default 100000); the output does not depend on either.
+- `@PG`: `--comment` lines, then one record per leaf of the input's `@PG` chains (`PN`
+  `MarkDuplicatesWithMateCigar`, `PP` the leaf); a header with no `@PG` gets none. A record
+  whose `PG` names a leaf gets the new ID (`--add-pg-tag-to-reads`, default true); others
+  keep theirs.
+- `-o` is a BAM, SAM text for `.sam`, a CRAM with `-R` for `.cram`; `--metrics-file` gets
+  the `DuplicationMetrics` rows and the `set_size` histograms. Every file is renamed into
+  place when complete; a failed run leaves none. Picard's log lines are not printed.
+- A chain transform that streams (stream `marked`): `--metrics-file` is required on the
+  step, the BAM options belong to `write`, held records spill past `--sort-memory`. Beside
+  `mark-duplicates` in one chain, one step needs `--as`. Python
+  `mark_duplicates_with_mate_cigar("in.bam", output="marked.bam", metrics_file="dup.txt")`
+  returns the metrics rows.
+
 ### report
 
 ```bash

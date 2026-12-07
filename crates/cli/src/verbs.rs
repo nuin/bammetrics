@@ -556,6 +556,22 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "marks duplicate reads in one pass as Picard's MarkDuplicatesWithMateCigar does: \
+             each end is decided at its own 5' position with its mate's from MC; -o gets every \
+             record in input order with the duplicate flag (0x400) set or cleared, \
+             --metrics-file the DuplicationMetrics rows per library and the set_size \
+             histograms. The input must be coordinate sorted; several inputs are merged.",
+        ),
+        writes: "marked BAM",
+        aliases: &[("METRICS", "METRICS_FILE")],
+        ..verb(
+            "mark-duplicates-with-mate-cigar",
+            "MarkDuplicatesWithMateCigar",
+            Files::Bam,
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \

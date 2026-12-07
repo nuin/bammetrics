@@ -1989,3 +1989,39 @@ mark_illumina_adapters <- function(input, output = NULL, metrics, min_match_base
 merge_bam_alignment <- function(unmapped_bam, output, reference_sequence, aligned_bam = NULL, read1_aligned_bam = NULL, read2_aligned_bam = NULL, program_record_id = NULL, program_group_version = NULL, program_group_command_line = NULL, program_group_name = NULL, jump_size = NULL, clip_adapters = NULL, is_bisulfite_sequence = NULL, aligned_reads_only = NULL, max_insertions_or_deletions = NULL, attributes_to_retain = NULL, attributes_to_remove = NULL, attributes_to_reverse = NULL, attributes_to_reverse_complement = NULL, read1_trim = NULL, read2_trim = NULL, expected_orientations = NULL, aligner_proper_pair_flags = NULL, sort_order = NULL, primary_alignment_strategy = NULL, clip_overlapping_reads = NULL, hard_clip_overlapping_reads = NULL, include_secondary_alignments = NULL, add_mate_cigar = NULL, unmap_contaminant_reads = NULL, min_unclipped_bases = NULL, matching_dictionary_tags = NULL, unmapped_read_strategy = NULL, add_pg_tag_to_reads = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, validation_stringency = NULL) {
   .bm_tool("MergeBamAlignment", list(UNMAPPED_BAM = unmapped_bam, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, ALIGNED_BAM = aligned_bam, READ1_ALIGNED_BAM = read1_aligned_bam, READ2_ALIGNED_BAM = read2_aligned_bam, PROGRAM_RECORD_ID = program_record_id, PROGRAM_GROUP_VERSION = program_group_version, PROGRAM_GROUP_COMMAND_LINE = program_group_command_line, PROGRAM_GROUP_NAME = program_group_name, JUMP_SIZE = jump_size, CLIP_ADAPTERS = clip_adapters, IS_BISULFITE_SEQUENCE = is_bisulfite_sequence, ALIGNED_READS_ONLY = aligned_reads_only, MAX_INSERTIONS_OR_DELETIONS = max_insertions_or_deletions, ATTRIBUTES_TO_RETAIN = attributes_to_retain, ATTRIBUTES_TO_REMOVE = attributes_to_remove, ATTRIBUTES_TO_REVERSE = attributes_to_reverse, ATTRIBUTES_TO_REVERSE_COMPLEMENT = attributes_to_reverse_complement, READ1_TRIM = read1_trim, READ2_TRIM = read2_trim, EXPECTED_ORIENTATIONS = expected_orientations, ALIGNER_PROPER_PAIR_FLAGS = aligner_proper_pair_flags, SORT_ORDER = sort_order, PRIMARY_ALIGNMENT_STRATEGY = primary_alignment_strategy, CLIP_OVERLAPPING_READS = clip_overlapping_reads, HARD_CLIP_OVERLAPPING_READS = hard_clip_overlapping_reads, INCLUDE_SECONDARY_ALIGNMENTS = include_secondary_alignments, ADD_MATE_CIGAR = add_mate_cigar, UNMAP_CONTAMINANT_READS = unmap_contaminant_reads, MIN_UNCLIPPED_BASES = min_unclipped_bases, MATCHING_DICTIONARY_TAGS = matching_dictionary_tags, UNMAPPED_READ_STRATEGY = unmapped_read_strategy, ADD_PG_TAG_TO_READS = add_pg_tag_to_reads, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' MarkDuplicatesWithMateCigar: one row per library (DuplicationMetrics) plus the set_size
+#' histograms; OUTPUT gets every record in input order with the duplicate flag set or
+#' cleared, each end decided at its own 5' position with the mate's from MC; METRICS_FILE
+#' the metrics.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param metrics_file character (Picard METRICS_FILE)
+#' @param minimum_distance integer (Picard MINIMUM_DISTANCE)
+#' @param skip_pairs_with_no_mate_cigar logical (Picard SKIP_PAIRS_WITH_NO_MATE_CIGAR)
+#' @param block_size integer (Picard BLOCK_SIZE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param remove_duplicates logical (Picard REMOVE_DUPLICATES)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param assume_sort_order character (Picard ASSUME_SORT_ORDER)
+#' @param duplicate_scoring_strategy character (Picard DUPLICATE_SCORING_STRATEGY)
+#' @param program_record_id character (Picard PROGRAM_RECORD_ID)
+#' @param program_group_version character (Picard PROGRAM_GROUP_VERSION)
+#' @param program_group_command_line character (Picard PROGRAM_GROUP_COMMAND_LINE)
+#' @param program_group_name character (Picard PROGRAM_GROUP_NAME)
+#' @param add_pg_tag_to_reads logical (Picard ADD_PG_TAG_TO_READS)
+#' @param comment character vector (Picard COMMENT)
+#' @param read_name_regex character (Picard READ_NAME_REGEX)
+#' @param optical_duplicate_pixel_distance integer (Picard OPTICAL_DUPLICATE_PIXEL_DISTANCE)
+#' @param max_optical_duplicate_set_size integer (Picard MAX_OPTICAL_DUPLICATE_SET_SIZE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+mark_duplicates_with_mate_cigar <- function(input, output, metrics_file, minimum_distance = NULL, skip_pairs_with_no_mate_cigar = NULL, block_size = NULL, max_records_in_ram = NULL, tmp_dir = NULL, remove_duplicates = NULL, assume_sorted = NULL, assume_sort_order = NULL, duplicate_scoring_strategy = NULL, program_record_id = NULL, program_group_version = NULL, program_group_command_line = NULL, program_group_name = NULL, add_pg_tag_to_reads = NULL, comment = NULL, read_name_regex = NULL, optical_duplicate_pixel_distance = NULL, max_optical_duplicate_set_size = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
+  .bm_tool("MarkDuplicatesWithMateCigar", list(INPUT = input, OUTPUT = output, METRICS_FILE = metrics_file, MINIMUM_DISTANCE = minimum_distance, SKIP_PAIRS_WITH_NO_MATE_CIGAR = skip_pairs_with_no_mate_cigar, BLOCK_SIZE = block_size, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REMOVE_DUPLICATES = remove_duplicates, ASSUME_SORTED = assume_sorted, ASSUME_SORT_ORDER = assume_sort_order, DUPLICATE_SCORING_STRATEGY = duplicate_scoring_strategy, PROGRAM_RECORD_ID = program_record_id, PROGRAM_GROUP_VERSION = program_group_version, PROGRAM_GROUP_COMMAND_LINE = program_group_command_line, PROGRAM_GROUP_NAME = program_group_name, ADD_PG_TAG_TO_READS = add_pg_tag_to_reads, COMMENT = comment, READ_NAME_REGEX = read_name_regex, OPTICAL_DUPLICATE_PIXEL_DISTANCE = optical_duplicate_pixel_distance, MAX_OPTICAL_DUPLICATE_SET_SIZE = max_optical_duplicate_set_size, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}

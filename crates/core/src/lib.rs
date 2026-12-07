@@ -94,6 +94,7 @@ pub mod log;
 pub mod make_sites_only_vcf;
 pub mod make_vcf_sample_name_map;
 pub mod mark_duplicates;
+pub mod mark_duplicates_with_mate_cigar;
 pub mod mark_illumina_adapters;
 pub mod mate_cigar;
 pub mod md5;

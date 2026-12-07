@@ -1,4 +1,4 @@
-# 758 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 779 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -46,6 +46,8 @@ chain_mark_duplicates
 chain_mark_illumina_adapters
 chain_materialize_index
 chain_materialize_metrics
+chain_mdwmc_and_mark_duplicates
+chain_mdwmc_insert_size
 chain_merge_sam_files
 chain_mt_copy_number
 chain_multiple_metrics
@@ -192,6 +194,7 @@ error_chain_materialize_no_index
 error_chain_materialize_output
 error_chain_materialize_value
 error_chain_materialize_write_option
+error_chain_mdwmc_after_queryname_sort
 error_chain_merge_bam_alignment
 error_chain_merge_ped_on_bam
 error_chain_merge_vcfs
@@ -363,6 +366,15 @@ error_mark_illumina_adapters_lone_mate
 error_mark_illumina_adapters_lower_case
 error_mark_illumina_adapters_one_custom
 error_mark_illumina_adapters_renamed_mate
+error_mdwmc_bad_mc
+error_mdwmc_block_size
+error_mdwmc_clip
+error_mdwmc_queryname
+error_mdwmc_skip_false
+error_mdwmc_skip_n
+error_mdwmc_sum_of_base_qualities
+error_mdwmc_tail_buffer
+error_mdwmc_unknown_option
 error_merge_bam_alignment_dictionary
 error_merge_bam_alignment_earliest_fragment
 error_merge_bam_alignment_mapped_ubam
@@ -612,6 +624,7 @@ picard_mark_duplicates_remove
 picard_mark_duplicates_sam
 picard_mark_duplicates_tags
 picard_mark_duplicates_two_inputs
+picard_mark_duplicates_with_mate_cigar
 picard_mark_illumina_adapters
 picard_mark_illumina_adapters_custom
 picard_mark_illumina_adapters_metrics_only
@@ -620,6 +633,14 @@ picard_mark_illumina_adapters_paired_sam
 picard_mark_illumina_adapters_prune
 picard_mark_illumina_adapters_single_sam
 picard_mark_illumina_adapters_unsigned
+picard_mdwmc_cram
+picard_mdwmc_minimum_distance_300
+picard_mdwmc_no_mate_cigar
+picard_mdwmc_pg_null
+picard_mdwmc_random
+picard_mdwmc_regex_null
+picard_mdwmc_remove_duplicates
+picard_mdwmc_sam_output
 picard_mean_quality_by_cycle_stdout
 picard_merge_bam_alignment
 picard_merge_bam_alignment_contaminants

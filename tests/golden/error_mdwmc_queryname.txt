@@ -1,0 +1,10 @@
+## argv
+MarkDuplicatesWithMateCigar
+I=tests/data/mate_filter.queryname.bam
+O=OUT/marked.bam
+M=OUT/dup.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: This program requires inputs in coordinate SortOrder

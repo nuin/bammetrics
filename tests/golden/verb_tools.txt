@@ -57,6 +57,7 @@ revert-original-base-qualities-and-add-mate-cigar  RevertOriginalBaseQualitiesAn
 revert-sam                                         RevertSam
 mark-illumina-adapters                             MarkIlluminaAdapters
 merge-bam-alignment                                MergeBamAlignment
+mark-duplicates-with-mate-cigar                    MarkDuplicatesWithMateCigar
 split-sam-by-library                               SplitSamByLibrary
 split-sam-by-number-of-reads                       SplitSamByNumberOfReads
 gather-bam-files                                   GatherBamFiles

@@ -56,6 +56,8 @@ pub struct Buffer<'t> {
     memory_bytes: usize,
     /// The held records after `memory`, oldest file first.
     spilled: VecDeque<SpillFile>,
+    /// Records written to spill files so far.
+    spilled_records: u64,
 }
 
 impl<'t> Buffer<'t> {
@@ -70,7 +72,13 @@ impl<'t> Buffer<'t> {
             memory: VecDeque::new(),
             memory_bytes: 0,
             spilled: VecDeque::new(),
+            spilled_records: 0,
         }
+    }
+
+    /// Records written to spill files so far.
+    pub fn spilled(&self) -> u64 {
+        self.spilled_records
     }
 
     /// Records held.
@@ -114,6 +122,7 @@ impl<'t> Buffer<'t> {
     }
 
     fn spill(&mut self, record: &RawRecord, ordinal: u64) -> Result<()> {
+        self.spilled_records += 1;
         let open = self
             .spilled
             .back()

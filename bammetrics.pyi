@@ -2260,6 +2260,40 @@ def merge_bam_alignment(
     coordinate output: a BAM, SAM text for a name ending in .sam, or a CRAM for one
     ending in .cram."""
 
+def mark_duplicates_with_mate_cigar(
+    input: _Paths,
+    *,
+    output: _Path,
+    metrics_file: _Path,
+    minimum_distance: int | None = None,
+    skip_pairs_with_no_mate_cigar: bool | None = None,
+    block_size: int | None = None,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    remove_duplicates: bool | None = None,
+    assume_sorted: bool | None = None,
+    assume_sort_order: str | None = None,
+    duplicate_scoring_strategy: str | None = None,
+    program_record_id: str | None = None,
+    program_group_version: str | None = None,
+    program_group_command_line: str | None = None,
+    program_group_name: str | None = None,
+    add_pg_tag_to_reads: bool | None = None,
+    comment: str | Sequence[str] | None = None,
+    read_name_regex: str | None = None,
+    optical_duplicate_pixel_distance: int | None = None,
+    max_optical_duplicate_set_size: int | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """MarkDuplicatesWithMateCigar: one row per library (DuplicationMetrics) plus the
+    set_size histograms; OUTPUT gets every record in input order with the duplicate flag
+    set or cleared, each end decided at its own 5' position with the mate's from MC;
+    METRICS_FILE the metrics."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2515,6 +2549,7 @@ _StepVerb = Literal[
     "revert_original_base_qualities_and_add_mate_cigar",
     "revert_sam",
     "mark_illumina_adapters",
+    "mark_duplicates_with_mate_cigar",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",
