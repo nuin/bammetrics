@@ -42,6 +42,7 @@ pub mod doctor;
 pub mod downsample_sam;
 pub mod duplicate_by_tile;
 pub mod duplicate_metrics;
+pub mod duplicate_sets;
 pub mod duplication;
 pub mod error;
 pub mod exon_coverage;

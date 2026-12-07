@@ -39,6 +39,7 @@ use std::io::{self, BufRead};
 use std::path::PathBuf;
 
 use crate::bam_raw::{HtsjdkTags, RawRecord, TagIter, TagValue};
+use crate::duplicate_sets::{DuplicateSets, SetMember};
 use crate::error::{Error, Result};
 use crate::histogram::Histogram;
 use crate::metric::{HistogramSection, HistogramSeries, MetricsOutput, ToolOutput};
@@ -344,48 +345,43 @@ struct Collected<'t> {
 /// representative becomes a later record that `compare` puts first.
 fn count_sets(sorted: &mut crate::spill::Sorted<'_, Member>, interval: i32) -> Result<Histogram> {
     let mut histogram = Histogram::new();
-    let Some(first) = sorted.next_item()? else {
-        return Ok(histogram);
-    };
     let mut scoring = Scoring::default();
-    scoring.next(&first.key)?;
-    let mut representative = first.key;
-    let mut umis: HashSet<Vec<u8>> = HashSet::from([first.umi]);
-    let mut close = |umis: &mut HashSet<Vec<u8>>| -> Result<()> {
+    let mut sets = DuplicateSets::new(std::iter::from_fn(|| {
+        let member = sorted.next_item().transpose()?;
+        Some(member.and_then(|member| {
+            scoring.next(&member.key)?;
+            Ok(member)
+        }))
+    }));
+    while let Some(set) = sets.next_set()? {
         if interval == 0 {
             return Err(Error::Metric(
                 "PROGRESS_STEP_INTERVAL=0: Picard's progress logger divides by it (/ by zero)"
                     .to_owned(),
             ));
         }
+        let umis: HashSet<&[u8]> = set.iter().map(|member| member.umi.as_slice()).collect();
         histogram.increment(umis.len() as i64);
-        umis.clear();
-        Ok(())
-    };
-    while let Some(member) = sorted.next_item()? {
-        scoring.next(&member.key)?;
-        match representative.set_order(&member.key) {
-            Ordering::Greater => {
-                return Err(Error::Metric(format!(
-                    "The input records were not sorted in duplicate order: {} then {}",
-                    String::from_utf8_lossy(&representative.name),
-                    String::from_utf8_lossy(&member.key.name)
-                )));
-            }
-            Ordering::Less => {
-                close(&mut umis)?;
-                representative = member.key;
-            }
-            Ordering::Equal => {
-                if representative.compare(&member.key) == Ordering::Greater {
-                    representative = member.key;
-                }
-            }
-        }
-        umis.insert(member.umi);
     }
-    close(&mut umis)?;
     Ok(histogram)
+}
+
+impl SetMember for Member {
+    fn key(&self) -> &DuplicateKey<'_> {
+        &self.key
+    }
+
+    fn is_unmapped(&self) -> bool {
+        self.key.flags & UNMAPPED != 0
+    }
+
+    fn is_secondary_or_supplementary(&self) -> bool {
+        self.key.flags & (SECONDARY | SUPPLEMENTARY) != 0
+    }
+
+    fn sam_text(&self) -> String {
+        String::from_utf8_lossy(&self.key.name).into_owned()
+    }
 }
 
 /// Read `INPUT`, keep, sort and count: the histogram Picard writes.

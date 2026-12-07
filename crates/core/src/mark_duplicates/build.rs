@@ -201,8 +201,74 @@ fn murmur3(name: &[u8]) -> i32 {
 
 /// `DuplicateScoringStrategy.computeDuplicateScore`.
 pub fn score(record: &RawRecord, scoring: Scoring) -> i16 {
-    let cap = i64::from(i16::MAX / 2);
-    let mut score: i16 = match scoring {
+    qc_discount(record, base_score(record, scoring))
+}
+
+/// `computeDuplicateScore(record, strategy, assumeMateCigar = true)`:
+/// [`score`], plus under `TOTAL_MAPPED_REFERENCE_LENGTH` the mate's
+/// reference length from `MC`, capped at 16383, when the record is paired
+/// and its mate mapped (`short` arithmetic).
+pub fn score_with_mate_cigar(record: &RawRecord, scoring: Scoring, tags: &TagCache) -> Result<i16> {
+    let mut score = base_score(record, scoring);
+    let flags = record.flags();
+    if scoring == Scoring::TotalMappedReferenceLength && flags & 0x1 != 0 && flags & 0x8 == 0 {
+        let ops = mate_cigar(record, tags)?.ok_or_else(|| {
+            Error::Metric(format!(
+                "Read {} has a mapped mate but no mate cigar (\"MC\") tag, which \
+                 DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH needs",
+                String::from_utf8_lossy(record.name())
+            ))
+        })?;
+        score = score.wrapping_add(reference_length(&ops).min(MAX_SCORE_TERM) as i16);
+    }
+    Ok(qc_discount(record, score))
+}
+
+/// `Short.MAX_VALUE / 2`, the cap of one score term.
+const MAX_SCORE_TERM: i64 = (i16::MAX / 2) as i64;
+
+/// The bases a CIGAR covers on the reference (`M`, `D`, `N`, `=`, `X`).
+fn reference_length(ops: &[(u32, u8)]) -> i64 {
+    ops.iter()
+        .filter(|(_, op)| matches!(op, 0 | 2 | 3 | 7 | 8))
+        .map(|(len, _)| i64::from(*len))
+        .sum()
+}
+
+/// `SAMUtils.getMateCigar`: the `MC` tag as a CIGAR, `None` when absent. A
+/// value that is no string or no CIGAR is an error naming the record (htsjdk
+/// throws without a sentence).
+pub fn mate_cigar(record: &RawRecord, tags: &TagCache) -> Result<Option<Vec<(u32, u8)>>> {
+    let name = || String::from_utf8_lossy(record.name()).into_owned();
+    match tags.get(*b"MC") {
+        None => Ok(None),
+        Some(TagValue::String(text)) => parse_cigar(text).map(Some).ok_or_else(|| {
+            Error::Metric(format!(
+                "Read {} has a mate cigar (\"MC\") tag that is not a CIGAR: {}",
+                name(),
+                String::from_utf8_lossy(text)
+            ))
+        }),
+        Some(_) => Err(Error::Metric(format!(
+            "Read {} has a mate cigar (\"MC\") tag that is not a string",
+            name()
+        ))),
+    }
+}
+
+/// The QC-fail discount, `Short.MIN_VALUE / 2`.
+fn qc_discount(record: &RawRecord, score: i16) -> i16 {
+    if record.flags() & 0x200 != 0 {
+        score.wrapping_add(i16::MIN / 2)
+    } else {
+        score
+    }
+}
+
+/// The score of the record alone, before the QC-fail discount.
+fn base_score(record: &RawRecord, scoring: Scoring) -> i16 {
+    let cap = MAX_SCORE_TERM;
+    match scoring {
         Scoring::SumOfBaseQualities => {
             let quals = record.qualities();
             // htsjdk reads a quality string starting with 0xFF as missing.
@@ -233,11 +299,7 @@ pub fn score(record: &RawRecord, scoring: Scoring) -> i16 {
             let low = (murmur3(record.name()) & 0b11_1111_1111_1111) as i16;
             low.wrapping_add(8192)
         }
-    };
-    if record.flags() & 0x200 != 0 {
-        score = score.wrapping_add(i16::MIN / 2);
     }
-    score
 }
 
 /// `UmiUtil.getStrand`: top, bottom, or unknown (`None`).
@@ -264,7 +326,7 @@ pub fn strand(record: &RawRecord, tags: &TagCache) -> Result<Option<bool>> {
 }
 
 /// `SAMUtils.getMateUnclippedEnd` or `getMateUnclippedStart` from `MC`.
-fn mate_unclipped(record: &RawRecord, tags: &TagCache, end: bool) -> Result<i32> {
+pub fn mate_unclipped(record: &RawRecord, tags: &TagCache, end: bool) -> Result<i32> {
     let missing = || {
         Error::Metric(format!(
             "Mate CIGAR (Tag MC) not found: {}",
@@ -618,6 +680,70 @@ mod tests {
         assert_eq!(score(&missing, Scoring::SumOfBaseQualities), 0);
         let random = score(&record, Scoring::Random);
         assert!((8192..8192 + 16384).contains(&i32::from(random)));
+    }
+
+    #[test]
+    fn score_with_mate_cigar_adds_mate_length() {
+        let quals = [30u8; 50];
+        let tagged = |flags: u16, tags: &[u8]| {
+            let record = build("r", flags, 0, 99, &[(50, 0)], &quals, tags);
+            let mut cache = TagCache::default();
+            cache.load(&record).unwrap();
+            (record, cache)
+        };
+        let tmrl = Scoring::TotalMappedReferenceLength;
+        // 50M with MC:Z:30M5S: 50 + 30.
+        let (record, tags) = tagged(0x1 | 0x20 | 0x40, b"MCZ30M5S\0");
+        assert_eq!(score_with_mate_cigar(&record, tmrl, &tags).unwrap(), 80);
+        let (failed, tags_failed) = tagged(0x1 | 0x20 | 0x40 | 0x200, b"MCZ30M5S\0");
+        assert_eq!(
+            score_with_mate_cigar(&failed, tmrl, &tags_failed).unwrap(),
+            80 - 16384
+        );
+        // RANDOM ignores MC.
+        assert_eq!(
+            score_with_mate_cigar(&record, Scoring::Random, &tags).unwrap(),
+            score(&record, Scoring::Random)
+        );
+        // No mate term when unpaired or when the mate is unmapped.
+        let (unpaired, tags_unpaired) = tagged(0, b"MCZ30M5S\0");
+        assert_eq!(
+            score_with_mate_cigar(&unpaired, tmrl, &tags_unpaired).unwrap(),
+            50
+        );
+        let (lone, tags_lone) = tagged(0x1 | 0x8 | 0x40, b"");
+        assert_eq!(score_with_mate_cigar(&lone, tmrl, &tags_lone).unwrap(), 50);
+        // Each term is capped at 16383.
+        let long = build("r", 0x1 | 0x40, 0, 99, &[(20000, 0)], &[], b"MCZ20000M\0");
+        let mut tags_long = TagCache::default();
+        tags_long.load(&long).unwrap();
+        assert_eq!(
+            score_with_mate_cigar(&long, tmrl, &tags_long).unwrap(),
+            32766
+        );
+        // A mapped mate without MC, an MC that is no CIGAR, an MC that is no string.
+        let (missing, tags_missing) = tagged(0x1 | 0x40, b"");
+        assert_eq!(
+            score_with_mate_cigar(&missing, tmrl, &tags_missing)
+                .unwrap_err()
+                .to_string(),
+            "Read r has a mapped mate but no mate cigar (\"MC\") tag, which \
+             DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH needs"
+        );
+        let (bad, tags_bad) = tagged(0x1 | 0x40, b"MCZ10Q\0");
+        assert_eq!(
+            score_with_mate_cigar(&bad, tmrl, &tags_bad)
+                .unwrap_err()
+                .to_string(),
+            "Read r has a mate cigar (\"MC\") tag that is not a CIGAR: 10Q"
+        );
+        let (int, tags_int) = tagged(0x1 | 0x40, b"MCC\x0a");
+        assert_eq!(
+            score_with_mate_cigar(&int, tmrl, &tags_int)
+                .unwrap_err()
+                .to_string(),
+            "Read r has a mate cigar (\"MC\") tag that is not a string"
+        );
     }
 
     #[test]
