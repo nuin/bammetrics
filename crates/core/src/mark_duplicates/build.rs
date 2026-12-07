@@ -84,7 +84,7 @@ impl ReadGroups {
 
     /// The read group number `buildReadEnds` stores: the `@RG` index, the
     /// group count for an ID the header lacks, 0 without `RG`.
-    fn number(&self, rg: Option<&[u8]>) -> i16 {
+    pub fn number(&self, rg: Option<&[u8]>) -> i16 {
         match rg {
             None => 0,
             Some(id) => self.groups.get(id).map_or(self.count, |(i, _)| *i),

@@ -95,6 +95,7 @@ pub mod make_sites_only_vcf;
 pub mod make_vcf_sample_name_map;
 pub mod mark_duplicates;
 pub mod mark_illumina_adapters;
+pub mod mate_cigar;
 pub mod md5;
 pub mod mean_quality_by_cycle;
 pub mod merge_bam_alignment;
