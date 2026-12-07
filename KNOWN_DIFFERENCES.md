@@ -2300,8 +2300,9 @@ Decision numbers are the rows of docs/07 (D386 to D402).
   `MarkDuplicates` has and it never reads (D393, D397).
 - Every record is written with its tags in htsjdk's order, as Picard writes them. A CRAM
   `OUTPUT` holds Picard's records with the tags in bammetrics' CRAM writer order (D399).
-- As chain steps, `mark-duplicates-with-mate-cigar` streams and spills held records outside
-  the plan's disk estimate (D387); `simple-mark-duplicates-with-mate-cigar` holds the stream
+- As chain steps, `mark-duplicates-with-mate-cigar` streams, spills held records outside
+  the plan's disk estimate and refuses `MAX_RECORDS_IN_RAM`, since it holds `--sort-memory`
+  bytes (D387); `simple-mark-duplicates-with-mate-cigar` holds the stream
   in two sorts (D388). A stream that is not coordinate sorted fails when the step's segment
   starts, not at plan time (D400).
 - The foundation and exome corpora fail in both tools: they hold secondary records with a

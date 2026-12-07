@@ -297,6 +297,36 @@ fn step_refuses_output_options() {
     assert!(files(&dir).is_empty());
 }
 
+/// The step holds `--sort-memory` bytes, so `MAX_RECORDS_IN_RAM` would be
+/// read and ignored: it is refused before the first read (D387).
+#[test]
+fn step_refuses_max_records_in_ram() {
+    let dir = fresh_dir("max-records");
+    for option in [
+        &["--max-records-in-ram", "10"][..],
+        &["--MAX_RECORDS_IN_RAM", "10"],
+    ] {
+        let mut argv = strings(&["chain", MD, "-o"]);
+        argv.push(path(&dir.join("s")));
+        argv.extend(strings(&[
+            "+",
+            "mark-duplicates-with-mate-cigar",
+            "--metrics-file",
+        ]));
+        argv.push(path(&dir.join("m.txt")));
+        argv.extend(strings(option));
+        argv.extend(strings(&["+", "write"]));
+        argv.push(path(&dir.join("out.bam")));
+        let stderr = fails(&argv, 2);
+        assert!(
+            stderr.contains("MAX_RECORDS_IN_RAM does not apply"),
+            "{stderr}"
+        );
+        assert!(stderr.contains("--sort-memory"), "{stderr}");
+    }
+    assert!(files(&dir).is_empty());
+}
+
 #[test]
 fn step_after_queryname_sort_fails_before_its_read() {
     let dir = fresh_dir("queryname");

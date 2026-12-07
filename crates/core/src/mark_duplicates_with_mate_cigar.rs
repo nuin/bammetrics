@@ -185,9 +185,16 @@ fn scoring(inv: &Invocation) -> Result<Scoring> {
 }
 
 /// `BLOCK_SIZE` and what the buffer holds in memory: `MAX_RECORDS_IN_RAM`
-/// records on its own, `--sort-memory` bytes in a chain (R1). Below 0 either
-/// fails as `DiskBackedQueue` fails on `min(BLOCK_SIZE, MAX_RECORDS_IN_RAM)`.
+/// records on its own, `--sort-memory` bytes in a chain (R1), where
+/// `MAX_RECORDS_IN_RAM` is refused (D387). Below 0 either fails as
+/// `DiskBackedQueue` fails on `min(BLOCK_SIZE, MAX_RECORDS_IN_RAM)`.
 fn limits(inv: &Invocation, staged: bool) -> Result<(i32, BufferLimits)> {
+    if staged && inv.get("MAX_RECORDS_IN_RAM").is_some() {
+        return Err(Error::Usage(format!(
+            "{NAME} in a chain: MAX_RECORDS_IN_RAM does not apply; the step holds \
+             --sort-memory bytes of records before they spill"
+        )));
+    }
     let block_size: i32 = inv.parse("BLOCK_SIZE", 100_000)?;
     let records: i32 = inv.parse("MAX_RECORDS_IN_RAM", 500_000)?;
     let (Ok(_), Ok(records)) = (usize::try_from(block_size), usize::try_from(records)) else {
