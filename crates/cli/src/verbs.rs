@@ -1502,7 +1502,11 @@ impl Verb {
         flags.push(
             Flag::new(Key::Format, "format", &[], Ty::Text, &format_help).placeholder("FORMAT"),
         );
-        if self.files == Files::Single {
+        // A tool with its own `SAMPLE` option (`independent-replicate`: the
+        // VCF sample) keeps `--sample` for it; the json and jsonl forms then
+        // name the sample from `@RG SM`, else the input name.
+        let own_sample = tool.options.iter().any(|opt| opt.picard() == "SAMPLE");
+        if self.files == Files::Single && !own_sample {
             flags.push(
                 Flag::new(
                     Key::Sample,

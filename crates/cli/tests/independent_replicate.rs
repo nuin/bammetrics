@@ -106,6 +106,45 @@ fn verb_equals_picard_face() {
     assert_eq!((body(&out), body(&matrix)), picard);
 }
 
+/// `--sample` is the tool's `SAMPLE` (the VCF column), so the verb takes
+/// no json sample name: `two.vcf` holds samples `S` and `T`.
+#[test]
+fn verb_sample_is_the_vcf_sample() {
+    let dir = fresh_dir("sample");
+    let two = "tests/data/replicates/two.vcf";
+    let (picard_out, verb_out) = (dir.join("picard.txt"), dir.join("verb.txt"));
+    run(&strings(&[
+        TOOL,
+        &format!("I={SETS}"),
+        &format!("V={two}"),
+        &format!("O={}", path(&picard_out)),
+        "SAMPLE=T",
+    ]));
+    run(&strings(&[
+        VERB,
+        SETS,
+        "--vcf",
+        two,
+        "--sample",
+        "T",
+        "-o",
+        &path(&verb_out),
+    ]));
+    assert_eq!(body(&verb_out), body(&picard_out));
+    let error = fails(&strings(&[
+        VERB,
+        SETS,
+        "--vcf",
+        two,
+        "-o",
+        &path(&dir.join("none.txt")),
+    ]));
+    assert!(
+        error.contains("VCF must have exactly 1 sample. found 2"),
+        "{error}"
+    );
+}
+
 /// `chain SETS + C + independent-replicate ...`: the tap's two files.
 fn chained(dir: &Path, before: &[&str], extra: &[&str]) -> Output {
     let (out, matrix) = (dir.join("tap.txt"), dir.join("tap.matrix"));
