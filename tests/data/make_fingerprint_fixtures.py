@@ -23,7 +23,9 @@ of 100,000 bases); the maps carry the `@SQ` line of `tests/data/chr1.dict`:
   at 50/50 in one read group), `norg.bam` (one read over a SNP without `RG`),
   `queryname.bam`, `p0.cram` + `.crai`, `rg20.bam` (20 read groups, P0).
 * `lift.chain` and `lift_target.dict`: chr1 to chr1 with a 10-base gap over
-  one SNP, and the rest of chr1 to `chrB` on the minus strand.
+  one SNP, and the rest of chr1 to `chrB` on the minus strand; `lift_all.chain`
+  the same two chains without the gap; `lift_split.haplotype_map.txt` one block
+  of two SNPs, one on each chain.
 * `err/`: the 25 text maps Picard refuses or reads oddly, `verr/`: the 9 VCF
   maps, both on chr1 (probe shapes of spec-HaplotypeMap sections 1 and 2).
 
@@ -727,6 +729,17 @@ def fixtures(out):
                 f"{before}\t10\t10\n{boundary - before - 10}\n\n"
                 f"chain 900 chr1 100000 + {boundary} 100000 chrB {100000 - boundary} - 0 "
                 f"{100000 - boundary} 2\n{100000 - boundary}\n\n")
+    # The same two chains without the gap: every SNP lifts.
+    write_bytes(out / "lift_all.chain",
+                f"chain 1000 chr1 100000 + 0 {boundary} chr1 100000 + 0 {boundary} 1\n"
+                f"{boundary}\n\n"
+                f"chain 900 chr1 100000 + {boundary} 100000 chrB {100000 - boundary} - 0 "
+                f"{100000 - boundary} 2\n{100000 - boundary}\n\n")
+    # One block over the boundary: its SNPs lift to chr1 and to chrB.
+    write_bytes(out / "lift_split.haplotype_map.txt",
+                f"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:100000\n"
+                f"chr1\t{boundary - 100}\tsplitA\tA\tG\t0.3\n"
+                f"chr1\t{boundary + 100}\tsplitB\tC\tT\t0.3\tsplitA\n")
     write_bytes(out / "lift_target.dict",
                 f"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:100000\n@SQ\tSN:chrB\tLN:{100000 - boundary}\n")
 

@@ -101,6 +101,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
             output_path(&prefix, EXTENSION),
             MetricsOutput::from_rows(&rows, None),
         )],
+        status: 0,
     })
 }
 

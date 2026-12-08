@@ -90,6 +90,7 @@ pub mod java_random;
 pub mod jumping_library;
 pub mod levels;
 pub mod library_complexity;
+pub mod lift_over_haplotype_map;
 pub mod lift_over_interval_list;
 pub mod liftover;
 pub mod liftover_vcf;

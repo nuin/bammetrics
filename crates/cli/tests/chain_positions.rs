@@ -642,6 +642,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads a MAP file",
     ),
     (
+        "LiftOverHaplotypeMap",
+        "lift-over-haplotype-map",
+        "reads a MAP file",
+    ),
+    (
         "FastqToSam",
         "fastq-to-sam",
         "reads FASTQ files and makes the records of a BAM",
@@ -968,7 +973,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (61, 44));
+    assert_eq!((CASES.len(), REFUSED.len()), (61, 45));
 }
 
 /// Every output a case names lands in the run's directory, where the

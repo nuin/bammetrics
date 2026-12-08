@@ -218,19 +218,21 @@ pub fn read(path: &Path) -> Result<HaplotypeMap> {
             entry.panels,
         )?)?;
     }
-    add_in_name_order(&mut map, names, blocks)?;
+    add_in_name_order(&mut map, names, blocks, "haplotype block anchor names")?;
     Ok(map)
 }
 
 /// `fromHaplotypes(anchorToHaplotype.values())`: each block in the
-/// `HashMap` order of its key.
+/// `HashMap` order of its key; `what` names the keys in the refusal of a
+/// tree bin.
 pub(crate) fn add_in_name_order(
     map: &mut HaplotypeMap,
     names: Vec<String>,
     blocks: Vec<HaplotypeBlock>,
+    what: &str,
 ) -> Result<()> {
     let keys: Vec<&str> = names.iter().map(String::as_str).collect();
-    let order = super::java_name_order(&keys, "haplotype block anchor names")?;
+    let order = super::java_name_order(&keys, what)?;
     let mut blocks: Vec<Option<HaplotypeBlock>> = blocks.into_iter().map(Some).collect();
     for slot in order {
         if let Some(block) = blocks[slot].take() {

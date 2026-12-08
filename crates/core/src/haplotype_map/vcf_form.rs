@@ -68,7 +68,7 @@ pub fn read(path: &Path) -> Result<HaplotypeMap> {
         };
         blocks[slot].add_snp(snp)?;
     }
-    add_in_name_order(&mut map, names, blocks)?;
+    add_in_name_order(&mut map, names, blocks, "haplotype block keys")?;
     Ok(map)
 }
 

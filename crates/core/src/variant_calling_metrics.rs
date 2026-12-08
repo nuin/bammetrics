@@ -554,6 +554,7 @@ fn files(prefix: &Path, summary: &SummaryRow, details: &[DetailRow]) -> ToolOutp
                 MetricsOutput::from_rows(std::slice::from_ref(summary), None),
             ),
         ],
+        status: 0,
     }
 }
 

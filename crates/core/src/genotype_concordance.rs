@@ -1457,6 +1457,7 @@ fn files(prefix: &Path, (summary, detail, contingency): Rows) -> ToolOutput {
                 MetricsOutput::from_rows(&contingency, None),
             ),
         ],
+        status: 0,
     }
 }
 

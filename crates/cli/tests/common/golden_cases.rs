@@ -155,6 +155,13 @@ pub const FIXTURES: &[(&str, &str)] = &[
         "tests/data/fingerprint/err/refmismatch.txt",
     ),
     ("HM_VCF_INDEL", "tests/data/fingerprint/verr/indel.vcf"),
+    ("HM_LIFT_CHAIN", "tests/data/fingerprint/lift.chain"),
+    ("HM_LIFT_ALL_CHAIN", "tests/data/fingerprint/lift_all.chain"),
+    ("HM_LIFT_DICT", "tests/data/fingerprint/lift_target.dict"),
+    (
+        "HM_SPLITBLOCK",
+        "tests/data/fingerprint/lift_split.haplotype_map.txt",
+    ),
     ("ZC_BAD_PED", "tests/data/zcall/bad.ped"),
     ("ZC_MAP", "tests/data/zcall/z.map"),
     ("ZC_THR", "tests/data/zcall/z.thresholds"),
@@ -1962,6 +1969,13 @@ pub const HAPLOTYPE_MAP_CASES: &[Case] = &[
     case!("error_convert_bcf", "ConvertHaplotypeDatabaseToVcf", "I=HM_MAP", "R=HM_REF", "O=OUT/map.bcf"),
     case!("error_convert_vcf_map_indel", "ConvertHaplotypeDatabaseToVcf", "I=HM_VCF_INDEL", "R=HM_REF", "O=OUT/map.vcf"),
     case!("error_chain_convert_haplotype_database_to_vcf", "chain", "MD", "convert-haplotype-database-to-vcf", "-o", "OUT/r"),
+    case!("picard_lift_over_haplotype_map", "LiftOverHaplotypeMap", "I=HM_MAP", "CHAIN=HM_LIFT_CHAIN", "SD=HM_LIFT_DICT", "O=OUT/lifted.txt"),
+    case!("picard_lift_over_haplotype_map_all_lifted", "LiftOverHaplotypeMap", "I=HM_MAP", "CHAIN=HM_LIFT_ALL_CHAIN", "SD=HM_LIFT_DICT", "O=OUT/lifted.txt"),
+    case!("verb_lift_over_haplotype_map", "lift-over-haplotype-map", "HM_VCF", "--chain", "HM_LIFT_CHAIN", "--sequence-dictionary", "HM_LIFT_DICT", "-o", "OUT/lifted.txt"),
+    case!("picard_lift_over_haplotype_map_gz", "LiftOverHaplotypeMap", "I=HM_MAP_GZ", "CHAIN=HM_LIFT_CHAIN", "SD=HM_LIFT_DICT", "O=OUT/lifted.txt.gz"),
+    case!("error_lift_split_block", "LiftOverHaplotypeMap", "I=HM_SPLITBLOCK", "CHAIN=HM_LIFT_CHAIN", "SD=HM_LIFT_DICT", "O=OUT/lifted.txt"),
+    case!("error_lift_missing_target", "LiftOverHaplotypeMap", "I=HM_MAP", "CHAIN=HM_LIFT_CHAIN", "SD=tests/data/fingerprint/ref.dict", "O=OUT/lifted.txt"),
+    case!("error_chain_lift_over_haplotype_map", "chain", "MD", "lift-over-haplotype-map", "-o", "OUT/r"),
 ];
 
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
@@ -2381,8 +2395,9 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
         }
         // A gzip FASTQ is recorded inflated: zlib-rs deflates other bytes
         // than Picard's Java zlib, and tests/concordance/test_sam_to_fastq.py
-        // holds the inflated text to Picard's.
-        if [".fastq.gz", ".fq.gz", ".gzip", ".bfq"]
+        // holds the inflated text to Picard's. So is a gzip haplotype map
+        // (`.txt.gz`, tests/concordance/test_lift_over_haplotype_map.py).
+        if [".fastq.gz", ".fq.gz", ".gzip", ".bfq", ".txt.gz"]
             .iter()
             .any(|suffix| name.ends_with(suffix))
         {

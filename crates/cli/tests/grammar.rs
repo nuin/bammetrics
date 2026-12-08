@@ -1278,6 +1278,9 @@ fn every_registry_tool_is_in_the_matrix() {
     // tests/liftover_vcf.rs compares its spellings.
     // MergeBamAlignment writes only a BAM or SAM text and reads no INPUT:
     // tests/merge_bam_alignment.rs compares its spellings.
+    // LiftOverHaplotypeMap needs a chain file and a dictionary beside the map
+    // and exits 101 on the fixture: tests/haplotype_map.rs compares its
+    // spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
         "FifoBuffer",
@@ -1289,13 +1292,14 @@ fn every_registry_tool_is_in_the_matrix() {
         "LiftOverIntervalList",
         "LiftoverVcf",
         "MergeBamAlignment",
+        "LiftOverHaplotypeMap",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 105);
+    assert_eq!(classes.len(), 106);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

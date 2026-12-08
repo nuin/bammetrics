@@ -167,6 +167,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a VCF: the haplotype map as Picard's VCF form, no metrics file, no row",
     ),
     (
+        "LiftOverHaplotypeMap",
+        "writes a haplotype map: the lifted map as text, no metrics file, no row",
+    ),
+    (
         "SortGff",
         "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
     ),

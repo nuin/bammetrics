@@ -1,7 +1,9 @@
-//! Wave W26: `convert-haplotype-database-to-vcf` and the Picard face of
-//! `ConvertHaplotypeDatabaseToVcf`. The verb and the face write the same
-//! VCF and index; a failed run leaves no file; the tool is refused as a
-//! chain step on both stream kinds.
+//! Wave W26: `convert-haplotype-database-to-vcf` and
+//! `lift-over-haplotype-map` against the Picard faces of
+//! `ConvertHaplotypeDatabaseToVcf` and `LiftOverHaplotypeMap`. The verb and
+//! the face write the same file (and the same exit code: 101 when a SNP did
+//! not lift); a failed run leaves no file; both tools are refused as chain
+//! steps on both stream kinds.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,6 +17,9 @@ const REFMISMATCH: &str = "tests/data/fingerprint/err/refmismatch.txt";
 const DUPLOCUS: &str = "tests/data/fingerprint/err/duplocus.txt";
 const MD: &str = "tests/data/markdup.bam";
 const VCF: &str = "tests/data/vcf_sort/shuffled.vcf";
+const LIFT_CHAIN: &str = "tests/data/fingerprint/lift.chain";
+const LIFT_ALL_CHAIN: &str = "tests/data/fingerprint/lift_all.chain";
+const LIFT_DICT: &str = "tests/data/fingerprint/lift_target.dict";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -207,6 +212,192 @@ fn convert_refused_as_chain_step() {
             "-o",
             &out,
         ]);
+        assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+        assert!(
+            stderr(&output).contains("reads a MAP file"),
+            "{}",
+            stderr(&output)
+        );
+    }
+    assert!(files(&dir).is_empty());
+}
+
+/// Every spelling of a lift of the fixture map through `lift.chain`, whose
+/// gap holds rs7: the same file, and exit 101, from the face and the verb.
+#[test]
+fn lift_verb_equals_picard_face() {
+    let dir = fresh_dir("lift_faces");
+    let mut written = Vec::new();
+    for (name, args) in [
+        (
+            "face.txt",
+            vec![
+                "LiftOverHaplotypeMap",
+                "I=L_MAP",
+                "CHAIN=L_CHAIN",
+                "SD=L_DICT",
+                "O=L_OUT",
+            ],
+        ),
+        (
+            "dashed.txt",
+            vec![
+                "LiftOverHaplotypeMap",
+                "--INPUT",
+                "L_MAP",
+                "--CHAIN",
+                "L_CHAIN",
+                "--SEQUENCE_DICTIONARY",
+                "L_DICT",
+                "-O",
+                "L_OUT",
+            ],
+        ),
+        (
+            "verb.txt",
+            vec![
+                "lift-over-haplotype-map",
+                "L_MAP",
+                "--chain",
+                "L_CHAIN",
+                "--sequence-dictionary",
+                "L_DICT",
+                "-o",
+                "L_OUT",
+            ],
+        ),
+        (
+            "short.txt",
+            vec![
+                "lift-over-haplotype-map",
+                "L_MAP_GZ",
+                "--chain",
+                "L_CHAIN",
+                "SD=L_DICT",
+                "-o",
+                "L_OUT",
+            ],
+        ),
+    ] {
+        let out = dir.join(name).display().to_string();
+        let args: Vec<String> = args
+            .iter()
+            .map(|a| {
+                a.replace("L_OUT", &out)
+                    .replace("L_MAP_GZ", MAP_GZ)
+                    .replace("L_MAP", MAP)
+                    .replace("L_CHAIN", LIFT_CHAIN)
+                    .replace("L_DICT", LIFT_DICT)
+            })
+            .collect();
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let output = bammetrics(&args);
+        assert_eq!(
+            output.status.code(),
+            Some(101),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+        assert!(stderr(&output).is_empty(), "{}", stderr(&output));
+        written.push(fs::read_to_string(dir.join(name)).expect("lifted map"));
+    }
+    assert!(written.windows(2).all(|w| w[0] == w[1]));
+    assert!(!written[0].contains("\trs7\t"), "{}", written[0]);
+    assert!(written[0].starts_with("@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:100000\n@SQ\tSN:chrB\t"));
+}
+
+/// No SNP in a gap: exit 0 on both faces.
+#[test]
+fn lift_all_lifted_exits_0() {
+    let dir = fresh_dir("lift_all");
+    let out = dir.join("a.txt").display().to_string();
+    let face = bammetrics(&[
+        "LiftOverHaplotypeMap",
+        &format!("I={MAP}"),
+        &format!("CHAIN={LIFT_ALL_CHAIN}"),
+        &format!("SD={LIFT_DICT}"),
+        &format!("O={out}"),
+    ]);
+    assert_eq!(face.status.code(), Some(0), "{}", stderr(&face));
+    let verb_out = dir.join("b.txt").display().to_string();
+    let verb = bammetrics(&[
+        "lift-over-haplotype-map",
+        MAP,
+        "--chain",
+        LIFT_ALL_CHAIN,
+        "--sequence-dictionary",
+        LIFT_DICT,
+        "-o",
+        &verb_out,
+    ]);
+    assert_eq!(verb.status.code(), Some(0), "{}", stderr(&verb));
+    let a = fs::read_to_string(&out).expect("a.txt");
+    assert_eq!(a, fs::read_to_string(&verb_out).expect("b.txt"));
+    assert_eq!(a.lines().filter(|l| l.starts_with("chr")).count(), 25);
+}
+
+/// A verb run with a SNP that did not lift writes -o, then exits 101.
+#[test]
+fn status_reaches_exit_code() {
+    let dir = fresh_dir("lift_status");
+    let out = dir.join("m.txt.gz");
+    let verb = bammetrics(&[
+        "lift-over-haplotype-map",
+        MAP,
+        "--chain",
+        LIFT_CHAIN,
+        "--sequence-dictionary",
+        LIFT_DICT,
+        "-o",
+        &out.display().to_string(),
+    ]);
+    assert_eq!(verb.status.code(), Some(101), "{}", stderr(&verb));
+    let bytes = fs::read(&out).expect("written before the exit");
+    assert_eq!(&bytes[12..14], b"BC");
+    assert_eq!(files(&dir), ["m.txt.gz"]);
+}
+
+#[test]
+fn lift_failed_run_leaves_no_file() {
+    let dir = fresh_dir("lift_failed");
+    let missing = dir.join("missing.chain");
+    fs::write(
+        &missing,
+        "chain 1 chr1 100000 + 0 100000 chrX 100000 + 0 100000 1\n100000\n\n",
+    )
+    .expect("chain");
+    for (map, chain, message) in [
+        (
+            MAP,
+            missing.display().to_string(),
+            "Sequence chrX from chain file is not found in sequence dictionary.",
+        ),
+        (
+            DUPLOCUS,
+            LIFT_CHAIN.to_owned(),
+            "Same snp name cannot be used twicechr1:",
+        ),
+    ] {
+        let out = dir.join("o.txt").display().to_string();
+        let face = bammetrics(&[
+            "LiftOverHaplotypeMap",
+            &format!("I={map}"),
+            &format!("CHAIN={chain}"),
+            &format!("SD={LIFT_DICT}"),
+            &format!("O={out}"),
+        ]);
+        assert_eq!(face.status.code(), Some(1), "{}", stderr(&face));
+        assert!(stderr(&face).contains(message), "{}", stderr(&face));
+        assert_eq!(files(&dir), ["missing.chain"]);
+    }
+}
+
+#[test]
+fn lift_refused_as_chain_step() {
+    let dir = fresh_dir("lift_chain");
+    let out = dir.join("r").display().to_string();
+    for source in [MD, VCF] {
+        let output = bammetrics(&["chain", source, "lift-over-haplotype-map", "-o", &out]);
         assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
         assert!(
             stderr(&output).contains("reads a MAP file"),

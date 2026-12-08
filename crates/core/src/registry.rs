@@ -463,6 +463,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::umi_aware_mark_duplicates_with_mate_cigar::TOOL,
     &crate::independent_replicate::TOOL,
     &crate::convert_haplotype_database_to_vcf::TOOL,
+    &crate::lift_over_haplotype_map::TOOL,
 ];
 
 /// The tool named `name`.
@@ -898,18 +899,20 @@ impl Tool {
 
     /// The command-line entry: compute and write the Picard metrics file to
     /// `OUTPUT`, or standard output without one, and every further file to
-    /// its own path.
-    pub fn run_cli(&self, args: &[String]) -> Result<()> {
+    /// its own path; then the exit code ([`ToolOutput::status`]).
+    pub fn run_cli(&self, args: &[String]) -> Result<u8> {
         let (inv, output) = self.execute(args)?;
         for note in &inv.notes {
             crate::note!("bammetrics: {note}");
         }
-        write_files(&inv, &output)
+        write_files(&inv, &output)?;
+        Ok(output.status)
     }
 
     /// The Picard face on `args` without printing: [`Tool::status`] when
     /// the tool has one, else [`Tool::run_cli`] with the text it prints on
-    /// standard output returned in [`Status::stdout`].
+    /// standard output returned in [`Status::stdout`] and the exit code
+    /// [`ToolOutput::status`] in [`Status::code`].
     pub fn call(&self, args: &[String]) -> Result<Status> {
         if let Some(status) = self.status {
             return status(&self.parse(args)?);
@@ -919,7 +922,11 @@ impl Tool {
             crate::note!("bammetrics: {note}");
         }
         let stdout = render_files(&inv, &output)?;
-        Ok(Status::done(output, stdout))
+        let code = output.status;
+        Ok(Status {
+            code,
+            ..Status::done(output, stdout)
+        })
     }
 }
 
@@ -933,6 +940,7 @@ pub fn render_files(inv: &Invocation, output: &ToolOutput) -> Result<Option<Stri
     let rest = ToolOutput {
         main: None,
         extra: output.extra.clone(),
+        status: 0,
     };
     write_files(inv, &rest)?;
     let mut text = Vec::new();

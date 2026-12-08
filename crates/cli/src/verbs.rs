@@ -648,6 +648,29 @@ pub const VERBS: &[Verb] = &[
         )
     },
     Verb {
+        input: "MAP",
+        about: Some(
+            "lifts a haplotype map (text, or the VCF form for a .vcf, .vcf.gz or .bcf name) \
+             through a UCSC chain file onto the dictionary of --sequence-dictionary, as \
+             Picard's LiftOverHaplotypeMap does: each SNP lifted as one base, alleles, MAF and \
+             panels kept (a minus-strand chain complements nothing), each block's anchor its \
+             lowest lifted SNP. -o gets the lifted map as text, block-compressed for a .gz \
+             name. Exits 101 once -o is written when any SNP did not lift.",
+        ),
+        writes: "MAP",
+        reads_stdin: false,
+        reads: &["SEQUENCE_DICTIONARY", "CHAIN"],
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "a haplotype map has no sample"),
+        ],
+        ..verb(
+            "lift-over-haplotype-map",
+            "LiftOverHaplotypeMap",
+            Files::Bam,
+        )
+    },
+    Verb {
         about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
@@ -1917,7 +1940,9 @@ impl Verb {
                 status.map_err(core)?,
             )
         } else {
-            ((tool.run)(&inv).map_err(core)?, 0)
+            let output = (tool.run)(&inv).map_err(core)?;
+            let status = output.status;
+            (output, status)
         };
         if !quiet {
             for note in &inv.notes {

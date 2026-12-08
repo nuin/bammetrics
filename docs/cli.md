@@ -3593,6 +3593,39 @@ read at grouped into blocks in linkage, written as Picard's VCF form of the map.
   `convert_haplotype_database_to_vcf("map.txt", output="map.vcf", reference_sequence="ref.fa")`
   returns nothing.
 
+### lift-over-haplotype-map
+
+```bash
+bammetrics lift-over-haplotype-map map.haplotype_map.txt --chain hg19ToHg38.over.chain \
+    --sequence-dictionary hg38.dict -o map.hg38.txt
+bammetrics LiftOverHaplotypeMap I=map.haplotype_map.txt CHAIN=a.chain SD=hg38.dict O=map.hg38.txt
+```
+
+Picard 3.5.0's `LiftOverHaplotypeMap`: a haplotype map lifted onto another assembly SNP by
+SNP and written as the text form.
+
+- The input is the VCF form when its name ends `.vcf`, `.vcf.gz` or `.bcf`, else the text
+  form; it is read as `convert-haplotype-database-to-vcf` reads it, with the same errors.
+  The chain file is read first, with htsjdk's sentences (`Last block from end != chain from
+  end for chain 1`).
+- `--sequence-dictionary` is a `.dict`, a FASTA with its `.dict`, a VCF's `##contig` lines,
+  SAM, BAM, CRAM or an interval list. A chain target it lacks exits 1 with `Sequence X from
+  chain file is not found in sequence dictionary.`; a VCF without `##contig` lines exits 1
+  (Picard fails with a `NullPointerException`). The output header is `@HD VN:1.6` and the
+  dictionary's `@SQ` lines with every field.
+- Each block keeps its MAF; each SNP is lifted as one base where exactly one chain maps it
+  (Picard's `minMatch` 0.95) and keeps its name, alleles, MAF and panels. A minus-strand
+  chain does not complement the alleles, as in Picard. Each block's anchor is its lowest
+  lifted SNP. Lifted SNPs of one block on two contigs exit 1 with `Snp chromosome X does not
+  agree with chromosome of existing snp(s): Y`, two SNPs on one locus with `Same snp name
+  cannot be used twice`; a failed run leaves no file.
+- A SNP no chain lifts (a gap, no chain, two chains) is left out, and the command exits 101
+  once `-o` is written, as Picard does. Picard's `WARN Liftover failed for` lines are not
+  printed. A `-o` name ending `.gz` is written block-compressed, which gzip readers read.
+- Not a chain step: it reads a haplotype map, no BAM. Python
+  `lift_over_haplotype_map("map.txt", output="out.txt", sequence_dictionary="t.dict",
+  chain="a.chain")` returns nothing and raises nothing for exit 101.
+
 ### report
 
 ```bash

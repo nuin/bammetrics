@@ -534,6 +534,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
             .into_iter()
             .map(|(extension, file)| (output_path(prefix, extension), file))
             .collect(),
+        status: 0,
     })
 }
 

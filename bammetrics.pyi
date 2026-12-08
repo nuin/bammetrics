@@ -2393,6 +2393,18 @@ def convert_haplotype_database_to_vcf(
     SNPs or more phased with PS the block's first position, with an index beside it.
     Returns no rows."""
 
+def lift_over_haplotype_map(
+    input: _Path,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path,
+    chain: _Path,
+) -> list[dict[str, Any]]:
+    """LiftOverHaplotypeMap: writes OUTPUT: the haplotype map INPUT (text or VCF form)
+    lifted SNP by SNP through CHAIN onto the dictionary of SEQUENCE_DICTIONARY, as the
+    text form; alleles, MAF and panels kept, each block's anchor its lowest lifted SNP.
+    The command line exits 101 when any SNP did not lift. Returns no rows."""
+
 # END registry tools
 
 def alignment_summary(

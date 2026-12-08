@@ -2132,3 +2132,17 @@ collect_independent_replicate_metrics <- function(input, vcf, matrix_output = NU
 convert_haplotype_database_to_vcf <- function(input, output, reference_sequence, compression_level = NULL) {
   .bm_tool("ConvertHaplotypeDatabaseToVcf", list(INPUT = input, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, COMPRESSION_LEVEL = compression_level))
 }
+
+#' LiftOverHaplotypeMap: writes OUTPUT: the haplotype map INPUT (text or VCF form) lifted
+#' SNP by SNP through CHAIN onto the dictionary of SEQUENCE_DICTIONARY, as the text form;
+#' alleles, MAF and panels kept, each block's anchor its lowest lifted SNP. The command
+#' line exits 101 when any SNP did not lift. Returns no rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param chain character (Picard CHAIN)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+lift_over_haplotype_map <- function(input, output, sequence_dictionary, chain) {
+  .bm_tool("LiftOverHaplotypeMap", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, CHAIN = chain))
+}

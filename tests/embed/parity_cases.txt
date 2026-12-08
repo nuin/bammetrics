@@ -1,4 +1,4 @@
-# 839 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 845 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -187,6 +187,7 @@ error_chain_irm_queryname
 error_chain_keep_and_write
 error_chain_keep_on_chain
 error_chain_keep_on_tap
+error_chain_lift_over_haplotype_map
 error_chain_lift_over_interval_list
 error_chain_liftover_vcf_on_bam
 error_chain_liftover_vcf_reference
@@ -366,9 +367,11 @@ error_irm_rx_lengths
 error_irm_sample_absent
 error_irm_two_samples
 error_jumping_library_assume_sorted
+error_lift_missing_target
 error_lift_over_interval_list_input_output
 error_lift_over_interval_list_missing_contig
 error_lift_over_interval_list_zero_block
+error_lift_split_block
 error_liftover_vcf_missing_contig
 error_liftover_vcf_same_files
 error_make_sites_only_vcf_missing
@@ -652,6 +655,9 @@ picard_jumping_library_stdout
 picard_jumping_library_two_inputs
 picard_library_complexity
 picard_library_complexity_stdout
+picard_lift_over_haplotype_map
+picard_lift_over_haplotype_map_all_lifted
+picard_lift_over_haplotype_map_gz
 picard_lift_over_interval_list
 picard_lift_over_interval_list_pct
 picard_liftover_vcf

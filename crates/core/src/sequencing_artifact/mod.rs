@@ -346,6 +346,7 @@ impl Report {
                     MetricsOutput::from_rows(&self.error_summaries, None),
                 ),
             ],
+            status: 0,
         }
     }
 }

@@ -344,6 +344,7 @@ fn output(duplication: MetricsOutput, umi_metrics: PathBuf, split: UmiSplit) -> 
     ToolOutput {
         main: Some(duplication),
         extra: vec![(umi_metrics, split.metrics())],
+        status: 0,
     }
 }
 
