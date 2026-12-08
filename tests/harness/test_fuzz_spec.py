@@ -4,6 +4,7 @@ whatever `random_tags` drew (ruling R9 of wave W24)."""
 import random
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -105,3 +106,126 @@ def test_picard_error_and_same_message(tmp_path):
                              "clipping that we may have", picard)
     assert not fuzz.same_message("bammetrics: option MINIMUM_DISTANCE is not implemented", picard)
     assert not fuzz.same_message("anything", fuzz.picard_error(tmp_path / "missing"))
+
+
+def rx_tags(spec):
+    """{(name, flag): RX value or None} over every record."""
+    tags = {}
+    for template in spec.templates:
+        for record in template.records:
+            fields = record.split("\t")
+            rx = [t[5:] for t in fields[10:] if t.startswith("RX:Z:")]
+            assert len(rx) <= 1, record
+            tags[(template.name, int(fields[0]))] = rx[0] if rx else None
+    return tags
+
+
+def test_umi_on_every_record():
+    records = 0
+    for index in range(40):
+        spec = fuzz.input_spec(fuzz.UMI_TOOL, fuzz.random_spec(random.Random(1 * 1_000_003 + index)))
+        for (name, flag), rx in rx_tags(spec).items():
+            assert rx is not None and len(rx) == 6 and set(rx) <= set("ACGTN"), (name, flag, rx)
+            records += 1
+    assert records > 200, records
+
+
+def test_mates_share_umi():
+    shared = 0
+    for index in range(40):
+        spec = fuzz.input_spec(fuzz.UMI_TOOL, fuzz.random_spec(random.Random(1 * 1_000_003 + index)))
+        for template in spec.templates:
+            values = {t[5:] for r in template.records for t in r.split("\t")[10:] if t.startswith("RX:Z:")}
+            assert len(values) == 1, template.name
+            shared += len(template.records) > 1
+    assert shared > 20, shared
+
+
+def test_umi_has_families_n_and_changes():
+    umis = [fuzz.template_umi(f"r{i}") for i in range(2000)]
+    assert any("N" in u for u in umis)
+    assert len(set(umis)) > len(fuzz.UMI_POOL)
+    assert set(umis) - set(fuzz.UMI_POOL)
+
+
+def test_umi_spec_draws_nothing():
+    rng = random.Random(7)
+    spec = fuzz.random_spec(rng)
+    before = rng.getstate()
+    once = fuzz.umi_spec(spec)
+    assert rng.getstate() == before
+    assert fuzz.umi_spec(once).sam_text() == once.sam_text()
+    assert fuzz.input_spec("CollectDuplicateMetrics", spec) is spec
+
+
+def test_replicate_input_has_umi_and_barcode_quality():
+    spec = fuzz.input_spec(fuzz.REPLICATE_TOOL, fuzz.random_spec(random.Random(1_000_011)))
+    for template in spec.templates:
+        for record in template.records:
+            tags = record.split("\t")[10:]
+            assert sum(t.startswith("RX:Z:") for t in tags) == 1
+            assert sum(t.startswith("QX:Z:") for t in tags) == 1
+
+
+def test_replicate_vcf_contigs_equal_dictionary():
+    sites = 0
+    for index in range(20):
+        spec = fuzz.random_spec(random.Random(1 * 1_000_003 + index))
+        lines = fuzz.replicate_vcf_text(spec).splitlines()
+        contigs = [l for l in lines if l.startswith("##contig")]
+        assert contigs == [f"##contig=<ID={n},length={len(s)}>" for n, s in spec.contigs]
+        lengths = dict((n, len(s)) for n, s in spec.contigs)
+        order = [n for n, _ in spec.contigs]
+        last = (-1, 0)
+        for line in lines:
+            if line.startswith("#"):
+                continue
+            f = line.split("\t")
+            assert f[0] in lengths and 1 <= int(f[1]) <= lengths[f[0]]
+            assert f[3] in "ACGT" and f[4] in "ACGT" and f[3] != f[4]
+            assert f[9] in ("0/1:99", "0/1:80", "1|0:99", "1|0:80"), f[9]
+            key = (order.index(f[0]), int(f[1]))
+            assert key > last
+            last = key
+            sites += 1
+    assert sites > 100, sites
+
+
+def test_replicate_vcf_draws_nothing_and_is_written_beside_the_fasta(tmp_path):
+    rng = random.Random(9)
+    spec = fuzz.random_spec(rng)
+    before = rng.getstate()
+    path = fuzz.replicate_vcf(spec, tmp_path / "ref.fa")
+    assert rng.getstate() == before
+    assert path == tmp_path / "example.vcf"
+    assert path.read_text() == fuzz.replicate_vcf_text(spec)
+
+
+def test_old_commands_keep_their_draws():
+    """The two new commands come after the five old ones, and the old five
+    draw before them (seed 5: the arguments of the first five do not depend on
+    the new draws, so earlier cache keys stay)."""
+    commands = fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))
+    assert [c[0] for c in commands] == [
+        "CollectMultipleMetrics", "CollectDuplicateMetrics", "EstimateLibraryComplexity",
+        "MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar",
+        fuzz.UMI_TOOL, fuzz.REPLICATE_TOOL]
+    assert commands[-1][2][0] == "V=d/example.vcf"
+    again = fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))
+    assert again[:5] == commands[:5]
+
+
+def test_known_groups_name_a_header_group_on_every_record():
+    fixed = 0
+    for index in range(60):
+        spec = fuzz.random_spec(random.Random(1 * 1_000_003 + index))
+        out = fuzz.umi_spec(spec)
+        if not fuzz.known_groups(spec):
+            continue
+        groups = {g for g, _ in spec.groups}
+        for template in out.templates:
+            for record in template.records:
+                rg = [t[5:] for t in record.split("\t")[10:] if t.startswith("RG:Z:")]
+                assert len(rg) == 1 and rg[0] in groups, record
+        fixed += 1
+    assert fixed > 10, fixed
