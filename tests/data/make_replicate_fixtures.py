@@ -318,6 +318,16 @@ def variants(out):
 def cram(out):
     subprocess.run(["samtools", "view", "-C", "--no-PG", "-T", "ref.fa", "-o", "sets.cram",
                     "sets.bam"], cwd=out, check=True)
+    # samtools writes the reference's absolute path as @SQ UR; drop it so the file does not
+    # depend on the directory that wrote it.
+    text = subprocess.run(["samtools", "view", "-H", "--no-PG", "sets.cram"], cwd=out, check=True,
+                          capture_output=True, text=True).stdout
+    header = "".join("\t".join(f for f in line.split("\t") if not f.startswith("UR:")) + "\n"
+                     for line in text.splitlines())
+    (out / "sets_header.sam").write_text(header)
+    subprocess.run(["samtools", "reheader", "--no-PG", "-i", "sets_header.sam", "sets.cram"],
+                   cwd=out, check=True)
+    (out / "sets_header.sam").unlink()
     subprocess.run(["samtools", "index", "sets.cram"], cwd=out, check=True)
 
 
