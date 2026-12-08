@@ -306,11 +306,9 @@ impl Manifest {
 
     /// The manifest at `path`: `Ok(None)` when there is none, `Err` with
     /// the reason when it cannot be used (a killed run can leave it cut
-    /// short). Rejects symlinks, non-regular files, files writable by group
-    /// or others, files owned by another user, and files larger than
-    /// [`v2::CAP`].
+    /// short). [`read_manifest_text`] says what is refused.
     pub fn read(path: &Path) -> std::result::Result<Option<Self>, String> {
-        let Some(text) = read_regular_manifest(path)? else {
+        let Some(text) = read_manifest_text(path)? else {
             return Ok(None);
         };
         Self::parse(&text)
@@ -341,8 +339,14 @@ pub(crate) fn write_manifest_file(path: &Path, text: &str) -> Result<()> {
     file.commit().map_err(|e| Error::io(&path, e))
 }
 
+/// The text of the manifest at `path`, for the readers of both schemas
+/// (`qc --resume` and `chain --resume`, which removes the files a manifest
+/// lists): `Ok(None)` when there is none. The file is opened once without
+/// following a link, and the checks and the read use that descriptor. A
+/// symbolic link, a file that is not regular, another user's file, a file
+/// group or others may write and more than [`v2::CAP`] bytes are refused.
 #[cfg(unix)]
-fn read_regular_manifest(path: &Path) -> std::result::Result<Option<String>, String> {
+pub(crate) fn read_manifest_text(path: &Path) -> std::result::Result<Option<String>, String> {
     use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
     let refused = |why: String| format!("{} {why}, so it is not read", path.display());
     let file = match fs::OpenOptions::new()
@@ -393,8 +397,9 @@ fn read_regular_manifest(path: &Path) -> std::result::Result<Option<String>, Str
         .map_err(|_| format!("{}: not UTF-8 text", path.display()))
 }
 
+/// [`read_manifest_text`] where no link, owner or mode can be checked.
 #[cfg(not(unix))]
-fn read_regular_manifest(path: &Path) -> std::result::Result<Option<String>, String> {
+pub(crate) fn read_manifest_text(path: &Path) -> std::result::Result<Option<String>, String> {
     let file = match File::open(path) {
         Ok(file) => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
