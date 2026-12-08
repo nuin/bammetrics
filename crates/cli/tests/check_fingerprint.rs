@@ -330,6 +330,31 @@ fn chain_exit_carries_status() {
     assert!(!summary(&dir.join("n")).exists());
 }
 
+/// A rerun with `--resume` skips the tap and keeps its exit code: the
+/// manifest records it per step, so a no-valid-checks run still exits 2.
+#[test]
+fn resume_keeps_tap_status() {
+    let dir = fresh_dir("resume-status");
+    let prefix = dir.join("c");
+    let mut steps = vec!["--resume"];
+    steps.extend_from_slice(TAP);
+    steps.extend_from_slice(&["--expected-sample-alias", "P0", "+", "insert-size"]);
+    let first = chain(P1, &prefix, &steps);
+    assert_eq!(first.status.code(), Some(2), "{}", stderr(&first));
+    let manifest =
+        fs::read_to_string(dir.join("c.manifest.json")).expect("manifest of the first run");
+    // The run's exit and the tap's.
+    assert_eq!(manifest.matches("\"exit\": 2").count(), 2, "{manifest}");
+    let again = chain(P1, &prefix, &steps);
+    let text = stderr(&again);
+    assert_eq!(again.status.code(), Some(2), "{text}");
+    assert!(text.contains("step 1 (check-fingerprint): skipped"), "{text}");
+    assert!(text.contains("step 1 (check-fingerprint): exit 2"), "{text}");
+    let manifest =
+        fs::read_to_string(dir.join("c.manifest.json")).expect("manifest of the rerun");
+    assert_eq!(manifest.matches("\"exit\": 2").count(), 2, "{manifest}");
+}
+
 fn usage_error(extra: &[&str]) -> String {
     let mut args = vec![
         "CheckFingerprint",

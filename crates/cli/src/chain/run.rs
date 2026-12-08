@@ -1010,6 +1010,9 @@ pub fn summary(outcome: &Outcome) -> Vec<String> {
                         "{label}: skipped: the manifest proves it done, its files stay"
                     ));
                 }
+                if step.exit != 0 {
+                    lines.push(format!("{label}: exit {}", step.exit));
+                }
             }
         }
     }

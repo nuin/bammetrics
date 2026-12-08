@@ -1699,6 +1699,7 @@ time and exit code. Then one record per step:
 | `outputs` | Every file it wrote, with its kind and its fingerprint after the write. A `write` step's file is `bam`, `sam` or `cram` by its extension, its companions `index` and `md5` |
 | `status`, `error`, `skipped` | `ok`, `failed`, `stopped` or `not run`; `skipped` is true when the run kept the record of the run before |
 | `started`, `seconds` | The start and wall time of the run that ran the step |
+| `exit` | The exit code the step's tool gave after its files were written (`check-fingerprint` 2 with no valid checks, 1 with the expected sample missing), absent when 0. A run that skips the step under `--resume` exits with it and prints `step N (verb): exit S` |
 
 Then `kept`: each kept stream with its transform's id and its BAM's fingerprint.
 

@@ -184,13 +184,17 @@ pub struct StepRecord {
     pub started: String,
     /// The wall time of that run: the steps of a chain share its reads.
     pub millis: u64,
+    /// The exit code its tool gave once its files were written
+    /// (CheckFingerprint 2, no valid checks); written only when not 0, so
+    /// a resumed run that skips the step exits as the run before did.
+    pub exit: u8,
 }
 
 impl StepRecord {
     fn to_json(&self) -> Json {
         let files =
             |files: &[FileRecord]| Json::Array(files.iter().map(FileRecord::to_json).collect());
-        Json::Object(vec![
+        let mut members = vec![
             ("id".to_owned(), Json::text(&self.id)),
             ("number".to_owned(), Json::Number(self.number.to_string())),
             ("verb".to_owned(), Json::text(&self.verb)),
@@ -217,7 +221,11 @@ impl StepRecord {
             ("skipped".to_owned(), Json::Bool(self.skipped)),
             ("started".to_owned(), Json::text(&self.started)),
             ("seconds".to_owned(), seconds(self.millis)),
-        ])
+        ];
+        if self.exit != 0 {
+            members.push(("exit".to_owned(), Json::Number(self.exit.to_string())));
+        }
+        Json::Object(members)
     }
 
     fn from_json(json: &Json) -> Option<Self> {
@@ -249,6 +257,11 @@ impl StepRecord {
             Json::Bool(b) => *b,
             _ => return None,
         };
+        let exit = match json.get("exit") {
+            None => 0,
+            Some(Json::Number(text)) => text.parse().ok()?,
+            Some(_) => return None,
+        };
         Some(Self {
             id: text("id")?,
             number,
@@ -267,6 +280,7 @@ impl StepRecord {
             skipped,
             started: text("started")?,
             millis: millis(json.get("seconds")?)?,
+            exit,
         })
     }
 }
@@ -494,6 +508,7 @@ mod tests {
             skipped: false,
             started: "2026-11-22 10:00:00 UTC".to_owned(),
             millis: 1234,
+            exit: 0,
         };
         let mut failed = step.clone();
         failed.id = "write@marked".to_owned();
@@ -502,6 +517,7 @@ mod tests {
         failed.error = Some("no space".to_owned());
         failed.outputs.clear();
         failed.skipped = true;
+        failed.exit = 2;
         ChainManifest {
             tool_version: env!("CARGO_PKG_VERSION").to_owned(),
             sample: "NA12878".to_owned(),
