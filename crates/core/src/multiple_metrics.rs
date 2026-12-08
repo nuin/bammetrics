@@ -777,10 +777,18 @@ mod tests {
         assert!(file_extensions("EstimateLibraryComplexity").is_none());
         for (tool, files) in OTHER_FILES {
             let registered = crate::registry::find(tool).expect("registered");
-            // A tool without an OUTPUT (SplitVcfs) names its first file option.
+            // A tool without an OUTPUT (SplitVcfs) names its first file option;
+            // so does one whose OUTPUT is a prefix its file options stand in
+            // for (CheckFingerprint's SUMMARY_OUTPUT and DETAIL_OUTPUT).
             let first = files[0].0;
+            let named_files = files.iter().all(|(option, _)| {
+                registered
+                    .option(option)
+                    .is_some_and(|o| o.written && o.kind == crate::registry::Kind::Value)
+            });
             assert!(
                 first == registered.output_name()
+                    || named_files
                     || registered
                         .option("OUTPUT")
                         .is_none_or(|o| o.kind == crate::registry::Kind::Rejected),
