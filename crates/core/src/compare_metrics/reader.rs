@@ -557,6 +557,22 @@ mod tests {
     }
 
     #[test]
+    fn a_class_line_with_no_class_fails_as_picard_does() {
+        // htsjdk trims each header line first, so `## METRICS CLASS\t`
+        // loses its tab and is read as a header class named `METRICS
+        // CLASS`; Picard 3.5.0 prints this message for such a file.
+        let text = ASM.replacen(
+            "## METRICS CLASS\tpicard.analysis.AlignmentSummaryMetrics\n",
+            "## METRICS CLASS\t\n",
+            1,
+        );
+        assert_eq!(
+            read_doc(&text).expect_err("fails"),
+            "Error load and/or instantiating an instance of METRICS CLASS"
+        );
+    }
+
+    #[test]
     fn lines_end_like_buffered_reader() {
         assert_eq!(java_lines("a\nb\r\nc\rd"), ["a", "b", "c", "d"]);
         assert_eq!(java_lines("a\n\n"), ["a", ""]);
