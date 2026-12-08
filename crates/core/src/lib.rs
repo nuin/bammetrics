@@ -70,6 +70,7 @@ pub mod gzip;
 pub mod header_merge;
 pub mod histogram;
 pub mod hs_metrics;
+pub mod independent_replicate;
 pub mod index_depth;
 pub mod indexed_fasta;
 pub mod insert_size;

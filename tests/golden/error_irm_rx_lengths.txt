@@ -1,0 +1,10 @@
+## argv
+CollectIndependentReplicateMetrics
+I=tests/data/replicates/rxlen.bam
+V=tests/data/replicates/sets.vcf
+O=OUT/irm.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: lengths of strings must equal, found 'AAAA' and 'AAAAA'.

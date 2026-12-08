@@ -137,6 +137,30 @@ pub fn find_index(bam: &Path) -> Option<PathBuf> {
     })
 }
 
+/// [`find_index`], then for a CRAM the `.crai` names htsjdk's
+/// `SamFiles.findIndex` also tries (`x.cram.crai`, `x.crai`): whether
+/// `SamReader.hasIndex` is true for `path`. `BamIndexStats` keeps
+/// [`find_index`], which reads only a `.bai` or a `.csi`.
+pub fn find_any_index(path: &Path) -> Option<PathBuf> {
+    find_index(path).or_else(|| {
+        let crai = |file: &Path| {
+            let name = file.file_name()?.to_str()?;
+            let mut candidates = vec![format!("{name}.crai")];
+            if let Some(stem) = name.strip_suffix(".cram") {
+                candidates.push(format!("{stem}.crai"));
+            }
+            candidates
+                .into_iter()
+                .map(|candidate| file.with_file_name(candidate))
+                .find(|candidate| candidate.is_file())
+        };
+        crai(path).or_else(|| {
+            let real = path.canonicalize().ok()?;
+            (real != path).then(|| crai(&real)).flatten()
+        })
+    })
+}
+
 fn look_for_index(bam: &Path) -> Option<PathBuf> {
     let name = bam.file_name()?.to_str()?;
     let mut candidates = Vec::new();

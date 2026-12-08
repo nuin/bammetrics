@@ -742,6 +742,21 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("MINIMUM_BARCODE_BQ", "40")),
             picard_outputs: single,
         },
+        Case {
+            verb: "independent-replicate",
+            class: "CollectIndependentReplicateMetrics",
+            verb_args: strings(&[
+                "tests/data/replicates/sets.bam",
+                "--vcf",
+                "tests/data/replicates/sets.vcf",
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/replicates/sets.bam",
+                "V=tests/data/replicates/sets.vcf",
+            ]),
+            option: Some(("MINIMUM_GQ", "99")),
+            picard_outputs: single,
+        },
         // METRICS_FILE_PREFIX is the prefix of the two files.
         Case {
             verb: "rrbs",
@@ -1269,7 +1284,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 103);
+    assert_eq!(classes.len(), 104);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

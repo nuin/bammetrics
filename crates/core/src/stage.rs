@@ -701,6 +701,23 @@ impl StageBuilder for ToolStage {
     }
 }
 
+/// Taps whose `STOP_AFTER` counts something other than records (the
+/// duplicate sets of `CollectIndependentReplicateMetrics`, counted after
+/// its sort): the tool reads it, and the tap reads every record.
+pub const STOP_AFTER_COUNTS_SETS: &[&str] = &["CollectIndependentReplicateMetrics"];
+
+/// The `STOP_AFTER` and `ASSUME_SORTED` of a tap: [`Invocation::limits`],
+/// with no record limit for a tool of [`STOP_AFTER_COUNTS_SETS`].
+pub fn tap_limits(tool: &Tool, inv: &Invocation) -> Result<Limits> {
+    if STOP_AFTER_COUNTS_SETS.contains(&tool.name) {
+        return Ok(Limits {
+            stringency: inv.stringency()?,
+            ..Limits::default()
+        });
+    }
+    inv.limits()
+}
+
 /// One step of a chain.
 pub struct Step {
     /// The step's name in messages.
@@ -740,7 +757,7 @@ impl Step {
         let Some(collector) = tool.collector else {
             return Ok(None);
         };
-        let limits = inv.limits()?;
+        let limits = tap_limits(tool, &inv)?;
         Ok(Some(Self::tap(
             tool.name,
             limits,

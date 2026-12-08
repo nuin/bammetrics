@@ -27,6 +27,7 @@ const REF: &str = "tests/data/ref_100k.fa";
 const IL: &str = "tests/data/targets.interval_list";
 const MD: &str = "tests/data/markdup.bam";
 const UMI: &str = "tests/data/umi_aware.bam";
+const REPLICATES: &str = "tests/data/replicates/sets.bam";
 const IS: &str = "tests/data/insert_size.bam";
 const OXOG: &str = "tests/data/oxog.bam";
 
@@ -210,6 +211,17 @@ const CASES: &[Case] = &[
         &["-R", REF],
         Out::Prefix,
     ),
+    // The stand-alone tool needs an index beside its input.
+    Case {
+        index: true,
+        ..case(
+            "CollectIndependentReplicateMetrics",
+            "independent-replicate",
+            REPLICATES,
+            &["--vcf", "tests/data/replicates/sets.vcf"],
+            Out::File,
+        )
+    },
     // Transforms.
     case(
         "MarkDuplicates",
@@ -951,7 +963,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (60, 43));
+    assert_eq!((CASES.len(), REFUSED.len()), (61, 43));
 }
 
 /// Every output a case names lands in the run's directory, where the

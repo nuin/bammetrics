@@ -861,7 +861,12 @@ fn file_kind(tool: &Tool, option: &str) -> &'static str {
         .any(|(name, _)| *name == option);
     match option {
         "GAPS_FILE" => "gaps",
-        _ if in_table || option == tool.output_name() || option == "UMI_METRICS_FILE" => "metrics",
+        _ if in_table
+            || option == tool.output_name()
+            || matches!(option, "UMI_METRICS_FILE" | "MATRIX_OUTPUT") =>
+        {
+            "metrics"
+        }
         _ => "file",
     }
 }
@@ -1010,8 +1015,7 @@ fn tool_step(
                 tmp_dir: cx.tmp_dir,
             },
         ),
-        _ => inv
-            .limits()
+        _ => stage::tap_limits(tool, &inv)
             .and_then(|_| bammetrics_core::tap_options::check(tool, &inv)),
     }
     .map_err(|e| draft.core(verb, &e))?;

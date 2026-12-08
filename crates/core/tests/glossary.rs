@@ -616,6 +616,15 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         ],
     );
     args.insert(
+        "CollectIndependentReplicateMetrics",
+        vec![
+            format!("I={DATA}/replicates/sets.bam"),
+            format!("V={DATA}/replicates/sets.vcf"),
+            out("independent_replicate_metrics"),
+            format!("MO={}", dir.join("independent_replicate_matrix").display()),
+        ],
+    );
+    args.insert(
         "MarkIlluminaAdapters",
         vec![
             format!("I={DATA}/illumina_adapters/ubam.bam"),

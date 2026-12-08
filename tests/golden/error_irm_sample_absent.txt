@@ -1,0 +1,11 @@
+## argv
+CollectIndependentReplicateMetrics
+I=tests/data/replicates/sets.bam
+V=tests/data/replicates/two.vcf
+O=OUT/irm.txt
+SAMPLE=Q
+## exit
+1
+## stdout
+## stderr
+bammetrics: When sample is not null, VCF must contain supplied sample. Cannot find sample Q in vcf.

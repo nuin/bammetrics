@@ -609,6 +609,24 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "estimates as Picard's CollectIndependentReplicateMetrics does how many reads that \
+             look like duplicates are independent replicates: the reads over the heterozygous \
+             SNP sites of --vcf (GQ, filters, the sample's genotype) sorted into duplicate \
+             sets, sets of two and three classed by the alleles they carry; -o gets one \
+             IndependentReplicateMetric row and three histograms, --matrix-output the UMI \
+             confusion matrix. The input needs an index beside it (.bai, .csi, .crai), as \
+             Picard queries it. Picard 3.5.0 marks this tool experimental.",
+        ),
+        reads: &["VCF"],
+        also_writes: &["MATRIX_OUTPUT"],
+        ..verb(
+            "independent-replicate",
+            "CollectIndependentReplicateMetrics",
+            Files::Single,
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \

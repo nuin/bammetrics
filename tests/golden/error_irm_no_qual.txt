@@ -1,0 +1,10 @@
+## argv
+CollectIndependentReplicateMetrics
+I=tests/data/replicates/noqual.bam
+V=tests/data/replicates/sets.vcf
+O=OUT/irm.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Read a1_t1 has no base qualities (QUAL *) at a het site

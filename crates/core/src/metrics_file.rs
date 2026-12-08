@@ -260,7 +260,7 @@ mod civil_tests {
 /// The Java class of a histogram's keys, printed after `## HISTOGRAM`.
 /// Keys are stored as integers; `Double` keys print with a `.0`
 /// (`Double.toString` of a whole number).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum KeyClass {
     #[default]
     Integer,
@@ -270,23 +270,33 @@ pub enum KeyClass {
     /// (`CompareSAMs COMPARE_MQ`), stored as
     /// [`crate::compare_sams::mq_pair_key`].
     MqPair,
+    /// `htsjdk.samtools.util.ComparableTuple` keys (the UMI confusion
+    /// matrix of `CollectIndependentReplicateMetrics`): each key is an
+    /// index into these texts, `[a, b]`, held in the tuples' order.
+    Tuple(std::sync::Arc<[String]>),
 }
 
 impl KeyClass {
-    pub fn java_name(self) -> &'static str {
+    pub fn java_name(&self) -> &'static str {
         match self {
             KeyClass::Integer => "java.lang.Integer",
             KeyClass::Byte => "java.lang.Byte",
             KeyClass::Double => "java.lang.Double",
             KeyClass::MqPair => "java.lang.String",
+            KeyClass::Tuple(_) => "htsjdk.samtools.util.ComparableTuple",
         }
     }
 
-    pub fn format(self, key: i64) -> String {
+    pub fn format(&self, key: i64) -> String {
         match self {
             KeyClass::Integer | KeyClass::Byte => key.to_string(),
             KeyClass::Double => format!("{key}.0"),
             KeyClass::MqPair => crate::compare_sams::mq_pair_text(key),
+            KeyClass::Tuple(texts) => usize::try_from(key)
+                .ok()
+                .and_then(|i| texts.get(i))
+                .cloned()
+                .unwrap_or_default(),
         }
     }
 }

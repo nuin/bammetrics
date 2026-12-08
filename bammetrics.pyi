@@ -2355,6 +2355,32 @@ def umi_aware_mark_duplicates_with_mate_cigar(
     family (each duplicate set of SimpleMarkDuplicatesWithMateCigar cut where UMIs are
     more than MAX_EDIT_DISTANCE_TO_JOIN apart); METRICS_FILE the metrics."""
 
+def collect_independent_replicate_metrics(
+    input: _Path,
+    *,
+    vcf: _Path,
+    matrix_output: _Path | None = None,
+    minimum_gq: int | None = None,
+    minimum_mq: int | None = None,
+    minimum_bq: int | None = None,
+    sample: str | None = None,
+    stop_after: int | None = None,
+    barcode_tag: str | None = None,
+    barcode_bq: str | None = None,
+    minimum_barcode_bq: int | None = None,
+    filter_unpaired_reads: bool | None = None,
+    progress_step_interval: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    max_records_in_ram: int | None = None,
+    output: _Path | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> list[dict[str, Any]]:
+    """CollectIndependentReplicateMetrics: one IndependentReplicateMetric row: how many
+    reads that look like duplicates are independent replicates, from sets of two and
+    three reads over the VCF's heterozygous sites, with three histograms and, with
+    MATRIX_OUTPUT, the UMI confusion matrix. Picard 3.5.0 marks this tool experimental."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2613,6 +2639,7 @@ _StepVerb = Literal[
     "mark_duplicates_with_mate_cigar",
     "simple_mark_duplicates_with_mate_cigar",
     "umi_aware_mark_duplicates_with_mate_cigar",
+    "independent_replicate",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

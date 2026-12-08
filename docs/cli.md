@@ -3519,6 +3519,43 @@ with each duplicate set cut into UMI families before it is flagged and counted.
   Python `umi_aware_mark_duplicates_with_mate_cigar("in.bam", output="marked.bam",
   metrics_file="dup.txt", umi_metrics_file="umi.txt")` returns the duplication rows.
 
+### independent-replicate
+
+```bash
+bammetrics independent-replicate sorted.bam --vcf calls.vcf -o replicates.txt --matrix-output matrix.txt
+bammetrics CollectIndependentReplicateMetrics I=sorted.bam V=calls.vcf O=replicates.txt MO=matrix.txt
+bammetrics chain sorted.bam + independent-replicate --vcf calls.vcf + insert-size -o out/s
+```
+
+Picard 3.5.0's `CollectIndependentReplicateMetrics`, which Picard marks experimental: how
+many reads that look like duplicates are independent replicates of the molecule.
+
+- The sites are the VCF's heterozygous SNPs for the sample (`--sample`, or the VCF's only
+  sample): not filtered, `GQ` at least `--minimum-gq` (default 90; a missing `GQ` is -1). The
+  sample's genotype order decides which allele counts as the first: `1|0` makes the alternate
+  the "reference" column.
+- The reads over a site that are mapped, primary, at least `--minimum-mq` (default 40) and,
+  with `--filter-unpaired-reads` (default true), paired with the mate mapped, are sorted into
+  duplicate sets as `MarkDuplicates` orders them (library, contig, unclipped 5' end, ...).
+  The sets are walked in that order, so a set of a later library or a reverse read clipped
+  at its 3' end reaches the walk after the site it covers has passed, as in Picard.
+- A set of two or three is classed by the bases at the site: both alleles, one allele, or a
+  third base, which drops the site. A read whose base quality at the site is at most
+  `--minimum-bq` (default 17) skips its set. Sets of two compare their UMIs
+  (`--barcode-tag`, default `RX`) when every quality of `--barcode-bq` (default `QX`) is at
+  least `--minimum-barcode-bq` (default 30).
+- `-o` gets one `IndependentReplicateMetric` row and the `alleleBalance`, `editDistance`
+  histograms; `--matrix-output` the UMI pairs of the one-allele sets of two with their
+  counts and Hamming distance. The rates are Picard's formulas as written.
+- `--stop-after N` stops after N duplicate sets, counted after the sort.
+- The input needs an index beside it (`.bai`, `.csi`, `.crai`): Picard queries it, and
+  fails `INPUT file must have an index.` without one, also for SAM text and standard input.
+  bammetrics reads the file once and never opens the index.
+- In a chain it is a tap that needs no index: the stream must be in coordinate order
+  (`SO:coordinate`), and `--matrix-output` is a file of the step. Python
+  `collect_independent_replicate_metrics("in.bam", vcf="calls.vcf",
+  matrix_output="matrix.txt")` returns the row.
+
 ### report
 
 ```bash

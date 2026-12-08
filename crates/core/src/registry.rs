@@ -461,6 +461,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::mark_duplicates_with_mate_cigar::TOOL,
     &crate::simple_mark_duplicates_with_mate_cigar::TOOL,
     &crate::umi_aware_mark_duplicates_with_mate_cigar::TOOL,
+    &crate::independent_replicate::TOOL,
 ];
 
 /// The tool named `name`.

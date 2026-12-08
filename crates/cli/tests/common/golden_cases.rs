@@ -223,6 +223,20 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("UMI_F1", "tests/data/umi_aware/f1.sam"),
     ("UMI_F3", "tests/data/umi_aware/f3.sam"),
     ("UMI_G1", "tests/data/umi_aware/g1.sam"),
+    ("IRM_SETS", "tests/data/replicates/sets.bam"),
+    ("IRM_SETS_VCF", "tests/data/replicates/sets.vcf"),
+    ("IRM_SETS_CRAM", "tests/data/replicates/sets.cram"),
+    ("IRM_REF", "tests/data/replicates/ref.fa"),
+    ("IRM_NOINDEX", "tests/data/replicates/sets_noindex.bam"),
+    ("IRM_ORDER", "tests/data/replicates/order.bam"),
+    ("IRM_ORDER_VCF", "tests/data/replicates/order.vcf"),
+    ("IRM_TWO_VCF", "tests/data/replicates/two.vcf"),
+    ("IRM_EMPTY_VCF", "tests/data/replicates/empty.vcf"),
+    ("IRM_NOCONTIG_VCF", "tests/data/replicates/nocontig.vcf"),
+    ("IRM_NORX", "tests/data/replicates/norx.bam"),
+    ("IRM_DICTLEN", "tests/data/replicates/dictlen.bam"),
+    ("IRM_RXLEN", "tests/data/replicates/rxlen.bam"),
+    ("IRM_NOQUAL", "tests/data/replicates/noqual.bam"),
     ("MBA_UBAM", "tests/data/merge_alignment/ubam.bam"),
     ("MBA_ALIGNED", "tests/data/merge_alignment/aligned.bam"),
     ("MBA_R1", "tests/data/merge_alignment/r1.aligned.bam"),
@@ -1888,6 +1902,34 @@ pub const UMI_AWARE_CASES: &[Case] = &[
     case!("error_chain_umi_aware_no_umi_metrics_file", "chain", "UMI_BAM", "-o", "OUT/s", "+", "umi-aware-mark-duplicates-with-mate-cigar", "--metrics-file", "OUT/dup.txt", "+", "write", "OUT/marked.bam"),
 ];
 
+/// `CollectIndependentReplicateMetrics` (wave W25) on tests/data/replicates
+/// (tests/data/make_replicate_fixtures.py): the Picard face with the
+/// confusion matrix, the verb, the fixtures whose duplicate order differs
+/// from coordinate order, `STOP_AFTER` counting sets, `SAMPLE`, an empty
+/// VCF, reads without UMIs, a CRAM, the chain tap, and the errors Picard
+/// gives (R24 for the exceptions without a sentence of their own).
+#[rustfmt::skip]
+pub const REPLICATE_CASES: &[Case] = &[
+    case!("picard_collect_independent_replicate_metrics", "CollectIndependentReplicateMetrics", "I=IRM_SETS", "V=IRM_SETS_VCF", "O=OUT/irm.txt", "MO=OUT/matrix.txt"),
+    case!("verb_independent_replicate", "independent-replicate", "IRM_SETS", "--vcf", "IRM_SETS_VCF", "-o", "OUT/irm.txt", "--matrix-output", "OUT/matrix.txt"),
+    case!("verb_independent_replicate_json", "independent-replicate", "IRM_SETS", "--vcf", "IRM_SETS_VCF", "-o", "OUT/irm.txt", "--matrix-output", "OUT/matrix.txt", "--format", "picard,json"),
+    case!("picard_irm_order", "CollectIndependentReplicateMetrics", "I=IRM_ORDER", "V=IRM_ORDER_VCF", "O=OUT/irm.txt", "MO=OUT/matrix.txt"),
+    case!("picard_irm_stop_after_3", "CollectIndependentReplicateMetrics", "I=IRM_SETS", "V=IRM_SETS_VCF", "O=OUT/irm.txt", "STOP_AFTER=3"),
+    case!("picard_irm_sample", "CollectIndependentReplicateMetrics", "I=IRM_SETS", "V=IRM_TWO_VCF", "O=OUT/irm.txt", "SAMPLE=T"),
+    case!("picard_irm_empty_vcf", "CollectIndependentReplicateMetrics", "I=IRM_SETS", "V=IRM_EMPTY_VCF", "O=OUT/irm.txt", "MO=OUT/matrix.txt"),
+    case!("picard_irm_no_rx", "CollectIndependentReplicateMetrics", "I=IRM_NORX", "V=IRM_SETS_VCF", "O=OUT/irm.txt", "MO=OUT/matrix.txt"),
+    case!("picard_irm_cram", "CollectIndependentReplicateMetrics", "I=IRM_SETS_CRAM", "R=IRM_REF", "V=IRM_SETS_VCF", "O=OUT/irm.txt"),
+    case!("chain_irm_insert_size", "chain", "IRM_SETS", "-o", "OUT/s", "+", "independent-replicate", "--vcf", "IRM_SETS_VCF", "--matrix-output", "OUT/matrix.txt", "+", "insert-size"),
+    case!("error_irm_no_index", "CollectIndependentReplicateMetrics", "I=IRM_NOINDEX", "V=IRM_SETS_VCF", "O=OUT/irm.txt"),
+    case!("error_irm_dictionary", "CollectIndependentReplicateMetrics", "I=IRM_DICTLEN", "V=IRM_SETS_VCF", "O=OUT/irm.txt"),
+    case!("error_irm_two_samples", "CollectIndependentReplicateMetrics", "I=IRM_SETS", "V=IRM_TWO_VCF", "O=OUT/irm.txt"),
+    case!("error_irm_sample_absent", "CollectIndependentReplicateMetrics", "I=IRM_SETS", "V=IRM_TWO_VCF", "O=OUT/irm.txt", "SAMPLE=Q"),
+    case!("error_irm_rx_lengths", "CollectIndependentReplicateMetrics", "I=IRM_RXLEN", "V=IRM_SETS_VCF", "O=OUT/irm.txt"),
+    case!("error_irm_no_contig", "CollectIndependentReplicateMetrics", "I=IRM_SETS", "V=IRM_NOCONTIG_VCF", "O=OUT/irm.txt"),
+    case!("error_irm_no_qual", "CollectIndependentReplicateMetrics", "I=IRM_NOQUAL", "V=IRM_SETS_VCF", "O=OUT/irm.txt"),
+    case!("error_chain_irm_queryname", "chain", "IRM_SETS", "-o", "OUT/s", "+", "sort-sam", "--sort-order", "queryname", "+", "independent-replicate", "--vcf", "IRM_SETS_VCF"),
+];
+
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
 /// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
 /// `sam-to-fastq` sinks, and each refusal.
@@ -2868,6 +2910,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         MERGE_BAM_ALIGNMENT_CASES,
         MATE_CIGAR_CASES,
         UMI_AWARE_CASES,
+        REPLICATE_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

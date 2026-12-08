@@ -108,7 +108,7 @@ pub fn strand(record: &RawRecord, key: &DuplicateKey<'_>) -> Result<Strand> {
 }
 
 /// `SAMTag.makeBinaryTag`: a tag name of two characters.
-fn binary_tag(name: &str) -> Result<[u8; 2]> {
+pub(crate) fn binary_tag(name: &str) -> Result<[u8; 2]> {
     let chars: Vec<char> = name.chars().collect();
     match chars[..] {
         [a, b] => Ok([a as u8, b as u8]),
@@ -138,7 +138,11 @@ fn java_class(value: &TagValue) -> &'static str {
 
 /// `getStringAttribute(name)`: the text one character per byte, `None`
 /// without the tag, htsjdk's error for another type.
-fn string_attribute(record: &RawRecord, tag: [u8; 2], name: &str) -> Result<Option<String>> {
+pub(crate) fn string_attribute(
+    record: &RawRecord,
+    tag: [u8; 2],
+    name: &str,
+) -> Result<Option<String>> {
     let mut tags = HtsjdkTags::default();
     tags.try_load(TagIter::new(record.tag_bytes()).map(|field| field.map(|(name, _)| name)))
         .map_err(Error::Record)?;

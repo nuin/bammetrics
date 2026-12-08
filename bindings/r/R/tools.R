@@ -2090,3 +2090,31 @@ simple_mark_duplicates_with_mate_cigar <- function(input, output, metrics_file, 
 umi_aware_mark_duplicates_with_mate_cigar <- function(input, output, metrics_file, umi_metrics_file, max_edit_distance_to_join = NULL, umi_tag_name = NULL, allow_missing_umis = NULL, molecular_identifier_tag = NULL, duplex_umi = NULL, max_records_in_ram = NULL, tmp_dir = NULL, remove_duplicates = NULL, assume_sorted = NULL, assume_sort_order = NULL, duplicate_scoring_strategy = NULL, program_record_id = NULL, comment = NULL, read_name_regex = NULL, optical_duplicate_pixel_distance = NULL, max_optical_duplicate_set_size = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, reference_sequence = NULL, validation_stringency = NULL) {
   .bm_tool("UmiAwareMarkDuplicatesWithMateCigar", list(INPUT = input, OUTPUT = output, METRICS_FILE = metrics_file, UMI_METRICS_FILE = umi_metrics_file, MAX_EDIT_DISTANCE_TO_JOIN = max_edit_distance_to_join, UMI_TAG_NAME = umi_tag_name, ALLOW_MISSING_UMIS = allow_missing_umis, MOLECULAR_IDENTIFIER_TAG = molecular_identifier_tag, DUPLEX_UMI = duplex_umi, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, REMOVE_DUPLICATES = remove_duplicates, ASSUME_SORTED = assume_sorted, ASSUME_SORT_ORDER = assume_sort_order, DUPLICATE_SCORING_STRATEGY = duplicate_scoring_strategy, PROGRAM_RECORD_ID = program_record_id, COMMENT = comment, READ_NAME_REGEX = read_name_regex, OPTICAL_DUPLICATE_PIXEL_DISTANCE = optical_duplicate_pixel_distance, MAX_OPTICAL_DUPLICATE_SET_SIZE = max_optical_duplicate_set_size, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' CollectIndependentReplicateMetrics: one IndependentReplicateMetric row: how many reads
+#' that look like duplicates are independent replicates, from sets of two and three reads
+#' over the VCF's heterozygous sites, with three histograms and, with MATRIX_OUTPUT, the
+#' UMI confusion matrix. Picard 3.5.0 marks this tool experimental.
+#' @param input character (Picard INPUT)
+#' @param vcf character (Picard VCF)
+#' @param matrix_output character (Picard MATRIX_OUTPUT)
+#' @param minimum_gq integer (Picard MINIMUM_GQ)
+#' @param minimum_mq integer (Picard MINIMUM_MQ)
+#' @param minimum_bq integer (Picard MINIMUM_BQ)
+#' @param sample character (Picard SAMPLE)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param barcode_tag character (Picard BARCODE_TAG)
+#' @param barcode_bq character (Picard BARCODE_BQ)
+#' @param minimum_barcode_bq integer (Picard MINIMUM_BARCODE_BQ)
+#' @param filter_unpaired_reads logical (Picard FILTER_UNPAIRED_READS)
+#' @param progress_step_interval integer (Picard PROGRESS_STEP_INTERVAL)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_independent_replicate_metrics <- function(input, vcf, matrix_output = NULL, minimum_gq = NULL, minimum_mq = NULL, minimum_bq = NULL, sample = NULL, stop_after = NULL, barcode_tag = NULL, barcode_bq = NULL, minimum_barcode_bq = NULL, filter_unpaired_reads = NULL, progress_step_interval = NULL, tmp_dir = NULL, max_records_in_ram = NULL, output = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectIndependentReplicateMetrics", list(INPUT = input, VCF = vcf, MATRIX_OUTPUT = matrix_output, MINIMUM_GQ = minimum_gq, MINIMUM_MQ = minimum_mq, MINIMUM_BQ = minimum_bq, SAMPLE = sample, STOP_AFTER = stop_after, BARCODE_TAG = barcode_tag, BARCODE_BQ = barcode_bq, MINIMUM_BARCODE_BQ = minimum_barcode_bq, FILTER_UNPAIRED_READS = filter_unpaired_reads, PROGRESS_STEP_INTERVAL = progress_step_interval, TMP_DIR = tmp_dir, MAX_RECORDS_IN_RAM = max_records_in_ram, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
