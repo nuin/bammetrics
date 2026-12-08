@@ -10,7 +10,7 @@ use noodles::sam;
 
 use super::matching::{MatchResults, best_match};
 use super::reads::{NOT_COORDINATE, ReadSink, fingerprint_reads};
-use super::vcf_load::{Insert, check_dictionary, java_map_order, load_vcf};
+use super::vcf_load::{Insert, check_dictionary, java_map_order, kept_samples, load_vcf, narrowed};
 use super::*;
 use crate::haplotype_map::{HaplotypeMap, Sequence};
 use crate::java::{compute_if_absent_order, hash_map_order_checked};
@@ -577,6 +577,64 @@ fn ploidy_three_skips_record() {
     let path = vcf(&dir, "q.vcf", records);
     put(&dir, "q.vcf.idx", "");
     let error = load_vcf(&path, &map(), Some("S1")).unwrap_err().to_string();
+    assert_eq!(error, "only implemented for ploidy 2 for now.");
+}
+
+/// A VCF on the probe map's contigs with samples S1, S2 and S3.
+fn three_sample_vcf(dir: &Path, name: &str, records: &str) -> PathBuf {
+    let path = vcf(dir, name, records);
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("FORMAT\tS1\n", "FORMAT\tS1\tS2\tS3\n");
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+const THREE_SAMPLES: &str = "chr2\t100\t.\tG\tA\t50\tPASS\t.\tGT\t0/0\t0/1\t1/1\n\
+     chr2\t600\t.\tA\tT,G\t50\tPASS\t.\tGT:PL\t0/0:0,9,9,9,9,9\t1/2:40,30,50,10,20,25\t2/2:9,9,9,9,9,0\n\
+     chr10\t200\t.\tA\tC\t50\tPASS\t.\tGT\t1/1\t./.\t0/1\n\
+     chr10\t400\t.\tT\tG\t50\tPASS\t.\tGT\t0/1\t0/0\t1/1\n";
+
+#[test]
+fn index_keeps_only_the_chosen_genotypes() {
+    let (kept, remapped) = kept_samples(&[Some(2), None, Some(0), Some(2)]);
+    assert_eq!(kept, [2, 0]);
+    assert_eq!(remapped, [Some(0), None, Some(1), Some(0)]);
+    let dir = scratch("narrow");
+    let path = three_sample_vcf(&dir, "n.vcf", THREE_SAMPLES);
+    let mut reader = crate::vcf::VcfReader::open(&path).unwrap();
+    let variant = reader.next_variant().unwrap().unwrap();
+    assert_eq!(variant.genotypes.len(), 3);
+    let held = narrowed(&variant, &[1]);
+    assert_eq!(held.genotypes, [variant.genotypes[1].clone()]);
+    assert_eq!(held.alleles, variant.alleles);
+    assert_eq!((held.start, held.end), (variant.start, variant.end));
+}
+
+#[test]
+fn indexed_multi_sample_equals_scan() {
+    // The index path keeps only the chosen samples' genotypes; each
+    // sample's fingerprint equals the one a scan of the file gives.
+    let dir = scratch("multi");
+    let scan = three_sample_vcf(&dir, "s.vcf", THREE_SAMPLES);
+    let indexed = three_sample_vcf(&dir, "i.vcf", THREE_SAMPLES);
+    put(&dir, "i.vcf.idx", "");
+    let map = map();
+    for sample in [Some("S1"), Some("S2"), Some("S3"), None] {
+        let a = load_vcf(&scan, &map, sample).unwrap();
+        let b = load_vcf(&indexed, &map, sample).unwrap();
+        assert_eq!(a, b, "sample {sample:?}");
+        assert_eq!(b.len(), 3);
+    }
+    let s2 = load_vcf(&indexed, &map, Some("S2")).unwrap();
+    let s2 = &s2.iter().find(|(n, _)| n == "S2").unwrap().1;
+    assert_eq!(s2.blocks.len(), 3);
+    // A genotype of another sample still fails the record through the
+    // index: S3's ploidy 3 on a multiallelic record, S1 chosen.
+    let records = "chr2\t600\t.\tA\tT,G\t50\tPASS\t.\tGT\t0/1\t0/2\t0/1/2\n";
+    let path = three_sample_vcf(&dir, "p.vcf", records);
+    put(&dir, "p.vcf.idx", "");
+    let error = load_vcf(&path, &map, Some("S1")).unwrap_err().to_string();
     assert_eq!(error, "only implemented for ploidy 2 for now.");
 }
 

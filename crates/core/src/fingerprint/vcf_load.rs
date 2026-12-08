@@ -312,11 +312,48 @@ fn has_index(path: &Path) -> bool {
 }
 
 /// The record `reader.query(snp)` would hand Picard first for each SNP:
-/// state per SNP while the file is read once.
+/// state per SNP while the file is read once. A found record keeps only
+/// the chosen samples' genotypes (`narrowed`).
 enum Query {
     Open,
     Found(Box<Variant>),
     Failed(String),
+}
+
+/// The distinct header indices of the chosen samples, in first-seen order,
+/// and each chosen sample's index into that list.
+pub(crate) fn kept_samples(indices: &[Option<usize>]) -> (Vec<usize>, Vec<Option<usize>>) {
+    let mut kept: Vec<usize> = Vec::new();
+    let remapped = indices
+        .iter()
+        .map(|index| {
+            index.map(|i| {
+                kept.iter().position(|&k| k == i).unwrap_or_else(|| {
+                    kept.push(i);
+                    kept.len() - 1
+                })
+            })
+        })
+        .collect();
+    (kept, remapped)
+}
+
+/// `variant` with the genotypes at `kept` alone. Run after `subset` has
+/// judged the record on every sample: a subset of the genotypes passes
+/// the same checks, so `add_record` on the narrowed record gives the
+/// chosen samples what the whole record gives them.
+pub(crate) fn narrowed(variant: &Variant, kept: &[usize]) -> Variant {
+    Variant {
+        contig: variant.contig.clone(),
+        start: variant.start,
+        end: variant.end,
+        alleles: variant.alleles.clone(),
+        filtered: variant.filtered,
+        genotypes: kept
+            .iter()
+            .filter_map(|&i| variant.genotypes.get(i).cloned())
+            .collect(),
+    }
 }
 
 /// `loadFingerprints(path, null, false, sample)`: the fingerprints of the
@@ -351,9 +388,12 @@ pub fn load_vcf(
         .map(|s| Fingerprint::new(Some(s.clone())))
         .collect();
     let mut saw_record = false;
-    let mut take = |variant: &Variant, fingerprints: &mut Vec<Fingerprint>| -> Result<()> {
+    let mut take = |variant: &Variant,
+                    indices: &[Option<usize>],
+                    fingerprints: &mut Vec<Fingerprint>|
+     -> Result<()> {
         saw_record = true;
-        match add_record(fingerprints, &indices, &chosen, variant, map, &order) {
+        match add_record(fingerprints, indices, &chosen, variant, map, &order) {
             Ok(()) | Err(Skip::Null) | Err(Skip::Illegal(_)) => Ok(()),
             Err(Skip::Fatal(error)) => Err(error),
         }
@@ -373,6 +413,7 @@ pub fn load_vcf(
                 .or_default()
                 .push(snp.pos);
         }
+        let (kept, remapped) = kept_samples(&indices);
         let mut state: Vec<Query> = (0..snps.len()).map(|_| Query::Open).collect();
         while let Some(variant) = reader.next_variant()? {
             let Some(positions) = by_contig.get(variant.contig.as_str()) else {
@@ -389,7 +430,7 @@ pub fn load_vcf(
                 }
                 let (block, slot) = snps[i];
                 match subset(&variant, map.blocks[block].snp(slot)) {
-                    Ok(_) => state[i] = Query::Found(Box::new(variant.clone())),
+                    Ok(_) => state[i] = Query::Found(Box::new(narrowed(&variant, &kept))),
                     Err(Skip::Null) => {}
                     Err(Skip::Illegal(message)) => state[i] = Query::Failed(message),
                     Err(Skip::Fatal(error)) => return Err(error),
@@ -399,13 +440,13 @@ pub fn load_vcf(
         for query in state {
             match query {
                 Query::Open => {}
-                Query::Found(variant) => take(&variant, &mut fingerprints)?,
+                Query::Found(variant) => take(&variant, &remapped, &mut fingerprints)?,
                 Query::Failed(message) => return Err(Error::Metric(message)),
             }
         }
     } else {
         while let Some(variant) = reader.next_variant()? {
-            take(&variant, &mut fingerprints)?;
+            take(&variant, &indices, &mut fingerprints)?;
         }
     }
     // The map's keys in insertion order: the chosen samples when a record
