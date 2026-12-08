@@ -4,7 +4,25 @@
 
 ## 0.42.0
 
-Wave W25: Picard's UMI-aware mate-CIGAR duplicate marking and the replicate metrics, the Picard tools UmiAwareMarkDuplicatesWithMateCigar and CollectIndependentReplicateMetrics. Filled by the last task of the wave.
+Wave W25: Picard's UMI-aware mate-CIGAR duplicate marking and the replicate metrics, the Picard tools UmiAwareMarkDuplicatesWithMateCigar and CollectIndependentReplicateMetrics. 104 registry tools (102 at 0.41.0). Decisions D403 to D426 in docs/07 (D398 rewritten with the scale rows). `chain_positions.rs` lists 61 steps and 43 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 76 names.
+
+### Added
+
+- `UmiAwareMarkDuplicatesWithMateCigar` (verb `umi-aware-mark-duplicates-with-mate-cigar`, tool 103): `SimpleMarkDuplicatesWithMateCigar` with each duplicate set cut into UMI families (`umi_graph.rs`: the `GraphUtils` union-find in Java's order, the assigned UMI, `MOLECULAR_IDENTIFIER_TAG`, `DUPLEX_UMI`, `ALLOW_MISSING_UMIS`), the `UmiMetrics` file per library (`umi_metrics.rs`), `UMI_METRICS_FILE` required. A holding barrier of a chain with stream `marked`, planned as two sorts (D403).
+- `CollectIndependentReplicateMetrics` (verb `independent-replicate`, tool 104): the independent-replicate row, the three histograms and `MATRIX_OUTPUT` from a BAM and the heterozygous sites of a VCF. A chain tap that needs no index and a coordinate-sorted stream; `STOP_AFTER` counts duplicate sets (D409 to D411). Picard marks the tool experimental; two Picard runs gave equal files, so it is compared as tier A (D416).
+- `Split`, `NoSplit`, `run_with` and `stage_with` in `simple_mark_duplicates_with_mate_cigar.rs`: the set hook both tools share; Simple's output did not change (D403, D420). `KeyClass::Tuple` for `htsjdk.samtools.util.ComparableTuple` keys (D417), `vcf::assert_dictionaries_equal_or_absent` (D423), `bam_index_stats::find_any_index`, `stage::tap_limits`.
+- Concordance against Picard 3.5.0: `test_umi_aware_mark_duplicates_with_mate_cigar.py` (154 cases) on 19 probe fixtures in `tests/data/umi_aware/`, the corpora of `umi_aware_bams.py` and `tests/data/umi_aware.bam`; `test_collect_independent_replicate_metrics.py` (72 cases, `test_picard_twice` among them) on `tests/data/replicates/` and `replicate_bams.py`. Unit tests: `umi_graph/tests.rs` (37, six graphs against OpenJDK), `umi_metrics.rs` (4), `independent_replicate/tests.rs` (18, the hand answers of two fixtures). Both tools join `tests/concordance/fuzz.py` (`make fuzz SEED=1 N=200 JOBS=8`: 200 examples, 3,534 templates, 1,400 commands, 0 mismatches).
+- Golden `UMI_AWARE_CASES` (22 forms) and `REPLICATE_CASES` (18), 40 more records, 1,300 record files; `tests/embed/parity_cases.txt` gains 36 cases (794 to 830); `benches/memgate.toml` fixture rows for both tools and a chain, and three scale rows for the mate-cigar tools on the chr20 to 22 slice (peak RSS 51.4, 411.3 and 414.1 MiB, D398); wrappers for both tools (103 of 104 tools wrapped).
+
+### Changed
+
+- D398 is rewritten: the mate-cigar tools have scale rows (docs/benchmarks.md, W25 table).
+- `glossary::histogram_lookup` falls back to the first program that has the key and a row for the label (D426). The verb of a tool with its own `SAMPLE` option leaves the shared `--sample` out (D424).
+
+### Known differences
+
+- A failed run of `UmiAwareMarkDuplicatesWithMateCigar` leaves none of its three files (D406). A record with no read group or an unknown `RG`, and `UMI_TAG_NAME=null`, fail with sentences that name the read, where Picard throws `NullPointerException` (D404, D405). `MINIMUM_DISTANCE`, `BLOCK_SIZE`, `SKIP_PAIRS_WITH_NO_MATE_CIGAR` and `ASSIGNED_UMI_TAG` are unknown options (D422).
+- `CollectIndependentReplicateMetrics` reads the BAM once in place of Picard's index query and, stand-alone, still refuses an input without an index beside it (D408). Failures that are Java exceptions in Picard are sentences at Picard's point: a kept site on a contig the VCF header lacks, a read with QUAL `*` over a site, `PROGRESS_STEP_INTERVAL=0` and an Integer option given `null` (D412 to D415). Picard's INFO, WARN and progress lines are not printed. See KNOWN_DIFFERENCES.md, section "UMI-aware marking and replicate metrics (wave W25)".
 
 ## 0.41.0
 

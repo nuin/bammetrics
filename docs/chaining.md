@@ -674,7 +674,7 @@ run.metrics["insert-size"]          # out/NA12878.insert_size_metrics, parsed
 | `step_table(name)` | A `StepTable` for a verb named in snake or kebab case, by its Picard class or by its function name: `verb`, `role`, `keywords`. An unknown name is a usage error with the closest step |
 | `StepTable::keyword(name)` | One keyword, or the usage error with the closest name. `input` (except on `merge_sam_files`, `gather_bam_files` and `jumping_library`, where it names the further inputs) and `output` of `mark_duplicates` are refused with the reason |
 | `Keyword` | `name`, `long` (the flag it spells), `ty`, `many` (`One`, `Repeated`: one occurrence per item, `Joined`: one comma list) |
-| `step_names()` | The 74 names `step` takes, snake case: the 72 tool verbs in `bammetrics tools` order (59 steps of a BAM stream, 12 of a VCF stream, `fastq_to_sam` of a FASTQ stream), then `write` and `qc` |
+| `step_names()` | The 76 names `step` takes, snake case: the 74 tool verbs in `bammetrics tools` order (61 steps of a BAM stream, 12 of a VCF stream, `fastq_to_sam` of a FASTQ stream), then `write` and `qc` |
 | `metric_key(chain, step, path)` | The key of a metrics file in `Run.metrics`: the verb, `STREAM.` in front for a tap that does not read the last stream, `.FILE` after it for a further file |
 | `stubs()` | The `bammetrics.pyi` entries: `_StepVerb`, `step`, three `chain` overloads |
 
@@ -1903,7 +1903,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2749,3 +2749,28 @@ bammetrics chain sorted.bam simple-mark-duplicates-with-mate-cigar --metrics-fil
 | `crates/cli/tests/chain_positions.rs` | both steps equal the staged run at three positions |
 | `tests/concordance/test_mark_duplicates_with_mate_cigar.py`, `test_simple_mark_duplicates_with_mate_cigar.py` | the tools against Picard's records, header lines and metrics (139 and 135 cases) |
 | `crates/cli/tests/golden.rs` (`MATE_CIGAR_CASES`) | the chain forms and the errors |
+
+## 41. W25: the UMI-aware marking step and the replicate tap
+
+`umi-aware-mark-duplicates-with-mate-cigar` is a holding barrier and `independent-replicate` a tap.
+
+```bash
+bammetrics chain sorted.bam umi-aware-mark-duplicates-with-mate-cigar --metrics-file out/s.dup_metrics --umi-metrics-file out/s.umi_metrics insert-size -o out/s
+bammetrics chain sorted.bam + independent-replicate --vcf calls.vcf --matrix-output out/s.matrix + insert-size -o out/s
+```
+
+- `umi-aware-mark-duplicates-with-mate-cigar` is `simple-mark-duplicates-with-mate-cigar` with the UMI families: the same barrier (`StageKind::Holds`, stream `marked`), the same two sorts in the plan (D403), the same coordinate check when its segment starts (D400). `--metrics-file` and `--umi-metrics-file` are both required on the step (`missing --umi-metrics-file (Picard: UMI_METRICS_FILE)`, exit 2). The chain writes both files and gives them the chain's `--format` list (D406); the step takes no `OUTPUT`, `CREATE_INDEX` or `CREATE_MD5_FILE`. A second marking step names its stream `marked-2`; `--as NAME` renames it.
+- A record without the UMI tag fails the step (`Read NAME does not contain a UMI with the RX attribute.`), a second library with `N`-free UMIs of another length fails `UMIs of differing lengths were found.`, and a record with no read group fails with a sentence naming the read (D404). The run leaves no metrics file.
+- `independent-replicate` reads the stream once. It needs no index (D409) and refuses a stream whose header lacks `SO:coordinate`: `CollectIndependentReplicateMetrics reads a coordinate-sorted stream: Picard queries it through an index` (D410). A record that starts before the one before it fails naming both. The VCF is an input of the chain that no step may write, and `--matrix-output` is a file of the step.
+- `--stop-after N` on the tap stops the walk after N duplicate sets, counted after the sort, so the tap still reads the whole stream (`stage::tap_limits`, D411). The tap is not a `CollectMultipleMetrics` program and `qc` does not use it.
+- `chain_positions.rs`: 61 steps, 43 refusals. `stage::STAGES` holds 20 rows. Python's `_StepVerb` holds 76 names.
+
+### 41.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/umi_aware_mark_duplicates_with_mate_cigar.rs` | the step at the first, a middle and the last position equals the staged run, records and both metrics files; the plan counts two sorts; the usage errors |
+| `crates/cli/tests/independent_replicate.rs` | the tap equals the stand-alone tool, needs no index, counts sets under `--stop-after`, refuses a queryname stream; the verb's `--sample` |
+| `crates/cli/tests/chain_positions.rs` | both tools equal the staged run at three positions (`OUT.umi_metrics` lands in the run directory) |
+| `tests/concordance/test_umi_aware_mark_duplicates_with_mate_cigar.py`, `test_collect_independent_replicate_metrics.py` | the tools against Picard's records, header lines and metrics (154 and 72 cases) |
+| `crates/cli/tests/golden.rs` (`UMI_AWARE_CASES`, `REPLICATE_CASES`) | the chain forms, the plan and the errors |

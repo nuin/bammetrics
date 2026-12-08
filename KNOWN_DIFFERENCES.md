@@ -2312,6 +2312,52 @@ Decision numbers are the rows of docs/07 (D386 to D402).
   `Records out of order: -1 < 3`: an unmapped record at the end of the file with a mapped
   mate and no `MC` is buffered as Picard buffers it, and its reference -1 is out of order.
 
+## UMI-aware marking and replicate metrics (wave W25)
+
+Decision numbers are the rows of docs/07 (D403 to D426).
+
+- A failed `UmiAwareMarkDuplicatesWithMateCigar` leaves no file: `OUTPUT`, its `.bai` and
+  `.md5`, `METRICS_FILE` and `UMI_METRICS_FILE` are written through `AtomicFile`. Picard
+  leaves a partial `OUTPUT` (D406). `UMI_METRICS_FILE` is required, as in Picard.
+- A record with no read group, or an `RG` the header lacks, fails `Read NAME has no read
+  group in the header, so its library is unknown`, NAME the first record of its duplicate
+  set. `UMI_TAG_NAME=null` fails `UMI_TAG_NAME is null, so read NAME has no UMI to read`.
+  Picard throws a `NullPointerException` at the same record; an empty input passes in both
+  (D404, D405).
+- htsjdk's and Picard's own messages are kept: `UMIs of differing lengths were found.`,
+  `Inappropriate call if not paired read`, the edit-distance and tag-length sentences
+  (D419). A second library with `N`-free UMIs fails as it does in Picard, so a
+  multi-library BAM passes only when every UMI of the later libraries is `N` only.
+- `MINIMUM_DISTANCE`, `BLOCK_SIZE`, `SKIP_PAIRS_WITH_NO_MATE_CIGAR` and `ASSIGNED_UMI_TAG`
+  are unknown options. The sentence is the registry's, not Picard's `Unrecognized option`
+  (D422).
+- The rows of `UMI_METRICS_FILE` come out in the order of Picard's `HashMap`. A bin that
+  would turn into a tree (8 libraries in one bin of a table of 64 or more slots) falls back
+  to insertion order; no input in the tests forms one (D418).
+- Picard's INFO and WARN lines are not printed (D394).
+- As a chain step the tool holds the stream in two sorts (D403) and requires
+  `--umi-metrics-file`; a stream that is not coordinate sorted fails when the step's segment
+  starts (D400).
+- `CollectIndependentReplicateMetrics` reads the BAM once and keeps the records that overlap
+  a het site, where Picard queries an index. The stand-alone tool still fails `INPUT file
+  must have an index.` for an input with no `.bai`, `.csi` or CRAM `.crai` beside it (SAM
+  text and standard input included), and never opens the index (D408).
+- As a chain tap it needs no index (D409) and refuses a stream whose header lacks
+  `SO:coordinate` (D410); a record that starts before the previous one fails naming both.
+  `--stop-after` counts duplicate sets after the sort, not records (D411).
+- Where Picard throws an exception with no sentence, the tool fails at Picard's point with a
+  sentence: a kept site on a contig the VCF header lacks (`VCF record at CONTIG:POS names a
+  contig with no ##contig line`), a read with QUAL `*` over a site (`Read NAME has no base
+  qualities (QUAL *) at a het site`), `PROGRESS_STEP_INTERVAL=0` (at the first duplicate
+  set), and an Integer option given `null` (`OPTION=null: Picard fails here with a
+  NullPointerException`) (D412 to D415). A VCF without `##contig` lines passes the dictionary
+  check, as Picard's does (D423).
+- Picard's progress lines of the replicate tool are not printed. The tool is experimental in
+  Picard, but two Picard runs on one input gave equal files, so no output of ours is held
+  to a looser tier (D416).
+- `--sample` of the verb is the VCF sample (`SAMPLE=` on the Picard face), not the label of
+  the `json` forms (D424).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))
