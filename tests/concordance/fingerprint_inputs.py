@@ -2,7 +2,7 @@
 synthetic haplotype maps on the foundation corpus reference, synthetic people
 sampled from them to VCF and BAM, and 100 seeded cases (spec-HaplotypeMap
 section 7). Every writer takes an output directory; `corpus(out)` writes it
-all under `target/fingerprint-corpus/ (a real directory of this checkout; tests/corpus/out may be a symlink into another checkout)`, again only when this file or
+all under `target/fingerprint-corpus/` (a real directory of this checkout: `tests/corpus/out` may be a symlink into another checkout), again only when this file or
 `tests/data/make_fingerprint_fixtures.py` changed (the SHA-256 of both in
 `out/stamp`). No Picard and no pysam: the BAMs and indexes come from the
 `samtools`, `bgzip` and `tabix` commands.
