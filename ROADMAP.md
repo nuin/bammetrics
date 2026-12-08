@@ -97,14 +97,17 @@ docs/07 D370 to D384), and the mate-CIGAR duplicate markers
 `MarkDuplicatesWithMateCigar` and `SimpleMarkDuplicatesWithMateCigar` (tools 101 and 102,
 0.41.0, wave W24; docs/chaining.md section 40, docs/07 D386 to D402), and
 `UmiAwareMarkDuplicatesWithMateCigar` and `CollectIndependentReplicateMetrics` (tools 103
-and 104, 0.42.0, wave W25; docs/chaining.md section 41, docs/07 D403 to D426).
+and 104, 0.42.0, wave W25; docs/chaining.md section 41, docs/07 D403 to D426), and the
+haplotype map tools `ConvertHaplotypeDatabaseToVcf` and `LiftOverHaplotypeMap` with
+`CheckFingerprint` (tools 105 to 107, 0.43.0, wave W26; docs/chaining.md section 42, docs/07
+D427 to D459).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
 
 - bioconda recipe and a PyPI release (first push of the branch runs the CI workflow).
 - The Picard tools still to build, further formats and DOCX reports: the program plan
-  `docs/07_full_parity_program.md` (waves W26 onward);
+  `docs/07_full_parity_program.md` (waves W27 onward);
   docs/04 section 4 holds the P9 queue.
 
 Exit criterion: a `pip install`-able library that produces correct, hand-verified numbers.

@@ -1904,7 +1904,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41), 62 of the 107 at 0.43.0 (section 42). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2775,3 +2775,30 @@ bammetrics chain sorted.bam + independent-replicate --vcf calls.vcf --matrix-out
 | `crates/cli/tests/chain_positions.rs` | both tools equal the staged run at three positions (`OUT.umi_metrics` lands in the run directory) |
 | `tests/concordance/test_umi_aware_mark_duplicates_with_mate_cigar.py`, `test_collect_independent_replicate_metrics.py` | the tools against Picard's records, header lines and metrics (154 and 72 cases) |
 | `crates/cli/tests/golden.rs` (`UMI_AWARE_CASES`, `REPLICATE_CASES`) | the chain forms, the plan and the errors |
+
+## 42. W26: the `check-fingerprint` tap and a tap's exit code
+
+`check-fingerprint` is a tap on a BAM stream. `convert-haplotype-database-to-vcf` and `lift-over-haplotype-map` are not steps.
+
+```bash
+bammetrics chain sample.bam -o out/s + check-fingerprint --genotypes expected.vcf -H map.haplotype_map.txt + insert-size
+bammetrics chain sample.bam -o out/s --resume + check-fingerprint -G expected.vcf -H map.txt --expected-sample-alias NA12878 + insert-size
+```
+
+- `check-fingerprint` reads the stream once (one coordinate pass, no index, D439 and D440). The haplotype map and `--genotypes` load when the collector is built, so a bad map or a dictionary that does not match fails before the first read; the match and both files (`PREFIX.fingerprinting_summary_metrics`, `PREFIX.fingerprinting_detail_metrics`) come at the end. `--genotypes` and `--haplotype-map` are inputs of the chain that no step may write.
+- The tap is not a `CollectMultipleMetrics` program and `qc` does not use it. A stream whose header says `SO:queryname` or `SO:duplicate` fails with htsjdk's `SamLocusIterator cannot operate on a SAM file that is not coordinate sorted.`; a record that starts before the one before it fails naming it (D439).
+- The order of the read-group rows is a hash of the input's file URI. In a chain the URI is the source as typed (`Path.toUri` of it, standard input as `/dev/stdin`), so the same BAM run staged from another path can print the same rows in another order (D441).
+- A tap carries its tool's exit code. The chain exits with the largest tap status when no step failed: CheckFingerprint exits 2 when every `LOD_EXPECTED_SAMPLE` is 0 (both files are written) and 1 when the expected sample is not among the genotypes (no file is written). The summary says `step N (check-fingerprint): exit S`. A step that failed still makes the chain exit 1, and the Python `chain()` raises only for a step that did not finish; `Run.exit_code` holds a tap's status (D438).
+- Manifest 2 records a non-zero status as the step's `exit` (optional, schema `docs/schema/manifest-2.json`), so `--resume` skips the tap and the chain still exits with it (D452).
+- On a VCF stream the step is refused: `CheckFingerprint reads a BAM stream; on a VCF it queries an index: it cannot be a step of this chain` (D442). The two map tools exit 2 with `reads a MAP file and no BAM, and a chain hands on the records of a BAM: it cannot be a step`.
+- `chain_positions.rs`: 62 steps, 45 refusals. `stage::STAGES` holds 20 rows. Python's `_StepVerb` holds 77 names.
+
+### 42.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/check_fingerprint.rs` | the tap equals the stand-alone tool (rows compared as a set when the path hash differs), the status in the chain exit, `--resume` keeping the status, the refusals |
+| `crates/cli/tests/chain_positions.rs` | the tap equals the staged run at three positions; the two map tools are refused |
+| `tests/concordance/test_check_fingerprint.py` | the tool against Picard on the fixtures, the probes, the options and the errors (67 cases) |
+| `tests/concordance/test_check_fingerprint_tier_c.py` | 100 seeded cases through one JVM: exit codes and every cell equal as printed (D444) |
+| `crates/cli/tests/golden.rs` (`FINGERPRINT_CASES`, `HAPLOTYPE_MAP_CASES`) | the chain forms, the plan, the exit code and the errors |

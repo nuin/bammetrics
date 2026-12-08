@@ -1,17 +1,17 @@
-# Picard parity status at 0.42.0
+# Picard parity status at 0.43.0
 
-This page is the state of the Picard port at 0.42.0 for a maintainer. It is a snapshot of branch w25/umi-replicates. Recount with the commands in section 6 before quoting a number.
+This page is the state of the Picard port at 0.43.0 for a maintainer. It is a snapshot of branch w26/fingerprint. Recount with the commands in section 6 before quoting a number.
 
 ## 1. Summary
 
-- Registry rows: 104 (`TOOLS` in `crates/core/src/registry.rs`).
-- Picard tools ported: 96 of 121. The other 8 rows are not Picard programs (section 2.2).
-- Picard tools remaining: 25. Every one has a wave in docs/07 (W26 to W39).
-- Waves left to 1.0.0: 15 (W26 to W40). W21 shipped early as 0.31.0.
+- Registry rows: 107 (`TOOLS` in `crates/core/src/registry.rs`).
+- Picard tools ported: 99 of 121. The other 8 rows are not Picard programs (section 2.2).
+- Picard tools remaining: 22. Every one has a wave in docs/07 (W27 to W39).
+- Waves left to 1.0.0: 14 (W27 to W40). W21 shipped early as 0.31.0.
 - Waves beyond Picard: 7 (W41 to W47, 1.1.0 to 1.7.0).
-- Registry after W40: 129 rows (104 plus 25), 121 of them Picard.
-- Release state: 0.42.0 (wave W25, 104 tools, decisions D403 to D426) is on branch w25/umi-replicates, based on main at 0.41.0 (pull request #85), unmerged. No PyPI or bioconda release exists.
-- Chain coverage: 61 of 104 tools are steps on a BAM stream. 43 are refused there with a reason (`crates/cli/tests/chain_positions.rs`, `assert_eq!((CASES.len(), REFUSED.len()), (61, 43))`). `UmiAwareMarkDuplicatesWithMateCigar` is a barrier with stream `marked` (D403) and `CollectIndependentReplicateMetrics` a tap that needs no index and a coordinate-sorted stream (D409, D410). `MarkDuplicatesWithMateCigar` is a streaming transform and `SimpleMarkDuplicatesWithMateCigar` a barrier, both with stream `marked` (D387, D388). `MarkIlluminaAdapters` is a transform with stream `adapters` (D379); `MergeBamAlignment` is refused (D380). A source named `.fastq` starts with `fastq-to-sam` (D361). On a VCF stream 4 W17 tools and `SortVcf`, `MergePedIntoVcf` and `LiftoverVcf` are transforms and `FindMendelianViolations` is a tap; `GatherVcfs`, `MergeVcfs`, `CombineGenotypingArrayVcfs`, the four other W19 tools and `VcfFormatConverter` are refused on both kinds. A BCF 2.1 is a VCF source.
+- Registry after W40: 129 rows (107 plus 22), 121 of them Picard.
+- Release state: 0.43.0 (wave W26, 107 tools, decisions D427 to D459) is on branch w26/fingerprint, based on main at 0.42.0 (pull request #86), unmerged. No PyPI or bioconda release exists.
+- Chain coverage: 62 of 107 tools are steps on a BAM stream. 45 are refused there with a reason (`crates/cli/tests/chain_positions.rs`, `assert_eq!((CASES.len(), REFUSED.len()), (62, 45))`). `CheckFingerprint` is a tap whose exit code is the chain's (D438, D441, D442), refused on a VCF stream; `ConvertHaplotypeDatabaseToVcf` and `LiftOverHaplotypeMap` read a haplotype map and are refused. `UmiAwareMarkDuplicatesWithMateCigar` is a barrier with stream `marked` (D403) and `CollectIndependentReplicateMetrics` a tap that needs no index and a coordinate-sorted stream (D409, D410). `MarkDuplicatesWithMateCigar` is a streaming transform and `SimpleMarkDuplicatesWithMateCigar` a barrier, both with stream `marked` (D387, D388). `MarkIlluminaAdapters` is a transform with stream `adapters` (D379); `MergeBamAlignment` is refused (D380). A source named `.fastq` starts with `fastq-to-sam` (D361). On a VCF stream 4 W17 tools and `SortVcf`, `MergePedIntoVcf` and `LiftoverVcf` are transforms and `FindMendelianViolations` is a tap; `GatherVcfs`, `MergeVcfs`, `CombineGenotypingArrayVcfs`, the four other W19 tools and `VcfFormatConverter` are refused on both kinds. A BCF 2.1 is a VCF source.
 
 ## 2. Shipped
 
@@ -117,6 +117,9 @@ Chain role is the role on a BAM stream. T is transform, tap is tap, M is materia
 | SimpleMarkDuplicatesWithMateCigar | simple-mark-duplicates-with-mate-cigar | 0.41.0 | T (stream `marked`, holds) | yes |
 | UmiAwareMarkDuplicatesWithMateCigar | umi-aware-mark-duplicates-with-mate-cigar | 0.42.0 | T (stream `marked`, holds) | yes |
 | CollectIndependentReplicateMetrics | independent-replicate | 0.42.0 | tap | yes |
+| ConvertHaplotypeDatabaseToVcf | convert-haplotype-database-to-vcf | 0.43.0 | R (no step on any stream) | yes |
+| LiftOverHaplotypeMap | lift-over-haplotype-map | 0.43.0 | R (no step on any stream) | yes |
+| CheckFingerprint | check-fingerprint | 0.43.0 | tap (BAM stream; exit code carried) | yes |
 | CollectCoverageGaps | coverage-gaps | 0.19.0 | tap | no |
 | CollectSexCheckMetrics | sex-check | 0.19.0 | tap | no |
 | CollectMtCopyNumberMetrics | mt-copy-number | 0.25.0 | tap | no |
@@ -126,7 +129,7 @@ Chain role is the role on a BAM stream. T is transform, tap is tap, M is materia
 | CollectTelomereMetrics | telomere | 0.26.0 | tap | no |
 | CollectIndexDepthMetrics | index-depth | 0.26.0 | M (indexed BAM) | no |
 
-Role counts on a BAM stream: 19 transforms, 21 taps, 4 splits, 17 materialized, 43 refused. The sum is 104. The last 8 rows are not Picard programs.
+Role counts on a BAM stream: 19 transforms, 22 taps, 4 splits, 17 materialized, 45 refused. The sum is 107. The last 8 rows are not Picard programs.
 
 ### 2.2 Checks with no Picard program
 
@@ -155,8 +158,8 @@ Role counts on a BAM stream: 19 transforms, 21 taps, 4 splits, 17 materialized, 
 - Chain grammar 2 (0.32.0, W14): steps without `+`, `-o` naming the BAM, config file, recipes (`prep`, `qc-only`, `downsample`), manifest 2, `--resume`, `--keep`, `qc` as last step, materialize fallback for 17 tools.
 - CRAM reader (0.17.0, CRAM 3.0 and 3.1, needs `R=`). CRAM writer (0.33.0, W15, CRAM 3.0, by `.cram` name).
 - SAM text in and out (0.23.0, W05), read as htsjdk reads it.
-- VCF writer and VCF stream of a chain (0.34.0, W16, docs/chaining.md sections 33 and 34). Four VCF transforms and `GatherVcfs`, the tribble `.idx` of a plain VCF (0.35.0, W17). The VCF sort and merge, the PED reader and five tools (0.36.0, W18). The chain reader, the FASTA reader and writer, the GFF3 codec and five tools (0.37.0, W19). BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool and `VcfFormatConverter` (0.38.0, W20, docs/chaining.md section 37). The FASTQ reader and writer, a FASTQ chain source and five tools (0.39.0, W22, docs/chaining.md section 38). Adapter clipping (`ClippingUtility`, `AdapterMarker`), `MarkIlluminaAdapters` as a chain transform and `MergeBamAlignment` (0.40.0, W23, docs/chaining.md section 39). The mate-CIGAR marking engine and two duplicate markers (0.41.0, W24, section 40). The UMI graph, the UMI-aware marker and the replicate metrics (0.42.0, W25, section 41).
-- Gates: golden suite (955 records at 0.34.0, 993 at 0.35.0, 1,047 record files in `tests/golden` at 0.36.0, 1,088 at 0.37.0, 1,098 at 0.38.0, 1,182 at 0.39.0, 1,221 at 0.40.0, 1,260 at 0.41.0, 1,300 at 0.42.0), Picard concordance, fuzzer, `make memgate`, `make budgets`, VCF header inventory over 21 Picard VCF tools.
+- VCF writer and VCF stream of a chain (0.34.0, W16, docs/chaining.md sections 33 and 34). Four VCF transforms and `GatherVcfs`, the tribble `.idx` of a plain VCF (0.35.0, W17). The VCF sort and merge, the PED reader and five tools (0.36.0, W18). The chain reader, the FASTA reader and writer, the GFF3 codec and five tools (0.37.0, W19). BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool and `VcfFormatConverter` (0.38.0, W20, docs/chaining.md section 37). The FASTQ reader and writer, a FASTQ chain source and five tools (0.39.0, W22, docs/chaining.md section 38). Adapter clipping (`ClippingUtility`, `AdapterMarker`), `MarkIlluminaAdapters` as a chain transform and `MergeBamAlignment` (0.40.0, W23, docs/chaining.md section 39). The mate-CIGAR marking engine and two duplicate markers (0.41.0, W24, section 40). The UMI graph, the UMI-aware marker and the replicate metrics (0.42.0, W25, section 41). StrictMath `log10` and `pow`, Picard's probability math, the haplotype map reader and writer, the fingerprint model, `CheckFingerprint` as a tap with a status, and the two map tools (0.43.0, W26, section 42).
+- Gates: golden suite (955 records at 0.34.0, 993 at 0.35.0, 1,047 record files in `tests/golden` at 0.36.0, 1,088 at 0.37.0, 1,098 at 0.38.0, 1,182 at 0.39.0, 1,221 at 0.40.0, 1,260 at 0.41.0, 1,300 at 0.42.0, 1,342 at 0.43.0), Picard concordance, fuzzer, `make memgate`, `make budgets`, VCF header inventory over 21 Picard VCF tools.
 
 ## 3. Gaps in shipped tools
 
@@ -194,11 +197,10 @@ Tools never built: the 31 of section 4.
 
 Each wave runs under the base gate: fmt, clippy, tests, golden, concordance, round trip, chained equals staged, python-test, wheel-check, budgets, memgate, version bump. The exit gate column is the extra gate. Truth tiers: A is Picard text equal, B is Picard BAM or VCF decoded equal, C is Picard model output equal on synthetic input, D is best effort, E is an outside tool.
 
-### 4.1 Waves W26 to W40 (25 Picard tools)
+### 4.1 Waves W27 to W40 (22 Picard tools)
 
 | Wave | Version | Tools | Depends on | Truth tier | Exit gate | Data needed |
 |---|---|---|---|---|---|---|
-| W26 | 0.43.0 (planned 0.44.0) | CheckFingerprint, ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap (3) | W19, W20 | C | 100 seeded cases, LOD equal at 6 digits, log10 summation order ported | Missing: haplotype map and people genotypes. All synthetic. |
 | W27 | 0.45.0 | CrosscheckFingerprints, CrosscheckReadGroupFingerprints, ClusterCrosscheckMetrics (3) | W26 | C | Row order equal under HashMap order for 3 library counts | Missing: multi-library fingerprint inputs (synthetic). |
 | W28 | 0.46.0 | ExtractFingerprint, IdentifyContaminant, CalculateFingerprintMetrics (3) | W26 | C | Seeded sampling equal (static `Random(42)`); VCF equal apart from header lines | Missing: mixed samples at known contamination (planted). |
 | W29 | 0.47.0 | ValidateSamFile, part 1 | W15 | A | Record, flag, CIGAR and mate rule messages equal | Missing: one broken record per rule (about 70 files over W29 to W31). |
@@ -214,7 +216,7 @@ Each wave runs under the base gate: fmt, clippy, tests, golden, concordance, rou
 | W39 | 0.57.0 | GtcToVcf, VcfToAdpc (2) | W38 | A for adpc, B for VCF | adpc `cmp` equal | As W38. |
 | W40 | 1.0.0 | none (gate) | W39 | all | 121 Picard tools registered; `fuzz N=500` on BAM writers; docs/04 and docs/05 edits (D1, D3); README table with wave, tier and covering tool; PyPI release | None new. Scale run. |
 
-Tools by wave sum to 25: 3+3+3+1+1+2+3+2+2+3+2. W18 shipped at 0.36.0, W19 at 0.37.0, W20 at 0.38.0, W22 at 0.39.0, W23 at 0.40.0, W24 at 0.41.0 and W25 at 0.42.0 (section 2.1).
+Tools by wave sum to 22: 3+3+1+1+2+3+2+2+3+2. W18 shipped at 0.36.0, W19 at 0.37.0, W20 at 0.38.0, W22 at 0.39.0, W23 at 0.40.0, W24 at 0.41.0, W25 at 0.42.0 and W26 at 0.43.0 (section 2.1).
 
 Agent budget in docs/07: W22 to W40 without W21 sum to 218 (W22 to W24 are spent and not subtracted here) (W17 to W19 used their 14 each, W20 its 6), W41 to W47 sum to 78. Total 330.
 
@@ -239,7 +241,7 @@ Out of the open crates by the docs/07 section 7 boundary: stored cohorts, runs o
 The tree has no GTC, BPM, EGT, BCL or CBCL file under `tests/data`. W22 added FASTQ files and uBAMs (`tests/data/fastq`, `tests/data/ubam_tags.bam`). W18 added PED, MAP and zCall files (`tests/data/mendelian`, `tests/data/zcall`). W19 added chain files, a second reference and GFF3 files (`tests/data/liftover`, `tests/data/sort_gff`). W20 added Picard BCFs, bcftools BCFs and damaged BCFs (`tests/data/bcf`, `tests/data/make_bcf_fixtures.py`).
 
 - W17: multi-shard VCF set.
-- W26 to W28: haplotype maps, mixed samples. W25 (UMI families, replicate sets) is built and generated by `tests/data/make_umi_aware_fixtures.py` and `make_replicate_fixtures.py`.
+- W27 and W28: mixed samples. W26 (haplotype maps, synthetic people) is built and generated by `tests/data/make_fingerprint_fixtures.py` and `tests/concordance/fingerprint_inputs.py`. W25 (UMI families, replicate sets) is built and generated by `tests/data/make_umi_aware_fixtures.py` and `make_replicate_fixtures.py`.
 - W29 to W31: about 70 one-record broken files.
 - W34: an Ultima BAM.
 - W35 to W39: run folders, GTC, BPM, EGT files.
@@ -262,11 +264,11 @@ Real-data check gaps: 6 scale memgate rows are skipped (`TIER=scale make memgate
 | Q9 | Public downloads and oracle installs | Answered as one item. Installs partial: mosdepth absent, TelSeq did not run. W35 and W42 downloads not started. |
 | Q10 | Run-folder and array tools ship best effort | Open for W35. |
 | Item 11 | PyPI and bioconda at phase ends only | Open. No release made. Phase ends: 0.46.0, 0.57.0, 1.0.0 are named in docs/07. |
-| Item 12 | Reviewer of clinical thresholds (0.02 and 0.05 contamination, LOD plus or minus 5) | Open. Blocks W26, W28, W43. |
+| Item 12 | Reviewer of clinical thresholds (0.02 and 0.05 contamination, LOD plus or minus 5) | Open. Blocks W28, W43. W26 ships Picard's `GENOTYPE_LOD_THRESHOLD` default 5.0 unchanged. |
 
 ### 5.3 Open problems
 
-- 0.42.0 is unmerged: branch w25/umi-replicates (base main at 0.41.0, pull request #85) has no pull request yet. The `make fuzz SEED=1 N=200 JOBS=8` run gives 0 mismatches in 1,400 commands (1,373 s, 3,534 templates). `UmiAwareMarkDuplicatesWithMateCigar` agrees on 114 and fails in both on 86 (a duplex UMI without a dash, differing lengths, no read group); `CollectIndependentReplicateMetrics` agrees on 200 of 200; `SimpleMarkDuplicatesWithMateCigar` on 200; `MarkDuplicatesWithMateCigar` on 125 and fails in both on 75; `CollectMultipleMetrics` fails in both on 9. The memgate fixture rows of the three mate-cigar tools measure no spill on 36 records; the scale rows of D398 ran once on the chr20 to 22 slice (peak RSS 51.4, 411.3 and 414.1 MiB). 0.41.0 (pull request #85), 0.40.0 (pull request #84) and 0.39.0 (pull request #82) are merged to main; the scale rows of W22 and W23 in `benches/memgate.toml` are not run: W23 needs the exome through RevertSam, `MarkIlluminaAdapters` and bwa, which the machine lacks, and W22 needs about 60 GiB with `~/data` at 12 GiB free. gzip FASTQ and bfq equal Picard after inflation only (D324); a C zlib is an owner question. A fix PR comes before each release merge. No CI minutes exist, so local checks are the gate.
+- 0.43.0 is unmerged: branch w26/fingerprint (base main at 0.42.0, pull request #86) has no pull request yet. Tier C, 100 seeded cases of `CheckFingerprint` through one JVM: exit codes equal in 100 (0 in 86, 2 in 14), every string, integer and Double cell equal as printed in 100 of 100 cases (147,378 cells, 0 near, 0 different); the gate was 98 (D444). The 18 map-tool cases equal (10 equal, 5 exit 101 with equal files, 3 fail in both with no file). The `make fuzz SEED=1 N=200 JOBS=8` run gives 0 mismatches: `CheckFingerprint` agrees on 109 and fails in both on 91 (17 two-sample headers, the rest a record without a read group or an `SM` other than `S`), the other programs give the counts of 0.42.0. Open for the owner: a tap's status becomes the chain's exit code (D438), `--resume` keeps it in manifest 2 (D452), the default `EXIT_CODE_WHEN_NO_VALID_CHECKS` 2 equals the usage-error code, and the wrapper has no CRAM reference input (D457). 0.42.0 (pull request #86) is merged to main. The scale rows of W22 and W23 in `benches/memgate.toml` are not run: W23 needs the exome through RevertSam, `MarkIlluminaAdapters` and bwa, which the machine lacks, and W22 needs about 60 GiB with `~/data` at 12 GiB free. gzip FASTQ and bfq equal Picard after inflation only (D324); a C zlib is an owner question. A fix PR comes before each release merge. No CI minutes exist, so local checks are the gate.
 - Clinical-panel gap and sex rules, and every threshold of generic, wgs and rna-seq, are starting values. The rest of clinical-panel is marked reviewed defaults.
 - D255 (no sink finishes until every sink took every batch) does not cover a sink that fails while closing its files.
 - CRAM writer departures D206 to D223 stay. One input was written at scale (HG002 exome). Output is 16.6 percent larger and 3.7 times slower than samtools' CRAM. CRAM bytes are never compared with Picard's.
@@ -290,11 +292,11 @@ Recount commands:
 
 ```bash
 git fetch -q origin
-git grep -cE '^    &crate::' w25/umi-replicates -- crates/core/src/registry.rs   # 104, the rows of TOOLS
+git grep -cE '^    &crate::' w26/fingerprint -- crates/core/src/registry.rs   # 107, the rows of TOOLS
 cargo test -p bammetrics-cli --test registration                      # every tool has a verb, glossary row, concordance module, doc line
-cargo test -p bammetrics-cli --test chain_positions                   # asserts (61, 43)
+cargo test -p bammetrics-cli --test chain_positions                   # asserts (62, 45)
 git grep -n 'REFUSED' crates/cli/tests/chain_positions.rs
 git show origin/fix/0.34.0-review:docs/04_picard_parity_plan.md | awk 'NR>=28 && NR<=163' | grep -E '^\| [A-Z][A-Za-z]+ \|'   # section 1.2, the tool table: 124 lines, a header and 123 rows (docs/04 states 121 Picard tools; the 2 extra rows are not traced here)
 ```
 
-To recount the remaining 25, list the docs/04 tool names, remove every `Tool.name` in `TOOLS` and the 8 non-Picard rows, and match the rest against the Items cells of docs/07 section 5.
+To recount the remaining 22, list the docs/04 tool names, remove every `Tool.name` in `TOOLS` and the 8 non-Picard rows, and match the rest against the Items cells of docs/07 section 5.

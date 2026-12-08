@@ -168,7 +168,7 @@ verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
 `split-sam-by-number-of-reads`), a materialized tool (17 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 61 of the 104 (`revert-sam` a
+Every tool that reads a BAM is a step at any position, 62 of the 107 (`revert-sam` a
 transform, `sam-to-fastq` and `sam-to-fastq-with-tags` FASTQ sinks), but six with a
 reason of their own (`bam-to-bfq` writes chunk files from a file): `build-bam-index`, `sam-format-converter` (`write` does each),
 `compare-s-a-ms` and `check-terminator-block`, which read whole files, and

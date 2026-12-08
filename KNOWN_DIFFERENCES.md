@@ -2358,6 +2358,67 @@ Decision numbers are the rows of docs/07 (D403 to D426).
 - `--sample` of the verb is the VCF sample (`SAMPLE=` on the Picard face), not the label of
   the `json` forms (D424).
 
+## Haplotype maps and CheckFingerprint (wave W26)
+
+Decision numbers are the rows of docs/07 (D427 to D459).
+
+- Java exceptions with no Picard sentence print a bammetrics sentence at Picard's point:
+  an empty allele field of a map line (`Haplotype map record has an empty allele field:
+  LINE`, D429), a base quality above 100 at a SNP (`Read NAME has base quality Q at
+  CHROM:POS; Picard's error table stops at 100`, D431), a read with no base qualities, a
+  VCF sample with neither `GT` nor `PL` at a SNP and a multi-allelic `PL` shorter than its
+  alleles need (D450), `GENOTYPES` or a VCF `INPUT` without `##contig` lines (`PATH has no
+  ##contig lines, so its dictionary cannot be checked against the haplotype map`, D430) and a
+  VCF `SEQUENCE_DICTIONARY` without them for `LiftOverHaplotypeMap` (D449). A `.bcf` `OUTPUT`
+  of `ConvertHaplotypeDatabaseToVcf` is refused (Picard fails with a `ClassCastException`,
+  D434). Messages Picard or htsjdk throw on purpose print as they are, including
+  `For input string: "x"` (D446).
+- Messages that quote `vc.toString()` in the VCF form of the map end in `CONTIG:POS` after
+  Picard's text up to its colon; the two without a colon end `(PS) at CONTIG:POS` and `HET at
+  CONTIG:POS` (D432). A VCF-form record with no `GT` allele and an `AF` flag with no value
+  have sentences of their own (D447). A position below 1 reads a byte that matches no allele
+  (D448).
+- `ConvertHaplotypeDatabaseToVcf` leaves no file on a failure: the map is read and every SNP
+  checked against `R` before the VCF opens. Picard leaves a header-only VCF and its `.idx`
+  after a reference mismatch (D433). A plain `.vcf` `OUTPUT` with no `.dict` beside `R` is
+  refused before any file with htsjdk's `A reference dictionary is required for creating
+  Tribble indices on the fly` (D435). `CREATE_INDEX` and `CREATE_MD5_FILE` are accepted and
+  ignored.
+- `LiftOverHaplotypeMap` exits 101 after `OUTPUT` is written when a SNP does not lift, as
+  Picard does. Picard's `WARN Liftover failed for` lines are not printed, and a `.gz`
+  `OUTPUT` is BGZF (a gzip reader reads it), where Picard writes plain gzip (D436).
+- Block, SNP, read-group and VCF-sample orders come from Java `HashMap` orders ported in
+  `java.rs`. A bin that Java would turn into a tree is refused with a sentence that names
+  the count (a map with 11 anchor names in one bin of 64 slots; D437, D445).
+- `CheckFingerprint` reads the BAM in one coordinate pass and never opens an index. A record
+  out of order fails `record NAME is out of order: the input must be coordinate sorted`;
+  Picard reads an unsorted header and loses reads (D439). A VCF `INPUT` or `GENOTYPES`
+  never opens its `.tbi` or `.idx`; the presence of one makes the records come in
+  `TreeSet<Snp>` order as Picard's query gives them (D440).
+- A read with no `RG`, or an unknown `RG`, at a SNP fails `Found read with no readgroup:
+  NAME in file: INPUT`, whatever `VALIDATION_STRINGENCY` says.
+- A dictionary mismatch prints `Dictionary in INPUT does not match dictionary in OTHER:` and
+  htsjdk's cause on the same line (D443). On a VCF the check compares names and lengths; a
+  `##contig` `md5` and `assembly` are neither compared nor printed (D451).
+- `TEST_EXPECTED_SAMPLE_ALIAS` is an unknown option, as in Picard 3.5.0. The two
+  `EXIT_CODE_WHEN_*` options act as `System.exit(int)`: the low 8 bits (300 exits 44). Barclay's
+  usage sentences print as they are and exit 2 on the verb and 1 on the Picard face, as
+  every usage error on that face does (D453, D458). The default exit 2 for no valid checks
+  equals bammetrics' usage-error code.
+- Picard's ERROR line for no valid checks and its INFO and WARN lines are not printed
+  (D374).
+- The order of the read-group rows hashes the input's file URI. In a chain the URI is the
+  source as typed, and standard input is `/dev/stdin`, so a staged run from another path can
+  print the same rows in another order (D441). The tap is refused on a VCF stream (D442).
+- A chain exits with the largest status of its taps when no step failed, and `--resume`
+  keeps it in manifest 2 (D438, D452). No other chain behaves so.
+- `StrictMath.log10` and `pow` are ported from fdlibm and held bit for bit to a JVM table
+  (D427); Picard's evaluation order of the probabilities is kept (D428). The 100 seeded
+  tier C cases give every cell equal as printed (D444).
+- The wrapper of `check-fingerprint` has no input for a CRAM reference, and Python
+  `check_fingerprint` without `genotypes` or `haplotype_map` raises `InputError`, as the
+  Picard face does for a missing file (D457, D459).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

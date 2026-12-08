@@ -1,6 +1,6 @@
 # Workflow wrappers
 
-BAMmetrics 0.43.0 ships generated wrappers for five workflow systems in `integrations/`. 103 of the 104 tools are wrapped, in 12 groups for Nextflow, Snakemake, Galaxy and WDL (`metrics`, `duplicates`, `sort-and-edit`, `split-and-merge`, `intervals`, `vcf`, `formats`, `checks`, `chain`, `doctor`, `qc`, `report`) and one file per verb for CWL (110 files: the tools plus `chain`, `qc`, `plan`, `check`, `report`, `convert`, `doctor` and the other grammar verbs). `fifo-buffer` has no wrapper: it copies standard input to standard output. Nothing is submitted, uploaded or pushed (decisions ED7 and EQ7).
+BAMmetrics 0.43.0 ships generated wrappers for five workflow systems in `integrations/`. 106 of the 107 tools are wrapped, in 12 groups for Nextflow, Snakemake, Galaxy and WDL (`metrics`, `duplicates`, `sort-and-edit`, `split-and-merge`, `intervals`, `vcf`, `formats`, `checks`, `chain`, `doctor`, `qc`, `report`) and one file per verb for CWL (113 files: the tools plus `chain`, `qc`, `plan`, `check`, `report`, `convert`, `doctor` and the other grammar verbs). `fifo-buffer` has no wrapper: it copies standard input to standard output. Nothing is submitted, uploaded or pushed (decisions ED7 and EQ7).
 
 ## Regenerate
 
