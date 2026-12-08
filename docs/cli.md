@@ -3637,7 +3637,8 @@ bammetrics chain sample.bam -o out/s + check-fingerprint -G expected.vcf -H map.
 Picard 3.5.0's `CheckFingerprint`: is the input the person the genotypes say it is?
 
 - The input is reads when its name ends `.bam`, `.sam` or `.cram` (a CRAM with `-R`), else a
-  VCF; a VCF with several samples needs `--observed-sample-alias`. `--haplotype-map` is the
+  VCF; a VCF with several samples needs `--observed-sample-alias`. Standard input (`-`) is
+  read as a VCF, as Picard reads `I=/dev/stdin`; a piped BAM goes through `chain - + check-fingerprint`. `--haplotype-map` is the
   text form, or the VCF form for a `.vcf` or `.vcf.gz` name.
 - `-o PREFIX` writes `PREFIX.fingerprinting_summary_metrics` (one row per read group, `PU` in
   `READ_GROUP`; one row under `--ignore-read-groups` or for a VCF) and
