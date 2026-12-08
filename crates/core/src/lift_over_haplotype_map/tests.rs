@@ -46,9 +46,13 @@ const X2_TXT: &str = "@HD\tVN:1.6\n@SQ\tSN:chrA\tLN:200\tM5:659a405aa9459101124f
 
 /// Picard's lift of `GOOD_TXT` through `ID_A_CHAIN` with `SD` `GOOD_VCF`.
 const SAME_TXT: &str = "@HD\tVN:1.6\n@SQ\tSN:chrA\tLN:200\n@SQ\tSN:chrB\tLN:100\n#CHROMOSOME\tPOSITION\tNAME\tMAJOR_ALLELE\tMINOR_ALLELE\tMAF\tANCHOR_SNP\tPANELS\nchrA\t10\trs1\tA\tT\t0.3\t\t\nchrA\t20\trs3\tT\tC\t0.25\trs1\tp1\nchrA\t30\trs2\tA\tG\t0.3\trs1\tp1,p2\nchrA\t50\trs4\tG\tA\t0.1\t\t\nchrA\t100\trs9\tG\tC\t0.000012\t\t\n";
+/// A fresh directory per call: tests run on parallel threads, so two
+/// calls with one name must not remove each other's files.
 fn scratch(name: &str) -> PathBuf {
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "bammetrics-lift-haplotype-map-{name}-{}",
+        "bammetrics-lift-haplotype-map-{name}-{}-{call}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -333,4 +337,13 @@ fn lift_failed_run_leaves_no_file() {
         .collect();
     names.sort();
     assert!(names.iter().all(|n| !n.starts_with("o.txt")), "{names:?}");
+}
+
+#[test]
+fn scratch_gives_each_call_its_own_directory() {
+    let first = scratch("same");
+    std::fs::write(first.join("kept.txt"), "x").unwrap();
+    let second = scratch("same");
+    assert_ne!(first, second);
+    assert!(first.join("kept.txt").exists());
 }

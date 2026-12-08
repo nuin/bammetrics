@@ -32,9 +32,13 @@ const ROUNDTRIP_RECORDS: &str = "chrA\t10\trs1\tT\tA\t.\t.\tAF=0.700\tGT:PS\t1|0
 
 const VCF_HEADER: &str = "##fileformat=VCFv4.2\n##INFO=<ID=AF,Number=A,Type=Float,Description=\"x\">\n##FORMAT=<ID=GT,Number=1,Type=String,Description=\"g\">\n##FORMAT=<ID=PS,Number=1,Type=String,Description=\"p\">\n##contig=<ID=chrA,length=200>\n##contig=<ID=chrB,length=100>\n";
 
+/// A fresh directory per call: tests run on parallel threads, so two
+/// calls with one name must not remove each other's files.
 fn scratch(name: &str) -> PathBuf {
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "bammetrics-haplotype-map-{name}-{}",
+        "bammetrics-haplotype-map-{name}-{}-{call}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -793,7 +797,7 @@ fn no_fai_problem_writing() {
 
 #[test]
 fn map_errors_come_before_reference_errors() {
-    let dir = scratch("order");
+    let dir = scratch("error-order");
     put(&dir, "ref.fa", REF_FA);
     let input = put(&dir, "m.txt", &rows("chrA\t10\trs1\tN\tN\t0.3\n"));
     let error = run_convert(&dir, &input, "o.txt", &dir.join("ref.fa")).unwrap_err();
@@ -884,4 +888,13 @@ fn tree_bin_of_block_snps_refused() {
         map_of("tree_snps_ten", &rows(&ten)).unwrap().blocks[0].len(),
         10
     );
+}
+
+#[test]
+fn scratch_gives_each_call_its_own_directory() {
+    let first = scratch("same");
+    std::fs::write(first.join("kept.txt"), "x").unwrap();
+    let second = scratch("same");
+    assert_ne!(first, second);
+    assert!(first.join("kept.txt").exists());
 }
