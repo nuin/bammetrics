@@ -77,6 +77,7 @@ fn layout(map: &HaplotypeMap) -> Vec<Vec<String>> {
         .iter()
         .map(|b| {
             b.snps_in_name_order()
+                .unwrap()
                 .iter()
                 .map(|s| s.name.clone())
                 .collect()
@@ -824,4 +825,63 @@ fn unknown_output_name_is_htsjdks_sentence() {
     let error = run_convert(&dir, &input, "o.txt", &reference(&dir)).unwrap_err();
     assert_eq!(error.to_string(), write::NO_FORMAT);
     no_files(&dir, "o.txt");
+}
+
+/// Eleven names with one `String.hashCode` ("Aa" and "BB" hash alike): the
+/// ninth and tenth double the table, the eleventh turns their bin into a
+/// tree, whose order bammetrics does not model.
+fn colliding_names() -> Vec<String> {
+    (0..11u32)
+        .map(|i| {
+            (0..4)
+                .map(|bit| if i >> bit & 1 == 1 { "BB" } else { "Aa" })
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn tree_bin_of_anchors_refused() {
+    let names = colliding_names();
+    let hashes: Vec<i32> = names
+        .iter()
+        .map(|n| crate::java::string_hash_code(n))
+        .collect();
+    assert!(hashes.iter().all(|&h| h == hashes[0]));
+    let lines: String = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| format!("chrA\t{}\t{n}\tA\tG\t0.3\n", i + 1))
+        .collect();
+    let error = failure("tree_anchors", &rows(&lines));
+    assert_eq!(
+        error,
+        "11 haplotype block anchor names: Picard's order of them depends on a HashMap tree \
+         bin, which bammetrics does not reproduce"
+    );
+}
+
+#[test]
+fn tree_bin_of_block_snps_refused() {
+    let names = colliding_names();
+    let lines: String = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            let anchor = &names[0];
+            format!("chrA\t{}\t{n}\tA\tG\t0.3\t{anchor}\n", i + 1)
+        })
+        .collect();
+    let error = failure("tree_snps", &rows(&lines));
+    assert_eq!(
+        error,
+        "11 SNP names in one haplotype block: Picard's order of them depends on a HashMap \
+         tree bin, which bammetrics does not reproduce"
+    );
+    // Ten names fit list bins.
+    let ten: String = lines.lines().take(10).map(|l| format!("{l}\n")).collect();
+    assert_eq!(
+        map_of("tree_snps_ten", &rows(&ten)).unwrap().blocks[0].len(),
+        10
+    );
 }

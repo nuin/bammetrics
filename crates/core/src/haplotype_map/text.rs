@@ -230,7 +230,7 @@ pub(crate) fn add_in_name_order(
     blocks: Vec<HaplotypeBlock>,
 ) -> Result<()> {
     let keys: Vec<&str> = names.iter().map(String::as_str).collect();
-    let order = java::hash_map_order(&keys);
+    let order = super::java_name_order(&keys, "haplotype block anchor names")?;
     let mut blocks: Vec<Option<HaplotypeBlock>> = blocks.into_iter().map(Some).collect();
     for slot in order {
         if let Some(block) = blocks[slot].take() {

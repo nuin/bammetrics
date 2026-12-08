@@ -11,8 +11,10 @@
 //!
 //! Java's orders are kept where they reach a file or a message: the blocks
 //! in the order of a `HashMap` of anchor names, the SNPs of a block in the
-//! order of a `HashMap` of their names ([`crate::java::hash_map_order`]),
-//! and a `TreeSet<Snp>` by contig name (`String.compareTo`) then position.
+//! order of a `HashMap` of their names ([`java_name_order`]), and a
+//! `TreeSet<Snp>` by contig name (`String.compareTo`) then position. A
+//! `HashMap` whose names fill one bin past 8 entries, which Java turns into
+//! a tree, is refused: its order is not modelled.
 //!
 //! Allele bytes are Java's `(byte) field.charAt(0)`: the low byte of the
 //! field's first UTF-16 unit. A SNP's three genotypes come from the byte
@@ -281,18 +283,19 @@ impl HaplotypeBlock {
     }
 
     /// Slots in the order `snpsByName.values()` iterates them.
-    pub fn slots_in_name_order(&self) -> Vec<usize> {
+    pub fn slots_in_name_order(&self) -> Result<Vec<usize>> {
         let names: Vec<&str> = self.snps.iter().map(|s| s.name.as_str()).collect();
-        crate::java::hash_map_order(&names)
+        java_name_order(&names, "SNP names in one haplotype block")
     }
 
     /// The SNPs in `HashMap<String, Snp>` order of their names
     /// (`getSnps`).
-    pub fn snps_in_name_order(&self) -> Vec<&Snp> {
-        self.slots_in_name_order()
+    pub fn snps_in_name_order(&self) -> Result<Vec<&Snp>> {
+        Ok(self
+            .slots_in_name_order()?
             .into_iter()
             .map(|slot| &self.snps[slot])
-            .collect()
+            .collect())
     }
 
     /// The SNPs as a `TreeSet<Snp>` holds them.
@@ -345,7 +348,7 @@ impl HaplotypeMap {
     /// SNP at one locus fails, as does a contig the header lacks.
     pub fn add_haplotype(&mut self, block: HaplotypeBlock) -> Result<()> {
         let index = self.blocks.len();
-        let slots = block.slots_in_name_order();
+        let slots = block.slots_in_name_order()?;
         self.blocks.push(block);
         for slot in slots {
             let snp = &self.blocks[index].snps[slot];
@@ -411,6 +414,23 @@ impl HaplotypeMap {
             .max();
         last.map_or(&[], |last| &self.header.sequences[..=last])
     }
+}
+
+/// `names` (no repeats, in insertion order) in the order a
+/// `HashMap<String, _>` of them iterates. A bin that turns into a tree
+/// fails, naming `what`: Picard's order then follows the tree.
+pub fn java_name_order(names: &[&str], what: &str) -> Result<Vec<usize>> {
+    let hashes: Vec<i32> = names
+        .iter()
+        .map(|name| crate::java::string_hash_code(name))
+        .collect();
+    crate::java::hash_map_order_checked(&hashes).ok_or_else(|| {
+        Error::Metric(format!(
+            "{} {what}: Picard's order of them depends on a HashMap tree bin, which \
+             bammetrics does not reproduce",
+            names.len()
+        ))
+    })
 }
 
 /// `VcfUtils.isVariantFile`: the name ends in `.vcf`, `.vcf.gz` or `.bcf`.
