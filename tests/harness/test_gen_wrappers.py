@@ -35,7 +35,7 @@ def listing() -> dict:
 
 def test_every_listing_verb_has_one_group(listing):
     tools = {t["verb"] for t in listing["tools"]}
-    assert len(tools) == 104
+    assert len(tools) == 107
     table = common.tomllib.loads(TABLE.read_text(encoding="utf-8"))
     grouped = {name for name, cfg in table["verb"].items() if "group" in cfg} & tools
     excluded = set(table["excluded"])
@@ -49,8 +49,8 @@ def test_every_listing_verb_has_one_group(listing):
 
 def test_group_sizes(model):
     assert {g: len(v) for g, v in model.groups.items()} == {
-        "metrics": 30, "duplicates": 6, "sort-and-edit": 21, "split-and-merge": 7,
-        "intervals": 11, "vcf": 21, "formats": 4, "checks": 4,
+        "metrics": 31, "duplicates": 6, "sort-and-edit": 21, "split-and-merge": 7,
+        "intervals": 11, "vcf": 23, "formats": 4, "checks": 4,
         "chain": 1, "doctor": 1, "qc": 2, "report": 2,
     }
     assert list(model.groups) == [
@@ -77,6 +77,26 @@ def test_every_verb_has_an_output_rule(model):
     assert patterns == {"{prefix}.*", "{prefix}.manifest.json"}
 
 
+def test_fingerprint_tools(model):
+    """The three tools of wave W26: group, outputs, input roles, accepted exit codes."""
+    check = model.verbs["check-fingerprint"]
+    assert check.group == "metrics" and check.output_mode == "prefix"
+    assert {o.pattern for o in check.outputs} == {
+        "{prefix}.fingerprinting_summary_metrics", "{prefix}.fingerprinting_detail_metrics"}
+    assert all(o.kind == "metrics" and not o.optional for o in check.outputs)
+    roles = {i.id: i.role for i in check.inputs}
+    assert roles == {"input": "bam", "genotypes": "vcf", "haplotype_map": "text"}
+    assert check.ok_codes == (0,)
+    convert = model.verbs["convert-haplotype-database-to-vcf"]
+    assert convert.group == "vcf" and convert.outputs[0].pattern == "{prefix}.vcf"
+    assert convert.reference and convert.reference_required
+    lift = model.verbs["lift-over-haplotype-map"]
+    assert lift.group == "vcf" and lift.outputs[0].pattern == "{prefix}.haplotype_map.txt"
+    assert {i.id: i.role for i in lift.inputs} == {"input": "text", "chain": "text",
+                                                   "sequence_dictionary": "text"}
+    assert lift.ok_codes == (0,)
+
+
 def test_required_and_repeated_inputs(model):
     compare = model.verbs["compare-s-a-ms"].inputs
     assert [(i.role, i.required, i.repeated) for i in compare] == [("bam", True, True)]
@@ -94,7 +114,7 @@ def test_rule_flags(model, listing):
     tools = {t["verb"]: t for t in listing["tools"]}
     with_reference = {n for n, t in tools.items() if has_value(t, "REFERENCE_SEQUENCE")}
     with_tmp = {n for n, t in tools.items() if has_value(t, "TMP_DIR")}
-    assert len(with_reference) == 41 and len(with_tmp) == 21
+    assert len(with_reference) == 42 and len(with_tmp) == 21
     for name in tools:
         if name in model.verbs:
             assert model.verbs[name].reference == (name in with_reference), name
@@ -457,7 +477,7 @@ def test_cwl_tools(model):
     from wrappers import cwl
 
     files = cwl.generate(model)
-    assert len(files) == len(model.verbs) == 110
+    assert len(files) == len(model.verbs) == 113
     for name, verb in model.verbs.items():
         text = files[f"cwl/{name}.cwl"]
         lines = text.splitlines()

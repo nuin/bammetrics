@@ -27,6 +27,8 @@ DBSNP = "vcf"
 DB_SNP = "vcf"
 EXCLUDE_INTERVALS = "interval"
 GENE_LIST = "text"
+GENOTYPES = "vcf"
+HAPLOTYPE_MAP = "text"
 HEADER = "text"
 INPUT_BASE = "prefix"
 INTERVALS = "interval"
@@ -127,6 +129,13 @@ out = ".jumping_library_metrics"
 
 [verb.mt-copy-number]
 group = "metrics"
+
+# The prefix OUTPUT names both files; SUMMARY_OUTPUT and DETAIL_OUTPUT are the alternative
+# pair. Exit 1 (expected sample not in GENOTYPES, no file) and 2 (no valid check, both
+# files written) are failures of the check: the wrapper does not accept them.
+[verb.check-fingerprint]
+group = "metrics"
+input_roles = { INPUT = "bam" }
 
 [verb.exon-coverage]
 group = "metrics"
@@ -430,6 +439,18 @@ written_out = { REJECT = ".reject.vcf.gz" }
 [verb.vcf-format-converter]
 group = "vcf"
 out = ".vcf.gz"
+
+# A haplotype map in, a VCF out (an index beside it); the reference needs its .dict.
+[verb.convert-haplotype-database-to-vcf]
+group = "vcf"
+out = ".vcf"
+input_roles = { INPUT = "text" }
+
+# Exit 101 (some SNP did not lift, OUTPUT written) is not accepted.
+[verb.lift-over-haplotype-map]
+group = "vcf"
+out = ".haplotype_map.txt"
+input_roles = { INPUT = "text" }
 
 [verb.accumulate-quality-yield]
 group = "formats"
