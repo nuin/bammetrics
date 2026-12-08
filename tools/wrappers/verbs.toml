@@ -102,6 +102,11 @@ written_out = { PER_TARGET_COVERAGE = ".per_target_coverage", PER_BASE_COVERAGE 
 [verb.rna-seq]
 group = "metrics"
 
+[verb.independent-replicate]
+group = "metrics"
+written_out = { MATRIX_OUTPUT = ".replicate_matrix" }
+input_roles = { VCF = "vcf" }
+
 [verb.sequencing-artifact]
 group = "metrics"
 
@@ -164,6 +169,11 @@ written_out = { METRICS_FILE = ".duplicate_metrics" }
 group = "duplicates"
 out = ".bam"
 written_out = { METRICS_FILE = ".duplicate_metrics" }
+
+[verb.umi-aware-mark-duplicates-with-mate-cigar]
+group = "duplicates"
+out = ".bam"
+written_out = { METRICS_FILE = ".duplicate_metrics", UMI_METRICS_FILE = ".umi_metrics" }
 
 [verb.duplicate-metrics]
 group = "duplicates"
