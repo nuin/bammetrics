@@ -278,7 +278,7 @@ fn read_position_at(record: &RawRecord, pos: i32) -> i64 {
         match op {
             // M, =, X
             0 | 7 | 8 => {
-                if reference + len - 1 >= pos {
+                if reference + len > pos {
                     return if pos < reference {
                         0
                     } else {
