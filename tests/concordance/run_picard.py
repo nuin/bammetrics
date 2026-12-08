@@ -45,18 +45,19 @@ def picard_env():
     return env
 
 
-def picard_batch(lines, tmp_path):
+def picard_batch(lines, tmp_path, cwd=None):
     """Run each Picard command line of `lines` in one JVM under the queue lock
     (`PicardBatch.java`); return the exit codes, one per line. Each line is a
     class, then its arguments: a name with a dot is fully qualified
     (`picard.fingerprint.CheckFingerprint`), one without names a class of
-    `picard.sam` (`DownsampleSam`)."""
+    `picard.sam` (`DownsampleSam`). `cwd` is the directory the JVM runs in (relative
+    paths of the lines resolve there)."""
     batch = tmp_path / "batch.txt"
     batch.write_text("".join("\t".join(map(str, line)) + "\n" for line in lines))
     opts = shlex.split(os.environ.get("JAVA_OPTS", "-Xmx8g"))
     with picard_lock.held(["PicardBatch", str(batch)]):
         done = subprocess.run([JAVA, *opts, "-cp", PICARD_JAR, str(HERE / "PicardBatch.java"),
-                               str(batch)], capture_output=True, text=True)
+                               str(batch)], capture_output=True, text=True, cwd=cwd)
     assert done.returncode == 0, done.stderr[-2000:]
     codes = [int(code) for code in done.stdout.split()]
     assert len(codes) == len(lines), done.stderr[-2000:]

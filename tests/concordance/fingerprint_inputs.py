@@ -18,7 +18,8 @@ all under `target/fingerprint-corpus/` (a real directory of this checkout: `test
   people      seed 2610: P00 to P11 per map, two haplotype draws per block
               (minor with probability the block maf), P10 and P11 copies of
               P00 and P01; `people/<map>/P<k>.vcf.gz` (GT) and
-              `P<k>.pl.vcf.gz` (GT:PL), each with a `.tbi`
+              `P<k>.pl.vcf.gz` (GT:PL), each with a `.tbi`, and `multi.vcf.gz` and
+              `multi.pl.vcf.gz` (all 12 people, the GENOTYPES of 40% of the cases)
   cases       seeds 1 to 100: 50 with the observed person sequenced, 10 a
               twin, 30 another person, 10 a 50/50 mix; maps 20 small, 60
               main, 20 edge; `cases/case_<s>.bam` + `.bai`
@@ -216,7 +217,8 @@ def sample_people(name, sequences):
 
 
 def people(out, map_name):
-    """`people/<map>/P<k>.vcf.gz` and `P<k>.pl.vcf.gz` with their `.tbi`."""
+    """`people/<map>/P<k>.vcf.gz` and `P<k>.pl.vcf.gz` with their `.tbi`, and
+    `multi.vcf.gz` and `multi.pl.vcf.gz` with all 12 people as samples."""
     out = Path(out)
     sequences = reference(out)
     blocks, crowd = sample_people(map_name, sequences)
@@ -229,6 +231,11 @@ def people(out, map_name):
             text = fx.genotype_vcf(CONTIGS, sequences, snps, one, crowd.missing, crowd.dropped,
                                    pl=pl)
             crowd.paths[(person, pl)] = fx.bgzip_tabix(text, folder / f"{person}{suffix}")
+    everyone = {person: crowd.alleles[person] for person in PEOPLE}
+    for pl, suffix in ((False, ".vcf.gz"), (True, ".pl.vcf.gz")):
+        text = fx.genotype_vcf(CONTIGS, sequences, snps, everyone, crowd.missing, crowd.dropped,
+                               pl=pl)
+        crowd.paths[("multi", pl)] = fx.bgzip_tabix(text, folder / f"multi{suffix}")
     return crowd
 
 
@@ -245,6 +252,7 @@ class CasePlan:
     read_groups: int
     with_pl: bool
     args: list
+    multi: bool = False
 
 
 def plan(seed):
@@ -276,7 +284,11 @@ def plan(seed):
         args.append(f"GENOTYPE_LOD_THRESHOLD={lod}")
     if rng.random() < 0.3:
         args.append("IGNORE_READ_GROUPS=true")
-    return CasePlan(seed, kind, map_name, a, sequenced, depth, groups, with_pl, args)
+    # Drawn last, so every earlier draw of a case stays: GENOTYPES holds all 12 people
+    # (`multi.vcf.gz`), so a sequenced person that is not the expected one leaves
+    # Picard's empty other-sample fingerprint as `first()` and the run exits 2.
+    multi = rng.random() < 0.4
+    return CasePlan(seed, kind, map_name, a, sequenced, depth, groups, with_pl, args, multi)
 
 
 @dataclass
@@ -312,7 +324,8 @@ def case(out, seed):
         write_map(out, p.map, sequences)
     blocks, crowd = sample_people(p.map, sequences)
     suffix = ".pl.vcf.gz" if p.with_pl else ".vcf.gz"
-    genotypes = out / "people" / p.map / f"{p.expected_person}{suffix}"
+    stem = "multi" if p.multi else p.expected_person
+    genotypes = out / "people" / p.map / f"{stem}{suffix}"
     if not genotypes.exists():
         people(out, p.map)
     rng = random.Random(1_000_000 + seed)

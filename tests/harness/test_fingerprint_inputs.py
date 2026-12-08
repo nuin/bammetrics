@@ -84,3 +84,18 @@ def test_case_mix():
             assert len(p.sequenced) == 2 and p.sequenced[0] == p.expected_person
         assert p.depth in fi.DEPTHS and 1 <= p.read_groups <= 3
     assert len({p.depth for p in plans}) == len(fi.DEPTHS)
+
+
+def test_multi_sample_genotypes(tmp_path):
+    """A case with `multi` reads GENOTYPES with all 12 people, so some cases leave
+    Picard's empty other-sample fingerprint first (exit 2); the others read one person."""
+    plans = [fi.plan(seed) for seed in fi.CASE_SEEDS]
+    count = sum(p.multi for p in plans)
+    assert 25 <= count <= 55, count
+    crowd = fi.people(tmp_path, "map_small")
+    for pl in (False, True):
+        text = gzip.decompress(crowd.paths[("multi", pl)].read_bytes()).decode()
+        header = next(line for line in text.splitlines() if line.startswith("#CHROM"))
+        assert header.split("\t")[9:] == fi.PEOPLE
+    case = fi.case(tmp_path, next(p.seed for p in plans if p.multi))
+    assert case.genotypes.name.startswith("multi")
