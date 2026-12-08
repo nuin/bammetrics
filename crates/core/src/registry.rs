@@ -464,6 +464,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::independent_replicate::TOOL,
     &crate::convert_haplotype_database_to_vcf::TOOL,
     &crate::lift_over_haplotype_map::TOOL,
+    &crate::check_fingerprint::TOOL,
 ];
 
 /// The tool named `name`.

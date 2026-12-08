@@ -1,4 +1,4 @@
-# 845 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 868 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -14,6 +14,8 @@ chain_bare_steps
 chain_bare_write_output
 chain_calculate_read_group_checksum
 chain_check_duplicate_marking
+chain_check_fingerprint_insert_size
+chain_check_fingerprint_status
 chain_clean_sam
 chain_cram
 chain_downsample_sam
@@ -162,6 +164,7 @@ error_chain_bare_output_twice
 error_chain_bare_source_is_step
 error_chain_bare_write_option
 error_chain_build_bam_index
+error_chain_check_fingerprint_vcf_stream
 error_chain_clean_sam_output
 error_chain_combine_genotyping_array_vcfs
 error_chain_combine_genotyping_array_vcfs_on_bam
@@ -286,6 +289,14 @@ error_chain_write_vcf_on_bam
 error_check_bad_fail_on
 error_check_duplicate_marking_mode
 error_check_duplicate_marking_proper_pair
+error_check_fingerprint_dictionary
+error_check_fingerprint_ignore_rg_with_vcf
+error_check_fingerprint_no_output
+error_check_fingerprint_no_read_group
+error_check_fingerprint_nocontig_vcf
+error_check_fingerprint_observed_with_bam
+error_check_fingerprint_output_and_summary
+error_check_fingerprint_queryname
 error_check_format
 error_check_format_list_stdout
 error_check_no_metrics
@@ -562,6 +573,17 @@ picard_check_duplicate_marking
 picard_check_duplicate_marking_cram
 picard_check_duplicate_marking_mode
 picard_check_duplicate_marking_sorted
+picard_check_fingerprint
+picard_check_fingerprint_cram
+picard_check_fingerprint_ignore_rg
+picard_check_fingerprint_lod_20
+picard_check_fingerprint_no_valid_checks
+picard_check_fingerprint_not_found
+picard_check_fingerprint_pl
+picard_check_fingerprint_summary_detail
+picard_check_fingerprint_swap
+picard_check_fingerprint_vcf_input
+picard_check_fingerprint_vcf_map
 picard_check_terminator_block
 picard_check_terminator_block_cram
 picard_check_terminator_block_cut
@@ -823,6 +845,7 @@ picard_view_sam_header_only
 picard_view_sam_intervals
 picard_view_sam_sam
 picard_wgs_metrics_cram
+plan_chain_check_fingerprint
 plan_chain_materialize
 plan_chain_smdwmc
 plan_chain_umi_aware

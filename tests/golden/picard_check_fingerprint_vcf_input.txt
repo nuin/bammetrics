@@ -1,0 +1,45 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/people.vcf
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/v
+OBSERVED_SAMPLE_ALIAS=P1
+## exit
+0
+## stdout
+## stderr
+## file v.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/people.vcf GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/v OBSERVED_SAMPLE_ALIAS=P1
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingDetailMetrics
+READ_GROUP	SAMPLE	SNP	SNP_ALLELES	CHROM	POSITION	EXPECTED_GENOTYPE	OBSERVED_GENOTYPE	LOD	OBS_A	OBS_B
+	P1	rs1	Ta	chr1	2427	AA	AA	1.570616	0	0
+	P1	rs2	Ga	chr1	10529	GG	GG	2.39894	0	0
+	P1	rs4	Ga	chr1	18647	GG	GG	2.846894	0	0
+	P1	rs8	Cg	chr1	30923	CG	CG	2.174946	0	0
+	P1	rs12	Ct	chr1	35797	TT	TT	1.32145	0	0
+	P1	rs14	Ga	chr1	50284	GG	GG	2.093503	0	0
+	P1	rs15	Ca	chr1	57950	AC	AC	2.453413	0	0
+	P1	rs18	Cg	chr1	62412	CG	CG	2.349702	0	0
+	P1	rs20	Gt	chr1	75750	GT	GT	2.293469	0	0
+	P1	rs21	Ag	chr1	89899	AA	AA	2.893086	0	0
+	P1	rs24	Ga	chr1	96153	AG	AG	2.513352	0	0
+
+
+## file v.fingerprinting_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/people.vcf GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/v OBSERVED_SAMPLE_ALIAS=P1
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingSummaryMetrics
+READ_GROUP	SAMPLE	LL_EXPECTED_SAMPLE	LL_RANDOM_SAMPLE	LOD_EXPECTED_SAMPLE	HAPLOTYPES_WITH_GENOTYPES	HAPLOTYPES_CONFIDENTLY_CHECKED	HAPLOTYPES_CONFIDENTLY_MATCHING	HET_AS_HOM	HOM_AS_HET	HOM_AS_OTHER_HOM
+	P1	0	0	0	0	0	0	0	0	0
+	P1	-5.078663	-9.911046	4.832382	11	0	0	0	0	0
+	P1	0	0	0	0	0	0	0	0	0
+
+

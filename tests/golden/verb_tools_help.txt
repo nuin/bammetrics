@@ -64,6 +64,7 @@ umi-aware-mark-duplicates-with-mate-cigar          UmiAwareMarkDuplicatesWithMat
 independent-replicate                              CollectIndependentReplicateMetrics
 convert-haplotype-database-to-vcf                  ConvertHaplotypeDatabaseToVcf
 lift-over-haplotype-map                            LiftOverHaplotypeMap
+check-fingerprint                                  CheckFingerprint
 split-sam-by-library                               SplitSamByLibrary
 split-sam-by-number-of-reads                       SplitSamByNumberOfReads
 gather-bam-files                                   GatherBamFiles

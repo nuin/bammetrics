@@ -680,7 +680,13 @@ fn chain_argv_body(argv: &[String]) -> Reply {
     let reply = Reply::done(finished.code)
         .with_files(files)
         .with_rows(&rows);
-    if finished.code != 1 {
+    // A tool's own exit code (CheckFingerprint) with every step finished
+    // is a finished call.
+    let unfinished = finished
+        .stages
+        .iter()
+        .any(|stage| !matches!(stage.status.as_str(), "ok" | "skipped"));
+    if finished.code != 1 || !unfinished {
         return reply;
     }
     let failed: Vec<String> = finished

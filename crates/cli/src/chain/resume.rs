@@ -814,6 +814,7 @@ pub fn skipped_outcome(number: usize, key: &Key, resume: &Resume) -> StepOutcome
         files,
         counters: None,
         notes: Vec::new(),
+        exit: 0,
     }
 }
 

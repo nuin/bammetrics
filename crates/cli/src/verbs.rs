@@ -672,6 +672,22 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "checks the identity of the input against the expected sample of --genotypes, as \
+             Picard's CheckFingerprint does: the reads of each read group (or one sample of a \
+             VCF input, a name not ending .bam, .sam or .cram) over the haplotype blocks of \
+             --haplotype-map; PREFIX.fingerprinting_summary_metrics gets one row per read \
+             group with the LOD of the expected sample, PREFIX.fingerprinting_detail_metrics \
+             one row per block. Exits 1 with no file when the expected sample is not in \
+             --genotypes, and 2 after both files when every LOD is 0.",
+        ),
+        reads: &["GENOTYPES", "HAPLOTYPE_MAP"],
+        ..with_input(
+            verb("check-fingerprint", "CheckFingerprint", Files::Prefix),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \
@@ -2295,9 +2311,14 @@ impl Verb {
                     }
                     (None, Some(stem)) => {
                         let path = Path::new(".").join(&stem);
-                        // SplitVcfs writes no file of its own under the
-                        // prefix: with both outputs named it uses none.
-                        let every_file_named = self.class == bammetrics_core::split_vcfs::TOOL.name
+                        // SplitVcfs and CheckFingerprint write no file of
+                        // their own under the prefix: with both outputs
+                        // named they use none.
+                        let every_file_named = [
+                            bammetrics_core::split_vcfs::TOOL.name,
+                            bammetrics_core::check_fingerprint::TOOL.name,
+                        ]
+                        .contains(&self.class)
                             && file_extensions(self.class).unwrap_or_default().iter().all(
                                 |(option, _)| {
                                     picard.iter().any(|a| {

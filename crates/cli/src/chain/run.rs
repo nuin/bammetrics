@@ -97,6 +97,9 @@ pub struct StepOutcome {
     /// What the step did not do and why (an index asked for on a stream
     /// that is not coordinate sorted).
     pub notes: Vec<String>,
+    /// The exit code its tool gives once its files are written
+    /// (`CheckFingerprint`: 2 when every LOD is 0); 0 for most steps.
+    pub exit: u8,
 }
 
 /// A finished run.
@@ -108,7 +111,9 @@ pub struct Outcome {
     /// The files of the chain itself (`PREFIX.report.md`).
     pub files: Vec<Written>,
     /// The exit code `bammetrics chain` gives the same run: 0, or 1 when
-    /// a step did not finish, or the qc step's 10 or 11 under `--fail-on`.
+    /// a step did not finish, else the largest of the qc step's 10 or 11
+    /// under `--fail-on` and each tap's own exit code
+    /// ([`StepOutcome::exit`]).
     pub code: u8,
     /// Lines about the run as a whole: why `--resume` reruns every step,
     /// the files of the run before it removed.
@@ -433,6 +438,7 @@ fn finish_step(
         files,
         counters: products.counters,
         notes: products.notes.clone(),
+        exit: products.output.status,
     })
 }
 
@@ -457,6 +463,7 @@ fn failed_step(step: &Planned, error: &bammetrics_core::Error) -> StepOutcome {
         files: Vec::new(),
         counters: None,
         notes: Vec::new(),
+        exit: 0,
     }
 }
 
@@ -883,13 +890,17 @@ fn run_steps(mut chain: Chain, made: &mut MadeDirs) -> Result<Outcome, VerbError
                 files: Vec::new(),
                 counters: None,
                 notes: Vec::new(),
+                exit: 0,
             })
         })
         .collect();
     let failed = outcomes
         .iter()
         .any(|step| !matches!(step.status, StepStatus::Ok | StepStatus::Skipped));
-    let code = if failed { 1 } else { gate };
+    // A tool's own exit code (CheckFingerprint 2, no valid checks) is the
+    // chain's when no step failed, as the tool alone would end.
+    let exits = outcomes.iter().map(|step| step.exit).max().unwrap_or(0);
+    let code = if failed { 1 } else { gate.max(exits) };
     let mut files = Vec::new();
     if let Some(report) = &chain.report {
         let written = write_report(report, &outcomes, sample.as_deref())
@@ -968,6 +979,9 @@ pub fn summary(outcome: &Outcome) -> Vec<String> {
                 }
                 if !chain.quiet {
                     lines.extend(step.notes.iter().map(|note| format!("{label}: {note}")));
+                }
+                if step.exit != 0 {
+                    lines.push(format!("{label}: exit {}", step.exit));
                 }
                 if chain.verbose {
                     let wrote =

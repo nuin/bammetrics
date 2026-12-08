@@ -24,6 +24,7 @@ pub mod build_bam_index;
 pub mod calculate_read_group_checksum;
 pub mod cancel;
 pub mod check_duplicate_marking;
+pub mod check_fingerprint;
 pub mod check_terminator_block;
 pub mod cigar_util;
 pub mod clean_sam;

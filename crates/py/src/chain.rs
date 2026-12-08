@@ -444,8 +444,8 @@ fn run_object(py: Python<'_>, done: &Finished) -> PyResult<Py<Run>> {
 }
 
 /// The chain on `argv` without the GIL ([`run_argv`]): the plan text, or
-/// the `Run`. 10 and 11 are the qc step's verdict, not a failed step: the
-/// Run holds the code.
+/// the `Run`. 10 and 11 are the qc step's verdict and a tap's own exit
+/// code is its tool's, not a failed step: the Run holds the code.
 fn run_call(py: Python<'_>, argv: Vec<String>) -> PyResult<Py<PyAny>> {
     let done = py
         .detach(move || crate::fresh_thread::run(move || run_argv(&argv)))
@@ -454,7 +454,13 @@ fn run_call(py: Python<'_>, argv: Vec<String>) -> PyResult<Py<PyAny>> {
         return Ok(PyString::new(py, text).into_any().unbind());
     }
     let run = run_object(py, &done)?;
-    if done.code == 1 {
+    // A step that did not finish raises; a tool's own exit code
+    // (CheckFingerprint) stays in Run.exit_code.
+    let unfinished = done
+        .stages
+        .iter()
+        .any(|stage| !matches!(stage.status.as_str(), "ok" | "skipped"));
+    if done.code == 1 && unfinished {
         return Err(failed_steps(py, run, &done));
     }
     Ok(run.into_any())

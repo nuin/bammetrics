@@ -633,6 +633,15 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         ],
     );
     args.insert(
+        "CheckFingerprint",
+        vec![
+            format!("I={DATA}/fingerprint/p0.bam"),
+            format!("G={DATA}/fingerprint/people.vcf"),
+            format!("H={DATA}/fingerprint/map.haplotype_map.txt"),
+            out("check_fingerprint"),
+        ],
+    );
+    args.insert(
         "MarkIlluminaAdapters",
         vec![
             format!("I={DATA}/illumina_adapters/ubam.bam"),

@@ -3626,6 +3626,42 @@ SNP and written as the text form.
   `lift_over_haplotype_map("map.txt", output="out.txt", sequence_dictionary="t.dict",
   chain="a.chain")` returns nothing and raises nothing for exit 101.
 
+### check-fingerprint
+
+```bash
+bammetrics check-fingerprint sample.bam --genotypes expected.vcf -H map.haplotype_map.txt -o sample
+bammetrics CheckFingerprint I=sample.bam G=expected.vcf H=map.haplotype_map.txt O=sample
+bammetrics chain sample.bam -o out/s + check-fingerprint -G expected.vcf -H map.txt + insert-size
+```
+
+Picard 3.5.0's `CheckFingerprint`: is the input the person the genotypes say it is?
+
+- The input is reads when its name ends `.bam`, `.sam` or `.cram` (a CRAM with `-R`), else a
+  VCF; a VCF with several samples needs `--observed-sample-alias`. `--haplotype-map` is the
+  text form, or the VCF form for a `.vcf` or `.vcf.gz` name.
+- `-o PREFIX` writes `PREFIX.fingerprinting_summary_metrics` (one row per read group, `PU` in
+  `READ_GROUP`; one row under `--ignore-read-groups` or for a VCF) and
+  `PREFIX.fingerprinting_detail_metrics` (one row per haplotype block). `--summary-output` and
+  `--detail-output` name the two files in place of `-o`; Picard's `OUTPUT` cannot be given with
+  them.
+- The expected sample is `--expected-sample-alias`, else the `SM` of the input's read groups.
+  When `--genotypes` lacks it, the command exits 1 (`--exit-code-when-expected-sample-not-found`)
+  and writes no file. When every row's `LOD_EXPECTED_SAMPLE` is 0, both files are written and
+  the command exits 2 (`--exit-code-when-no-valid-checks`). Picard's log lines are not printed.
+- The reads are taken in one coordinate pass; no index is needed or opened. A header sorted by
+  name exits 1 with htsjdk's `SamLocusIterator cannot operate on a SAM file that is not
+  coordinate sorted.`; a record out of order fails. A read with no `RG` at a SNP exits 1
+  (`Found read with no readgroup: NAME in file: INPUT`). The dictionaries of the input,
+  `--genotypes` and the map are checked as Picard checks them, the cause on the same line.
+- Picard orders the read-group rows by a hash that includes the input's absolute path, so one
+  BAM at two paths can print its rows in two orders; the rows are the same.
+- A chain tap on a BAM stream (the order hashes the chain's source); refused on a VCF stream.
+  The chain exits with the tap's code (2 or 1) when no step failed, and says
+  `step N (check-fingerprint): exit S`. Python
+  `check_fingerprint("s.bam", genotypes="g.vcf", haplotype_map="map.txt", output="s")`
+  returns one row per file and raises nothing for the exit codes; a chain `Run.exit_code`
+  holds them.
+
 ### report
 
 ```bash

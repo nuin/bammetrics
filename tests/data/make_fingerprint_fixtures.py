@@ -21,7 +21,9 @@ of 100,000 bases); the maps carry the `@SQ` line of `tests/data/chr1.dict`:
 * `p0.bam` + `.bai` (P0; read groups `rg0` and `rg1` with `PU` `FC1.1.ACGT`
   and `FC1.2`), `p1.bam` + `.bai` (P1, one read group), `mix.bam` (P0 and P1
   at 50/50 in one read group), `norg.bam` (one read over a SNP without `RG`),
-  `queryname.bam`, `p0.cram` + `.crai`, `rg20.bam` (20 read groups, P0).
+  `queryname.bam`, `p0.cram` + `.crai`, `rg20.bam` (20 read groups, P0),
+  `rg_twin.bam` + `.bai` (P0; `t0` and `t1` equal in `PU`, `LB` and `SM`, and
+  `t2`).
 * `lift.chain` and `lift_target.dict`: chr1 to chr1 with a 10-base gap over
   one SNP, and the rest of chr1 to `chrB` on the minus strand; `lift_all.chain`
   the same two chains without the gap; `lift_split.haplotype_map.txt` one block
@@ -715,6 +717,11 @@ def fixtures(out):
     rg20 = [f"rg{k}" for k in range(20)]
     bam("rg20", rg20, [f"@RG\tID:rg{k}\tSM:P0\tLB:lib{k % 4}\tPU:FC4.{k + 1}" for k in range(20)],
         [people["P0"]], depth=10)
+    # Two @RG lines equal in PU, LB and SM: Picard keys both on one
+    # FingerprintIdDetails, so they share one row (ruling R32).
+    bam("rg_twin", ["t0", "t1", "t2"],
+        ["@RG\tID:t0\tSM:P0\tLB:lib0\tPU:FC5.1", "@RG\tID:t1\tSM:P0\tLB:lib0\tPU:FC5.1",
+         "@RG\tID:t2\tSM:P0\tLB:lib0\tPU:FC5.2"], [people["P0"]])
     bam_to_cram(out / "p0.bam", out / "p0.cram", reference["chr1"])
     for name in ("norg", "queryname"):
         bai = out / f"{name}.bam.bai"

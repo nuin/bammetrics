@@ -1,0 +1,27 @@
+## argv
+chain
+tests/data/fingerprint/p1.bam
+--dry-run
+-o
+OUT/c
++
+check-fingerprint
+--genotypes
+tests/data/fingerprint/people.vcf
+-H
+tests/data/fingerprint/map.haplotype_map.txt
++
+insert-size
+## exit
+0
+## stdout
+chain plan for tests/data/fingerprint/p1.bam
+  source    tests/data/fingerprint/p1.bam (BAM, 11,543 bytes, sort order coordinate; a file, it can be read again)
+  prefix    OUT/c (from -o)
+segment 1  one read of tests/data/fingerprint/p1.bam, shared by its taps as qc shares it
+  step 1  check-fingerprint  tap on in  OUT/c.fingerprinting_summary_metrics, OUT/c.fingerprinting_detail_metrics
+  step 2  insert-size        tap on in  OUT/c.insert_size_metrics
+temp disk  none: no step spills
+memory     about 100.0 MiB at the peak, a fixed 100.0 MiB for the chain beside its barriers included (a small input takes less)
+nothing ran: this is a plan
+## stderr

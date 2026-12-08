@@ -1,0 +1,34 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/people.vcf
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/v
+OBSERVED_SAMPLE_ALIAS=P1
+SAMPLE_ALIAS=P2
+EXIT_CODE_WHEN_NO_VALID_CHECKS=3
+## exit
+3
+## stdout
+## stderr
+## file v.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/people.vcf GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/v OBSERVED_SAMPLE_ALIAS=P1 EXPECTED_SAMPLE_ALIAS=P2 EXIT_CODE_WHEN_NO_VALID_CHECKS=3
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+
+## file v.fingerprinting_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/people.vcf GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/v OBSERVED_SAMPLE_ALIAS=P1 EXPECTED_SAMPLE_ALIAS=P2 EXIT_CODE_WHEN_NO_VALID_CHECKS=3
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingSummaryMetrics
+READ_GROUP	SAMPLE	LL_EXPECTED_SAMPLE	LL_RANDOM_SAMPLE	LOD_EXPECTED_SAMPLE	HAPLOTYPES_WITH_GENOTYPES	HAPLOTYPES_CONFIDENTLY_CHECKED	HAPLOTYPES_CONFIDENTLY_MATCHING	HET_AS_HOM	HOM_AS_HET	HOM_AS_OTHER_HOM
+	P2	0	0	0	0	0	0	0	0	0
+	P2	0	0	0	0	0	0	0	0	0
+	P2	0	0	0	0	0	0	0	0	0
+
+

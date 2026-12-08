@@ -2405,6 +2405,31 @@ def lift_over_haplotype_map(
     text form; alleles, MAF and panels kept, each block's anchor its lowest lifted SNP.
     The command line exits 101 when any SNP did not lift. Returns no rows."""
 
+def check_fingerprint(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    summary_output: _Path | None = None,
+    detail_output: _Path | None = None,
+    genotypes: _Path,
+    haplotype_map: _Path,
+    expected_sample_alias: str | None = None,
+    observed_sample_alias: str | None = None,
+    genotype_lod_threshold: float | None = None,
+    ignore_read_groups: bool | None = None,
+    exit_code_when_expected_sample_not_found: int | None = None,
+    exit_code_when_no_valid_checks: int | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> list[dict[str, Any]]:
+    """CheckFingerprint: the identity check of INPUT (SAM, BAM or CRAM read groups, or one
+    VCF sample) against the expected sample of GENOTYPES over the blocks of
+    HAPLOTYPE_MAP: FingerprintingSummaryMetrics (one row per read group) and
+    FingerprintingDetailMetrics (one row per block) under the prefix OUTPUT, or
+    SUMMARY_OUTPUT and DETAIL_OUTPUT. The command line exits
+    EXIT_CODE_WHEN_EXPECTED_SAMPLE_NOT_FOUND (no file) or EXIT_CODE_WHEN_NO_VALID_CHECKS
+    (every LOD 0). Python returns one row per file: file and rows."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2664,6 +2689,7 @@ _StepVerb = Literal[
     "simple_mark_duplicates_with_mate_cigar",
     "umi_aware_mark_duplicates_with_mate_cigar",
     "independent_replicate",
+    "check_fingerprint",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

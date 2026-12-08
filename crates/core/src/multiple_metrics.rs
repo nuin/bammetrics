@@ -204,6 +204,14 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
         "CollectIndependentReplicateMetrics",
         &[("OUTPUT", ".independent_replicates_metrics")],
     ),
+    // OUTPUT is a prefix; the verb and a chain name the two files.
+    (
+        "CheckFingerprint",
+        &[
+            ("SUMMARY_OUTPUT", ".fingerprinting_summary_metrics"),
+            ("DETAIL_OUTPUT", ".fingerprinting_detail_metrics"),
+        ],
+    ),
     (
         "SplitVcfs",
         &[
