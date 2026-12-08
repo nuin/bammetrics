@@ -348,10 +348,15 @@ fn resume_keeps_tap_status() {
     let again = chain(P1, &prefix, &steps);
     let text = stderr(&again);
     assert_eq!(again.status.code(), Some(2), "{text}");
-    assert!(text.contains("step 1 (check-fingerprint): skipped"), "{text}");
-    assert!(text.contains("step 1 (check-fingerprint): exit 2"), "{text}");
-    let manifest =
-        fs::read_to_string(dir.join("c.manifest.json")).expect("manifest of the rerun");
+    assert!(
+        text.contains("step 1 (check-fingerprint): skipped"),
+        "{text}"
+    );
+    assert!(
+        text.contains("step 1 (check-fingerprint): exit 2"),
+        "{text}"
+    );
+    let manifest = fs::read_to_string(dir.join("c.manifest.json")).expect("manifest of the rerun");
     assert_eq!(manifest.matches("\"exit\": 2").count(), 2, "{manifest}");
 }
 
