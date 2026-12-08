@@ -343,6 +343,21 @@ impl Drop for MadeDirs {
     }
 }
 
+/// `permissions` with every bit outside `limit` cleared.
+#[cfg(unix)]
+fn within(permissions: fs::Permissions, limit: Option<u32>) -> fs::Permissions {
+    use std::os::unix::fs::PermissionsExt;
+    match limit {
+        Some(mode) => fs::Permissions::from_mode(permissions.mode() & mode),
+        None => permissions,
+    }
+}
+
+#[cfg(not(unix))]
+fn within(permissions: fs::Permissions, _: Option<u32>) -> fs::Permissions {
+    permissions
+}
+
 impl AtomicFile {
     pub fn new(path: &Path) -> Self {
         static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -386,6 +401,20 @@ impl AtomicFile {
     /// umask default. The temporary file is registered for removal on a
     /// signal once this process has made it.
     pub fn create(&self) -> io::Result<File> {
+        self.open(None)
+    }
+
+    /// [`AtomicFile::create`] with the temporary file opened at `mode`, less
+    /// the umask, so a bit outside `mode` is never set, not even for a
+    /// moment: a group member cannot open a group-writable temporary file.
+    /// A replaced file's mode is kept within `mode` (0600 stays 0600, 0664
+    /// becomes 0644 under 0o644). The mode applies on unix only, and not to
+    /// a path written in place.
+    pub fn create_with_mode(&self, mode: u32) -> io::Result<File> {
+        self.open(Some(mode))
+    }
+
+    fn open(&self, limit: Option<u32>) -> io::Result<File> {
         if let Some(reason) = &self.refused {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
@@ -399,14 +428,22 @@ impl AtomicFile {
         options.write(true).create_new(true);
         let existing = fs::metadata(&self.path).ok().map(|m| m.permissions());
         #[cfg(unix)]
-        if existing.is_some() {
+        {
             use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
+            match limit {
+                Some(mode) => {
+                    options.mode(mode);
+                }
+                None if existing.is_some() => {
+                    options.mode(0o600);
+                }
+                None => {}
+            }
         }
         let file = create_registered(temp, || options.open(temp))?;
         self.created.store(true, Ordering::Release);
         if let Some(permissions) = existing {
-            file.set_permissions(permissions)?;
+            file.set_permissions(within(permissions, limit))?;
         }
         Ok(file)
     }
@@ -569,6 +606,59 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).expect("read"), "new");
         fs::remove_file(&path).expect("remove");
         fs::remove_dir(&dir).expect("remove dir");
+    }
+
+    /// Under umask 002 a file made by `create_with_mode(0o644)`, new or
+    /// replacing a 0664 file, is 0644 from the open on. The umask is the
+    /// process's, so the check runs in a child of this test binary.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_with_a_mode_never_has_the_group_write_bit() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::process::CommandExt;
+        const CHILD: &str = "BAMMETRICS_CLEANUP_UMASK_CHILD";
+        let mode = |path: &Path| fs::metadata(path).expect("metadata").permissions().mode() & 0o777;
+        if let Some(dir) = std::env::var_os(CHILD) {
+            let dir = PathBuf::from(dir);
+            let new = dir.join("new.json");
+            let old = dir.join("old.json");
+            for path in [&new, &old] {
+                let file = AtomicFile::new(path);
+                let mut out = file.create_with_mode(0o644).expect("create");
+                assert_eq!(mode(file.writing()), 0o644, "{}", path.display());
+                out.write_all(b"new").expect("write");
+                drop(out);
+                file.commit().expect("commit");
+                assert_eq!(mode(path), 0o644, "{}", path.display());
+            }
+            return;
+        }
+        let dir = scratch("umask");
+        let old = dir.join("old.json");
+        fs::write(&old, "old").expect("old");
+        fs::set_permissions(&old, fs::Permissions::from_mode(0o664)).expect("chmod");
+        let mut command = std::process::Command::new(std::env::current_exe().expect("exe"));
+        command
+            .args([
+                "--exact",
+                "cleanup::tests::a_file_with_a_mode_never_has_the_group_write_bit",
+                "--test-threads=1",
+            ])
+            .env(CHILD, &dir);
+        // SAFETY: umask is async-signal-safe and touches no memory.
+        unsafe {
+            command.pre_exec(|| {
+                libc::umask(0o002);
+                Ok(())
+            });
+        }
+        let output = command.output().expect("child");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{stdout}");
+        assert!(stdout.contains("1 passed"), "{stdout}");
+        assert_eq!(mode(&dir.join("new.json")), 0o644);
+        assert_eq!(mode(&old), 0o644);
+        fs::remove_dir_all(&dir).expect("remove dir");
     }
 
     /// A link this user made is written through: the target takes the

@@ -125,6 +125,60 @@ const GENERIC_FILES: [&str; 7] = [
     "s.verdict.json",
 ];
 
+/// Under umask 002 qc writes its manifest at mode 0644, so `--resume`
+/// reads it and skips every step; a manifest group or others may write
+/// is not read.
+#[cfg(unix)]
+#[test]
+fn a_manifest_written_under_umask_002_resumes() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::os::unix::process::CommandExt as _;
+    let dir = fresh_dir("umask");
+    let prefix = dir.join("s");
+    let run = |extra: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_bammetrics"));
+        command
+            .args([
+                "qc",
+                BAM,
+                "-o",
+                prefix.to_str().expect("utf-8"),
+                "--date",
+                DATE,
+            ])
+            .args(extra)
+            .current_dir(root());
+        // SAFETY: umask is async-signal-safe and touches no memory.
+        unsafe {
+            command.pre_exec(|| {
+                libc::umask(0o002);
+                Ok(())
+            });
+        }
+        command.output().expect("run bammetrics")
+    };
+    let first = run(&[]);
+    assert_eq!(code(&first), 0, "{}", stderr(&first));
+    let manifest = dir.join("s.manifest.json");
+    let mode = |path: &Path| fs::metadata(path).expect("metadata").permissions().mode() & 0o777;
+    assert_eq!(mode(&dir.join("s.verdict.json")), 0o664);
+    assert_eq!(mode(&manifest), 0o644);
+    let resumed = run(&["--resume", "--format", "jsonl"]);
+    assert_eq!(code(&resumed), 0, "{}", stderr(&resumed));
+    assert!(written_steps(&resumed).is_empty(), "{}", stdout(&resumed));
+    assert_eq!(mode(&manifest), 0o644);
+    for (bits, says) in [
+        (0o664, "has mode 664: group or others may write it"),
+        (0o666, "has mode 666: group or others may write it"),
+    ] {
+        fs::set_permissions(&manifest, fs::Permissions::from_mode(bits)).expect("chmod");
+        let refused = run(&["--resume", "--format", "jsonl"]);
+        assert!(stderr(&refused).contains(says), "{}", stderr(&refused));
+        assert_eq!(mode(&manifest), 0o644, "the rerun writes it at 0644");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn every_metrics_file_is_the_picard_face_output_for_its_recorded_argv() {
     let dir = fresh_dir("picard-face");

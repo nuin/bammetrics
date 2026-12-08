@@ -10,6 +10,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+use bammetrics_core::cleanup::AtomicFile;
 use bammetrics_verdict::bytes_hash;
 use bammetrics_verdict::json::Json;
 
@@ -320,6 +321,24 @@ impl Manifest {
     pub fn step(&self, id: &str) -> Option<&StepRecord> {
         self.steps.iter().find(|s| s.id == id)
     }
+}
+
+/// Write manifest `text` to `path` through an [`AtomicFile`] whose
+/// temporary file is opened at mode 0644 ([`AtomicFile::create_with_mode`]):
+/// the readers refuse a manifest group or others may write, and under umask
+/// 002 a plain create would make it 0664. A replaced 0600 file stays 0600.
+pub(crate) fn write_manifest_file(path: &Path, text: &str) -> Result<()> {
+    use std::io::Write as _;
+    let file = AtomicFile::new(path);
+    let mut out = file
+        .create_with_mode(0o644)
+        .map_err(|e| Error::io(file.writing(), e))?;
+    out.write_all(text.as_bytes())
+        .and_then(|()| out.sync_all())
+        .map_err(|e| Error::io(file.path(), e))?;
+    drop(out);
+    let path = file.path().to_path_buf();
+    file.commit().map_err(|e| Error::io(&path, e))
 }
 
 #[cfg(unix)]
