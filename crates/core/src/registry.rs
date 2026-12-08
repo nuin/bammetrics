@@ -1641,7 +1641,8 @@ mod tests {
                     || name == "VCF_DIR"
                     || name == "SECOND_END_FASTQ"
                     || name == "UNPAIRED_FASTQ"
-                    || name == "ANALYSIS_DIR";
+                    || name == "ANALYSIS_DIR"
+                    || name == "UMI_METRICS_FILE";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
                 }
