@@ -1,0 +1,31 @@
+##fileformat=VCFv4.2
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele Frequency">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">
+##contig=<ID=chr1,length=100000>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	HetGenotypeForPhasing
+chr1	2427	rs1	T	A	.	.	AF=0.3024	GT	0/1
+chr1	10529	rs2	G	A	.	.	AF=0.2832	GT:PS	0|1:10529
+chr1	10895	rs3	T	C	.	.	AF=0.2832	GT:PS	0|1:10529
+chr1	18647	rs4	G	A	.	.	AF=0.123456789	GT:PS	0|1:18647
+chr1	18838	rs5	G	T	.	.	AF=0.4776	GT:PS	0|1:18647
+chr1	19046	rs6	C	G	.	.	AF=0.4776	GT:PS	0|1:18647
+chr1	26040	rs7	A	C	.	.	AF=0.4338	GT	0/1
+chr1	30923	rs8	C	G	.	.	AF=0.2742	GT:PS	0|1:30923
+chr1	31112	rs9	T	G	.	.	AF=0.2742	GT:PS	0|1:30923
+chr1	31341	rs10	G	C	.	.	AF=0.2742	GT:PS	0|1:30923
+chr1	31558	rs11	C	G	.	.	AF=0.2742	GT:PS	0|1:30923
+chr1	35797	rs12	C	T	.	.	AF=0.2455	GT:PS	0|1:35797
+chr1	36072	rs13	G	T	.	.	AF=0.2455	GT:PS	0|1:35797
+chr1	50284	rs14	G	A	.	.	AF=0.4439	GT	0/1
+chr1	57950	rs15	C	A	.	.	AF=0.4177	GT:PS	0|1:57950
+chr1	57993	rs16	C	G	.	.	AF=0.4177	GT:PS	0|1:57950
+chr1	58209	rs17	A	G	.	.	AF=0.4177	GT:PS	0|1:57950
+chr1	62412	rs18	C	G	.	.	AF=0.361	GT:PS	0|1:62412
+chr1	62784	rs19	T	G	.	.	AF=0.3612083087911121	GT:PS	0|1:62412
+chr1	75750	rs20	G	T	.	.	AF=0.3317	GT	0/1
+chr1	89899	rs21	A	G	.	.	AF=0.1124	GT:PS	0|1:89899
+chr1	90044	rs22	G	C	.	.	AF=0.1124	GT:PS	0|1:89899
+chr1	90433	rs23	C	T	.	.	AF=0.1487	GT:PS	0|1:89899
+chr1	96153	rs24	G	A	.	.	AF=0.4516	GT:PS	0|1:96153
+chr1	96285	rs25	A	G	.	.	AF=0.4516	GT:PS	0|1:96153
