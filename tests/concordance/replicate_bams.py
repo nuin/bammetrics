@@ -13,7 +13,10 @@
   letters included, as the probe VCF was made), every
   `step`-th one, the most frequent non-reference base as `ALT`, genotype
   `0/1`, every third site phased `1|0`, `GQ` 99, one sample `X`, the
-  `##contig` lines of the corpus dictionary.
+  `##contig` lines of the corpus dictionary;
+* `random_11`, `random_23`, `random_37`: seeded replicate sets on the
+  fixture reference (`random_sets`), each BAM with its `.bai` and the VCF
+  `random_<seed>.bam.vcf`.
 
 The fixtures of `tests/data/replicates/` (`make_replicate_fixtures.py`) hold
 the hand-built sets; this module builds the corpus-sized inputs.
@@ -98,6 +101,84 @@ def foundation_vcf(target):
     write_vcf(target, sites, contigs)
 
 
+RANDOM_SEEDS = (11, 23, 37)
+REPLICATES = HERE.parents[1] / "tests" / "data" / "replicates"
+
+
+def random_sets(target, seed):
+    """`target` (a BAM, indexed) and `target`.vcf: seeded replicate sets on
+    the fixture reference, 11 het sites 80 bases apart (genotype `0/1` or
+    `1|0`), each with 2 to 6 sets of 1 to 5 read pairs; each read carries
+    the first allele, the second, or rarely a third base, a base quality of
+    10 in one read of 12, a 6-base `RX` from the set's UMI with a base
+    changed in one read of 4, a `QX` of `######` in one read of 10, and is
+    second of pair in about one read of 3."""
+    import random
+    rng = random.Random(seed)
+    with pysam.FastaFile(str(REPLICATES / "ref.fa")) as fasta:
+        ref = fasta.fetch("chr1")
+    length = len(ref)
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chr1", "LN": length}],
+              "RG": [{"ID": "rg1", "SM": "S", "LB": "L1"}]}
+    records, sites = [], []
+    for site in range(100, 901, 80):
+        ref_base = ref[site - 1].upper()
+        alt_base = [b for b in "ACGT" if b != ref_base][rng.randrange(3)]
+        third = [b for b in "ACGT" if b not in (ref_base, alt_base)][0]
+        phased = rng.random() < 0.3
+        first, second = (alt_base, ref_base) if phased else (ref_base, alt_base)
+        sites.append((site, ref_base, alt_base, "1|0" if phased else "0/1"))
+        for j in range(rng.randint(2, 6)):
+            start = site - 40 + 6 * j
+            mate = min(site + 70, length - 60)
+            umi = "".join(rng.choice("ACGT") for _ in range(6))
+            for k in range(rng.choice([1, 2, 2, 2, 3, 3, 4, 5])):
+                name = f"s{site}_{j}_{k}"
+                second_of_pair = rng.random() < 0.3
+                roll = rng.random()
+                base = first if roll < 0.45 else second if roll < 0.95 else third
+                seq = list(ref[start - 1:start + 49].upper())
+                seq[site - start] = base
+                quals = [30] * 50
+                if rng.random() < 1 / 12:
+                    quals[site - start] = 10
+                rx = list(umi)
+                if rng.random() < 0.25:
+                    i = rng.randrange(6)
+                    rx[i] = [b for b in "ACGT" if b != rx[i]][rng.randrange(3)]
+                qx = "######" if rng.random() < 0.1 else "IIIIII"
+                tlen = mate + 50 - start
+                for forward in (True, False):
+                    a = pysam.AlignedSegment()
+                    a.query_name = name
+                    is_first = (not second_of_pair) == forward
+                    a.flag = 1 | 2 | (32 if forward else 16) | (64 if is_first else 128)
+                    a.reference_id = 0
+                    a.reference_start = (start if forward else mate) - 1
+                    a.mapping_quality = 60
+                    a.cigarstring = "50M"
+                    a.next_reference_id = 0
+                    a.next_reference_start = (mate if forward else start) - 1
+                    a.template_length = tlen if forward else -tlen
+                    a.query_sequence = "".join(seq) if forward else ref[mate - 1:mate + 49].upper()
+                    a.query_qualities = quals if forward else [30] * 50
+                    a.set_tags([("MC", "50M"), ("RG", "rg1"), ("RX", "".join(rx)), ("QX", qx)])
+                    records.append(a)
+    records.sort(key=lambda r: (r.reference_start, r.query_name, r.flag))
+    with pysam.AlignmentFile(str(target), "wb", header=header) as f:
+        for r in records:
+            f.write(r)
+    pysam.index(str(target))
+    with open(str(target) + ".vcf", "w") as f:
+        f.write("##fileformat=VCFv4.2\n")
+        f.write(f"##contig=<ID=chr1,length={length}>\n")
+        f.write('##FORMAT=<ID=GT,Number=1,Type=String,Description="g">\n'
+                '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="q">\n')
+        f.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS\n")
+        for site, ref_base, alt_base, gt in sites:
+            f.write(f"chr1\t{site}\t.\t{ref_base}\t{alt_base}\t50\tPASS\t.\tGT:GQ\t{gt}:99\n")
+
+
 def build_all():
     built = {}
     bams = mate_cigar_bams.corpus_inputs()
@@ -109,6 +190,11 @@ def build_all():
     if (FOUNDATION / "corpus.bam").exists():
         key = {"source": sha256(FOUNDATION / "corpus.bam"), "script": sha256(Path(__file__))}
         built["foundation_vcf"] = cached(OUT / "foundation.vcf", key, foundation_vcf)
+    for seed in RANDOM_SEEDS:
+        key = {"seed": seed, "script": sha256(Path(__file__)),
+               "reference": sha256(REPLICATES / "ref.fa")}
+        built[f"random_{seed}"] = cached(OUT / f"random_{seed}.bam", key,
+                                         lambda target, seed=seed: random_sets(target, seed))
     return built
 
 
