@@ -4,8 +4,11 @@ import java.util.List;
 
 /**
  * Runs many Picard command lines in one JVM, for the seed sweeps of
- * test_downsample_sam.py: each line of the file named first is a Picard
- * class of picard.sam and its arguments, separated by tabs. Prints the
+ * test_downsample_sam.py and the seeded cases of the fingerprint tools: each
+ * line of the file named first is a Picard class and its arguments, separated
+ * by tabs. A class name with a dot is fully qualified
+ * (picard.fingerprint.CheckFingerprint); one without is a class of
+ * picard.sam (DownsampleSam). Prints the
  * exit code of each line, one per line, to standard output; Picard's own
  * log goes to standard error. Run as
  * `java -cp picard.jar tests/concordance/PicardBatch.java LINES`, under
@@ -20,7 +23,8 @@ public class PicardBatch {
             }
             String[] fields = line.split("\t");
             String[] rest = java.util.Arrays.copyOfRange(fields, 1, fields.length);
-            Class<?> tool = Class.forName("picard.sam." + fields[0]);
+            String name = fields[0].contains(".") ? fields[0] : "picard.sam." + fields[0];
+            Class<?> tool = Class.forName(name);
             picard.cmdline.CommandLineProgram program =
                 (picard.cmdline.CommandLineProgram) tool.getDeclaredConstructor().newInstance();
             int code;

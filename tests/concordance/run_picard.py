@@ -19,14 +19,20 @@ at a time on this machine, and JAVA_OPTS passes through to it.
 """
 import json
 import os
+import shlex
 import subprocess
 import sys
+from pathlib import Path
 
 import picard_lock
 from cases import CASES, METRICS, PICARD_DIR, PICARD_VERSION, ROOT
 
 FAKE_R = ROOT / "target" / "fakeR"
 QUEUE = ROOT / "target" / "picard-queue"
+HERE = Path(__file__).parent
+PICARD_JAR = os.environ.get("PICARD_JAR",
+                            "/opt/homebrew/Cellar/picard-tools/3.5.0/libexec/picard.jar")
+JAVA = os.environ.get("JAVA", "/opt/homebrew/opt/openjdk/bin/java")
 
 
 def picard_env():
@@ -37,6 +43,24 @@ def picard_env():
     env = dict(os.environ)
     env["PATH"] = os.pathsep.join([str(picard_lock.shim(QUEUE)), str(FAKE_R), env["PATH"]])
     return env
+
+
+def picard_batch(lines, tmp_path):
+    """Run each Picard command line of `lines` in one JVM under the queue lock
+    (`PicardBatch.java`); return the exit codes, one per line. Each line is a
+    class, then its arguments: a name with a dot is fully qualified
+    (`picard.fingerprint.CheckFingerprint`), one without names a class of
+    `picard.sam` (`DownsampleSam`)."""
+    batch = tmp_path / "batch.txt"
+    batch.write_text("".join("\t".join(map(str, line)) + "\n" for line in lines))
+    opts = shlex.split(os.environ.get("JAVA_OPTS", "-Xmx8g"))
+    with picard_lock.held(["PicardBatch", str(batch)]):
+        done = subprocess.run([JAVA, *opts, "-cp", PICARD_JAR, str(HERE / "PicardBatch.java"),
+                               str(batch)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-2000:]
+    codes = [int(code) for code in done.stdout.split()]
+    assert len(codes) == len(lines), done.stderr[-2000:]
+    return codes
 
 
 def picard_version(env):
