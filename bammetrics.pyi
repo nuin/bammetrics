@@ -2381,6 +2381,18 @@ def collect_independent_replicate_metrics(
     three reads over the VCF's heterozygous sites, with three histograms and, with
     MATRIX_OUTPUT, the UMI confusion matrix. Picard 3.5.0 marks this tool experimental."""
 
+def convert_haplotype_database_to_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    reference_sequence: _Path,
+    compression_level: int | None = None,
+) -> list[dict[str, Any]]:
+    """ConvertHaplotypeDatabaseToVcf: writes OUTPUT: the haplotype map INPUT (text or VCF
+    form) as the VCF form against REFERENCE_SEQUENCE, one record per SNP, blocks of two
+    SNPs or more phased with PS the block's first position, with an index beside it.
+    Returns no rows."""
+
 # END registry tools
 
 def alignment_summary(

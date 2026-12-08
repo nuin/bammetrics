@@ -141,6 +141,20 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("SG_WS", "tests/data/sort_gff/ws.gff3"),
     ("SG_TRAILING", "tests/data/sort_gff/b_fail.gff3"),
     ("SG_NO_VERSION", "tests/data/sort_gff/d_fail.gff3"),
+    ("HM_MAP", "tests/data/fingerprint/map.haplotype_map.txt"),
+    (
+        "HM_MAP_GZ",
+        "tests/data/fingerprint/map.haplotype_map.txt.gz",
+    ),
+    ("HM_VCF", "tests/data/fingerprint/map.vcf"),
+    ("HM_REF", "tests/data/fingerprint/ref.fa"),
+    ("HM_NOHEADER", "tests/data/fingerprint/err/noheader.txt"),
+    ("HM_DUPLOCUS", "tests/data/fingerprint/err/duplocus.txt"),
+    (
+        "HM_REFMISMATCH",
+        "tests/data/fingerprint/err/refmismatch.txt",
+    ),
+    ("HM_VCF_INDEL", "tests/data/fingerprint/verr/indel.vcf"),
     ("ZC_BAD_PED", "tests/data/zcall/bad.ped"),
     ("ZC_MAP", "tests/data/zcall/z.map"),
     ("ZC_THR", "tests/data/zcall/z.thresholds"),
@@ -1930,6 +1944,26 @@ pub const REPLICATE_CASES: &[Case] = &[
     case!("error_chain_irm_queryname", "chain", "IRM_SETS", "-o", "OUT/s", "+", "sort-sam", "--sort-order", "queryname", "+", "independent-replicate", "--vcf", "IRM_SETS_VCF"),
 ];
 
+/// `ConvertHaplotypeDatabaseToVcf` (wave W26) on tests/data/fingerprint
+/// (tests/data/make_fingerprint_fixtures.py): the text map to a plain VCF
+/// (with the .idx from ref.fa's .dict) and to a .vcf.gz, the gzip map
+/// through the verb, the VCF form, and the errors: no header, two SNPs at
+/// one locus, a SNP whose alleles miss the reference, a .bcf name, an
+/// indel in the VCF form, the refusal as a chain step.
+#[rustfmt::skip]
+pub const HAPLOTYPE_MAP_CASES: &[Case] = &[
+    case!("picard_convert_haplotype_database_to_vcf", "ConvertHaplotypeDatabaseToVcf", "I=HM_MAP", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("picard_convert_haplotype_database_to_vcf_gz", "ConvertHaplotypeDatabaseToVcf", "I=HM_MAP", "R=REF", "O=OUT/map.vcf.gz"),
+    case!("verb_convert_haplotype_database_to_vcf", "convert-haplotype-database-to-vcf", "HM_MAP_GZ", "-R", "HM_REF", "-o", "OUT/map.vcf"),
+    case!("picard_convert_from_vcf_map", "ConvertHaplotypeDatabaseToVcf", "I=HM_VCF", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_convert_no_header", "ConvertHaplotypeDatabaseToVcf", "I=HM_NOHEADER", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_convert_duplicate_locus", "ConvertHaplotypeDatabaseToVcf", "I=HM_DUPLOCUS", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_convert_ref_mismatch", "ConvertHaplotypeDatabaseToVcf", "I=HM_REFMISMATCH", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_convert_bcf", "ConvertHaplotypeDatabaseToVcf", "I=HM_MAP", "R=HM_REF", "O=OUT/map.bcf"),
+    case!("error_convert_vcf_map_indel", "ConvertHaplotypeDatabaseToVcf", "I=HM_VCF_INDEL", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_chain_convert_haplotype_database_to_vcf", "chain", "MD", "convert-haplotype-database-to-vcf", "-o", "OUT/r"),
+];
+
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
 /// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
 /// `sam-to-fastq` sinks, and each refusal.
@@ -2911,6 +2945,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         MATE_CIGAR_CASES,
         UMI_AWARE_CASES,
         REPLICATE_CASES,
+        HAPLOTYPE_MAP_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

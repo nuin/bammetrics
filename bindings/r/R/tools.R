@@ -2118,3 +2118,17 @@ umi_aware_mark_duplicates_with_mate_cigar <- function(input, output, metrics_fil
 collect_independent_replicate_metrics <- function(input, vcf, matrix_output = NULL, minimum_gq = NULL, minimum_mq = NULL, minimum_bq = NULL, sample = NULL, stop_after = NULL, barcode_tag = NULL, barcode_bq = NULL, minimum_barcode_bq = NULL, filter_unpaired_reads = NULL, progress_step_interval = NULL, tmp_dir = NULL, max_records_in_ram = NULL, output = NULL, validation_stringency = NULL, reference_sequence = NULL) {
   .bm_tool("CollectIndependentReplicateMetrics", list(INPUT = input, VCF = vcf, MATRIX_OUTPUT = matrix_output, MINIMUM_GQ = minimum_gq, MINIMUM_MQ = minimum_mq, MINIMUM_BQ = minimum_bq, SAMPLE = sample, STOP_AFTER = stop_after, BARCODE_TAG = barcode_tag, BARCODE_BQ = barcode_bq, MINIMUM_BARCODE_BQ = minimum_barcode_bq, FILTER_UNPAIRED_READS = filter_unpaired_reads, PROGRESS_STEP_INTERVAL = progress_step_interval, TMP_DIR = tmp_dir, MAX_RECORDS_IN_RAM = max_records_in_ram, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
 }
+
+#' ConvertHaplotypeDatabaseToVcf: writes OUTPUT: the haplotype map INPUT (text or VCF
+#' form) as the VCF form against REFERENCE_SEQUENCE, one record per SNP, blocks of two
+#' SNPs or more phased with PS the block's first position, with an index beside it.
+#' Returns no rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+convert_haplotype_database_to_vcf <- function(input, output, reference_sequence, compression_level = NULL) {
+  .bm_tool("ConvertHaplotypeDatabaseToVcf", list(INPUT = input, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, COMPRESSION_LEVEL = compression_level))
+}

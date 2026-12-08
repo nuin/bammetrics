@@ -462,6 +462,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::simple_mark_duplicates_with_mate_cigar::TOOL,
     &crate::umi_aware_mark_duplicates_with_mate_cigar::TOOL,
     &crate::independent_replicate::TOOL,
+    &crate::convert_haplotype_database_to_vcf::TOOL,
 ];
 
 /// The tool named `name`.

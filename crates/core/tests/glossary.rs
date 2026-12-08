@@ -163,6 +163,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes binary fastq files: no metrics file, no row, no column",
     ),
     (
+        "ConvertHaplotypeDatabaseToVcf",
+        "writes a VCF: the haplotype map as Picard's VCF form, no metrics file, no row",
+    ),
+    (
         "SortGff",
         "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
     ),

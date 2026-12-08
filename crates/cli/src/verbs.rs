@@ -626,6 +626,28 @@ pub const VERBS: &[Verb] = &[
         )
     },
     Verb {
+        input: "MAP",
+        about: Some(
+            "writes a haplotype map (text, or the VCF form for a .vcf, .vcf.gz or .bcf name) as \
+             the VCF form against -R, as Picard's ConvertHaplotypeDatabaseToVcf does: one \
+             record per SNP, ALT the allele that matches the reference, blocks of two SNPs or \
+             more phased with PS the block's first position; -o gets a .tbi beside a .vcf.gz \
+             and an .idx beside a .vcf (which needs the .dict beside -R). A .bcf is refused.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["REFERENCE_SEQUENCE"],
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "the VCF's one sample is HetGenotypeForPhasing"),
+        ],
+        ..verb(
+            "convert-haplotype-database-to-vcf",
+            "ConvertHaplotypeDatabaseToVcf",
+            Files::Bam,
+        )
+    },
+    Verb {
         about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \

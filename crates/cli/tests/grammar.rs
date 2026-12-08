@@ -22,6 +22,8 @@ const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
 const GFF: &str = "tests/data/sort_gff/h.gff3";
+const HAPLOTYPE_MAP: &str = "tests/data/fingerprint/map.haplotype_map.txt";
+const HAPLOTYPE_REF: &str = "tests/data/fingerprint/ref.fa";
 const FQ1: &str = "tests/data/fastq/pair_1.fastq";
 const FQ2: &str = "tests/data/fastq/pair_2.fastq";
 const UBAM: &str = "tests/data/ubam_tags.bam";
@@ -1028,6 +1030,14 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("nRecordsInMemory", "2")),
             picard_outputs: gff3,
         },
+        Case {
+            verb: "convert-haplotype-database-to-vcf",
+            class: "ConvertHaplotypeDatabaseToVcf",
+            verb_args: strings(&[HAPLOTYPE_MAP, "-R", HAPLOTYPE_REF]),
+            picard_args: strings(&[&format!("I={HAPLOTYPE_MAP}"), &format!("R={HAPLOTYPE_REF}")]),
+            option: Some(("COMPRESSION_LEVEL", "1")),
+            picard_outputs: sites_vcf,
+        },
         // -o is SAM text, so the bodies compare.
         Case {
             verb: "fastq-to-sam",
@@ -1135,7 +1145,8 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "sort-vcf"
         | "merge-vcfs"
         | "combine-genotyping-array-vcfs"
-        | "vcf-format-converter" => Some("vcf"),
+        | "vcf-format-converter"
+        | "convert-haplotype-database-to-vcf" => Some("vcf"),
         "sort-gff" => Some("gff3"),
         "sam-to-fastq" | "sam-to-fastq-with-tags" => Some("fastq"),
         _ => None,
@@ -1284,7 +1295,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 104);
+    assert_eq!(classes.len(), 105);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

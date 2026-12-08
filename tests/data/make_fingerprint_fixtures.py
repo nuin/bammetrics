@@ -12,6 +12,8 @@ of 100,000 bases); the maps carry the `@SQ` line of `tests/data/chr1.dict`:
   SNP's own name and as another SNP's name (an anchored row before its
   anchor), panels unsorted, one CRLF line, one comment line, a blank line and
   rows with trailing tabs. `map.haplotype_map.txt.gz` is its gzip.
+* `ref.fa`, `ref.fa.fai`, `ref.dict`: links to `ref_100k.fa`, its `.fai` and
+  `chr1.dict`, a reference with its dictionary beside it.
 * `map.vcf`: the same map in Picard's VCF form (one sample, `AF`, blocks of two
   or more as phased hets with `PS`, singletons as `0/1` without `PS`).
 * `people.vcf` (P0, P1, P2, `GT`), `people_pl.vcf.gz` + `.tbi` (`GT:PL`, one
@@ -727,6 +729,15 @@ def fixtures(out):
                 f"{100000 - boundary} 2\n{100000 - boundary}\n\n")
     write_bytes(out / "lift_target.dict",
                 f"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:100000\n@SQ\tSN:chrB\tLN:{100000 - boundary}\n")
+
+    # ref_100k.fa with a .dict beside it (links), for ConvertHaplotypeDatabaseToVcf's
+    # plain .vcf, whose .idx takes the reference's dictionary.
+    for name, target in (("ref.fa", "../ref_100k.fa"), ("ref.fa.fai", "../ref_100k.fa.fai"),
+                         ("ref.dict", "../chr1.dict")):
+        link = out / name
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        os.symlink(target, link)
 
     positions = {}
     for p, base in PROBE_BASES.items():

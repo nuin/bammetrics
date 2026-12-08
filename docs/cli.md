@@ -3556,6 +3556,43 @@ many reads that look like duplicates are independent replicates of the molecule.
   `collect_independent_replicate_metrics("in.bam", vcf="calls.vcf",
   matrix_output="matrix.txt")` returns the row.
 
+### convert-haplotype-database-to-vcf
+
+```bash
+bammetrics convert-haplotype-database-to-vcf map.haplotype_map.txt -R ref.fa -o map.vcf
+bammetrics convert-haplotype-database-to-vcf map.haplotype_map.txt.gz -R ref.fa -o map.vcf.gz
+bammetrics ConvertHaplotypeDatabaseToVcf I=map.haplotype_map.txt R=ref.fa O=map.vcf
+```
+
+Picard 3.5.0's `ConvertHaplotypeDatabaseToVcf`: a haplotype map, the SNPs a fingerprint is
+read at grouped into blocks in linkage, written as Picard's VCF form of the map.
+
+- The input is the VCF form when its name ends `.vcf`, `.vcf.gz` or `.bcf`, else the text
+  form: SAM header lines, then one row per SNP (contig, position, name, major and minor
+  allele, MAF, anchor SNP, panels; gunzipped for a `.gz` name). Each error is Picard's
+  sentence: no header, a row of fewer than 6 or more than 8 fields, a bad number, an allele
+  pair outside `ACGT`, an anchor with no block, two SNPs at one locus, a contig the header
+  lacks. An empty allele field, which Picard reports as a Java exception, exits 1 with
+  `Haplotype map record has an empty allele field`. A VCF-form error that Picard ends with
+  the record's text ends here with its `CONTIG:POS`.
+- `-R` is required and needs its `.fai`. One record per SNP, sorted by the map's contig
+  order and position: where the map's major allele is the reference base, REF is the minor
+  allele, ALT the major and `AF` 1 - MAF, as Picard writes them. A block of two SNPs or more
+  is phased (`GT:PS`, `PS` the block's first position), a single SNP `0/1`. The header names
+  the map's contigs (with `assembly` from `-R`'s file name) and `-R` as `file://` and its
+  absolute path, unresolved.
+- A `.vcf` gets an `.idx` from the `.dict` beside `-R`, and exits 1 without one (htsjdk's
+  `A reference dictionary is required` sentence); a `.vcf.gz` gets a `.tbi`. The index is
+  written whatever `--create-index` says, and no `.md5`, as in Picard. A `.bcf` is refused
+  before any file is made: Picard fails on the first phased record with a
+  `ClassCastException`.
+- A SNP whose alleles both miss the reference base, or past its contig's end, exits 1 with
+  Picard's sentence. Every SNP is checked before the VCF is opened, so a failed run leaves
+  no file (Picard leaves a header-only VCF and its `.idx`).
+- Not a chain step: it reads a haplotype map, no BAM. Python
+  `convert_haplotype_database_to_vcf("map.txt", output="map.vcf", reference_sequence="ref.fa")`
+  returns nothing.
+
 ### report
 
 ```bash

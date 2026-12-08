@@ -1,0 +1,47 @@
+## argv
+convert-haplotype-database-to-vcf
+tests/data/fingerprint/map.haplotype_map.txt.gz
+-R
+tests/data/fingerprint/ref.fa
+-o
+OUT/map.vcf
+## exit
+0
+## stdout
+## stderr
+## file map.vcf
+##fileformat=VCFv4.2
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PS,Number=1,Type=String,Description="Phase-set identifier for phased genotypes.">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele Frequency, for each ALT allele, in the same order as listed">
+##contig=<ID=chr1,length=100000>
+##reference=file://ROOT/tests/data/fingerprint/ref.fa
+##source=HaplotypeMap::writeAsVcf
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	HetGenotypeForPhasing
+chr1	2427	rs1	A	T	.	.	AF=0.698	GT	0/1
+chr1	10529	rs2	G	A	.	.	AF=0.283	GT:PS	0|1:10529
+chr1	10895	rs3	T	C	.	.	AF=0.283	GT:PS	0|1:10529
+chr1	18647	rs4	G	A	.	.	AF=0.123	GT:PS	0|1:18647
+chr1	18838	rs5	G	T	.	.	AF=0.478	GT:PS	0|1:18647
+chr1	19046	rs6	G	C	.	.	AF=0.522	GT:PS	1|0:18647
+chr1	26040	rs7	C	A	.	.	AF=0.566	GT	0/1
+chr1	30923	rs8	G	C	.	.	AF=0.726	GT:PS	1|0:30923
+chr1	31112	rs9	G	T	.	.	AF=0.726	GT:PS	1|0:30923
+chr1	31341	rs10	C	G	.	.	AF=0.726	GT:PS	1|0:30923
+chr1	31558	rs11	C	G	.	.	AF=0.274	GT:PS	0|1:30923
+chr1	35797	rs12	T	C	.	.	AF=0.755	GT:PS	1|0:35797
+chr1	36072	rs13	G	T	.	.	AF=0.246	GT:PS	0|1:35797
+chr1	50284	rs14	A	G	.	.	AF=0.556	GT	0/1
+chr1	57950	rs15	C	A	.	.	AF=0.418	GT:PS	0|1:57950
+chr1	57993	rs16	C	G	.	.	AF=0.418	GT:PS	0|1:57950
+chr1	58209	rs17	A	G	.	.	AF=0.418	GT:PS	0|1:57950
+chr1	62412	rs18	C	G	.	.	AF=0.361	GT:PS	0|1:62412
+chr1	62784	rs19	T	G	.	.	AF=0.361	GT:PS	0|1:62412
+chr1	75750	rs20	G	T	.	.	AF=0.332	GT	0/1
+chr1	89899	rs21	G	A	.	.	AF=0.888	GT:PS	1|0:89899
+chr1	90044	rs22	G	C	.	.	AF=0.112	GT:PS	0|1:89899
+chr1	90433	rs23	C	T	.	.	AF=0.149	GT:PS	0|1:89899
+chr1	96153	rs24	G	A	.	.	AF=0.452	GT:PS	0|1:96153
+chr1	96285	rs25	G	A	.	.	AF=0.548	GT:PS	1|0:96153
+## file map.vcf.idx
+<index not recorded>
