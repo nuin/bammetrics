@@ -749,7 +749,9 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
         } else {
             start + reference_length(record)? - 1
         };
-        let list = &per_contig[contig];
+        let Some(list) = per_contig.get(contig) else {
+            return Ok(None);
+        };
         let i = list.partition_point(|iv| iv.end < start);
         Ok(Some(list.get(i).is_some_and(|iv| iv.start <= end)))
     }

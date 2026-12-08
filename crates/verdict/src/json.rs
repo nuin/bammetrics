@@ -6,6 +6,9 @@
 
 use crate::error::{Error, Result};
 
+/// Maximum nesting depth of JSON objects and arrays.
+const MAX_DEPTH: usize = 64;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Json {
     Null,
@@ -110,7 +113,8 @@ impl Json {
         match self {
             Json::Null => out.push_str("null"),
             Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-            Json::Number(n) => out.push_str(&n.to_string()),
+            Json::Number(n) if n.is_finite() => out.push_str(&n.to_string()),
+            Json::Number(_) => out.push_str("null"),
             Json::Str(s) => write_string(out, s),
             Json::Array(items) => {
                 if items.is_empty() {
@@ -152,6 +156,7 @@ impl Json {
         let mut parser = Parser {
             bytes: text.as_bytes(),
             pos: 0,
+            depth: 0,
         };
         parser.skip_space();
         let value = parser.value()?;
@@ -188,6 +193,7 @@ fn write_string(out: &mut String, text: &str) {
 struct Parser<'a> {
     bytes: &'a [u8],
     pos: usize,
+    depth: usize,
 }
 
 impl Parser<'_> {
@@ -237,6 +243,16 @@ impl Parser<'_> {
     }
 
     fn object(&mut self) -> Result<Json> {
+        if self.depth >= MAX_DEPTH {
+            return Err(self.error("nested too deep"));
+        }
+        self.depth += 1;
+        let result = self.object_inner();
+        self.depth -= 1;
+        result
+    }
+
+    fn object_inner(&mut self) -> Result<Json> {
         self.expect(b'{')?;
         let mut members = Vec::new();
         self.skip_space();
@@ -265,6 +281,16 @@ impl Parser<'_> {
     }
 
     fn array(&mut self) -> Result<Json> {
+        if self.depth >= MAX_DEPTH {
+            return Err(self.error("nested too deep"));
+        }
+        self.depth += 1;
+        let result = self.array_inner();
+        self.depth -= 1;
+        result
+    }
+
+    fn array_inner(&mut self) -> Result<Json> {
         self.expect(b'[')?;
         let mut items = Vec::new();
         self.skip_space();
@@ -297,9 +323,13 @@ impl Parser<'_> {
         }
         let text = std::str::from_utf8(&self.bytes[start..self.pos])
             .map_err(|_| self.error("bad number"))?;
-        text.parse::<f64>()
-            .map(Json::Number)
-            .map_err(|_| self.error(&format!("bad number {text:?}")))
+        let n = text
+            .parse::<f64>()
+            .map_err(|_| self.error(&format!("bad number {text:?}")))?;
+        if !n.is_finite() {
+            return Err(self.error(&format!("number out of range {text:?}")));
+        }
+        Ok(Json::Number(n))
     }
 
     fn string(&mut self) -> Result<String> {
@@ -352,7 +382,10 @@ impl Parser<'_> {
             }
             self.pos += 2;
             let second = self.hex4()?;
-            0x10000 + ((first - 0xD800) << 10) + second.wrapping_sub(0xDC00)
+            if !(0xDC00..0xE000).contains(&second) {
+                return Err(self.error("bad surrogate pair"));
+            }
+            0x10000 + ((first - 0xD800) << 10) + (second - 0xDC00)
         } else {
             first
         };
@@ -360,11 +393,14 @@ impl Parser<'_> {
     }
 
     fn hex4(&mut self) -> Result<u32> {
-        let digits = self
+        let raw = self
             .bytes
             .get(self.pos..self.pos + 4)
-            .and_then(|d| std::str::from_utf8(d).ok())
             .ok_or_else(|| self.error("short unicode escape"))?;
+        if !raw.iter().all(u8::is_ascii_hexdigit) {
+            return Err(self.error("bad unicode escape"));
+        }
+        let digits = std::str::from_utf8(raw).map_err(|_| self.error("bad unicode escape"))?;
         let code = u32::from_str_radix(digits, 16).map_err(|_| self.error("bad unicode escape"))?;
         self.pos += 4;
         Ok(code)
@@ -428,10 +464,17 @@ mod tests {
             "1 2",
             "-",
             "\"\\ud83d\"",
+            "\"\\ud800\\u0041\"",
+            "\"\\ud800\\ue000\"",
+            "\"\\u+001\"",
+            "1e9999",
             "nul",
         ] {
             let error = Json::parse(bad).expect_err(bad).to_string();
             assert!(error.starts_with("verdict.json: byte "), "{bad:?}: {error}");
         }
+        let deep = format!("{}{}", "[".repeat(MAX_DEPTH + 1), "]".repeat(MAX_DEPTH + 1));
+        let error = Json::parse(&deep).expect_err("too deep").to_string();
+        assert!(error.contains("nested too deep"), "{error}");
     }
 }

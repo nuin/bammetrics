@@ -371,7 +371,11 @@ fn read_rows<'a>(
     lines: &mut impl Iterator<Item = &'a str>,
     doc: &mut Doc,
 ) -> std::result::Result<Option<&'a str>, String> {
-    let class = metric_class(java_split(start, '\t')[1])?;
+    let class_name = java_split(start, '\t')
+        .get(1)
+        .copied()
+        .ok_or_else(|| "Index 1 out of bounds for length 1".to_owned())?;
+    let class = metric_class(class_name)?;
     let header = lines.next().ok_or_else(|| NO_COLUMN_LINE.to_owned())?;
     let columns = java_split(header, '\t');
     for column in &columns {
@@ -417,7 +421,11 @@ fn read_histogram<'a>(
     lines: &mut impl Iterator<Item = &'a str>,
     doc: &mut Doc,
 ) -> std::result::Result<(), String> {
-    let name = java::trim(java_split(start, '\t')[1]);
+    let name = java_split(start, '\t')
+        .get(1)
+        .copied()
+        .map(java::trim)
+        .ok_or_else(|| "Index 1 out of bounds for length 1".to_owned())?;
     let key_class = match picard_classes::load_class(name) {
         Lookup::Found(found) => found,
         Lookup::Missing => return Err(format!("Could not load class with name {name}")),
@@ -438,7 +446,11 @@ fn read_histogram<'a>(
             break;
         }
         let cells = java_split(java::trim(raw), '\t');
-        let key = parse_key(cells[0], key_class)?;
+        let first = cells
+            .first()
+            .copied()
+            .ok_or_else(|| "Index 0 out of bounds for length 0".to_owned())?;
+        let key = parse_key(first, key_class)?;
         let count = doc.histograms.len();
         for (i, text) in cells.iter().enumerate().skip(1) {
             let value = format_util_double(text)?;

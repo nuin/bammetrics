@@ -75,7 +75,10 @@ impl Alignment {
                 .filter(|(_, op)| CONSUMES_REFERENCE >> op & 1 == 1)
                 .map(|(length, _)| i64::from(length))
                 .sum();
-            (i64::from(start) + length - 1) as i32
+            i64::from(start)
+                .saturating_add(length)
+                .saturating_sub(1)
+                .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
         };
         Self {
             reference: record.reference_id(),
