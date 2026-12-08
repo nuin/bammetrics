@@ -179,6 +179,24 @@ pub fn write(args: &ReportArgs) -> Result<Written> {
         })
 }
 
+/// Two samples whose names sanitize to one file stem (`a/b` and `a_b`)
+/// would write one page, verdict and PDF; the run is refused before any
+/// file is written.
+fn refuse_shared_stems(samples: &[Sample]) -> Result<()> {
+    let mut seen: std::collections::HashMap<String, &str> = std::collections::HashMap::new();
+    for sample in samples {
+        let stem = bammetrics_report::index::safe_stem(&sample.name);
+        if let Some(first) = seen.insert(stem.clone(), &sample.name) {
+            return Err(Error::Input(format!(
+                "samples {first:?} and {:?} would both write {}: rename one",
+                sample.name,
+                page_name(&sample.name)
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The files of [`write`] for `samples` under `out`: each sample's
 /// verdict, page and PDF, then the index.
 fn write_samples(
@@ -188,6 +206,7 @@ fn write_samples(
     out: PathBuf,
     samples: &[Sample],
 ) -> Result<(PathBuf, Vec<PathBuf>, Vec<SampleSummary>)> {
+    refuse_shared_stems(samples)?;
     fs::create_dir_all(&out).map_err(|e| Error::io(&out, e))?;
     let html = !args.pdf_only;
     let date = args.date.clone().unwrap_or_else(|| CivilTime::now().iso());
@@ -353,6 +372,22 @@ pub fn summary(samples: &[SampleSummary], out: &Path, files: usize, index_writte
 #[cfg(test)]
 mod atomic_tests {
     use super::*;
+
+    #[test]
+    fn two_names_with_one_file_stem_are_refused() {
+        let sample = |name: &str| Sample {
+            name: name.to_owned(),
+            dir: PathBuf::from("."),
+            inputs: Vec::new(),
+        };
+        let err = refuse_shared_stems(&[sample("a/b"), sample("c"), sample("a_b")])
+            .expect_err("a/b and a_b share a_b.report.html");
+        assert_eq!(
+            err.to_string(),
+            "samples \"a/b\" and \"a_b\" would both write a_b.report.html: rename one"
+        );
+        assert!(refuse_shared_stems(&[sample("a/b"), sample("a.b")]).is_ok());
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let dir =

@@ -112,7 +112,10 @@ impl Page {
             self.row(std::iter::once("Column".to_owned()).chain(numbers));
             self.row((0..=table.rows.len()).map(|_| "---".to_owned()));
             for (j, name) in table.names().enumerate() {
-                let cells = table.rows.iter().map(|row| cell(&row[j]));
+                let cells = table
+                    .rows
+                    .iter()
+                    .map(|row| row.get(j).map_or_else(String::new, cell));
                 self.row(std::iter::once(escape(name)).chain(cells));
             }
             return;
@@ -133,7 +136,7 @@ impl Page {
         let fits = self.push(&format!(
             "\n# {}: {}\n\nPreset {}. {}.\n\n",
             escape(&verdict.sample),
-            verdict.status.to_uppercase(),
+            escape(&verdict.status.to_uppercase()),
             escape(&verdict.preset),
             verdict.counts_line()
         ));

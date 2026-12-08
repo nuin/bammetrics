@@ -440,16 +440,15 @@ pub fn parse_any(text: &str) -> Result<AnyManifest, String> {
 }
 
 /// The manifest at `path`, of either schema: `Ok(None)` when there is
-/// none, `Err` with the reason when it cannot be used. At most [`CAP`]
-/// bytes are read.
+/// none, `Err` with the reason when it cannot be used. The text is read
+/// through [`super::read_manifest_text`], which says what is refused.
 pub fn read_any(path: &Path) -> Result<Option<AnyManifest>, String> {
-    match crate::chain::read_capped(path, CAP) {
-        Ok(text) => parse_any(&text)
-            .map(Some)
-            .map_err(|why| format!("{}: {why}", path.display())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
+    let Some(text) = super::read_manifest_text(path)? else {
+        return Ok(None);
+    };
+    parse_any(&text)
+        .map(Some)
+        .map_err(|why| format!("{}: {why}", path.display()))
 }
 
 #[cfg(test)]
@@ -592,5 +591,44 @@ mod tests {
         assert!(read_any(&path).unwrap_err().contains("larger than 16 MiB"));
         assert_eq!(read_any(&dir.join("none.json")), Ok(None));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_regular_file_of_this_user_no_one_else_may_write_is_read() {
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
+        let dir = std::env::temp_dir().join(format!("bammetrics-v2read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let real = dir.join("s.manifest.json");
+        let m = manifest();
+        std::fs::write(&real, m.to_json()).expect("write");
+        let mode = |bits| std::fs::set_permissions(&real, std::fs::Permissions::from_mode(bits));
+        mode(0o644).expect("chmod");
+        assert_eq!(read_any(&real), Ok(Some(AnyManifest::Chain(Box::new(m)))));
+        for bits in [0o664, 0o666] {
+            mode(bits).expect("chmod");
+            let err = read_any(&real).expect_err("writable refused");
+            assert!(
+                err.contains(&format!("has mode {bits:o}: group or others may write it")),
+                "{err}"
+            );
+        }
+        mode(0o644).expect("chmod");
+        let link = dir.join("link.manifest.json");
+        symlink(&real, &link).expect("symlink");
+        let err = read_any(&link).expect_err("a link refused");
+        assert!(err.contains("symbolic link"), "{err}");
+        let err = read_any(&dir).expect_err("a directory refused");
+        assert!(err.contains("not a regular file"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+        // A regular file root owns stands in for another user's manifest:
+        // no test can chown a file without root.
+        let hosts = Path::new("/etc/hosts");
+        // SAFETY: geteuid has no preconditions.
+        if unsafe { libc::geteuid() } != 0 && hosts.is_file() {
+            let err = read_any(hosts).expect_err("another user's file refused");
+            assert!(err.contains("not by this user"), "{err}");
+        }
     }
 }

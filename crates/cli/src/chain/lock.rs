@@ -58,13 +58,25 @@ impl PrefixLock {
                     manifest.display()
                 )));
             }
-            let file = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .open(&path)
-                .map_err(failed)?;
+            let mut open = OpenOptions::new();
+            open.read(true).write(true).create(true).truncate(false);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt as _;
+                open.custom_flags(libc::O_NOFOLLOW);
+            }
+            let file = match open.open(&path) {
+                Ok(file) => file,
+                #[cfg(unix)]
+                Err(e) if e.raw_os_error() == Some(libc::ELOOP) => {
+                    return Err(usage(format!(
+                        "{} is not a regular file: it cannot be the lock of {}",
+                        path.display(),
+                        manifest.display()
+                    )));
+                }
+                Err(e) => return Err(failed(e)),
+            };
             match file.try_lock() {
                 Ok(()) => {}
                 Err(std::fs::TryLockError::WouldBlock) => {

@@ -554,69 +554,10 @@ pub fn decide(chain: &Chain, keys: &[Key]) -> Resume {
 }
 
 /// The manifest of the run before at `path`, read only when this user
-/// may trust it, since the files a resumed run removes come from it. The
-/// file is opened once without following a link, and the checks and the
-/// read use that one descriptor, so no file swapped in between is read.
-/// `Ok(None)` when there is none; `Err` names why it is not read: a link,
-/// not a regular file, another user's file, or one group or others may
-/// write. At most [`v2::CAP`] bytes are read.
-#[cfg(unix)]
-fn read_previous(path: &Path) -> Result<Option<AnyManifest>, String> {
-    use std::io::Read as _;
-    use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
-    let refused = |why: String| format!("{} {why}, so it is not read", path.display());
-    let file = match std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path)
-    {
-        Ok(file) => file,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) if e.raw_os_error() == Some(libc::ELOOP) => {
-            return Err(refused("is a symbolic link".to_owned()));
-        }
-        Err(e) => return Err(format!("{}: {e}", path.display())),
-    };
-    let meta = file
-        .metadata()
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    // SAFETY: geteuid has no preconditions and cannot fail.
-    let me = unsafe { libc::geteuid() };
-    if !meta.file_type().is_file() {
-        return Err(refused("is not a regular file".to_owned()));
-    }
-    if meta.uid() != me {
-        return Err(refused(format!(
-            "is owned by user {}, not by this user",
-            meta.uid()
-        )));
-    }
-    if meta.mode() & 0o022 != 0 {
-        return Err(refused(format!(
-            "has mode {:o}: group or others may write it",
-            meta.mode() & 0o777
-        )));
-    }
-    let mut bytes = Vec::new();
-    file.take(v2::CAP.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    if bytes.len() as u64 > v2::CAP {
-        return Err(format!(
-            "{}: larger than {} MiB",
-            path.display(),
-            v2::CAP >> 20
-        ));
-    }
-    let text =
-        String::from_utf8(bytes).map_err(|e| format!("{}: {}", path.display(), e.utf8_error()))?;
-    v2::parse_any(&text)
-        .map(Some)
-        .map_err(|why| format!("{}: {why}", path.display()))
-}
-
-/// [`read_previous`] where no owner or mode can be checked.
-#[cfg(not(unix))]
+/// may trust it, since the files a resumed run removes come from it:
+/// [`crate::manifest::read_manifest_text`] refuses a link, a file that is
+/// not regular, another user's file and one group or others may write.
+/// `Ok(None)` when there is none.
 fn read_previous(path: &Path) -> Result<Option<AnyManifest>, String> {
     v2::read_any(path)
 }
