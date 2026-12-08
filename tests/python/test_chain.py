@@ -887,3 +887,38 @@ def test_step_mark_duplicates_with_mate_cigar_equals_staged(tmp_path):
 @needs_cli
 def test_step_simple_mark_duplicates_with_mate_cigar_equals_staged(tmp_path):
     check_mate_cigar_step(tmp_path, "simple_mark_duplicates_with_mate_cigar")
+
+
+UMI_AWARE = DATA / "umi_aware.bam"
+REPLICATES = DATA / "replicates"
+
+
+@needs_cli
+def test_step_umi_aware_equals_staged(tmp_path):
+    staged = tmp_path / "staged.bam"
+    bm.umi_aware_mark_duplicates_with_mate_cigar(
+        UMI_AWARE, output=staged, metrics_file=tmp_path / "staged.txt", umi_metrics_file=tmp_path / "staged.umi")
+    step = bm.step("umi_aware_mark_duplicates_with_mate_cigar", metrics_file=tmp_path / "chain.txt",
+                   umi_metrics_file=tmp_path / "chain.umi")
+    assert step.verb == "umi-aware-mark-duplicates-with-mate-cigar" and step.role == "transform"
+    run = bm.chain(UMI_AWARE, [step, "quality_yield", bm.step("write")], output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    chained = next(tmp_path.glob("chain*.bam"))
+    assert bam(chained)[1] == bam(staged)[1]
+    assert body(tmp_path / "chain.txt") == body(tmp_path / "staged.txt")
+    assert body(tmp_path / "chain.umi") == body(tmp_path / "staged.umi")
+
+
+@needs_cli
+def test_step_independent_replicate_equals_staged(tmp_path):
+    vcf = REPLICATES / "sets.vcf"
+    bam_in = REPLICATES / "sets.bam"
+    bm.collect_independent_replicate_metrics(bam_in, vcf=vcf, output=tmp_path / "staged.txt",
+                                             matrix_output=tmp_path / "staged.matrix")
+    step = bm.step("independent_replicate", vcf=vcf, matrix_output=tmp_path / "chain.matrix")
+    assert step.verb == "independent-replicate" and step.role == "tap"
+    run = bm.chain(bam_in, [step], output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    chained = next(tmp_path.glob("chain.independent_replicate*metrics"))
+    assert body(chained) == body(tmp_path / "staged.txt")
+    assert body(tmp_path / "chain.matrix") == body(tmp_path / "staged.matrix")

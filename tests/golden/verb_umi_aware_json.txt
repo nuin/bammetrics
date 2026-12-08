@@ -1,0 +1,1005 @@
+## argv
+umi-aware-mark-duplicates-with-mate-cigar
+tests/data/umi_aware.bam
+-o
+OUT/marked.bam
+--metrics-file
+OUT/dup.txt
+--umi-metrics-file
+OUT/umi.txt
+--format
+picard,json
+## exit
+0
+## stdout
+## stderr
+## file dup.txt
+## htsjdk.samtools.metrics.StringHeader
+# UmiAwareMarkDuplicatesWithMateCigar INPUT=tests/data/umi_aware.bam METRICS_FILE=OUT/dup.txt UMI_METRICS_FILE=OUT/umi.txt OUTPUT=OUT/marked.bam
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.DuplicationMetrics
+LIBRARY	UNPAIRED_READS_EXAMINED	READ_PAIRS_EXAMINED	SECONDARY_OR_SUPPLEMENTARY_RDS	UNMAPPED_READS	UNPAIRED_READ_DUPLICATES	READ_PAIR_DUPLICATES	READ_PAIR_OPTICAL_DUPLICATES	PERCENT_DUPLICATION	ESTIMATED_LIBRARY_SIZE
+lib1	5	13	2	3	3	4	3	0.354839	46
+
+## HISTOGRAM	java.lang.Double
+BIN	CoverageMult	all_sets	optical_sets	non_optical_sets
+1.0	1.25828	0	0	2
+2.0	2.206791	2	3	1
+3.0	2.921792	1	0	0
+4.0	3.46077	0	0	0
+5.0	3.86706	0	0	0
+6.0	4.173327	0	0	0
+7.0	4.404196	0	0	0
+8.0	4.578228	0	0	0
+9.0	4.709416	0	0	0
+10.0	4.808307	0	0	0
+11.0	4.882853	0	0	0
+12.0	4.939047	0	0	0
+13.0	4.981407	0	0	0
+14.0	5.013338	0	0	0
+15.0	5.037408	0	0	0
+16.0	5.055553	0	0	0
+17.0	5.06923	0	0	0
+18.0	5.079541	0	0	0
+19.0	5.087313	0	0	0
+20.0	5.093172	0	0	0
+21.0	5.097588	0	0	0
+22.0	5.100917	0	0	0
+23.0	5.103427	0	0	0
+24.0	5.105319	0	0	0
+25.0	5.106745	0	0	0
+26.0	5.10782	0	0	0
+27.0	5.10863	0	0	0
+28.0	5.109241	0	0	0
+29.0	5.109701	0	0	0
+30.0	5.110048	0	0	0
+31.0	5.11031	0	0	0
+32.0	5.110507	0	0	0
+33.0	5.110656	0	0	0
+34.0	5.110768	0	0	0
+35.0	5.110852	0	0	0
+36.0	5.110916	0	0	0
+37.0	5.110964	0	0	0
+38.0	5.111	0	0	0
+39.0	5.111028	0	0	0
+40.0	5.111048	0	0	0
+41.0	5.111064	0	0	0
+42.0	5.111075	0	0	0
+43.0	5.111084	0	0	0
+44.0	5.111091	0	0	0
+45.0	5.111096	0	0	0
+46.0	5.1111	0	0	0
+47.0	5.111102	0	0	0
+48.0	5.111105	0	0	0
+49.0	5.111106	0	0	0
+50.0	5.111107	0	0	0
+51.0	5.111108	0	0	0
+52.0	5.111109	0	0	0
+53.0	5.11111	0	0	0
+54.0	5.11111	0	0	0
+55.0	5.11111	0	0	0
+56.0	5.11111	0	0	0
+57.0	5.111111	0	0	0
+58.0	5.111111	0	0	0
+59.0	5.111111	0	0	0
+60.0	5.111111	0	0	0
+61.0	5.111111	0	0	0
+62.0	5.111111	0	0	0
+63.0	5.111111	0	0	0
+64.0	5.111111	0	0	0
+65.0	5.111111	0	0	0
+66.0	5.111111	0	0	0
+67.0	5.111111	0	0	0
+68.0	5.111111	0	0	0
+69.0	5.111111	0	0	0
+70.0	5.111111	0	0	0
+71.0	5.111111	0	0	0
+72.0	5.111111	0	0	0
+73.0	5.111111	0	0	0
+74.0	5.111111	0	0	0
+75.0	5.111111	0	0	0
+76.0	5.111111	0	0	0
+77.0	5.111111	0	0	0
+78.0	5.111111	0	0	0
+79.0	5.111111	0	0	0
+80.0	5.111111	0	0	0
+81.0	5.111111	0	0	0
+82.0	5.111111	0	0	0
+83.0	5.111111	0	0	0
+84.0	5.111111	0	0	0
+85.0	5.111111	0	0	0
+86.0	5.111111	0	0	0
+87.0	5.111111	0	0	0
+88.0	5.111111	0	0	0
+89.0	5.111111	0	0	0
+90.0	5.111111	0	0	0
+91.0	5.111111	0	0	0
+92.0	5.111111	0	0	0
+93.0	5.111111	0	0	0
+94.0	5.111111	0	0	0
+95.0	5.111111	0	0	0
+96.0	5.111111	0	0	0
+97.0	5.111111	0	0	0
+98.0	5.111111	0	0	0
+99.0	5.111111	0	0	0
+100.0	5.111111	0	0	0
+
+## file dup.txt.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "UmiAwareMarkDuplicatesWithMateCigar",
+  "sample": "s1",
+  "headers": [
+    "UmiAwareMarkDuplicatesWithMateCigar INPUT=tests/data/umi_aware.bam METRICS_FILE=OUT/dup.txt UMI_METRICS_FILE=OUT/umi.txt OUTPUT=OUT/marked.bam",
+    "Started on: <time>"
+  ],
+  "class": "picard.sam.DuplicationMetrics",
+  "columns": [
+    "LIBRARY",
+    "UNPAIRED_READS_EXAMINED",
+    "READ_PAIRS_EXAMINED",
+    "SECONDARY_OR_SUPPLEMENTARY_RDS",
+    "UNMAPPED_READS",
+    "UNPAIRED_READ_DUPLICATES",
+    "READ_PAIR_DUPLICATES",
+    "READ_PAIR_OPTICAL_DUPLICATES",
+    "PERCENT_DUPLICATION",
+    "ESTIMATED_LIBRARY_SIZE"
+  ],
+  "types": [
+    "string",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "float",
+    "int"
+  ],
+  "metrics": [
+    {
+      "LIBRARY": "lib1",
+      "UNPAIRED_READS_EXAMINED": 5,
+      "READ_PAIRS_EXAMINED": 13,
+      "SECONDARY_OR_SUPPLEMENTARY_RDS": 2,
+      "UNMAPPED_READS": 3,
+      "UNPAIRED_READ_DUPLICATES": 3,
+      "READ_PAIR_DUPLICATES": 4,
+      "READ_PAIR_OPTICAL_DUPLICATES": 3,
+      "PERCENT_DUPLICATION": 0.3548387096774194,
+      "ESTIMATED_LIBRARY_SIZE": 46
+    }
+  ],
+  "non_finite": [],
+  "histogram": {
+    "key_class": "java.lang.Double",
+    "columns": [
+      "BIN",
+      "CoverageMult",
+      "all_sets",
+      "optical_sets",
+      "non_optical_sets"
+    ],
+    "types": [
+      "float",
+      "float",
+      "float",
+      "float",
+      "float"
+    ],
+    "rows": [
+      {
+        "BIN": 1,
+        "CoverageMult": 1.258280416469471,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 2
+      },
+      {
+        "BIN": 2,
+        "CoverageMult": 2.2067906925425236,
+        "all_sets": 2,
+        "optical_sets": 3,
+        "non_optical_sets": 1
+      },
+      {
+        "BIN": 3,
+        "CoverageMult": 2.9217916828150328,
+        "all_sets": 1,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 4,
+        "CoverageMult": 3.4607699406017685,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 5,
+        "CoverageMult": 3.8670596749084405,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 6,
+        "CoverageMult": 4.173326849545198,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 7,
+        "CoverageMult": 4.404195548258568,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 8,
+        "CoverageMult": 4.57822776737843,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 9,
+        "CoverageMult": 4.709415812620483,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 10,
+        "CoverageMult": 4.808307289735865,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 11,
+        "CoverageMult": 4.882853139001458,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 12,
+        "CoverageMult": 4.9390468960857525,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 13,
+        "CoverageMult": 4.98140657628737,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 14,
+        "CoverageMult": 5.013337925958325,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 15,
+        "CoverageMult": 5.037408246767072,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 16,
+        "CoverageMult": 5.055552808453513,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 17,
+        "CoverageMult": 5.069230445798231,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 18,
+        "CoverageMult": 5.079540849905345,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 19,
+        "CoverageMult": 5.08731298409583,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 20,
+        "CoverageMult": 5.093171733107741,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 21,
+        "CoverageMult": 5.097588144243122,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 22,
+        "CoverageMult": 5.1009172998831875,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 23,
+        "CoverageMult": 5.103426866347004,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 24,
+        "CoverageMult": 5.105318614440879,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 25,
+        "CoverageMult": 5.10674464196487,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 26,
+        "CoverageMult": 5.107819602476663,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 27,
+        "CoverageMult": 5.1086299235135835,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 28,
+        "CoverageMult": 5.109240755423844,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 29,
+        "CoverageMult": 5.1097012094977154,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 30,
+        "CoverageMult": 5.110048306547792,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 31,
+        "CoverageMult": 5.110309953406858,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 32,
+        "CoverageMult": 5.110507186655726,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 33,
+        "CoverageMult": 5.110655863978272,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 34,
+        "CoverageMult": 5.110767939129732,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 35,
+        "CoverageMult": 5.110852423026532,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 36,
+        "CoverageMult": 5.11091610822995,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 37,
+        "CoverageMult": 5.11096411507253,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 38,
+        "CoverageMult": 5.111000303336222,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 39,
+        "CoverageMult": 5.111027582581401,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 40,
+        "CoverageMult": 5.111048146077452,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 41,
+        "CoverageMult": 5.111063647143082,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 42,
+        "CoverageMult": 5.111075332074237,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 43,
+        "CoverageMult": 5.111084140347123,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 44,
+        "CoverageMult": 5.111090780152717,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 45,
+        "CoverageMult": 5.1110957853357855,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 46,
+        "CoverageMult": 5.111099558316365,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 47,
+        "CoverageMult": 5.111102402444592,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 48,
+        "CoverageMult": 5.111104546390262,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 49,
+        "CoverageMult": 5.111106162528026,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 50,
+        "CoverageMult": 5.111107380796431,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 51,
+        "CoverageMult": 5.111108299145067,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 52,
+        "CoverageMult": 5.111108991409767,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 53,
+        "CoverageMult": 5.111109513249076,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 54,
+        "CoverageMult": 5.111109906619219,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 55,
+        "CoverageMult": 5.111110203147415,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 56,
+        "CoverageMult": 5.111110426674729,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 57,
+        "CoverageMult": 5.111110595172905,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 58,
+        "CoverageMult": 5.111110722189306,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 59,
+        "CoverageMult": 5.111110817936137,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 60,
+        "CoverageMult": 5.111110890111506,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 61,
+        "CoverageMult": 5.11111094451836,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 62,
+        "CoverageMult": 5.111110985531045,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 63,
+        "CoverageMult": 5.111111016447011,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 64,
+        "CoverageMult": 5.111111039751922,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 65,
+        "CoverageMult": 5.111111057319505,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 66,
+        "CoverageMult": 5.111111070562208,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 67,
+        "CoverageMult": 5.1111110805447515,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 68,
+        "CoverageMult": 5.11111108806974,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 69,
+        "CoverageMult": 5.111111093742187,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 70,
+        "CoverageMult": 5.11111109801816,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 71,
+        "CoverageMult": 5.111111101241453,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 72,
+        "CoverageMult": 5.111111103671217,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 73,
+        "CoverageMult": 5.11111110550281,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 74,
+        "CoverageMult": 5.111111106883492,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 75,
+        "CoverageMult": 5.11111110792427,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 76,
+        "CoverageMult": 5.111111108708823,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 77,
+        "CoverageMult": 5.11111110930023,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 78,
+        "CoverageMult": 5.111111109746043,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 79,
+        "CoverageMult": 5.111111110082103,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 80,
+        "CoverageMult": 5.111111110335429,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 81,
+        "CoverageMult": 5.111111110526391,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 82,
+        "CoverageMult": 5.11111111067034,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 83,
+        "CoverageMult": 5.111111110778851,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 84,
+        "CoverageMult": 5.111111110860649,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 85,
+        "CoverageMult": 5.111111110922309,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 86,
+        "CoverageMult": 5.111111110968789,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 87,
+        "CoverageMult": 5.111111111003827,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 88,
+        "CoverageMult": 5.1111111110302385,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 89,
+        "CoverageMult": 5.111111111050149,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 90,
+        "CoverageMult": 5.111111111065156,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 91,
+        "CoverageMult": 5.11111111107647,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 92,
+        "CoverageMult": 5.111111111084998,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 93,
+        "CoverageMult": 5.111111111091427,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 94,
+        "CoverageMult": 5.111111111096273,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 95,
+        "CoverageMult": 5.111111111099926,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 96,
+        "CoverageMult": 5.111111111102679,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 97,
+        "CoverageMult": 5.111111111104755,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 98,
+        "CoverageMult": 5.111111111106321,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 99,
+        "CoverageMult": 5.111111111107499,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      },
+      {
+        "BIN": 100,
+        "CoverageMult": 5.1111111111083884,
+        "all_sets": 0,
+        "optical_sets": 0,
+        "non_optical_sets": 0
+      }
+    ],
+    "non_finite": []
+  }
+}
+## file marked.bam
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:100000
+@RG	ID:rg1	SM:s1	LB:lib1	PU:fc1.1
+@RG	ID:rg2	SM:s1	LB:lib1	PU:fc1.2
+@PG	ID:bwa	PN:bwa	VN:0.7.17
+M1:7:FC1:1:1101:1000:2000	1123	0	1001	MC:Z:50M	RG:Z:rg1	RX:Z:CGTACG
+M1:7:FC1:1:1101:1040:2030	99	0	1001	MC:Z:50M	RG:Z:rg1	RX:Z:CGTACC
+M1:7:FC1:1:1101:1080:2060	99	0	1001	MC:Z:50M	RG:Z:rg1	DT:Z:SQ	RX:Z:CGTAAA
+M1:7:FC1:1:1101:9000:9000	1024	0	1001	RG:Z:rg1	RX:Z:CGTACG
+M1:7:FC1:1:1101:9001:9000	1024	0	1001	RG:Z:rg1	RX:Z:CGTACG
+M1:7:FC1:1:1101:1000:2000	1171	0	1251	MC:Z:50M	RG:Z:rg1	RX:Z:CGTACG
+M1:7:FC1:1:1101:1040:2030	147	0	1251	MC:Z:50M	RG:Z:rg1	RX:Z:CGTACC
+M1:7:FC1:1:1101:1080:2060	147	0	1251	MC:Z:50M	RG:Z:rg1	DT:Z:SQ	RX:Z:CGTAAA
+M1:7:FC1:1:1102:1000:2000	99	0	2001	MC:Z:50M	RG:Z:rg1	RX:Z:GTACGT
+M1:7:FC1:1:1102:1000:2000	147	0	2301	MC:Z:50M	RG:Z:rg1	RX:Z:GTACGT
+M1:7:FC1:1:1101:1000:2000	1123	0	3001	MC:Z:50M	RG:Z:rg2	RX:Z:TACGTA
+M1:7:FC1:1:1101:1040:2030	1187	0	3001	MC:Z:50M	RG:Z:rg2	RX:Z:TACGTT
+M1:7:FC1:1:1101:1080:2060	99	0	3001	MC:Z:50M	RG:Z:rg2	RX:Z:TACGGG
+M1:7:FC1:1:1101:1120:2090	163	0	3001	MC:Z:50M	RG:Z:rg2	RX:Z:TACGTA
+M1:7:FC1:1:1101:1000:2000	1171	0	3281	MC:Z:50M	RG:Z:rg2	RX:Z:TACGTA
+M1:7:FC1:1:1101:1040:2030	1107	0	3281	MC:Z:50M	RG:Z:rg2	RX:Z:TACGTT
+M1:7:FC1:1:1101:1080:2060	147	0	3281	MC:Z:50M	RG:Z:rg2	RX:Z:TACGGG
+M1:7:FC1:1:1101:1120:2090	83	0	3281	MC:Z:50M	RG:Z:rg2	RX:Z:TACGTA
+M1:7:FC1:1:1102:1000:2000	1123	0	4001	MC:Z:50M	RG:Z:rg2	RX:Z:ACGTAC
+M1:7:FC1:1:1102:1040:2030	99	0	4001	MC:Z:50M	RG:Z:rg2	RX:Z:ACGTAA
+M1:7:FC1:1:1102:1000:2000	1171	0	4321	MC:Z:50M	RG:Z:rg2	RX:Z:ACGTAC
+M1:7:FC1:1:1102:1040:2030	147	0	4321	MC:Z:50M	RG:Z:rg2	RX:Z:ACGTAA
+M1:7:FC1:1:1101:1000:2000	99	0	5001	MC:Z:50M	RG:Z:rg1	RX:Z:CGTACG
+M1:7:FC1:1:1101:1040:2030	99	0	5001	MC:Z:50M	RG:Z:rg1	RX:Z:NGTACC
+M1:7:FC1:1:1101:1000:2000	147	0	5251	MC:Z:50M	RG:Z:rg1	RX:Z:CGTACG
+M1:7:FC1:1:1101:1040:2030	147	0	5251	MC:Z:50M	RG:Z:rg1	RX:Z:NGTACC
+M1:7:FC1:1:1102:1000:2000	99	0	6001	MC:Z:50M	RG:Z:rg2	RX:Z:ACGTAC
+M1:7:FC1:1:1102:1000:2000	147	0	6401	MC:Z:50M	RG:Z:rg2	RX:Z:ACGTAC
+single0	1024	0	7001	RG:Z:rg2	RX:Z:CGTACG
+single1	0	0	7001	RG:Z:rg2	RX:Z:CGTACC
+mateless	73	0	8001	RG:Z:rg1	RX:Z:GTACGT
+mateless	133	0	8001	RG:Z:rg1	RX:Z:GTACGT
+M1:7:FC1:1:1101:1000:2000	329	0	9001	RG:Z:rg1	RX:Z:TACGTA
+M1:7:FC1:1:1102:1000:2000	2121	0	9501	RG:Z:rg2	RX:Z:TACGTA
+unplaced	77	-1	0	RG:Z:rg2	RX:Z:CGTACG
+unplaced	141	-1	0	RG:Z:rg2	RX:Z:CGTACG
+## file umi.txt
+## htsjdk.samtools.metrics.StringHeader
+# UmiAwareMarkDuplicatesWithMateCigar INPUT=tests/data/umi_aware.bam METRICS_FILE=OUT/dup.txt UMI_METRICS_FILE=OUT/umi.txt OUTPUT=OUT/marked.bam
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.markduplicates.UmiMetrics
+LIBRARY	MEAN_UMI_LENGTH	OBSERVED_UNIQUE_UMIS	INFERRED_UNIQUE_UMIS	OBSERVED_BASE_ERRORS	DUPLICATE_SETS_IGNORING_UMI	DUPLICATE_SETS_WITH_UMI	OBSERVED_UMI_ENTROPY	INFERRED_UMI_ENTROPY	UMI_BASE_QUALITIES	PCT_UMI_WITH_N
+lib1	6	9	8	7	18	24	1.473232	1.396673	15	0.055556
+
+
+## file umi.txt.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "UmiAwareMarkDuplicatesWithMateCigar",
+  "sample": "s1",
+  "headers": [
+    "UmiAwareMarkDuplicatesWithMateCigar INPUT=tests/data/umi_aware.bam METRICS_FILE=OUT/dup.txt UMI_METRICS_FILE=OUT/umi.txt OUTPUT=OUT/marked.bam",
+    "Started on: <time>"
+  ],
+  "class": "picard.sam.markduplicates.UmiMetrics",
+  "columns": [
+    "LIBRARY",
+    "MEAN_UMI_LENGTH",
+    "OBSERVED_UNIQUE_UMIS",
+    "INFERRED_UNIQUE_UMIS",
+    "OBSERVED_BASE_ERRORS",
+    "DUPLICATE_SETS_IGNORING_UMI",
+    "DUPLICATE_SETS_WITH_UMI",
+    "OBSERVED_UMI_ENTROPY",
+    "INFERRED_UMI_ENTROPY",
+    "UMI_BASE_QUALITIES",
+    "PCT_UMI_WITH_N"
+  ],
+  "types": [
+    "string",
+    "float",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "float",
+    "float",
+    "float",
+    "float"
+  ],
+  "metrics": [
+    {
+      "LIBRARY": "lib1",
+      "MEAN_UMI_LENGTH": 6,
+      "OBSERVED_UNIQUE_UMIS": 9,
+      "INFERRED_UNIQUE_UMIS": 8,
+      "OBSERVED_BASE_ERRORS": 7,
+      "DUPLICATE_SETS_IGNORING_UMI": 18,
+      "DUPLICATE_SETS_WITH_UMI": 24,
+      "OBSERVED_UMI_ENTROPY": 1.4732316041623577,
+      "INFERRED_UMI_ENTROPY": 1.3966725970957579,
+      "UMI_BASE_QUALITIES": 15,
+      "PCT_UMI_WITH_N": 0.05555555555555555
+    }
+  ],
+  "non_finite": [],
+  "histogram": null
+}

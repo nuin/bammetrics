@@ -6,7 +6,8 @@
 //! * `sort-sam` holds its records ([`Next::Records`]). It keeps at most
 //!   `--sort-memory` bytes and spills the rest as sorted runs. So do
 //!   `reorder-sam` (one sort), `fix-mate-information`, the reverting
-//!   step and `simple-mark-duplicates-with-mate-cigar` (two sorts each).
+//!   step, `simple-mark-duplicates-with-mate-cigar` and
+//!   `umi-aware-mark-duplicates-with-mate-cigar` (two sorts each).
 //! * `mark-duplicates` reads its input twice. It replays the source when it
 //!   reads the source itself. Behind another transform it writes a spool of
 //!   its input and replays that. A pipe source in front of it is copied to
@@ -411,12 +412,17 @@ const FIX_MATE: &str = "FixMateInformation";
 /// duplicate order then in the stream's coordinate order.
 const SIMPLE_MARK: &str = "SimpleMarkDuplicatesWithMateCigar";
 
+/// `UmiAwareMarkDuplicatesWithMateCigar`: the Simple tool with each
+/// duplicate set cut by UMI, so it holds and sorts twice as that one does.
+const UMI_AWARE: &str = "UmiAwareMarkDuplicatesWithMateCigar";
+
 /// True for a step that holds its records in two sorts, the second in its
 /// order (default the stream's): by name, then the mates set, for the
 /// reverting step and `fix-mate-information`; by duplicate key, then the
-/// sets flagged, for `simple-mark-duplicates-with-mate-cigar`.
+/// sets flagged, for `simple-mark-duplicates-with-mate-cigar` and
+/// `umi-aware-mark-duplicates-with-mate-cigar`.
 fn sorts_twice(name: &str) -> bool {
-    name == REVERT || name == FIX_MATE || name == SIMPLE_MARK
+    name == REVERT || name == FIX_MATE || name == SIMPLE_MARK || name == UMI_AWARE
 }
 
 /// `ReorderSam`: holds its records and sorts them once, in the stream's

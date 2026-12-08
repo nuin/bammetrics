@@ -26,6 +26,8 @@ use bammetrics_core::sam_text::Stringency;
 const REF: &str = "tests/data/ref_100k.fa";
 const IL: &str = "tests/data/targets.interval_list";
 const MD: &str = "tests/data/markdup.bam";
+const UMI: &str = "tests/data/umi_aware.bam";
+const REPLICATES: &str = "tests/data/replicates/sets.bam";
 const IS: &str = "tests/data/insert_size.bam";
 const OXOG: &str = "tests/data/oxog.bam";
 
@@ -209,6 +211,17 @@ const CASES: &[Case] = &[
         &["-R", REF],
         Out::Prefix,
     ),
+    // The stand-alone tool needs an index beside its input.
+    Case {
+        index: true,
+        ..case(
+            "CollectIndependentReplicateMetrics",
+            "independent-replicate",
+            REPLICATES,
+            &["--vcf", "tests/data/replicates/sets.vcf"],
+            Out::File,
+        )
+    },
     // Transforms.
     case(
         "MarkDuplicates",
@@ -317,6 +330,18 @@ const CASES: &[Case] = &[
         "simple-mark-duplicates-with-mate-cigar",
         MD,
         &["--metrics-file", "OUT.duplication_metrics"],
+        Out::Bam,
+    ),
+    case(
+        "UmiAwareMarkDuplicatesWithMateCigar",
+        "umi-aware-mark-duplicates-with-mate-cigar",
+        UMI,
+        &[
+            "--metrics-file",
+            "OUT.duplication_metrics",
+            "--umi-metrics-file",
+            "OUT.umi_metrics",
+        ],
         Out::Bam,
     ),
     case(
@@ -713,6 +738,7 @@ fn args(case: &Case, dir: &Path, refflat: &Path) -> Vec<String> {
         .map(|arg| match *arg {
             "REFFLAT" => refflat.display().to_string(),
             "OUT.duplication_metrics" => dir.join("dup.txt").display().to_string(),
+            "OUT.umi_metrics" => dir.join("umi.txt").display().to_string(),
             other if other.starts_with("OUT_") => dir
                 .join(format!("out{}", &other[3..]))
                 .display()
@@ -937,7 +963,26 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (59, 43));
+    assert_eq!((CASES.len(), REFUSED.len()), (61, 43));
+}
+
+/// Every output a case names lands in the run's directory, where the
+/// comparison reads it; one left as `OUT...` would be written into the
+/// current directory by every run and never compared.
+#[test]
+fn every_output_argument_lands_in_the_run_directory() {
+    let dir = Path::new("/run");
+    for case in CASES {
+        for (given, filled) in case.args.iter().zip(args(case, dir, Path::new("/r"))) {
+            if given.starts_with("OUT") {
+                assert!(
+                    Path::new(&filled).parent() == Some(dir),
+                    "{}: {given} is not mapped into the run directory",
+                    case.class
+                );
+            }
+        }
+    }
 }
 
 #[test]

@@ -1,0 +1,18 @@
+## argv
+chain
+tests/data/umi_aware.bam
+-o
+OUT/s
++
+umi-aware-mark-duplicates-with-mate-cigar
+--metrics-file
+OUT/dup.txt
++
+write
+OUT/marked.bam
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (umi-aware-mark-duplicates-with-mate-cigar): missing --umi-metrics-file (Picard: UMI_METRICS_FILE)
+  every option: bammetrics help umi-aware-mark-duplicates-with-mate-cigar

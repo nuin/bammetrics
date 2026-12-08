@@ -1820,3 +1820,108 @@ argv = [
 needs = ["tests/data/markdup.bam"]
 max_rss_mib = 96
 max_seconds = 30
+
+# Wave W25: UmiAwareMarkDuplicatesWithMateCigar and CollectIndependentReplicateMetrics.
+# The spill row holds 5 records, so the first sort goes to the temporary directory; the
+# stress row sorts 40,000 records with random 8-base UMIs and holds 5,000 at a time,
+# all in one library (Picard fails on a second library with N-free UMIs).
+[[command]]
+name = "umi-aware-mark-duplicates-with-mate-cigar fixture"
+argv = [
+    "{bin}", "umi-aware-mark-duplicates-with-mate-cigar", "tests/data/umi_aware.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--umi-metrics-file", "{out}/u.txt",
+    "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/umi_aware.bam"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "umi-aware-mark-duplicates-with-mate-cigar spill fixture"
+argv = [
+    "{bin}", "umi-aware-mark-duplicates-with-mate-cigar", "tests/data/umi_aware.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--umi-metrics-file", "{out}/u.txt",
+    "--max-records-in-ram", "5", "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/umi_aware.bam"]
+max_rss_mib = 128
+max_seconds = 30
+spill_dir = "{out}/tmp"
+max_spill_mib = 1
+
+[[command]]
+name = "umi-aware-mark-duplicates-with-mate-cigar 40,000 records"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_umi_stress.py {out}/s0.sam 20000 && /usr/bin/sed 's/RG:Z:r2/RG:Z:r1/' {out}/s0.sam > {out}/s.sam && {bin} sort-sam {out}/s.sam -o {out}/s.bam --sort-order coordinate && {bin} umi-aware-mark-duplicates-with-mate-cigar {out}/s.bam -o {out}/marked.bam --metrics-file {out}/m.txt --umi-metrics-file {out}/u.txt --max-records-in-ram 5000 --tmp-dir {out}/tmp",
+]
+needs = ["tests/data/make_umi_stress.py"]
+max_rss_mib = 320
+max_seconds = 60
+spill_dir = "{out}/tmp"
+
+[[command]]
+name = "chain umi-aware-mark-duplicates-with-mate-cigar insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/umi_aware.bam", "-o", "{out}/c",
+    "umi-aware-mark-duplicates-with-mate-cigar", "--metrics-file", "{out}/m.txt",
+    "--umi-metrics-file", "{out}/u.txt", "insert-size",
+]
+needs = ["tests/data/umi_aware.bam"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "independent-replicate fixture"
+argv = [
+    "{bin}", "independent-replicate", "tests/data/replicates/sets.bam", "--vcf",
+    "tests/data/replicates/sets.vcf", "-o", "{out}/r.txt", "--matrix-output", "{out}/r.matrix",
+    "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/replicates/sets.bam", "tests/data/replicates/sets.vcf"]
+max_rss_mib = 96
+max_seconds = 30
+
+# The slice of the three mate-cigar tools: chr20 to 22 of the exome (8,421,967 records,
+# 645 MB) after `samtools fixmate -m`, an RX on every record and the records without a
+# mate CIGAR dropped (benches/make_umi_slice.py). Built outside the repository:
+#   cd ~/data/bammetrics-scale/waves/w25
+#   samtools sort -n -@8 -m 1G --no-PG -o byname.bam ../w03/chr20_21_22.bam
+#   samtools fixmate -m -@8 --no-PG byname.bam fixed.bam && rm byname.bam
+#   samtools sort -@8 -m 1G --no-PG -o chr20_21_22.fixmate.bam fixed.bam && rm fixed.bam
+#   python3 benches/make_umi_slice.py chr20_21_22.fixmate.bam chr20_21_22.umi.bam
+[[command]]
+name = "mark-duplicates-with-mate-cigar slice"
+tier = "scale"
+argv = [
+    "{bin}", "mark-duplicates-with-mate-cigar", "~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--tmp-dir", "{out}/tmp",
+]
+needs = ["~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam"]
+max_rss_mib = 128
+spill_dir = "{out}/tmp"
+
+[[command]]
+name = "simple-mark-duplicates-with-mate-cigar slice"
+tier = "scale"
+argv = [
+    "{bin}", "simple-mark-duplicates-with-mate-cigar", "~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--tmp-dir", "{out}/tmp",
+]
+needs = ["~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam"]
+max_rss_mib = 640
+spill_dir = "{out}/tmp"
+max_spill_mib = 2080
+
+[[command]]
+name = "umi-aware-mark-duplicates-with-mate-cigar slice"
+tier = "scale"
+argv = [
+    "{bin}", "umi-aware-mark-duplicates-with-mate-cigar", "~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--umi-metrics-file", "{out}/u.txt",
+    "--tmp-dir", "{out}/tmp",
+]
+needs = ["~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam"]
+max_rss_mib = 640
+spill_dir = "{out}/tmp"
+max_spill_mib = 2080

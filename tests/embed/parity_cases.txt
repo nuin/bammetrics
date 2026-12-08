@@ -1,4 +1,4 @@
-# 794 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 830 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -39,6 +39,7 @@ chain_find_mendelian_violations
 chain_fix_mate_information
 chain_gather_bam_files
 chain_gc_bias_and_hs
+chain_irm_insert_size
 chain_jumping_library_inputs
 chain_keep
 chain_keep_queryname
@@ -87,6 +88,7 @@ chain_telomere
 chain_transforms_only_note
 chain_two_barriers
 chain_two_mark_duplicates
+chain_umi_aware_insert_size
 chain_umi_prevalence
 chain_vcf_concordance
 chain_vcf_corners
@@ -180,6 +182,7 @@ error_chain_gather_vcfs
 error_chain_gather_vcfs_on_bam
 error_chain_interval_list_to_bed
 error_chain_interval_list_tools
+error_chain_irm_queryname
 error_chain_keep_and_write
 error_chain_keep_on_chain
 error_chain_keep_on_tap
@@ -254,6 +257,7 @@ error_chain_transform_output
 error_chain_two_sources
 error_chain_two_splits_one_directory
 error_chain_two_stdout
+error_chain_umi_aware_no_umi_metrics_file
 error_chain_unknown_chain_option
 error_chain_unknown_option
 error_chain_unknown_step
@@ -348,6 +352,13 @@ error_interval_list_tools_dictionary
 error_interval_list_tools_no_second_input
 error_interval_list_tools_padding
 error_interval_list_tools_vcf
+error_irm_dictionary
+error_irm_no_contig
+error_irm_no_index
+error_irm_no_qual
+error_irm_rx_lengths
+error_irm_sample_absent
+error_irm_two_samples
 error_jumping_library_assume_sorted
 error_lift_over_interval_list_input_output
 error_lift_over_interval_list_missing_contig
@@ -486,6 +497,15 @@ error_split_sam_by_number_of_reads_both
 error_split_sam_by_number_of_reads_none
 error_split_vcfs_strict
 error_telomere_ends
+error_umi_aware_duplex_form
+error_umi_aware_illegal_umi
+error_umi_aware_lengths
+error_umi_aware_minimum_distance
+error_umi_aware_missing_umi
+error_umi_aware_no_read_group
+error_umi_aware_no_umi_metrics
+error_umi_aware_queryname
+error_umi_aware_two_libraries
 error_umi_prevalence_assume_sorted
 error_unknown_option
 error_update_vcf_sequence_dictionary_missing
@@ -542,6 +562,7 @@ picard_clean_sam_cram
 picard_clean_sam_index
 picard_clean_sam_markdup
 picard_clean_sam_sam
+picard_collect_independent_replicate_metrics
 picard_combine_genotyping_array_vcfs
 picard_combine_genotyping_array_vcfs_one
 picard_compare_metrics_allowance
@@ -610,6 +631,12 @@ picard_interval_list_tools_invert_bands
 picard_interval_list_tools_scatter
 picard_interval_list_tools_subtract_bases
 picard_interval_list_tools_union
+picard_irm_cram
+picard_irm_empty_vcf
+picard_irm_no_rx
+picard_irm_order
+picard_irm_sample
+picard_irm_stop_after_3
 picard_jumping_library
 picard_jumping_library_cram
 picard_jumping_library_stdout
@@ -757,6 +784,14 @@ picard_split_vcfs_plain_index
 picard_telomere
 picard_telomere_multiple_metrics
 picard_telomere_stdout_duplicates
+picard_umi_aware_allow_missing
+picard_umi_aware_distance_0
+picard_umi_aware_distance_2
+picard_umi_aware_duplex
+picard_umi_aware_libraries
+picard_umi_aware_mark_duplicates_with_mate_cigar
+picard_umi_aware_mi
+picard_umi_aware_remove_duplicates
 picard_umi_prevalence
 picard_umi_prevalence_no_umis
 picard_umi_prevalence_stdout_unpaired
@@ -775,6 +810,7 @@ picard_view_sam_sam
 picard_wgs_metrics_cram
 plan_chain_materialize
 plan_chain_smdwmc
+plan_chain_umi_aware
 plan_chain_vcf
 plan_chain_vcf_liftover
 plan_chain_vcf_merge_ped

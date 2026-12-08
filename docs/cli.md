@@ -1455,7 +1455,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 59 of the 102 (docs/chaining.md sections 31, 38 and 40). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 61 of the 104 (docs/chaining.md sections 31, 38, 40 and 41). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3481,6 +3481,80 @@ position from `MC`), each set flagged, then sorted back to coordinate order.
   `--sort-memory`; `--metrics-file` is required on the step, the BAM options belong to
   `write`. Python `simple_mark_duplicates_with_mate_cigar("in.bam", output="marked.bam",
   metrics_file="dup.txt")` returns the metrics rows.
+
+### umi-aware-mark-duplicates-with-mate-cigar
+
+```bash
+bammetrics umi-aware-mark-duplicates-with-mate-cigar sorted.bam -o marked.bam --metrics-file dup.txt --umi-metrics-file umi.txt
+bammetrics UmiAwareMarkDuplicatesWithMateCigar I=sorted.bam O=marked.bam M=dup.txt UMI_METRICS=umi.txt MOLECULAR_IDENTIFIER_TAG=MI
+bammetrics chain sorted.bam umi-aware-mark-duplicates-with-mate-cigar --metrics-file dup.txt --umi-metrics-file umi.txt insert-size -o out/s
+```
+
+Picard 3.5.0's `UmiAwareMarkDuplicatesWithMateCigar`: `simple-mark-duplicates-with-mate-cigar`
+with each duplicate set cut into UMI families before it is flagged and counted.
+
+- Every record needs the UMI tag (`--umi-tag-name`, default `RX`), unmapped and secondary
+  records included: else `Read NAME does not contain a UMI with the RX attribute.`. With
+  `--allow-missing-umis` a missing UMI reads as empty and an empty UMI tag is removed from
+  its record.
+- A UMI holds only `ATCGNatcgn-`. Two UMIs of one set join a family when their Hamming
+  distance is at most `--max-edit-distance-to-join` (default 1; below 0 only equal UMIs
+  join); families chain (`A` near `B`, `B` near `C`). UMIs of one set must have one length.
+- Each family is a set of its own: its best record keeps 0x400 cleared, every other mapped
+  primary record of another name gets it.
+- `--molecular-identifier-tag MI` writes `contig:position/UMI` on each record: the record's
+  start when reverse, else its mate's; `null` as the contig of an unmapped record; the UMI the
+  most frequent one of the family without `N` (a tie to the best record).
+- `--duplex-umi`: UMIs are `X-Y`; a bottom-strand read's UMI reads as `Y-X`, and the
+  molecular identifier ends `/A` (top) or `/B` (bottom). A mapped unpaired record fails
+  (`Inappropriate call if not paired read`).
+- `--umi-metrics-file` (required) gets one `UmiMetrics` row per library, in the order of
+  Picard's `HashMap`, after `--metrics-file`. Only the first library with an `N`-free UMI
+  can have UMIs: any other library with one fails `UMIs of differing lengths were found.`, as
+  Picard does.
+- `MINIMUM_DISTANCE`, `BLOCK_SIZE`, `SKIP_PAIRS_WITH_NO_MATE_CIGAR` and `ASSIGNED_UMI_TAG`
+  are unknown options, as in Picard. Every other option is the Simple tool's.
+- A chain barrier that holds the stream in both sorts (stream `marked`); `--metrics-file`
+  and `--umi-metrics-file` are required on the step, the BAM options belong to `write`.
+  Python `umi_aware_mark_duplicates_with_mate_cigar("in.bam", output="marked.bam",
+  metrics_file="dup.txt", umi_metrics_file="umi.txt")` returns the duplication rows.
+
+### independent-replicate
+
+```bash
+bammetrics independent-replicate sorted.bam --vcf calls.vcf -o replicates.txt --matrix-output matrix.txt
+bammetrics CollectIndependentReplicateMetrics I=sorted.bam V=calls.vcf O=replicates.txt MO=matrix.txt
+bammetrics chain sorted.bam + independent-replicate --vcf calls.vcf + insert-size -o out/s
+```
+
+Picard 3.5.0's `CollectIndependentReplicateMetrics`, which Picard marks experimental: how
+many reads that look like duplicates are independent replicates of the molecule.
+
+- The sites are the VCF's heterozygous SNPs for the sample (`--sample`, or the VCF's only
+  sample): not filtered, `GQ` at least `--minimum-gq` (default 90; a missing `GQ` is -1). The
+  sample's genotype order decides which allele counts as the first: `1|0` makes the alternate
+  the "reference" column.
+- The reads over a site that are mapped, primary, at least `--minimum-mq` (default 40) and,
+  with `--filter-unpaired-reads` (default true), paired with the mate mapped, are sorted into
+  duplicate sets as `MarkDuplicates` orders them (library, contig, unclipped 5' end, ...).
+  The sets are walked in that order, so a set of a later library or a reverse read clipped
+  at its 3' end reaches the walk after the site it covers has passed, as in Picard.
+- A set of two or three is classed by the bases at the site: both alleles, one allele, or a
+  third base, which drops the site. A read whose base quality at the site is at most
+  `--minimum-bq` (default 17) skips its set. Sets of two compare their UMIs
+  (`--barcode-tag`, default `RX`) when every quality of `--barcode-bq` (default `QX`) is at
+  least `--minimum-barcode-bq` (default 30).
+- `-o` gets one `IndependentReplicateMetric` row and the `alleleBalance`, `editDistance`
+  histograms; `--matrix-output` the UMI pairs of the one-allele sets of two with their
+  counts and Hamming distance. The rates are Picard's formulas as written.
+- `--stop-after N` stops after N duplicate sets, counted after the sort.
+- The input needs an index beside it (`.bai`, `.csi`, `.crai`): Picard queries it, and
+  fails `INPUT file must have an index.` without one, also for SAM text and standard input.
+  bammetrics reads the file once and never opens the index.
+- In a chain it is a tap that needs no index: the stream must be in coordinate order
+  (`SO:coordinate`), and `--matrix-output` is a file of the step. Python
+  `collect_independent_replicate_metrics("in.bam", vcf="calls.vcf",
+  matrix_output="matrix.txt")` returns the row.
 
 ### report
 

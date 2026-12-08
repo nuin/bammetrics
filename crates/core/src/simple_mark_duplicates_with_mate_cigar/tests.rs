@@ -73,6 +73,16 @@ impl Written {
 
 /// Run the tool on `inputs` into a scratch directory.
 fn run_on(name: &str, inputs: &[PathBuf], extra: &[&str]) -> Result<Written> {
+    run_through(name, inputs, extra, run)
+}
+
+/// `run_on` with another entry point (a run with a set hook).
+fn run_through(
+    name: &str,
+    inputs: &[PathBuf],
+    extra: &[&str],
+    go: impl FnOnce(&Options, &Invocation) -> Result<MetricsOutput>,
+) -> Result<Written> {
     let dir = std::env::temp_dir().join(format!("bammetrics-smdwmc-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("dir");
@@ -86,7 +96,7 @@ fn run_on(name: &str, inputs: &[PathBuf], extra: &[&str]) -> Result<Written> {
     let result = (|| {
         let inv = invocation(&args)?;
         let opts = Options::from_invocation(&inv)?;
-        let output = run(&opts, &inv)?;
+        let output = go(&opts, &inv)?;
         let mut text = Vec::new();
         output.write(Vec::new(), &mut text).expect("metrics");
         let (header, records) = read(&dir.join("out.bam"));
@@ -372,4 +382,46 @@ fn spill_changes_nothing() {
     };
     assert_eq!(bytes(&whole), bytes(&spilled));
     assert_eq!(whole.metrics, spilled.metrics);
+}
+
+#[test]
+fn no_split_equals_run() {
+    let plain = markdup("plain", &[]).expect("run");
+    let hooked = run_through("hooked", &[data("markdup.bam")], &[], |opts, inv| {
+        run_with(opts, inv, &mut NoSplit)
+    })
+    .expect("run_with");
+    assert_eq!(plain.records.len(), hooked.records.len());
+    for (a, b) in plain.records.iter().zip(&hooked.records) {
+        assert_eq!(a.name(), b.name());
+        assert_eq!(a.flags(), b.flags());
+        assert_eq!(a.as_bytes(), b.as_bytes());
+    }
+    assert_eq!(plain.metrics, hooked.metrics);
+}
+
+/// A hook that cuts every set into singletons.
+struct Singletons;
+
+impl Split for Singletons {
+    fn split(&mut self, set: Vec<Member>) -> Result<Vec<Vec<Member>>> {
+        Ok(set.into_iter().map(|member| vec![member]).collect())
+    }
+}
+
+#[test]
+fn split_hands_each_subset_to_the_walk() {
+    let written = run_through("singletons", &[data("markdup.bam")], &[], |opts, inv| {
+        run_with(opts, inv, &mut Singletons)
+    })
+    .expect("run_with");
+    assert_eq!(written.records.len(), 36);
+    assert_eq!(written.marked(), 0, "a singleton keeps no duplicate flag");
+    let rows = written.rows();
+    assert_eq!(rows.len(), 2, "one row per library");
+    for row in rows {
+        let cells: Vec<&str> = row.split('\t').collect();
+        // UNPAIRED_READ_DUPLICATES and READ_PAIR_DUPLICATES.
+        assert_eq!((cells[5], cells[6]), ("0", "0"), "{row}");
+    }
 }

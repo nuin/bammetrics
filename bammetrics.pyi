@@ -2321,6 +2321,66 @@ def simple_mark_duplicates_with_mate_cigar(
     flag of its duplicate set (htsjdk's DuplicateSetIterator over a duplicate-order
     sort); METRICS_FILE the metrics."""
 
+def umi_aware_mark_duplicates_with_mate_cigar(
+    input: _Paths,
+    *,
+    output: _Path,
+    metrics_file: _Path,
+    umi_metrics_file: _Path,
+    max_edit_distance_to_join: int | None = None,
+    umi_tag_name: str | None = None,
+    allow_missing_umis: bool | None = None,
+    molecular_identifier_tag: str | None = None,
+    duplex_umi: bool | None = None,
+    max_records_in_ram: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    remove_duplicates: bool | None = None,
+    assume_sorted: bool | None = None,
+    assume_sort_order: str | None = None,
+    duplicate_scoring_strategy: str | None = None,
+    program_record_id: str | None = None,
+    comment: str | Sequence[str] | None = None,
+    read_name_regex: str | None = None,
+    optical_duplicate_pixel_distance: int | None = None,
+    max_optical_duplicate_set_size: int | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+    reference_sequence: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> list[dict[str, Any]]:
+    """UmiAwareMarkDuplicatesWithMateCigar: one row per library (DuplicationMetrics) plus
+    the set_size histograms, and one UmiMetrics row per library in UMI_METRICS_FILE;
+    OUTPUT gets every record in coordinate order with the duplicate flag of its UMI
+    family (each duplicate set of SimpleMarkDuplicatesWithMateCigar cut where UMIs are
+    more than MAX_EDIT_DISTANCE_TO_JOIN apart); METRICS_FILE the metrics."""
+
+def collect_independent_replicate_metrics(
+    input: _Path,
+    *,
+    vcf: _Path,
+    matrix_output: _Path | None = None,
+    minimum_gq: int | None = None,
+    minimum_mq: int | None = None,
+    minimum_bq: int | None = None,
+    sample: str | None = None,
+    stop_after: int | None = None,
+    barcode_tag: str | None = None,
+    barcode_bq: str | None = None,
+    minimum_barcode_bq: int | None = None,
+    filter_unpaired_reads: bool | None = None,
+    progress_step_interval: int | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    max_records_in_ram: int | None = None,
+    output: _Path | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> list[dict[str, Any]]:
+    """CollectIndependentReplicateMetrics: one IndependentReplicateMetric row: how many
+    reads that look like duplicates are independent replicates, from sets of two and
+    three reads over the VCF's heterozygous sites, with three histograms and, with
+    MATRIX_OUTPUT, the UMI confusion matrix. Picard 3.5.0 marks this tool experimental."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2578,6 +2638,8 @@ _StepVerb = Literal[
     "mark_illumina_adapters",
     "mark_duplicates_with_mate_cigar",
     "simple_mark_duplicates_with_mate_cigar",
+    "umi_aware_mark_duplicates_with_mate_cigar",
+    "independent_replicate",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

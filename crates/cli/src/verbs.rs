@@ -590,6 +590,43 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "marks duplicate reads as Picard's UmiAwareMarkDuplicatesWithMateCigar does: the \
+             duplicate sets of simple-mark-duplicates-with-mate-cigar cut into UMI families \
+             (the UMI tag, RX by default, joined at Hamming distance MAX_EDIT_DISTANCE_TO_JOIN), \
+             each family flagged; -o gets every record in coordinate order with the duplicate \
+             flag (0x400) of its family, --metrics-file the DuplicationMetrics rows per library \
+             and the set_size histograms, --umi-metrics-file the UmiMetrics rows per library. \
+             Every record needs the UMI tag unless --allow-missing-umis.",
+        ),
+        writes: "BAM",
+        aliases: &[("METRICS", "METRICS_FILE")],
+        also_writes: &["UMI_METRICS_FILE"],
+        ..verb(
+            "umi-aware-mark-duplicates-with-mate-cigar",
+            "UmiAwareMarkDuplicatesWithMateCigar",
+            Files::Bam,
+        )
+    },
+    Verb {
+        about: Some(
+            "estimates as Picard's CollectIndependentReplicateMetrics does how many reads that \
+             look like duplicates are independent replicates: the reads over the heterozygous \
+             SNP sites of --vcf (GQ, filters, the sample's genotype) sorted into duplicate \
+             sets, sets of two and three classed by the alleles they carry; -o gets one \
+             IndependentReplicateMetric row and three histograms, --matrix-output the UMI \
+             confusion matrix. The input needs an index beside it (.bai, .csi, .crai), as \
+             Picard queries it. Picard 3.5.0 marks this tool experimental.",
+        ),
+        reads: &["VCF"],
+        also_writes: &["MATRIX_OUTPUT"],
+        ..verb(
+            "independent-replicate",
+            "CollectIndependentReplicateMetrics",
+            Files::Single,
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \
@@ -1465,7 +1502,11 @@ impl Verb {
         flags.push(
             Flag::new(Key::Format, "format", &[], Ty::Text, &format_help).placeholder("FORMAT"),
         );
-        if self.files == Files::Single {
+        // A tool with its own `SAMPLE` option (`independent-replicate`: the
+        // VCF sample) keeps `--sample` for it; the json and jsonl forms then
+        // name the sample from `@RG SM`, else the input name.
+        let own_sample = tool.options.iter().any(|opt| opt.picard() == "SAMPLE");
+        if self.files == Files::Single && !own_sample {
             flags.push(
                 Flag::new(
                     Key::Sample,

@@ -179,6 +179,17 @@ picard.sam.DuplicationMetrics	READ_PAIR_DUPLICATES	int	CollectDuplicateMetrics: 
 picard.sam.DuplicationMetrics	READ_PAIR_OPTICAL_DUPLICATES	int	Duplicate pairs within OPTICAL_DUPLICATE_PIXEL_DISTANCE of another pair on the same tile. Found among the pairs of each duplicate set against the pair kept. 0 from CollectDuplicateMetrics, which has no read positions.
 picard.sam.DuplicationMetrics	PERCENT_DUPLICATION	float	Fraction of examined reads that are duplicates, from 0 to 1 (0.25 is 25%): (UNPAIRED_READ_DUPLICATES + 2 x READ_PAIR_DUPLICATES) / (UNPAIRED_READS_EXAMINED + 2 x READ_PAIRS_EXAMINED). 0 when nothing was examined.
 picard.sam.DuplicationMetrics	ESTIMATED_LIBRARY_SIZE	int	Distinct molecules in the library, from the Lander-Waterman equation over the non-optical pairs and the unique pairs (pairs minus duplicates), truncated to a whole number. Empty when there are no pairs or no duplicate pair beyond the optical ones.
+picard.sam.markduplicates.UmiMetrics	LIBRARY	string	Library (@RG LB) of the duplicate sets the row counts, from the first record of each set; empty for a read group without LB.
+picard.sam.markduplicates.UmiMetrics	MEAN_UMI_LENGTH	float	Length of the UMIs without N, dashes left out: set by the first such UMI of the run, so it is 0 for a library whose UMIs all hold an N. Two lengths fail the run.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_UNIQUE_UMIS	int	Distinct UMIs read from the records, UMIs with an upper-case N left out.
+picard.sam.markduplicates.UmiMetrics	INFERRED_UNIQUE_UMIS	int	Distinct UMIs assigned to the UMI families, counted over the records whose own UMI holds no N.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_BASE_ERRORS	int	Sum over the records whose UMI holds no N of the Hamming distance between the UMI read and the one assigned to its family.
+picard.sam.markduplicates.UmiMetrics	DUPLICATE_SETS_IGNORING_UMI	int	Duplicate sets as SimpleMarkDuplicatesWithMateCigar cuts them, before the UMIs split them; unmapped and secondary records are sets of one.
+picard.sam.markduplicates.UmiMetrics	DUPLICATE_SETS_WITH_UMI	int	UMI families: the duplicate sets after each is cut where UMIs are more than MAX_EDIT_DISTANCE_TO_JOIN apart.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_UMI_ENTROPY	float	Entropy of the UMIs read (N-free ones), in base 4: -sum p log p over the distinct UMIs divided by log 4, summed in UMI text order with Kahan compensation.
+picard.sam.markduplicates.UmiMetrics	INFERRED_UMI_ENTROPY	float	The same entropy over the assigned UMIs of the records whose own UMI holds no N.
+picard.sam.markduplicates.UmiMetrics	UMI_BASE_QUALITIES	float	Phred quality of the UMI bases: -10 log10(OBSERVED_BASE_ERRORS / UMI bases, dashes counted), rounded and cut to a Java int: -1 with no error, 0 with no N-free UMI.
+picard.sam.markduplicates.UmiMetrics	PCT_UMI_WITH_N	float	Fraction of the records with a UMI whose UMI holds an upper-case N; ? when no record has a UMI.
 picard.analysis.BaseDistributionByCycleMetrics	READ_END	int	1 for unpaired and first-of-pair records, 2 for second-of-pair records. Secondary and supplementary records are not counted, and PF_READS_ONLY and ALIGNED_READS_ONLY narrow the rest.
 picard.analysis.BaseDistributionByCycleMetrics	CYCLE	int	Sequencing cycle, 1-based, with reverse-strand records flipped. READ_END 2 cycles are numbered after the last READ_END 1 cycle, so the first base of the second read prints as the first read's length plus 1.
 picard.analysis.BaseDistributionByCycleMetrics	PCT_A	float	Percent of the bases at this cycle that are A.
@@ -873,3 +884,46 @@ picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HAPLOID_DENOVO	int	
 picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HAPLOID_OTHER	int	Haploid sites where the offspring is hom-ref and the parent it inherits from carries no reference allele.
 picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_OTHER	int	Diploid violations of no other type, such as two hom-var parents and a hom-ref offspring.
 picard.vcf.MendelianViolations.MendelianViolationMetrics	TOTAL_MENDELIAN_VIOLATIONS	int	Sum of the seven violation counts.
+picard.analysis.replicates.IndependentReplicateMetric	nSites	int	Heterozygous sites whose reads were merged into the row: every site with reference and alternate evidence, and the last site walked without that check.
+picard.analysis.replicates.IndependentReplicateMetric	nThreeAllelesSites	int	Sites dropped because a read showed a third base; a site that ends the walk with no site after it can count twice, and a run with no duplicate set counts 1.
+picard.analysis.replicates.IndependentReplicateMetric	nTotalReads	int	Reads in the duplicate sets given to the merged sites, sets that miss their site and singletons included.
+picard.analysis.replicates.IndependentReplicateMetric	nDuplicateSets	int	Duplicate sets of two or more reads given to the merged sites.
+picard.analysis.replicates.IndependentReplicateMetric	nExactlyTriple	int	Duplicate sets of exactly three reads.
+picard.analysis.replicates.IndependentReplicateMetric	nExactlyDouble	int	Duplicate sets of exactly two reads.
+picard.analysis.replicates.IndependentReplicateMetric	nReadsInBigSets	int	Reads in duplicate sets of more than three reads.
+picard.analysis.replicates.IndependentReplicateMetric	nDifferentAllelesBiDups	int	Sets of two reads carrying both alleles of the site.
+picard.analysis.replicates.IndependentReplicateMetric	nReferenceAllelesBiDups	int	Sets of two reads carrying only the first allele of the sample's genotype, in GT order.
+picard.analysis.replicates.IndependentReplicateMetric	nAlternateAllelesBiDups	int	Sets of two reads carrying only the second allele of the sample's genotype, in GT order.
+picard.analysis.replicates.IndependentReplicateMetric	nDifferentAllelesTriDups	int	Sets of three reads carrying both alleles of the site.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingAllelesBiDups	int	Sets of two reads with a third base; always 0 in output, since such a set drops its site.
+picard.analysis.replicates.IndependentReplicateMetric	nReferenceAllelesTriDups	int	Sets of three reads carrying only the first genotype allele.
+picard.analysis.replicates.IndependentReplicateMetric	nAlternateAllelesTriDups	int	Sets of three reads carrying only the second genotype allele.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingAllelesTriDups	int	Sets of three reads with a third base; always 0 in output, since such a set drops its site.
+picard.analysis.replicates.IndependentReplicateMetric	nReferenceReads	int	Reads of the merged sites showing the first genotype allele at the site, with base quality above MINIMUM_BQ.
+picard.analysis.replicates.IndependentReplicateMetric	nAlternateReads	int	Reads of the merged sites showing the second genotype allele at the site.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingUMIsInDiffBiDups	int	Sets of two with both alleles whose good UMIs differ.
+picard.analysis.replicates.IndependentReplicateMetric	nMatchingUMIsInDiffBiDups	int	Sets of two with both alleles whose good UMIs are equal.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingUMIsInSameBiDups	int	Sets of two with one allele whose good UMIs differ.
+picard.analysis.replicates.IndependentReplicateMetric	nMatchingUMIsInSameBiDups	int	Sets of two with one allele whose good UMIs are equal.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingUMIsInCoOrientedBiDups	int	Sets of two with good, differing UMIs whose reads are both first of pair (or unpaired) or both second.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingUMIsInContraOrientedBiDups	int	Sets of two with good, differing UMIs whose reads are one first and one second of pair.
+picard.analysis.replicates.IndependentReplicateMetric	nBadBarcodes	int	Sets of two in which a read has a BARCODE_BQ quality below MINIMUM_BARCODE_BQ.
+picard.analysis.replicates.IndependentReplicateMetric	nGoodBarcodes	int	Sets of two whose UMI qualities are all at least MINIMUM_BARCODE_BQ (a read without the tag counts as good).
+picard.analysis.replicates.IndependentReplicateMetric	biSiteHeterogeneityRate	float	nDifferentAllelesBiDups over the sets of two with both or one allele.
+picard.analysis.replicates.IndependentReplicateMetric	triSiteHeterogeneityRate	float	nDifferentAllelesTriDups over the sets of three with both or one allele.
+picard.analysis.replicates.IndependentReplicateMetric	biSiteHomogeneityRate	float	1 - biSiteHeterogeneityRate.
+picard.analysis.replicates.IndependentReplicateMetric	triSiteHomogeneityRate	float	1 - triSiteHeterogeneityRate.
+picard.analysis.replicates.IndependentReplicateMetric	independentReplicationRateFromBiDups	float	2 x biSiteHeterogeneityRate: the fraction of sets of two that are independent replicates; can exceed 1.
+picard.analysis.replicates.IndependentReplicateMetric	independentReplicationRateFromTriDups	float	2 x (1 - sqrt(triSiteHomogeneityRate)): the same estimate from sets of three.
+picard.analysis.replicates.IndependentReplicateMetric	pSameUmiInIndependentBiDup	float	nMatchingUMIsInDiffBiDups over the sets of two with both alleles and good UMIs.
+picard.analysis.replicates.IndependentReplicateMetric	pSameAlleleWhenMismatchingUmi	float	nMismatchingUMIsInSameBiDups over the sets of two with good, differing UMIs.
+picard.analysis.replicates.IndependentReplicateMetric	independentReplicationRateFromUmi	float	Sets of two with good, differing UMIs over nExactlyDouble.
+picard.analysis.replicates.IndependentReplicateMetric	replicationRateFromReplicateSets	float	(nExactlyDouble + 2 nExactlyTriple + nReadsInBigSets - (nDuplicateSets - 2 nExactlyDouble)) over nTotalReads, Picard's formula as written.
+CollectIndependentReplicateMetrics	alleleBalance	int	Histogram key: the percent of alternate reads at a merged site, round(100 (alt + 0.5) / (alt + ref + 1)), as a Java byte.
+CollectIndependentReplicateMetrics	alleleBalanceCount	float	Merged sites with this allele balance; the last site walked is not counted.
+CollectIndependentReplicateMetrics	editDistance	int	Histogram key: the Hamming distance of the two UMIs of a set of two with good UMIs, as a Java byte (above 127 it wraps negative).
+CollectIndependentReplicateMetrics	diffAllelesCount	float	Sets of two with both alleles and good UMIs at this distance, over every site walked.
+CollectIndependentReplicateMetrics	sameAllelesCount	float	Sets of two with one allele and good UMIs at this distance, over every site walked.
+CollectIndependentReplicateMetrics	ConfusionUMI	string	MATRIX_OUTPUT key: the two UMIs of a set of two with one allele and good UMIs, [first, second] in the sets' read order.
+CollectIndependentReplicateMetrics	Count	float	Sets of two with this pair of UMIs.
+CollectIndependentReplicateMetrics	EditDistance	float	The Hamming distance of the pair, set when the pair is first seen.

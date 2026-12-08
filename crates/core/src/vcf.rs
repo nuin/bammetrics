@@ -138,6 +138,25 @@ pub fn assert_dictionaries_equal(
     }
 }
 
+/// htsjdk's `SequenceUtil.assertSequenceDictionariesEqual` as
+/// `CollectIndependentReplicateMetrics` calls it: a VCF without `##contig`
+/// lines has no dictionary and passes, as does a missing BAM dictionary;
+/// two dictionaries must list the same names and lengths in order. The
+/// caller names each file as `File.getAbsolutePath` prints it.
+pub fn assert_dictionaries_equal_or_absent(
+    bam: Option<&Dictionary>,
+    bam_source: &str,
+    vcf: Option<&Dictionary>,
+    vcf_source: &str,
+) -> Result<()> {
+    match (bam, vcf) {
+        (Some(bam), Some(vcf)) => {
+            assert_dictionaries_equal(Some(bam), bam_source, Some(vcf), vcf_source)
+        }
+        _ => Ok(()),
+    }
+}
+
 /// `SAMSequenceDictionaryExtractor.extractDictionary`: a VCF's `##contig`
 /// lines, or the `@SQ` lines of a `.dict`, BAM, SAM, interval list or FASTA
 /// (its `.dict`, else the `.fai`).

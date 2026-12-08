@@ -604,6 +604,27 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         ],
     );
     args.insert(
+        "UmiAwareMarkDuplicatesWithMateCigar",
+        vec![
+            format!("I={DATA}/umi_aware.bam"),
+            out("umi_aware.bam"),
+            format!("M={}", dir.join("umi_aware_metrics").display()),
+            format!(
+                "UMI_METRICS={}",
+                dir.join("umi_aware_umi_metrics").display()
+            ),
+        ],
+    );
+    args.insert(
+        "CollectIndependentReplicateMetrics",
+        vec![
+            format!("I={DATA}/replicates/sets.bam"),
+            format!("V={DATA}/replicates/sets.vcf"),
+            out("independent_replicate_metrics"),
+            format!("MO={}", dir.join("independent_replicate_matrix").display()),
+        ],
+    );
+    args.insert(
         "MarkIlluminaAdapters",
         vec![
             format!("I={DATA}/illumina_adapters/ubam.bam"),

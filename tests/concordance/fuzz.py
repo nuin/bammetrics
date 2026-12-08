@@ -13,11 +13,14 @@ missing), MQ, SA, XN, OQ, RG, NM, MD, BC and BX, Illumina-style or plain
 read names with clustered tile coordinates, duplicate sets with copies of
 the sequence, unmapped mates and templates, and empty files.
 
-Each example runs five commands on both tools, with options drawn from a
+Each example runs seven commands on both tools, with options drawn from a
 small menu: CollectMultipleMetrics with every program (seven files),
 CollectDuplicateMetrics, EstimateLibraryComplexity, MarkDuplicatesWithMateCigar
 and SimpleMarkDuplicatesWithMateCigar (the last two also write a BAM, compared
-as `samtools view` text). The two mate-cigar tools read the example with
+as `samtools view` text), UmiAwareMarkDuplicatesWithMateCigar (the same, plus
+its UMI metrics file; `umi_spec` puts an `RX` on every record) and
+CollectIndependentReplicateMetrics (a VCF of het sites from `replicate_vcf`,
+`MATRIX_OUTPUT` as a second file). The two mate-cigar tools read the example with
 every `MC` tag right (`mate_cigar_spec`: the mate's CIGAR on each record
 whose mate is mapped, none elsewhere), as `samtools fixmate -m` leaves a
 coordinate-sorted BAM; the other three read the example as drawn. Picard output is
@@ -54,7 +57,10 @@ from run_picard import picard_env  # noqa: E402
 REGRESSIONS = Path(__file__).parent / "regressions"
 # Tools that write a BAM: `O=` is added beside the metrics file, and the BAMs
 # are compared as `samtools view` text.
-BAM_TOOLS = {"MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar"}
+BAM_TOOLS = {"MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar",
+             "UmiAwareMarkDuplicatesWithMateCigar"}
+UMI_TOOL = "UmiAwareMarkDuplicatesWithMateCigar"
+REPLICATE_TOOL = "CollectIndependentReplicateMetrics"
 PAIRED, PROPER, UNMAPPED, MATE_UNMAPPED, REVERSE, MATE_REVERSE = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
 FIRST, SECOND, SECONDARY, QCFAIL, DUPLICATE, SUPPLEMENTARY = 0x40, 0x80, 0x100, 0x200, 0x400, 0x800
 READ_LENGTHS = (1, 36, 100, 150, 1000)
@@ -260,9 +266,106 @@ def mate_cigar_spec(spec):
     return spec.subset(templates)
 
 
+# Four base UMIs: the templates of a duplicate set then share UMIs or sit one
+# base apart, so the families of UmiAware are not all singletons.
+UMI_POOL = ("ACGTAC", "ACGTTC", "TTGACA", "GGCATT")
+
+
+def template_umi(name):
+    """The 6-base UMI of a template: one of `UMI_POOL` chosen by the SHA-256 of
+    its name, in 1 template of 10 with one base changed, in 1 of 25 with an `N`."""
+    d = hashlib.sha256(name.encode()).digest()
+    umi = list(UMI_POOL[d[0] % len(UMI_POOL)])
+    if d[1] % 10 == 0:
+        i = d[2] % 6
+        umi[i] = "ACGT"[(("ACGT".index(umi[i]) + 1 + d[3] % 3) % 4)]
+    if d[4] % 25 == 0:
+        umi[d[5] % 6] = "N"
+    return "".join(umi)
+
+
+def template_barcode_quality(name):
+    """`QX` of a template: `IIIIII`, in 1 template of 8 `######`."""
+    d = hashlib.sha256(b"qx" + name.encode()).digest()
+    return "######" if d[0] % 8 == 0 else "IIIIII"
+
+
+def known_groups(spec):
+    """True for 3 specs in 4 (by the SHA-256 of the header): every record of
+    the spec then names the first read group of its header, one library. UmiAware
+    fails on a record with no read group and, as Picard's metrics loop keeps
+    one UMI length for the whole run, on a second library whose UMIs have no
+    `N`; the other specs keep the drawn groups and fail both tools alike."""
+    return bool(spec.groups) and hashlib.sha256(spec.header().encode()).digest()[0] % 4 != 0
+
+
+def umi_spec(spec, with_quality=False):
+    """The spec with an `RX` UMI (and `QX` when asked) on every record of each
+    template, mates equal, any earlier `RX` or `QX` replaced; in 3 specs of 4
+    every record gets the first read group (`known_groups`). Draws nothing."""
+    templates = []
+    fix = known_groups(spec)
+    for template in spec.templates:
+        tags = [f"RX:Z:{template_umi(template.name)}"]
+        if with_quality:
+            tags.append(f"QX:Z:{template_barcode_quality(template.name)}")
+        records = []
+        for record in template.records:
+            f = record.split("\t")
+            kept = [t for t in f[10:] if not t.startswith(("RX:", "QX:"))]
+            if fix:
+                kept = [t for t in kept if not t.startswith("RG:")] + [f"RG:Z:{spec.groups[0][0]}"]
+            records.append("\t".join(f[:10] + kept + tags))
+        templates.append(Template(template.name, records))
+    return spec.subset(templates)
+
+
+def replicate_vcf_text(spec):
+    """VCF of het sites over the spec's contigs: one sample `S`, a site where
+    the hash of (contig, position) mod 40 is 0 and the reference base is
+    upper-case ACGT; `0/1`, one in 5 `1|0`; GQ 99, one in 10 GQ 80; ALT the next
+    base of `ACGT` after REF. Draws nothing."""
+    lines = ["##fileformat=VCFv4.2",
+             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+             '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">']
+    lines += [f"##contig=<ID={name},length={len(seq)}>" for name, seq in spec.contigs]
+    lines.append("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS")
+    for name, seq in spec.contigs:
+        for pos in range(1, len(seq) + 1):
+            d = hashlib.sha256(f"{name}:{pos}".encode()).digest()
+            if int.from_bytes(d[:4], "big") % 40 != 0 or seq[pos - 1] not in "ACGT":
+                continue
+            ref = seq[pos - 1]
+            alt = "ACGT"[("ACGT".index(ref) + 1) % 4]
+            gt = "1|0" if d[4] % 5 == 0 else "0/1"
+            gq = 80 if d[5] % 10 == 0 else 99
+            lines.append(f"{name}\t{pos}\t.\t{ref}\t{alt}\t50\tPASS\t.\tGT:GQ\t{gt}:{gq}")
+    return "\n".join(lines) + "\n"
+
+
+def replicate_vcf(spec, fasta):
+    """Write `example.vcf` beside `fasta`; returns its path."""
+    path = fasta.with_name("example.vcf")
+    path.write_text(replicate_vcf_text(spec))
+    return path
+
+
 def input_spec(tool, spec):
-    """The spec a tool reads: the mate-cigar tools get every `MC` right (R9)."""
+    """The spec a tool reads: the mate-cigar tools get every `MC` right (R9),
+    UmiAware an `RX` on every record too, the replicate tool `RX` and `QX` (its
+    duplicate sets need `MC` as Simple's do)."""
+    if tool == UMI_TOOL:
+        return umi_spec(mate_cigar_spec(spec))
+    if tool == REPLICATE_TOOL:
+        return umi_spec(mate_cigar_spec(spec), with_quality=True)
     return mate_cigar_spec(spec) if tool in BAM_TOOLS else spec
+
+
+def rebind(args, fasta):
+    """`args` with the `R=` and `V=` paths of an example's inputs."""
+    vcf = fasta.with_name("example.vcf")
+    return [f"R={fasta}" if a.startswith("R=") else f"V={vcf}" if a.startswith("V=") else a
+            for a in args]
 
 
 def random_spec(rng):
@@ -432,6 +535,7 @@ def write_inputs(spec, directory):
     bam = directory / "example.bam"
     subprocess.run(["samtools", "sort", "-o", str(bam), str(sam)], check=True, capture_output=True)
     subprocess.run(["samtools", "index", str(bam)], check=True, capture_output=True)
+    replicate_vcf(spec, fasta)
     return bam, fasta
 
 
@@ -501,9 +605,36 @@ def random_commands(rng, bam, fasta):
             args.append("MAX_RECORDS_IN_RAM=7" if simple else "BLOCK_SIZE=2")
             if not simple:
                 args.append("MAX_RECORDS_IN_RAM=3")
+    # Drawn after the mate-cigar commands, so their arguments and cache keys stay.
+    umi = []
+    if rng.random() < 0.7:
+        umi.append(f"MAX_EDIT_DISTANCE_TO_JOIN={rng.choice((0, 1, 2, 3))}")
+    if rng.random() < 0.15:
+        umi.append("DUPLEX_UMI=true")
+    if rng.random() < 0.3:
+        umi.append("MOLECULAR_IDENTIFIER_TAG=MI")
+    if rng.random() < 0.5:
+        umi.append("DUPLICATE_SCORING_STRATEGY="
+                   + rng.choice(("SUM_OF_BASE_QUALITIES", "TOTAL_MAPPED_REFERENCE_LENGTH", "RANDOM")))
+    if rng.random() < 0.3:
+        umi.append("REMOVE_DUPLICATES=true")
+    if rng.random() < 0.4:
+        umi.append("MAX_RECORDS_IN_RAM=7")
+    replicate = [f"V={fasta.with_name('example.vcf')}"]
+    if rng.random() < 0.5:
+        replicate.append(f"MINIMUM_MQ={rng.choice((0, 40))}")
+    if rng.random() < 0.5:
+        replicate.append(f"MINIMUM_BQ={rng.choice((0, 17))}")
+    if rng.random() < 0.5:
+        replicate.append(f"MINIMUM_BARCODE_BQ={rng.choice((0, 30))}")
+    if rng.random() < 0.3:
+        replicate.append("FILTER_UNPAIRED_READS=false")
+    if rng.random() < 0.2:
+        replicate.append("STOP_AFTER=3")
     return [("CollectMultipleMetrics", "O", multiple), ("CollectDuplicateMetrics", "M", duplicate),
             ("EstimateLibraryComplexity", "O", complexity),
-            *[(tool, "M", args) for tool, args in mate_cigar.items()]]
+            *[(tool, "M", args) for tool, args in mate_cigar.items()],
+            (UMI_TOOL, "M", umi), (REPLICATE_TOOL, "O", replicate)]
 
 
 def cache_key(bam, tool, args):
@@ -511,6 +642,17 @@ def cache_key(bam, tool, args):
     digest.update(json.dumps([tool, args]).encode())
     digest.update(b"picard-3.5.0")
     return digest.hexdigest()
+
+
+def extra_outputs(tool, work):
+    """The output arguments a tool takes beside its main file: the BAM of the
+    BAM tools, the UMI metrics of UmiAware, the matrix of the replicate tool."""
+    out = [f"O={work / 'out.bam'}"] if tool in BAM_TOOLS else []
+    if tool == UMI_TOOL:
+        out.append(f"UMI_METRICS_FILE={work / 'out.umi_metrics'}")
+    if tool == REPLICATE_TOOL:
+        out.append(f"MATRIX_OUTPUT={work / 'out.matrix'}")
+    return out
 
 
 def run_picard(tool, bam, key, args, out_dir, cache):
@@ -523,7 +665,7 @@ def run_picard(tool, bam, key, args, out_dir, cache):
         work = out_dir / "picard_work"
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
-        bam_out = [f"O={work / 'out.bam'}"] if tool in BAM_TOOLS else []
+        bam_out = extra_outputs(tool, work)
         result = subprocess.run(["picard", tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, SILENT, *args,
                                  "QUIET=true", "VERBOSITY=ERROR"], env=picard_env(),
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -542,7 +684,7 @@ def run_bammetrics(tool, bam, key, args, out_dir):
     work = out_dir / "bammetrics_work"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    bam_out = [f"O={work / 'out.bam'}"] if tool in BAM_TOOLS else []
+    bam_out = extra_outputs(tool, work)
     result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, *args],
                             capture_output=True, text=True)
     (work / "stderr.txt").write_text(result.stderr)
@@ -601,14 +743,21 @@ def run_example(spec, commands_seed, out_dir, cache):
     """Every command of one example. Returns (mismatches, outcomes): outcomes
     holds (tool, 'agree' | 'both-err' | 'mismatch', bammetrics's error line)."""
     bam, fasta = write_inputs(spec, out_dir)
-    mc_bam, _ = write_inputs(mate_cigar_spec(spec), out_dir / "mate_cigar")
+    inputs = {}
+    for tool in (*BAM_TOOLS, REPLICATE_TOOL):
+        # Tools that read the example as drawn are not in this table.
+        kind = {UMI_TOOL: "umi", REPLICATE_TOOL: "replicate"}.get(tool, "mate_cigar")
+        if kind not in inputs:
+            inputs[kind] = write_inputs(input_spec(tool, spec), out_dir / kind)
+        inputs[tool] = inputs[kind]
     rng = random.Random(commands_seed)
     mismatches, outcomes = [], []
     for tool, key, args in random_commands(rng, bam, fasta):
-        args = [a.replace("R=" + str(fasta), f"R={fasta}") for a in args]
-        outcome = compare_command(tool, key, args, mc_bam if tool in BAM_TOOLS else bam, out_dir, cache)
+        tool_bam, tool_fasta = inputs.get(tool, (bam, fasta))
+        args = rebind(args, tool_fasta)
+        outcome = compare_command(tool, key, args, tool_bam, out_dir, cache)
         if outcome == "both-err":
-            picard = picard_error(cache / cache_key(mc_bam if tool in BAM_TOOLS else bam, tool, args))
+            picard = picard_error(cache / cache_key(tool_bam, tool, args))
             ours = last_error(out_dir)
             same = "same message" if same_message(ours, picard) else f"Picard: {picard}"
             outcomes.append((tool, "both-err", f"{ours} | {same}"))
@@ -657,7 +806,7 @@ def shrink(spec, failing, out_dir, cache):
     def fails(templates):
         reduced = input_spec(tool, spec.subset(templates))
         bam, fasta = write_inputs(reduced, out_dir / "shrink")
-        args_here = [a if not a.startswith("R=") else f"R={fasta}" for a in args]
+        args_here = rebind(args, fasta)
         outcome = compare_command(tool, key, args_here, bam, out_dir / "shrink", cache)
         return outcome not in (None, "both-err")
 
@@ -755,7 +904,7 @@ def main():
         reduced = spec if options.no_shrink else shrink(spec, failing, out_dir, cache)
         tool, key, args, _ = failing
         bam, fasta = write_inputs(input_spec(tool, reduced), out_dir / "final")
-        args = [a if not a.startswith("R=") else f"R={fasta}" for a in args]
+        args = rebind(args, fasta)
         picard_files = run_picard(tool, bam, key, args, out_dir / "final", cache)
         sha8 = save_regression(input_spec(tool, reduced), failing, picard_files)
         print(f"example {index}: shrunk {len(spec.templates)} -> {len(reduced.templates)} templates, "

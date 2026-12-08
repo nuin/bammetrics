@@ -1,0 +1,12 @@
+## argv
+UmiAwareMarkDuplicatesWithMateCigar
+I=tests/data/umi_aware.bam
+O=OUT/marked.bam
+M=OUT/dup.txt
+UMI_METRICS=OUT/umi.txt
+MINIMUM_DISTANCE=10
+## exit
+1
+## stdout
+## stderr
+bammetrics: UmiAwareMarkDuplicatesWithMateCigar: option MINIMUM_DISTANCE is not implemented (it may change the metrics)

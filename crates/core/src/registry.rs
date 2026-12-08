@@ -460,6 +460,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::merge_bam_alignment::TOOL,
     &crate::mark_duplicates_with_mate_cigar::TOOL,
     &crate::simple_mark_duplicates_with_mate_cigar::TOOL,
+    &crate::umi_aware_mark_duplicates_with_mate_cigar::TOOL,
+    &crate::independent_replicate::TOOL,
 ];
 
 /// The tool named `name`.
@@ -1640,7 +1642,8 @@ mod tests {
                     || name == "VCF_DIR"
                     || name == "SECOND_END_FASTQ"
                     || name == "UNPAIRED_FASTQ"
-                    || name == "ANALYSIS_DIR";
+                    || name == "ANALYSIS_DIR"
+                    || name == "UMI_METRICS_FILE";
                 if opt.kind == Kind::Value && opt.ty == Ty::Path {
                     assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
                 }

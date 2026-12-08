@@ -4,6 +4,7 @@ target/
 *.bai
 !tests/data/insert_size.bam.bai
 !tests/data/bai/*.bai
+!tests/data/replicates/*.bai
 test.bam
 __pycache__/
 tests/corpus/out/

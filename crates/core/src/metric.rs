@@ -153,7 +153,7 @@ impl HistogramSection {
                 let key_value = match self.key_class {
                     KeyClass::Double => Value::Float(key as f64),
                     KeyClass::Integer | KeyClass::Byte => Value::Int(key),
-                    KeyClass::MqPair => Value::Str(self.key_class.format(key)),
+                    KeyClass::MqPair | KeyClass::Tuple(_) => Value::Str(self.key_class.format(key)),
                 };
                 std::iter::once((self.key_label.to_owned(), key_value))
                     .chain(series.iter().map(|s| {
@@ -329,7 +329,7 @@ impl MetricsOutput {
         }
         let histogram = self.histogram.as_ref().map(|h| HistogramTable {
             key_label: h.key_label,
-            key_class: h.key_class,
+            key_class: h.key_class.clone(),
             columns: h
                 .series
                 .iter()

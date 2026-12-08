@@ -199,6 +199,11 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
     ),
     // METRICS_FILE_PREFIX is a prefix: the tool names its two files.
     ("CollectRrbsMetrics", &[("METRICS_FILE_PREFIX", "")]),
+    // The name of Picard's usage example.
+    (
+        "CollectIndependentReplicateMetrics",
+        &[("OUTPUT", ".independent_replicates_metrics")],
+    ),
     (
         "SplitVcfs",
         &[

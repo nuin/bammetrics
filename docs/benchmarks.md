@@ -1057,6 +1057,31 @@ Of the rows of earlier waves at 0.34.0, `mark-duplicates slice` peaks at 665.0 /
 1,978.1 / 3072, `rrbs exome` at 532.5 / 1024, `chain short form resumed slice` at 676.3 /
 2048 and `chain write cram exome` at 418.1 / 1024.
 
+Wave W25 rows (0.42.0, 2026-12-07, one run each, the fuzz of the same wave running beside
+the scale rows, so the seconds are an upper bound; `make memgate` fixture limits are 8
+times the measured peak, scale limits 1.5 times the measured peak and spill rounded up to
+64 MiB). The three scale rows read the chr20 to 22 exome slice after `samtools fixmate
+-m`, 8,421,967 records and 645 MB, with an `RX` on every record and the 23,266 records
+that have a mapped mate and no `MC` dropped (`benches/make_umi_slice.py`; the commands
+are in the comment above the rows in `benches/memgate.toml`; the file stays under
+`~/data/bammetrics-scale/waves/w25/`). These are the first scale rows of the W24 tools
+(D398 had none):
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB / limit |
+|---|---|---|---:|---:|
+| `umi-aware-mark-duplicates-with-mate-cigar` | fixture | 10.7 / 96 | 0.01 | |
+| `umi-aware-mark-duplicates-with-mate-cigar` `--max-records-in-ram 5` | fixture | 12.6 / 128 | 0.01 | 0.0 / 1 |
+| `umi-aware-mark-duplicates-with-mate-cigar` 40,000 records, 5,000 in memory | fixture | 32.6 / 320 | 0.35 | 0.0 |
+| `chain umi-aware-mark-duplicates-with-mate-cigar insert-size` | fixture | 10.7 / 96 | 0.04 | |
+| `independent-replicate` | fixture | 9.4 / 96 | 0.01 | |
+| `mark-duplicates-with-mate-cigar slice` | scale | 51.4 / 128 | 14.65 | 0.0 |
+| `simple-mark-duplicates-with-mate-cigar slice` | scale | 411.3 / 640 | 32.89 | 1,383.1 / 2,080 |
+| `umi-aware-mark-duplicates-with-mate-cigar slice` | scale | 414.1 / 640 | 53.43 | 1,381.7 / 2,080 |
+
+The two Simple-based tools hold two duplicate-order sorts of 500,000 records, so they
+peak at 411 and 414 MiB and spill 1.4 GB; the UMI graph adds 3 MiB and 20 s over Simple.
+`mark-duplicates-with-mate-cigar` peaks at 51 MiB and writes no spill file.
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing

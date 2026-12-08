@@ -1,0 +1,10 @@
+## argv
+CollectIndependentReplicateMetrics
+I=tests/data/replicates/dictlen.bam
+V=tests/data/replicates/sets.vcf
+O=OUT/irm.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Sequence dictionary for (ROOT/tests/data/replicates/dictlen.bam) does not match sequence dictionary for (ROOT/tests/data/replicates/sets.vcf)

@@ -17,6 +17,7 @@ const IL: &str = "tests/data/targets.interval_list";
 const QY_A: &str = "tests/data/quality_yield_a.txt";
 const QY_B: &str = "tests/data/quality_yield_b.txt";
 const MD: &str = "tests/data/markdup.bam";
+const UMI: &str = "tests/data/umi_aware.bam";
 const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
@@ -432,6 +433,14 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: marked,
         },
         Case {
+            verb: "umi-aware-mark-duplicates-with-mate-cigar",
+            class: "UmiAwareMarkDuplicatesWithMateCigar",
+            verb_args: strings(&[UMI]),
+            picard_args: strings(&[&format!("I={UMI}")]),
+            option: Some(("MAX_EDIT_DISTANCE_TO_JOIN", "2")),
+            picard_outputs: umi_marked,
+        },
+        Case {
             verb: "mark-illumina-adapters",
             class: "MarkIlluminaAdapters",
             verb_args: strings(&["tests/data/illumina_adapters/paired.sam"]),
@@ -731,6 +740,21 @@ fn cases(built: &Built) -> Vec<Case> {
             verb_args: strings(&["tests/data/umi_prevalence.bam"]),
             picard_args: strings(&["I=tests/data/umi_prevalence.bam"]),
             option: Some(("MINIMUM_BARCODE_BQ", "40")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "independent-replicate",
+            class: "CollectIndependentReplicateMetrics",
+            verb_args: strings(&[
+                "tests/data/replicates/sets.bam",
+                "--vcf",
+                "tests/data/replicates/sets.vcf",
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/replicates/sets.bam",
+                "V=tests/data/replicates/sets.vcf",
+            ]),
+            option: Some(("MINIMUM_GQ", "99")),
             picard_outputs: single,
         },
         // METRICS_FILE_PREFIX is the prefix of the two files.
@@ -1122,6 +1146,14 @@ fn marked(out: &str) -> Vec<String> {
     vec![format!("O={out}.bam"), format!("M={out}")]
 }
 
+fn umi_marked(out: &str) -> Vec<String> {
+    vec![
+        format!("O={out}.bam"),
+        format!("M={out}"),
+        format!("UMI_METRICS={out}.umi"),
+    ]
+}
+
 fn sorted_sam(out: &str) -> Vec<String> {
     vec![format!("O={out}.sam")]
 }
@@ -1178,7 +1210,11 @@ fn every_verb_reads_three_spellings_as_the_picard_face_does() {
                     | "mark-illumina-adapters"
                     | "mark-duplicates-with-mate-cigar"
                     | "simple-mark-duplicates-with-mate-cigar"
+                    | "umi-aware-mark-duplicates-with-mate-cigar"
             ) {
+                if case.verb == "umi-aware-mark-duplicates-with-mate-cigar" {
+                    args.extend(["--umi-metrics-file".to_owned(), format!("{out}.umi")]);
+                }
                 args.extend([
                     "-o".to_owned(),
                     format!("{out}.bam"),
@@ -1248,7 +1284,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 102);
+    assert_eq!(classes.len(), 104);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names
