@@ -426,10 +426,36 @@ def fingerprint_vcf(spec, fasta):
     return path
 
 
+def fingerprint_spec(spec):
+    """The spec CheckFingerprint reads. In 3 specs of 4 (the SHA-256 of the header, as
+    `known_groups`; the spec needs a read group) every read group is of one sample `S`
+    and each record names one of the groups, chosen by the SHA-256 of its template name
+    (mates alike), so the tool does not stop at a second sample or a record with no
+    read group; the other specs keep what was drawn and fail both tools alike.
+    Draws nothing."""
+    if not known_groups(spec):
+        return spec
+    groups = [(g, {**fields, "SM": "S"}) for g, fields in spec.groups]
+    templates = []
+    for template in spec.templates:
+        d = hashlib.sha256(b"fp" + template.name.encode()).digest()
+        group = groups[d[0] % len(groups)][0]
+        records = []
+        for record in template.records:
+            f = record.split("\t")
+            kept = [t for t in f[10:] if not t.startswith("RG:")] + [f"RG:Z:{group}"]
+            records.append("\t".join(f[:10] + kept))
+        templates.append(Template(template.name, records))
+    return BamSpec(spec.contigs, groups, templates, spec.sort_order)
+
+
 def input_spec(tool, spec):
     """The spec a tool reads: the mate-cigar tools get every `MC` right (R9),
     UmiAware an `RX` on every record too, the replicate tool `RX` and `QX` (its
-    duplicate sets need `MC` as Simple's do)."""
+    duplicate sets need `MC` as Simple's do), CheckFingerprint known read groups of
+    one sample (`fingerprint_spec`)."""
+    if tool == FINGERPRINT_TOOL:
+        return fingerprint_spec(spec)
     if tool == UMI_TOOL:
         return umi_spec(mate_cigar_spec(spec))
     if tool == REPLICATE_TOOL:
@@ -845,9 +871,10 @@ def run_example(spec, commands_seed, out_dir, cache):
     holds (tool, 'agree' | 'both-err' | 'mismatch', bammetrics's error line)."""
     bam, fasta = write_inputs(spec, out_dir)
     inputs = {}
-    for tool in (*BAM_TOOLS, REPLICATE_TOOL):
+    for tool in (*BAM_TOOLS, REPLICATE_TOOL, FINGERPRINT_TOOL):
         # Tools that read the example as drawn are not in this table.
-        kind = {UMI_TOOL: "umi", REPLICATE_TOOL: "replicate"}.get(tool, "mate_cigar")
+        kind = {UMI_TOOL: "umi", REPLICATE_TOOL: "replicate",
+                FINGERPRINT_TOOL: "fingerprint"}.get(tool, "mate_cigar")
         if kind not in inputs:
             inputs[kind] = write_inputs(input_spec(tool, spec), out_dir / kind)
         inputs[tool] = inputs[kind]

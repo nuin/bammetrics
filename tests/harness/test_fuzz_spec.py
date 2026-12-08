@@ -279,3 +279,25 @@ def test_known_groups_name_a_header_group_on_every_record():
                 assert len(rg) == 1 and rg[0] in groups, record
         fixed += 1
     assert fixed > 10, fixed
+
+
+def test_fingerprint_spec_one_sample_known_groups():
+    rewritten = kept = 0
+    for index in range(60):
+        spec = fuzz.random_spec(random.Random(1 * 1_000_003 + index))
+        before = spec.sam_text()
+        out = fuzz.input_spec(fuzz.FINGERPRINT_TOOL, spec)
+        assert spec.sam_text() == before
+        if not fuzz.known_groups(spec):
+            assert out is spec
+            kept += 1
+            continue
+        assert {fields["SM"] for _, fields in out.groups} == {"S"}
+        groups = {g for g, _ in out.groups}
+        for template in out.templates:
+            seen = {t[5:] for r in template.records for t in r.split("\t")[10:]
+                    if t.startswith("RG:Z:")}
+            assert len(seen) == 1 and seen <= groups, (template.name, seen)
+        assert fuzz.input_spec(fuzz.FINGERPRINT_TOOL, out).sam_text() == out.sam_text()
+        rewritten += 1
+    assert rewritten > 20 and kept > 3, (rewritten, kept)

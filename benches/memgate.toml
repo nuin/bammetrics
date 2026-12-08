@@ -1882,6 +1882,71 @@ needs = ["tests/data/replicates/sets.bam", "tests/data/replicates/sets.vcf"]
 max_rss_mib = 96
 max_seconds = 30
 
+# Wave W26: the fingerprint tools on tests/data/fingerprint (make_fingerprint_fixtures.py).
+[[command]]
+name = "check-fingerprint fixture"
+argv = [
+    "{bin}", "check-fingerprint", "tests/data/fingerprint/p0.bam", "-G", "tests/data/fingerprint/people.vcf",
+    "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/fp",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/people.vcf", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "check-fingerprint vcf fixture"
+argv = [
+    "{bin}", "check-fingerprint", "tests/data/fingerprint/people_pl.vcf.gz", "--observed-sample-alias", "P1",
+    "-G", "tests/data/fingerprint/people.vcf", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/fp",
+]
+needs = ["tests/data/fingerprint/people_pl.vcf.gz", "tests/data/fingerprint/people.vcf", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "chain check-fingerprint insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/fingerprint/p0.bam", "-R", "tests/data/ref_100k.fa", "-o", "{out}/ch",
+    "+", "check-fingerprint", "-G", "tests/data/fingerprint/people.vcf", "-H", "tests/data/fingerprint/map.haplotype_map.txt",
+    "+", "insert-size",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/ref_100k.fa", "tests/data/fingerprint/people.vcf", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "convert-haplotype-database-to-vcf fixture"
+argv = [
+    "{bin}", "convert-haplotype-database-to-vcf", "tests/data/fingerprint/map.haplotype_map.txt",
+    "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/map.vcf",
+]
+needs = ["tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/ref.fa"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "lift-over-haplotype-map fixture"
+argv = [
+    "{bin}", "lift-over-haplotype-map", "tests/data/fingerprint/map.haplotype_map.txt",
+    "--sequence-dictionary", "tests/data/fingerprint/lift_target.dict", "--chain", "tests/data/fingerprint/lift_all.chain",
+    "-o", "{out}/lifted.txt",
+]
+needs = ["tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/lift_target.dict", "tests/data/fingerprint/lift_all.chain"]
+max_rss_mib = 96
+max_seconds = 30
+
+# A 100,000-SNP map (one SNP per base of chr1, blocks of one to four) and P0's genotypes
+# over all of them: the fixture tier holds the size of Picard's real maps (R26).
+[[command]]
+name = "check-fingerprint map 100k fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_fingerprint_fixtures.py --map-only 100000 {out} && {bin} check-fingerprint tests/data/fingerprint/p0.bam -G {out}/people_100000.vcf -H {out}/map_100000.haplotype_map.txt -o {out}/fp",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 1184
+max_seconds = 60
+
 # The slice of the three mate-cigar tools: chr20 to 22 of the exome (8,421,967 records,
 # 645 MB) after `samtools fixmate -m`, an RX on every record and the records without a
 # mate CIGAR dropped (benches/make_umi_slice.py). Built outside the repository:
