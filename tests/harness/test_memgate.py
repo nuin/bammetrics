@@ -105,7 +105,12 @@ def test_the_committed_table_parses_and_names_both_tiers():
                            "mark-duplicates-with-mate-cigar fixture",
                            "mark-duplicates-with-mate-cigar spill fixture",
                            "simple-mark-duplicates-with-mate-cigar fixture",
-                           "chain mark-duplicates-with-mate-cigar insert-size fixture"]
+                           "chain mark-duplicates-with-mate-cigar insert-size fixture",
+                           "umi-aware-mark-duplicates-with-mate-cigar fixture",
+                           "umi-aware-mark-duplicates-with-mate-cigar spill fixture",
+                           "umi-aware-mark-duplicates-with-mate-cigar 40,000 records",
+                           "chain umi-aware-mark-duplicates-with-mate-cigar insert-size fixture",
+                           "independent-replicate fixture"]
     for r in rows:
         # A row whose input a script writes first runs both in one `sh -c`.
         shell = r.argv[0] in ("sh", "/bin/sh") and r.argv[1:2] == ["-c"] and "{bin}" in r.argv[2]
