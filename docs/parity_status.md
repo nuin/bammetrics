@@ -198,7 +198,7 @@ Each wave runs under the base gate: fmt, clippy, tests, golden, concordance, rou
 
 | Wave | Version | Tools | Depends on | Truth tier | Exit gate | Data needed |
 |---|---|---|---|---|---|---|
-| W26 | 0.44.0 | CheckFingerprint, ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap (3) | W19, W20 | C | 100 seeded cases, LOD equal at 6 digits, log10 summation order ported | Missing: haplotype map and people genotypes. All synthetic. |
+| W26 | 0.43.0 (planned 0.44.0) | CheckFingerprint, ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap (3) | W19, W20 | C | 100 seeded cases, LOD equal at 6 digits, log10 summation order ported | Missing: haplotype map and people genotypes. All synthetic. |
 | W27 | 0.45.0 | CrosscheckFingerprints, CrosscheckReadGroupFingerprints, ClusterCrosscheckMetrics (3) | W26 | C | Row order equal under HashMap order for 3 library counts | Missing: multi-library fingerprint inputs (synthetic). |
 | W28 | 0.46.0 | ExtractFingerprint, IdentifyContaminant, CalculateFingerprintMetrics (3) | W26 | C | Seeded sampling equal (static `Random(42)`); VCF equal apart from header lines | Missing: mixed samples at known contamination (planted). |
 | W29 | 0.47.0 | ValidateSamFile, part 1 | W15 | A | Record, flag, CIGAR and mate rule messages equal | Missing: one broken record per rule (about 70 files over W29 to W31). |

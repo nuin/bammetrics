@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.0
+
+Wave W26: Picard's haplotype map and fingerprint model, the Picard tools ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap and CheckFingerprint. Filled by the last task of the wave.
+
 ## 0.42.0
 
 Wave W25: Picard's UMI-aware mate-CIGAR duplicate marking and the replicate metrics, the Picard tools UmiAwareMarkDuplicatesWithMateCigar and CollectIndependentReplicateMetrics. 104 registry tools (102 at 0.41.0). Decisions D403 to D426 in docs/07 (D398 rewritten with the scale rows). `chain_positions.rs` lists 61 steps and 43 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 76 names.
