@@ -726,6 +726,7 @@ fn args(case: &Case, dir: &Path, refflat: &Path) -> Vec<String> {
         .map(|arg| match *arg {
             "REFFLAT" => refflat.display().to_string(),
             "OUT.duplication_metrics" => dir.join("dup.txt").display().to_string(),
+            "OUT.umi_metrics" => dir.join("umi.txt").display().to_string(),
             other if other.starts_with("OUT_") => dir
                 .join(format!("out{}", &other[3..]))
                 .display()
@@ -951,6 +952,25 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
     assert_eq!((CASES.len(), REFUSED.len()), (60, 43));
+}
+
+/// Every output a case names lands in the run's directory, where the
+/// comparison reads it; one left as `OUT...` would be written into the
+/// current directory by every run and never compared.
+#[test]
+fn every_output_argument_lands_in_the_run_directory() {
+    let dir = Path::new("/run");
+    for case in CASES {
+        for (given, filled) in case.args.iter().zip(args(case, dir, Path::new("/r"))) {
+            if given.starts_with("OUT") {
+                assert!(
+                    Path::new(&filled).parent() == Some(dir),
+                    "{}: {given} is not mapped into the run directory",
+                    case.class
+                );
+            }
+        }
+    }
 }
 
 #[test]
