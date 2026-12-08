@@ -89,7 +89,7 @@ impl Sequence {
     /// lengths equal unless one is 0, `M5` values equal as hexadecimal
     /// numbers when both are set, names equal. An `AN` alternative name is
     /// not followed (docs/07, interval layer decisions).
-    fn same_as(&self, other: &Sequence) -> Result<bool, String> {
+    pub(crate) fn same_as(&self, other: &Sequence) -> Result<bool, String> {
         if self.length != 0 && other.length != 0 && self.length != other.length {
             return Ok(false);
         }

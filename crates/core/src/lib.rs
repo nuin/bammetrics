@@ -57,6 +57,7 @@ pub mod filter_sam_reads;
 pub mod filter_vcf;
 pub mod filters;
 pub mod find_mendelian_violations;
+pub mod fingerprint;
 pub mod fix_mate_information;
 pub mod fix_vcf_header;
 pub mod gather_bam_files;

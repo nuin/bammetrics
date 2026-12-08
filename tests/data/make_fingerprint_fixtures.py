@@ -28,6 +28,8 @@ of 100,000 bases); the maps carry the `@SQ` line of `tests/data/chr1.dict`:
   of two SNPs, one on each chain.
 * `err/`: the 25 text maps Picard refuses or reads oddly, `verr/`: the 9 VCF
   maps, both on chr1 (probe shapes of spec-HaplotypeMap sections 1 and 2).
+* `probe/`: the CheckFingerprint probe inputs (`--probes DIR` writes them as
+  `DIR/fp/`), which the unit tests of `crates/core/src/fingerprint` read.
 
 `--probes DIR` writes the inputs the Picard probes of wave W26 ran on:
 `DIR/fp/` (`ref.fa`, `in.sam`, `norg.sam`, `qn.sam`, `us.sam`, `map.txt`,
@@ -759,6 +761,7 @@ def fixtures(out):
             q += 1
         positions[p] = q
     error_maps(out, a=("chr1", 100_000), b=("chr2", 100), positions=positions)
+    probe_fp(out / "probe")
 
 
 def map_only(count, out):

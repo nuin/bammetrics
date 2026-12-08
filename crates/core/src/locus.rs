@@ -30,6 +30,11 @@
 //! pair filter, non-PF reads kept unless told otherwise, and covered loci
 //! only (`setEmitUncoveredLoci(false)`). Its sink counts the sites itself
 //! and stops the pass through [`Sink::done`].
+//!
+//! `CheckFingerprint` ([`Setup::Fingerprint`]) drops secondary,
+//! supplementary and duplicate records and those under its MAPQ cutoff,
+//! keeps non-PF reads, emits uncovered loci, decodes each read's `RG` and
+//! needs no reference ([`Engine::with_reference`] with `None`).
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -595,18 +600,25 @@ pub enum Setup {
         insert_size: Option<(i32, i32)>,
         include_non_pf: bool,
     },
+    /// `CheckFingerprint`'s `SamLocusIterator`: `SecondaryOrSupplementaryFilter`
+    /// and `DuplicateReadFilter`, the MAPQ cutoff, non-PF reads kept,
+    /// uncovered loci emitted, each read's `RG` decoded for the sink.
+    Fingerprint,
 }
 
 /// The check of the `AbstractLocusIterator` constructor: a header sort
-/// order other than none, `unsorted` or `coordinate` is an error.
-pub fn check_sort_order(header: &sam::Header) -> Result<()> {
+/// order other than none, `unsorted` or `coordinate` is an error. With
+/// `refusal`, the error is that text as it stands (htsjdk's sentence, for a
+/// tool whose failure prints it); without, a bammetrics usage error.
+pub fn check_sort_order(header: &sam::Header, refusal: Option<&str>) -> Result<()> {
     let order = header
         .header()
         .and_then(|h| h.other_fields().get(&SORT_ORDER))
         .map(ToString::to_string);
-    match order.as_deref() {
-        None | Some("unsorted") | Some("coordinate") => Ok(()),
-        Some(order) => Err(Error::Usage(format!(
+    match (order.as_deref(), refusal) {
+        (None | Some("unsorted") | Some("coordinate"), _) => Ok(()),
+        (Some(_), Some(text)) => Err(Error::Metric(text.to_owned())),
+        (Some(order), None) => Err(Error::Usage(format!(
             "the header sort order is {order}: the locus iterator needs a coordinate sorted input"
         ))),
     }
@@ -637,7 +649,9 @@ pub struct Engine<P: Piler, S> {
     mask: Mask,
     /// For the `IntervalFilter`; `None` reads the whole file.
     interval_bounds: Option<IntervalBounds>,
-    reference: Reference,
+    /// `None` for a setup that reads no reference base: the sink then gets
+    /// an empty contig and no locus is a no-call.
+    reference: Option<Reference>,
     settings: Settings,
     acc: VecDeque<Locus<P::Entry>>,
     /// `lastReferenceSequence` and `lastPosition`: the last locus emitted
@@ -675,6 +689,18 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
         unique: Option<&[Interval]>,
         settings: Settings,
     ) -> Self {
+        Self::with_reference(piler, sink, Some(reference), header, unique, settings)
+    }
+
+    /// [`Engine::new`] with the reference optional.
+    pub fn with_reference(
+        piler: P,
+        sink: S,
+        reference: Option<Reference>,
+        header: &sam::Header,
+        unique: Option<&[Interval]>,
+        settings: Settings,
+    ) -> Self {
         let contigs = header.reference_sequences().len();
         let (mask, interval_filter) = match unique {
             Some(list) => {
@@ -698,15 +724,20 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
                 insert_size,
                 ..Filters::new(settings.minimum_mapping_quality, true)
             },
+            Setup::Fingerprint => Filters {
+                adapter_filter: false,
+                ..Filters::new(settings.minimum_mapping_quality, true)
+            },
         };
-        let read_groups = matches!(settings.setup, Setup::OxoG { .. }).then(|| {
-            header
-                .read_groups()
-                .keys()
-                .enumerate()
-                .map(|(i, id)| (id.to_vec(), i))
-                .collect()
-        });
+        let read_groups =
+            matches!(settings.setup, Setup::OxoG { .. } | Setup::Fingerprint).then(|| {
+                header
+                    .read_groups()
+                    .keys()
+                    .enumerate()
+                    .map(|(i, id)| (id.to_vec(), i))
+                    .collect()
+            });
         Self {
             filters,
             read_groups,
@@ -756,15 +787,20 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
 
     /// Emit one locus (`processFile` body) and advance the `STOP_AFTER` count.
     fn emit(&mut self, contig: usize, pos: i64, entries: &[P::Entry]) -> Result<()> {
-        let bases = self.reference.contig(contig)?;
-        let base = usize::try_from(pos - 1)
-            .ok()
-            .and_then(|i| bases.get(i))
-            .copied()
-            .ok_or_else(|| {
-                Error::Metric(format!("locus {pos} is past the end of contig {contig}"))
-            })?;
-        let reference_n = is_no_call(base);
+        let (bases, reference_n) = match &mut self.reference {
+            Some(reference) => {
+                let bases = reference.contig(contig)?;
+                let base = usize::try_from(pos - 1)
+                    .ok()
+                    .and_then(|i| bases.get(i))
+                    .copied()
+                    .ok_or_else(|| {
+                        Error::Metric(format!("locus {pos} is past the end of contig {contig}"))
+                    })?;
+                (bases, is_no_call(base))
+            }
+            None => (&[][..], false),
+        };
         self.sink
             .locus(contig, pos, entries, bases, reference_n, self.counter)?;
         if self.sink.done() {
@@ -779,10 +815,10 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
         Ok(())
     }
 
-    /// `emitUncoveredLoci`: true for `CollectWgsMetrics`, false for
-    /// `CollectOxoGMetrics`.
+    /// `emitUncoveredLoci`: true for `CollectWgsMetrics` and
+    /// `CheckFingerprint`, false for `CollectOxoGMetrics`.
     fn emit_uncovered(&self) -> bool {
-        matches!(self.settings.setup, Setup::Wgs { .. })
+        matches!(self.settings.setup, Setup::Wgs { .. } | Setup::Fingerprint)
     }
 
     /// `createNextUncoveredLocusInfo(stop)`: the next masked position after
@@ -909,17 +945,18 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
         } else {
             qualities.into()
         };
-        let (read_group, original) = match &self.read_groups {
-            Some(ids) => {
-                let read_group = match record.data().get(&Tag::READ_GROUP) {
+        let read_group =
+            self.read_groups
+                .as_ref()
+                .and_then(|ids| match record.data().get(&Tag::READ_GROUP) {
                     Some(Ok(Value::String(id))) => ids.get(id.as_ref() as &[u8]).copied(),
                     _ => None,
-                };
-                let mut oq = Vec::new();
-                let original = original_qualities(record, &mut oq)?.then(|| oq.into());
-                (read_group, original)
-            }
-            None => (None, None),
+                });
+        let original = if matches!(self.settings.setup, Setup::OxoG { .. }) {
+            let mut oq = Vec::new();
+            original_qualities(record, &mut oq)?.then(|| oq.into())
+        } else {
+            None
         };
         Ok(Read {
             name_hash: fnv1a(&name),
@@ -950,7 +987,7 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
             Setup::OxoG {
                 include_non_pf: true,
                 ..
-            }
+            } | Setup::Fingerprint
         );
         if flags.is_unmapped() || (flags.is_qc_fail() && !include_non_pf) {
             return Ok(());
@@ -1007,7 +1044,10 @@ impl<P: Piler, S: Sink<P::Entry>> Accumulator for Engine<P, S> {
         if self.done() {
             return Ok(());
         }
-        if record.flags().is_secondary() {
+        if record.flags().is_secondary()
+            || (matches!(self.settings.setup, Setup::Fingerprint)
+                && record.flags().is_supplementary())
+        {
             return Ok(());
         }
         let contig = record.reference_sequence_id().transpose()?;
