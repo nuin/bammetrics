@@ -545,11 +545,15 @@ fn text(value: &Option<String>) -> Value {
 
 /// A `java.util.HashMap` reduced to its iteration order under `put` and
 /// `remove`: each entry keeps the number of its last insertion; iteration
-/// is by bin at the table's size, then that number.
+/// is by bin at the table's size, then that number. Entries are held by
+/// item and counted per bin, so `put` and `remove` take constant time
+/// outside a resize.
 struct HashMapOrder {
     capacity: usize,
-    /// `(hash, insertion number, item)`.
-    entries: Vec<(i32, u64, usize)>,
+    /// `item -> (hash, insertion number)`.
+    entries: HashMap<usize, (i32, u64)>,
+    /// The entries of each bin at `capacity`.
+    in_bin: HashMap<usize, usize>,
     next: u64,
 }
 
@@ -557,7 +561,8 @@ impl HashMapOrder {
     fn new() -> Self {
         Self {
             capacity: 16,
-            entries: Vec::new(),
+            entries: HashMap::new(),
+            in_bin: HashMap::new(),
             next: 0,
         }
     }
@@ -567,35 +572,51 @@ impl HashMapOrder {
         (spread & (self.capacity as i32 - 1)) as usize
     }
 
+    /// The table doubled and the bins counted again.
+    fn grow(&mut self) {
+        self.capacity *= 2;
+        let bins: Vec<usize> = self.entries.values().map(|&(h, _)| self.bin(h)).collect();
+        self.in_bin.clear();
+        for bin in bins {
+            *self.in_bin.entry(bin).or_default() += 1;
+        }
+    }
+
     /// `put` of a new key: `None` when its bin would become a tree.
     fn put(&mut self, hash: i32, item: usize) -> Option<()> {
-        self.entries.push((hash, self.next, item));
+        self.entries.insert(item, (hash, self.next));
         self.next += 1;
         let bin = self.bin(hash);
-        let in_bin = self
-            .entries
-            .iter()
-            .filter(|(h, _, _)| self.bin(*h) == bin)
-            .count();
-        if in_bin > 8 {
+        let count = self.in_bin.entry(bin).or_default();
+        *count += 1;
+        if *count > 8 {
             if self.capacity >= 64 {
                 return None;
             }
-            self.capacity *= 2;
+            self.grow();
         }
         if self.entries.len() > self.capacity * 3 / 4 {
-            self.capacity *= 2;
+            self.grow();
         }
         Some(())
     }
 
     fn remove(&mut self, item: usize) {
-        self.entries.retain(|(_, _, i)| *i != item);
+        if let Some((hash, _)) = self.entries.remove(&item) {
+            let bin = self.bin(hash);
+            if let Some(count) = self.in_bin.get_mut(&bin) {
+                *count -= 1;
+            }
+        }
     }
 
     fn order(&self) -> Vec<usize> {
-        let mut entries = self.entries.clone();
-        entries.sort_by_key(|(h, n, _)| (self.bin(*h), *n));
+        let mut entries: Vec<(usize, u64, usize)> = self
+            .entries
+            .iter()
+            .map(|(&item, &(h, n))| (self.bin(h), n, item))
+            .collect();
+        entries.sort_unstable();
         entries.into_iter().map(|(_, _, i)| i).collect()
     }
 }
@@ -615,10 +636,13 @@ pub(crate) fn tree_bin(what: &str) -> Error {
 fn reput(map: Vec<Keyed>, new_sample: impl Fn(&IdDetails) -> Option<String>) -> Result<Vec<Keyed>> {
     let mut entries: Vec<Option<Keyed>> = Vec::with_capacity(map.len());
     let mut model = HashMapOrder::new();
+    // The item of each key in the map; keys are unique.
+    let mut live: HashMap<IdDetails, usize> = HashMap::with_capacity(map.len());
     for entry in map {
         model
             .put(entry.details.java_hash(), entries.len())
             .ok_or_else(|| tree_bin("fingerprints"))?;
+        live.insert(entry.details.clone(), entries.len());
         entries.push(Some(entry));
     }
     for at in model.order() {
@@ -627,18 +651,17 @@ fn reput(map: Vec<Keyed>, new_sample: impl Fn(&IdDetails) -> Option<String>) -> 
         };
         let mut entry = entries[at].take().expect("each entry once");
         model.remove(at);
+        if live.get(&entry.details) == Some(&at) {
+            live.remove(&entry.details);
+        }
         entry.details.sample = Some(sample);
-        let equal = model.order().into_iter().find(|&i| {
-            entries[i]
-                .as_ref()
-                .is_some_and(|e| e.details == entry.details)
-        });
-        match equal {
-            Some(i) => entries[i] = Some(entry),
+        match live.get(&entry.details) {
+            Some(&i) => entries[i] = Some(entry),
             None => {
                 model
                     .put(entry.details.java_hash(), at)
                     .ok_or_else(|| tree_bin("fingerprints"))?;
+                live.insert(entry.details.clone(), at);
                 entries[at] = Some(entry);
             }
         }
@@ -650,14 +673,47 @@ fn reput(map: Vec<Keyed>, new_sample: impl Fn(&IdDetails) -> Option<String>) -> 
         .collect())
 }
 
-/// The first occurrence of `name` removed from `list`: `List.remove`.
-fn remove_first(list: &mut Vec<Option<String>>, name: Option<&str>) -> bool {
-    match list.iter().position(|s| s.as_deref() == name) {
-        Some(at) => {
-            list.remove(at);
-            true
+/// A list of names with `List.remove(name)` (the first occurrence) and
+/// `add` at the end, each in constant time: removed slots stay as holes
+/// and each name keeps its places in ascending order.
+struct NameList {
+    slots: Vec<Option<Option<String>>>,
+    places: HashMap<Option<String>, std::collections::VecDeque<usize>>,
+}
+
+impl NameList {
+    fn new(names: Vec<Option<String>>) -> Self {
+        let mut list = NameList {
+            slots: Vec::with_capacity(names.len()),
+            places: HashMap::with_capacity(names.len()),
+        };
+        for name in names {
+            list.push(name);
         }
-        None => false,
+        list
+    }
+
+    fn push(&mut self, name: Option<String>) {
+        self.places
+            .entry(name.clone())
+            .or_default()
+            .push_back(self.slots.len());
+        self.slots.push(Some(name));
+    }
+
+    /// `List.remove(name)`: true when a place held it.
+    fn remove_first(&mut self, name: Option<&str>) -> bool {
+        let key = name.map(str::to_owned);
+        let Some(at) = self.places.get_mut(&key).and_then(|q| q.pop_front()) else {
+            return false;
+        };
+        self.slots[at] = None;
+        true
+    }
+
+    /// The names left, in list order.
+    fn into_names(self) -> Vec<Option<String>> {
+        self.slots.into_iter().flatten().collect()
     }
 }
 
@@ -689,13 +745,13 @@ fn sample_set(map: &[Keyed]) -> Vec<Option<String>> {
 /// column names takes the second column's name; the names after the map
 /// must be unique together with the samples it leaves.
 pub fn remap_samples(map: Vec<Keyed>, pairs: &[Pair], option: &str) -> Result<Vec<Keyed>> {
-    let mut resulting = sample_set(&map);
+    let mut resulting = NameList::new(sample_set(&map));
     for (from, to) in pairs {
-        if remove_first(&mut resulting, Some(from)) {
+        if resulting.remove_first(Some(from)) {
             resulting.push(Some(to.clone()));
         }
     }
-    check_unique(option, &resulting)?;
+    check_unique(option, &resulting.into_names())?;
     let to_of = first_column_map(pairs);
     reput(map, |details| {
         let sample = details.sample.as_deref()?;
@@ -800,14 +856,13 @@ pub fn remap_files(map: Vec<Keyed>, file: &Path) -> Result<Vec<Keyed>> {
     for file in &files {
         set.insert(file);
     }
-    let mut resulting: Vec<Option<String>> =
-        set.iter().into_iter().map(|f| Some(f.to_owned())).collect();
+    let mut resulting = NameList::new(set.iter().into_iter().map(|f| Some(f.to_owned())).collect());
     for (file, sample) in &file_sample {
-        if remove_first(&mut resulting, Some(sample)) {
+        if resulting.remove_first(Some(sample)) {
             resulting.push(by_file.get(*file).cloned());
         }
     }
-    check_unique(option, &resulting)?;
+    check_unique(option, &resulting.into_names())?;
     reput(map, |details| by_file.get(&details.file).cloned())
 }
 
@@ -860,7 +915,11 @@ fn cross_check_grouped(
         found_non_zero: false,
         matrix: None,
     };
-    let mut lods = vec![vec![0.0; rhs.len()]; lhs.len()];
+    // The n x m LODs only for `MATRIX_OUTPUT`.
+    let mut lods = opts
+        .matrix
+        .as_ref()
+        .map(|_| vec![vec![0.0; rhs.len()]; lhs.len()]);
     for (row, l) in lhs.iter().enumerate() {
         for (col, r) in rhs.iter().enumerate() {
             let expected = opts.expect_all || lhs_individual[row] == rhs_individual[col];
@@ -880,16 +939,18 @@ fn cross_check_grouped(
             if pair.lod != 0.0 {
                 matched.found_non_zero = true;
             }
-            lods[row][col] = pair.lod;
+            if let Some(lods) = lods.as_mut() {
+                lods[row][col] = pair.lod;
+            }
         }
     }
-    if opts.matrix.is_some() {
+    if let Some(lods) = &lods {
         let keys = |side: &[Keyed]| -> Vec<String> {
             side.iter()
                 .map(|k| k.details.group.clone().unwrap_or_else(|| "null".to_owned()))
                 .collect()
         };
-        matched.matrix = Some(matrix_text(opts.by, &keys(&lhs), &keys(&rhs), &lods));
+        matched.matrix = Some(matrix_text(opts.by, &keys(&lhs), &keys(&rhs), lods));
     }
     Ok(matched)
 }
@@ -915,15 +976,23 @@ fn check_by_sample(
         Ok(order.into_iter().map(|i| keys[i].clone()).collect())
     };
     let mut samples = keys_in_order(&lhs)?;
+    let mut seen: std::collections::HashSet<String> = samples.iter().cloned().collect();
     for key in keys_in_order(&rhs)? {
-        if !samples.contains(&key) {
+        if seen.insert(key.clone()) {
             samples.push(key);
         }
     }
-    let find = |side: &'_ [Keyed], key: &str| -> Option<usize> {
-        side.iter()
-            .position(|k| k.details.group.as_deref() == Some(key))
+    // Each side's first entry of a group.
+    let index = |side: &[Keyed]| -> HashMap<String, usize> {
+        let mut at = HashMap::with_capacity(side.len());
+        for (i, k) in side.iter().enumerate() {
+            if let Some(group) = &k.details.group {
+                at.entry(group.clone()).or_insert(i);
+            }
+        }
+        at
     };
+    let (lhs_at, rhs_at) = (index(&lhs), index(&rhs));
     let mut matched = Matched {
         rows: Vec::new(),
         unexpected: 0,
@@ -931,7 +1000,7 @@ fn check_by_sample(
         matrix: None,
     };
     for sample in &samples {
-        let (Some(l), Some(r)) = (find(&lhs, sample), find(&rhs, sample)) else {
+        let (Some(&l), Some(&r)) = (lhs_at.get(sample), rhs_at.get(sample)) else {
             matched.unexpected += 1;
             continue;
         };

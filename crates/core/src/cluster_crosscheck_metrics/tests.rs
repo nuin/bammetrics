@@ -355,3 +355,36 @@ fn null_lod_and_other_class_sentences() {
             .is_empty()
     );
 }
+
+/// 2,000 groups of one sample, a chain of 2,000 groups and a hub linked to
+/// each of them: neighbour, root and cluster id lookups are each constant
+/// time. Measured at 95 ms in a debug build; the bound is 10
+/// times that.
+#[test]
+fn many_groups_cluster_in_linear_time() {
+    const N: usize = 2_000;
+    let mut rows: Vec<Vec<Value>> = Vec::new();
+    for i in 0..N {
+        rows.push(row(&format!("G{i}"), &format!("G{i}"), "10"));
+    }
+    for i in 0..N - 1 {
+        rows.push(row(&format!("C{i}"), &format!("C{}", i + 1), "10"));
+    }
+    for i in 0..N {
+        rows.push(row("HUB", &format!("C{i}"), "10"));
+    }
+    let started = std::time::Instant::now();
+    let out = cluster(&rows, 0.0).unwrap();
+    let elapsed = started.elapsed();
+    assert_eq!(out.len(), N + (N - 1) + N);
+    let clusters: std::collections::HashSet<i32> = out.iter().map(|r| r.cluster).collect();
+    assert_eq!(clusters.len(), N + 1);
+    assert_eq!(
+        out.iter().map(|r| r.size).max(),
+        Some(i32::try_from(N + 1).unwrap())
+    );
+    assert!(
+        elapsed < std::time::Duration::from_millis(1_000),
+        "{elapsed:?}"
+    );
+}

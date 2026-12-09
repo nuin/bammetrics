@@ -431,3 +431,51 @@ fn sample_file_map_refuses_one_file_twice() {
         format!("Duplicate key {uri} (attempted merging values A and B)")
     );
 }
+
+/// 5,000 samples per side, each side's samples in another order, then
+/// 5,000 renames: every lookup by sample or key is a hash lookup (10.4 s
+/// before the fix). Measured at 190 ms in a debug build; the bound is 10
+/// times that.
+#[test]
+fn many_samples_match_in_linear_time() {
+    const N: usize = 5_000;
+    let keyed = |sample: String, file: &str| Keyed {
+        details: IdDetails {
+            file: file.to_owned(),
+            sample: Some(sample.clone()),
+            ..IdDetails::default()
+        },
+        fp: Fingerprint::new(Some(sample)),
+    };
+    let left: Vec<Keyed> = (0..N).map(|i| keyed(format!("S{i}"), "left")).collect();
+    let right: Vec<Keyed> = (0..N)
+        .rev()
+        .map(|i| keyed(format!("S{i}"), "right"))
+        .collect();
+    let inv = invocation(&args(&["I=left.bam", "SECOND_INPUT=right.bam", &map_arg()]));
+    let opts = Options::from_invocation(&inv).unwrap();
+    let map = HaplotypeMap::read(Path::new(&fixture("map.haplotype_map.txt"))).unwrap();
+    let pairs: Vec<Pair> = (0..N).map(|i| (format!("S{i}"), format!("T{i}"))).collect();
+    let started = std::time::Instant::now();
+    let matched = check_by_sample(&opts, &map, left.clone(), right).unwrap();
+    let renamed = remap_samples(left, &pairs, "INPUT_SAMPLE_MAP").unwrap();
+    let elapsed = started.elapsed();
+    assert_eq!(matched.rows.len(), N);
+    assert!(
+        matched
+            .rows
+            .iter()
+            .all(|r| r.left_group_value == r.right_group_value)
+    );
+    assert_eq!(renamed.len(), N);
+    assert!(renamed.iter().all(|k| {
+        k.details
+            .sample
+            .as_deref()
+            .is_some_and(|s| s.starts_with('T'))
+    }));
+    assert!(
+        elapsed < std::time::Duration::from_millis(2_000),
+        "{elapsed:?}"
+    );
+}

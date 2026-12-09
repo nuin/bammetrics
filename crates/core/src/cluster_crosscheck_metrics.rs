@@ -26,7 +26,7 @@
 //! as Picard does. Without `OUTPUT` Picard clusters and then fails with a
 //! `NullPointerException`: bammetrics refuses it before the read.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::check_fingerprint::assert_readable;
 use crate::compare_metrics::reader::read_doc;
@@ -168,6 +168,8 @@ struct Graph {
     index: HashMap<Option<String>, usize>,
     nodes: Vec<Option<String>>,
     neighbours: Vec<Vec<usize>>,
+    /// Each node's neighbours as a set, beside the ordered list.
+    neighbour_sets: Vec<HashSet<usize>>,
 }
 
 impl Graph {
@@ -177,12 +179,13 @@ impl Graph {
         }
         self.nodes.push(value.clone());
         self.neighbours.push(Vec::new());
+        self.neighbour_sets.push(HashSet::new());
         self.index.insert(value.clone(), self.nodes.len() - 1);
         self.nodes.len() - 1
     }
 
     fn add_neighbour(&mut self, from: usize, to: usize) {
-        if !self.neighbours[from].contains(&to) {
+        if self.neighbour_sets[from].insert(to) {
             self.neighbours[from].push(to);
         }
     }
@@ -196,12 +199,20 @@ impl Graph {
     }
 }
 
-/// The root of `node` in `parent`.
-fn find(parent: &[usize], mut node: usize) -> usize {
-    while parent[node] != node {
-        node = parent[node];
+/// The root of `node` in `parent`, each node on the way then pointed at
+/// the root. The root is the one Picard's `find` gives: only paths shorten.
+fn find(parent: &mut [usize], node: usize) -> usize {
+    let mut root = node;
+    while parent[root] != root {
+        root = parent[root];
     }
-    node
+    let mut at = node;
+    while parent[at] != root {
+        let next = parent[at];
+        parent[at] = root;
+        at = next;
+    }
+    root
 }
 
 /// `clusterMetrics`: `rows` hold the 19 `CrosscheckMetric` fields each.
@@ -229,18 +240,19 @@ pub fn cluster(rows: &[Vec<Value>], threshold: f64) -> Result<Vec<Clustered>> {
         index,
         nodes,
         neighbours,
+        ..
     } = graph;
     let count = nodes.len();
     let mut parent: Vec<usize> = (0..count).collect();
     for (i, list) in neighbours.iter().enumerate() {
         for &j in list {
-            let (r1, r2) = (find(&parent, j), find(&parent, i));
+            let (r1, r2) = (find(&mut parent, j), find(&mut parent, i));
             if r1 != r2 {
                 parent[r1] = r2;
             }
         }
     }
-    let root: Vec<usize> = (0..count).map(|i| find(&parent, i)).collect();
+    let root: Vec<usize> = (0..count).map(|i| find(&mut parent, i)).collect();
     let mut size = vec![0i32; count];
     for &r in &root {
         size[r] += 1;
@@ -250,8 +262,9 @@ pub fn cluster(rows: &[Vec<Value>], threshold: f64) -> Result<Vec<Clustered>> {
     let m1 = hash_map_order_checked(&node_hashes).ok_or_else(|| tree_bin("group values"))?;
     // Map 2: `groupingBy` the cluster id, a new id first in its bin.
     let mut ids: Vec<usize> = Vec::new();
+    let mut seen_ids: HashSet<usize> = HashSet::new();
     for &node in &m1 {
-        if !ids.contains(&root[node]) {
+        if seen_ids.insert(root[node]) {
             ids.push(root[node]);
         }
     }
@@ -278,8 +291,7 @@ pub fn cluster(rows: &[Vec<Value>], threshold: f64) -> Result<Vec<Clustered>> {
     for i in m3 {
         let id = ids[i];
         let mut kept: Vec<Clustered> = Vec::new();
-        let mut seen: std::collections::HashSet<Vec<Option<String>>> =
-            std::collections::HashSet::new();
+        let mut seen: HashSet<Vec<Option<String>>> = HashSet::new();
         for &n in members.get(&id).map_or(&[][..], Vec::as_slice) {
             let row = Clustered {
                 cluster: i32::try_from(id).unwrap_or(i32::MAX),
