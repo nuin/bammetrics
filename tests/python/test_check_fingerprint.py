@@ -2,9 +2,10 @@
 Picard face on tests/data/fingerprint (p0.bam with two read groups, p1.bam with one,
 people.vcf with P0, P1 and P2, map.haplotype_map.txt). The function returns one entry per
 file written (`file`, `rows`), no entry when the expected sample is not in GENOTYPES, and
-raises nothing for an exit status: the command line exits 1 (expected sample not found,
-no file) or 2 (no valid check, both files written). The byte comparisons need
-target/release/bammetrics."""
+raises nothing for an exit status: the returned Rows carries it in .exit_code, the code
+the command line exits with: 1 (expected sample not found, no file) or 2 (no valid check,
+both files written). The byte comparisons need target/release/bammetrics."""
+import pickle
 import subprocess
 from pathlib import Path
 
@@ -29,7 +30,7 @@ def body(path):
 @needs_cli
 def test_function_equals_verb(tmp_path):
     rows = bm.check_fingerprint(BAM, genotypes=VCF, haplotype_map=MAP, output=tmp_path / "py")
-    assert rows
+    assert rows and isinstance(rows, bm.Rows) and rows.exit_code == 0
     verb = subprocess.run([CLI, "check-fingerprint", BAM, "-G", VCF, "-H", MAP,
                            "-o", tmp_path / "verb"], capture_output=True, text=True)
     assert verb.returncode == 0, verb.stderr
@@ -62,11 +63,15 @@ def test_check_fingerprint_rows_and_files(tmp_path):
 
 @needs_cli
 def test_not_found_returns_no_rows(tmp_path):
-    """An expected sample that GENOTYPES lacks: no file, no row, no exception (the
-    command line exits EXIT_CODE_WHEN_EXPECTED_SAMPLE_NOT_FOUND, 1 by default)."""
+    """An expected sample that GENOTYPES lacks: no file, no row, no exception; .exit_code
+    is EXIT_CODE_WHEN_EXPECTED_SAMPLE_NOT_FOUND, 1 by default, as the command line exits."""
     rows = bm.check_fingerprint(BAM, genotypes=VCF, haplotype_map=MAP, output=tmp_path / "nf",
                                 expected_sample_alias="NOBODY")
-    assert rows == []
+    assert rows == [] and rows.exit_code == 1
+    custom = bm.check_fingerprint(BAM, genotypes=VCF, haplotype_map=MAP, output=tmp_path / "nf",
+                                  expected_sample_alias="NOBODY",
+                                  exit_code_when_expected_sample_not_found=7)
+    assert custom == [] and custom.exit_code == 7
     assert list(tmp_path.iterdir()) == []
     done = subprocess.run([CLI, "check-fingerprint", BAM, "-G", VCF, "-H", MAP, "-o", tmp_path / "nf",
                            "--expected-sample-alias", "NOBODY",
@@ -79,13 +84,19 @@ def test_not_found_returns_no_rows(tmp_path):
 def test_no_valid_checks_writes_both_files_and_raises_nothing(tmp_path):
     """A one-person BAM against a GENOTYPES file of several people, the expected sample
     the other person: Picard's empty fingerprint of an unread sample ranks first, every
-    LOD is 0 and the command line exits 2 after both files. Python returns the rows."""
+    LOD is 0 and the command line exits 2 after both files. Python returns the rows with
+    .exit_code 2, or 0 under EXIT_CODE_WHEN_NO_VALID_CHECKS=0."""
     done = subprocess.run([CLI, "check-fingerprint", BAM, "-G", VCF, "-H", MAP, "-o", tmp_path / "cli",
                            "--expected-sample-alias", "P0"], capture_output=True, text=True)
     rows = bm.check_fingerprint(BAM, genotypes=VCF, haplotype_map=MAP, output=tmp_path / "py",
                                 expected_sample_alias="P0")
-    assert done.returncode == 2
+    assert done.returncode == 2 and rows.exit_code == 2
     assert [r["LOD_EXPECTED_SAMPLE"] for r in rows[0]["rows"]] == [0]
+    zero = bm.check_fingerprint(BAM, genotypes=VCF, haplotype_map=MAP, output=tmp_path / "zero",
+                                expected_sample_alias="P0", exit_code_when_no_valid_checks=0)
+    assert zero.exit_code == 0 and [e["rows"] for e in zero] == [e["rows"] for e in rows]
+    copied = pickle.loads(pickle.dumps(rows))
+    assert isinstance(copied, bm.Rows) and copied == rows and copied.exit_code == 2
     assert rows[1]["rows"] == []
     assert (tmp_path / f"py{SUMMARY}").exists() and (tmp_path / f"py{DETAIL}").exists()
     assert body(tmp_path / f"py{SUMMARY}") == body(tmp_path / f"cli{SUMMARY}")

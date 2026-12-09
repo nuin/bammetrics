@@ -2,7 +2,7 @@
 tools from Python, against the verb and the Picard face on tests/data/fingerprint. Both
 return no rows and write one file: the VCF (with its index) or the lifted map. The command
 line of LiftOverHaplotypeMap exits 101 when a SNP did not lift, after writing the map;
-Python raises nothing for it. The byte comparisons need target/release/bammetrics."""
+Python raises nothing for it and returns it as .exit_code of the Rows. The byte comparisons need target/release/bammetrics."""
 import gzip
 import subprocess
 from pathlib import Path
@@ -61,18 +61,22 @@ def test_lift_over_function_equals_verb(tmp_path):
 @needs_cli
 def test_lift_over_status_101_writes_file(tmp_path):
     """Some SNP of the map falls in a gap of lift.chain: the command line exits 101 after
-    OUTPUT is written, and the function writes the same file and raises nothing."""
+    OUTPUT is written, and the function writes the same file, raises nothing and returns
+    .exit_code 101; a complete lift returns 0."""
     done = subprocess.run([CLI, "lift-over-haplotype-map", MAP, "--sequence-dictionary", DICT,
                            "--chain", CHAIN, "-o", tmp_path / "verb.txt"],
                           capture_output=True, text=True)
     assert done.returncode == 101, done.stderr
     assert (tmp_path / "verb.txt").exists()
-    assert bm.lift_over_haplotype_map(MAP, output=tmp_path / "py.txt", sequence_dictionary=DICT,
-                                      chain=CHAIN) == []
+    lifted = bm.lift_over_haplotype_map(MAP, output=tmp_path / "py.txt", sequence_dictionary=DICT,
+                                        chain=CHAIN)
+    assert lifted == [] and lifted.exit_code == 101
     assert lines(tmp_path / "py.txt") == lines(tmp_path / "verb.txt")
     complete = subprocess.run([CLI, "lift-over-haplotype-map", MAP, "--sequence-dictionary", DICT,
                                "--chain", CHAIN_ALL, "-o", tmp_path / "all.txt"], capture_output=True)
     assert complete.returncode == 0
+    assert bm.lift_over_haplotype_map(MAP, output=tmp_path / "py_all.txt", sequence_dictionary=DICT,
+                                      chain=CHAIN_ALL).exit_code == 0
     assert len(lines(tmp_path / "py.txt")) < len(lines(tmp_path / "all.txt"))
 
 

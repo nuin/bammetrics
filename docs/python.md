@@ -42,6 +42,15 @@ The keywords of `qc`, `check` and `report` are the command's long flags in snake
   (every registry function that reads a BAM, such as
   `collect_quality_yield_metrics(cram, reference_sequence="ref.fa")`). Without it the
   call raises the command's error (`a CRAM input needs REFERENCE_SEQUENCE (R)`).
+- Every registry function returns a `Rows`, a `list` of its rows (or of one
+  `{"file", "rows"}` entry per file written) whose `exit_code` is the code the command
+  line exits with once the files are written. A status is not raised (docs/07 D460):
+  `check_fingerprint` returns no row and `exit_code`
+  `exit_code_when_expected_sample_not_found` (1 by default) when the expected sample is
+  not in `genotypes`, and both files with `exit_code_when_no_valid_checks` (2) when no
+  check is valid; `lift_over_haplotype_map` writes the map and returns `exit_code` 101
+  when a SNP did not lift. Check `rows.exit_code` after an identity check: an empty list
+  alone does not tell a missing sample from a tool with no row.
 - `mark_duplicates(bam, *, output, metrics_file, ...)` is the one registry function whose
   `output` is not the metrics file: `output` is the marked BAM and `metrics_file` the
   `DuplicationMetrics` file. Both are required; a list of BAMs is several `INPUT`s. It
@@ -344,7 +353,7 @@ A tap that fails fails alone: the other steps finish. A transform or `write` tha
 
 Every function raised `ValueError` and `OSError` before 0.15.0, and the new classes subclass them, so `except ValueError` and `except OSError` keep working.
 
-Every class copies and pickles (`copy.deepcopy`, `pickle`, a `ProcessPoolExecutor` argument, result or exception): `Tool`, `PresetInfo`, the errors, `Verdict` (through its `verdict.json` text), `Check`, `Step` (through its verb and keywords, checked again when rebuilt), `Stage` and `Run` (with its parsed files and its stages, so `_repr_html_` renders after unpickling).
+Every class copies and pickles (`copy.deepcopy`, `pickle`, a `ProcessPoolExecutor` argument, result or exception): `Tool`, `PresetInfo`, `Rows` (with its `exit_code`), the errors, `Verdict` (through its `verdict.json` text), `Check`, `Step` (through its verb and keywords, checked again when rebuilt), `Stage` and `Run` (with its parsed files and its stages, so `_repr_html_` renders after unpickling).
 
 ## Threads and the GIL
 

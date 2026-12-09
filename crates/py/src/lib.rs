@@ -797,13 +797,16 @@ fn keyword_arguments(tool: &Tool, kwargs: Option<&Bound<'_, PyDict>>) -> PyResul
 /// With `output=` the Picard metrics file is written as well, and a tool
 /// with further files (`CollectGcBiasMetrics` `summary_output=`) writes them
 /// too. A tool with no `OUTPUT` file of its own (`CollectMultipleMetrics`)
-/// returns one dict per file written: `file` and `rows`.
+/// returns one dict per file written: `file` and `rows`. The list is a
+/// `Rows`, whose `exit_code` is `ToolOutput::status`, the code the command
+/// line exits with (`CheckFingerprint` 1 or 2, `LiftOverHaplotypeMap` 101);
+/// a status is not raised (docs/07 D460).
 fn run_registered<'py>(
     py: Python<'py>,
     tool: &'static Tool,
     args: &Bound<'py, PyTuple>,
     kwargs: Option<&Bound<'py, PyDict>>,
-) -> PyResult<Bound<'py, PyList>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let mut options: Vec<String> = Vec::new();
     if tool.takes_input() {
         // A list of paths is several INPUT options
@@ -843,17 +846,20 @@ fn run_registered<'py>(
             })
         })
         .map_err(|e| py_error(&e))?;
-    if let Some(main) = &output.main {
-        return rows_as_dicts(py, main);
-    }
-    let files = PyList::empty(py);
-    for (path, file) in &output.extra {
-        let dict = PyDict::new(py);
-        dict.set_item("file", path.to_string_lossy())?;
-        dict.set_item("rows", rows_as_dicts(py, file)?)?;
-        files.append(dict)?;
-    }
-    Ok(files)
+    let rows = match &output.main {
+        Some(main) => rows_as_dicts(py, main)?,
+        None => {
+            let files = PyList::empty(py);
+            for (path, file) in &output.extra {
+                let dict = PyDict::new(py);
+                dict.set_item("file", path.to_string_lossy())?;
+                dict.set_item("rows", rows_as_dicts(py, file)?)?;
+                files.append(dict)?;
+            }
+            files
+        }
+    };
+    verbs::rows_class(py).call1((rows, output.status))
 }
 
 /// Add one function per registered tool, named after its Picard class in

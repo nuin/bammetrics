@@ -100,7 +100,7 @@ docs/07 D370 to D384), and the mate-CIGAR duplicate markers
 and 104, 0.42.0, wave W25; docs/chaining.md section 41, docs/07 D403 to D426), and the
 haplotype map tools `ConvertHaplotypeDatabaseToVcf` and `LiftOverHaplotypeMap` with
 `CheckFingerprint` (tools 105 to 107, 0.43.0, wave W26; docs/chaining.md section 42, docs/07
-D427 to D459).
+D427 to D460).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:

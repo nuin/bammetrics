@@ -1273,7 +1273,7 @@ pub fn python_stub(tool: &Tool) -> String {
     for param in params {
         text.push_str(&format!("    {param},\n"));
     }
-    text.push_str(&format!(") -> list[{}]:\n", python_row_type(tool)));
+    text.push_str(&format!(") -> Rows[{}]:\n", python_row_type(tool)));
     let mut doc = wrap(&format!("{}: {}", tool.name, tool.summary), "    ", 88);
     doc[0] = format!("    \"\"\"{}", doc[0].trim_start());
     let last = doc.len() - 1;
@@ -1302,8 +1302,8 @@ fn python_row_type(tool: &Tool) -> &'static str {
 /// between [`STUB_BEGIN`] and [`STUB_END`].
 pub fn python_stubs() -> String {
     let mut text = format!(
-        "{STUB_BEGIN}\n# Each returns its rows as dicts keyed by Picard's column names; output= also \
-         writes the files.\n"
+        "{STUB_BEGIN}\n# Each returns its rows as dicts keyed by Picard's column names in a Rows, \
+         whose .exit_code is the command's exit code; output= also writes the files.\n"
     );
     for tool in TOOLS {
         text.push('\n');
