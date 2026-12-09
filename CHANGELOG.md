@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.45.0
+
+Wave W28: Picard's seeded fingerprint tools ExtractFingerprint, IdentifyContaminant and CalculateFingerprintMetrics. Filled by the last task of the wave.
+
 ## 0.44.0
 
 Wave W27: Picard's crosscheck family, the Picard tools CrosscheckFingerprints, CrosscheckReadGroupFingerprints and ClusterCrosscheckMetrics. 110 registry tools (107 at 0.43.0). Decisions D461 to D487 in docs/07. `chain_positions.rs` lists 64 steps and 46 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 79 names. `picard_fields.tsv` is unchanged: it already held both classes.
