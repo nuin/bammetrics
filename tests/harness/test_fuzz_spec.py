@@ -209,11 +209,42 @@ def test_old_commands_keep_their_draws():
     assert [c[0] for c in commands] == [
         "CollectMultipleMetrics", "CollectDuplicateMetrics", "EstimateLibraryComplexity",
         "MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar",
-        fuzz.UMI_TOOL, fuzz.REPLICATE_TOOL, fuzz.FINGERPRINT_TOOL]
-    assert commands[-2][2][0] == "V=d/example.vcf"
-    assert commands[-1][2][:2] == ["G=d/example_genotypes.vcf", "H=d/example.haplotype_map.txt"]
+        fuzz.UMI_TOOL, fuzz.REPLICATE_TOOL, fuzz.FINGERPRINT_TOOL, *fuzz.CROSSCHECK_TOOLS]
+    assert commands[6][2][0] == "V=d/example.vcf"
+    assert commands[7][2][:2] == ["G=d/example_genotypes.vcf", "H=d/example.haplotype_map.txt"]
     again = fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))
     assert again[:6] == commands[:6]
+
+
+def test_crosscheck_draws_nothing():
+    """The two crosscheck commands take CROSSCHECK_BY from a hash of the example, so the
+    generator state after `random_commands` is the one it had before the commands were added
+    (ruling R29): earlier commands and cache keys stay."""
+    rng = random.Random(9)
+    state, shared = rng.getstate(), random.getstate()
+    commands = fuzz.crosscheck_commands(rng, Path("a.bam"), Path("d/ref.fa"))
+    assert rng.getstate() == state and random.getstate() == shared
+    assert [c[0] for c in commands] == list(fuzz.CROSSCHECK_TOOLS)
+    for tool, key, args in commands:
+        assert key == "O"
+        assert args[0] == "H=d/example.haplotype_map.txt"
+    by = commands[0][2][1].split("=")
+    assert by[0] == "CROSSCHECK_BY" and by[1] in ("FILE", "SAMPLE", "LIBRARY", "READGROUP")
+    assert commands[1][2][1:] in ([], ["CROSSCHECK_LIBRARIES=true"], ["CROSSCHECK_SAMPLES=true"])
+    assert commands == fuzz.crosscheck_commands(random.Random(1), Path("a.bam"), Path("d/ref.fa"))
+    ends = fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))[-2:]
+    assert [c[0] for c in ends] == list(fuzz.CROSSCHECK_TOOLS)
+
+
+def test_crosscheck_tools_read_known_groups_and_exit_with_files():
+    spec = fuzz.random_spec(random.Random(17))
+    for tool in fuzz.CROSSCHECK_TOOLS:
+        assert fuzz.input_spec(tool, spec).sam_text() == \
+            fuzz.input_spec(fuzz.FINGERPRINT_TOOL, spec).sam_text()
+        assert fuzz.wrote_with_status(tool, 1, ["out"])
+        assert not fuzz.wrote_with_status(tool, 1, [])
+        assert not fuzz.wrote_with_status(tool, 2, ["out"])
+    assert fuzz.wrote_with_status(fuzz.FINGERPRINT_TOOL, 2, ["out"])
 
 
 def fingerprint_snps(spec):
