@@ -93,6 +93,9 @@ const CHECKS: &[(&str, Check)] = &[
     (crate::independent_replicate::TOOL.name, |inv| {
         crate::independent_replicate::Options::from_invocation(inv).map(drop)
     }),
+    (crate::check_fingerprint::TOOL.name, |inv| {
+        crate::check_fingerprint::Options::from_invocation_reading(inv, true).map(drop)
+    }),
 ];
 
 /// Parse the options of `tool` as its collector would, and build nothing.

@@ -372,6 +372,7 @@ impl Report {
                 ),
                 (opts.path(DETAIL_EXTENSION), details),
             ],
+            status: 0,
         }
     }
 }

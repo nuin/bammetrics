@@ -66,7 +66,7 @@ import struct
 import subprocess
 import tempfile
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from cases import BAMMETRICS
@@ -652,3 +652,70 @@ def compare_idx(picard_idx, ours_idx):
         problems.append(f"the index differs after the header at byte {at} "
                         f"(Picard {len(a)} bytes, ours {len(b)})")
     return problems
+
+
+# --- tier C: numeric columns equal at the 6th digit --------------------------------
+
+@dataclass
+class TierC:
+    """Cell counts of `compare_metrics_tier_c`: cells equal as printed, Doubles one
+    unit apart in the last printed digit (`near_cells`: row key, column, Picard's text,
+    bammetrics' text), and cells that differ more (`bad_cells`, same shape; an empty
+    list is a pass). `problems` holds structure differences (class, columns, row
+    counts, row order)."""
+    exact_cells: int = 0
+    near_cells: list = field(default_factory=list)
+    bad_cells: list = field(default_factory=list)
+    problems: list = field(default_factory=list)
+
+
+_DOUBLE_TEXT = re.compile(r"-?\d+\.\d+(?:[eE][-+]?\d+)?")
+_INTEGER_TEXT = re.compile(r"-?\d+")
+
+
+def tier_c_cell(picard, ours):
+    """"exact", "near" or "bad" for one printed cell. Strings, integers and `?` must
+    be equal. A Double (a printed fraction on either side) is "near" when the two
+    values are one unit of the 6th fraction digit apart, the last digit Picard prints."""
+    if picard == ours:
+        return "exact"
+    if _INTEGER_TEXT.fullmatch(picard) and _INTEGER_TEXT.fullmatch(ours):
+        return "bad"
+    if not ((_DOUBLE_TEXT.fullmatch(picard) or _INTEGER_TEXT.fullmatch(picard))
+            and (_DOUBLE_TEXT.fullmatch(ours) or _INTEGER_TEXT.fullmatch(ours))):
+        return "bad"
+    return "near" if abs(float(picard) - float(ours)) <= 1.5e-6 else "bad"
+
+
+def compare_metrics_tier_c(picard_path, ours_path, key_columns):
+    """Two Picard-format metrics files cell by cell under the tier C rule (R24): class,
+    columns, row count and row order equal; strings and integers equal; Doubles equal as
+    printed or one unit apart in the last printed digit. Rows are named by the values of
+    `key_columns`. Returns `TierC`."""
+    picard, ours = parse_picard_metrics(picard_path), parse_picard_metrics(ours_path)
+    result = TierC()
+    if picard.metrics_class != ours.metrics_class:
+        result.problems.append(f"class: Picard {picard.metrics_class!r}, "
+                               f"bammetrics {ours.metrics_class!r}")
+    if picard.columns != ours.columns:
+        result.problems.append(f"columns: Picard {picard.columns}, bammetrics {ours.columns}")
+        return result
+    if len(picard.rows) != len(ours.rows):
+        result.problems.append(f"row count: Picard {len(picard.rows)}, "
+                               f"bammetrics {len(ours.rows)}")
+        return result
+    for p, o in zip(picard.rows, ours.rows):
+        key = tuple(p.get(c, "") for c in key_columns)
+        if key != tuple(o.get(c, "") for c in key_columns):
+            result.problems.append(f"row order: Picard row {key}, "
+                                   f"bammetrics row {tuple(o.get(c, '') for c in key_columns)}")
+            continue
+        for column in picard.columns:
+            verdict = tier_c_cell(p[column], o[column])
+            if verdict == "exact":
+                result.exact_cells += 1
+            elif verdict == "near":
+                result.near_cells.append((key, column, p[column], o[column]))
+            else:
+                result.bad_cells.append((key, column, p[column], o[column]))
+    return result

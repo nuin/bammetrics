@@ -1,0 +1,4 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:100000
+@SQ	SN:chr2	LN:100
+chr1	1101	rs1		T	0.3

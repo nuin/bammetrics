@@ -626,6 +626,67 @@ pub const VERBS: &[Verb] = &[
         )
     },
     Verb {
+        input: "MAP",
+        about: Some(
+            "writes a haplotype map (text, or the VCF form for a .vcf, .vcf.gz or .bcf name) as \
+             the VCF form against -R, as Picard's ConvertHaplotypeDatabaseToVcf does: one \
+             record per SNP, ALT the allele that matches the reference, blocks of two SNPs or \
+             more phased with PS the block's first position; -o gets a .tbi beside a .vcf.gz \
+             and an .idx beside a .vcf (which needs the .dict beside -R). A .bcf is refused.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["REFERENCE_SEQUENCE"],
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "the VCF's one sample is HetGenotypeForPhasing"),
+        ],
+        ..verb(
+            "convert-haplotype-database-to-vcf",
+            "ConvertHaplotypeDatabaseToVcf",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "MAP",
+        about: Some(
+            "lifts a haplotype map (text, or the VCF form for a .vcf, .vcf.gz or .bcf name) \
+             through a UCSC chain file onto the dictionary of --sequence-dictionary, as \
+             Picard's LiftOverHaplotypeMap does: each SNP lifted as one base, alleles, MAF and \
+             panels kept (a minus-strand chain complements nothing), each block's anchor its \
+             lowest lifted SNP. -o gets the lifted map as text, block-compressed for a .gz \
+             name. Exits 101 once -o is written when any SNP did not lift.",
+        ),
+        writes: "MAP",
+        reads_stdin: false,
+        reads: &["SEQUENCE_DICTIONARY", "CHAIN"],
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "a haplotype map has no sample"),
+        ],
+        ..verb(
+            "lift-over-haplotype-map",
+            "LiftOverHaplotypeMap",
+            Files::Bam,
+        )
+    },
+    Verb {
+        about: Some(
+            "checks the identity of the input against the expected sample of --genotypes, as \
+             Picard's CheckFingerprint does: the reads of each read group (or one sample of a \
+             VCF input, a name not ending .bam, .sam or .cram) over the haplotype blocks of \
+             --haplotype-map; PREFIX.fingerprinting_summary_metrics gets one row per read \
+             group with the LOD of the expected sample, PREFIX.fingerprinting_detail_metrics \
+             one row per block. Exits 1 with no file when the expected sample is not in \
+             --genotypes, and 2 after both files when every LOD is 0.",
+        ),
+        reads: &["GENOTYPES", "HAPLOTYPE_MAP"],
+        ..with_input(
+            verb("check-fingerprint", "CheckFingerprint", Files::Prefix),
+            "BAM or VCF",
+        )
+    },
+    Verb {
         about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
@@ -1895,7 +1956,9 @@ impl Verb {
                 status.map_err(core)?,
             )
         } else {
-            ((tool.run)(&inv).map_err(core)?, 0)
+            let output = (tool.run)(&inv).map_err(core)?;
+            let status = output.status;
+            (output, status)
         };
         if !quiet {
             for note in &inv.notes {
@@ -2248,9 +2311,14 @@ impl Verb {
                     }
                     (None, Some(stem)) => {
                         let path = Path::new(".").join(&stem);
-                        // SplitVcfs writes no file of its own under the
-                        // prefix: with both outputs named it uses none.
-                        let every_file_named = self.class == bammetrics_core::split_vcfs::TOOL.name
+                        // SplitVcfs and CheckFingerprint write no file of
+                        // their own under the prefix: with both outputs
+                        // named they use none.
+                        let every_file_named = [
+                            bammetrics_core::split_vcfs::TOOL.name,
+                            bammetrics_core::check_fingerprint::TOOL.name,
+                        ]
+                        .contains(&self.class)
                             && file_extensions(self.class).unwrap_or_default().iter().all(
                                 |(option, _)| {
                                     picard.iter().any(|a| {

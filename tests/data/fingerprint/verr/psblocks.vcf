@@ -1,0 +1,10 @@
+##fileformat=VCFv4.2
+##INFO=<ID=AF,Number=A,Type=Float,Description="x">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="g">
+##FORMAT=<ID=PS,Number=1,Type=String,Description="p">
+##contig=<ID=chr1,length=100000>
+##contig=<ID=chr2,length=100>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1
+chr1	1101	rs1	A	T	.	.	AF=0.3	GT:PS	1|0:7
+chr1	1200	rs3	C	T	.	.	AF=0.25	GT:PS	0|1:7
+chr1	1309	.	A	G	.	.	AF=0.3	GT	0/1

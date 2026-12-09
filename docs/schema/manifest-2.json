@@ -84,7 +84,8 @@
         "error": {"type": ["string", "null"]},
         "skipped": {"description": "True when this run kept the record of the run before.", "type": "boolean"},
         "started": {"type": "string"},
-        "seconds": {"type": "number", "minimum": 0}
+        "seconds": {"type": "number", "minimum": 0},
+        "exit": {"description": "The exit code its tool gave once its files were written (CheckFingerprint 2, no valid checks), absent when 0; a run that skips the step under --resume exits with it.", "type": "integer", "minimum": 1, "maximum": 255}
       },
       "additionalProperties": false
     }

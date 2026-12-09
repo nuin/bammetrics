@@ -1,0 +1,40 @@
+## argv
+LiftOverHaplotypeMap
+I=tests/data/fingerprint/map.haplotype_map.txt
+CHAIN=tests/data/fingerprint/lift_all.chain
+SD=tests/data/fingerprint/lift_target.dict
+O=OUT/lifted.txt
+## exit
+0
+## stdout
+## stderr
+## file lifted.txt
+@HD	VN:1.6
+@SQ	SN:chr1	LN:100000
+@SQ	SN:chrB	LN:39690
+#CHROMOSOME	POSITION	NAME	MAJOR_ALLELE	MINOR_ALLELE	MAF	ANCHOR_SNP	PANELS
+chr1	2427	rs1	T	A	0.3024		p2,p3,p4
+chr1	10529	rs2	G	A	0.2832		
+chr1	10895	rs3	T	C	0.2832	rs2	
+chr1	18647	rs4	G	A	0.123457		p1,p3,p4
+chr1	18838	rs5	G	T	0.4776	rs4	
+chr1	19046	rs6	C	G	0.4776	rs4	p1,p2
+chr1	26040	rs7	A	C	0.4338		p1,p4
+chr1	30923	rs8	C	G	0.2742		
+chr1	31112	rs9	T	G	0.2742	rs8	
+chr1	31341	rs10	G	C	0.2742	rs8	p1,p2,p3
+chr1	31558	rs11	C	G	0.2742	rs8	
+chr1	35797	rs12	C	T	0.2455		
+chr1	36072	rs13	G	T	0.2455	rs12	
+chr1	50284	rs14	G	A	0.4439		
+chr1	57950	rs15	C	A	0.4177		
+chr1	57993	rs16	C	G	0.4177	rs15	
+chr1	58209	rs17	A	G	0.4177	rs15	
+chrB	3716	rs25	A	G	0.4516		
+chrB	3848	rs24	G	A	0.4516	rs25	p1,p3
+chrB	9568	rs23	C	T	0.1487		p1,p3
+chrB	9957	rs22	G	C	0.1124	rs23	
+chrB	10102	rs21	A	G	0.1124	rs23	
+chrB	24251	rs20	G	T	0.3317		
+chrB	37217	rs19	T	G	0.361208		
+chrB	37589	rs18	C	G	0.361	rs19	

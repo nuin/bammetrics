@@ -141,6 +141,41 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("SG_WS", "tests/data/sort_gff/ws.gff3"),
     ("SG_TRAILING", "tests/data/sort_gff/b_fail.gff3"),
     ("SG_NO_VERSION", "tests/data/sort_gff/d_fail.gff3"),
+    ("HM_MAP", "tests/data/fingerprint/map.haplotype_map.txt"),
+    (
+        "HM_MAP_GZ",
+        "tests/data/fingerprint/map.haplotype_map.txt.gz",
+    ),
+    ("HM_VCF", "tests/data/fingerprint/map.vcf"),
+    ("HM_REF", "tests/data/fingerprint/ref.fa"),
+    ("HM_NOHEADER", "tests/data/fingerprint/err/noheader.txt"),
+    ("HM_DUPLOCUS", "tests/data/fingerprint/err/duplocus.txt"),
+    (
+        "HM_REFMISMATCH",
+        "tests/data/fingerprint/err/refmismatch.txt",
+    ),
+    ("HM_VCF_INDEL", "tests/data/fingerprint/verr/indel.vcf"),
+    ("HM_LIFT_CHAIN", "tests/data/fingerprint/lift.chain"),
+    ("HM_LIFT_ALL_CHAIN", "tests/data/fingerprint/lift_all.chain"),
+    ("HM_LIFT_DICT", "tests/data/fingerprint/lift_target.dict"),
+    ("FP_P0_CRAM", "tests/data/fingerprint/p0.cram"),
+    ("FP_P0", "tests/data/fingerprint/p0.bam"),
+    ("FP_P1", "tests/data/fingerprint/p1.bam"),
+    ("FP_NORG", "tests/data/fingerprint/norg.bam"),
+    ("FP_QUERYNAME", "tests/data/fingerprint/queryname.bam"),
+    ("FP_PEOPLE_PL", "tests/data/fingerprint/people_pl.vcf.gz"),
+    ("FP_PEOPLE", "tests/data/fingerprint/people.vcf"),
+    ("FP_PROBE_IN", "tests/data/fingerprint/probe/in.sam"),
+    ("FP_PROBE_MAP", "tests/data/fingerprint/probe/map.txt"),
+    ("FP_PROBE_BADG", "tests/data/fingerprint/probe/badg.vcf"),
+    (
+        "FP_PROBE_NOCONTIG",
+        "tests/data/fingerprint/probe/nocontig.vcf",
+    ),
+    (
+        "HM_SPLITBLOCK",
+        "tests/data/fingerprint/lift_split.haplotype_map.txt",
+    ),
     ("ZC_BAD_PED", "tests/data/zcall/bad.ped"),
     ("ZC_MAP", "tests/data/zcall/z.map"),
     ("ZC_THR", "tests/data/zcall/z.thresholds"),
@@ -1930,6 +1965,68 @@ pub const REPLICATE_CASES: &[Case] = &[
     case!("error_chain_irm_queryname", "chain", "IRM_SETS", "-o", "OUT/s", "+", "sort-sam", "--sort-order", "queryname", "+", "independent-replicate", "--vcf", "IRM_SETS_VCF"),
 ];
 
+/// `ConvertHaplotypeDatabaseToVcf` (wave W26) on tests/data/fingerprint
+/// (tests/data/make_fingerprint_fixtures.py): the text map to a plain VCF
+/// (with the .idx from ref.fa's .dict) and to a .vcf.gz, the gzip map
+/// through the verb, the VCF form, and the errors: no header, two SNPs at
+/// one locus, a SNP whose alleles miss the reference, a .bcf name, an
+/// indel in the VCF form, the refusal as a chain step.
+#[rustfmt::skip]
+pub const HAPLOTYPE_MAP_CASES: &[Case] = &[
+    case!("picard_convert_haplotype_database_to_vcf", "ConvertHaplotypeDatabaseToVcf", "I=HM_MAP", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("picard_convert_haplotype_database_to_vcf_gz", "ConvertHaplotypeDatabaseToVcf", "I=HM_MAP", "R=REF", "O=OUT/map.vcf.gz"),
+    case!("verb_convert_haplotype_database_to_vcf", "convert-haplotype-database-to-vcf", "HM_MAP_GZ", "-R", "HM_REF", "-o", "OUT/map.vcf"),
+    case!("picard_convert_from_vcf_map", "ConvertHaplotypeDatabaseToVcf", "I=HM_VCF", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_convert_no_header", "ConvertHaplotypeDatabaseToVcf", "I=HM_NOHEADER", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_convert_duplicate_locus", "ConvertHaplotypeDatabaseToVcf", "I=HM_DUPLOCUS", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_convert_ref_mismatch", "ConvertHaplotypeDatabaseToVcf", "I=HM_REFMISMATCH", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_convert_bcf", "ConvertHaplotypeDatabaseToVcf", "I=HM_MAP", "R=HM_REF", "O=OUT/map.bcf"),
+    case!("error_convert_vcf_map_indel", "ConvertHaplotypeDatabaseToVcf", "I=HM_VCF_INDEL", "R=HM_REF", "O=OUT/map.vcf"),
+    case!("error_chain_convert_haplotype_database_to_vcf", "chain", "MD", "convert-haplotype-database-to-vcf", "-o", "OUT/r"),
+    case!("picard_lift_over_haplotype_map", "LiftOverHaplotypeMap", "I=HM_MAP", "CHAIN=HM_LIFT_CHAIN", "SD=HM_LIFT_DICT", "O=OUT/lifted.txt"),
+    case!("picard_lift_over_haplotype_map_all_lifted", "LiftOverHaplotypeMap", "I=HM_MAP", "CHAIN=HM_LIFT_ALL_CHAIN", "SD=HM_LIFT_DICT", "O=OUT/lifted.txt"),
+    case!("verb_lift_over_haplotype_map", "lift-over-haplotype-map", "HM_VCF", "--chain", "HM_LIFT_CHAIN", "--sequence-dictionary", "HM_LIFT_DICT", "-o", "OUT/lifted.txt"),
+    case!("picard_lift_over_haplotype_map_gz", "LiftOverHaplotypeMap", "I=HM_MAP_GZ", "CHAIN=HM_LIFT_CHAIN", "SD=HM_LIFT_DICT", "O=OUT/lifted.txt.gz"),
+    case!("error_lift_split_block", "LiftOverHaplotypeMap", "I=HM_SPLITBLOCK", "CHAIN=HM_LIFT_CHAIN", "SD=HM_LIFT_DICT", "O=OUT/lifted.txt"),
+    case!("error_lift_missing_target", "LiftOverHaplotypeMap", "I=HM_MAP", "CHAIN=HM_LIFT_CHAIN", "SD=tests/data/fingerprint/ref.dict", "O=OUT/lifted.txt"),
+    case!("error_chain_lift_over_haplotype_map", "chain", "MD", "lift-over-haplotype-map", "-o", "OUT/r"),
+];
+
+/// `CheckFingerprint` (wave W26, tool 107) on tests/data/fingerprint
+/// (tests/data/make_fingerprint_fixtures.py). Picard orders the read-group
+/// rows by a hash of the input's absolute path, so a case whose rows depend
+/// on that order (two read groups) would differ between checkouts: every
+/// case with rows reads one read group (`p1.bam`), a VCF or
+/// `IGNORE_READ_GROUPS=true`.
+#[rustfmt::skip]
+pub const FINGERPRINT_CASES: &[Case] = &[
+    case!("picard_check_fingerprint", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p1"),
+    case!("verb_check_fingerprint", "check-fingerprint", "FP_P1", "--genotypes", "FP_PEOPLE", "-H", "HM_MAP", "-o", "OUT/p1"),
+    case!("verb_check_fingerprint_json", "check-fingerprint", "FP_P1", "-G", "FP_PEOPLE", "--haplotype-map", "HM_MAP", "--format", "picard,json", "-o", "OUT/p1"),
+    case!("picard_check_fingerprint_summary_detail", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_MAP", "S=OUT/s.txt", "D=OUT/d.txt"),
+    case!("picard_check_fingerprint_pl", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE_PL", "H=HM_MAP", "O=OUT/p1"),
+    case!("picard_check_fingerprint_ignore_rg", "CheckFingerprint", "I=FP_P0", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p0", "IGNORE_READ_GROUPS=true"),
+    case!("picard_check_fingerprint_lod_20", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p1", "LOD=20"),
+    case!("picard_check_fingerprint_vcf_input", "CheckFingerprint", "I=FP_PEOPLE", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/v", "OBSERVED_SAMPLE_ALIAS=P1"),
+    case!("picard_check_fingerprint_swap", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p1", "EXPECTED_SAMPLE_ALIAS=P0"),
+    case!("picard_check_fingerprint_vcf_map", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_VCF", "O=OUT/p1"),
+    case!("picard_check_fingerprint_no_valid_checks", "CheckFingerprint", "I=FP_PEOPLE", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/v", "OBSERVED_SAMPLE_ALIAS=P1", "SAMPLE_ALIAS=P2", "EXIT_CODE_WHEN_NO_VALID_CHECKS=3"),
+    case!("picard_check_fingerprint_not_found", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p1", "EXPECTED_SAMPLE_ALIAS=S9"),
+    case!("picard_check_fingerprint_cram", "CheckFingerprint", "I=FP_P0_CRAM", "R=REF", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p0", "IGNORE_READ_GROUPS=true"),
+    case!("chain_check_fingerprint_insert_size", "chain", "FP_P1", "-o", "OUT/c", "+", "check-fingerprint", "--genotypes", "FP_PEOPLE", "-H", "HM_MAP", "+", "insert-size"),
+    case!("chain_check_fingerprint_status", "chain", "FP_P1", "-o", "OUT/c", "+", "check-fingerprint", "--genotypes", "FP_PEOPLE", "-H", "HM_MAP", "--expected-sample-alias", "P0", "+", "insert-size"),
+    case!("plan_chain_check_fingerprint", "chain", "FP_P1", "--dry-run", "-o", "OUT/c", "+", "check-fingerprint", "--genotypes", "FP_PEOPLE", "-H", "HM_MAP", "+", "insert-size"),
+    case!("error_check_fingerprint_no_read_group", "CheckFingerprint", "I=FP_NORG", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p"),
+    case!("error_check_fingerprint_queryname", "CheckFingerprint", "I=FP_QUERYNAME", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p"),
+    case!("error_check_fingerprint_output_and_summary", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p", "S=OUT/s.txt"),
+    case!("error_check_fingerprint_no_output", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_MAP"),
+    case!("error_check_fingerprint_observed_with_bam", "CheckFingerprint", "I=FP_P1", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p", "OBSERVED_SAMPLE_ALIAS=P1"),
+    case!("error_check_fingerprint_ignore_rg_with_vcf", "CheckFingerprint", "I=FP_PEOPLE", "G=FP_PEOPLE", "H=HM_MAP", "O=OUT/p", "IGNORE_READ_GROUPS=true"),
+    case!("error_check_fingerprint_dictionary", "CheckFingerprint", "I=FP_PROBE_IN", "G=FP_PROBE_BADG", "H=FP_PROBE_MAP", "O=OUT/p"),
+    case!("error_check_fingerprint_nocontig_vcf", "CheckFingerprint", "I=FP_PROBE_IN", "G=FP_PROBE_NOCONTIG", "H=FP_PROBE_MAP", "O=OUT/p"),
+    case!("error_chain_check_fingerprint_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "check-fingerprint", "--genotypes", "FP_PEOPLE", "-H", "HM_MAP"),
+];
+
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
 /// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
 /// `sam-to-fastq` sinks, and each refusal.
@@ -2347,8 +2444,9 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
         }
         // A gzip FASTQ is recorded inflated: zlib-rs deflates other bytes
         // than Picard's Java zlib, and tests/concordance/test_sam_to_fastq.py
-        // holds the inflated text to Picard's.
-        if [".fastq.gz", ".fq.gz", ".gzip", ".bfq"]
+        // holds the inflated text to Picard's. So is a gzip haplotype map
+        // (`.txt.gz`, tests/concordance/test_lift_over_haplotype_map.py).
+        if [".fastq.gz", ".fq.gz", ".gzip", ".bfq", ".txt.gz"]
             .iter()
             .any(|suffix| name.ends_with(suffix))
         {
@@ -2911,6 +3009,8 @@ pub fn all_cases() -> Vec<&'static Case> {
         MATE_CIGAR_CASES,
         UMI_AWARE_CASES,
         REPLICATE_CASES,
+        HAPLOTYPE_MAP_CASES,
+        FINGERPRINT_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

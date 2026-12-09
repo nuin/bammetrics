@@ -1455,7 +1455,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 61 of the 104 (docs/chaining.md sections 31, 38, 40 and 41). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 62 of the 107 (docs/chaining.md sections 31, 38, 40, 41 and 42). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3555,6 +3555,113 @@ many reads that look like duplicates are independent replicates of the molecule.
   (`SO:coordinate`), and `--matrix-output` is a file of the step. Python
   `collect_independent_replicate_metrics("in.bam", vcf="calls.vcf",
   matrix_output="matrix.txt")` returns the row.
+
+### convert-haplotype-database-to-vcf
+
+```bash
+bammetrics convert-haplotype-database-to-vcf map.haplotype_map.txt -R ref.fa -o map.vcf
+bammetrics convert-haplotype-database-to-vcf map.haplotype_map.txt.gz -R ref.fa -o map.vcf.gz
+bammetrics ConvertHaplotypeDatabaseToVcf I=map.haplotype_map.txt R=ref.fa O=map.vcf
+```
+
+Picard 3.5.0's `ConvertHaplotypeDatabaseToVcf`: a haplotype map, the SNPs a fingerprint is
+read at grouped into blocks in linkage, written as Picard's VCF form of the map.
+
+- The input is the VCF form when its name ends `.vcf`, `.vcf.gz` or `.bcf`, else the text
+  form: SAM header lines, then one row per SNP (contig, position, name, major and minor
+  allele, MAF, anchor SNP, panels; gunzipped for a `.gz` name). Each error is Picard's
+  sentence: no header, a row of fewer than 6 or more than 8 fields, a bad number, an allele
+  pair outside `ACGT`, an anchor with no block, two SNPs at one locus, a contig the header
+  lacks. An empty allele field, which Picard reports as a Java exception, exits 1 with
+  `Haplotype map record has an empty allele field`. A VCF-form error that Picard ends with
+  the record's text ends here with its `CONTIG:POS`.
+- `-R` is required and needs its `.fai`. One record per SNP, sorted by the map's contig
+  order and position: where the map's major allele is the reference base, REF is the minor
+  allele, ALT the major and `AF` 1 - MAF, as Picard writes them. A block of two SNPs or more
+  is phased (`GT:PS`, `PS` the block's first position), a single SNP `0/1`. The header names
+  the map's contigs (with `assembly` from `-R`'s file name) and `-R` as `file://` and its
+  absolute path, unresolved.
+- A `.vcf` gets an `.idx` from the `.dict` beside `-R`, and exits 1 without one (htsjdk's
+  `A reference dictionary is required` sentence); a `.vcf.gz` gets a `.tbi`. The index is
+  written whatever `--create-index` says, and no `.md5`, as in Picard. A `.bcf` is refused
+  before any file is made: Picard fails on the first phased record with a
+  `ClassCastException`.
+- A SNP whose alleles both miss the reference base, or past its contig's end, exits 1 with
+  Picard's sentence. Every SNP is checked before the VCF is opened, so a failed run leaves
+  no file (Picard leaves a header-only VCF and its `.idx`).
+- Not a chain step: it reads a haplotype map, no BAM. Python
+  `convert_haplotype_database_to_vcf("map.txt", output="map.vcf", reference_sequence="ref.fa")`
+  returns nothing.
+
+### lift-over-haplotype-map
+
+```bash
+bammetrics lift-over-haplotype-map map.haplotype_map.txt --chain hg19ToHg38.over.chain \
+    --sequence-dictionary hg38.dict -o map.hg38.txt
+bammetrics LiftOverHaplotypeMap I=map.haplotype_map.txt CHAIN=a.chain SD=hg38.dict O=map.hg38.txt
+```
+
+Picard 3.5.0's `LiftOverHaplotypeMap`: a haplotype map lifted onto another assembly SNP by
+SNP and written as the text form.
+
+- The input is the VCF form when its name ends `.vcf`, `.vcf.gz` or `.bcf`, else the text
+  form; it is read as `convert-haplotype-database-to-vcf` reads it, with the same errors.
+  The chain file is read first, with htsjdk's sentences (`Last block from end != chain from
+  end for chain 1`).
+- `--sequence-dictionary` is a `.dict`, a FASTA with its `.dict`, a VCF's `##contig` lines,
+  SAM, BAM, CRAM or an interval list. A chain target it lacks exits 1 with `Sequence X from
+  chain file is not found in sequence dictionary.`; a VCF without `##contig` lines exits 1
+  (Picard fails with a `NullPointerException`). The output header is `@HD VN:1.6` and the
+  dictionary's `@SQ` lines with every field.
+- Each block keeps its MAF; each SNP is lifted as one base where exactly one chain maps it
+  (Picard's `minMatch` 0.95) and keeps its name, alleles, MAF and panels. A minus-strand
+  chain does not complement the alleles, as in Picard. Each block's anchor is its lowest
+  lifted SNP. Lifted SNPs of one block on two contigs exit 1 with `Snp chromosome X does not
+  agree with chromosome of existing snp(s): Y`, two SNPs on one locus with `Same snp name
+  cannot be used twice`; a failed run leaves no file.
+- A SNP no chain lifts (a gap, no chain, two chains) is left out, and the command exits 101
+  once `-o` is written, as Picard does. Picard's `WARN Liftover failed for` lines are not
+  printed. A `-o` name ending `.gz` is written block-compressed, which gzip readers read.
+- Not a chain step: it reads a haplotype map, no BAM. Python
+  `lift_over_haplotype_map("map.txt", output="out.txt", sequence_dictionary="t.dict",
+  chain="a.chain")` returns nothing and raises nothing for exit 101.
+
+### check-fingerprint
+
+```bash
+bammetrics check-fingerprint sample.bam --genotypes expected.vcf -H map.haplotype_map.txt -o sample
+bammetrics CheckFingerprint I=sample.bam G=expected.vcf H=map.haplotype_map.txt O=sample
+bammetrics chain sample.bam -o out/s + check-fingerprint -G expected.vcf -H map.txt + insert-size
+```
+
+Picard 3.5.0's `CheckFingerprint`: is the input the person the genotypes say it is?
+
+- The input is reads when its name ends `.bam`, `.sam` or `.cram` (a CRAM with `-R`), else a
+  VCF; a VCF with several samples needs `--observed-sample-alias`. Standard input (`-`) is
+  read as a VCF, as Picard reads `I=/dev/stdin` (copied once to a file under `TMP_DIR`, removed at exit); a piped BAM goes through `chain - + check-fingerprint`. `--haplotype-map` is the
+  text form, or the VCF form for a `.vcf` or `.vcf.gz` name.
+- `-o PREFIX` writes `PREFIX.fingerprinting_summary_metrics` (one row per read group, `PU` in
+  `READ_GROUP`; one row under `--ignore-read-groups` or for a VCF) and
+  `PREFIX.fingerprinting_detail_metrics` (one row per haplotype block). `--summary-output` and
+  `--detail-output` name the two files in place of `-o`; Picard's `OUTPUT` cannot be given with
+  them.
+- The expected sample is `--expected-sample-alias`, else the `SM` of the input's read groups.
+  When `--genotypes` lacks it, the command exits 1 (`--exit-code-when-expected-sample-not-found`)
+  and writes no file. When every row's `LOD_EXPECTED_SAMPLE` is 0, both files are written and
+  the command exits 2 (`--exit-code-when-no-valid-checks`). Picard's log lines are not printed.
+- The reads are taken in one coordinate pass; no index is needed or opened. A header sorted by
+  name exits 1 with htsjdk's `SamLocusIterator cannot operate on a SAM file that is not
+  coordinate sorted.`; a record out of order fails. A read with no `RG` at a SNP exits 1
+  (`Found read with no readgroup: NAME in file: INPUT`). The dictionaries of the input,
+  `--genotypes` and the map are checked as Picard checks them, the cause on the same line.
+- Picard orders the read-group rows by a hash that includes the input's absolute path, so one
+  BAM at two paths can print its rows in two orders; the rows are the same.
+- A chain tap on a BAM stream (the order hashes the chain's source); refused on a VCF stream.
+  The chain exits with the tap's code (2 or 1) when no step failed, and says
+  `step N (check-fingerprint): exit S`. Python
+  `check_fingerprint("s.bam", genotypes="g.vcf", haplotype_map="map.txt", output="s")`
+  returns one row per file and raises nothing for the exit codes; a chain `Run.exit_code`
+  holds them.
 
 ### report
 

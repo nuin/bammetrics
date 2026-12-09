@@ -209,10 +209,60 @@ def test_old_commands_keep_their_draws():
     assert [c[0] for c in commands] == [
         "CollectMultipleMetrics", "CollectDuplicateMetrics", "EstimateLibraryComplexity",
         "MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar",
-        fuzz.UMI_TOOL, fuzz.REPLICATE_TOOL]
-    assert commands[-1][2][0] == "V=d/example.vcf"
+        fuzz.UMI_TOOL, fuzz.REPLICATE_TOOL, fuzz.FINGERPRINT_TOOL]
+    assert commands[-2][2][0] == "V=d/example.vcf"
+    assert commands[-1][2][:2] == ["G=d/example_genotypes.vcf", "H=d/example.haplotype_map.txt"]
     again = fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))
-    assert again[:5] == commands[:5]
+    assert again[:6] == commands[:6]
+
+
+def fingerprint_snps(spec):
+    return [snp for _, snps in fuzz.fingerprint_blocks(spec) for snp in snps]
+
+
+def test_fingerprint_map_draws_nothing(tmp_path):
+    spec = fuzz.random_spec(random.Random(11))
+    rng = random.Random(3)
+    state, shared = rng.getstate(), random.getstate()
+    path = fuzz.fingerprint_map(spec, tmp_path / "ref.fa")
+    fuzz.fingerprint_vcf(spec, tmp_path / "ref.fa")
+    assert rng.getstate() == state and random.getstate() == shared
+    assert path == tmp_path / "example.haplotype_map.txt"
+    again = path.read_text()
+    fuzz.fingerprint_map(spec, tmp_path / "ref.fa")
+    assert path.read_text() == again
+
+
+def test_fingerprint_map_contigs_in_dictionary(tmp_path):
+    for index in range(30):
+        spec = fuzz.random_spec(random.Random(1 * 1_000_003 + index))
+        lines = fuzz.fingerprint_map(spec, tmp_path / "ref.fa").read_text().splitlines()
+        dictionary = {l.split("\t")[1][3:]: int(l.split("\t")[2][3:])
+                      for l in lines if l.startswith("@SQ")}
+        assert dictionary == {name: len(seq) for name, seq in spec.contigs}
+        rows = [l.split("\t") for l in lines if not l.startswith(("@", "#"))]
+        assert rows, index
+        names = [r[2] for r in rows]
+        assert len(set(names)) == len(names)
+        for row in rows:
+            assert row[0] in dictionary and 1 <= int(row[1]) <= dictionary[row[0]], row
+            assert set(row[3] + row[4]) <= set("ACGT") and row[3] != row[4], row
+            assert 0.05 <= float(row[5]) <= 0.5, row
+        loci = [(r[0], r[1]) for r in rows]
+        assert len(set(loci)) == len(loci)
+
+
+def test_fingerprint_vcf_one_record_per_snp(tmp_path):
+    for index in range(30):
+        spec = fuzz.random_spec(random.Random(1 * 1_000_003 + index))
+        lines = fuzz.fingerprint_vcf(spec, tmp_path / "ref.fa").read_text().splitlines()
+        records = [l.split("\t") for l in lines if not l.startswith("#")]
+        snps = fingerprint_snps(spec)
+        assert sorted((r[0], int(r[1])) for r in records) == sorted((s[0], s[1]) for s in snps)
+        contigs = [l for l in lines if l.startswith("##contig")]
+        assert len(contigs) == len(spec.contigs)
+        for r in records:
+            assert r[3] != r[4] and len(r) == 10 and r[9] in ("0/0", "0/1", "1/1", "./."), r
 
 
 def test_known_groups_name_a_header_group_on_every_record():
@@ -229,3 +279,25 @@ def test_known_groups_name_a_header_group_on_every_record():
                 assert len(rg) == 1 and rg[0] in groups, record
         fixed += 1
     assert fixed > 10, fixed
+
+
+def test_fingerprint_spec_one_sample_known_groups():
+    rewritten = kept = 0
+    for index in range(60):
+        spec = fuzz.random_spec(random.Random(1 * 1_000_003 + index))
+        before = spec.sam_text()
+        out = fuzz.input_spec(fuzz.FINGERPRINT_TOOL, spec)
+        assert spec.sam_text() == before
+        if not fuzz.known_groups(spec):
+            assert out is spec
+            kept += 1
+            continue
+        assert {fields["SM"] for _, fields in out.groups} == {"S"}
+        groups = {g for g, _ in out.groups}
+        for template in out.templates:
+            seen = {t[5:] for r in template.records for t in r.split("\t")[10:]
+                    if t.startswith("RG:Z:")}
+            assert len(seen) == 1 and seen <= groups, (template.name, seen)
+        assert fuzz.input_spec(fuzz.FINGERPRINT_TOOL, out).sam_text() == out.sam_text()
+        rewritten += 1
+    assert rewritten > 20 and kept > 3, (rewritten, kept)

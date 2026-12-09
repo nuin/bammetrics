@@ -176,6 +176,10 @@ impl HistogramSection {
 pub struct ToolOutput {
     pub main: Option<MetricsOutput>,
     pub extra: Vec<(PathBuf, MetricsOutput)>,
+    /// The exit code Picard's command ends with once every file is
+    /// written: 0, or a tool's own code (`LiftOverHaplotypeMap` 101 when a
+    /// SNP did not lift). Not an error: the files stand.
+    pub status: u8,
 }
 
 impl ToolOutput {
@@ -183,6 +187,7 @@ impl ToolOutput {
     pub const NONE: Self = Self {
         main: None,
         extra: Vec::new(),
+        status: 0,
     };
 
     /// The `OUTPUT` file only.
@@ -190,6 +195,7 @@ impl ToolOutput {
         Self {
             main: Some(output),
             extra: Vec::new(),
+            status: 0,
         }
     }
 }

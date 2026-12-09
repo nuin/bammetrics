@@ -1,4 +1,4 @@
-# 830 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 868 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -14,6 +14,8 @@ chain_bare_steps
 chain_bare_write_output
 chain_calculate_read_group_checksum
 chain_check_duplicate_marking
+chain_check_fingerprint_insert_size
+chain_check_fingerprint_status
 chain_clean_sam
 chain_cram
 chain_downsample_sam
@@ -162,9 +164,11 @@ error_chain_bare_output_twice
 error_chain_bare_source_is_step
 error_chain_bare_write_option
 error_chain_build_bam_index
+error_chain_check_fingerprint_vcf_stream
 error_chain_clean_sam_output
 error_chain_combine_genotyping_array_vcfs
 error_chain_combine_genotyping_array_vcfs_on_bam
+error_chain_convert_haplotype_database_to_vcf
 error_chain_cram_no_reference
 error_chain_empty_prefix
 error_chain_empty_step
@@ -186,6 +190,7 @@ error_chain_irm_queryname
 error_chain_keep_and_write
 error_chain_keep_on_chain
 error_chain_keep_on_tap
+error_chain_lift_over_haplotype_map
 error_chain_lift_over_interval_list
 error_chain_liftover_vcf_on_bam
 error_chain_liftover_vcf_reference
@@ -284,6 +289,14 @@ error_chain_write_vcf_on_bam
 error_check_bad_fail_on
 error_check_duplicate_marking_mode
 error_check_duplicate_marking_proper_pair
+error_check_fingerprint_dictionary
+error_check_fingerprint_ignore_rg_with_vcf
+error_check_fingerprint_no_output
+error_check_fingerprint_no_read_group
+error_check_fingerprint_nocontig_vcf
+error_check_fingerprint_observed_with_bam
+error_check_fingerprint_output_and_summary
+error_check_fingerprint_queryname
 error_check_format
 error_check_format_list_stdout
 error_check_no_metrics
@@ -303,7 +316,12 @@ error_combine_genotyping_array_vcfs_output
 error_compare_metrics_classes
 error_compare_metrics_one_input
 error_compare_sams_input_by_name
+error_convert_bcf
+error_convert_duplicate_locus
+error_convert_no_header
+error_convert_ref_mismatch
 error_convert_sequencing_artifact_no_input
+error_convert_vcf_map_indel
 error_cram_no_reference
 error_create_baf_regress_metrics_file_bad_row
 error_create_sequence_dictionary_exists
@@ -360,9 +378,11 @@ error_irm_rx_lengths
 error_irm_sample_absent
 error_irm_two_samples
 error_jumping_library_assume_sorted
+error_lift_missing_target
 error_lift_over_interval_list_input_output
 error_lift_over_interval_list_missing_contig
 error_lift_over_interval_list_zero_block
+error_lift_split_block
 error_liftover_vcf_missing_contig
 error_liftover_vcf_same_files
 error_make_sites_only_vcf_missing
@@ -553,6 +573,17 @@ picard_check_duplicate_marking
 picard_check_duplicate_marking_cram
 picard_check_duplicate_marking_mode
 picard_check_duplicate_marking_sorted
+picard_check_fingerprint
+picard_check_fingerprint_cram
+picard_check_fingerprint_ignore_rg
+picard_check_fingerprint_lod_20
+picard_check_fingerprint_no_valid_checks
+picard_check_fingerprint_not_found
+picard_check_fingerprint_pl
+picard_check_fingerprint_summary_detail
+picard_check_fingerprint_swap
+picard_check_fingerprint_vcf_input
+picard_check_fingerprint_vcf_map
 picard_check_terminator_block
 picard_check_terminator_block_cram
 picard_check_terminator_block_cut
@@ -568,6 +599,9 @@ picard_combine_genotyping_array_vcfs_one
 picard_compare_metrics_allowance
 picard_compare_metrics_differ
 picard_compare_metrics_equal
+picard_convert_from_vcf_map
+picard_convert_haplotype_database_to_vcf
+picard_convert_haplotype_database_to_vcf_gz
 picard_convert_sequencing_artifact_to_oxog
 picard_coverage_gaps
 picard_coverage_gaps_stdout
@@ -643,6 +677,9 @@ picard_jumping_library_stdout
 picard_jumping_library_two_inputs
 picard_library_complexity
 picard_library_complexity_stdout
+picard_lift_over_haplotype_map
+picard_lift_over_haplotype_map_all_lifted
+picard_lift_over_haplotype_map_gz
 picard_lift_over_interval_list
 picard_lift_over_interval_list_pct
 picard_liftover_vcf
@@ -808,6 +845,7 @@ picard_view_sam_header_only
 picard_view_sam_intervals
 picard_view_sam_sam
 picard_wgs_metrics_cram
+plan_chain_check_fingerprint
 plan_chain_materialize
 plan_chain_smdwmc
 plan_chain_umi_aware

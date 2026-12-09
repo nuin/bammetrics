@@ -61,6 +61,8 @@ BAM_TOOLS = {"MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar",
              "UmiAwareMarkDuplicatesWithMateCigar"}
 UMI_TOOL = "UmiAwareMarkDuplicatesWithMateCigar"
 REPLICATE_TOOL = "CollectIndependentReplicateMetrics"
+FINGERPRINT_TOOL = "CheckFingerprint"
+FINGERPRINT_BLOCK = 1500
 PAIRED, PROPER, UNMAPPED, MATE_UNMAPPED, REVERSE, MATE_REVERSE = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
 FIRST, SECOND, SECONDARY, QCFAIL, DUPLICATE, SUPPLEMENTARY = 0x40, 0x80, 0x100, 0x200, 0x400, 0x800
 READ_LENGTHS = (1, 36, 100, 150, 1000)
@@ -350,10 +352,110 @@ def replicate_vcf(spec, fasta):
     return path
 
 
+def fingerprint_hash(*parts):
+    return hashlib.sha256(":".join(map(str, parts)).encode()).digest()
+
+
+def fingerprint_blocks(spec):
+    """The haplotype blocks of the fuzz example: per contig one block for each 1,500
+    bases (at least one), each of one to three SNPs. SNP positions, maf, alleles and the
+    genotype of sample `S` come from the SHA-256 of (contig, block, k): allele1 is the
+    reference base half the time, allele2 another base. A block is
+    `(maf_text, [(contig, pos, name, allele1, allele2, genotype)])`, genotype 0/0, 0/1,
+    1/1 or ./. Draws nothing from any rng."""
+    blocks = []
+    for contig, seq in spec.contigs:
+        count = max(1, len(seq) // FINGERPRINT_BLOCK)
+        for b in range(count):
+            lo, hi = b * len(seq) // count + 1, (b + 1) * len(seq) // count
+            head = fingerprint_hash(contig, b)
+            maf = f"{0.05 + (head[0] % 46) / 100:.2f}"
+            snps, seen = [], set()
+            for k in range(1 + head[1] % 3):
+                d = fingerprint_hash(contig, b, k)
+                pos = lo + int.from_bytes(d[:4], "big") % (hi - lo + 1)
+                if pos in seen:
+                    continue
+                seen.add(pos)
+                ref = seq[pos - 1].upper()
+                ref = ref if ref in "ACGT" else "ACGT"[d[4] % 4]
+                others = [c for c in "ACGT" if c != ref]
+                other = others[d[5] % 3]
+                allele1, allele2 = (ref, other) if d[6] % 2 == 0 else (other, ref)
+                genotype = "./." if d[7] % 12 == 0 else ("0/0", "0/1", "1/1")[d[8] % 3]
+                snps.append((contig, pos, f"fp_{contig}_{b}_{k}", allele1, allele2, genotype))
+            blocks.append((maf, snps))
+    return blocks
+
+
+def fingerprint_map(spec, fasta):
+    """Write `example.haplotype_map.txt` beside `fasta` (the text map of
+    `fingerprint_blocks`, the dictionary of the spec's contigs); returns its path."""
+    lines = ["@HD\tVN:1.6"] + [f"@SQ\tSN:{n}\tLN:{len(s)}" for n, s in spec.contigs]
+    lines.append("#CHROMOSOME\tPOSITION\tNAME\tMAJOR_ALLELE\tMINOR_ALLELE\tMAF\tANCHOR_SNP")
+    for maf, snps in fingerprint_blocks(spec):
+        for at, (contig, pos, name, a1, a2, _) in enumerate(snps):
+            row = [contig, str(pos), name, a1, a2, maf]
+            if at:
+                row.append(snps[0][2])
+            lines.append("\t".join(row))
+    path = fasta.with_name("example.haplotype_map.txt")
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def fingerprint_vcf(spec, fasta):
+    """Write `example_genotypes.vcf` beside `fasta`: one record per SNP of
+    `fingerprint_blocks`, sample `S`, REF the major allele when it is the reference base
+    and else the other allele; returns its path."""
+    lines = ["##fileformat=VCFv4.2",
+             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">']
+    lines += [f"##contig=<ID={n},length={len(s)}>" for n, s in spec.contigs]
+    lines.append("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS")
+    order = {name: i for i, (name, _) in enumerate(spec.contigs)}
+    records = []
+    for _, snps in fingerprint_blocks(spec):
+        for contig, pos, name, a1, a2, genotype in snps:
+            real = dict(spec.contigs)[contig][pos - 1].upper()
+            ref, alt = (real, a2 if real == a1 else a1) if real in (a1, a2) else (a1, a2)
+            records.append((order[contig], pos, "\t".join(
+                [contig, str(pos), name, ref, alt, "50", "PASS", ".", "GT", genotype])))
+    lines += [r[2] for r in sorted(records)]
+    path = fasta.with_name("example_genotypes.vcf")
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def fingerprint_spec(spec):
+    """The spec CheckFingerprint reads. In 3 specs of 4 (the SHA-256 of the header, as
+    `known_groups`; the spec needs a read group) every read group is of one sample `S`
+    and each record names one of the groups, chosen by the SHA-256 of its template name
+    (mates alike), so the tool does not stop at a second sample or a record with no
+    read group; the other specs keep what was drawn and fail both tools alike.
+    Draws nothing."""
+    if not known_groups(spec):
+        return spec
+    groups = [(g, {**fields, "SM": "S"}) for g, fields in spec.groups]
+    templates = []
+    for template in spec.templates:
+        d = hashlib.sha256(b"fp" + template.name.encode()).digest()
+        group = groups[d[0] % len(groups)][0]
+        records = []
+        for record in template.records:
+            f = record.split("\t")
+            kept = [t for t in f[10:] if not t.startswith("RG:")] + [f"RG:Z:{group}"]
+            records.append("\t".join(f[:10] + kept))
+        templates.append(Template(template.name, records))
+    return BamSpec(spec.contigs, groups, templates, spec.sort_order)
+
+
 def input_spec(tool, spec):
     """The spec a tool reads: the mate-cigar tools get every `MC` right (R9),
     UmiAware an `RX` on every record too, the replicate tool `RX` and `QX` (its
-    duplicate sets need `MC` as Simple's do)."""
+    duplicate sets need `MC` as Simple's do), CheckFingerprint known read groups of
+    one sample (`fingerprint_spec`)."""
+    if tool == FINGERPRINT_TOOL:
+        return fingerprint_spec(spec)
     if tool == UMI_TOOL:
         return umi_spec(mate_cigar_spec(spec))
     if tool == REPLICATE_TOOL:
@@ -362,9 +464,11 @@ def input_spec(tool, spec):
 
 
 def rebind(args, fasta):
-    """`args` with the `R=` and `V=` paths of an example's inputs."""
-    vcf = fasta.with_name("example.vcf")
-    return [f"R={fasta}" if a.startswith("R=") else f"V={vcf}" if a.startswith("V=") else a
+    """`args` with the `R=`, `V=`, `G=` and `H=` paths of an example's inputs."""
+    named = {"R=": fasta, "V=": fasta.with_name("example.vcf"),
+             "G=": fasta.with_name("example_genotypes.vcf"),
+             "H=": fasta.with_name("example.haplotype_map.txt")}
+    return [next((f"{key}{path}" for key, path in named.items() if a.startswith(key)), a)
             for a in args]
 
 
@@ -536,6 +640,8 @@ def write_inputs(spec, directory):
     subprocess.run(["samtools", "sort", "-o", str(bam), str(sam)], check=True, capture_output=True)
     subprocess.run(["samtools", "index", str(bam)], check=True, capture_output=True)
     replicate_vcf(spec, fasta)
+    fingerprint_map(spec, fasta)
+    fingerprint_vcf(spec, fasta)
     return bam, fasta
 
 
@@ -631,10 +737,18 @@ def random_commands(rng, bam, fasta):
         replicate.append("FILTER_UNPAIRED_READS=false")
     if rng.random() < 0.2:
         replicate.append("STOP_AFTER=3")
+    # Drawn after the replicate command, so earlier arguments and cache keys stay.
+    fingerprint = [f"G={fasta.with_name('example_genotypes.vcf')}",
+                   f"H={fasta.with_name('example.haplotype_map.txt')}"]
+    if rng.random() < 0.7:
+        fingerprint.append(f"LOD={rng.choice((0, 3, 5))}")
+    if rng.random() < 0.3:
+        fingerprint.append("IGNORE_READ_GROUPS=true")
     return [("CollectMultipleMetrics", "O", multiple), ("CollectDuplicateMetrics", "M", duplicate),
             ("EstimateLibraryComplexity", "O", complexity),
             *[(tool, "M", args) for tool, args in mate_cigar.items()],
-            (UMI_TOOL, "M", umi), (REPLICATE_TOOL, "O", replicate)]
+            (UMI_TOOL, "M", umi), (REPLICATE_TOOL, "O", replicate),
+            (FINGERPRINT_TOOL, "O", fingerprint)]
 
 
 def cache_key(bam, tool, args):
@@ -653,6 +767,12 @@ def extra_outputs(tool, work):
     if tool == REPLICATE_TOOL:
         out.append(f"MATRIX_OUTPUT={work / 'out.matrix'}")
     return out
+
+
+def wrote_with_status(tool, code, files):
+    """CheckFingerprint exits 2 after writing both files when no check was valid: a run
+    with that status and files is a result (its exit code is compared as `.exit`)."""
+    return tool == FINGERPRINT_TOOL and code == 2 and bool(files)
 
 
 def run_picard(tool, bam, key, args, out_dir, cache):
@@ -675,9 +795,12 @@ def run_picard(tool, bam, key, args, out_dir, cache):
             shutil.copy(path, entry / path.name)
         (entry / "status.json").write_text(json.dumps({"exit": result.returncode}))
     status = json.loads((entry / "status.json").read_text())
-    if status["exit"] != 0:
+    if status["exit"] != 0 and not wrote_with_status(tool, status["exit"], list(entry.glob("out*"))):
         return None
-    return {p.name[3:]: p.read_bytes() for p in entry.glob("out*")}
+    files = {p.name[3:]: p.read_bytes() for p in entry.glob("out*")}
+    if tool == FINGERPRINT_TOOL:
+        files[".exit"] = str(status["exit"]).encode()
+    return files
 
 
 def run_bammetrics(tool, bam, key, args, out_dir):
@@ -688,9 +811,13 @@ def run_bammetrics(tool, bam, key, args, out_dir):
     result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, *args],
                             capture_output=True, text=True)
     (work / "stderr.txt").write_text(result.stderr)
-    if result.returncode != 0:
+    if result.returncode != 0 and not wrote_with_status(tool, result.returncode,
+                                                         list(work.glob("out*"))):
         return None, result.stderr
-    return {p.name[3:]: p.read_bytes() for p in work.glob("out*")}, ""
+    files = {p.name[3:]: p.read_bytes() for p in work.glob("out*")}
+    if tool == FINGERPRINT_TOOL:
+        files[".exit"] = str(result.returncode).encode()
+    return files, ""
 
 
 def compare_command(tool, key, args, bam, out_dir, cache):
@@ -744,9 +871,10 @@ def run_example(spec, commands_seed, out_dir, cache):
     holds (tool, 'agree' | 'both-err' | 'mismatch', bammetrics's error line)."""
     bam, fasta = write_inputs(spec, out_dir)
     inputs = {}
-    for tool in (*BAM_TOOLS, REPLICATE_TOOL):
+    for tool in (*BAM_TOOLS, REPLICATE_TOOL, FINGERPRINT_TOOL):
         # Tools that read the example as drawn are not in this table.
-        kind = {UMI_TOOL: "umi", REPLICATE_TOOL: "replicate"}.get(tool, "mate_cigar")
+        kind = {UMI_TOOL: "umi", REPLICATE_TOOL: "replicate",
+                FINGERPRINT_TOOL: "fingerprint"}.get(tool, "mate_cigar")
         if kind not in inputs:
             inputs[kind] = write_inputs(input_spec(tool, spec), out_dir / kind)
         inputs[tool] = inputs[kind]

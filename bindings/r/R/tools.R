@@ -2118,3 +2118,58 @@ umi_aware_mark_duplicates_with_mate_cigar <- function(input, output, metrics_fil
 collect_independent_replicate_metrics <- function(input, vcf, matrix_output = NULL, minimum_gq = NULL, minimum_mq = NULL, minimum_bq = NULL, sample = NULL, stop_after = NULL, barcode_tag = NULL, barcode_bq = NULL, minimum_barcode_bq = NULL, filter_unpaired_reads = NULL, progress_step_interval = NULL, tmp_dir = NULL, max_records_in_ram = NULL, output = NULL, validation_stringency = NULL, reference_sequence = NULL) {
   .bm_tool("CollectIndependentReplicateMetrics", list(INPUT = input, VCF = vcf, MATRIX_OUTPUT = matrix_output, MINIMUM_GQ = minimum_gq, MINIMUM_MQ = minimum_mq, MINIMUM_BQ = minimum_bq, SAMPLE = sample, STOP_AFTER = stop_after, BARCODE_TAG = barcode_tag, BARCODE_BQ = barcode_bq, MINIMUM_BARCODE_BQ = minimum_barcode_bq, FILTER_UNPAIRED_READS = filter_unpaired_reads, PROGRESS_STEP_INTERVAL = progress_step_interval, TMP_DIR = tmp_dir, MAX_RECORDS_IN_RAM = max_records_in_ram, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
 }
+
+#' ConvertHaplotypeDatabaseToVcf: writes OUTPUT: the haplotype map INPUT (text or VCF
+#' form) as the VCF form against REFERENCE_SEQUENCE, one record per SNP, blocks of two
+#' SNPs or more phased with PS the block's first position, with an index beside it.
+#' Returns no rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+convert_haplotype_database_to_vcf <- function(input, output, reference_sequence, compression_level = NULL) {
+  .bm_tool("ConvertHaplotypeDatabaseToVcf", list(INPUT = input, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, COMPRESSION_LEVEL = compression_level))
+}
+
+#' LiftOverHaplotypeMap: writes OUTPUT: the haplotype map INPUT (text or VCF form) lifted
+#' SNP by SNP through CHAIN onto the dictionary of SEQUENCE_DICTIONARY, as the text form;
+#' alleles, MAF and panels kept, each block's anchor its lowest lifted SNP. The command
+#' line exits 101 when any SNP did not lift. Returns no rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param sequence_dictionary character (Picard SEQUENCE_DICTIONARY)
+#' @param chain character (Picard CHAIN)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+lift_over_haplotype_map <- function(input, output, sequence_dictionary, chain) {
+  .bm_tool("LiftOverHaplotypeMap", list(INPUT = input, OUTPUT = output, SEQUENCE_DICTIONARY = sequence_dictionary, CHAIN = chain))
+}
+
+#' CheckFingerprint: the identity check of INPUT (SAM, BAM or CRAM read groups, or one VCF
+#' sample) against the expected sample of GENOTYPES over the blocks of HAPLOTYPE_MAP:
+#' FingerprintingSummaryMetrics (one row per read group) and FingerprintingDetailMetrics
+#' (one row per block) under the prefix OUTPUT, or SUMMARY_OUTPUT and DETAIL_OUTPUT. The
+#' command line exits EXIT_CODE_WHEN_EXPECTED_SAMPLE_NOT_FOUND (no file) or
+#' EXIT_CODE_WHEN_NO_VALID_CHECKS (every LOD 0). Python returns one row per file: file and
+#' rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param summary_output character (Picard SUMMARY_OUTPUT)
+#' @param detail_output character (Picard DETAIL_OUTPUT)
+#' @param genotypes character (Picard GENOTYPES)
+#' @param haplotype_map character (Picard HAPLOTYPE_MAP)
+#' @param expected_sample_alias character (Picard EXPECTED_SAMPLE_ALIAS)
+#' @param observed_sample_alias character (Picard OBSERVED_SAMPLE_ALIAS)
+#' @param genotype_lod_threshold numeric (Picard GENOTYPE_LOD_THRESHOLD)
+#' @param ignore_read_groups logical (Picard IGNORE_READ_GROUPS)
+#' @param exit_code_when_expected_sample_not_found integer (Picard EXIT_CODE_WHEN_EXPECTED_SAMPLE_NOT_FOUND)
+#' @param exit_code_when_no_valid_checks integer (Picard EXIT_CODE_WHEN_NO_VALID_CHECKS)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+check_fingerprint <- function(input, output = NULL, summary_output = NULL, detail_output = NULL, genotypes, haplotype_map, expected_sample_alias = NULL, observed_sample_alias = NULL, genotype_lod_threshold = NULL, ignore_read_groups = NULL, exit_code_when_expected_sample_not_found = NULL, exit_code_when_no_valid_checks = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("CheckFingerprint", list(INPUT = input, OUTPUT = output, SUMMARY_OUTPUT = summary_output, DETAIL_OUTPUT = detail_output, GENOTYPES = genotypes, HAPLOTYPE_MAP = haplotype_map, EXPECTED_SAMPLE_ALIAS = expected_sample_alias, OBSERVED_SAMPLE_ALIAS = observed_sample_alias, GENOTYPE_LOD_THRESHOLD = genotype_lod_threshold, IGNORE_READ_GROUPS = ignore_read_groups, EXIT_CODE_WHEN_EXPECTED_SAMPLE_NOT_FOUND = exit_code_when_expected_sample_not_found, EXIT_CODE_WHEN_NO_VALID_CHECKS = exit_code_when_no_valid_checks, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}

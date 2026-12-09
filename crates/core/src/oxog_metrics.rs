@@ -532,7 +532,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let contexts = opts.context_order()?;
     let Finished { sink, .. } = inv.read_whole(&inv.input, |header| {
         let reference = Reference::open(&opts.reference, header)?;
-        check_sort_order(header)?;
+        check_sort_order(header, None)?;
         if header.read_groups().is_empty() {
             return Err(Error::Usage(
                 "This analysis requires a read group entry in the alignment file header".to_owned(),

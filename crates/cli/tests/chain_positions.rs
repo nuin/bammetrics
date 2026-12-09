@@ -222,6 +222,18 @@ const CASES: &[Case] = &[
             Out::File,
         )
     },
+    case(
+        "CheckFingerprint",
+        "check-fingerprint",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--genotypes",
+            "tests/data/fingerprint/people.vcf",
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+        ],
+        Out::Prefix,
+    ),
     // Transforms.
     case(
         "MarkDuplicates",
@@ -637,6 +649,16 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ),
     ("SortGff", "sort-gff", "reads a GFF file and no BAM"),
     (
+        "ConvertHaplotypeDatabaseToVcf",
+        "convert-haplotype-database-to-vcf",
+        "reads a MAP file",
+    ),
+    (
+        "LiftOverHaplotypeMap",
+        "lift-over-haplotype-map",
+        "reads a MAP file",
+    ),
+    (
         "FastqToSam",
         "fastq-to-sam",
         "reads FASTQ files and makes the records of a BAM",
@@ -907,6 +929,16 @@ fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
                 }
                 let same = if name.ends_with(".bam") {
                     bam(&a) == bam(&b)
+                } else if case.class == "CheckFingerprint" {
+                    // Picard orders the read groups by a hash of the input's
+                    // file URI: the staged run reads in.bam, the chain the
+                    // source, so the rows are compared as sorted lines.
+                    let sorted = |p: &Path| {
+                        let mut lines: Vec<String> = body(p).lines().map(str::to_owned).collect();
+                        lines.sort();
+                        lines
+                    };
+                    sorted(&a) == sorted(&b)
                 } else {
                     name.ends_with(".bai") || name.ends_with(".md5") || body(&a) == body(&b)
                 };
@@ -963,7 +995,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (61, 43));
+    assert_eq!((CASES.len(), REFUSED.len()), (62, 45));
 }
 
 /// Every output a case names lands in the run's directory, where the

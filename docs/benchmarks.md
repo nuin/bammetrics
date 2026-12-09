@@ -1082,6 +1082,25 @@ The two Simple-based tools hold two duplicate-order sorts of 500,000 records, so
 peak at 411 and 414 MiB and spill 1.4 GB; the UMI graph adds 3 MiB and 20 s over Simple.
 `mark-duplicates-with-mate-cigar` peaks at 51 MiB and writes no spill file.
 
+Wave W26 rows (0.43.0, 2026-12-08, three runs each, the largest peak shown; fixture limits
+are 8 times the peak, rounded up to a multiple of 32 MiB; no scale row, R8). The first five
+rows read `tests/data/fingerprint` (a haplotype map of 25 SNPs, P0's BAM, the people VCFs).
+The last row writes a 100,000-SNP map and P0's genotypes over every SNP
+(`tests/data/make_fingerprint_fixtures.py --map-only 100000`) and checks the BAM against
+them: the map and the genotypes stay in memory (about 1.4 KB per SNP), the read pass adds
+nothing that grows with the BAM. The generator itself peaks at 121 MiB, which `/usr/bin/time`
+counts in the `sh -c` row, so the row's measured 147 MiB is the larger of the two
+processes; `check-fingerprint` alone peaks at 145 MiB:
+
+| command | tier | peak RSS MiB / limit | wall s |
+|---|---|---|---:|
+| `check-fingerprint` | fixture | 10.2 / 96 | 0.01 |
+| `check-fingerprint` (VCF input, `--observed-sample-alias`) | fixture | 9.1 / 96 | 0.00 |
+| `chain check-fingerprint insert-size` | fixture | 11.2 / 96 | 0.04 |
+| `convert-haplotype-database-to-vcf` | fixture | 9.7 / 96 | 0.01 |
+| `lift-over-haplotype-map` | fixture | 8.6 / 96 | 0.01 |
+| `check-fingerprint` 100,000-SNP map | fixture | 147.0 / 1,184 | 1.06 |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing

@@ -1,0 +1,816 @@
+"""Write the fingerprint fixtures of wave W26 (seed 2626).
+
+Usage:
+  make_fingerprint_fixtures.py [OUTDIR]          default tests/data/fingerprint
+  make_fingerprint_fixtures.py --probes DIR      the Picard probe inputs, DIR/fp and DIR/map
+  make_fingerprint_fixtures.py --map-only N OUT  an N-SNP map on ref_100k.fa in directory OUT
+
+Normal mode writes `tests/data/fingerprint/` on `tests/data/ref_100k.fa` (chr1
+of 100,000 bases); the maps carry the `@SQ` line of `tests/data/chr1.dict`:
+
+* `map.haplotype_map.txt`: 12 blocks, 25 SNPs. Anchors written empty, as the
+  SNP's own name and as another SNP's name (an anchored row before its
+  anchor), panels unsorted, one CRLF line, one comment line, a blank line and
+  rows with trailing tabs. `map.haplotype_map.txt.gz` is its gzip.
+* `ref.fa`, `ref.fa.fai`, `ref.dict`: links to `ref_100k.fa`, its `.fai` and
+  `chr1.dict`, a reference with its dictionary beside it.
+* `map.vcf`: the same map in Picard's VCF form (one sample, `AF`, blocks of two
+  or more as phased hets with `PS`, singletons as `0/1` without `PS`).
+* `people.vcf` (P0, P1, P2, `GT`), `people_pl.vcf.gz` + `.tbi` (`GT:PL`, one
+  `GL`-only record): genotypes drawn per block from two haplotypes.
+* `p0.bam` + `.bai` (P0; read groups `rg0` and `rg1` with `PU` `FC1.1.ACGT`
+  and `FC1.2`), `p1.bam` + `.bai` (P1, one read group), `mix.bam` (P0 and P1
+  at 50/50 in one read group), `norg.bam` (one read over a SNP without `RG`),
+  `queryname.bam`, `p0.cram` + `.crai`, `rg20.bam` (20 read groups, P0),
+  `rg_twin.bam` + `.bai` (P0; `t0` and `t1` equal in `PU`, `LB` and `SM`, and
+  `t2`).
+* `lift.chain` and `lift_target.dict`: chr1 to chr1 with a 10-base gap over
+  one SNP, and the rest of chr1 to `chrB` on the minus strand; `lift_all.chain`
+  the same two chains without the gap; `lift_split.haplotype_map.txt` one block
+  of two SNPs, one on each chain.
+* `err/`: the 25 text maps Picard refuses or reads oddly, `verr/`: the 9 VCF
+  maps, both on chr1 (probe shapes of spec-HaplotypeMap sections 1 and 2).
+* `probe/`: the CheckFingerprint probe inputs (`--probes DIR` writes them as
+  `DIR/fp/`), which the unit tests of `crates/core/src/fingerprint` read.
+
+`--probes DIR` writes the inputs the Picard probes of wave W26 ran on:
+`DIR/fp/` (`ref.fa`, `in.sam`, `norg.sam`, `qn.sam`, `us.sam`, `map.txt`,
+`genotypes.vcf`, `swap.vcf`, `dup.vcf`, `nocontig.vcf`, `badmap.txt`,
+`badg.vcf`) and `DIR/map/` (`good.txt`, `err/*.txt`, `verr/*.vcf`,
+`splitblock.txt`, `split.chain`, `both.chain`, `idA.chain`, `xchrom.chain`,
+`chain.txt`), byte for byte the probe copies.
+
+`--map-only N OUT` writes `OUT/map_N.haplotype_map.txt` (N SNPs, at most
+100,000, one per base of chr1 in blocks of one to four) and
+`OUT/people_N.vcf` (P0 over every SNP), for the memory gate.
+
+BAMs, the CRAM and the VCF indexes are written by the `samtools`, `bgzip`
+and `tabix` commands with `--no-PG`; `tests/concordance/fingerprint_inputs.py`
+imports the writers of this module.
+"""
+import argparse
+import bisect
+import gzip
+import hashlib
+import os
+import random
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SEED = 2626
+COLUMNS = "#CHROMOSOME\tPOSITION\tNAME\tMAJOR_ALLELE\tMINOR_ALLELE\tMAF\tANCHOR_SNP\tPANELS"
+CHR1_SQ = "@SQ\tSN:chr1\tLN:100000\tM5:45cf6d7380b910e1541ebad795fe3e49\tUR:ref_100k.fa"
+BASES = "ACGT"
+
+
+# ---------------------------------------------------------------- shared writers
+
+def read_fasta(path):
+    """{contig: bases} of a FASTA, case kept."""
+    contigs, name, parts = {}, None, []
+    for line in Path(path).read_text().splitlines():
+        if line.startswith(">"):
+            if name is not None:
+                contigs[name] = "".join(parts)
+            name, parts = line[1:].split()[0], []
+        else:
+            parts.append(line.strip())
+    if name is not None:
+        contigs[name] = "".join(parts)
+    return contigs
+
+
+def write_bytes(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data if isinstance(data, bytes) else data.encode())
+    return path
+
+
+def run(cmd, cwd=None, stdin=None):
+    subprocess.run([str(c) for c in cmd], check=True, cwd=cwd, input=stdin,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+def sam_to_bam(sam_text, bam, order="coordinate", index=True):
+    """SAM text to a BAM through `samtools sort` (coordinate or name order) or
+    `samtools view` (`order=None`, records as given), with a `.bai`."""
+    bam = Path(bam)
+    sam = bam.with_suffix(".tmp.sam")
+    sam.write_text(sam_text)
+    try:
+        if order == "coordinate":
+            run(["samtools", "sort", "--no-PG", "-o", bam, sam])
+        elif order == "queryname":
+            run(["samtools", "sort", "-n", "--no-PG", "-o", bam, sam])
+        else:
+            run(["samtools", "view", "--no-PG", "-b", "-o", bam, sam])
+    finally:
+        sam.unlink()
+    if index and order == "coordinate":
+        run(["samtools", "index", bam])
+    return bam
+
+
+def bam_to_cram(bam, cram, *sequences):
+    """A CRAM of `bam` with its `.crai`. The reference reaches samtools through
+    an MD5 cache (REF_PATH), so the CRAM's @SQ lines get no UR naming this
+    machine's path and the bytes do not depend on where they are written."""
+    with tempfile.TemporaryDirectory() as cache:
+        for seq in sequences:
+            upper = seq.upper().encode()
+            (Path(cache) / hashlib.md5(upper).hexdigest()).write_bytes(upper)
+        env = dict(os.environ, REF_PATH=f"{cache}/%s", REF_CACHE=f"{cache}/%s")
+        subprocess.run(["samtools", "view", "-C", "--no-PG", "-o", cram.name, str(bam)],
+                       cwd=cram.parent, env=env, check=True, capture_output=True)
+    run(["samtools", "index", cram])
+    return cram
+
+
+def bgzip_tabix(text, path):
+    """`text` as a BGZF VCF at `path` with its `.tbi`."""
+    path = Path(path)
+    plain = path.with_suffix("")
+    plain.write_text(text)
+    with open(path, "wb") as out:
+        subprocess.run(["bgzip", "-c", str(plain)], check=True, stdout=out)
+    plain.unlink()
+    run(["tabix", "-f", "-p", "vcf", path])
+    return path
+
+
+def other_base(base, rng):
+    return rng.choice([b for b in BASES if b != base.upper()])
+
+
+class Snp:
+    """One map row: the SNP and how its row is written."""
+
+    def __init__(self, chrom, pos, name, allele1, allele2, maf):
+        self.chrom, self.pos, self.name = chrom, pos, name
+        self.allele1, self.allele2, self.maf = allele1, allele2, maf
+        self.maf_text = repr(maf)
+        self.anchor = ""
+        self.panels = ""
+        self.trailing = ""
+
+    def row(self):
+        fields = [self.chrom, str(self.pos), self.name, self.allele1, self.allele2, self.maf_text]
+        if self.anchor or self.panels:
+            fields.append(self.anchor)
+        if self.panels:
+            fields.append(self.panels)
+        return "\t".join(fields) + self.trailing
+
+
+class Block:
+    def __init__(self, maf, snps):
+        self.maf = maf
+        self.snps = snps
+
+    @property
+    def anchor(self):
+        return min(self.snps, key=lambda s: s.pos)
+
+
+def layout(rng, contigs, sizes, gap, edge=500, spacing=(40, 400)):
+    """Blocks of the given SNP counts laid out on `contigs` [(name, length)]
+    in order: SNPs of a block `spacing` bases apart, blocks at least `gap`
+    apart and `edge` bases from each contig end, the room left spread at
+    random. Returns [(contig, [positions])]."""
+    spans = [[rng.randint(*spacing) for _ in range(size - 1)] for size in sizes]
+    widths = [sum(s) + 1 for s in spans]
+    total = sum(length - 2 * edge for _, length in contigs)
+    shares = [round(len(sizes) * (length - 2 * edge) / total) for _, length in contigs]
+    shares[-1] = len(sizes) - sum(shares[:-1])
+    placed, at = [], 0
+    for (contig, length), count in zip(contigs, shares):
+        mine = list(range(at, at + count))
+        at += count
+        room = length - 2 * edge - sum(widths[i] for i in mine) - gap * max(count - 1, 0)
+        if room < 0:
+            raise SystemExit(f"{count} blocks do not fit on {contig} with gaps of {gap}")
+        cuts = sorted(rng.randint(0, room) for _ in range(count))
+        cursor, used = edge + 1, 0
+        for k, i in enumerate(mine):
+            cursor += cuts[k] - used
+            used = cuts[k]
+            positions = [cursor]
+            for step in spans[i]:
+                positions.append(positions[-1] + step)
+            placed.append((contig, positions))
+            cursor = positions[-1] + gap
+    return placed
+
+
+def make_blocks(rng, reference, placed, prefix, maf_range=(0.02, 0.5), soft_masked=()):
+    """Blocks of SNPs at the placed positions: one allele the reference base
+    upper-cased, the other a different base, allele1 the reference allele
+    half the time; block maf uniform in `maf_range` to 4 decimals."""
+    blocks, n = [], 0
+    for contig, positions in placed:
+        maf = round(rng.uniform(*maf_range), 4)
+        snps = []
+        for pos in positions:
+            n += 1
+            ref = reference[contig][pos - 1].upper()
+            alt = other_base(ref, rng)
+            a1, a2 = (ref, alt) if rng.random() < 0.5 else (alt, ref)
+            snps.append(Snp(contig, pos, f"{prefix}{n}", a1, a2, maf))
+        blocks.append(Block(maf, snps))
+    return blocks
+
+
+def decorate(rng, blocks, panel_rate=0.3, maf_jitter=0.2, long_digits=0.1):
+    """Anchor fields, panels and per-SNP maf as spec-HaplotypeMap section 7
+    describes: the anchor row empty or self-named, the others naming it."""
+    for block in blocks:
+        anchor = block.anchor
+        for snp in block.snps:
+            if snp is anchor:
+                snp.anchor = anchor.name if rng.random() < 0.5 else ""
+            else:
+                snp.anchor = anchor.name
+                draw = rng.random()
+                if draw < maf_jitter:
+                    snp.maf = round(min(0.5, max(0.001, block.maf + rng.uniform(-0.05, 0.05))), 4)
+                    snp.maf_text = repr(snp.maf)
+                elif draw < maf_jitter + long_digits:
+                    snp.maf = block.maf + rng.uniform(-1e-3, 1e-3)
+                    snp.maf_text = repr(snp.maf)
+            if rng.random() < panel_rate:
+                names = rng.sample(["p1", "p2", "p3", "p4"], rng.randint(2, 3))
+                names.sort(reverse=True)
+                snp.panels = ",".join(names)
+
+
+def map_text(header_lines, blocks, rng, shuffle=True, extras=None):
+    """The text map: header lines, the column line, the rows (shuffled, so an
+    anchored row may come before its anchor). `extras` maps a row index to
+    text written before that row (a comment or a blank line)."""
+    rows = [snp for block in blocks for snp in block.snps]
+    if shuffle:
+        rng.shuffle(rows)
+    lines = list(header_lines) + [COLUMNS]
+    out = "".join(line + "\n" for line in lines)
+    for i, snp in enumerate(rows):
+        if extras and i in extras:
+            out += extras[i]
+        out += snp.row() + ("\r\n" if getattr(snp, "crlf", False) else "\n")
+    return out
+
+
+def vcf_map_text(contigs, blocks, sample="HetGenotypeForPhasing"):
+    """The VCF form of a map as `HaplotypeMap.fromVcf` reads it: REF the
+    major allele, ALT the minor, AF the maf; a block of two or more SNPs
+    phased `0|1` with `PS` the anchor position, a singleton `0/1`."""
+    lines = ["##fileformat=VCFv4.2",
+             '##INFO=<ID=AF,Number=A,Type=Float,Description="Allele Frequency">',
+             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+             '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">']
+    lines += [f"##contig=<ID={name},length={length}>" for name, length in contigs]
+    lines.append("\t".join(["#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO",
+                            "FORMAT", sample]))
+    order = {name: i for i, (name, _) in enumerate(contigs)}
+    records = []
+    for block in blocks:
+        anchor = block.anchor
+        for snp in block.snps:
+            if len(block.snps) > 1:
+                fmt, gt = "GT:PS", f"0|1:{anchor.pos}"
+            else:
+                fmt, gt = "GT", "0/1"
+            records.append((order[snp.chrom], snp.pos, "\t".join(
+                [snp.chrom, str(snp.pos), snp.name, snp.allele1, snp.allele2, ".", ".",
+                 f"AF={snp.maf_text}", fmt, gt])))
+    records.sort()
+    return "".join(line + "\n" for line in lines + [r[2] for r in records])
+
+
+def draw_haplotypes(rng, blocks):
+    """Two haplotype draws per block, each the minor haplotype (1) with
+    probability the block maf."""
+    return [(int(rng.random() < b.maf), int(rng.random() < b.maf)) for b in blocks]
+
+
+def alleles_of(blocks, draws):
+    """{(chrom, pos): (allele, allele)} that the draws give: haplotype 0
+    carries allele1, haplotype 1 allele2, at every SNP of the block."""
+    out = {}
+    for block, (h1, h2) in zip(blocks, draws):
+        for snp in block.snps:
+            pick = (snp.allele1, snp.allele2)
+            out[(snp.chrom, snp.pos)] = (pick[h1], pick[h2])
+    return out
+
+
+def genotype_vcf(contigs, reference, snps, people, missing=None, dropped=None, pl=False,
+                 gl_only=()):
+    """A VCF of the people {name: {(chrom, pos): (a, b)}} at every SNP: REF the
+    reference base, ALT the other allele, `GT` (and `PL` 0/30/60 around the
+    call). `missing` and `dropped` are sets of (person, locus) written `./.`
+    or, when every person drops it, a site left out. A locus in `gl_only`
+    carries `GL` alone."""
+    missing, dropped = missing or set(), dropped or set()
+    names = list(people)
+    lines = ["##fileformat=VCFv4.2"]
+    lines += [f"##contig=<ID={name},length={length}>" for name, length in contigs]
+    lines.append('##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">')
+    if pl or gl_only:
+        lines.append('##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Phred likelihoods">')
+        lines.append('##FORMAT=<ID=GL,Number=G,Type=Float,Description="Log10 likelihoods">')
+    lines.append("\t".join(["#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO",
+                            "FORMAT", *names]))
+    order = {name: i for i, (name, _) in enumerate(contigs)}
+    for snp in sorted(snps, key=lambda s: (order[s.chrom], s.pos)):
+        locus = (snp.chrom, snp.pos)
+        if all((n, locus) in dropped for n in names):
+            continue
+        ref = reference[snp.chrom][snp.pos - 1].upper()
+        alt = snp.allele2 if snp.allele1 == ref else snp.allele1
+        cells = []
+        for n in names:
+            a, b = people[n][locus]
+            count = (a == alt) + (b == alt)
+            if (n, locus) in missing or (n, locus) in dropped:
+                gt, pls, gls = "./.", ".", "."
+            else:
+                gt = ("0/0", "0/1", "1/1")[count]
+                pls = ",".join(str(abs(i - count) * 30) for i in range(3))
+                gls = ",".join(f"{-abs(i - count) * 3.0 - 0.01:.2f}" for i in range(3))
+            if locus in gl_only:
+                cells.append(gls)
+            elif pl:
+                cells.append(f"{gt}:{pls}")
+            else:
+                cells.append(gt)
+        fmt = "GL" if locus in gl_only else ("GT:PL" if pl else "GT")
+        lines.append("\t".join([snp.chrom, str(snp.pos), snp.name, ref, alt, "50", "PASS", ".",
+                                fmt, *cells]))
+    return "".join(line + "\n" for line in lines)
+
+
+def index_alleles(alleles):
+    """{chrom: (sorted positions, allele pairs)} of an allele map."""
+    by_contig = {}
+    for (chrom, pos), pair in sorted(alleles.items()):
+        positions, pairs = by_contig.setdefault(chrom, ([], []))
+        positions.append(pos)
+        pairs.append(pair)
+    return by_contig
+
+
+def read_pairs(rng, reference, sites, people_alleles, depth, read_length, insert,
+               groups, prefix, quality="I", low_quality="+", low_rate=0.05, error_rate=0.0,
+               flags=None):
+    """SAM lines of read pairs over each SNP locus in `sites`: `depth` pairs
+    per locus, the start uniform so the SNP falls in either read, each pair
+    from one haplotype of one person (`people_alleles` a list of allele maps,
+    one drawn per pair), every map SNP the pair covers given that
+    haplotype's allele. `groups` the read group IDs, one drawn per pair.
+    `flags(rng)` returns (extra flag, MAPQ) per pair."""
+    lines = []
+    k = 0
+    indexed = [index_alleles(alleles) for alleles in people_alleles]
+    for chrom, pos in sites:
+        seq_ref = reference[chrom]
+        for _ in range(depth):
+            k += 1
+            size = rng.randint(*insert)
+            first_covers = rng.random() < 0.5
+            if first_covers:
+                start = pos - rng.randint(0, read_length - 1)
+            else:
+                start = pos - size + rng.randint(1, read_length)
+            start = max(1, min(start, len(seq_ref) - size + 1))
+            mate = start + size - read_length
+            alleles = rng.choice(indexed)
+            hap = rng.randint(0, 1)
+            group = rng.choice(groups)
+            extra, mapq = flags(rng) if flags else (0, 60)
+            name = f"{prefix}{k}"
+            for first, at in ((True, start), (False, mate)):
+                bases = list(seq_ref[at - 1:at - 1 + read_length].upper())
+                positions, pairs = alleles.get(chrom, ([], []))
+                for i in range(bisect.bisect_left(positions, at),
+                               bisect.bisect_left(positions, at + read_length)):
+                    bases[positions[i] - at] = pairs[i][hap]
+                quals = []
+                for i in range(read_length):
+                    if rng.random() < low_rate:
+                        quals.append(low_quality)
+                    else:
+                        quals.append(quality)
+                    if error_rate and rng.random() < error_rate:
+                        bases[i] = other_base(bases[i], rng)
+                if first:
+                    flag, tlen = 0x1 | 0x2 | 0x20 | 0x40, size
+                else:
+                    flag, tlen = 0x1 | 0x2 | 0x10 | 0x80, -size
+                flag |= extra
+                mate_at = mate if first else start
+                tags = f"\tRG:Z:{group}" if group else ""
+                lines.append("\t".join([name, str(flag), chrom, str(at), str(mapq),
+                                        f"{read_length}M", "=", str(mate_at), str(tlen),
+                                        "".join(bases), "".join(quals)]) + tags)
+    return lines
+
+
+# ---------------------------------------------------------------- probe inputs
+
+def probe_fp(out):
+    """The inputs of probes/fp/scripts/make.py and the files written from them by hand."""
+    out.mkdir(parents=True, exist_ok=True)
+    rnd = random.Random(7)
+    length = 1000
+    contigs = ["chr2", "chr10"]
+    ref = {c: [rnd.choice("ACGT") for _ in range(length)] for c in contigs}
+    snps = [("chr2", 100, "rs1", "G", "A", 0.3, "rs1"), ("chr2", 150, "rs2", "C", "T", 0.3, "rs1"),
+            ("chr10", 200, "rs3", "A", "C", 0.2, ""), ("chr10", 400, "rs4", "T", "G", 0.45, ""),
+            ("chr2", 600, "rs5", "A", "G", 0.1, "")]
+    for c, p, n, a, b, m, an in snps:
+        ref[c][p - 1] = a
+    fasta = ""
+    for c in contigs:
+        s = "".join(ref[c])
+        fasta += f">{c}\n" + "".join(s[i:i + 60] + "\n" for i in range(0, length, 60))
+    write_bytes(out / "ref.fa", fasta)
+    hdr = "@HD\tVN:1.6\tSO:coordinate\n" + "".join(f"@SQ\tSN:{c}\tLN:{length}\n" for c in contigs)
+    rows = "".join(f"{c}\t{p}\t{n}\t{a}\t{b}\t{m}\t{an}\t\n" for c, p, n, a, b, m, an in snps)
+    write_bytes(out / "map.txt", hdr + COLUMNS + "\n" + rows)
+    write_bytes(out / "badmap.txt", hdr.replace(f"LN:{length}", "LN:999") + COLUMNS + "\n" + rows)
+
+    def vcf_head(n, contig_lines=True):
+        text = "##fileformat=VCFv4.2\n"
+        if contig_lines:
+            text += "".join(f"##contig=<ID={c},length={n}>\n" for c in contigs)
+        return text + ('##FORMAT=<ID=GT,Number=1,Type=String,Description="g">\n'
+                       '##FORMAT=<ID=PL,Number=G,Type=Integer,Description="p">\n'
+                       '##FORMAT=<ID=GL,Number=G,Type=Float,Description="l">\n'
+                       '##FILTER=<ID=LowQual,Description="x">\n')
+
+    vrows = [("chr2", 100, "G", "A", "PASS", "GT", "0/1", "1/1"),
+             ("chr2", 150, "C", "T", "PASS", "GT:PL", "0/1:30,0,40", "1/1:."),
+             ("chr2", 600, "A", "G", "PASS", "GT", "./.", "0/0"),
+             ("chr10", 200, "A", "C", "PASS", "GL", "-3.04,-0.01,-2.56", "-0.02,-2,-5"),
+             ("chr10", 400, "T", "G", "LowQual", "GT", "1/1", "0/0")]
+    order = {c: i for i, c in enumerate(contigs)}
+    vrows.sort(key=lambda r: (order[r[0]], r[1]))
+    two = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\tS2\n"
+
+    def line(c, p, r, a, fl, fm, *gts):
+        return f"{c}\t{p}\t.\t{r}\t{a}\t50\t{fl}\t.\t{fm}\t" + "\t".join(gts) + "\n"
+
+    body = "".join(line(*r) for r in vrows)
+    write_bytes(out / "genotypes.vcf", vcf_head(length) + two + body)
+    write_bytes(out / "nocontig.vcf", vcf_head(length, False) + two + body)
+    write_bytes(out / "badg.vcf", vcf_head(999) + two + body)
+    swapped = "".join(line(c, p, r, a, fl, fm, g2) for c, p, r, a, fl, fm, g1, g2 in vrows)
+    write_bytes(out / "swap.vcf", vcf_head(length) + two.replace("\tS1\tS2", "\tS1") + swapped)
+    dup = ""
+    for r in vrows:
+        dup += line(*r)
+        if r[1] == 150:
+            dup += line("chr2", 150, "C", "T", "PASS", "GT:PL", "0/0:0,30,300", "1/1:.")
+    write_bytes(out / "dup.vcf", vcf_head(length) + two + dup)
+
+    truth = {"rs1": "GA", "rs2": "CT", "rs3": "AC", "rs4": "GG", "rs5": "AA"}
+    recs = []
+    k = 0
+
+    def read(c, p, base, rg, flag=0, mapq=60, q="I", name=None, start=None):
+        nonlocal k
+        k += 1
+        st = start if start else p - 10
+        seq = ref[c][st - 1:st - 1 + 30]
+        seq[p - st] = base
+        qual = ["I"] * 30
+        qual[p - st] = q
+        nm = name or f"r{k}"
+        tags = f"\tRG:Z:{rg}" if rg else ""
+        recs.append((order[c], st, f"{nm}\t{flag}\t{c}\t{st}\t{mapq}\t30M\t*\t0\t0\t"
+                     f"{''.join(seq)}\t{''.join(qual)}{tags}"))
+
+    for c, p, n, a, b, m, an in snps:
+        gt = truth[n]
+        for i in range(12):
+            read(c, p, gt[i % 2], "r1" if i % 3 else "r2")
+        read(c, p, "T" if a != "T" else "C", "r1")
+        read(c, p, gt[0], "r1", flag=1024)
+        read(c, p, gt[0], "r1", mapq=5)
+        read(c, p, gt[0], "r1", q="5")
+        read(c, p, gt[0], "r1", flag=256)
+    read("chr2", 150, "T", "r1", name="shared", start=125)
+    read("chr2", 100, "A", "r1", name="shared", start=95)
+    recs.sort(key=lambda r: (r[0], r[1]))
+    rgs = "@RG\tID:r1\tPU:FC1.1.ACGT\tLB:L1\tSM:S1\n@RG\tID:r2\tPU:FC1.2\tLB:L1\tSM:S1\n"
+    lines = [r[2] + "\n" for r in recs]
+    write_bytes(out / "in.sam", hdr + rgs + "".join(lines))
+    norg = [(line.rsplit("\tRG:Z:", 1)[0] + "\n") if i == 3 else line
+            for i, line in enumerate(lines)]
+    write_bytes(out / "norg.sam", hdr + rgs + "".join(norg))
+    # qn.sam and us.sam: the header samtools printed for in.bam with SO changed or dropped.
+    pg = ("@PG\tID:samtools\tPN:samtools\tVN:1.25\tCL:samtools view -b -o in.bam in.sam\n"
+          "@PG\tID:samtools.1\tPN:samtools\tPP:samtools\tVN:1.25\tCL:samtools view -H in.bam\n")
+    sq = "".join(f"@SQ\tSN:{c}\tLN:{length}\n" for c in contigs)
+    write_bytes(out / "qn.sam", "@HD\tVN:1.6\tSO:queryname\n" + sq + rgs + pg + "".join(lines))
+    write_bytes(out / "us.sam", "@HD\tVN:1.6\n" + sq + rgs + pg + "".join(sorted(lines)))
+
+
+GOOD = ("@HD\tVN:1.5\tSO:coordinate\n@SQ\tSN:chrA\tLN:200\n@SQ\tSN:chrB\tLN:100\n"
+        "@CO\tsynthetic map\n" + COLUMNS + "\n"
+        "chrA\t30\trs2\tA\tG\t0.3\trs1\tp2,p1\nchrA\t10\trs1\tA\tT\t0.3\trs1\n"
+        "chrA\t20\trs3\tT\tc\t0.25\trs1\tp1\n\nchrA\t50\trs4\tG\tA\t0.1\n"
+        "chrB\t5\trs5\tC\tT\t0.45\t\t\nchrB\t45\trs6\tA\tG\t0.005\trs6\tp3\n"
+        "chrB\t70\trs7\tA\tG\t0.123456789\trs6\nchrA\t100\trs9\tG\tC\t0.0000123\n")
+
+# The text maps of spec-HaplotypeMap section 1, on contigs A (200 bases) and
+# B (100): name -> (header kind, rows). `{A}` and `{B}` are the contig names;
+# `{a<p>}` a position on A, chosen in normal mode where the reference has the
+# base the probe reference has at p.
+ERROR_TEXT = {
+    "anchorlater": "{A}\t{a10}\trs1\tA\tT\t0.3\trs3\n{A}\t{a20}\trs3\tT\tC\t0.25\trs3\n",
+    "badheader": "{B}\t5\trs5\tC\tT\t0.3\n",
+    "badmaf": "{A}\t{a10}\trs1\tA\tT\tabc\n",
+    "badpos": "{A}\t1x\trs1\tA\tT\t0.3\n",
+    "bb": "{A}\t{a10}\trs1\tB\tB\t0.3\n",
+    "commentmid": "# comment\n{A}\t{a10}\trs1\tA\tT\t0.3\n   \n{A}\t{a20}\trs3\tT\tC\t0.25\n",
+    "crlf": "{A}\t{a10}\trs1\tA\tT\t0.3\n",
+    "crosschrom": "{A}\t{a10}\trs1\tA\tT\t0.3\n{B}\t5\trs5\tC\tT\t0.3\trs1\n",
+    "duplocus": "{A}\t{a10}\trs1\tA\tT\t0.3\n{A}\t{a10}\trs2\tA\tT\t0.3\n",
+    "dupname": "{A}\t{a10}\trs1\tA\tT\t0.3\n{A}\t{a20}\trs1\tC\tT\t0.3\n",
+    "dupname_block": ("{A}\t{a10}\trs1\tA\tT\t0.3\n{A}\t{a20}\trs3\tC\tT\t0.3\trs1\n"
+                      "{A}\t{a30}\trs3\tA\tG\t0.3\trs1\n"),
+    "emptyallele": "{A}\t{a10}\trs1\t\tT\t0.3\n",
+    "five": "{A}\t{a10}\trs1\tA\tT\n",
+    "headeronly": "",
+    "longallele": "{A}\t{a10}\trs1\tAG\tTC\t0.3\n",
+    "nine": "{A}\t{a10}\trs1\tA\tT\t0.3\trs1\tp\tx\n",
+    "nn": "{A}\t{a10}\trs1\tN\tN\t0.3\n",
+    "noanchor": "{A}\t{a10}\trs1\tA\tT\t0.3\trsX\n",
+    "nocontig": "chrZ\t{a10}\trs1\tA\tT\t0.3\n",
+    "noheader": None,
+    "postab": "{A}\t {a10}\trs1\tA\tT\t0.3\n",
+    "qmaf": ("{A}\t{a10}\trs1\tA\tT\t?\n{A}\t{a20}\trs3\tT\tC\t1e-25\n{A}\t{a30}\trs2\tA\tG\t-0.5\n"
+             "{A}\t{a50}\trs4\tG\tA\tInfinity\n"),
+    "refmismatch": "{A}\t{a10}\trs1\tC\tG\t0.3\n",
+    "spaces": "{A} \t{a10}\trs1\tA\tT\t0.3\n",
+    "trailingtabs": "{A}\t{a10}\trs1\tA\tT\t0.3\t\t\t\n",
+}
+
+VCF_HEAD = ('##fileformat=VCFv4.2\n##INFO=<ID=AF,Number=A,Type=Float,Description="x">\n'
+            '##FORMAT=<ID=GT,Number=1,Type=String,Description="g">\n'
+            '##FORMAT=<ID=PS,Number=1,Type=String,Description="p">\n')
+VCF_COLUMNS = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
+# The VCF maps of spec-HaplotypeMap section 2: name -> (contig lines, columns, records).
+ERROR_VCF = {
+    "indel": (True, VCF_COLUMNS, "{A}\t{a10}\trs1\tA\tAT\t.\t.\tAF=0.3\tGT\t0/1\n"),
+    "multi": (True, VCF_COLUMNS, "{A}\t{a10}\trs1\tA\tT,G\t.\t.\tAF=0.3,0.1\tGT\t0/1\n"),
+    "noaf": (True, VCF_COLUMNS, "{A}\t{a10}\trs1\tA\tT\t.\t.\t.\tGT\t0/1\n"),
+    "nocontig": (False, VCF_COLUMNS, "{A}\t{a10}\trs1\tA\tT\t.\t.\tAF=0.3\tGT\t0/1\n"),
+    "phasedhom": (True, VCF_COLUMNS, "{A}\t{a10}\trs1\tA\tT\t.\t.\tAF=0.3\tGT:PS\t1|1:{a10}\n"),
+    "phasednops": (True, VCF_COLUMNS, "{A}\t{a10}\trs1\tA\tT\t.\t.\tAF=0.3\tGT\t0|1\n"),
+    "psblocks": (True, VCF_COLUMNS,
+                 "{A}\t{a10}\trs1\tA\tT\t.\t.\tAF=0.3\tGT:PS\t1|0:7\n"
+                 "{A}\t{a20}\trs3\tC\tT\t.\t.\tAF=0.25\tGT:PS\t0|1:7\n"
+                 "{A}\t{a30}\t.\tA\tG\t.\t.\tAF=0.3\tGT\t0/1\n"),
+    "sitesonly": (True, VCF_COLUMNS.replace("\tFORMAT\tS1", ""),
+                  "{A}\t{a10}\trs1\tA\tT\t.\t.\tAF=0.3\n{A}\t{a20}\trs3\tC\tT\t.\t.\tAF=0.25\n"),
+    "twosamples": (True, VCF_COLUMNS.replace("\tS1", "\tS1\tS2"),
+                   "{A}\t{a10}\trs1\tA\tT\t.\t.\tAF=0.3\tGT\t0/1\t0/1\n"),
+}
+
+# The probe reference bases of contig A at the positions the error maps use.
+PROBE_BASES = {10: "A", 20: "C", 30: "A", 50: "A"}
+
+
+def error_maps(out, a=("chrA", 200), b=("chrB", 100), positions=None):
+    """The 25 text maps under out/err and the 9 VCF maps under out/verr.
+    `positions` maps a probe position on A to the position written (the
+    identity in probe mode)."""
+    positions = positions or {p: p for p in PROBE_BASES}
+    fill = {"A": a[0], "B": b[0], **{f"a{p}": q for p, q in positions.items()}}
+    header = f"@HD\tVN:1.6\n@SQ\tSN:{a[0]}\tLN:{a[1]}\n@SQ\tSN:{b[0]}\tLN:{b[1]}\n"
+    written = []
+    for name, rows in ERROR_TEXT.items():
+        if rows is None:
+            text = ERROR_TEXT["badmaf"].replace("abc", "0.3").format(**fill)
+        else:
+            head = header.replace(f"LN:{a[1]}", "LN:abc") if name == "badheader" else header
+            text = head + rows.format(**fill)
+        if name == "crlf":
+            text = text.replace("\n", "\r\n")
+        written.append(write_bytes(out / "err" / f"{name}.txt", text))
+    contig_lines = f"##contig=<ID={a[0]},length={a[1]}>\n##contig=<ID={b[0]},length={b[1]}>\n"
+    for name, (contigs, columns, records) in ERROR_VCF.items():
+        text = VCF_HEAD + (contig_lines if contigs else "") + columns + records.format(**fill)
+        written.append(write_bytes(out / "verr" / f"{name}.vcf", text))
+    return written
+
+
+SPLIT_BLOCK = ("@HD\tVN:1.6\n@SQ\tSN:chrA\tLN:200\n@SQ\tSN:chrB\tLN:100\n"
+               "chrA\t10\trsA\tA\tT\t0.3\nchrA\t150\trsB\tA\tT\t0.3\trsA\n"
+               "chrA\t160\trsC\tA\tT\t0.3\trsA\n")
+CHAINS = {
+    "idA.chain": "chain 1 chrA 200 + 0 200 chrA 200 + 0 200 1\n200\n\n",
+    "chain.txt": ("chain 1000 chrA 200 + 0 200 chrA 200 + 0 200 1\n45\t10\t10\n145\n\n"
+                  "chain 900 chrB 100 + 0 100 chrC 150 - 0 100 2\n100\n\n"),
+    "split.chain": ("chain 1 chrA 200 + 0 100 chrB 100 + 0 100 1\n100\n\n"
+                    "chain 1 chrA 200 + 100 200 chrC 150 + 0 100 2\n100\n\n"
+                    "chain 1 chrB 100 + 0 100 chrB 100 + 0 100 3\n100\n\n"),
+    "xchrom.chain": ("chain 1 chrA 200 + 0 200 chrB 100 + 0 100 1\n100\n\n"
+                     "chain 1 chrB 100 + 0 100 chrA 200 + 100 200 2\n100\n\n"),
+}
+CHAINS["both.chain"] = CHAINS["idA.chain"] + CHAINS["chain.txt"]
+
+
+def probe_map(out):
+    write_bytes(out / "good.txt", GOOD)
+    write_bytes(out / "splitblock.txt", SPLIT_BLOCK)
+    for name, text in CHAINS.items():
+        write_bytes(out / name, text)
+    error_maps(out)
+
+
+# ---------------------------------------------------------------- fixtures
+
+FIXTURE_SIZES = [1, 2, 3, 1, 4, 2, 1, 3, 2, 1, 3, 2]
+CHR1 = ("chr1", 100_000)
+
+
+def fixture_map(rng, reference):
+    """The 12 blocks of the committed map, laid out on chr1."""
+    placed = layout(rng, [CHR1], FIXTURE_SIZES, gap=4000, edge=1500)
+    blocks = make_blocks(rng, reference, placed, "rs", maf_range=(0.1, 0.5))
+    decorate(rng, blocks)
+    rows = [s for b in blocks for s in b.snps]
+    rows[3].maf, rows[3].maf_text = 0.123456789, "0.123456789"
+    rows[5].panels = "p2,p1"
+    for snp in rows[7:10]:
+        snp.trailing = "\t\t"
+    rows[8].crlf = True
+    return blocks
+
+
+def covers_snp(line, loci):
+    """True for a SAM line of a primary, non-duplicate read with MAPQ 60 over a locus."""
+    fields = line.split("\t")
+    flag, chrom, pos, mapq = int(fields[1]), fields[2], int(fields[3]), int(fields[4])
+    if flag & 0x500 or mapq < 60:
+        return False
+    return any(c == chrom and pos <= p < pos + len(fields[9]) for c, p in loci)
+
+
+def mutation_flags(rng):
+    draw = rng.random()
+    if draw < 0.04:
+        return 0x400, 60
+    if draw < 0.08:
+        return 0, 5
+    if draw < 0.10:
+        return 0x100, 60
+    return 0, 60
+
+
+def fixtures(out):
+    out.mkdir(parents=True, exist_ok=True)
+    rng = random.Random(SEED)
+    reference = read_fasta(HERE / "ref_100k.fa")
+    blocks = fixture_map(rng, reference)
+    header = ["@HD\tVN:1.6", CHR1_SQ]
+    text = map_text(header, blocks, rng, extras={4: "# a comment between records\n", 11: "\n"})
+    write_bytes(out / "map.haplotype_map.txt", text)
+    write_bytes(out / "map.haplotype_map.txt.gz", gzip.compress(text.encode(), mtime=0))
+    write_bytes(out / "map.vcf", vcf_map_text([CHR1], blocks))
+
+    snps = [s for b in blocks for s in b.snps]
+    people = {f"P{k}": alleles_of(blocks, draw_haplotypes(rng, blocks)) for k in range(3)}
+    loci = [(s.chrom, s.pos) for s in snps]
+    missing = {("P2", loci[1]), ("P1", loci[6])}
+    write_bytes(out / "people.vcf", genotype_vcf([CHR1], reference, snps, people, missing))
+    gl = {loci[4]}
+    bgzip_tabix(genotype_vcf([CHR1], reference, snps, people, missing, pl=True, gl_only=gl),
+                out / "people_pl.vcf.gz")
+
+    sq = CHR1_SQ.replace("\tUR:ref_100k.fa", "")
+
+    def bam(name, groups, rg_lines, alleles, depth=8, order="coordinate", strip=None):
+        lines = read_pairs(rng, reference, loci, alleles, depth, 50, (120, 220), groups,
+                           f"{name}_", flags=mutation_flags)
+        if strip:
+            at = next(i for i, line in enumerate(lines) if covers_snp(line, loci))
+            lines[at] = lines[at].rsplit("\tRG:Z:", 1)[0]
+        so = {"coordinate": "coordinate", "queryname": "queryname"}[order]
+        head = f"@HD\tVN:1.6\tSO:{so}\n{sq}\n" + "".join(line + "\n" for line in rg_lines)
+        return sam_to_bam(head + "".join(line + "\n" for line in lines), out / f"{name}.bam",
+                          order=order)
+
+    p0_rgs = ["@RG\tID:rg0\tSM:P0\tLB:lib0\tPU:FC1.1.ACGT", "@RG\tID:rg1\tSM:P0\tLB:lib0\tPU:FC1.2"]
+    bam("p0", ["rg0", "rg1"], p0_rgs, [people["P0"]])
+    bam("p1", ["rg0"], ["@RG\tID:rg0\tSM:P1\tLB:lib1\tPU:FC2.1"], [people["P1"]])
+    bam("mix", ["mix"], ["@RG\tID:mix\tSM:P0\tLB:libmix\tPU:FC3.1"], [people["P0"], people["P1"]])
+    bam("norg", ["rg0", "rg1"], p0_rgs, [people["P0"]], strip=True)
+    bam("queryname", ["rg0", "rg1"], p0_rgs, [people["P0"]], order="queryname")
+    rg20 = [f"rg{k}" for k in range(20)]
+    bam("rg20", rg20, [f"@RG\tID:rg{k}\tSM:P0\tLB:lib{k % 4}\tPU:FC4.{k + 1}" for k in range(20)],
+        [people["P0"]], depth=10)
+    # Two @RG lines equal in PU, LB and SM: Picard keys both on one
+    # FingerprintIdDetails, so they share one row (ruling R32).
+    bam("rg_twin", ["t0", "t1", "t2"],
+        ["@RG\tID:t0\tSM:P0\tLB:lib0\tPU:FC5.1", "@RG\tID:t1\tSM:P0\tLB:lib0\tPU:FC5.1",
+         "@RG\tID:t2\tSM:P0\tLB:lib0\tPU:FC5.2"], [people["P0"]])
+    bam_to_cram(out / "p0.bam", out / "p0.cram", reference["chr1"])
+    for name in ("norg", "queryname"):
+        bai = out / f"{name}.bam.bai"
+        if bai.exists():
+            bai.unlink()
+
+    # chr1 to chr1 with a 10-base gap over the first SNP of block 4, the rest to chrB on -.
+    gap_snp = blocks[3].snps[0].pos
+    ends = [(max(s.pos for s in b.snps), min(s.pos for s in b.snps)) for b in blocks]
+    boundary = (ends[7][0] + ends[8][1]) // 2
+    before = gap_snp - 5
+    write_bytes(out / "lift.chain",
+                f"chain 1000 chr1 100000 + 0 {boundary} chr1 100000 + 0 {boundary} 1\n"
+                f"{before}\t10\t10\n{boundary - before - 10}\n\n"
+                f"chain 900 chr1 100000 + {boundary} 100000 chrB {100000 - boundary} - 0 "
+                f"{100000 - boundary} 2\n{100000 - boundary}\n\n")
+    # The same two chains without the gap: every SNP lifts.
+    write_bytes(out / "lift_all.chain",
+                f"chain 1000 chr1 100000 + 0 {boundary} chr1 100000 + 0 {boundary} 1\n"
+                f"{boundary}\n\n"
+                f"chain 900 chr1 100000 + {boundary} 100000 chrB {100000 - boundary} - 0 "
+                f"{100000 - boundary} 2\n{100000 - boundary}\n\n")
+    # One block over the boundary: its SNPs lift to chr1 and to chrB.
+    write_bytes(out / "lift_split.haplotype_map.txt",
+                f"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:100000\n"
+                f"chr1\t{boundary - 100}\tsplitA\tA\tG\t0.3\n"
+                f"chr1\t{boundary + 100}\tsplitB\tC\tT\t0.3\tsplitA\n")
+    write_bytes(out / "lift_target.dict",
+                f"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:100000\n@SQ\tSN:chrB\tLN:{100000 - boundary}\n")
+
+    # ref_100k.fa with a .dict beside it (links), for ConvertHaplotypeDatabaseToVcf's
+    # plain .vcf, whose .idx takes the reference's dictionary.
+    for name, target in (("ref.fa", "../ref_100k.fa"), ("ref.fa.fai", "../ref_100k.fa.fai"),
+                         ("ref.dict", "../chr1.dict")):
+        link = out / name
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        os.symlink(target, link)
+
+    positions = {}
+    for p, base in PROBE_BASES.items():
+        q = 1000 + 10 * p
+        while reference["chr1"][q - 1].upper() != base:
+            q += 1
+        positions[p] = q
+    error_maps(out, a=("chr1", 100_000), b=("chr2", 100), positions=positions)
+    probe_fp(out / "probe")
+
+
+def map_only(count, out):
+    """An N-SNP map on chr1 of ref_100k.fa, one SNP per base from 1 in blocks
+    of one to four, and P0's genotypes over every SNP."""
+    if not 1 <= count <= CHR1[1]:
+        raise SystemExit(f"--map-only takes 1 to {CHR1[1]} SNPs")
+    rng = random.Random(SEED + count)
+    reference = read_fasta(HERE / "ref_100k.fa")
+    placed, pos = [], 1
+    while pos <= count:
+        size = min(rng.randint(1, 4), count - pos + 1)
+        placed.append(("chr1", list(range(pos, pos + size))))
+        pos += size
+    blocks = make_blocks(rng, reference, placed, "m")
+    for block in blocks:
+        for snp in block.snps:
+            snp.anchor = block.anchor.name if snp is not block.anchor else ""
+    out.mkdir(parents=True, exist_ok=True)
+    text = map_text(["@HD\tVN:1.6", CHR1_SQ], blocks, rng, shuffle=False)
+    path = write_bytes(out / f"map_{count}.haplotype_map.txt", text)
+    snps = [s for b in blocks for s in b.snps]
+    people = {"P0": alleles_of(blocks, draw_haplotypes(rng, blocks))}
+    write_bytes(out / f"people_{count}.vcf", genotype_vcf([CHR1], reference, snps, people))
+    print(path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("out", nargs="?", type=Path, default=HERE / "fingerprint")
+    parser.add_argument("--probes", type=Path, metavar="DIR")
+    parser.add_argument("--map-only", nargs=2, metavar=("N", "OUT"))
+    args = parser.parse_args()
+    if args.probes:
+        probe_fp(args.probes / "fp")
+        probe_map(args.probes / "map")
+    elif args.map_only:
+        map_only(int(args.map_only[0]), Path(args.map_only[1]))
+    else:
+        fixtures(args.out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

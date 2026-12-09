@@ -224,6 +224,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     Ok(ToolOutput {
         main: None,
         extra: vec![(paths.output, MetricsOutput::from_rows(&rows, None))],
+        status: 0,
     })
 }
 

@@ -259,7 +259,7 @@ fn summary(rejected: usize, count: usize, rejected_bases: i64, bases: i64) -> St
 }
 
 /// The target header: `new SAMFileHeader(extractDictionary(SD))`.
-fn target_header(
+pub(crate) fn target_header(
     sequences: Vec<crate::bed_to_interval_list::Sequence>,
     path: &Path,
 ) -> Result<Header> {

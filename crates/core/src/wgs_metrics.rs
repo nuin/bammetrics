@@ -885,7 +885,7 @@ fn run_variant(inv: &Invocation, variant: Variant) -> Result<ToolOutput> {
     };
     let setup = |header: &sam::Header| -> Result<(Reference, Option<Vec<intervals::Interval>>)> {
         let reference = Reference::open(&opts.reference, header)?;
-        check_sort_order(header)?;
+        check_sort_order(header, None)?;
         let unique = match &opts.intervals {
             Some(path) => Some(uniqued(&intervals::read_files(&[path], header)?)),
             None => None,

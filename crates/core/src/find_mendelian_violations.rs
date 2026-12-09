@@ -521,6 +521,7 @@ impl crate::stage::variant::VariantSink for Tap {
         Ok(crate::stage::Products::metrics(ToolOutput {
             main: None,
             extra: vec![(self.path, MetricsOutput::from_rows(&rows, None))],
+            status: 0,
         }))
     }
 }

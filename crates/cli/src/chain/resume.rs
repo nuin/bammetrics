@@ -646,6 +646,7 @@ fn record(
         skipped: false,
         started: started.to_owned(),
         millis,
+        exit: outcome.exit,
     }
 }
 
@@ -733,10 +734,11 @@ pub fn skipped_outcome(number: usize, key: &Key, resume: &Resume) -> StepOutcome
         .snapshot
         .as_ref()
         .map_or_else(directory, |s| s.directory.clone());
-    let files = resume
+    let old = resume
         .previous
         .as_ref()
-        .and_then(|previous| Some((previous.step(&key.id)?, &previous.directory)))
+        .and_then(|previous| Some((previous.step(&key.id)?, &previous.directory)));
+    let files = old
         .map(|(old, then)| {
             old.outputs
                 .iter()
@@ -748,6 +750,9 @@ pub fn skipped_outcome(number: usize, key: &Key, resume: &Resume) -> StepOutcome
                 .collect()
         })
         .unwrap_or_default();
+    // The tool's exit code as the run before recorded it, so a skipped
+    // CheckFingerprint with no valid checks still ends the chain with 2.
+    let exit = old.map_or(0, |(old, _)| old.exit);
     StepOutcome {
         number,
         status: StepStatus::Skipped,
@@ -755,6 +760,7 @@ pub fn skipped_outcome(number: usize, key: &Key, resume: &Resume) -> StepOutcome
         files,
         counters: None,
         notes: Vec::new(),
+        exit,
     }
 }
 

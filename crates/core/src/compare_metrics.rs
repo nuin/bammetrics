@@ -135,16 +135,18 @@ fn status(inv: &Invocation) -> Result<Status> {
     let comparison = compare(inv)?;
     comparison.print_log();
     let code = comparison.status();
-    let ToolOutput { main, extra } = comparison.output;
+    let ToolOutput { main, extra, .. } = comparison.output;
     let main = ToolOutput {
         main,
         extra: Vec::new(),
+        status: 0,
     };
     let stdout = crate::registry::render_files(inv, &main)?;
     for (path, table) in &extra {
         let one = ToolOutput {
             main: None,
             extra: vec![(path.clone(), table.clone())],
+            status: 0,
         };
         write_files(inv, &one).map_err(|_| table_write_error(path))?;
     }
@@ -153,6 +155,7 @@ fn status(inv: &Invocation) -> Result<Status> {
         output: ToolOutput {
             main: main.main,
             extra,
+            status: 0,
         },
         stdout,
     })

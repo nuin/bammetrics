@@ -84,6 +84,16 @@ class VerdictError(BammetricsError):
     code: int
     def __init__(self, message: str, verdicts: list[Verdict], run: Run[Verdict] | None = None) -> None: ...
 
+_R = TypeVar("_R")
+
+class Rows(list[_R]):
+    """What a function of a registered tool returns: its rows, or one {file, rows}
+    entry per file written. .exit_code is the code the command line exits with once
+    the files are written: 0, or the tool's own status (CheckFingerprint 1 or 2,
+    LiftOverHaplotypeMap 101). A status is not raised."""
+    exit_code: int
+    def __init__(self, rows: Sequence[_R] = ..., exit_code: int = 0) -> None: ...
+
 class Tool(str):
     """One row of `bammetrics tools`; the string is the Picard class name."""
     picard_class: str
@@ -456,7 +466,7 @@ def evaluate(preset: str | PathLike[str], paths: Sequence[_Path], sample: str | 
     or Picard. A bad preset raises ValueError; an unreadable file OSError."""
 
 # BEGIN registry tools: generated from crates/core/src/registry.rs (UPDATE_PYI=1 cargo test -p bammetrics-core python_stubs)
-# Each returns its rows as dicts keyed by Picard's column names; output= also writes the files.
+# Each returns its rows as dicts keyed by Picard's column names in a Rows, whose .exit_code is the command's exit code; output= also writes the files.
 
 def collect_insert_size_metrics(
     input: _Path,
@@ -471,7 +481,7 @@ def collect_insert_size_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectInsertSizeMetrics: one row per pair orientation and accumulation unit, keyed
     by Picard's column names; the metrics file adds the insert size histogram."""
 
@@ -489,7 +499,7 @@ def collect_alignment_summary_metrics(
     output: _Path | None = None,
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectAlignmentSummaryMetrics: one row per CATEGORY of each accumulation unit,
     keyed by Picard's column names; the metrics file adds the read length histograms."""
 
@@ -505,7 +515,7 @@ def collect_quality_yield_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectQualityYieldMetrics: one row of read, base and Q20/Q30 totals."""
 
 def quality_score_distribution(
@@ -519,7 +529,7 @@ def quality_score_distribution(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """QualityScoreDistribution: the histogram, one row per quality: QUALITY, COUNT_OF_Q
     and COUNT_OF_OQ (only when a counted base has OQ)."""
 
@@ -533,7 +543,7 @@ def mean_quality_by_cycle(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MeanQualityByCycle: the histogram, one row per cycle: CYCLE, MEAN_QUALITY and
     MEAN_ORIGINAL_QUALITY (only when a record has OQ; 0 at a cycle without an OQ mean)."""
 
@@ -547,7 +557,7 @@ def collect_base_distribution_by_cycle(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectBaseDistributionByCycle: one row per read end and cycle (READ_END, CYCLE,
     PCT_A, PCT_C, PCT_G, PCT_T, PCT_N on a 0 to 100 scale)."""
 
@@ -559,7 +569,7 @@ def collect_duplicate_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectDuplicateMetrics: one row per library, from the duplicate flags already in
     the file; the metrics file goes to METRICS_FILE."""
 
@@ -567,7 +577,7 @@ def accumulate_quality_yield_metrics(
     input: _Paths,
     *,
     output: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """AccumulateQualityYieldMetrics: QualityYieldMetrics files (a list of paths) merged
     into one row."""
 
@@ -585,7 +595,7 @@ def collect_gc_bias_metrics(
     output: _Path | None = None,
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectGcBiasMetrics: the detail rows (Picard's OUTPUT file), one row per GC bin,
     accumulation unit and READS_USED value; SUMMARY_OUTPUT gets the GcBiasSummaryMetrics
     file."""
@@ -605,7 +615,7 @@ def collect_multiple_metrics(
     include_unpaired: bool | None = None,
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectMultipleMetrics: every PROGRAM on one read of the BAM, each written to OUTPUT
     plus its Picard extension (plus FILE_EXTENSION); Python returns one row per file:
     file and rows."""
@@ -628,7 +638,7 @@ def estimate_library_complexity(
     output: _Path | None = None,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """EstimateLibraryComplexity: one row per library (DuplicationMetrics columns) from
     read sequences alone; the input may be unaligned, or several files. The metrics file
     adds the duplication_group_count histogram."""
@@ -650,7 +660,7 @@ def collect_wgs_metrics(
     read_length: int | None = None,
     output: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectWgsMetrics: one row of the 32 WgsMetrics columns; the metrics file adds the
     coverage histogram."""
 
@@ -671,7 +681,7 @@ def collect_raw_wgs_metrics(
     read_length: int | None = None,
     output: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectRawWgsMetrics: CollectWgsMetrics with MINIMUM_MAPPING_QUALITY 0,
     MINIMUM_BASE_QUALITY 3, COVERAGE_CAP 100000 and LOCUS_ACCUMULATION_CAP 200000 as
     defaults, and the RawWgsMetrics class name."""
@@ -693,7 +703,7 @@ def collect_wgs_metrics_with_non_zero_coverage(
     read_length: int | None = None,
     output: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectWgsMetricsWithNonZeroCoverage: two rows, CATEGORY WHOLE_GENOME and
     NON_ZERO_REGIONS (the zero-depth loci left out), with the WgsMetrics columns."""
 
@@ -706,7 +716,7 @@ def bed_to_interval_list(
     drop_missing_contigs: bool | None = None,
     keep_length_zero_intervals: bool | None = None,
     output: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """BedToIntervalList: one row per interval written (contig, start, end, strand, name);
     OUTPUT gets the interval list."""
 
@@ -731,7 +741,7 @@ def collect_hs_metrics(
     bait_set_name: str | None = None,
     output: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectHsMetrics: one row of the 69 HsMetrics columns per accumulation unit; the
     metrics file adds the coverage and base quality histograms."""
 
@@ -756,7 +766,7 @@ def collect_targeted_pcr_metrics(
     custom_amplicon_set_name: str | None = None,
     output: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectTargetedPcrMetrics: one row of the 62 TargetedPcrMetrics columns per
     accumulation unit, from the CollectHsMetrics collector with MINIMUM_MAPPING_QUALITY
     1, MINIMUM_BASE_QUALITY 0 and CLIP_OVERLAPPING_READS false as defaults."""
@@ -777,7 +787,7 @@ def collect_rna_seq_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectRnaSeqMetrics: one row of the 30 RnaSeqMetrics columns per accumulation unit;
     the metrics file adds the normalized_position histogram, one normalized_coverage
     column per unit."""
@@ -791,7 +801,7 @@ def collect_variant_calling_metrics(
     sequence_dictionary: _Path | None = None,
     gvcf_input: bool | None = None,
     thread_count: int | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectVariantCallingMetrics: the input is a VCF (plain or bgzip). OUTPUT is a
     prefix: PREFIX.variant_calling_summary_metrics and
     PREFIX.variant_calling_detail_metrics; Python returns one row per file: file and
@@ -801,7 +811,7 @@ def accumulate_variant_calling_metrics(
     input: _Paths,
     *,
     output: _Path,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """AccumulateVariantCallingMetrics: the prefixes of CollectVariantCallingMetrics shards
     merged as Picard merges them; OUTPUT is the prefix of the two files. Python returns
     one row per file: file and rows."""
@@ -821,7 +831,7 @@ def genotype_concordance(
     use_vcf_index: bool | None = None,
     missing_sites_hom_ref: bool | None = None,
     ignore_filter_status: bool | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """GenotypeConcordance: the truth and call VCFs compared by position. OUTPUT is a
     prefix: PREFIX.genotype_concordance_summary_metrics, _detail_metrics and
     _contingency_metrics; Python returns one row per file: file and rows."""
@@ -837,7 +847,7 @@ def compare_metrics(
     ignore_histogram_differences: bool | None = None,
     key: str | Sequence[str] | None = None,
     verbosity: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CompareMetrics: one row per difference Picard reports between two metrics files:
     KEY, METRIC, VALUE1 and VALUE2 for a value, DIFFERENCE (the line Picard logs) for
     every one; no row when the files are equal. The command line exits 1 when they are
@@ -854,7 +864,7 @@ def create_sequence_dictionary(
     alt_names: _Path | None = None,
     create_md5_file: bool | None = None,
     output: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CreateSequenceDictionary: one row per FASTA sequence (name, length, md5, assembly,
     uri, species, alternate_names); OUTPUT gets the .dict."""
 
@@ -901,7 +911,7 @@ def mark_duplicates(
     flow_use_unpaired_clipped_end: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MarkDuplicates: one row per library (DuplicationMetrics) plus the set_size
     histograms; OUTPUT gets every record with the duplicate flag set or cleared,
     METRICS_FILE the metrics."""
@@ -928,7 +938,7 @@ def collect_sequencing_artifact_metrics(
     stop_after: int | None = None,
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectSequencingArtifactMetrics: OUTPUT is a prefix:
     PREFIX.pre_adapter_detail_metrics, .pre_adapter_summary_metrics,
     .bait_bias_detail_metrics, .bait_bias_summary_metrics and .error_summary_metrics
@@ -941,7 +951,7 @@ def convert_sequencing_artifact_to_oxo_g(
     pre_adapter_in: _Path | None = None,
     bait_bias_in: _Path | None = None,
     oxog_out: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """ConvertSequencingArtifactToOxoG: one CpcgMetrics row per library and C-centred
     context, read from the CollectSequencingArtifactMetrics detail files of INPUT_BASE;
     the file is OUTPUT_BASE.oxog_metrics. Python returns one row per file: file and
@@ -964,7 +974,7 @@ def collect_oxo_g_metrics(
     stop_after: int | None = None,
     output: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectOxoGMetrics: one CpcgMetrics row per sequence context and library: reference
     and alternate base counts at C and G sites split by read and strand, the oxidation
     error rate and its Phred score."""
@@ -985,7 +995,7 @@ def collect_coverage_gaps(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectCoverageGaps: one row of the 10 CoverageGapMetrics columns: the target bases
     under MIN_DEPTH as maximal runs, with the depth CollectHsMetrics writes per base;
     the metrics file adds a histogram of gap lengths, and GAPS_FILE a BED of the gaps.
@@ -1005,7 +1015,7 @@ def collect_sex_check_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectSexCheckMetrics: one row of the 12 SexCheckMetrics columns: reads per base on
     the X contig, the Y contig and the autosomes, their ratios, the sex they imply
     (FEMALE, MALE or UNKNOWN) and whether it matches EXPECTED_SEX. Not a Picard tool
@@ -1016,7 +1026,7 @@ def bam_index_stats(
     *,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[_BamIndexRow]:
+) -> Rows[_BamIndexRow]:
     """BamIndexStats: one row per reference of the BAM header (reference, length, aligned,
     unaligned) read from the .bai or .csi beside INPUT, then a * row whose unaligned
     count is the NoCoordinateCount; the command prints the text Picard prints."""
@@ -1031,7 +1041,7 @@ def check_duplicate_marking(
     max_records_in_ram: int | None = None,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CheckDuplicateMarking: one row per record whose duplicate flag differs from the
     first record of its queryname (read_name, contig, start); no row when every
     queryname agrees. OUTPUT gets the queryname of each such record, one per line. The
@@ -1046,7 +1056,7 @@ def collect_jumping_library_metrics(
     output: _Path | None = None,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectJumpingLibraryMetrics: one row over every input: outward-facing (jump) and
     inward-facing (non-jump) pairs with their duplicate fraction, library size and
     insert size mean and SD, chimeric pairs, fragments and the three fractions; the
@@ -1059,7 +1069,7 @@ def fifo_buffer(
     debug_frequency: int | None = None,
     name: str | None = None,
     verbosity: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """FifoBuffer: standard input copied to standard output through a memory buffer of
     BUFFER_SIZE bytes, so a producer and a consumer that work in bursts do not wait for
     each other. A command only: it returns no rows, and the Python function raises
@@ -1075,7 +1085,7 @@ def view_sam(
     interval_list: _Path | None = None,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """ViewSam: the header and each record of a SAM, BAM or CRAM as SAM text, as htsjdk
     writes it; one row per record, the 11 SAM fields and the tags."""
 
@@ -1091,7 +1101,7 @@ def sort_sam(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SortSam: no rows; OUTPUT gets every record in SORT_ORDER (queryname, coordinate or
     duplicate) under the input header with SO set: a BAM, SAM text for a name ending in
     .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram."""
@@ -1100,7 +1110,7 @@ def build_bam_index(
     input: _Path,
     *,
     output: _Path | None = None,
-) -> list[_BamIndexRow]:
+) -> Rows[_BamIndexRow]:
     """BuildBamIndex: writes the .bai of a coordinate-sorted BAM, byte for byte the index
     Picard writes for the same file: to OUTPUT, or beside INPUT as x.bai for x.bam (the
     BuildBamIndex command without OUTPUT writes that name into the current directory, as
@@ -1123,7 +1133,7 @@ def collect_mt_copy_number_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectMtCopyNumberMetrics: one row of the 12 MtCopyNumberMetrics columns per
     accumulation unit: mean depth over the mitochondrial contig and over the autosomes
     from aligned bases, and MT_COPY_NUMBER, 2 x their ratio. Not a Picard tool
@@ -1149,7 +1159,7 @@ def collect_exon_coverage_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectExonCoverageMetrics: one ExonCoverageMetrics row per exon of each selected
     transcript: mean, median, minimum and maximum depth and the bases and fraction at or
     above each MIN_DEPTH, with the depth CollectHsMetrics writes per base;
@@ -1169,7 +1179,7 @@ def collect_adapter_content_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectAdapterContentMetrics: one row of the 12 AdapterContentMetrics columns per
     adapter, read end and accumulation unit (reads, reads with the adapter's first
     ADAPTER_KMER bases, their mean start, PAIR_READ_THROUGH from TLEN), and a by-cycle
@@ -1186,7 +1196,7 @@ def collect_duplicate_by_tile_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectDuplicateByTileMetrics: one DuplicateByTileMetrics row per flowcell lane and
     tile from the read names, one per lane, one for names without a tile and one for
     all: reads, pairs and duplicates from the duplicate flags in the file, optical
@@ -1207,7 +1217,7 @@ def collect_telomere_metrics(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectTelomereMetrics: one row of the 10 TelomereMetrics columns per accumulation
     unit: reads holding at least TELOMERE_REPEAT_THRESHOLD copies of TTAGGG or CCCTAA,
     reads of 48 to 52 percent GC, and TelSeq's telomere length estimate in kb; the
@@ -1219,7 +1229,7 @@ def collect_index_depth_metrics(
     read_length: int | None = None,
     read_length_sample: int | None = None,
     output: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectIndexDepthMetrics: one row of the 12 IndexDepthMetrics columns per reference,
     per contig group (AUTOSOME, X, Y, MT, ALT, DECOY, HLA, OTHER) and for ALL: the
     mapped and placed unmapped counts of the .bai or .csi, MAPPED x READ_LENGTH / LENGTH
@@ -1236,7 +1246,7 @@ def add_comments_to_bam(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """AddCommentsToBam: no rows; OUTPUT gets the input BAM with one @CO line per COMMENT
     after the header's own, every record copied unchanged."""
 
@@ -1250,7 +1260,7 @@ def replace_sam_header(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """ReplaceSamHeader: no rows; OUTPUT gets the header of HEADER, then every record of
     the input: a BAM; when the input name does not end in .bam, SAM text for a name
     ending in .sam or a CRAM (with REFERENCE_SEQUENCE) for one ending in .cram."""
@@ -1265,7 +1275,7 @@ def add_o_a_tag(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """AddOATag: no rows; OUTPUT gets every record of the input with its alignment appended
     to its OA tag (RNAME,POS,STRAND,CIGAR,MAPQ,NM;), or only the records over
     INTERVAL_LIST: a BAM, SAM text for a name ending in .sam, or a CRAM (with
@@ -1280,7 +1290,7 @@ def clean_sam(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CleanSam: no rows; OUTPUT gets every record of the input, a mapped record past the
     end of its reference soft-clipped at its end, the MC of a mate past the end clipped
     the same way, an unmapped record at MAPQ 0: a BAM, SAM text for a name ending in
@@ -1297,7 +1307,7 @@ def set_nm_md_and_uq_tags(
     create_index: bool | None = None,
     create_md5_file: bool | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SetNmMdAndUqTags: no rows; OUTPUT gets every record of a coordinate-sorted input,
     each mapped one with MD, NM and UQ computed against REFERENCE_SEQUENCE."""
 
@@ -1312,7 +1322,7 @@ def set_nm_and_uq_tags(
     create_index: bool | None = None,
     create_md5_file: bool | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SetNmAndUqTags: deprecated name of SetNmMdAndUqTags, the same options and output: no
     rows; OUTPUT gets every record, each mapped one with MD, NM and UQ."""
 
@@ -1341,7 +1351,7 @@ def add_or_replace_read_groups(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """AddOrReplaceReadGroups: no rows; OUTPUT gets every record of the input with its RG
     tag set to RGID under the input header whose @RG lines are replaced by the one read
     group the options give, sorted when SORT_ORDER differs from the input's: a BAM, SAM
@@ -1362,7 +1372,7 @@ def revert_original_base_qualities_and_add_mate_cigar(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """RevertOriginalBaseQualitiesAndAddMateCigar: no rows; OUTPUT gets every record with
     QUAL restored from OQ, a CIGAR past the end of its reference soft-clipped, and MC,
     MQ and the mate fields set from each mate, in SORT_ORDER: a BAM, SAM text for a name
@@ -1378,7 +1388,7 @@ def split_sam_by_library(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SplitSamByLibrary: no rows; OUTPUT (a directory) gets one BAM, or SAM text for SAM
     input, per library of the header, and unknown.bam for the records without a library."""
 
@@ -1395,7 +1405,7 @@ def split_sam_by_number_of_reads(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SplitSamByNumberOfReads: no rows; OUTPUT (a directory) gets the records in file
     order over files of about the same size, OUT_PREFIX_0001.bam and on, a template
     never cut."""
@@ -1409,7 +1419,7 @@ def gather_bam_files(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """GatherBamFiles: no rows; OUTPUT gets the records of every INPUT in the order given
     under the header of the first: BAM inputs block copied as Picard copies them, byte
     for byte at COMPRESSION_LEVEL=0; with a SAM or CRAM input every record read and
@@ -1420,7 +1430,7 @@ def calculate_read_group_checksum(
     *,
     output: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CalculateReadGroupChecksum: writes the MD5 of the header's read groups as Picard
     computes it (32 hex digits, no line end) to OUTPUT, or beside INPUT as
     INPUT.read_group_md5. Returns one row: the checksum."""
@@ -1437,7 +1447,7 @@ def collect_quality_yield_metrics_s_n_v_q(
     validation_stringency: str | None = None,
     assume_sorted: bool | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectQualityYieldMetricsSNVQ: one row of read, base and Q20/Q30/Q40 totals, and
     the same for the SNV qualities of the qa, qc, qg and qt tags (three per A, C, G or T
     base, four per other base); INCLUDE_BQ_HISTOGRAM adds the quality histograms and the
@@ -1457,7 +1467,7 @@ def collect_umi_prevalence_metrics(
     output: _Path | None = None,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectUmiPrevalenceMetrics: a histogram of duplicate sets by the number of distinct
     UMIs they hold (numUmis, duplicateSets), over mapped primary records with a UMI; no
     metrics row."""
@@ -1475,7 +1485,7 @@ def collect_rrbs_metrics(
     metric_accumulation_level: str | Sequence[str] | None = None,
     assume_sorted: bool | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectRrbsMetrics: METRICS_FILE_PREFIX is a prefix: PREFIX.rrbs_summary_metrics,
     one row per accumulation unit, and PREFIX.rrbs_detail_metrics, one row per CpG site
     and unit; Python returns one row per file: file and rows."""
@@ -1484,7 +1494,7 @@ def create_baf_regress_metrics_file(
     input: _Path,
     *,
     output: _Path,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CreateBafRegressMetricsFile: one BafRegressMetrics row per sample line of the
     bafRegress output INPUT; the file is OUTPUT.bafregress_metrics. Python returns one
     row per file: file and rows."""
@@ -1493,7 +1503,7 @@ def create_verify_i_d_intensity_contamination_metrics_file(
     input: _Path,
     *,
     output: _Path,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CreateVerifyIDIntensityContaminationMetricsFile: one
     VerifyIDIntensityContaminationMetrics row per result line of the VerifyIDIntensity
     output INPUT; the file is OUTPUT.verifyidintensity_metrics. Python returns one row
@@ -1507,7 +1517,7 @@ def collect_arrays_variant_calling_metrics(
     call_rate_pf_threshold: float | None = None,
     num_processors: int | None = None,
     sequence_dictionary: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectArraysVariantCallingMetrics: the input is an arrays VCF as GtcToVcf writes
     it, with its index. OUTPUT is a prefix: PREFIX.arrays_variant_calling_detail_metrics
     (one row per sample), PREFIX.arrays_variant_calling_summary_metrics and
@@ -1533,7 +1543,7 @@ def interval_list_tools(
     invert: bool | None = None,
     output_value: str | None = None,
     count_output: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """IntervalListTools: one row per interval written (list, contig, start, end, strand,
     name; list counts the scatter lists from 1); OUTPUT gets the interval list, or the
     scatter directory when SCATTER_COUNT is above 1."""
@@ -1544,7 +1554,7 @@ def interval_list_to_bed(
     output: _Path,
     score: int | None = None,
     sort: bool | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """IntervalListToBed: writes OUTPUT as a BED: one line per interval of the interval
     list (contig, 0-based start, end, name, SCORE, strand). Returns one row per line."""
 
@@ -1554,7 +1564,7 @@ def vcf_to_interval_list(
     output: _Path,
     include_filtered: bool | None = None,
     variant_id_method: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """VcfToIntervalList: writes OUTPUT as an interval list: the VCF's ##contig lines as
     @SQ lines, then one interval per record (POS to END), neighbours that overlap or
     abut merged. Returns one row per interval."""
@@ -1565,7 +1575,7 @@ def scatter_intervals_by_ns(
     output: _Path | None = None,
     output_type: str | None = None,
     max_to_merge: int | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """ScatterIntervalsByNs: writes the reference as an interval list of ACGTmer and Nmer
     runs (N, n and . are N; an N run of at most MAX_TO_MERGE bases stays inside the
     ACGTmer around it) to OUTPUT. Returns one row per contig: length, then the ACGTmer
@@ -1576,7 +1586,7 @@ def non_n_fasta_size(
     *,
     intervals: _Path | None = None,
     output: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """NonNFastaSize: counts the bases of a FASTA that are not N or n (IUPAC codes and .
     count), inside INTERVALS when given, and writes the number and a line end. Returns
     one row: the count."""
@@ -1588,7 +1598,7 @@ def normalize_fasta(
     line_length: int | None = None,
     truncate_sequence_names_at_whitespace: bool | None = None,
     verbosity: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """NormalizeFasta: rewrites a FASTA with every sequence in lines of LINE_LENGTH bases
     (default 100), the last line shorter, case kept;
     TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE cuts each name at its first whitespace. A
@@ -1611,7 +1621,7 @@ def merge_sam_files(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MergeSamFiles: no rows; OUTPUT gets the records of every INPUT under one merged
     header, merged in SORT_ORDER when the inputs are in it, else sorted: a BAM, SAM text
     for a name ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending in
@@ -1631,7 +1641,7 @@ def reorder_sam(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """ReorderSam: no rows; OUTPUT gets every record of the input under the sequence
     dictionary of SEQUENCE_DICTIONARY, references matched by name, a record on a contig
     the dictionary lacks made unplaced, sorted again in the input's order: a BAM, SAM
@@ -1653,7 +1663,7 @@ def fix_mate_information(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """FixMateInformation: no rows; OUTPUT gets every record of every INPUT with the mate
     fields, MQ, MC and TLEN of each pair set from its mate, in SORT_ORDER: a BAM, SAM
     text for a name ending in .sam, or a CRAM (with REFERENCE_SEQUENCE) for one ending
@@ -1677,7 +1687,7 @@ def filter_sam_reads(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """FilterSamReads: no rows; OUTPUT gets the records of INPUT that FILTER keeps (aligned
     or unmapped reads, a read name list, tag values, pairs over intervals), in
     SORT_ORDER: a BAM, SAM text for a name ending in .sam, or a CRAM (with
@@ -1697,7 +1707,7 @@ def downsample_sam(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """DownsampleSam: no rows, or the QualityYieldMetrics row of the records kept with
     METRICS_FILE; OUTPUT gets the records of a random part of the templates (a
     template's records kept or dropped together) with a @PG line: a BAM, SAM text for a
@@ -1717,7 +1727,7 @@ def position_based_downsample_sam(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """PositionBasedDownsampleSam: no rows; OUTPUT gets the records whose read name places
     them in a circle of area FRACTION on each tile of the flow cell (outside one of area
     1 - FRACTION above 0.5), duplicate flags cleared, with a @PG line: a BAM, SAM text
@@ -1733,7 +1743,7 @@ def sam_format_converter(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SamFormatConverter: no rows; OUTPUT gets every record of INPUT unchanged, as SAM
     text for a name ending in .sam, a CRAM for one ending in .cram, else a BAM."""
 
@@ -1751,7 +1761,7 @@ def compare_s_a_ms(
     max_records_in_ram: int | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CompareSAMs: one SamComparisonMetric row for two SAM, BAM or CRAM files: the pairs
     of primary records that map to the same place, differ, are unmapped or missing on a
     side, the duplicate flags that differ, and ARE_EQUAL. The command line prints each
@@ -1759,7 +1769,7 @@ def compare_s_a_ms(
 
 def check_terminator_block(
     input: _Path,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CheckTerminatorBlock: one row (file, termination) saying how a BGZF file ends:
     HAS_TERMINATOR_BLOCK, HAS_HEALTHY_LAST_BLOCK or DEFECTIVE, from its last 64 KiB; the
     command prints the name and exits 100 on DEFECTIVE."""
@@ -1774,7 +1784,7 @@ def split_vcfs(
     create_index: bool | None = None,
     compression_level: int | None = None,
     verbosity: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SplitVcfs: writes the SNP records of a VCF to SNP_OUTPUT and its indel records to
     INDEL_OUTPUT, both under the input header; STRICT fails on any other type. Returns
     one row: the records written to each file and those dropped."""
@@ -1787,7 +1797,7 @@ def make_sites_only_vcf(
     create_index: bool | None = None,
     compression_level: int | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MakeSitesOnlyVcf: writes OUTPUT: every record of the VCF without its genotypes, or
     with those of the SAMPLE names only, the site columns and INFO as read. Returns one
     row: the records written."""
@@ -1796,7 +1806,7 @@ def make_vcf_sample_name_map(
     input: _Paths,
     *,
     output: _Path,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MakeVcfSampleNameMap: writes OUTPUT, a TSV of one line per input VCF: the input as
     given, a tab, and the one sample its header names. Returns one row per line."""
 
@@ -1809,7 +1819,7 @@ def rename_sample_in_vcf(
     create_index: bool | None = None,
     compression_level: int | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """RenameSampleInVcf: writes OUTPUT: the VCF with its one sample renamed to
     NEW_SAMPLE_NAME, records as read. Returns one row: the records written."""
 
@@ -1821,7 +1831,7 @@ def update_vcf_sequence_dictionary(
     create_index: bool | None = None,
     compression_level: int | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """UpdateVcfSequenceDictionary: writes OUTPUT: every record of the VCF under a header
     whose ##contig lines are those of SEQUENCE_DICTIONARY (ID, length and assembly
     only). Returns one row: the records written."""
@@ -1838,7 +1848,7 @@ def filter_vcf(
     create_index: bool | None = None,
     compression_level: int | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """FilterVcf: writes OUTPUT: every record of the VCF with its FILTER set from the
     allele balance, strand bias and QD filters and its genotypes filtered by GQ and DP
     (FT). Returns one row: the records written."""
@@ -1851,7 +1861,7 @@ def fix_vcf_header(
     enforce_same_samples: bool | None = None,
     check_first_n_records: int | None = None,
     compression_level: int | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """FixVcfHeader: writes OUTPUT: every record of the VCF under the header of HEADER, or
     under its own header with a line added for each FILTER, INFO and FORMAT key it
     lacks, and an index beside it. Returns one row: the records written."""
@@ -1864,7 +1874,7 @@ def gather_vcfs(
     reorder_input_by_first_variant: bool | None = None,
     create_index: bool | None = None,
     compression_level: int | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """GatherVcfs: no rows; OUTPUT gets the records of every INPUT VCF in the order given
     under the header of the first, after checking their dictionaries, samples and first
     records; BGZF inputs into a .vcf.gz OUTPUT are block copied as Picard copies them."""
@@ -1879,7 +1889,7 @@ def sort_vcf(
     max_records_in_ram: int | None = None,
     tmp_dir: _Path | Sequence[_Path] | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SortVcf: no rows; OUTPUT gets the records of every INPUT VCF sorted by contig and
     position under the merged header, the samples in sorted order; the inputs must share
     their dictionary (or take SEQUENCE_DICTIONARY) and their samples."""
@@ -1893,7 +1903,7 @@ def merge_vcfs(
     create_index: bool | None = None,
     compression_level: int | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MergeVcfs: no rows; OUTPUT gets the records of every INPUT VCF merged by contig and
     start under the merged header, the sample columns sorted by name; an input with no
     ##contig lines takes SEQUENCE_DICTIONARY or the first input's."""
@@ -1914,7 +1924,7 @@ def find_mendelian_violations(
     thread_count: int | None = None,
     tab_mode: bool | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """FindMendelianViolations: one row per trio of the PED whose three samples are in the
     VCF: the variant sites where the trio could be judged and the Mendelian violations
     by type; VCF_DIR gets one VCF of violations per family."""
@@ -1926,7 +1936,7 @@ def combine_genotyping_array_vcfs(
     create_index: bool | None = None,
     compression_level: int | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CombineGenotypingArrayVcfs: no rows; OUTPUT gets the records of every INPUT arrays
     VCF combined site by site: one sample list, the headers merged less the
     sample-specific lines, genotypes pooled and AC, AF and AN counted anew."""
@@ -1940,7 +1950,7 @@ def merge_ped_into_vcf(
     output: _Path,
     *,
     compression_level: int | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MergePedIntoVcf: writes OUTPUT: the single-sample VCF with each genotype replaced by
     the zCall alleles of PED_FILE (GT, GTZ), the original one kept as GTA, and zthresh_X
     and zthresh_Y from the thresholds file. Returns one row: the records written."""
@@ -1954,7 +1964,7 @@ def lift_over_interval_list(
     min_liftover_pct: float | None = None,
     reject: _Path | None = None,
     verbosity: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """LiftOverIntervalList: one row per lifted interval (contig, start, end, strand,
     name), sorted under the dictionary of SEQUENCE_DICTIONARY; OUTPUT gets the interval
     list and REJECT the intervals no chain lifted. The command line exits 1 when any
@@ -1983,7 +1993,7 @@ def liftover_vcf(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     validation_stringency: str | None = None,
     verbosity: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """LiftoverVcf: no rows; OUTPUT gets the records of INPUT lifted over CHAIN onto
     REFERENCE_SEQUENCE, sorted by the target dictionary, and REJECT the records that did
     not lift, each with its reason as a filter."""
@@ -1996,7 +2006,7 @@ def vcf_format_converter(
     create_index: bool | None = None,
     compression_level: int | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """VcfFormatConverter: writes OUTPUT: every record of a VCF, bgzip VCF or BCF in the
     format of the output name (.bcf is a BCF 2.1, .vcf and .vcf.gz are VCF text), with
     an index beside it. Returns one row: the records written."""
@@ -2007,7 +2017,7 @@ def extract_sequences(
     reference_sequence: _Path,
     *,
     line_length: int | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """ExtractSequences: writes the bases of each interval of an interval list as a FASTA
     record named by the interval, in file order, a negative-strand interval
     reverse-complemented (ACGT only), wrapped every LINE_LENGTH bases. Returns one row:
@@ -2020,7 +2030,7 @@ def sort_gff(
     sequence_dictionary: _Path | None = None,
     nrecordsinmemory: int | None = None,
     tmp_dir: _Path | Sequence[_Path] | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SortGff: writes OUTPUT: the GFF3 features of INPUT sorted by contig
     (SEQUENCE_DICTIONARY order, else by name) and start, ties in Picard's order, after
     the comments and sequence regions, with ### where no later feature links to an
@@ -2056,7 +2066,7 @@ def fastq_to_sam(
     max_records_in_ram: int | None = None,
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """FastqToSam: no rows; OUTPUT gets one unaligned record per FASTQ record (two per pair
     with FASTQ2) under @HD, one @RG line and the COMMENT lines, in SORT_ORDER: a BAM,
     SAM text for a name ending in .sam, or a CRAM for one ending in .cram."""
@@ -2087,7 +2097,7 @@ def sam_to_fastq(
     create_md5_file: bool | None = None,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SamToFastq: no rows; FASTQ (and SECOND_END_FASTQ, UNPAIRED_FASTQ), or a FASTQ per
     read group in OUTPUT_DIR, gets the reads of a SAM, BAM or CRAM, pairs as /1 and /2."""
 
@@ -2118,7 +2128,7 @@ def revert_sam(
     tmp_dir: _Path | Sequence[_Path] | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """RevertSam: no rows; OUTPUT gets every primary record unaligned: QUAL restored from
     OQ, the duplicate flag cleared, reverse-strand reads reverse complemented, no
     placement, CIGAR or mate, hard clips restored from XB and XQ, the alignment tags
@@ -2156,7 +2166,7 @@ def sam_to_fastq_with_tags(
     create_md5_file: bool | None = None,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SamToFastqWithTags: no rows; the FASTQ files of SamToFastq, and one FASTQ per
     SEQUENCE_TAG_GROUP whose bases are the values of its tags and whose qualities those
     of QUALITY_TAG_GROUP."""
@@ -2179,7 +2189,7 @@ def bam_to_bfq(
     compression_level: int | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """BamToBfq: no rows; ANALYSIS_DIR gets <prefix><chunk>.<end>.bfq, a gzip file of
     binary fastq records (name, base count, one byte per base: base << 6 | quality), a
     new chunk every READ_CHUNK_SIZE reads or pairs."""
@@ -2204,7 +2214,7 @@ def mark_illumina_adapters(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MarkIlluminaAdapters: the clipped_bases histogram (read length less XT plus one, by
     read_count) of the reads given an XT tag; OUTPUT, when given, gets every record with
     XT:i set to the 1-based position of the first adapter base, as Picard's
@@ -2252,7 +2262,7 @@ def merge_bam_alignment(
     max_records_in_ram: int | None = None,
     tmp_dir: _Path | Sequence[_Path] | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MergeBamAlignment: no rows; OUTPUT gets the reads of UNMAPPED_BAM with the
     alignments of ALIGNED_BAM (or READ1_ALIGNED_BAM and READ2_ALIGNED_BAM) matched by
     read name, the uBAM's tags and read groups kept, adapters clipped from XT,
@@ -2288,7 +2298,7 @@ def mark_duplicates_with_mate_cigar(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """MarkDuplicatesWithMateCigar: one row per library (DuplicationMetrics) plus the
     set_size histograms; OUTPUT gets every record in input order with the duplicate flag
     set or cleared, each end decided at its own 5' position with the mate's from MC;
@@ -2315,7 +2325,7 @@ def simple_mark_duplicates_with_mate_cigar(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """SimpleMarkDuplicatesWithMateCigar: one row per library (DuplicationMetrics) plus the
     set_size histograms; OUTPUT gets every record in coordinate order with the duplicate
     flag of its duplicate set (htsjdk's DuplicateSetIterator over a duplicate-order
@@ -2348,7 +2358,7 @@ def umi_aware_mark_duplicates_with_mate_cigar(
     create_md5_file: bool | None = None,
     reference_sequence: _Path | None = None,
     validation_stringency: str | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """UmiAwareMarkDuplicatesWithMateCigar: one row per library (DuplicationMetrics) plus
     the set_size histograms, and one UmiMetrics row per library in UMI_METRICS_FILE;
     OUTPUT gets every record in coordinate order with the duplicate flag of its UMI
@@ -2375,11 +2385,60 @@ def collect_independent_replicate_metrics(
     output: _Path | None = None,
     validation_stringency: str | None = None,
     reference_sequence: _Path | None = None,
-) -> list[dict[str, Any]]:
+) -> Rows[dict[str, Any]]:
     """CollectIndependentReplicateMetrics: one IndependentReplicateMetric row: how many
     reads that look like duplicates are independent replicates, from sets of two and
     three reads over the VCF's heterozygous sites, with three histograms and, with
     MATRIX_OUTPUT, the UMI confusion matrix. Picard 3.5.0 marks this tool experimental."""
+
+def convert_haplotype_database_to_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    reference_sequence: _Path,
+    compression_level: int | None = None,
+) -> Rows[dict[str, Any]]:
+    """ConvertHaplotypeDatabaseToVcf: writes OUTPUT: the haplotype map INPUT (text or VCF
+    form) as the VCF form against REFERENCE_SEQUENCE, one record per SNP, blocks of two
+    SNPs or more phased with PS the block's first position, with an index beside it.
+    Returns no rows."""
+
+def lift_over_haplotype_map(
+    input: _Path,
+    *,
+    output: _Path,
+    sequence_dictionary: _Path,
+    chain: _Path,
+) -> Rows[dict[str, Any]]:
+    """LiftOverHaplotypeMap: writes OUTPUT: the haplotype map INPUT (text or VCF form)
+    lifted SNP by SNP through CHAIN onto the dictionary of SEQUENCE_DICTIONARY, as the
+    text form; alleles, MAF and panels kept, each block's anchor its lowest lifted SNP.
+    The command line exits 101 when any SNP did not lift. Returns no rows."""
+
+def check_fingerprint(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    summary_output: _Path | None = None,
+    detail_output: _Path | None = None,
+    genotypes: _Path,
+    haplotype_map: _Path,
+    expected_sample_alias: str | None = None,
+    observed_sample_alias: str | None = None,
+    genotype_lod_threshold: float | None = None,
+    ignore_read_groups: bool | None = None,
+    exit_code_when_expected_sample_not_found: int | None = None,
+    exit_code_when_no_valid_checks: int | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CheckFingerprint: the identity check of INPUT (SAM, BAM or CRAM read groups, or one
+    VCF sample) against the expected sample of GENOTYPES over the blocks of
+    HAPLOTYPE_MAP: FingerprintingSummaryMetrics (one row per read group) and
+    FingerprintingDetailMetrics (one row per block) under the prefix OUTPUT, or
+    SUMMARY_OUTPUT and DETAIL_OUTPUT. The command line exits
+    EXIT_CODE_WHEN_EXPECTED_SAMPLE_NOT_FOUND (no file) or EXIT_CODE_WHEN_NO_VALID_CHECKS
+    (every LOD 0). Python returns one row per file: file and rows."""
 
 # END registry tools
 
@@ -2640,6 +2699,7 @@ _StepVerb = Literal[
     "simple_mark_duplicates_with_mate_cigar",
     "umi_aware_mark_duplicates_with_mate_cigar",
     "independent_replicate",
+    "check_fingerprint",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

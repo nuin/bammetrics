@@ -1,0 +1,137 @@
+## argv
+chain
+tests/data/fingerprint/p1.bam
+-o
+OUT/c
++
+check-fingerprint
+--genotypes
+tests/data/fingerprint/people.vcf
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+--expected-sample-alias
+P0
++
+insert-size
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (check-fingerprint): exit 2
+bammetrics chain: 2 steps finished, 3 files written
+## file c.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam SUMMARY_OUTPUT=OUT/c.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/c.fingerprinting_detail_metrics GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt EXPECTED_SAMPLE_ALIAS=P0
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+
+## file c.fingerprinting_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam SUMMARY_OUTPUT=OUT/c.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/c.fingerprinting_detail_metrics GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt EXPECTED_SAMPLE_ALIAS=P0
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingSummaryMetrics
+READ_GROUP	SAMPLE	LL_EXPECTED_SAMPLE	LL_RANDOM_SAMPLE	LOD_EXPECTED_SAMPLE	HAPLOTYPES_WITH_GENOTYPES	HAPLOTYPES_CONFIDENTLY_CHECKED	HAPLOTYPES_CONFIDENTLY_MATCHING	HET_AS_HOM	HOM_AS_HET	HOM_AS_OTHER_HOM
+FC2.1	P0	0	0	0	0	0	0	0	0	0
+
+
+## file c.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectInsertSizeMetrics INPUT=tests/data/fingerprint/p1.bam OUTPUT=OUT/c.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.InsertSizeMetrics
+MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MAX_INSERT_SIZE	MEAN_INSERT_SIZE	STANDARD_DEVIATION	READ_PAIRS	PAIR_ORIENTATION	WIDTH_OF_10_PERCENT	WIDTH_OF_20_PERCENT	WIDTH_OF_30_PERCENT	WIDTH_OF_40_PERCENT	WIDTH_OF_50_PERCENT	WIDTH_OF_60_PERCENT	WIDTH_OF_70_PERCENT	WIDTH_OF_80_PERCENT	WIDTH_OF_90_PERCENT	WIDTH_OF_95_PERCENT	WIDTH_OF_99_PERCENT	SAMPLE	LIBRARY	READ_GROUP
+169.5	121	26.5	120	220	168.820652	29.986434	184	FR	11	19	31	43	53	63	73	85	97	99	103			
+
+## HISTOGRAM	java.lang.Integer
+insert_size	All_Reads.fr_count
+120	6
+121	7
+122	3
+123	1
+125	1
+126	1
+127	1
+128	1
+129	3
+130	3
+131	1
+133	1
+136	5
+137	2
+139	2
+140	1
+141	4
+142	4
+143	3
+144	2
+145	2
+147	4
+149	1
+150	1
+153	4
+155	1
+156	2
+157	1
+158	2
+159	2
+160	1
+161	1
+162	3
+163	2
+164	5
+165	1
+166	1
+167	2
+168	3
+169	1
+170	2
+171	1
+172	1
+173	2
+174	1
+175	4
+176	1
+177	3
+178	3
+179	3
+181	2
+182	1
+183	2
+184	2
+185	2
+186	1
+187	3
+188	3
+189	1
+190	2
+191	1
+192	3
+193	1
+194	2
+195	1
+197	3
+198	1
+199	1
+200	2
+201	6
+202	1
+203	1
+204	2
+205	2
+206	1
+207	2
+208	4
+211	1
+212	3
+214	4
+215	2
+216	1
+217	3
+220	4
+

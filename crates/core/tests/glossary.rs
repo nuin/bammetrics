@@ -163,6 +163,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes binary fastq files: no metrics file, no row, no column",
     ),
     (
+        "ConvertHaplotypeDatabaseToVcf",
+        "writes a VCF: the haplotype map as Picard's VCF form, no metrics file, no row",
+    ),
+    (
+        "LiftOverHaplotypeMap",
+        "writes a haplotype map: the lifted map as text, no metrics file, no row",
+    ),
+    (
         "SortGff",
         "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
     ),
@@ -622,6 +630,15 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             format!("V={DATA}/replicates/sets.vcf"),
             out("independent_replicate_metrics"),
             format!("MO={}", dir.join("independent_replicate_matrix").display()),
+        ],
+    );
+    args.insert(
+        "CheckFingerprint",
+        vec![
+            format!("I={DATA}/fingerprint/p0.bam"),
+            format!("G={DATA}/fingerprint/people.vcf"),
+            format!("H={DATA}/fingerprint/map.haplotype_map.txt"),
+            out("check_fingerprint"),
         ],
     );
     args.insert(

@@ -36,16 +36,18 @@ struct Types {
     tool: Py<PyType>,
     preset: Py<PyType>,
     table: Py<PyType>,
+    rows: Py<PyType>,
 }
 
 static TYPES: PyOnceLock<Types> = PyOnceLock::new();
 
 /// The class names `types.py` defines, all exported.
-const TYPE_NAMES: [&str; 7] = [
+const TYPE_NAMES: [&str; 8] = [
     "BammetricsError",
     "UsageError",
     "InputError",
     "VerdictError",
+    "Rows",
     "Tool",
     "PresetInfo",
     "Table",
@@ -73,6 +75,7 @@ pub fn add_types(m: &Bound<'_, PyModule>) -> PyResult<()> {
             tool: class("Tool")?,
             preset: class("PresetInfo")?,
             table: class("Table")?,
+            rows: class("Rows")?,
         },
     );
     Ok(())
@@ -85,6 +88,11 @@ fn types(py: Python<'_>) -> &Types {
 /// The `Table` class of `types.py`.
 pub fn table_class(py: Python<'_>) -> &Bound<'_, PyType> {
     types(py).table.bind(py)
+}
+
+/// The `Rows` class of `types.py`.
+pub fn rows_class(py: Python<'_>) -> &Bound<'_, PyType> {
+    types(py).rows.bind(py)
 }
 
 /// `UsageError(message)`.

@@ -1,0 +1,30 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/p1.bam
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/p1
+EXPECTED_SAMPLE_ALIAS=P0
+## exit
+2
+## stdout
+## stderr
+## file p1.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/p1 EXPECTED_SAMPLE_ALIAS=P0
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+
+## file p1.fingerprinting_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/p1 EXPECTED_SAMPLE_ALIAS=P0
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingSummaryMetrics
+READ_GROUP	SAMPLE	LL_EXPECTED_SAMPLE	LL_RANDOM_SAMPLE	LOD_EXPECTED_SAMPLE	HAPLOTYPES_WITH_GENOTYPES	HAPLOTYPES_CONFIDENTLY_CHECKED	HAPLOTYPES_CONFIDENTLY_MATCHING	HET_AS_HOM	HOM_AS_HET	HOM_AS_OTHER_HOM
+FC2.1	P0	0	0	0	0	0	0	0	0	0
+
+

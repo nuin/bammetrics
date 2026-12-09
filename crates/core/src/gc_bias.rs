@@ -135,6 +135,7 @@ fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn Collector
                 summary_path,
                 MetricsOutput::from_rows(&report.summaries, None),
             )],
+            status: 0,
         })
     }))
 }

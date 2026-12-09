@@ -1,0 +1,29 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1,length=100000>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	P0	P1	P2
+chr1	2427	rs1	T	A	50	PASS	.	GT	0/1	1/1	0/0
+chr1	10529	rs2	A	G	50	PASS	.	GT	1/1	1/1	./.
+chr1	10895	rs3	C	T	50	PASS	.	GT	1/1	1/1	0/1
+chr1	18647	rs4	A	G	50	PASS	.	GT	1/1	1/1	0/1
+chr1	18838	rs5	T	G	50	PASS	.	GT	1/1	1/1	0/1
+chr1	19046	rs6	C	G	50	PASS	.	GT	0/0	0/0	0/1
+chr1	26040	rs7	A	C	50	PASS	.	GT	0/0	./.	1/1
+chr1	30923	rs8	C	G	50	PASS	.	GT	0/0	0/1	0/0
+chr1	31112	rs9	T	G	50	PASS	.	GT	0/0	0/1	0/0
+chr1	31341	rs10	G	C	50	PASS	.	GT	0/0	0/1	0/0
+chr1	31558	rs11	G	C	50	PASS	.	GT	1/1	0/1	1/1
+chr1	35797	rs12	C	T	50	PASS	.	GT	0/1	1/1	0/1
+chr1	36072	rs13	T	G	50	PASS	.	GT	0/1	0/0	0/1
+chr1	50284	rs14	G	A	50	PASS	.	GT	0/1	0/0	0/0
+chr1	57950	rs15	A	C	50	PASS	.	GT	0/0	0/1	0/0
+chr1	57993	rs16	G	C	50	PASS	.	GT	0/0	0/1	0/0
+chr1	58209	rs17	G	A	50	PASS	.	GT	0/0	0/1	0/0
+chr1	62412	rs18	G	C	50	PASS	.	GT	1/1	0/1	1/1
+chr1	62784	rs19	G	T	50	PASS	.	GT	1/1	0/1	1/1
+chr1	75750	rs20	T	G	50	PASS	.	GT	1/1	0/1	1/1
+chr1	89899	rs21	A	G	50	PASS	.	GT	0/0	0/0	0/0
+chr1	90044	rs22	C	G	50	PASS	.	GT	1/1	1/1	1/1
+chr1	90433	rs23	T	C	50	PASS	.	GT	1/1	1/1	1/1
+chr1	96153	rs24	A	G	50	PASS	.	GT	0/1	0/1	0/1
+chr1	96285	rs25	A	G	50	PASS	.	GT	0/1	0/1	0/1

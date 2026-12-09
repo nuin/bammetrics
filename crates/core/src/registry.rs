@@ -462,6 +462,9 @@ pub const TOOLS: &[&Tool] = &[
     &crate::simple_mark_duplicates_with_mate_cigar::TOOL,
     &crate::umi_aware_mark_duplicates_with_mate_cigar::TOOL,
     &crate::independent_replicate::TOOL,
+    &crate::convert_haplotype_database_to_vcf::TOOL,
+    &crate::lift_over_haplotype_map::TOOL,
+    &crate::check_fingerprint::TOOL,
 ];
 
 /// The tool named `name`.
@@ -897,18 +900,20 @@ impl Tool {
 
     /// The command-line entry: compute and write the Picard metrics file to
     /// `OUTPUT`, or standard output without one, and every further file to
-    /// its own path.
-    pub fn run_cli(&self, args: &[String]) -> Result<()> {
+    /// its own path; then the exit code ([`ToolOutput::status`]).
+    pub fn run_cli(&self, args: &[String]) -> Result<u8> {
         let (inv, output) = self.execute(args)?;
         for note in &inv.notes {
             crate::note!("bammetrics: {note}");
         }
-        write_files(&inv, &output)
+        write_files(&inv, &output)?;
+        Ok(output.status)
     }
 
     /// The Picard face on `args` without printing: [`Tool::status`] when
     /// the tool has one, else [`Tool::run_cli`] with the text it prints on
-    /// standard output returned in [`Status::stdout`].
+    /// standard output returned in [`Status::stdout`] and the exit code
+    /// [`ToolOutput::status`] in [`Status::code`].
     pub fn call(&self, args: &[String]) -> Result<Status> {
         if let Some(status) = self.status {
             return status(&self.parse(args)?);
@@ -918,7 +923,11 @@ impl Tool {
             crate::note!("bammetrics: {note}");
         }
         let stdout = render_files(&inv, &output)?;
-        Ok(Status::done(output, stdout))
+        let code = output.status;
+        Ok(Status {
+            code,
+            ..Status::done(output, stdout)
+        })
     }
 }
 
@@ -932,6 +941,7 @@ pub fn render_files(inv: &Invocation, output: &ToolOutput) -> Result<Option<Stri
     let rest = ToolOutput {
         main: None,
         extra: output.extra.clone(),
+        status: 0,
     };
     write_files(inv, &rest)?;
     let mut text = Vec::new();
@@ -1263,7 +1273,7 @@ pub fn python_stub(tool: &Tool) -> String {
     for param in params {
         text.push_str(&format!("    {param},\n"));
     }
-    text.push_str(&format!(") -> list[{}]:\n", python_row_type(tool)));
+    text.push_str(&format!(") -> Rows[{}]:\n", python_row_type(tool)));
     let mut doc = wrap(&format!("{}: {}", tool.name, tool.summary), "    ", 88);
     doc[0] = format!("    \"\"\"{}", doc[0].trim_start());
     let last = doc.len() - 1;
@@ -1292,8 +1302,8 @@ fn python_row_type(tool: &Tool) -> &'static str {
 /// between [`STUB_BEGIN`] and [`STUB_END`].
 pub fn python_stubs() -> String {
     let mut text = format!(
-        "{STUB_BEGIN}\n# Each returns its rows as dicts keyed by Picard's column names; output= also \
-         writes the files.\n"
+        "{STUB_BEGIN}\n# Each returns its rows as dicts keyed by Picard's column names in a Rows, \
+         whose .exit_code is the command's exit code; output= also writes the files.\n"
     );
     for tool in TOOLS {
         text.push('\n');

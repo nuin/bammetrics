@@ -927,3 +927,25 @@ CollectIndependentReplicateMetrics	sameAllelesCount	float	Sets of two with one a
 CollectIndependentReplicateMetrics	ConfusionUMI	string	MATRIX_OUTPUT key: the two UMIs of a set of two with one allele and good UMIs, [first, second] in the sets' read order.
 CollectIndependentReplicateMetrics	Count	float	Sets of two with this pair of UMIs.
 CollectIndependentReplicateMetrics	EditDistance	float	The Hamming distance of the pair, set when the pair is first seen.
+picard.analysis.FingerprintingSummaryMetrics	READ_GROUP	string	The PU of the read group the row checks; empty for a VCF input, under IGNORE_READ_GROUPS, or for a read group without PU.
+picard.analysis.FingerprintingSummaryMetrics	SAMPLE	string	The expected sample: EXPECTED_SAMPLE_ALIAS, else the observed sample of INPUT.
+picard.analysis.FingerprintingSummaryMetrics	LL_EXPECTED_SAMPLE	float	Log10 likelihood of the observed evidence given that it comes from the expected sample, summed over the haplotype blocks where both sides have evidence.
+picard.analysis.FingerprintingSummaryMetrics	LL_RANDOM_SAMPLE	float	Log10 likelihood of the observed evidence given that it comes from a random person with the map's allele frequencies, summed over the same blocks.
+picard.analysis.FingerprintingSummaryMetrics	LOD_EXPECTED_SAMPLE	float	LL_EXPECTED_SAMPLE minus LL_RANDOM_SAMPLE: positive when the data fit the expected sample. 0 when the best match was an empty fingerprint of another GENOTYPES sample.
+picard.analysis.FingerprintingSummaryMetrics	HAPLOTYPES_WITH_GENOTYPES	int	Haplotype blocks with evidence on the observed side and a genotype on the expected side.
+picard.analysis.FingerprintingSummaryMetrics	HAPLOTYPES_CONFIDENTLY_CHECKED	int	Blocks whose most likely observed genotype has a LOD of at least GENOTYPE_LOD_THRESHOLD.
+picard.analysis.FingerprintingSummaryMetrics	HAPLOTYPES_CONFIDENTLY_MATCHING	int	Checked blocks whose observed genotype equals the expected genotype.
+picard.analysis.FingerprintingSummaryMetrics	HET_AS_HOM	int	Checked blocks expected heterozygous and observed homozygous.
+picard.analysis.FingerprintingSummaryMetrics	HOM_AS_HET	int	Checked blocks expected homozygous and observed heterozygous.
+picard.analysis.FingerprintingSummaryMetrics	HOM_AS_OTHER_HOM	int	Checked blocks expected homozygous and observed homozygous for the other allele.
+picard.analysis.FingerprintingDetailMetrics	READ_GROUP	string	The PU of the read group of the summary row this block belongs to; empty as in the summary.
+picard.analysis.FingerprintingDetailMetrics	SAMPLE	string	The expected sample, as in the summary.
+picard.analysis.FingerprintingDetailMetrics	SNP	string	The name of the SNP that represents the block: the expected genotype record's SNP, else the block's first SNP.
+picard.analysis.FingerprintingDetailMetrics	SNP_ALLELES	string	The SNP's two alleles, the second in lower case (Ga).
+picard.analysis.FingerprintingDetailMetrics	CHROM	string	The SNP's contig.
+picard.analysis.FingerprintingDetailMetrics	POSITION	int	The SNP's 1-based position.
+picard.analysis.FingerprintingDetailMetrics	EXPECTED_GENOTYPE	string	The most likely genotype of the expected sample at the SNP, the two bases in alphabetical order.
+picard.analysis.FingerprintingDetailMetrics	OBSERVED_GENOTYPE	string	The most likely genotype of the observed evidence at the SNP, after the block's prior.
+picard.analysis.FingerprintingDetailMetrics	LOD	float	Log10 odds of the most likely observed genotype against the second most likely.
+picard.analysis.FingerprintingDetailMetrics	OBS_A	int	Bases that showed the SNP's first allele (one base per read name, quality 20 or more); 0 for a VCF input.
+picard.analysis.FingerprintingDetailMetrics	OBS_B	int	Bases that showed the SNP's second allele; 0 for a VCF input.

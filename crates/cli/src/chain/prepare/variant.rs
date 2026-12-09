@@ -336,6 +336,13 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     {
         return super::not_a_step(verb, place);
     }
+    if kind == Kind::Variants && verb.class == bammetrics_core::check_fingerprint::TOOL.name {
+        return super::usage(format!(
+            "{place}: CheckFingerprint reads a BAM stream; on a VCF it queries an index: it \
+             cannot be a step of this chain"
+        ))
+        .hint("run it on its own: bammetrics check-fingerprint calls.vcf --genotypes G -H MAP");
+    }
     if kind == Kind::Variants && !super::is_step(verb) {
         return super::usage(format!(
             "{place}: {} reads a {} file of its own: it cannot be a step; a VCF stream takes \

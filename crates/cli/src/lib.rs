@@ -279,19 +279,17 @@ pub fn run() -> error::Result<u8> {
             // Picard's CreateSequenceDictionary names its .dict when O= is absent;
             // the verb and Python write standard output and rows instead.
             if tool.name == create_sequence_dictionary::TOOL.name {
-                tool.run_cli(&create_sequence_dictionary::with_default_output(rest)?)?;
-                return Ok(0);
+                return Ok(tool.run_cli(&create_sequence_dictionary::with_default_output(rest)?)?);
             }
             // Picard's BuildBamIndex without O= writes into the current directory;
             // the verb and Python put the index beside the BAM.
             if tool.name == bammetrics_core::build_bam_index::TOOL.name {
-                tool.run_cli(&bammetrics_core::build_bam_index::with_default_output(
-                    rest,
-                )?)?;
-                return Ok(0);
+                return Ok(tool.run_cli(
+                    &bammetrics_core::build_bam_index::with_default_output(rest)?,
+                )?);
             }
-            tool.run_cli(rest)?;
-            return Ok(0);
+            // The tool's own exit code (LiftOverHaplotypeMap 101) after its files.
+            return Ok(tool.run_cli(rest)?);
         }
         if let Some(verb) = verbs::find(name) {
             return Ok(verb.run(rest)?);

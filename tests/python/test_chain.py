@@ -922,3 +922,34 @@ def test_step_independent_replicate_equals_staged(tmp_path):
     chained = next(tmp_path.glob("chain.independent_replicate*metrics"))
     assert body(chained) == body(tmp_path / "staged.txt")
     assert body(tmp_path / "chain.matrix") == body(tmp_path / "staged.matrix")
+
+
+FINGERPRINT = DATA / "fingerprint"
+
+
+@needs_cli
+def test_step_check_fingerprint_equals_staged(tmp_path):
+    """A tap: the two files of the stand-alone run, and the chain's exit code is the tap's
+    status (the expected sample P0 against a BAM of P1: every LOD 0, exit 2, both files
+    written)."""
+    genotypes, hmap = FINGERPRINT / "people.vcf", FINGERPRINT / "map.haplotype_map.txt"
+    source = FINGERPRINT / "p1.bam"
+    bm.check_fingerprint(source, genotypes=genotypes, haplotype_map=hmap, output=tmp_path / "staged")
+    step = bm.step("check_fingerprint", genotypes=genotypes, haplotype_map=hmap)
+    assert step.verb == "check-fingerprint" and step.role == "tap"
+    run = bm.chain(source, [step], output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    for suffix in (".fingerprinting_summary_metrics", ".fingerprinting_detail_metrics"):
+        assert body(tmp_path / f"chain{suffix}") == body(tmp_path / f"staged{suffix}")
+    status = bm.chain(source, [bm.step("check_fingerprint", genotypes=genotypes, haplotype_map=hmap,
+                                       expected_sample_alias="P0"), "insert_size"],
+                      output=tmp_path / "status")
+    assert status.errors == {} and [s.status for s in status.stages] == ["ok", "ok"]
+    assert status.exit_code == 2
+
+
+def test_map_tools_refused_as_steps():
+    for name, verb in (("convert_haplotype_database_to_vcf", "convert-haplotype-database-to-vcf"),
+                       ("lift_over_haplotype_map", "lift-over-haplotype-map")):
+        with pytest.raises(bm.UsageError, match=f"{verb}.*reads a MAP file"):
+            bm.step(name)

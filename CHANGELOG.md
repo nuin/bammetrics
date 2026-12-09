@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 0.43.0
+
+Wave W26: Picard's haplotype map and fingerprint model, the Picard tools ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap and CheckFingerprint. 107 registry tools (104 at 0.42.0). Decisions D427 to D459 in docs/07. `chain_positions.rs` lists 62 steps and 45 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 77 names. `picard_fields.tsv` is unchanged: it already held both Fingerprinting classes.
+
+### Added
+
+- `CheckFingerprint` (verb `check-fingerprint`, tool 107): is the input the person the genotypes say it is? One `FingerprintingSummaryMetrics` row per read group (or one under `IGNORE_READ_GROUPS`, or for a VCF sample) and one `FingerprintingDetailMetrics` row per haplotype block, from a BAM, SAM, CRAM or one VCF sample against `GENOTYPES` and `HAPLOTYPE_MAP`. `OUTPUT` is a prefix, or `SUMMARY_OUTPUT` and `DETAIL_OUTPUT` name the two files. Exit codes 1 (expected sample not found, no file) and 2 (no valid checks, both files) as Picard's options set them. A chain tap on a BAM stream (D441); refused on a VCF stream (D442).
+- `ConvertHaplotypeDatabaseToVcf` (verb `convert-haplotype-database-to-vcf`, tool 105): a text or VCF-form haplotype map written as Picard's VCF form against `REFERENCE_SEQUENCE`, plain, bgzip or gzip, with the `.idx` or `.tbi` (D433 to D435). `LiftOverHaplotypeMap` (verb `lift-over-haplotype-map`, tool 106): the map lifted through a UCSC chain onto a dictionary, exit 101 when a SNP does not lift (D436). Neither is a chain step.
+- `java_math.rs` (StrictMath `log10` and `pow` from fdlibm, held bit for bit to a 20,000-input JVM table, D427), `picard_math.rs` (Picard's `QualityUtil` table, `setLogLikelihoods`, the normalizers and the clamp in Picard's evaluation order, D428), `haplotype_map.rs` and `haplotype_map/` (the text and VCF map readers, the text writer, the VCF form), `fingerprint.rs` and `fingerprint/` (the probabilities, `Fingerprint`, the VCF loader with the index-order emulation, the read sink over `locus.rs` as a third `Setup`, the match), `check_fingerprint.rs`, `convert_haplotype_database_to_vcf.rs`, `lift_over_haplotype_map.rs`.
+- `ToolOutput::status`: the Picard face, the verb and the embed API exit with a tool's status after its files are written, and a chain exits with the largest status of its taps when no step failed (D438). Manifest 2 records a non-zero step `exit` and `--resume` keeps it (D452).
+- Concordance against Picard 3.5.0: `test_check_fingerprint.py` (67 cases), `test_check_fingerprint_tier_c.py` (100 seeded cases through one JVM: exit codes equal in 100, 147,378 cells equal as printed, 0 near; 18 map-tool cases whole files; D444), `test_convert_haplotype_database_to_vcf.py` and `test_lift_over_haplotype_map.py` on `tests/data/fingerprint/` and the probe inputs. `CheckFingerprint` joins `tests/concordance/fuzz.py` (`make fuzz SEED=1 N=200 JOBS=8`: 200 examples, 0 mismatches; 109 agree, 91 both-err; D455). Unit tests: `java_math` (the JVM table), `picard_math`, `haplotype_map/tests.rs`, `fingerprint/tests.rs` (33), `check_fingerprint/tests.rs` (10).
+- Golden `HAPLOTYPE_MAP_CASES` (17 forms) and `FINGERPRINT_CASES` (25), 42 more records, 1,342 record files; `tests/embed/parity_cases.txt` gains 38 cases (830 to 868); `benches/memgate.toml` six fixture rows (D456); wrappers for the three tools (106 of 107 tools wrapped, 113 CWL files, D457); the Python functions `check_fingerprint`, `convert_haplotype_database_to_vcf` and `lift_over_haplotype_map`.
+
+### Changed
+
+- `locus.rs` gains `Setup::Fingerprint` and `Engine::with_reference(.., Option<Reference>, ..)`; `check_sort_order` takes an optional refusal text. The WGS and OxoG records did not change.
+- `PicardBatch.java` takes a fully qualified class when the first field holds a dot; `picard_batch` moved to `run_picard.py`. A tool whose `OTHER_FILES` rows are all written value options may name them first.
+
+### Known differences
+
+- Failures that are Java exceptions in Picard are sentences at Picard's point: an empty allele field, a base quality above 100, a read with no base qualities, a sample with neither `GT` nor `PL`, a VCF without `##contig` lines (D429 to D431, D449 to D451). A failed `ConvertHaplotypeDatabaseToVcf` leaves no file and a `.bcf` `OUTPUT` is refused (D433, D434). `LiftOverHaplotypeMap` prints no WARN lines.
+- `CheckFingerprint` reads the BAM in one coordinate pass and never opens an index; a record out of order fails where Picard loses reads (D439, D440). A `HashMap` tree bin in a map, a read-group set or a sample set is refused (D445). A chain exits with a tap's status (D438). Picard's INFO, WARN and ERROR lines are not printed. See KNOWN_DIFFERENCES.md, section "Haplotype maps and CheckFingerprint (wave W26)".
+
+
 ## 0.42.0
 
 Wave W25: Picard's UMI-aware mate-CIGAR duplicate marking and the replicate metrics, the Picard tools UmiAwareMarkDuplicatesWithMateCigar and CollectIndependentReplicateMetrics. 104 registry tools (102 at 0.41.0). Decisions D403 to D426 in docs/07 (D398 rewritten with the scale rows). `chain_positions.rs` lists 61 steps and 43 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 76 names.

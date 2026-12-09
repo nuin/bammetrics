@@ -1,0 +1,7 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:100000
+@SQ	SN:chr2	LN:100
+chr1	1101	rs1	A	T	?
+chr1	1200	rs3	T	C	1e-25
+chr1	1309	rs2	A	G	-0.5
+chr1	1504	rs4	G	A	Infinity
