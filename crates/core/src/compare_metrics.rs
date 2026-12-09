@@ -40,7 +40,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-mod reader;
+pub(crate) mod reader;
 
 use crate::error::{Error, Result};
 use crate::java::{self, StringHashSet};

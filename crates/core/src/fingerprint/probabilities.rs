@@ -36,6 +36,11 @@ pub enum Probs {
     /// `HaplotypeProbabilitiesFromGenotype`: the likelihoods of a called
     /// genotype, and the slot of the SNP its record was at.
     FromGenotype { p: [f64; 3], slot: usize },
+    /// `CappedHaplotypeProbabilities` (CrosscheckFingerprints): normalized
+    /// log10 likelihoods none of which was below `floor` before the
+    /// normalization (`-MAX_EFFECT_OF_EACH_HAPLOTYPE_BLOCK`). No count is
+    /// kept.
+    Capped { ll: [f64; 3], floor: f64 },
 }
 
 /// Why a base could not be added: htsjdk's quality table stops at 100.
@@ -114,12 +119,69 @@ impl Probs {
         Some(Probs::FromGenotypeLikelihoods { ll })
     }
 
-    /// The log likelihoods of the two log-likelihood kinds.
+    /// The log likelihoods of the three log-likelihood kinds.
     fn log_likelihoods(&self) -> Option<&[f64; 3]> {
         match self {
-            Probs::FromSequence { ll, .. } | Probs::FromGenotypeLikelihoods { ll } => Some(ll),
+            Probs::FromSequence { ll, .. }
+            | Probs::FromGenotypeLikelihoods { ll }
+            | Probs::Capped { ll, .. } => Some(ll),
             Probs::FromGenotype { .. } => None,
         }
+    }
+
+    /// `getLogLikelihoods`: the stored log likelihoods, or for a genotype
+    /// `MathUtil.getLogFromProbability` of its likelihoods (`-Infinity` for
+    /// a 0).
+    pub fn java_log_likelihoods(&self) -> [f64; 3] {
+        match self.log_likelihoods() {
+            Some(ll) => *ll,
+            None => self.likelihoods().map(log10),
+        }
+    }
+
+    /// `new CappedHaplotypeProbabilities(this, floor)`: the log likelihoods
+    /// less their first largest value (`subtractMax`), each raised to
+    /// `floor` by `Math.max` (`capFromBelow`), then `setLogLikelihoods`.
+    pub fn cap(&self, floor: f64) -> Probs {
+        let ll = self.java_log_likelihoods();
+        let max = ll[crate::picard_math::index_of_max(&ll)];
+        let mut capped = [0.0; 3];
+        for (out, &value) in capped.iter_mut().zip(ll.iter()) {
+            *out = java_max(value + -max, floor);
+        }
+        set_log_likelihoods(&mut capped);
+        Probs::Capped { ll: capped, floor }
+    }
+
+    /// `deepCopy`: a capped block is capped again with its floor (its
+    /// values move by a few units in the last place); the others are copied.
+    pub fn deep_copy(&self) -> Probs {
+        match self {
+            Probs::Capped { floor, .. } => self.cap(*floor),
+            _ => self.clone(),
+        }
+    }
+
+    /// `HaplotypeProbabilityOfNormalGivenTumor.getLikelihoods`: the
+    /// likelihoods of the normal genotype when this evidence came from a
+    /// tumor that lost heterozygosity at rate `loh`, each from `0D` plus
+    /// `tumor[gt] * T[gn][gt]` for gt 0, 1, 2, with `T = [[1, 0, 0], [loh /
+    /// 2, 1 - loh, loh / 2], [0, 0, 1]]`; no normalization.
+    pub fn normal_given_tumor(&self, loh: f64) -> [f64; 3] {
+        let tumor = self.likelihoods();
+        let t = [
+            [1.0, 0.0, 0.0],
+            [loh / 2.0, 1.0 - loh, loh / 2.0],
+            [0.0, 0.0, 1.0],
+        ];
+        let mut normal = [0.0; 3];
+        for (gn, cell) in normal.iter_mut().enumerate() {
+            *cell = 0.0;
+            for (gt, &value) in tumor.iter().enumerate() {
+                *cell += value * t[gn][gt];
+            }
+        }
+        normal
     }
 
     /// `getLikelihoods`: the normalized likelihoods
@@ -188,7 +250,9 @@ impl Probs {
             Probs::FromSequence { ll, obs1, obs2, .. } => {
                 ll.iter().any(|&x| x != 0.0) || *obs1 > 0 || *obs2 > 0
             }
-            Probs::FromGenotypeLikelihoods { ll } => ll.iter().any(|&x| x != 0.0),
+            Probs::FromGenotypeLikelihoods { ll } | Probs::Capped { ll, .. } => {
+                ll.iter().any(|&x| x != 0.0)
+            }
             Probs::FromGenotype { .. } => true,
         }
     }
@@ -205,9 +269,19 @@ impl Probs {
     }
 
     /// `HaplotypeProbabilitiesFromSequence.merge`: the log likelihoods
-    /// summed, then `setLogLikelihoods`; the counts added.
+    /// summed, then `setLogLikelihoods`; the counts added. Two capped
+    /// blocks merge as `UsingLogLikelihoods.merge`: `MathUtil.sum` element
+    /// by element, then `setLogLikelihoods`.
     pub fn merge(&mut self, other: &Probs) {
         match (self, other) {
+            (Probs::Capped { ll, .. }, Probs::Capped { ll: ll2, .. }) => {
+                let mut sum = [0.0; 3];
+                for i in 0..3 {
+                    sum[i] = ll[i] + ll2[i];
+                }
+                set_log_likelihoods(&mut sum);
+                *ll = sum;
+            }
             (
                 Probs::FromSequence {
                     ll,
@@ -248,6 +322,19 @@ impl Probs {
             Probs::FromGenotype { slot, .. } => *slot,
             _ => block.first_snp,
         }
+    }
+}
+
+/// `Math.max(a, b)`: NaN when either is NaN, `+0.0` over `-0.0`.
+fn java_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a == 0.0 && b == 0.0 {
+        if a.is_sign_negative() { b } else { a }
+    } else if a >= b {
+        a
+    } else {
+        b
     }
 }
 

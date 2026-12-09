@@ -19,7 +19,7 @@ const NO_COLUMN_LINE: &str = "Cannot invoke \"String.split(String)\" because the
 
 /// `String.split` with limit 0: trailing empty strings dropped, and a text
 /// without the separator is itself.
-pub(super) fn java_split(text: &str, separator: char) -> Vec<&str> {
+pub(crate) fn java_split(text: &str, separator: char) -> Vec<&str> {
     if !text.contains(separator) {
         return vec![text];
     }
@@ -32,7 +32,7 @@ pub(super) fn java_split(text: &str, separator: char) -> Vec<&str> {
 
 /// A field value as `Field.get` boxes it.
 #[derive(Clone, Debug)]
-pub(super) enum Cell {
+pub(crate) enum Cell {
     Null,
     /// `Long`, `Integer`, `Short`.
     Int(i64),
@@ -45,7 +45,7 @@ pub(super) enum Cell {
 
 /// [`Cell::key`].
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
-pub(super) enum CellKey<'a> {
+pub(crate) enum CellKey<'a> {
     Null,
     Int(i64),
     Double(u64),
@@ -56,7 +56,7 @@ pub(super) enum CellKey<'a> {
 
 impl Cell {
     /// `FormatUtil.format(Object)`, what `MetricBase.equals` compares.
-    pub(super) fn format(&self) -> String {
+    pub(crate) fn format(&self) -> String {
         match self {
             Cell::Null => String::new(),
             Cell::Int(v) => v.to_string(),
@@ -68,7 +68,7 @@ impl Cell {
     }
 
     /// `String.valueOf`, as the difference lines print a value.
-    pub(super) fn java_string(&self) -> String {
+    pub(crate) fn java_string(&self) -> String {
         match self {
             Cell::Null => "null".to_owned(),
             Cell::Int(v) => v.to_string(),
@@ -80,7 +80,7 @@ impl Cell {
     }
 
     /// `Number.doubleValue`, for a `Number`.
-    pub(super) fn number(&self) -> Option<f64> {
+    pub(crate) fn number(&self) -> Option<f64> {
         match self {
             Cell::Int(v) => Some(*v as f64),
             Cell::Double(v) => Some(*v),
@@ -91,7 +91,7 @@ impl Cell {
 
     /// `Object.equals` between values of one field (`Double.equals` takes
     /// NaN as equal to NaN and 0.0 as unequal to -0.0).
-    pub(super) fn same(&self, other: &Cell) -> bool {
+    pub(crate) fn same(&self, other: &Cell) -> bool {
         match (self, other) {
             (Cell::Null, Cell::Null) => true,
             (Cell::Int(a), Cell::Int(b)) => a == b,
@@ -107,7 +107,7 @@ impl Cell {
 
     /// A hashable stand-in: two cells are [`Cell::same`] exactly when
     /// their keys are equal (every NaN is one key, `-0.0` and `0.0` two).
-    pub(super) fn key(&self) -> CellKey<'_> {
+    pub(crate) fn key(&self) -> CellKey<'_> {
         match self {
             Cell::Null => CellKey::Null,
             Cell::Int(v) => CellKey::Int(*v),
@@ -120,7 +120,7 @@ impl Cell {
         }
     }
 
-    pub(super) fn value(&self) -> Value {
+    pub(crate) fn value(&self) -> Value {
         match self {
             Cell::Null => Value::Null,
             Cell::Int(v) => Value::Int(*v),
@@ -133,7 +133,7 @@ impl Cell {
 }
 
 /// `Double.compare(a, b) == 0`.
-pub(super) fn same_double(a: f64, b: f64) -> bool {
+pub(crate) fn same_double(a: f64, b: f64) -> bool {
     (a.is_nan() && b.is_nan()) || a.to_bits() == b.to_bits()
 }
 
@@ -209,7 +209,7 @@ fn default_cell(field: &Field) -> Cell {
 /// One `## HISTOGRAM` column: htsjdk `Histogram` with its bins in file
 /// order (equality does not depend on the order).
 #[derive(Clone, Debug)]
-pub(super) struct Histogram {
+pub(crate) struct Histogram {
     bin_label: String,
     value_label: String,
     /// The class of the keys as `parseObject` returns them.
@@ -228,7 +228,7 @@ impl Histogram {
     /// `Histogram.equals`: the labels, then the `TreeMap`s. Maps of two key
     /// classes are equal only when both are empty (`AbstractMap.equals`
     /// catches the `ClassCastException`).
-    pub(super) fn equals(&self, other: &Histogram) -> bool {
+    pub(crate) fn equals(&self, other: &Histogram) -> bool {
         if self.bin_label != other.bin_label
             || self.value_label != other.value_label
             || self.bins.len() != other.bins.len()
@@ -250,17 +250,17 @@ impl Histogram {
 
 /// A metrics file as `MetricsFile.read` leaves it.
 #[derive(Clone, Debug)]
-pub(super) struct Doc {
-    pub(super) class: Option<&'static MetricClass>,
+pub(crate) struct Doc {
+    pub(crate) class: Option<&'static MetricClass>,
     /// `columnLabels`, a `HashSet` filled in column order.
-    pub(super) columns: StringHashSet,
+    pub(crate) columns: StringHashSet,
     /// One cell per field of `class`, in `getFields` order.
-    pub(super) rows: Vec<Vec<Cell>>,
-    pub(super) histograms: Vec<Histogram>,
+    pub(crate) rows: Vec<Vec<Cell>>,
+    pub(crate) histograms: Vec<Histogram>,
 }
 
 /// `BufferedReader.readLine`: lines end at `\n`, `\r` or `\r\n`.
-pub(super) fn java_lines(text: &str) -> Vec<&str> {
+pub(crate) fn java_lines(text: &str) -> Vec<&str> {
     let mut lines = Vec::new();
     let mut rest = text;
     while !rest.is_empty() {
@@ -295,7 +295,7 @@ fn metric_class(name: &str) -> std::result::Result<&'static MetricClass, String>
 
 /// `MetricsFile.read`. The error is the message of the exception htsjdk
 /// throws, which `CompareMetrics` prints.
-pub(super) fn read_doc(text: &str) -> std::result::Result<Doc, String> {
+pub(crate) fn read_doc(text: &str) -> std::result::Result<Doc, String> {
     let mut lines = java_lines(text).into_iter();
     let mut doc = Doc {
         class: None,

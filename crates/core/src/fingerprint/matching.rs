@@ -137,3 +137,62 @@ pub fn best_match(
     }
     set.poll_first()
 }
+
+/// The three LODs of a CrosscheckFingerprints row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PairLods {
+    /// `LOD_SCORE`: `llNoSwap - llSwap`.
+    pub lod: f64,
+    /// `LOD_SCORE_TUMOR_NORMAL`: 0 when tumor-aware results are off.
+    pub tumor_normal: f64,
+    /// `LOD_SCORE_NORMAL_TUMOR`: 0 when tumor-aware results are off.
+    pub normal_tumor: f64,
+}
+
+/// `calculateMatchResults(lhs, rhs, loh, false, tumor_aware)`: over the
+/// right fingerprint's blocks in `TreeMap` order, each block the left one
+/// also has and both with evidence adds `p1.givenOther(p2)` to `llNoSwap`
+/// and `p1.shifted() + p2.shifted()` to `llSwap`; with `tumor_aware`, the
+/// tumor-normal sum adds `p1T.givenOther(p2) - p1T.shifted() - p2.shifted()`
+/// and the normal-tumor sum `p2T.givenOther(p1) - p2T.shifted() -
+/// p1.shifted()`, where `pT` is the block read as a tumor's
+/// ([`Probs::normal_given_tumor`]). Each expression in Java's order.
+pub fn calculate_pair(
+    lhs: &Fingerprint,
+    rhs: &Fingerprint,
+    map: &HaplotypeMap,
+    loh: f64,
+    tumor_aware: bool,
+) -> PairLods {
+    use crate::picard_math::{log10_dot, multiply};
+    let mut ll_no_swap = 0.0;
+    let mut ll_swap = 0.0;
+    let mut tumor_normal = 0.0;
+    let mut normal_tumor = 0.0;
+    for (key, probs2) in &rhs.blocks {
+        let Some(probs1) = lhs.blocks.get(key) else {
+            continue;
+        };
+        if !(probs1.has_evidence() && probs2.has_evidence()) {
+            continue;
+        }
+        let prior = &map.blocks[key.block].freqs;
+        ll_no_swap += probs1.shifted_given_other(probs2, prior);
+        ll_swap += probs1.shifted(prior) + probs2.shifted(prior);
+        if tumor_aware {
+            let p1t = probs1.normal_given_tumor(loh);
+            let p2t = probs2.normal_given_tumor(loh);
+            tumor_normal += log10_dot(&p1t, &multiply(&probs2.likelihoods(), prior))
+                - log10_dot(&p1t, prior)
+                - probs2.shifted(prior);
+            normal_tumor += log10_dot(&p2t, &multiply(&probs1.likelihoods(), prior))
+                - log10_dot(&p2t, prior)
+                - probs1.shifted(prior);
+        }
+    }
+    PairLods {
+        lod: ll_no_swap - ll_swap,
+        tumor_normal,
+        normal_tumor,
+    }
+}

@@ -1,0 +1,203 @@
+//! `NumberFormat.getInstance(Locale.US)` with `setMaximumFractionDigits(4)`,
+//! the format of CrosscheckFingerprints' `MATRIX_OUTPUT` cells (OpenJDK 27,
+//! `DecimalFormat` `#,##0.####`).
+
+use std::cmp::Ordering;
+
+/// A double as `DecimalFormat` prints it: the shortest decimal digits of the
+/// value (`Double.toString`'s), rounded `HALF_EVEN` to 4 fraction digits, where a repr that ends
+/// in exactly one `5` past the 4th digit rounds by the exact binary value
+/// (up when it is above, down when below, to even when equal); no trailing
+/// zeros, a `,` every 3 integer digits, `-` for any negative value or
+/// `-0.0` (so a tiny negative prints `-0`), `NaN`, `∞` and `-∞`.
+pub fn number_format_en_us(value: f64) -> String {
+    if value.is_nan() {
+        return "NaN".to_owned();
+    }
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    if value.is_infinite() {
+        return format!("{sign}∞");
+    }
+    let a = value.abs();
+    let (mut digits, mut point) = if a == 0.0 {
+        (Vec::new(), 0)
+    } else {
+        shortest(a)
+    };
+    let keep = point + 4;
+    if keep < 0 {
+        digits.clear();
+    } else if (keep as usize) < digits.len() {
+        let keep = keep as usize;
+        let next = digits[keep];
+        let rest_nonzero = digits[keep + 1..].iter().any(|&d| d != 0);
+        let up = match next.cmp(&5) {
+            Ordering::Greater => true,
+            Ordering::Less => false,
+            Ordering::Equal if rest_nonzero => true,
+            Ordering::Equal => match exact_vs_repr(a, &digits, point) {
+                Ordering::Greater => true,
+                Ordering::Less => false,
+                Ordering::Equal => keep > 0 && digits[keep - 1] % 2 == 1,
+            },
+        };
+        digits.truncate(keep);
+        if up {
+            let mut i = keep;
+            loop {
+                if i == 0 {
+                    digits.insert(0, 1);
+                    point += 1;
+                    break;
+                }
+                i -= 1;
+                if digits[i] == 9 {
+                    digits[i] = 0;
+                } else {
+                    digits[i] += 1;
+                    break;
+                }
+            }
+        }
+    }
+    let digit = |i: i64| -> u8 {
+        if i < 0 {
+            0
+        } else {
+            digits.get(i as usize).copied().unwrap_or(0)
+        }
+    };
+    let whole: String = if point <= 0 {
+        "0".to_owned()
+    } else {
+        (0..point).map(|i| char::from(b'0' + digit(i))).collect()
+    };
+    let mut fraction: String = (point..point + 4)
+        .map(|i| char::from(b'0' + digit(i)))
+        .collect();
+    while fraction.ends_with('0') {
+        fraction.pop();
+    }
+    let mut grouped = String::new();
+    for (i, c) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(c);
+    }
+    if fraction.is_empty() {
+        format!("{sign}{grouped}")
+    } else {
+        format!("{sign}{grouped}.{fraction}")
+    }
+}
+
+/// The shortest decimal digits of a positive finite double as
+/// `Double.toString` picks them, and the place of the decimal point: the
+/// value is `0.d1d2... x 10^point`. Of the decimals of that length that
+/// read back as the double, Java takes the one closest to its exact value,
+/// the even one on a tie; Rust's shortest form gives the length.
+fn shortest(a: f64) -> (Vec<u8>, i64) {
+    let text = format!("{a:e}");
+    let (mantissa, _) = text.split_once('e').expect("exponent form");
+    let length = mantissa.bytes().filter(u8::is_ascii_digit).count();
+    let (mut digits, mut point) = exact(a);
+    if digits.len() > length {
+        let next = digits[length];
+        let rest = digits[length + 1..].iter().any(|&d| d != 0);
+        let up = next > 5 || (next == 5 && (rest || digits[length - 1] % 2 == 1));
+        digits.truncate(length);
+        if up {
+            let mut i = length;
+            loop {
+                if i == 0 {
+                    digits.insert(0, 1);
+                    digits.truncate(length);
+                    point += 1;
+                    break;
+                }
+                i -= 1;
+                if digits[i] == 9 {
+                    digits[i] = 0;
+                } else {
+                    digits[i] += 1;
+                    break;
+                }
+            }
+        }
+    }
+    while digits.last() == Some(&0) {
+        digits.pop();
+    }
+    (digits, point)
+}
+
+/// Every decimal digit of a positive finite double, no leading or trailing
+/// zero, and the place of the decimal point.
+fn exact(a: f64) -> (Vec<u8>, i64) {
+    let text = format!("{a:.1074}");
+    let (whole, fraction) = text.split_once('.').expect("a fraction");
+    let whole = whole.trim_start_matches('0');
+    let mut digits: Vec<u8> = whole
+        .bytes()
+        .chain(fraction.bytes())
+        .map(|b| b - b'0')
+        .collect();
+    let mut point = whole.len() as i64;
+    let lead = digits.iter().take_while(|&&d| d == 0).count();
+    digits.drain(..lead);
+    point -= lead as i64;
+    while digits.last() == Some(&0) {
+        digits.pop();
+    }
+    (digits, point)
+}
+
+/// The exact binary value of `a` against the decimal `0.digits x 10^point`.
+fn exact_vs_repr(a: f64, digits: &[u8], point: i64) -> Ordering {
+    let (exact_digits, exact_point) = exact(a);
+    if exact_point != point {
+        return exact_point.cmp(&point);
+    }
+    exact_digits.as_slice().cmp(digits)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::number_format_en_us;
+
+    /// `crates/core/src/java/number_format.tsv` (`tests/data/JavaCrosscheck.java
+    /// number 2727 5000` on OpenJDK 27): every string equal.
+    #[test]
+    fn number_format_table() {
+        let mut rows = 0;
+        for line in include_str!("number_format.tsv").lines().skip(1) {
+            let (bits, text) = line.split_once('\t').expect("two columns");
+            let value = f64::from_bits(u64::from_str_radix(bits, 16).expect("hex bits"));
+            assert_eq!(number_format_en_us(value), text, "{bits} ({value:e})");
+            rows += 1;
+        }
+        assert_eq!(rows, 5000);
+    }
+
+    /// A tiny negative and `-0.0` print `-0`; `0.0` prints `0`.
+    #[test]
+    fn number_format_minus_zero() {
+        assert_eq!(number_format_en_us(-0.00001), "-0");
+        assert_eq!(number_format_en_us(-0.0), "-0");
+        assert_eq!(number_format_en_us(-1e-300), "-0");
+        assert_eq!(number_format_en_us(0.0), "0");
+        assert_eq!(number_format_en_us(0.00004), "0");
+    }
+
+    /// The `bigmatrix` cell of Picard 3.5.0 (`MAX_EFFECT` 60): a `,` every 3
+    /// digits, 4 fraction digits.
+    #[test]
+    fn number_format_grouping() {
+        assert_eq!(number_format_en_us(-1003.10874), "-1,003.1087");
+        assert_eq!(number_format_en_us(28.615429), "28.6154");
+        assert_eq!(number_format_en_us(1234567.0), "1,234,567");
+        assert_eq!(number_format_en_us(1e23), "100,000,000,000,000,000,000,000");
+        assert_eq!(number_format_en_us(2.5), "2.5");
+    }
+}

@@ -36,7 +36,7 @@ pub fn error_probability(qual: u8) -> Option<f64> {
 }
 
 /// `MathUtil.indexOfMax`: the first index of the largest value.
-fn index_of_max(x: &[f64; 3]) -> usize {
+pub(crate) fn index_of_max(x: &[f64; 3]) -> usize {
     let mut index = 0;
     let mut max = x[0];
     for (i, &value) in x.iter().enumerate().skip(1) {
@@ -183,10 +183,19 @@ mod tests {
     fn no_rust_log10_in_fingerprint() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut files = vec![root.join("picard_math.rs")];
-        let fingerprint = root.join("fingerprint");
-        if fingerprint.is_dir() {
-            for entry in std::fs::read_dir(&fingerprint).unwrap() {
-                files.push(entry.unwrap().path());
+        // `fingerprint/` and its subdirectories (the crosscheck tests).
+        let mut dirs = vec![root.join("fingerprint")];
+        while let Some(dir) = dirs.pop() {
+            if !dir.is_dir() {
+                continue;
+            }
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    files.push(path);
+                }
             }
         }
         if root.join("fingerprint.rs").is_file() {

@@ -150,12 +150,12 @@ pub struct Options {
 }
 
 /// A value given and not `null`.
-fn given<'a>(inv: &'a Invocation, name: &str) -> Option<&'a str> {
+pub(crate) fn given<'a>(inv: &'a Invocation, name: &str) -> Option<&'a str> {
     inv.get(name).filter(|v| *v != "null")
 }
 
 /// An `int` option: Java's grammar, the exit code's low 8 bits.
-fn exit_code(inv: &Invocation, name: &str, default: u8) -> Result<u8> {
+pub(crate) fn exit_code(inv: &Invocation, name: &str, default: u8) -> Result<u8> {
     match inv.get(name) {
         None => Ok(default),
         Some(text) => crate::java::parse_integer(text, 32)
@@ -452,7 +452,7 @@ fn not_found(opts: &Options) -> ToolOutput {
 }
 
 /// `IOUtil.assertFileIsReadable` with htsjdk's messages.
-fn assert_readable(path: &Path) -> Result<()> {
+pub(crate) fn assert_readable(path: &Path) -> Result<()> {
     let file = JavaFile::new(&path.to_string_lossy());
     let absolute = Path::new(&file.absolute);
     if !absolute.exists() {
@@ -483,7 +483,7 @@ fn printed(index: usize, sequence: &Sequence) -> String {
 /// `assertSequenceDictionariesEqual(a, b, true)`: the first entries of the
 /// shorter dictionary equal those of the longer; `None` when they are, else
 /// htsjdk's message.
-fn prefix_mismatch(a: &[Sequence], b: &[Sequence]) -> Result<Option<String>> {
+pub(crate) fn prefix_mismatch(a: &[Sequence], b: &[Sequence]) -> Result<Option<String>> {
     let size = a.len().min(b.len());
     if size == 0 {
         return Ok(Some("Neither of the dictionaries can be empty.".to_owned()));
@@ -503,7 +503,7 @@ fn prefix_mismatch(a: &[Sequence], b: &[Sequence]) -> Result<Option<String>> {
 /// The two dictionary checks of `doWork`: `INPUT` against `GENOTYPES`,
 /// then against the map. A side without a dictionary (a VCF without
 /// `##contig` lines) skips its check.
-fn check_dictionaries(
+pub(crate) fn check_dictionaries(
     input: Option<&[Sequence]>,
     genotypes: Option<&[Sequence]>,
     opts: &Options,
@@ -532,7 +532,7 @@ fn check_dictionaries(
 }
 
 /// The `@SQ` lines of a SAM header with every attribute, in their order.
-fn header_dictionary(header: &sam::Header) -> Vec<Sequence> {
+pub(crate) fn header_dictionary(header: &sam::Header) -> Vec<Sequence> {
     header
         .reference_sequences()
         .iter()
@@ -712,7 +712,7 @@ pub fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn Colle
 
 /// `doWork` before the inputs are opened: the three inputs readable, the
 /// two files writable, the map read.
-fn prepare(opts: &Options) -> Result<HaplotypeMap> {
+pub(crate) fn prepare(opts: &Options) -> Result<HaplotypeMap> {
     assert_readable(Path::new(&opts.input))?;
     assert_readable(&opts.map)?;
     assert_readable(&opts.genotypes)?;
@@ -743,7 +743,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 /// the header read and the record read see the same bytes. `/dev/stdin`
 /// on a redirect is a regular file whose offset the first read moves, so
 /// every name under `/dev` is copied.
-fn spooled(input: &Path, temp: &TempDir) -> Result<PathBuf> {
+pub(crate) fn spooled(input: &Path, temp: &TempDir) -> Result<PathBuf> {
     let standard_input = input == Path::new("-");
     let device = input.starts_with("/dev");
     let regular = std::fs::metadata(input).is_ok_and(|m| m.is_file());

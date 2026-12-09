@@ -7,7 +7,9 @@
 //! one base in the whole file (`usedReadNames`, never cleared), so a pair,
 //! or a read over two SNPs, counts once, at its first SNP. A read whose
 //! `RG` is missing or unknown reaching a SNP fails the run, as Picard's
-//! checker at its default `STRICT` stringency fails it.
+//! checker at its default `STRICT` stringency fails it; under `LENIENT` and
+//! `SILENT` (CrosscheckFingerprints) it feeds one more fingerprint, the
+//! `<UNKNOWN>` read group of `createUnknownFP`.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -31,6 +33,17 @@ pub const MINIMUM_MAPPING_QUALITY: i32 = 10;
 /// CheckFingerprint's fixed `minimumBaseQuality`.
 pub const MINIMUM_BASE_QUALITY: i8 = 20;
 
+/// How a file's reads are fingerprinted: CheckFingerprint takes the
+/// default, CrosscheckFingerprints sets both from its options.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReadOptions {
+    /// `ALLOW_DUPLICATE_READS`.
+    pub allow_duplicates: bool,
+    /// `VALIDATION_STRINGENCY` `LENIENT` or `SILENT`: a read without a known
+    /// read group goes to the `<UNKNOWN>` fingerprint, where `STRICT` fails.
+    pub lenient: bool,
+}
+
 /// The fingerprints of one file's read groups, filled locus by locus.
 pub struct ReadSink {
     map: Arc<HaplotypeMap>,
@@ -45,8 +58,24 @@ pub struct ReadSink {
     used: HashSet<Box<[u8]>>,
     /// `INPUT` as given, for Picard's messages.
     input: String,
+    /// `Path.toUri` of `INPUT`, for the `<UNKNOWN>` read group.
+    file_uri: String,
+    lenient: bool,
+    /// The key of the `<UNKNOWN>` read group once a read needed it.
+    unknown: Option<usize>,
     coordinate: bool,
     found_locus: bool,
+}
+
+/// A fresh fingerprint: sequence evidence with no base for every block.
+fn fresh(map: &HaplotypeMap, order: &BlockOrder, sample: Option<String>) -> Fingerprint {
+    let mut fingerprint = Fingerprint::new(sample);
+    for block in 0..map.blocks.len() {
+        fingerprint
+            .blocks
+            .insert(order.key(block), Probs::from_sequence());
+    }
+    fingerprint
 }
 
 impl ReadSink {
@@ -56,16 +85,19 @@ impl ReadSink {
     /// sequence evidence for every block. `file_uri` is `Path.toUri` of
     /// `INPUT`.
     pub fn new(header: &sam::Header, map: Arc<HaplotypeMap>, input: &str, file_uri: &str) -> Self {
+        Self::with_options(header, map, input, file_uri, ReadOptions::default())
+    }
+
+    /// [`ReadSink::new`] with `options`.
+    pub fn with_options(
+        header: &sam::Header,
+        map: Arc<HaplotypeMap>,
+        input: &str,
+        file_uri: &str,
+        options: ReadOptions,
+    ) -> Self {
         let order = BlockOrder::new(&map);
-        let fresh = |sample: Option<String>| {
-            let mut fingerprint = Fingerprint::new(sample);
-            for block in 0..map.blocks.len() {
-                fingerprint
-                    .blocks
-                    .insert(order.key(block), Probs::from_sequence());
-            }
-            fingerprint
-        };
+        let fresh = |sample: Option<String>| fresh(&map, &order, sample);
         let mut keys: Vec<IdDetails> = Vec::new();
         let mut key_of_group = Vec::new();
         let mut fingerprints = Vec::new();
@@ -98,9 +130,37 @@ impl ReadSink {
             fingerprints,
             used: HashSet::new(),
             input: input.to_owned(),
+            file_uri: file_uri.to_owned(),
+            lenient: options.lenient,
+            unknown: None,
             coordinate,
             found_locus: false,
         }
+    }
+
+    /// The key a read without a known read group feeds under `LENIENT` and
+    /// `SILENT`: `createUnknownFP`'s details, put after every `@RG` key the
+    /// first time. A header key equal to them gets a fresh fingerprint, as
+    /// `HashMap.put` replaces its value.
+    fn unknown_key(&mut self) -> usize {
+        if let Some(at) = self.unknown {
+            return at;
+        }
+        let details = IdDetails::unknown(&self.file_uri);
+        let fingerprint = fresh(&self.map, &self.order, details.sample.clone());
+        let at = match self.keys.iter().position(|k| *k == details) {
+            Some(at) => {
+                self.fingerprints[at] = fingerprint;
+                at
+            }
+            None => {
+                self.keys.push(details);
+                self.fingerprints.push(fingerprint);
+                self.keys.len() - 1
+            }
+        };
+        self.unknown = Some(at);
+        at
     }
 
     /// The fingerprints in the order Picard's `HashMap` of
@@ -150,7 +210,8 @@ impl Sink<BaseEntry> for ReadSink {
         if entries.is_empty() {
             return Ok(());
         }
-        let chrom = &self.contig_names[contig];
+        let chrom = self.contig_names[contig].clone();
+        let chrom = chrom.as_str();
         let Some((block, slot)) = i32::try_from(position)
             .ok()
             .and_then(|pos| self.map.snp_at(chrom, pos))
@@ -165,11 +226,15 @@ impl Sink<BaseEntry> for ReadSink {
                 continue;
             }
             let name = String::from_utf8_lossy(&read.name);
-            let Some(group) = read.read_group else {
-                return Err(Error::Metric(format!(
-                    "Found read with no readgroup: {name} in file: {}",
-                    self.input
-                )));
+            let owner = match read.read_group {
+                Some(group) => self.key_of_group[group],
+                None if self.lenient => self.unknown_key(),
+                None => {
+                    return Err(Error::Metric(format!(
+                        "Found read with no readgroup: {name} in file: {}",
+                        self.input
+                    )));
+                }
             };
             self.found_locus = true;
             if self.used.contains(&read.name) {
@@ -184,7 +249,7 @@ impl Sink<BaseEntry> for ReadSink {
             }
             let qual = read.qualities[entry.offset];
             let snp = self.map.blocks[block].snp(slot);
-            let fingerprint = &mut self.fingerprints[self.key_of_group[group]];
+            let fingerprint = &mut self.fingerprints[owner];
             let probs = fingerprint
                 .blocks
                 .get_mut(&key)
@@ -212,6 +277,17 @@ pub fn fingerprint_reads(
     input: &str,
     file_uri: &str,
 ) -> Result<Engine<Classic, ReadSink>> {
+    fingerprint_reads_with(header, map, input, file_uri, ReadOptions::default())
+}
+
+/// [`fingerprint_reads`] with `options`.
+pub fn fingerprint_reads_with(
+    header: &sam::Header,
+    map: Arc<HaplotypeMap>,
+    input: &str,
+    file_uri: &str,
+    options: ReadOptions,
+) -> Result<Engine<Classic, ReadSink>> {
     let sequences = header_sequences(header);
     check_dictionary(Some(&sequences), &map, std::path::Path::new(input))?;
     check_sort_order(header, Some(NOT_COORDINATE))?;
@@ -230,7 +306,7 @@ pub fn fingerprint_reads(
         })
         .collect();
     let unique = uniqued(&loci);
-    let sink = ReadSink::new(header, Arc::clone(&map), input, file_uri);
+    let sink = ReadSink::with_options(header, Arc::clone(&map), input, file_uri, options);
     Ok(Engine::with_reference(
         Classic,
         sink,
@@ -239,9 +315,49 @@ pub fn fingerprint_reads(
         Some(&unique),
         Settings {
             minimum_mapping_quality: MINIMUM_MAPPING_QUALITY,
-            setup: Setup::Fingerprint,
+            setup: Setup::Fingerprint {
+                allow_duplicates: options.allow_duplicates,
+            },
             locus_accumulation_cap: None,
             stop_after: 0,
         },
     ))
+}
+
+/// The `@RG` lines of `header` without `SM`, checked before any record is
+/// read. At `STRICT` htsjdk's header parse fails on the first one (`Line
+/// number` counts the header lines as written: `@HD`, the `@SQ` lines, then
+/// the `@RG` lines); under `LENIENT` and `SILENT` Picard reads on and fails
+/// with a `NullPointerException` when it compares the null sample, so
+/// bammetrics refuses it with its own sentence.
+pub fn check_read_group_samples(header: &sam::Header, input: &str, strict: bool) -> Result<()> {
+    let before = usize::from(header.header().is_some()) + header.reference_sequences().len();
+    for (i, ((id, group), info)) in header
+        .read_groups()
+        .iter()
+        .zip(read_groups(header))
+        .enumerate()
+    {
+        if info.sample.is_some() {
+            continue;
+        }
+        let id = String::from_utf8_lossy(id);
+        if !strict {
+            return Err(Error::Metric(format!(
+                "Read group {id} in {input} has no SM tag; Picard 3.5.0 fails with a \
+                 NullPointerException when it compares it"
+            )));
+        }
+        let mut line = format!("@RG\tID:{id}");
+        for (tag, value) in group.other_fields() {
+            let tag: &[u8] = tag.as_ref();
+            line.push_str(&format!("\t{}:{value}", String::from_utf8_lossy(tag)));
+        }
+        return Err(Error::Metric(format!(
+            "Error parsing SAM header. @RG line missing SM tag. Line:\n{line}; File {input}; \
+             Line number {}",
+            before + i + 1
+        )));
+    }
+    Ok(())
 }
