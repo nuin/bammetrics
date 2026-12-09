@@ -955,15 +955,16 @@ fn tsv_sentences() {
 /// entry that is no comment.
 #[test]
 fn tsv_parser_against_picard_probes() {
+    type Pairs = Vec<(String, String)>;
     let dir = scratch("tsv-probes");
-    let pairs = |list: &[(&str, &str)]| -> Vec<(String, String)> {
+    let pairs = |list: &[(&str, &str)]| -> Pairs {
         list.iter()
             .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
             .collect()
     };
     // Picard exit 0; `skip` and `blank_first` print sample PX, `hash_only`
     // and `skip_two` print P02.
-    let accepted: [(&str, &str, Vec<(String, String)>); 4] = [
+    let accepted: [(&str, &str, Pairs); 4] = [
         ("skip", "# a comment\nP02\tPX\n", pairs(&[("P02", "PX")])),
         ("blank_first", "\nP02\tPX\n", pairs(&[("P02", "PX")])),
         ("hash_only", "#P02\tPX\n", Vec::new()),
