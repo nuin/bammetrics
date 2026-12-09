@@ -10,7 +10,7 @@
 //! and the records are then taken in SNP order. That is what the query
 //! gives for an index that matches its file (docs/07, ruling R22).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use noodles::sam;
@@ -452,11 +452,12 @@ pub fn load_vcf(
     // The map's keys in insertion order: the chosen samples when a record
     // was read (by `put`), then every header sample by `computeIfAbsent`.
     let mut names: Vec<String> = Vec::new();
+    let mut seen: HashSet<&str> = HashSet::new();
     let mut ops: Vec<(i32, Insert)> = Vec::new();
     let mut held: Vec<Fingerprint> = Vec::new();
     if saw_record {
         for (name, fingerprint) in chosen.iter().zip(fingerprints) {
-            if !names.contains(name) {
+            if seen.insert(name.as_str()) {
                 ops.push((crate::java::string_hash_code(name), Insert::Put));
                 names.push(name.clone());
                 held.push(fingerprint);
@@ -464,7 +465,7 @@ pub fn load_vcf(
         }
     }
     for name in &header {
-        if !names.contains(name) {
+        if seen.insert(name.as_str()) {
             ops.push((crate::java::string_hash_code(name), Insert::ComputeIfAbsent));
             names.push(name.clone());
             held.push(Fingerprint::new(Some(name.clone())));
