@@ -2419,6 +2419,58 @@ Decision numbers are the rows of docs/07 (D427 to D459).
   `check_fingerprint` without `genotypes` or `haplotype_map` raises `InputError`, as the
   Picard face does for a missing file (D457, D459).
 
+## Crosscheck family (wave W27)
+
+Decision numbers are the rows of docs/07 (D461 to D487).
+
+- `NUM_THREADS` below 1 exits 1 before any file is read, with the cause Picard 3.5.0 throws
+  (`maximumPoolSize must be positive` at 0, `corePoolSize must be non-negative` below 0).
+  Files are fingerprinted on `min(N, files, 256)` threads and put into the first map in file
+  order, so every `NUM_THREADS` gives the same rows (D462). At 4 threads Picard's own order
+  can vary; the tier C gate compares by key within 1e-5 relative (D474).
+- The row order follows Picard's chain of Java maps: a `ConcurrentHashMap` of the first map
+  ported for one inserting thread and held to a JVM table (D463), then the capped map, the
+  `groupingBy` map and the by-sample maps. A bin Java would turn into a tree is refused
+  with a sentence that names the count (D464).
+- A group of three or more files merges in map order, the first member deep-copied and
+  capped again; Picard merges into an identity-hashed set whose order cannot be matched. The
+  last printed digit may differ for such a group; none did in the 60 configurations (D465).
+  Picard's operation order of the capped sums is kept and its `-0` residues print as Picard
+  prints them (D466).
+- `MATRIX_OUTPUT` is written in the `en_US` locale: grouping, up to 4 fraction digits,
+  `HALF_EVEN`. Picard uses the JVM's default locale (D467).
+- An `@RG` without `SM` fails at `STRICT` with htsjdk's sentence. Under `LENIENT` and
+  `SILENT` Picard fails with a `NullPointerException` when it compares the group; bammetrics
+  exits 1 before the read with `Read group ID in FILE has no SM tag` (D468).
+  `TEST_INPUT_READABILITY=false` with a missing input fails with htsjdk's `Cannot read
+  non-existent file: URI`, where Picard prints the JDK's `FileNotFoundException` (D469).
+  `REQUIRE_INDEX_FILES=true` on a VCF without an index prints tribble's sentence, the one
+  Picard reaches (D481).
+- A line of a sample, index or individual map with an empty column is refused: Picard reads
+  it as null and fails with a `NullPointerException`; a line shorter than the first is
+  refused where Picard pads it with null. Comment lines and empty lines are skipped, as in
+  Picard (D478). Two groups that merge to equal details are refused (D480).
+- `CrosscheckReadGroupFingerprints` with `CROSSCHECK_SAMPLES` or `CROSSCHECK_LIBRARIES`
+  writes the matrix as `OUTPUT` and no metrics file; Picard writes its metrics to
+  `/dev/null`, which bammetrics never opens. With `--format json` the verb writes an empty
+  document beside the matrix (D470, D485).
+- `ClusterCrosscheckMetrics` has three sentences for Java exceptions: a row with no
+  `LOD_SCORE` (`NullPointerException`, D471), rows of another metrics class
+  (`ClassCastException`, D472) and no `OUTPUT` (Picard clusters, then throws; bammetrics
+  refuses before the read, D473). The reader's messages are htsjdk's. The header prints
+  `LOD_THRESHOLD=5` where Picard prints `5.0` (D486).
+- As chain taps the two crosscheck tools read the stream as their one `INPUT`. A further
+  `INPUT`, `SECOND_INPUT`, a sample or index map of files, `INPUT_INDEX_MAP` and
+  `REQUIRE_INDEX_FILES=true` exit 2 before the first read; both are refused on a VCF stream;
+  `LEFT_FILE` is the chain source as typed, so the row order of a chain can differ from a
+  staged run from another path (D461). `ClusterCrosscheckMetrics` reads a metrics file and is
+  not a step.
+- Picard's INFO, WARN and ERROR lines are not printed (D374). The exit codes are kept: the
+  low 8 bits of `EXIT_CODE_WHEN_MISMATCH` after the files are written, of
+  `EXIT_CODE_WHEN_NO_VALID_CHECKS` with no file (both default 1).
+- The wrappers carry no `ok_codes` for the two exit codes (D477). `picard_fields.tsv` is
+  unchanged: it already held both classes.
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))
