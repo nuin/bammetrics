@@ -11,12 +11,26 @@ import java.util.List;
  * picard.sam (DownsampleSam). Prints the
  * exit code of each line, one per line, to standard output; Picard's own
  * log goes to standard error. Run as
- * `java -cp picard.jar tests/concordance/PicardBatch.java LINES`, under
- * the Picard queue lock (picard_lock.held).
+ * `java -cp picard.jar tests/concordance/PicardBatch.java [--reset-fingerprint-random] LINES`,
+ * under the Picard queue lock (picard_lock.held).
+ *
+ * `FingerprintChecker.random` is a private static final java.util.Random(42), so in one JVM
+ * every fingerprint line after the first continues the stream the one before left. With
+ * --reset-fingerprint-random it is set back to seed 42 before each line whose class starts
+ * with picard.fingerprint., so each line draws as a single Picard run does.
  */
 public class PicardBatch {
     public static void main(String[] args) throws Exception {
-        List<String> lines = Files.readAllLines(Path.of(args[0]));
+        boolean reset = false;
+        String file = null;
+        for (String arg : args) {
+            if (arg.equals("--reset-fingerprint-random")) {
+                reset = true;
+            } else {
+                file = arg;
+            }
+        }
+        List<String> lines = Files.readAllLines(Path.of(file));
         for (String line : lines) {
             if (line.isEmpty()) {
                 continue;
@@ -24,6 +38,13 @@ public class PicardBatch {
             String[] fields = line.split("\t");
             String[] rest = java.util.Arrays.copyOfRange(fields, 1, fields.length);
             String name = fields[0].contains(".") ? fields[0] : "picard.sam." + fields[0];
+            if (reset && name.startsWith("picard.fingerprint.")) {
+                java.lang.reflect.Field random =
+                    Class.forName("picard.fingerprint.FingerprintChecker")
+                        .getDeclaredField("random");
+                random.setAccessible(true);
+                ((java.util.Random) random.get(null)).setSeed(42);
+            }
             Class<?> tool = Class.forName(name);
             picard.cmdline.CommandLineProgram program =
                 (picard.cmdline.CommandLineProgram) tool.getDeclaredConstructor().newInstance();

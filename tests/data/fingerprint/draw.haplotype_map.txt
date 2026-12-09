@@ -1,0 +1,31 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:100000
+#CHROMOSOME	POSITION	NAME	MAJOR_ALLELE	MINOR_ALLELE	MAF	ANCHOR_SNP	PANELS
+chr1	1000	s0_big	C	G	0.3		
+chr1	2000	s1_exact	C	G	0.3		
+chr1	3000	s2_empty	C	G	0.3		
+chr1	4000	s3_lowq	C	G	0.3		
+chr1	5000	s4_spanA	T	A	0.3		
+chr1	5040	s5_spanB	C	G	0.3		
+chr1	6000	s6_after	T	A	0.3		
+chr1	7000	s7_dups	T	A	0.3		
+chr1	8000	s8_r0	T	A	0.3		
+chr1	9000	s9_r1	G	T	0.3		
+chr1	10000	s10_r2	A	C	0.3		
+chr1	11000	s11_r3	C	G	0.3		
+chr1	12000	s12_r4	C	G	0.3		
+chr1	13000	s13_r5	G	T	0.3		
+chr1	14000	s14_r6	C	G	0.3		
+chr1	15000	s15_r7	A	C	0.3		
+chr1	16000	s16_r8	G	T	0.3		
+chr1	17000	s17_r9	T	A	0.3		
+chr1	18000	s18_r10	T	A	0.3		
+chr1	19000	s19_r11	G	T	0.3		
+chr1	20000	s20_r12	T	A	0.3		
+chr1	21000	s21_r13	A	C	0.3		
+chr1	22000	s22_r14	T	A	0.3		
+chr1	23000	s23_r15	C	G	0.3		
+chr1	24000	s24_r16	C	G	0.3		
+chr1	25000	s25_r17	G	T	0.3		
+chr1	26000	s26_r18	G	T	0.3		
+chr1	27000	s27_r19	G	T	0.3		

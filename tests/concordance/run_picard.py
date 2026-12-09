@@ -45,19 +45,27 @@ def picard_env():
     return env
 
 
-def picard_batch(lines, tmp_path, cwd=None):
+def batch_command(batch, reset_fingerprint_random=False):
+    """The JVM command line of `picard_batch` for the lines file `batch`."""
+    opts = shlex.split(os.environ.get("JAVA_OPTS", "-Xmx8g"))
+    flag = ["--reset-fingerprint-random"] if reset_fingerprint_random else []
+    return [JAVA, *opts, "-cp", PICARD_JAR, str(HERE / "PicardBatch.java"), *flag, str(batch)]
+
+
+def picard_batch(lines, tmp_path, cwd=None, reset_fingerprint_random=False):
     """Run each Picard command line of `lines` in one JVM under the queue lock
     (`PicardBatch.java`); return the exit codes, one per line. Each line is a
     class, then its arguments: a name with a dot is fully qualified
     (`picard.fingerprint.CheckFingerprint`), one without names a class of
     `picard.sam` (`DownsampleSam`). `cwd` is the directory the JVM runs in (relative
-    paths of the lines resolve there)."""
+    paths of the lines resolve there). `reset_fingerprint_random` sets the static `Random(42)` of
+    `FingerprintChecker` back to its seed before each `picard.fingerprint.` line, so a sampled
+    line draws as a single Picard run does (`PicardBatch.java`)."""
     batch = tmp_path / "batch.txt"
     batch.write_text("".join("\t".join(map(str, line)) + "\n" for line in lines))
-    opts = shlex.split(os.environ.get("JAVA_OPTS", "-Xmx8g"))
     with picard_lock.held(["PicardBatch", str(batch)]):
-        done = subprocess.run([JAVA, *opts, "-cp", PICARD_JAR, str(HERE / "PicardBatch.java"),
-                               str(batch)], capture_output=True, text=True, cwd=cwd)
+        done = subprocess.run(batch_command(batch, reset_fingerprint_random),
+                              capture_output=True, text=True, cwd=cwd)
     assert done.returncode == 0, done.stderr[-2000:]
     codes = [int(code) for code in done.stdout.split()]
     assert len(codes) == len(lines), done.stderr[-2000:]
