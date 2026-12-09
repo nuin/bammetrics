@@ -244,6 +244,16 @@ const CASES: &[Case] = &[
         ],
         Out::File,
     ),
+    case(
+        "CrosscheckReadGroupFingerprints",
+        "crosscheck-read-group-fingerprints",
+        "tests/data/fingerprint/rg_twin.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+        ],
+        Out::File,
+    ),
     // Transforms.
     case(
         "MarkDuplicates",
@@ -550,6 +560,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads VCF records",
     ),
     ("CompareMetrics", "compare-metrics", "no BAM"),
+    ("ClusterCrosscheckMetrics", "cluster-crosscheck", "no BAM"),
     (
         "CreateSequenceDictionary",
         "create-sequence-dictionary",
@@ -909,9 +920,15 @@ fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
         // Picard orders the read groups by a hash of the input's file URI,
         // which LEFT_FILE and RIGHT_FILE print: the staged run reads in.bam,
         // the chain the source.
-        Out::File if case.class == "CrosscheckFingerprints" => (sorted_rows(chained, true)
-            != sorted_rows(staged, true))
-        .then(|| "the files differ".to_owned()),
+        Out::File
+            if matches!(
+                case.class,
+                "CrosscheckFingerprints" | "CrosscheckReadGroupFingerprints"
+            ) =>
+        {
+            (sorted_rows(chained, true) != sorted_rows(staged, true))
+                .then(|| "the files differ".to_owned())
+        }
         Out::File => (body(chained) != body(staged)).then(|| "the files differ".to_owned()),
         Out::Bam => (bam(chained) != bam(staged)).then(|| "the BAMs differ".to_owned()),
         Out::Fastq => {
@@ -1025,7 +1042,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (63, 45));
+    assert_eq!((CASES.len(), REFUSED.len()), (64, 46));
 }
 
 /// Every output a case names lands in the run's directory, where the

@@ -273,6 +273,10 @@ pub struct Options {
     pub test_readability: bool,
     pub reference: Option<PathBuf>,
     pub stringency: Stringency,
+    /// `CrosscheckReadGroupFingerprints` with `CROSSCHECK_SAMPLES` or
+    /// `CROSSCHECK_LIBRARIES`: the matrix is the `OUTPUT` file
+    /// (`matrix`) and no metrics file is written.
+    pub matrix_as_output: bool,
 }
 
 /// A Java `double` option.
@@ -309,10 +313,26 @@ fn parse_mode(text: &str) -> Option<CrosscheckMode> {
     }
 }
 
+/// The checks a subclass adds to the parse (`CrosscheckReadGroupFingerprints`).
+#[derive(Clone, Copy)]
+pub struct Hooks {
+    /// The subclass's mutexes: its options come first in the parser's
+    /// list, so they are checked before this tool's.
+    pub mutex: fn(&Invocation) -> Result<()>,
+    /// The subclass's `customCommandLineValidation`, which runs in place
+    /// of this tool's when it finds a problem.
+    pub validate: fn(&Invocation) -> Result<()>,
+}
+
 impl Options {
     /// The parser's checks (each enum value in command-line order, then the
     /// mutexes in declaration order), then `customCommandLineValidation`.
     pub fn from_invocation(inv: &Invocation) -> Result<Self> {
+        Self::parse(inv, None)
+    }
+
+    /// [`Options::from_invocation`] with a subclass's checks.
+    pub fn parse(inv: &Invocation, hooks: Option<Hooks>) -> Result<Self> {
         let mut by = CrosscheckBy::ReadGroup;
         let mut mode = CrosscheckMode::CheckSameSample;
         for (name, value) in &inv.given {
@@ -325,6 +345,9 @@ impl Options {
                 }
                 _ => {}
             }
+        }
+        if let Some(hooks) = hooks {
+            (hooks.mutex)(inv)?;
         }
         let inputs = texts(inv, "INPUT")?;
         let second_inputs = texts(inv, "SECOND_INPUT")?;
@@ -350,6 +373,9 @@ impl Options {
                  MATRIX_OUTPUT"
                     .to_owned(),
             ));
+        }
+        if let Some(hooks) = hooks {
+            (hooks.validate)(inv)?;
         }
         let reference = given(inv, "REFERENCE_SEQUENCE").map(PathBuf::from);
         if reference.is_none()
@@ -397,6 +423,7 @@ impl Options {
             test_readability: inv.flag("TEST_INPUT_READABILITY", true)?,
             reference,
             stringency,
+            matrix_as_output: false,
         })
     }
 
@@ -573,7 +600,7 @@ impl HashMapOrder {
 }
 
 /// The refusal of a map whose order passes through a tree bin.
-fn tree_bin(what: &str) -> Error {
+pub(crate) fn tree_bin(what: &str) -> Error {
     Error::Metric(format!(
         "more than 8 {what} fall in one HashMap bin, which Java turns into a tree; bammetrics \
          does not model that order"
@@ -951,6 +978,24 @@ pub fn crosscheck(
             ..ToolOutput::NONE
         });
     }
+    let status = if matched.unexpected > 0 {
+        opts.exit_mismatch
+    } else {
+        0
+    };
+    if opts.matrix_as_output {
+        // Picard writes its metrics to /dev/null and the matrix to OUTPUT.
+        let main = opts
+            .matrix
+            .as_ref()
+            .and(matched.matrix)
+            .map(|text| MetricsOutput::text(&[], Vec::new(), text));
+        return Ok(ToolOutput {
+            main,
+            extra: Vec::new(),
+            status,
+        });
+    }
     let mut extra = Vec::new();
     if let (Some(path), Some(text)) = (&opts.matrix, matched.matrix) {
         extra.push((path.clone(), MetricsOutput::text(&[], Vec::new(), text)));
@@ -958,11 +1003,7 @@ pub fn crosscheck(
     Ok(ToolOutput {
         main: Some(MetricsOutput::from_rows(&matched.rows, None)),
         extra,
-        status: if matched.unexpected > 0 {
-            opts.exit_mismatch
-        } else {
-            0
-        },
+        status,
     })
 }
 

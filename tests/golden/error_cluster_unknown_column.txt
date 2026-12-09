@@ -1,0 +1,9 @@
+## argv
+ClusterCrosscheckMetrics
+I=tests/data/fingerprint/cluster_unknown_column.txt
+O=OUT/cl.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Could not get field with name FOO from class picard.fingerprint.CrosscheckMetric

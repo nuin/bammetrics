@@ -375,7 +375,7 @@ pub(crate) fn check_writable(output: &str) -> Result<()> {
 
 /// `IOUtil.assertFileIsReadable` on an `INPUT`, then its text (bytes that
 /// are not UTF-8 read as U+FFFD, as `FileReader` reads them).
-fn read_text(file: &JavaFile) -> Result<String> {
+pub(crate) fn read_text(file: &JavaFile) -> Result<String> {
     let path = Path::new(&file.absolute);
     if !path.exists() {
         return Err(Error::Metric(format!(

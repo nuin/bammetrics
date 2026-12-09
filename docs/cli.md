@@ -3701,6 +3701,49 @@ from the individuals their sample names say?
   `--second-input`, the index maps, `--input-sample-file-map` and `--require-index-files` are
   refused before the first read. Refused on a VCF stream. The chain exits with the tap's code.
 
+### crosscheck-read-group-fingerprints
+
+```bash
+bammetrics crosscheck-read-group-fingerprints a.bam b.bam -H map.haplotype_map.txt -o cc.txt
+bammetrics CrosscheckReadGroupFingerprints I=a.bam H=map.txt CROSSCHECK_SAMPLES=true O=samples.txt
+bammetrics chain sample.bam -o out/s + crosscheck-read-group-fingerprints -H map.txt
+```
+
+Picard 3.5.0's `CrosscheckReadGroupFingerprints`, the deprecated subclass of
+`CrosscheckFingerprints`, with its options and three more.
+
+- By default the read groups are crosschecked, as `crosscheck-fingerprints --crosscheck-by
+  READGROUP` does: one `CrosscheckMetric` row per pair to `-o` or standard output.
+- `--crosscheck-samples` or `--crosscheck-libraries` (which wins) groups by sample or by library
+  and writes the LOD matrix as the `-o` file; no metrics file is written. Picard writes its
+  metrics to `/dev/null` there; bammetrics writes none. Without `-o` nothing is written.
+- `--expect-all-read-groups-to-match` expects every pair to match; it cannot be given with
+  `--expect-all-groups-to-match`.
+- `--crosscheck-by` other than `READGROUP`, `--matrix-output` and `--second-input` are refused
+  with Picard's sentences, all of them at once.
+- The exit codes are those of `crosscheck-fingerprints`. A chain tap on a BAM stream with the
+  same refusals.
+
+### cluster-crosscheck
+
+```bash
+bammetrics cluster-crosscheck cc.txt -o clusters.txt
+bammetrics ClusterCrosscheckMetrics I=cc.txt LOD=5 O=clusters.txt
+```
+
+Picard 3.5.0's `ClusterCrosscheckMetrics`: which groups of a crosscheck belong together?
+
+- Reads a `CrosscheckMetric` (or `ClusteredCrosscheckMetric`) file as htsjdk does, its
+  failures with htsjdk's messages. Each pair with `LOD_SCORE` above `--lod-threshold` (default
+  0) links its two groups; the clusters are the connected groups.
+- Every input row whose two groups fall in one cluster is written, its LOD above the threshold
+  or not, with `CLUSTER` (the id of the cluster's root group, in the order the groups were first
+  seen) and `CLUSTER_SIZE`; clusters and rows in Picard's order, rows that print alike once.
+- `-o` is required: Picard fails without `OUTPUT` after clustering, bammetrics before the read.
+  A row with no `LOD_SCORE` and rows of another metrics class are refused with a sentence;
+  another class with no row writes the empty file.
+- Not a chain step: it reads no BAM.
+
 ### report
 
 ```bash

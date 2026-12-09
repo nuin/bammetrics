@@ -180,6 +180,24 @@ pub const FIXTURES: &[(&str, &str)] = &[
         "tests/data/fingerprint/individual_map.tsv",
     ),
     ("FP_P1", "tests/data/fingerprint/p1.bam"),
+    ("CL_CHAIN3", "tests/data/fingerprint/cluster_chain3.txt"),
+    ("CL_TIES", "tests/data/fingerprint/cluster_ties.txt"),
+    ("CL_NAMES", "tests/data/fingerprint/cluster_names.txt"),
+    ("CL_WRAP5", "tests/data/fingerprint/cluster_wrap5.txt"),
+    (
+        "CL_CLUSTERED_IN",
+        "tests/data/fingerprint/cluster_clustered_in.txt",
+    ),
+    ("CL_NULL_LOD", "tests/data/fingerprint/cluster_null_lod.txt"),
+    ("CL_OTHER", "tests/data/fingerprint/cluster_other_class.txt"),
+    (
+        "CL_OTHER_EMPTY",
+        "tests/data/fingerprint/cluster_other_empty.txt",
+    ),
+    (
+        "CL_UNKNOWN_COLUMN",
+        "tests/data/fingerprint/cluster_unknown_column.txt",
+    ),
     ("FP_NORG", "tests/data/fingerprint/norg.bam"),
     ("FP_QUERYNAME", "tests/data/fingerprint/queryname.bam"),
     ("FP_PEOPLE_PL", "tests/data/fingerprint/people_pl.vcf.gz"),
@@ -2089,6 +2107,44 @@ pub const CROSSCHECK_CASES: &[Case] = &[
     case!("error_chain_crosscheck_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "crosscheck-fingerprints", "-H", "HM_MAP"),
 ];
 
+/// `CrosscheckReadGroupFingerprints` (wave W27, tool 109), the deprecated
+/// subclass: read groups by default, the sample or library matrix as
+/// OUTPUT, and its own refusals.
+#[rustfmt::skip]
+pub const CROSSCHECK_RG_CASES: &[Case] = &[
+    case!("picard_crosscheck_read_group_fingerprints", "CrosscheckReadGroupFingerprints", "I=CC_RG20", "H=HM_MAP", "O=OUT/cc.txt"),
+    case!("verb_crosscheck_read_group_fingerprints", "crosscheck-read-group-fingerprints", "CC_P0", "CC_P1", "-H", "HM_MAP", "-o", "OUT/cc.txt"),
+    case!("picard_crosscheck_rg_samples", "CrosscheckReadGroupFingerprints", "I=CC_P0", "I=CC_P1", "I=CC_MIX", "H=HM_MAP", "CROSSCHECK_SAMPLES=true", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_rg_libraries", "CrosscheckReadGroupFingerprints", "I=CC_P0", "I=CC_P1", "I=CC_MIX", "H=HM_MAP", "CROSSCHECK_LIBRARIES=true", "CROSSCHECK_SAMPLES=true", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_rg_expect_all", "CrosscheckReadGroupFingerprints", "I=CC_P0", "I=CC_P1", "H=HM_MAP", "EXPECT_ALL_READ_GROUPS_TO_MATCH=true", "O=OUT/cc.txt"),
+    case!("chain_crosscheck_read_group_fingerprints", "chain", "CC_P0", "-o", "OUT/c", "+", "crosscheck-read-group-fingerprints", "-H", "HM_MAP", "+", "insert-size"),
+    case!("error_crosscheck_rg_by_sample", "CrosscheckReadGroupFingerprints", "I=FP_P0", "H=HM_MAP", "CROSSCHECK_BY=SAMPLE", "O=OUT/cc.txt"),
+    case!("error_crosscheck_rg_matrix_output", "CrosscheckReadGroupFingerprints", "I=FP_P0", "H=HM_MAP", "MO=OUT/m.txt", "O=OUT/cc.txt"),
+    case!("error_crosscheck_rg_second_input", "CrosscheckReadGroupFingerprints", "I=FP_P0", "SI=FP_P1", "H=HM_MAP", "O=OUT/cc.txt"),
+    case!("error_crosscheck_rg_mutex", "CrosscheckReadGroupFingerprints", "I=FP_P0", "H=HM_MAP", "EXPECT_ALL_READ_GROUPS_TO_MATCH=true", "EXPECT_ALL_GROUPS_TO_MATCH=true", "O=OUT/cc.txt"),
+];
+
+/// `ClusterCrosscheckMetrics` (wave W27, tool 110) on the cluster inputs of
+/// tests/data/fingerprint (make_fingerprint_fixtures.py).
+#[rustfmt::skip]
+pub const CLUSTER_CROSSCHECK_CASES: &[Case] = &[
+    case!("picard_cluster_crosscheck_metrics", "ClusterCrosscheckMetrics", "I=CL_CHAIN3", "O=OUT/cl.txt"),
+    case!("verb_cluster_crosscheck", "cluster-crosscheck", "CL_CHAIN3", "-o", "OUT/cl.txt"),
+    case!("verb_cluster_crosscheck_json", "cluster-crosscheck", "CL_TIES", "--format", "picard,json", "-o", "OUT/cl.txt"),
+    case!("picard_cluster_crosscheck_lod_5", "ClusterCrosscheckMetrics", "I=CL_CHAIN3", "LOD=5", "O=OUT/cl.txt"),
+    case!("picard_cluster_crosscheck_ties", "ClusterCrosscheckMetrics", "I=CL_TIES", "O=OUT/cl.txt"),
+    case!("picard_cluster_crosscheck_names", "ClusterCrosscheckMetrics", "I=CL_NAMES", "O=OUT/cl.txt"),
+    case!("picard_cluster_crosscheck_wrap5", "ClusterCrosscheckMetrics", "I=CL_WRAP5", "O=OUT/cl.txt"),
+    case!("picard_cluster_crosscheck_clustered_in", "ClusterCrosscheckMetrics", "I=CL_CLUSTERED_IN", "O=OUT/cl.txt"),
+    case!("picard_cluster_crosscheck_other_empty", "ClusterCrosscheckMetrics", "I=CL_OTHER_EMPTY", "O=OUT/cl.txt"),
+    case!("error_cluster_no_output", "ClusterCrosscheckMetrics", "I=CL_TIES"),
+    case!("error_cluster_null_lod", "ClusterCrosscheckMetrics", "I=CL_NULL_LOD", "O=OUT/cl.txt"),
+    case!("error_cluster_other_class", "ClusterCrosscheckMetrics", "I=CL_OTHER", "O=OUT/cl.txt"),
+    case!("error_cluster_unknown_column", "ClusterCrosscheckMetrics", "I=CL_UNKNOWN_COLUMN", "O=OUT/cl.txt"),
+    case!("error_cluster_bad_lod", "ClusterCrosscheckMetrics", "I=CL_TIES", "LOD=abc", "O=OUT/cl.txt"),
+    case!("error_chain_cluster_crosscheck", "chain", "FP_P0", "-o", "OUT/c", "+", "cluster-crosscheck"),
+];
+
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
 /// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
 /// `sam-to-fastq` sinks, and each refusal.
@@ -3145,6 +3201,8 @@ pub fn all_cases() -> Vec<&'static Case> {
         HAPLOTYPE_MAP_CASES,
         FINGERPRINT_CASES,
         CROSSCHECK_CASES,
+        CROSSCHECK_RG_CASES,
+        CLUSTER_CROSSCHECK_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

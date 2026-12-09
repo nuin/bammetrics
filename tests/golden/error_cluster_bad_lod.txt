@@ -1,0 +1,10 @@
+## argv
+ClusterCrosscheckMetrics
+I=tests/data/fingerprint/cluster_ties.txt
+LOD=abc
+O=OUT/cl.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Problem constructing Double from the string 'abc'.

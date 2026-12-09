@@ -1,4 +1,4 @@
-# 900 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 922 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -19,6 +19,7 @@ chain_check_fingerprint_status
 chain_clean_sam
 chain_cram
 chain_crosscheck_fingerprints_insert_size
+chain_crosscheck_read_group_fingerprints
 chain_downsample_sam
 chain_dry_run
 chain_dry_run_add_or_replace_read_groups_sorted
@@ -167,6 +168,7 @@ error_chain_bare_write_option
 error_chain_build_bam_index
 error_chain_check_fingerprint_vcf_stream
 error_chain_clean_sam_output
+error_chain_cluster_crosscheck
 error_chain_combine_genotyping_array_vcfs
 error_chain_combine_genotyping_array_vcfs_on_bam
 error_chain_convert_haplotype_database_to_vcf
@@ -311,6 +313,11 @@ error_clean_sam_assume_sorted
 error_clean_sam_cram_output
 error_clean_sam_input_output
 error_clean_sam_past
+error_cluster_bad_lod
+error_cluster_no_output
+error_cluster_null_lod
+error_cluster_other_class
+error_cluster_unknown_column
 error_collect_arrays_variant_calling_metrics_no_index
 error_collect_arrays_variant_calling_metrics_threshold
 error_combine_genotyping_array_vcfs_contigs
@@ -335,6 +342,10 @@ error_crosscheck_map_mutex
 error_crosscheck_mo_with_si
 error_crosscheck_no_sm
 error_crosscheck_require_index
+error_crosscheck_rg_by_sample
+error_crosscheck_rg_matrix_output
+error_crosscheck_rg_mutex
+error_crosscheck_rg_second_input
 error_crosscheck_sample_map_dup
 error_crosscheck_sample_map_short
 error_crosscheck_threads_zero
@@ -605,6 +616,13 @@ picard_clean_sam_cram
 picard_clean_sam_index
 picard_clean_sam_markdup
 picard_clean_sam_sam
+picard_cluster_crosscheck_clustered_in
+picard_cluster_crosscheck_lod_5
+picard_cluster_crosscheck_metrics
+picard_cluster_crosscheck_names
+picard_cluster_crosscheck_other_empty
+picard_cluster_crosscheck_ties
+picard_cluster_crosscheck_wrap5
 picard_collect_independent_replicate_metrics
 picard_combine_genotyping_array_vcfs
 picard_combine_genotyping_array_vcfs_one
@@ -635,7 +653,11 @@ picard_crosscheck_lanes
 picard_crosscheck_list_file
 picard_crosscheck_no_valid_checks
 picard_crosscheck_nopu
+picard_crosscheck_read_group_fingerprints
 picard_crosscheck_rg20
+picard_crosscheck_rg_expect_all
+picard_crosscheck_rg_libraries
+picard_crosscheck_rg_samples
 picard_crosscheck_sample_map
 picard_crosscheck_second_input
 picard_crosscheck_threads_4

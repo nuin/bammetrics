@@ -2212,3 +2212,57 @@ check_fingerprint <- function(input, output = NULL, summary_output = NULL, detai
 crosscheck_fingerprints <- function(input, input_index_map = NULL, require_index_files = NULL, input_sample_map = NULL, input_sample_file_map = NULL, second_input = NULL, second_input_index_map = NULL, second_input_sample_map = NULL, sample_individual_map = NULL, crosscheck_mode = NULL, output = NULL, matrix_output = NULL, haplotype_map, lod_threshold = NULL, crosscheck_by = NULL, num_threads = NULL, calculate_tumor_aware_results = NULL, allow_duplicate_reads = NULL, output_errors_only = NULL, loss_of_het_rate = NULL, expect_all_groups_to_match = NULL, exit_code_when_mismatch = NULL, exit_code_when_no_valid_checks = NULL, max_effect_of_each_haplotype_block = NULL, test_input_readability = NULL, validation_stringency = NULL, reference_sequence = NULL) {
   .bm_tool("CrosscheckFingerprints", list(INPUT = input, INPUT_INDEX_MAP = input_index_map, REQUIRE_INDEX_FILES = require_index_files, INPUT_SAMPLE_MAP = input_sample_map, INPUT_SAMPLE_FILE_MAP = input_sample_file_map, SECOND_INPUT = second_input, SECOND_INPUT_INDEX_MAP = second_input_index_map, SECOND_INPUT_SAMPLE_MAP = second_input_sample_map, SAMPLE_INDIVIDUAL_MAP = sample_individual_map, CROSSCHECK_MODE = crosscheck_mode, OUTPUT = output, MATRIX_OUTPUT = matrix_output, HAPLOTYPE_MAP = haplotype_map, LOD_THRESHOLD = lod_threshold, CROSSCHECK_BY = crosscheck_by, NUM_THREADS = num_threads, CALCULATE_TUMOR_AWARE_RESULTS = calculate_tumor_aware_results, ALLOW_DUPLICATE_READS = allow_duplicate_reads, OUTPUT_ERRORS_ONLY = output_errors_only, LOSS_OF_HET_RATE = loss_of_het_rate, EXPECT_ALL_GROUPS_TO_MATCH = expect_all_groups_to_match, EXIT_CODE_WHEN_MISMATCH = exit_code_when_mismatch, EXIT_CODE_WHEN_NO_VALID_CHECKS = exit_code_when_no_valid_checks, MAX_EFFECT_OF_EACH_HAPLOTYPE_BLOCK = max_effect_of_each_haplotype_block, TEST_INPUT_READABILITY = test_input_readability, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
 }
+
+#' CrosscheckReadGroupFingerprints: deprecated subclass of CrosscheckFingerprints, grouped
+#' by READGROUP: one CrosscheckMetric row per pair of read groups; with CROSSCHECK_SAMPLES
+#' or CROSSCHECK_LIBRARIES the LOD matrix of samples or libraries is the OUTPUT file and
+#' no metrics file is written. The command line exits EXIT_CODE_WHEN_NO_VALID_CHECKS
+#' (every LOD 0, no file) or EXIT_CODE_WHEN_MISMATCH (after the files).
+#' @param input character vector (Picard INPUT)
+#' @param crosscheck_samples logical (Picard CROSSCHECK_SAMPLES)
+#' @param crosscheck_libraries logical (Picard CROSSCHECK_LIBRARIES)
+#' @param expect_all_read_groups_to_match logical (Picard EXPECT_ALL_READ_GROUPS_TO_MATCH)
+#' @param input_index_map character (Picard INPUT_INDEX_MAP)
+#' @param require_index_files logical (Picard REQUIRE_INDEX_FILES)
+#' @param input_sample_map character (Picard INPUT_SAMPLE_MAP)
+#' @param input_sample_file_map character (Picard INPUT_SAMPLE_FILE_MAP)
+#' @param second_input character vector (Picard SECOND_INPUT)
+#' @param second_input_index_map character (Picard SECOND_INPUT_INDEX_MAP)
+#' @param second_input_sample_map character (Picard SECOND_INPUT_SAMPLE_MAP)
+#' @param sample_individual_map character (Picard SAMPLE_INDIVIDUAL_MAP)
+#' @param crosscheck_mode character (Picard CROSSCHECK_MODE)
+#' @param output character (Picard OUTPUT)
+#' @param matrix_output character (Picard MATRIX_OUTPUT)
+#' @param haplotype_map character (Picard HAPLOTYPE_MAP)
+#' @param lod_threshold numeric (Picard LOD_THRESHOLD)
+#' @param crosscheck_by character (Picard CROSSCHECK_BY)
+#' @param num_threads integer (Picard NUM_THREADS)
+#' @param calculate_tumor_aware_results logical (Picard CALCULATE_TUMOR_AWARE_RESULTS)
+#' @param allow_duplicate_reads logical (Picard ALLOW_DUPLICATE_READS)
+#' @param output_errors_only logical (Picard OUTPUT_ERRORS_ONLY)
+#' @param loss_of_het_rate numeric (Picard LOSS_OF_HET_RATE)
+#' @param expect_all_groups_to_match logical (Picard EXPECT_ALL_GROUPS_TO_MATCH)
+#' @param exit_code_when_mismatch integer (Picard EXIT_CODE_WHEN_MISMATCH)
+#' @param exit_code_when_no_valid_checks integer (Picard EXIT_CODE_WHEN_NO_VALID_CHECKS)
+#' @param max_effect_of_each_haplotype_block numeric (Picard MAX_EFFECT_OF_EACH_HAPLOTYPE_BLOCK)
+#' @param test_input_readability logical (Picard TEST_INPUT_READABILITY)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+crosscheck_read_group_fingerprints <- function(input, crosscheck_samples = NULL, crosscheck_libraries = NULL, expect_all_read_groups_to_match = NULL, input_index_map = NULL, require_index_files = NULL, input_sample_map = NULL, input_sample_file_map = NULL, second_input = NULL, second_input_index_map = NULL, second_input_sample_map = NULL, sample_individual_map = NULL, crosscheck_mode = NULL, output = NULL, matrix_output = NULL, haplotype_map, lod_threshold = NULL, crosscheck_by = NULL, num_threads = NULL, calculate_tumor_aware_results = NULL, allow_duplicate_reads = NULL, output_errors_only = NULL, loss_of_het_rate = NULL, expect_all_groups_to_match = NULL, exit_code_when_mismatch = NULL, exit_code_when_no_valid_checks = NULL, max_effect_of_each_haplotype_block = NULL, test_input_readability = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("CrosscheckReadGroupFingerprints", list(INPUT = input, CROSSCHECK_SAMPLES = crosscheck_samples, CROSSCHECK_LIBRARIES = crosscheck_libraries, EXPECT_ALL_READ_GROUPS_TO_MATCH = expect_all_read_groups_to_match, INPUT_INDEX_MAP = input_index_map, REQUIRE_INDEX_FILES = require_index_files, INPUT_SAMPLE_MAP = input_sample_map, INPUT_SAMPLE_FILE_MAP = input_sample_file_map, SECOND_INPUT = second_input, SECOND_INPUT_INDEX_MAP = second_input_index_map, SECOND_INPUT_SAMPLE_MAP = second_input_sample_map, SAMPLE_INDIVIDUAL_MAP = sample_individual_map, CROSSCHECK_MODE = crosscheck_mode, OUTPUT = output, MATRIX_OUTPUT = matrix_output, HAPLOTYPE_MAP = haplotype_map, LOD_THRESHOLD = lod_threshold, CROSSCHECK_BY = crosscheck_by, NUM_THREADS = num_threads, CALCULATE_TUMOR_AWARE_RESULTS = calculate_tumor_aware_results, ALLOW_DUPLICATE_READS = allow_duplicate_reads, OUTPUT_ERRORS_ONLY = output_errors_only, LOSS_OF_HET_RATE = loss_of_het_rate, EXPECT_ALL_GROUPS_TO_MATCH = expect_all_groups_to_match, EXIT_CODE_WHEN_MISMATCH = exit_code_when_mismatch, EXIT_CODE_WHEN_NO_VALID_CHECKS = exit_code_when_no_valid_checks, MAX_EFFECT_OF_EACH_HAPLOTYPE_BLOCK = max_effect_of_each_haplotype_block, TEST_INPUT_READABILITY = test_input_readability, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' ClusterCrosscheckMetrics: the rows of a CrosscheckFingerprints metrics file whose two
+#' groups fall in one cluster, the clusters the connected groups of the pairs with
+#' LOD_SCORE above LOD_THRESHOLD: one ClusteredCrosscheckMetric row per such input row,
+#' with CLUSTER (the cluster's id) and CLUSTER_SIZE (its groups).
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param lod_threshold numeric (Picard LOD_THRESHOLD)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+cluster_crosscheck_metrics <- function(input, output = NULL, lod_threshold = NULL) {
+  .bm_tool("ClusterCrosscheckMetrics", list(INPUT = input, OUTPUT = output, LOD_THRESHOLD = lod_threshold))
+}

@@ -2477,6 +2477,57 @@ def crosscheck_fingerprints(
     matrix. The command line exits EXIT_CODE_WHEN_NO_VALID_CHECKS (every LOD 0, no file)
     or EXIT_CODE_WHEN_MISMATCH (after the files)."""
 
+def crosscheck_read_group_fingerprints(
+    input: _Paths,
+    *,
+    crosscheck_samples: bool | None = None,
+    crosscheck_libraries: bool | None = None,
+    expect_all_read_groups_to_match: bool | None = None,
+    input_index_map: _Path | None = None,
+    require_index_files: bool | None = None,
+    input_sample_map: _Path | None = None,
+    input_sample_file_map: _Path | None = None,
+    second_input: _Path | Sequence[_Path] | None = None,
+    second_input_index_map: _Path | None = None,
+    second_input_sample_map: _Path | None = None,
+    sample_individual_map: _Path | None = None,
+    crosscheck_mode: str | None = None,
+    output: _Path | None = None,
+    matrix_output: _Path | None = None,
+    haplotype_map: _Path,
+    lod_threshold: float | None = None,
+    crosscheck_by: str | None = None,
+    num_threads: int | None = None,
+    calculate_tumor_aware_results: bool | None = None,
+    allow_duplicate_reads: bool | None = None,
+    output_errors_only: bool | None = None,
+    loss_of_het_rate: float | None = None,
+    expect_all_groups_to_match: bool | None = None,
+    exit_code_when_mismatch: int | None = None,
+    exit_code_when_no_valid_checks: int | None = None,
+    max_effect_of_each_haplotype_block: float | None = None,
+    test_input_readability: bool | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CrosscheckReadGroupFingerprints: deprecated subclass of CrosscheckFingerprints,
+    grouped by READGROUP: one CrosscheckMetric row per pair of read groups; with
+    CROSSCHECK_SAMPLES or CROSSCHECK_LIBRARIES the LOD matrix of samples or libraries is
+    the OUTPUT file and no metrics file is written. The command line exits
+    EXIT_CODE_WHEN_NO_VALID_CHECKS (every LOD 0, no file) or EXIT_CODE_WHEN_MISMATCH
+    (after the files)."""
+
+def cluster_crosscheck_metrics(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    lod_threshold: float | None = None,
+) -> Rows[dict[str, Any]]:
+    """ClusterCrosscheckMetrics: the rows of a CrosscheckFingerprints metrics file whose
+    two groups fall in one cluster, the clusters the connected groups of the pairs with
+    LOD_SCORE above LOD_THRESHOLD: one ClusteredCrosscheckMetric row per such input row,
+    with CLUSTER (the cluster's id) and CLUSTER_SIZE (its groups)."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2738,6 +2789,7 @@ _StepVerb = Literal[
     "independent_replicate",
     "check_fingerprint",
     "crosscheck_fingerprints",
+    "crosscheck_read_group_fingerprints",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

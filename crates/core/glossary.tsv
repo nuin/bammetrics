@@ -968,3 +968,24 @@ picard.fingerprint.CrosscheckMetric	RIGHT_MOLECULAR_BARCODE_SEQUENCE	string	The 
 picard.fingerprint.CrosscheckMetric	RIGHT_LIBRARY	string	The library of the right group, as LEFT_LIBRARY.
 picard.fingerprint.CrosscheckMetric	RIGHT_SAMPLE	string	The sample of the right group, as LEFT_SAMPLE.
 picard.fingerprint.CrosscheckMetric	RIGHT_FILE	string	The file URI of the right group, as LEFT_FILE.
+picard.fingerprint.ClusteredCrosscheckMetric	CLUSTER	int	The cluster of the row: the index of its root group, in the order the groups were first seen over the pairs with LOD_SCORE above LOD_THRESHOLD; ids are not renumbered.
+picard.fingerprint.ClusteredCrosscheckMetric	CLUSTER_SIZE	int	The number of groups in the cluster.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_GROUP_VALUE	string	The group of the left side: the PU (READGROUP), SAMPLE::LIBRARY (LIBRARY), FILE::SAMPLE (FILE) or the sample (SAMPLE); the hash code of the details for a group with no PU. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_GROUP_VALUE	string	The group of the right side, in the form of LEFT_GROUP_VALUE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RESULT	string	EXPECTED_MATCH, EXPECTED_MISMATCH, UNEXPECTED_MATCH, UNEXPECTED_MISMATCH or INCONCLUSIVE: LOD_SCORE against LOD_THRESHOLD, for a pair expected to match when the two sides share a sample (or an individual). Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	DATA_TYPE	string	The unit compared: FILE, SAMPLE, LIBRARY or READGROUP. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LOD_SCORE	float	Log10 of the likelihood that the two groups come from one individual over the likelihood that they come from two, summed over the haplotype blocks both hold. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LOD_SCORE_TUMOR_NORMAL	float	LOD_SCORE with the left group read as a tumor that may have lost heterozygosity (LOSS_OF_HET_RATE); 0 without CALCULATE_TUMOR_AWARE_RESULTS. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LOD_SCORE_NORMAL_TUMOR	float	LOD_SCORE with the right group read as the tumor; 0 without CALCULATE_TUMOR_AWARE_RESULTS. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_RUN_BARCODE	string	The run barcode of the left group: the PU before its first dot; ? for a PU of another shape, empty for a VCF sample, <MULTIPLE_VALUES> for a group of several. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_LANE	int	The lane of the left group: the second piece of the PU; -1 when there is none, empty for a VCF sample, -2147483648 for a group of several lanes. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_MOLECULAR_BARCODE_SEQUENCE	string	The molecular barcode of the left group: the third piece of the PU, empty with two pieces; ? for a PU of another shape. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_LIBRARY	string	The library (LB) of the left group; <MULTIPLE_VALUES> for a group of several. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_SAMPLE	string	The sample (SM, or the VCF sample, after the sample maps) of the left group; <MULTIPLE_VALUES> for a group of several. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_FILE	string	The file URI of the left group; <MULTIPLE_VALUES> for a group of several files. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_RUN_BARCODE	string	The run barcode of the right group, as LEFT_RUN_BARCODE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_LANE	int	The lane of the right group, as LEFT_LANE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_MOLECULAR_BARCODE_SEQUENCE	string	The molecular barcode of the right group, as LEFT_MOLECULAR_BARCODE_SEQUENCE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_LIBRARY	string	The library of the right group, as LEFT_LIBRARY. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_SAMPLE	string	The sample of the right group, as LEFT_SAMPLE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_FILE	string	The file URI of the right group, as LEFT_FILE. Copied from the input row.

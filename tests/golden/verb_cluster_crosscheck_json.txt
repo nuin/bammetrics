@@ -1,0 +1,260 @@
+## argv
+cluster-crosscheck
+tests/data/fingerprint/cluster_ties.txt
+--format
+picard,json
+-o
+OUT/cl.txt
+## exit
+0
+## stdout
+## stderr
+## file cl.txt
+## htsjdk.samtools.metrics.StringHeader
+# ClusterCrosscheckMetrics INPUT=tests/data/fingerprint/cluster_ties.txt OUTPUT=OUT/cl.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.ClusteredCrosscheckMetric
+CLUSTER	CLUSTER_SIZE	LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+0	1	A	A	INCONCLUSIVE	SAMPLE	3	1.5	-2					A						A	
+1	1	C	C	INCONCLUSIVE	SAMPLE	?	1.5	-2					C						C	
+2	3	D	E	INCONCLUSIVE	SAMPLE	1	1.5	-2					D						E	
+2	3	F	F	INCONCLUSIVE	SAMPLE	0	1.5	-2					F						F	
+2	3	E	F	INCONCLUSIVE	SAMPLE	100	1.5	-2					E						F	
+2	3	D	D	INCONCLUSIVE	SAMPLE	-?	1.5	-2					D						D	
+5	1	G	G	INCONCLUSIVE	SAMPLE	2.000001	1.5	-2					G						G	
+
+
+## file cl.txt.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "ClusterCrosscheckMetrics",
+  "headers": [
+    "ClusterCrosscheckMetrics INPUT=tests/data/fingerprint/cluster_ties.txt OUTPUT=OUT/cl.txt",
+    "Started on: <time>"
+  ],
+  "class": "picard.fingerprint.ClusteredCrosscheckMetric",
+  "columns": [
+    "CLUSTER",
+    "CLUSTER_SIZE",
+    "LEFT_GROUP_VALUE",
+    "RIGHT_GROUP_VALUE",
+    "RESULT",
+    "DATA_TYPE",
+    "LOD_SCORE",
+    "LOD_SCORE_TUMOR_NORMAL",
+    "LOD_SCORE_NORMAL_TUMOR",
+    "LEFT_RUN_BARCODE",
+    "LEFT_LANE",
+    "LEFT_MOLECULAR_BARCODE_SEQUENCE",
+    "LEFT_LIBRARY",
+    "LEFT_SAMPLE",
+    "LEFT_FILE",
+    "RIGHT_RUN_BARCODE",
+    "RIGHT_LANE",
+    "RIGHT_MOLECULAR_BARCODE_SEQUENCE",
+    "RIGHT_LIBRARY",
+    "RIGHT_SAMPLE",
+    "RIGHT_FILE"
+  ],
+  "types": [
+    "int",
+    "int",
+    "string",
+    "string",
+    "string",
+    "string",
+    "float",
+    "float",
+    "float",
+    "string",
+    "int",
+    "string",
+    "string",
+    "string",
+    "string",
+    "string",
+    "int",
+    "string",
+    "string",
+    "string",
+    "string"
+  ],
+  "metrics": [
+    {
+      "CLUSTER": 0,
+      "CLUSTER_SIZE": 1,
+      "LEFT_GROUP_VALUE": "A",
+      "RIGHT_GROUP_VALUE": "A",
+      "RESULT": "INCONCLUSIVE",
+      "DATA_TYPE": "SAMPLE",
+      "LOD_SCORE": 3,
+      "LOD_SCORE_TUMOR_NORMAL": 1.5,
+      "LOD_SCORE_NORMAL_TUMOR": -2,
+      "LEFT_RUN_BARCODE": null,
+      "LEFT_LANE": null,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "LEFT_LIBRARY": null,
+      "LEFT_SAMPLE": "A",
+      "LEFT_FILE": null,
+      "RIGHT_RUN_BARCODE": null,
+      "RIGHT_LANE": null,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "RIGHT_LIBRARY": null,
+      "RIGHT_SAMPLE": "A",
+      "RIGHT_FILE": null
+    },
+    {
+      "CLUSTER": 1,
+      "CLUSTER_SIZE": 1,
+      "LEFT_GROUP_VALUE": "C",
+      "RIGHT_GROUP_VALUE": "C",
+      "RESULT": "INCONCLUSIVE",
+      "DATA_TYPE": "SAMPLE",
+      "LOD_SCORE": null,
+      "LOD_SCORE_TUMOR_NORMAL": 1.5,
+      "LOD_SCORE_NORMAL_TUMOR": -2,
+      "LEFT_RUN_BARCODE": null,
+      "LEFT_LANE": null,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "LEFT_LIBRARY": null,
+      "LEFT_SAMPLE": "C",
+      "LEFT_FILE": null,
+      "RIGHT_RUN_BARCODE": null,
+      "RIGHT_LANE": null,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "RIGHT_LIBRARY": null,
+      "RIGHT_SAMPLE": "C",
+      "RIGHT_FILE": null
+    },
+    {
+      "CLUSTER": 2,
+      "CLUSTER_SIZE": 3,
+      "LEFT_GROUP_VALUE": "D",
+      "RIGHT_GROUP_VALUE": "E",
+      "RESULT": "INCONCLUSIVE",
+      "DATA_TYPE": "SAMPLE",
+      "LOD_SCORE": 1,
+      "LOD_SCORE_TUMOR_NORMAL": 1.5,
+      "LOD_SCORE_NORMAL_TUMOR": -2,
+      "LEFT_RUN_BARCODE": null,
+      "LEFT_LANE": null,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "LEFT_LIBRARY": null,
+      "LEFT_SAMPLE": "D",
+      "LEFT_FILE": null,
+      "RIGHT_RUN_BARCODE": null,
+      "RIGHT_LANE": null,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "RIGHT_LIBRARY": null,
+      "RIGHT_SAMPLE": "E",
+      "RIGHT_FILE": null
+    },
+    {
+      "CLUSTER": 2,
+      "CLUSTER_SIZE": 3,
+      "LEFT_GROUP_VALUE": "F",
+      "RIGHT_GROUP_VALUE": "F",
+      "RESULT": "INCONCLUSIVE",
+      "DATA_TYPE": "SAMPLE",
+      "LOD_SCORE": 0.0000004,
+      "LOD_SCORE_TUMOR_NORMAL": 1.5,
+      "LOD_SCORE_NORMAL_TUMOR": -2,
+      "LEFT_RUN_BARCODE": null,
+      "LEFT_LANE": null,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "LEFT_LIBRARY": null,
+      "LEFT_SAMPLE": "F",
+      "LEFT_FILE": null,
+      "RIGHT_RUN_BARCODE": null,
+      "RIGHT_LANE": null,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "RIGHT_LIBRARY": null,
+      "RIGHT_SAMPLE": "F",
+      "RIGHT_FILE": null
+    },
+    {
+      "CLUSTER": 2,
+      "CLUSTER_SIZE": 3,
+      "LEFT_GROUP_VALUE": "E",
+      "RIGHT_GROUP_VALUE": "F",
+      "RESULT": "INCONCLUSIVE",
+      "DATA_TYPE": "SAMPLE",
+      "LOD_SCORE": 100,
+      "LOD_SCORE_TUMOR_NORMAL": 1.5,
+      "LOD_SCORE_NORMAL_TUMOR": -2,
+      "LEFT_RUN_BARCODE": null,
+      "LEFT_LANE": null,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "LEFT_LIBRARY": null,
+      "LEFT_SAMPLE": "E",
+      "LEFT_FILE": null,
+      "RIGHT_RUN_BARCODE": null,
+      "RIGHT_LANE": null,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "RIGHT_LIBRARY": null,
+      "RIGHT_SAMPLE": "F",
+      "RIGHT_FILE": null
+    },
+    {
+      "CLUSTER": 2,
+      "CLUSTER_SIZE": 3,
+      "LEFT_GROUP_VALUE": "D",
+      "RIGHT_GROUP_VALUE": "D",
+      "RESULT": "INCONCLUSIVE",
+      "DATA_TYPE": "SAMPLE",
+      "LOD_SCORE": null,
+      "LOD_SCORE_TUMOR_NORMAL": 1.5,
+      "LOD_SCORE_NORMAL_TUMOR": -2,
+      "LEFT_RUN_BARCODE": null,
+      "LEFT_LANE": null,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "LEFT_LIBRARY": null,
+      "LEFT_SAMPLE": "D",
+      "LEFT_FILE": null,
+      "RIGHT_RUN_BARCODE": null,
+      "RIGHT_LANE": null,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "RIGHT_LIBRARY": null,
+      "RIGHT_SAMPLE": "D",
+      "RIGHT_FILE": null
+    },
+    {
+      "CLUSTER": 5,
+      "CLUSTER_SIZE": 1,
+      "LEFT_GROUP_VALUE": "G",
+      "RIGHT_GROUP_VALUE": "G",
+      "RESULT": "INCONCLUSIVE",
+      "DATA_TYPE": "SAMPLE",
+      "LOD_SCORE": 2.0000005,
+      "LOD_SCORE_TUMOR_NORMAL": 1.5,
+      "LOD_SCORE_NORMAL_TUMOR": -2,
+      "LEFT_RUN_BARCODE": null,
+      "LEFT_LANE": null,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "LEFT_LIBRARY": null,
+      "LEFT_SAMPLE": "G",
+      "LEFT_FILE": null,
+      "RIGHT_RUN_BARCODE": null,
+      "RIGHT_LANE": null,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": null,
+      "RIGHT_LIBRARY": null,
+      "RIGHT_SAMPLE": "G",
+      "RIGHT_FILE": null
+    }
+  ],
+  "non_finite": [
+    {
+      "row": 1,
+      "column": "LOD_SCORE",
+      "value": "Infinity"
+    },
+    {
+      "row": 5,
+      "column": "LOD_SCORE",
+      "value": "-Infinity"
+    }
+  ],
+  "histogram": null
+}

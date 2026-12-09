@@ -218,6 +218,10 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
         &[("OUTPUT", ".crosscheck_metrics")],
     ),
     (
+        "CrosscheckReadGroupFingerprints",
+        &[("OUTPUT", ".crosscheck_metrics")],
+    ),
+    (
         "SplitVcfs",
         &[
             ("SNP_OUTPUT", ".snp.vcf.gz"),

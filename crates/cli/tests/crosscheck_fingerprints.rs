@@ -673,3 +673,313 @@ fn failed_run_leaves_no_file() {
     assert_eq!(done.status.code(), Some(1));
     assert!(files(&dir).is_empty());
 }
+
+// CrosscheckReadGroupFingerprints (tool 109): the subclass on the same
+// table plus CROSSCHECK_SAMPLES, CROSSCHECK_LIBRARIES and
+// EXPECT_ALL_READ_GROUPS_TO_MATCH.
+
+const RG_TWIN: &str = "tests/data/fingerprint/rg_twin.bam";
+const ALIAS: &str = "CrosscheckReadGroupFingerprints";
+
+#[test]
+fn rg_default_equals_readgroup() {
+    let dir = fresh_dir("rg_default");
+    let alias = bammetrics(&[
+        ALIAS,
+        &format!("I={RG_TWIN}"),
+        &format!("I={P1}"),
+        &format!("H={MAP}"),
+        &format!("O={}", out(&dir, "alias.txt")),
+    ]);
+    assert_eq!(alias.status.code(), Some(0), "{}", stderr(&alias));
+    let parent = bammetrics(&[
+        "CrosscheckFingerprints",
+        &format!("I={RG_TWIN}"),
+        &format!("I={P1}"),
+        &format!("H={MAP}"),
+        "CROSSCHECK_BY=READGROUP",
+        &format!("O={}", out(&dir, "parent.txt")),
+    ]);
+    assert_eq!(parent.status.code(), Some(0), "{}", stderr(&parent));
+    assert_eq!(body(&dir.join("alias.txt")), body(&dir.join("parent.txt")));
+    assert_eq!(rows(&dir.join("alias.txt")).len(), 9);
+    let verb = bammetrics(&[
+        "crosscheck-read-group-fingerprints",
+        RG_TWIN,
+        P1,
+        "-H",
+        MAP,
+        "-o",
+        &out(&dir, "verb.txt"),
+    ]);
+    assert_eq!(verb.status.code(), Some(0), "{}", stderr(&verb));
+    assert_eq!(body(&dir.join("verb.txt")), body(&dir.join("parent.txt")));
+}
+
+/// `CROSSCHECK_SAMPLES`: OUTPUT holds CrosscheckFingerprints' sample matrix,
+/// byte for byte, and no metrics file is written.
+#[test]
+fn rg_samples_matrix_to_output() {
+    let dir = fresh_dir("rg_samples");
+    let alias = bammetrics(&[
+        ALIAS,
+        &format!("I={P0}"),
+        &format!("I={P1}"),
+        &format!("H={MAP}"),
+        "CROSSCHECK_SAMPLES=true",
+        &format!("O={}", out(&dir, "alias.txt")),
+    ]);
+    assert_eq!(alias.status.code(), Some(0), "{}", stderr(&alias));
+    assert_eq!(files(&dir), ["alias.txt"]);
+    let parent = bammetrics(&[
+        "CrosscheckFingerprints",
+        &format!("I={P0}"),
+        &format!("I={P1}"),
+        &format!("H={MAP}"),
+        "CROSSCHECK_BY=SAMPLE",
+        &format!("O={}", out(&dir, "parent.txt")),
+        &format!("MO={}", out(&dir, "parent.matrix")),
+    ]);
+    assert_eq!(parent.status.code(), Some(0), "{}", stderr(&parent));
+    let matrix = fs::read_to_string(dir.join("alias.txt")).expect("matrix");
+    assert!(matrix.starts_with("SAMPLE\tP0\tP1\n"), "{matrix}");
+    assert_eq!(
+        matrix,
+        fs::read_to_string(dir.join("parent.matrix")).expect("matrix")
+    );
+}
+
+#[test]
+fn rg_libraries_wins() {
+    let dir = fresh_dir("rg_libraries");
+    let alias = bammetrics(&[
+        ALIAS,
+        &format!("I={P0}"),
+        &format!("I={P1}"),
+        &format!("I={MIX}"),
+        &format!("H={MAP}"),
+        "CROSSCHECK_LIBRARIES=true",
+        "CROSSCHECK_SAMPLES=true",
+        &format!("O={}", out(&dir, "alias.txt")),
+    ]);
+    // P0::libmix against P0::lib0 is a mismatch where a match is expected.
+    assert_eq!(alias.status.code(), Some(1), "{}", stderr(&alias));
+    let matrix = fs::read_to_string(dir.join("alias.txt")).expect("matrix");
+    assert!(
+        matrix.starts_with("LIBRARY\tP0::lib0\tP0::libmix\tP1::lib1\n"),
+        "{matrix}"
+    );
+    assert_eq!(files(&dir), ["alias.txt"]);
+}
+
+/// Without OUTPUT Picard writes the matrix to no file and its metrics to
+/// /dev/null: nothing is written and standard output stays empty.
+#[test]
+fn rg_samples_no_output_writes_nothing() {
+    let dir = fresh_dir("rg_noout");
+    let path = |p: &str| root().join(p).display().to_string();
+    let done = Command::new(env!("CARGO_BIN_EXE_bammetrics"))
+        .args([
+            ALIAS,
+            &format!("I={}", path(P0)),
+            &format!("I={}", path(P1)),
+            &format!("H={}", path(MAP)),
+            "CROSSCHECK_SAMPLES=true",
+        ])
+        .current_dir(&dir)
+        .output()
+        .expect("run bammetrics");
+    assert_eq!(done.status.code(), Some(0), "{}", stderr(&done));
+    assert!(done.stdout.is_empty());
+    assert!(files(&dir).is_empty());
+}
+
+/// `customCommandLineValidation` collects its sentences, one after the
+/// other, as Picard prints them; an explicit READGROUP passes.
+#[test]
+fn rg_validation_sentences() {
+    let dir = fresh_dir("rg_validation");
+    let matrix = out(&dir, "m.txt");
+    let done = bammetrics(&[
+        ALIAS,
+        &format!("I={P0}"),
+        &format!("H={MAP}"),
+        "CROSSCHECK_BY=SAMPLE",
+        &format!("MO={matrix}"),
+        &format!("O={}", out(&dir, "x.txt")),
+    ]);
+    assert_eq!(done.status.code(), Some(1));
+    let text = stderr(&done);
+    assert!(
+        text.contains(&format!(
+            "When calling CrosscheckReadGroupFingerprints, please refrain from supplying a \
+             CROSSCHECK_BY argument. (Found value SAMPLE\nUse CrosscheckFingerprints if you \
+             would like to do that.\nWhen calling CrosscheckReadGroupFingerprints, please \
+             refrain from supplying a MATRIX_OUTPUT argument.\n(Found value {matrix}\nUse \
+             CrosscheckFingerprints if you would like to do that."
+        )),
+        "{text}"
+    );
+    let done = bammetrics(&[
+        ALIAS,
+        &format!("I={P0}"),
+        &format!("H={MAP}"),
+        &format!("SI={P1}"),
+        &format!("SI={MIX}"),
+        &format!("O={}", out(&dir, "x.txt")),
+    ]);
+    assert_eq!(done.status.code(), Some(1));
+    assert!(
+        stderr(&done).contains(&format!(
+            "please refrain from supplying a SECOND_INPUT argument.\n(Found value [{P1}, \
+             {MIX}]\nUse CrosscheckFingerprints"
+        )),
+        "{}",
+        stderr(&done)
+    );
+    // The subclass's sentences come before the parent's CRAM check.
+    let done = bammetrics(&[
+        ALIAS,
+        &format!("I={P0_CRAM}"),
+        &format!("H={MAP}"),
+        "CROSSCHECK_BY=SAMPLE",
+        &format!("O={}", out(&dir, "x.txt")),
+    ]);
+    assert!(stderr(&done).contains("CROSSCHECK_BY argument. (Found value SAMPLE"));
+    assert!(!stderr(&done).contains("REFERENCE"));
+    assert!(files(&dir).is_empty());
+    let done = bammetrics(&[
+        ALIAS,
+        &format!("I={RG_TWIN}"),
+        &format!("H={MAP}"),
+        "CROSSCHECK_BY=READGROUP",
+        &format!("O={}", out(&dir, "rg.txt")),
+    ]);
+    assert_eq!(done.status.code(), Some(0), "{}", stderr(&done));
+}
+
+/// The subclass's mutex is the parser's first check.
+#[test]
+fn rg_mutex_first() {
+    let dir = fresh_dir("rg_mutex");
+    let done = bammetrics(&[
+        ALIAS,
+        &format!("I={P0}"),
+        &format!("H={MAP}"),
+        "EXPECT_ALL_READ_GROUPS_TO_MATCH=true",
+        "EXPECT_ALL_GROUPS_TO_MATCH=true",
+        &format!("SI={P1}"),
+        &format!("MO={}", out(&dir, "m.txt")),
+        &format!("O={}", out(&dir, "x.txt")),
+    ]);
+    assert_eq!(done.status.code(), Some(1));
+    let text = stderr(&done);
+    assert!(
+        text.contains(
+            "ERROR: Option 'EXPECT_ALL_READ_GROUPS_TO_MATCH' cannot be used in conjunction \
+             with option(s) EXPECT_ALL_GROUPS_TO_MATCH"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("SECOND_INPUT"), "{text}");
+    assert!(files(&dir).is_empty());
+    // EXPECT_ALL_READ_GROUPS_TO_MATCH alone acts as EXPECT_ALL_GROUPS_TO_MATCH.
+    let alias = bammetrics(&[
+        ALIAS,
+        &format!("I={P0}"),
+        &format!("I={P1}"),
+        &format!("H={MAP}"),
+        "EXPECT_ALL_READ_GROUPS_TO_MATCH=true",
+        &format!("O={}", out(&dir, "alias.txt")),
+    ]);
+    let parent = bammetrics(&[
+        "CrosscheckFingerprints",
+        &format!("I={P0}"),
+        &format!("I={P1}"),
+        &format!("H={MAP}"),
+        "EXPECT_ALL_GROUPS_TO_MATCH=true",
+        &format!("O={}", out(&dir, "parent.txt")),
+    ]);
+    assert_eq!(alias.status.code(), parent.status.code());
+    assert_eq!(alias.status.code(), Some(1));
+    assert_eq!(body(&dir.join("alias.txt")), body(&dir.join("parent.txt")));
+}
+
+#[test]
+fn rg_tap_equals_stand_alone() {
+    let dir = fresh_dir("rg_tap");
+    let chained = bammetrics(&[
+        "chain",
+        RG_TWIN,
+        "-o",
+        &out(&dir, "c"),
+        "+",
+        "crosscheck-read-group-fingerprints",
+        "-H",
+        MAP,
+        "+",
+        "insert-size",
+    ]);
+    assert!(chained.status.success(), "{}", stderr(&chained));
+    let alone = bammetrics(&[
+        "crosscheck-read-group-fingerprints",
+        RG_TWIN,
+        "-H",
+        MAP,
+        "-o",
+        &out(&dir, "alone.txt"),
+    ]);
+    assert!(alone.status.success(), "{}", stderr(&alone));
+    assert_eq!(
+        body(&dir.join("c.crosscheck_metrics")),
+        body(&dir.join("alone.txt"))
+    );
+    // With --crosscheck-samples the chain's file holds the matrix.
+    let chained = bammetrics(&[
+        "chain",
+        RG_TWIN,
+        "-o",
+        &out(&dir, "s"),
+        "+",
+        "crosscheck-read-group-fingerprints",
+        "-H",
+        MAP,
+        "--crosscheck-samples",
+    ]);
+    assert!(chained.status.success(), "{}", stderr(&chained));
+    let alone = bammetrics(&[
+        "crosscheck-read-group-fingerprints",
+        RG_TWIN,
+        "-H",
+        MAP,
+        "--crosscheck-samples",
+        "-o",
+        &out(&dir, "alone_s.txt"),
+    ]);
+    assert!(alone.status.success(), "{}", stderr(&alone));
+    assert_eq!(
+        fs::read(dir.join("s.crosscheck_metrics")).expect("chain matrix"),
+        fs::read(dir.join("alone_s.txt")).expect("matrix")
+    );
+    // A further file is refused before the first read.
+    let refused = bammetrics(&[
+        "chain",
+        RG_TWIN,
+        "-o",
+        &out(&dir, "r"),
+        "+",
+        "crosscheck-read-group-fingerprints",
+        "-H",
+        MAP,
+        "--input-index-map",
+        "tests/data/fingerprint/index_map.tsv",
+    ]);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains(
+            "crosscheck-read-group-fingerprints as a chain step reads the chain's stream alone"
+        ),
+        "{}",
+        stderr(&refused)
+    );
+}
