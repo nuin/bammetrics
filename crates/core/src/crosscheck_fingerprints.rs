@@ -31,6 +31,7 @@
 //! `SECOND_INPUT`, a map of files or indexes and `REQUIRE_INDEX_FILES` are
 //! refused before the first read ([`check_tap`]).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -687,22 +688,64 @@ fn sample_set(map: &[Keyed]) -> Vec<Option<String>> {
 /// `remapFingerprints(map, file, option)`: each sample the file's first
 /// column names takes the second column's name; the names after the map
 /// must be unique together with the samples it leaves.
-pub fn remap_samples(map: Vec<Keyed>, file: &Path, option: &str) -> Result<Vec<Keyed>> {
-    let pairs = read_two_column(file, option)?;
+pub fn remap_samples(map: Vec<Keyed>, pairs: &[Pair], option: &str) -> Result<Vec<Keyed>> {
     let mut resulting = sample_set(&map);
-    for (from, to) in &pairs {
+    for (from, to) in pairs {
         if remove_first(&mut resulting, Some(from)) {
             resulting.push(Some(to.clone()));
         }
     }
     check_unique(option, &resulting)?;
+    let to_of = first_column_map(pairs);
     reput(map, |details| {
         let sample = details.sample.as_deref()?;
-        pairs
-            .iter()
-            .find(|(from, _)| from == sample)
-            .map(|(_, to)| to.clone())
+        to_of.get(sample).map(|to| (*to).to_owned())
     })
+}
+
+/// One line of a two-column map file.
+pub type Pair = (String, String);
+
+/// The pairs of a map file keyed by the first column; the first line of a
+/// key wins (`read_two_column` refuses a repeated key anyway).
+fn first_column_map(pairs: &[Pair]) -> HashMap<&str, &str> {
+    let mut by_key = HashMap::with_capacity(pairs.len());
+    for (key, value) in pairs {
+        by_key.entry(key.as_str()).or_insert(value.as_str());
+    }
+    by_key
+}
+
+/// `INPUT_SAMPLE_MAP` and `SAMPLE_INDIVIDUAL_MAP` read by a chain tap when
+/// its collector is built; the stand-alone run reads each where `doWork`
+/// reads it.
+#[derive(Default)]
+pub struct Preread {
+    input_sample: Option<Vec<Pair>>,
+    sample_individual: Option<Vec<Pair>>,
+}
+
+impl Preread {
+    /// Both maps of `opts` read now.
+    fn load(opts: &Options) -> Result<Preread> {
+        let read = |file: &Option<PathBuf>, option: &str| {
+            file.as_deref()
+                .map(|file| read_two_column(file, option))
+                .transpose()
+        };
+        Ok(Preread {
+            input_sample: read(&opts.maps.input_sample, "INPUT_SAMPLE_MAP")?,
+            sample_individual: read(&opts.maps.sample_individual, "SAMPLE_INDIVIDUAL_MAP")?,
+        })
+    }
+}
+
+/// The pairs read ahead, else the file read now.
+fn pairs_of(ahead: Option<Vec<Pair>>, file: &Path, option: &str) -> Result<Vec<Pair>> {
+    match ahead {
+        Some(pairs) => Ok(pairs),
+        None => read_two_column(file, option),
+    }
 }
 
 /// `remapFingerprintsFromFiles(map, file)`: the one sample of each file the
@@ -711,24 +754,26 @@ pub fn remap_files(map: Vec<Keyed>, file: &Path) -> Result<Vec<Keyed>> {
     let option = "INPUT_SAMPLE_FILE_MAP";
     let pairs = read_two_column(file, option)?;
     // `toMap(uri of column 2, column 1)`.
-    let mut by_file: Vec<(String, String)> = Vec::with_capacity(pairs.len());
+    let mut by_file: HashMap<String, String> = HashMap::with_capacity(pairs.len());
     for (sample, path) in &pairs {
         let uri = file_uri(Path::new(path))?;
-        if let Some((_, earlier)) = by_file.iter().find(|(u, _)| *u == uri) {
+        if let Some(earlier) = by_file.get(&uri) {
             return Err(Error::Metric(format!(
                 "Duplicate key {uri} (attempted merging values {earlier} and {sample})"
             )));
         }
-        by_file.push((uri, sample.clone()));
+        by_file.insert(uri, sample.clone());
     }
     // `groupingBy(file)`: each file's samples, files in the map's order.
     let mut files: Vec<String> = Vec::new();
     let mut samples_of: Vec<Vec<&str>> = Vec::new();
+    let mut file_at: HashMap<&str, usize> = HashMap::new();
     for entry in &map {
         let sample = entry.details.sample.as_deref().unwrap_or("null");
-        match files.iter().position(|f| *f == entry.details.file) {
-            Some(at) => samples_of[at].push(sample),
+        match file_at.get(entry.details.file.as_str()) {
+            Some(&at) => samples_of[at].push(sample),
             None => {
+                file_at.insert(&entry.details.file, files.len());
                 files.push(entry.details.file.clone());
                 samples_of.push(vec![sample]);
             }
@@ -759,20 +804,11 @@ pub fn remap_files(map: Vec<Keyed>, file: &Path) -> Result<Vec<Keyed>> {
         set.iter().into_iter().map(|f| Some(f.to_owned())).collect();
     for (file, sample) in &file_sample {
         if remove_first(&mut resulting, Some(sample)) {
-            let mapped = by_file
-                .iter()
-                .find(|(u, _)| u == file)
-                .map(|(_, s)| s.clone());
-            resulting.push(mapped);
+            resulting.push(by_file.get(*file).cloned());
         }
     }
     check_unique(option, &resulting)?;
-    reput(map, |details| {
-        by_file
-            .iter()
-            .find(|(uri, _)| *uri == details.file)
-            .map(|(_, sample)| sample.clone())
-    })
+    reput(map, |details| by_file.get(&details.file).cloned())
 }
 
 /// What the matching gives before the files are made.
@@ -789,6 +825,7 @@ fn cross_check_grouped(
     map: &HaplotypeMap,
     left: Vec<Keyed>,
     right: Option<Vec<Keyed>>,
+    ahead: Option<Vec<Pair>>,
 ) -> Result<Matched> {
     let lhs = merge_by(left, opts.by)?;
     let rhs = match right {
@@ -796,19 +833,27 @@ fn cross_check_grouped(
         None => lhs.clone(),
     };
     let individuals = match &opts.maps.sample_individual {
-        Some(file) => read_two_column(file, "SAMPLE_INDIVIDUAL_MAP")?,
+        Some(file) => pairs_of(ahead, file, "SAMPLE_INDIVIDUAL_MAP")?,
         None => Vec::new(),
     };
-    let individual = |sample: &Option<String>| -> Option<String> {
-        let sample = sample.as_deref()?;
-        Some(
-            individuals
-                .iter()
-                .find(|(s, _)| s == sample)
-                .map_or(sample, |(_, i)| i.as_str())
-                .to_owned(),
-        )
+    let individual_of = first_column_map(&individuals);
+    // Each side's individual once, so a pair costs one comparison.
+    let individuals_of = |side: &[Keyed]| -> Vec<Option<String>> {
+        side.iter()
+            .map(|k| {
+                let sample = k.details.sample.as_deref()?;
+                Some(
+                    individual_of
+                        .get(sample)
+                        .copied()
+                        .unwrap_or(sample)
+                        .to_owned(),
+                )
+            })
+            .collect()
     };
+    let lhs_individual = individuals_of(&lhs);
+    let rhs_individual = individuals_of(&rhs);
     let mut matched = Matched {
         rows: Vec::new(),
         unexpected: 0,
@@ -818,8 +863,7 @@ fn cross_check_grouped(
     let mut lods = vec![vec![0.0; rhs.len()]; lhs.len()];
     for (row, l) in lhs.iter().enumerate() {
         for (col, r) in rhs.iter().enumerate() {
-            let expected =
-                opts.expect_all || individual(&l.details.sample) == individual(&r.details.sample);
+            let expected = opts.expect_all || lhs_individual[row] == rhs_individual[col];
             let pair = calculate_pair(&l.fp, &r.fp, map, opts.loh, opts.tumor_aware);
             let outcome = result(pair.lod, opts.lod_threshold, expected);
             if !opts.errors_only
@@ -949,25 +993,28 @@ pub fn crosscheck(
     map: &HaplotypeMap,
     left: Vec<Keyed>,
     right: Option<Vec<Keyed>>,
+    ahead: Preread,
 ) -> Result<ToolOutput> {
     let mut left = cap_all(left, opts.max_effect)?;
     if let Some(file) = &opts.maps.input_sample {
-        left = remap_samples(left, file, "INPUT_SAMPLE_MAP")?;
+        let pairs = pairs_of(ahead.input_sample, file, "INPUT_SAMPLE_MAP")?;
+        left = remap_samples(left, &pairs, "INPUT_SAMPLE_MAP")?;
     }
     if let Some(file) = &opts.maps.input_sample_file {
         left = remap_files(left, file)?;
     }
     let matched = match right {
-        None => cross_check_grouped(opts, map, left, None)?,
+        None => cross_check_grouped(opts, map, left, None, ahead.sample_individual)?,
         Some(right) => {
             let mut right = cap_all(right, opts.max_effect)?;
             if let Some(file) = &opts.maps.second_sample {
-                right = remap_samples(right, file, "SECOND_INPUT_SAMPLE_MAP")?;
+                let pairs = read_two_column(file, "SECOND_INPUT_SAMPLE_MAP")?;
+                right = remap_samples(right, &pairs, "SECOND_INPUT_SAMPLE_MAP")?;
             }
             match opts.mode {
                 CrosscheckMode::CheckSameSample => check_by_sample(opts, map, left, right)?,
                 CrosscheckMode::CheckAllOthers => {
-                    cross_check_grouped(opts, map, left, Some(right))?
+                    cross_check_grouped(opts, map, left, Some(right), ahead.sample_individual)?
                 }
             }
         }
@@ -1075,6 +1122,10 @@ pub fn fingerprint_files(
     threads: usize,
 ) -> Result<Vec<Keyed>> {
     let workers = threads.min(files.len()).clamp(1, MAX_FILE_THREADS);
+    let mut index_of: HashMap<&Path, &PathBuf> = HashMap::with_capacity(index_map.len());
+    for (path, index) in index_map {
+        index_of.entry(path.as_path()).or_insert(index);
+    }
     let next = AtomicUsize::new(0);
     let stop = AtomicBool::new(false);
     type Slot = Option<Result<Vec<(IdDetails, Fingerprint)>>>;
@@ -1088,7 +1139,7 @@ pub fn fingerprint_files(
                     }
                     let at = next.fetch_add(1, Ordering::Relaxed);
                     let Some(path) = files.get(at) else { break };
-                    let index = index_map.iter().find(|(p, _)| p == path).map(|(_, i)| i);
+                    let index = index_of.get(path.as_path()).copied();
                     let done = fingerprint_file(inv, opts, map, path, index);
                     if done.is_err() {
                         stop.store(true, Ordering::Relaxed);
@@ -1149,7 +1200,7 @@ pub fn run_with(inv: &Invocation, opts: &Options) -> Result<ToolOutput> {
             inv, opts, &map, &seconds, &index2, threads,
         )?)
     };
-    crosscheck(opts, &map, left, right)
+    crosscheck(opts, &map, left, right, Preread::default())
 }
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
@@ -1195,6 +1246,7 @@ pub struct Tap {
     engine: Box<Engine<Classic, ReadSink>>,
     map: Arc<HaplotypeMap>,
     opts: Options,
+    ahead: Preread,
 }
 
 impl Accumulator for Tap {
@@ -1211,13 +1263,14 @@ impl Accumulator for Tap {
     fn finish(self) -> Result<ToolOutput> {
         let fingerprints = self.engine.finish()?.sink.finish()?;
         let left = first_map(vec![fingerprints], 1)?;
-        crosscheck(&self.opts, &self.map, left, None)
+        crosscheck(&self.opts, &self.map, left, None, self.ahead)
     }
 }
 
 /// A tap of `opts` over a stream with `header`, read as `INPUT`.
 pub fn tap(inv: &Invocation, opts: Options, header: &sam::Header) -> Result<Tap> {
     let map = Arc::new(prepare(&opts)?);
+    let ahead = Preread::load(&opts)?;
     let input = inv.input.to_string_lossy().into_owned();
     let uri = file_uri(&inv.input)?;
     check_read_group_samples(header, &input, opts.stringency == Stringency::Strict)?;
@@ -1227,6 +1280,7 @@ pub fn tap(inv: &Invocation, opts: Options, header: &sam::Header) -> Result<Tap>
         engine: Box::new(engine),
         map,
         opts,
+        ahead,
     })
 }
 

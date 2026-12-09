@@ -368,3 +368,66 @@ fn tap_refuses_further_files() {
     ]));
     assert!(check_tap(&inv, "crosscheck-fingerprints").is_ok());
 }
+
+#[test]
+fn tap_reads_the_sample_maps_before_the_first_record() {
+    let header = crate::pass::read_header(Path::new(&fixture("p0.bam"))).unwrap();
+    for option in ["INPUT_SAMPLE_MAP", "SAMPLE_INDIVIDUAL_MAP"] {
+        let inv = invocation(&[
+            format!("I={}", fixture("p0.bam")),
+            map_arg(),
+            format!("{option}={}", fixture("sample_map_short.tsv")),
+        ]);
+        let opts = Options::from_invocation(&inv).unwrap();
+        let text = match tap(&inv, opts, &header) {
+            Ok(_) => panic!("{option}: the tap was built"),
+            Err(e) => e.to_string(),
+        };
+        assert!(
+            text.starts_with(&format!(
+                "Each line of the {option} must have exactly two strings"
+            )),
+            "{text}"
+        );
+    }
+    let inv = invocation(&[
+        format!("I={}", fixture("p0.bam")),
+        map_arg(),
+        format!("INPUT_SAMPLE_MAP={}", fixture("sample_map.tsv")),
+        format!("SAMPLE_INDIVIDUAL_MAP={}", fixture("individual_map.tsv")),
+    ]);
+    let opts = Options::from_invocation(&inv).unwrap();
+    assert!(tap(&inv, opts, &header).is_ok());
+}
+
+#[test]
+fn individual_map_makes_two_samples_one_person() {
+    let output = run(&[
+        format!("I={}", fixture("p0.bam")),
+        format!("I={}", fixture("p1.bam")),
+        map_arg(),
+        "CROSSCHECK_BY=SAMPLE".to_owned(),
+        format!("SAMPLE_INDIVIDUAL_MAP={}", fixture("individual_map.tsv")),
+    ]);
+    let rows = lines(&output.main.unwrap());
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    for row in &rows {
+        let result = row.split('\t').nth(2).unwrap();
+        assert_ne!(result, "EXPECTED_MISMATCH", "{rows:?}");
+        assert_ne!(result, "UNEXPECTED_MATCH", "{rows:?}");
+    }
+}
+
+#[test]
+fn sample_file_map_refuses_one_file_twice() {
+    let dir = scratch("file_twice");
+    let file = dir.join("map.tsv");
+    let bam = fixture("p0.bam");
+    std::fs::write(&file, format!("A\t{bam}\nB\t{bam}\n")).unwrap();
+    let text = remap_files(Vec::new(), &file).unwrap_err().to_string();
+    let uri = file_uri(Path::new(&bam)).unwrap();
+    assert_eq!(
+        text,
+        format!("Duplicate key {uri} (attempted merging values A and B)")
+    );
+}

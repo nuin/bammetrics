@@ -983,3 +983,36 @@ fn rg_tap_equals_stand_alone() {
         stderr(&refused)
     );
 }
+
+/// A bad sample map fails the step alone and the other steps finish; the
+/// core test `tap_reads_the_sample_maps_before_the_first_record` holds the
+/// map read to the building of the tap.
+#[test]
+fn tap_fails_alone_on_a_bad_map() {
+    let dir = fresh_dir("bad_map");
+    for option in ["--input-sample-map", "--sample-individual-map"] {
+        let done = bammetrics(&[
+            "chain",
+            P0,
+            "-o",
+            &out(&dir, "c"),
+            "+",
+            "crosscheck-fingerprints",
+            "-H",
+            MAP,
+            option,
+            &format!("{FP}/sample_map_short.tsv"),
+            "+",
+            "quality-yield",
+        ]);
+        assert_eq!(done.status.code(), Some(1), "{}", stderr(&done));
+        let text = stderr(&done);
+        assert!(
+            text.contains("step 1 (crosscheck-fingerprints): failed alone: Each line of the")
+                && text.contains("must have exactly two strings separated by a tab"),
+            "{option}: {text}"
+        );
+        assert!(dir.join("c.quality_yield_metrics").exists(), "{text}");
+        assert!(!dir.join("c.crosscheck_metrics").exists(), "{text}");
+    }
+}
