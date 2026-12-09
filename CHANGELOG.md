@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.0
+
+Wave W27: Picard's crosscheck family, the Picard tools CrosscheckFingerprints, CrosscheckReadGroupFingerprints and ClusterCrosscheckMetrics. Filled by the last task of the wave.
+
 ## 0.43.0
 
 Wave W26: Picard's haplotype map and fingerprint model, the Picard tools ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap and CheckFingerprint. 107 registry tools (104 at 0.42.0). Decisions D427 to D459 in docs/07. `chain_positions.rs` lists 62 steps and 45 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 77 names. `picard_fields.tsv` is unchanged: it already held both Fingerprinting classes.

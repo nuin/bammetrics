@@ -4,7 +4,7 @@ defmodule Bammetrics.MixProject do
   def project do
     [
       app: :bammetrics,
-      version: "0.43.0",
+      version: "0.44.0",
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
