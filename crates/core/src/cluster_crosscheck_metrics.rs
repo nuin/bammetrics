@@ -346,7 +346,8 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
         })?,
     };
     assert_readable(std::path::Path::new(&input))?;
-    let Some(output) = inv.output.as_ref() else {
+    // `OUTPUT=null` clears the option, as leaving it out does.
+    let Some(output) = inv.output.as_ref().filter(|p| p.as_os_str() != "null") else {
         return Err(Error::Usage(
             "ClusterCrosscheckMetrics needs OUTPUT: Picard 3.5.0 reads and clusters, then \
              fails with a NullPointerException"

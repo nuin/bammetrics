@@ -157,6 +157,10 @@ fn no_output_refused_before_read() {
         assert_eq!(done.status.code(), Some(1));
         assert!(stderr(&done).contains(sentence), "{}", stderr(&done));
         assert!(done.stdout.is_empty());
+        let null = bammetrics(&["ClusterCrosscheckMetrics", &format!("I={input}"), "O=null"]);
+        assert_eq!(null.status.code(), Some(1));
+        assert!(stderr(&null).contains(sentence), "{}", stderr(&null));
+        assert!(!root().join("null").exists());
         let verb = bammetrics(&["cluster-crosscheck", input]);
         assert_eq!(verb.status.code(), Some(2));
         assert!(stderr(&verb).contains(sentence), "{}", stderr(&verb));
