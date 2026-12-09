@@ -773,7 +773,7 @@ fn write_manifest(
         return Ok(None);
     };
     let manifest = resume::manifest(chain, run);
-    crate::report::write_atomic(path, manifest.to_json()).map_err(|e| match e {
+    crate::manifest::write_manifest_file(path, &manifest.to_json()).map_err(|e| match e {
         crate::error::Error::Io { source, .. } => manifest_error(path, &source),
         other => VerbError::input(VERB, format!("the manifest: {other}")),
     })?;

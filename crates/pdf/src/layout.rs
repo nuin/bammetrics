@@ -416,21 +416,26 @@ impl<'f> Flow<'f> {
     /// column's longest piece shared by how much more each wants.
     fn columns(&self, table: &Table) -> (f32, Vec<f32>) {
         let (width, columns) = (self.width(), table.head.len());
+        if columns == 0 {
+            return (table.size, Vec::new());
+        }
         let (mut natural, mut longest) = (vec![0.0f32; columns], vec![0.0f32; columns]);
-        let head = table
-            .head
-            .iter()
-            .map(|h| (h.as_str(), table.head_style, None));
-        let body = table.rows.iter().flatten();
-        let cells = head.chain(body.map(|c| (c.text.as_str(), c.style, c.glyph.map(|g| g.0))));
-        for (i, (text, style, glyph)) in cells.enumerate() {
-            let (c, unit) = (i % columns, style.sized(1.0));
+        let mut measure_cell = |c: usize, text: &str, style: Style, glyph: Option<&str>| {
+            let unit = style.sized(1.0);
             let extra = glyph.map_or(0.0, |g| self.measure(g, unit.symbol()) + 0.4);
             for line in text.split('\n') {
                 natural[c] = natural[c].max(self.measure(line, unit) + extra);
                 for piece in line.split(' ').flat_map(pieces) {
                     longest[c] = longest[c].max(self.measure(piece, unit) + extra);
                 }
+            }
+        };
+        for (c, h) in table.head.iter().enumerate() {
+            measure_cell(c, h.as_str(), table.head_style, None);
+        }
+        for row in &table.rows {
+            for (c, cell) in row.iter().enumerate().take(columns) {
+                measure_cell(c, cell.text.as_str(), cell.style, cell.glyph.map(|g| g.0));
             }
         }
         let at = |values: &[f32], size: f32| -> Vec<f32> {
@@ -482,11 +487,14 @@ impl<'f> Flow<'f> {
     /// A table whose rows break across pages, the header row repeated on
     /// each page it continues on, every other row striped.
     pub fn table(&mut self, table: &Table) {
+        if table.head.is_empty() {
+            return;
+        }
         let (size, widths) = self.columns(table);
         let head_style = table.head_style.sized(size);
         let cells = table.head.iter().zip(&widths);
         let lines: Vec<Vec<String>> = cells
-            .map(|(h, w)| self.wrap(h, head_style, w - 2.0 * PAD))
+            .map(|(h, w)| self.wrap(h, head_style, (w - 2.0 * PAD).max(1.0)))
             .collect();
         let rows = lines.iter().map(Vec::len).max().unwrap_or(1) as f32;
         let height = rows * head_style.line_height() + 2.0 * PAD;
@@ -508,7 +516,7 @@ impl<'f> Flow<'f> {
                 let glyph = cell
                     .glyph
                     .map_or(0.0, |(g, _)| self.measure(g, style.symbol()) + size * 0.4);
-                let lines = self.wrap(&cell.text, style, w - glyph - 2.0 * PAD);
+                let lines = self.wrap(&cell.text, style, (w - glyph - 2.0 * PAD).max(1.0));
                 cells.push((lines, style, glyph));
             }
             let n = cells.iter().map(|c| c.0.len()).max().unwrap_or(0).max(1);

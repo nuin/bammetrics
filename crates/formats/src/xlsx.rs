@@ -196,9 +196,14 @@ impl Sheet {
         Ok(())
     }
 
-    fn finish(mut self) -> String {
+    fn finish(mut self) -> Result<String> {
         self.xml.push_str("</sheetData></worksheet>\n");
-        self.xml
+        if self.xml.len() > self.room {
+            return Err(Error::Limit(format!(
+                "the sheets are over the {MAX_ZIP_BYTES}-byte cap of an XLSX file"
+            )));
+        }
+        Ok(self.xml)
     }
 }
 
@@ -257,7 +262,7 @@ fn table_sheet(table: &Table, room: usize) -> Result<String> {
                 .map(|(value, (_, ty))| value_cell(value, *ty)),
         )?;
     }
-    Ok(sheet.finish())
+    sheet.finish()
 }
 
 /// The sheet of the `StringHeader` texts, one per row.
@@ -272,7 +277,7 @@ fn headers_sheet(headers: &[String], room: usize) -> Result<String> {
     for header in headers {
         sheet.row(std::iter::once(Some(Cell::Text(header, false))))?;
     }
-    Ok(sheet.finish())
+    sheet.finish()
 }
 
 /// Sheet names as Excel takes them: forbidden characters as `_`, at most
@@ -380,8 +385,8 @@ pub fn write(doc: &Document) -> Result<Vec<u8>> {
         .map(|t| (class_sheet_name(&t.class), t))
         .chain(doc.histogram.iter().map(|h| ("Histogram", h)))
     {
-        let sheet = table_sheet(table, MAX_ZIP_BYTES - used)?;
-        used += sheet.len();
+        let sheet = table_sheet(table, MAX_ZIP_BYTES.saturating_sub(used))?;
+        used = used.saturating_add(sheet.len());
         sheets.push((names.name(name), sheet));
     }
 

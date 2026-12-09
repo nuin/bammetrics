@@ -3,8 +3,10 @@
 //! one table, the metrics tables collapsed, then the run metadata.
 
 use std::fmt::Write;
+use std::io::Write as _;
 use std::path::Path;
 
+use bammetrics_core::cleanup::AtomicFile;
 use bammetrics_core::glossary;
 use bammetrics_core::metric::Value;
 use bammetrics_core::metrics_file::{ClassBlock, HistogramBlock, MetricsDoc};
@@ -82,14 +84,25 @@ pub fn fragment(verdict: &Verdict, inputs: &[Input], options: &Options) -> Strin
     page.out
 }
 
-/// [`render`] written to `path`.
+/// Write `text` atomically via [`AtomicFile`] so partial writes are never left
+/// behind and symlinks/permissions are checked consistently.
+pub(crate) fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
+    let file = AtomicFile::new(path);
+    let mut out = file.create()?;
+    out.write_all(text.as_bytes())?;
+    out.sync_all()?;
+    drop(out);
+    file.commit()
+}
+
+/// [`render`] written atomically to `path`.
 pub fn write(
     path: &Path,
     verdict: &Verdict,
     inputs: &[Input],
     options: &Options,
 ) -> std::io::Result<()> {
-    std::fs::write(path, render(verdict, inputs, options))
+    write_atomic(path, &render(verdict, inputs, options))
 }
 
 struct Page<'a> {
@@ -493,7 +506,7 @@ impl<'a> Page<'a> {
             return;
         };
         let bed = format!("{}.bed", input.path);
-        let table = match std::fs::read_to_string(&bed) {
+        let table = match gaps::read_file(Path::new(&bed)) {
             Ok(text) => gaps::parse(&text),
             Err(_) => {
                 let _ = write!(
@@ -529,9 +542,9 @@ impl<'a> Page<'a> {
                 "<tr><th scope=\"row\">{}</th><td>{}:{}-{}</td><td class=\"num\">{}</td><td class=\"num\">{}</td><td class=\"num\">{}</td></tr>",
                 escape(&gap.target),
                 escape(&gap.chrom),
-                thousands(gap.start + 1),
+                thousands(gap.start.saturating_add(1)),
                 thousands(gap.end),
-                thousands(gap.end - gap.start),
+                thousands(gap.end.saturating_sub(gap.start)),
                 escape(&gap.mean_depth),
                 escape(&gap.min_depth)
             );

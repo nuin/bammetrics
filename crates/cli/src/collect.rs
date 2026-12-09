@@ -146,8 +146,9 @@ fn request(parsed: &Parsed) -> Result<Request, VerbError> {
         ));
     }
     // 0.12 clap: `--hs-per-base` requires `--hs`.
-    if let Some(given) = parsed.last(Key::Own("hs-per-base"))
+    if parsed.flag(Key::Own("hs-per-base"))
         && hs.is_empty()
+        && let Some(given) = parsed.last(Key::Own("hs-per-base"))
     {
         return Err(
             VerbError::usage(VERB, "--hs-per-base needs --hs BAITS TARGETS")
@@ -195,7 +196,7 @@ pub fn run(args: &[String]) -> Result<u8, VerbError> {
     }
     let parsed = grammar::parse(VERB, &flags(), &args)?;
     if parsed.flag(Key::Help) {
-        print!("{}", help());
+        crate::events::print_stdout(&help());
         return Ok(0);
     }
     let inputs: Vec<&String> = parsed
