@@ -812,10 +812,16 @@ fn run_registered<'py>(
         // A list of paths is several INPUT options
         // (`accumulate_quality_yield_metrics([a, b])`).
         let first = args.get_item(0)?;
-        let inputs: Vec<String> = match first.extract::<Vec<String>>() {
-            Ok(paths) if !first.is_instance_of::<pyo3::types::PyString>() => paths,
-            _ => vec![first.str()?.to_string()],
-        };
+        // Each item goes through `str()`, so a list of `pathlib.Path` works too.
+        let inputs: Vec<String> =
+            if first.is_instance_of::<PyList>() || first.is_instance_of::<PyTuple>() {
+                first
+                    .try_iter()?
+                    .map(|item| Ok(item?.str()?.to_string()))
+                    .collect::<PyResult<_>>()?
+            } else {
+                vec![first.str()?.to_string()]
+            };
         options.extend(inputs.iter().map(|i| format!("INPUT={i}")));
     } else {
         // A tool without INPUT (`genotype_concordance(truth_vcf, call_vcf)`)

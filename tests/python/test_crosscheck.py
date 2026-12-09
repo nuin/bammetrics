@@ -83,6 +83,10 @@ def test_list_input(tmp_path):
     verb = run("crosscheck-fingerprints", "-i", P0, "-i", P1, "-H", MAP, "-o", tmp_path / "verb.txt")
     assert verb.returncode == 0, verb.stderr
     assert body(tmp_path / "list.txt") == body(tmp_path / "verb.txt")
+    as_paths = bm.crosscheck_fingerprints([Path(P0), Path(P1)], haplotype_map=MAP,
+                                          output=tmp_path / "paths.txt")
+    assert len(as_paths) == 9
+    assert body(tmp_path / "list.txt") == body(tmp_path / "paths.txt")
     groups = {r["LEFT_GROUP_VALUE"] for r in listed}
     assert len(groups) == 3
     by_file = bm.crosscheck_fingerprints([str(P0), str(P1)], haplotype_map=MAP,
@@ -167,3 +171,10 @@ def test_cluster_rows(tmp_path):
         bm.cluster_crosscheck_metrics(crosscheck)
     with pytest.raises(bm.InputError):
         bm.cluster_crosscheck_metrics(tmp_path / "missing.txt", output=tmp_path / "x.txt")
+
+
+def test_mark_duplicates_path_list(tmp_path):
+    """A list of pathlib.Path is several INPUTs, as a list of str is."""
+    out = tmp_path / "md.bam"
+    metrics = bm.mark_duplicates([Path(P0), Path(P1)], output=out, metrics_file=tmp_path / "m.txt")
+    assert out.exists() and metrics is not None
