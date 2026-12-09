@@ -1947,6 +1947,74 @@ needs = ["tests/data/fingerprint/p0.bam", "tests/data/make_fingerprint_fixtures.
 max_rss_mib = 1184
 max_seconds = 60
 
+# Wave W27: the crosscheck tools on rg20.bam (20 read groups in 4 libraries, 400 pairs by
+# read group) and a 100,000-SNP map (20 fingerprints of 100,000 blocks each, 400 matches).
+[[command]]
+name = "crosscheck-fingerprints rg20 fixture"
+argv = [
+    "{bin}", "crosscheck-fingerprints", "tests/data/fingerprint/rg20.bam",
+    "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cc.txt", "--matrix-output", "{out}/cc.matrix",
+    "--exit-code-when-mismatch", "0",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "crosscheck-fingerprints libraries threads fixture"
+argv = [
+    "{bin}", "crosscheck-fingerprints", "tests/data/fingerprint/p0.bam", "tests/data/fingerprint/p1.bam",
+    "tests/data/fingerprint/mix.bam", "tests/data/fingerprint/rg20.bam", "--crosscheck-by", "LIBRARY",
+    "--num-threads", "4", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cc.txt",
+    "--exit-code-when-mismatch", "0",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/p1.bam", "tests/data/fingerprint/mix.bam", "tests/data/fingerprint/rg20.bam", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "crosscheck-fingerprints map 100k fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_fingerprint_fixtures.py --map-only 100000 {out} && {bin} crosscheck-fingerprints tests/data/fingerprint/rg20.bam -H {out}/map_100000.haplotype_map.txt -o {out}/cc.txt --exit-code-when-mismatch 0",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 1952
+max_seconds = 60
+
+[[command]]
+name = "crosscheck-read-group-fingerprints rg20 fixture"
+argv = [
+    "{bin}", "crosscheck-read-group-fingerprints", "tests/data/fingerprint/rg20.bam",
+    "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cc.txt", "--exit-code-when-mismatch", "0",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+# 10,000 rows (100 groups, every pair) clustered: the three maps and the row sets of the
+# union-find.
+[[command]]
+name = "cluster-crosscheck 10000 rows fixture"
+argv = [
+    "sh", "-c",
+    "python3 -c \"import sys; sys.path.insert(0, 'tests/concordance'); import crosscheck_inputs as ci, make_fingerprint_fixtures as fx; fx.write_bytes(sys.argv[1], fx.metrics_text(ci.big_rows()))\" {out}/big.txt && {bin} cluster-crosscheck {out}/big.txt -o {out}/clustered.txt",
+]
+needs = ["tests/concordance/crosscheck_inputs.py", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 256
+max_seconds = 30
+
+[[command]]
+name = "chain crosscheck-fingerprints insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/fingerprint/rg20.bam", "-R", "tests/data/ref_100k.fa", "-o", "{out}/ch",
+    "+", "crosscheck-fingerprints", "-H", "tests/data/fingerprint/map.haplotype_map.txt",
+    "--exit-code-when-mismatch", "0", "+", "insert-size",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/ref_100k.fa", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
 # The slice of the three mate-cigar tools: chr20 to 22 of the exome (8,421,967 records,
 # 645 MB) after `samtools fixmate -m`, an RX on every record and the records without a
 # mate CIGAR dropped (benches/make_umi_slice.py). Built outside the repository:

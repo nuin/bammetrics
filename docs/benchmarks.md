@@ -1101,6 +1101,25 @@ processes; `check-fingerprint` alone peaks at 145 MiB:
 | `lift-over-haplotype-map` | fixture | 8.6 / 96 | 0.01 |
 | `check-fingerprint` 100,000-SNP map | fixture | 147.0 / 1,184 | 1.06 |
 
+Wave W27 rows (0.44.0, 2026-12-09, three runs each, the largest peak shown; limits are 8
+times the peak, rounded up to a multiple of 32 MiB; no scale row, R8 and R30). The first
+four and the last row read `tests/data/fingerprint`: `rg20.bam` holds 20 read groups in 4
+libraries (400 pairs by read group). The 100,000-SNP row fingerprints the 20 read groups
+over the map of the W26 row, so it holds 20 fingerprints of 100,000 blocks each (about
+12 s of matching, 243 MiB; `--num-threads` changes nothing in the output and the peak
+follows the files in flight, one here). The cluster row writes 10,000 rows (100 groups,
+every pair) with `crosscheck_inputs.big_rows` and clusters them: the three maps of the
+union-find and the cluster row sets:
+
+| command | tier | peak RSS MiB / limit | wall s |
+|---|---|---|---:|
+| `crosscheck-fingerprints rg20.bam` (with `--matrix-output`) | fixture | 11.3 / 96 | 0.03 |
+| `crosscheck-fingerprints` four BAMs, `--crosscheck-by LIBRARY --num-threads 4` | fixture | 11.6 / 96 | 0.02 |
+| `crosscheck-fingerprints rg20.bam` 100,000-SNP map | fixture | 242.8 / 1,952 | 12.24 |
+| `crosscheck-read-group-fingerprints rg20.bam` | fixture | 11.1 / 96 | 0.02 |
+| `cluster-crosscheck` 10,000 rows | fixture | 28.8 / 256 | 0.13 |
+| `chain crosscheck-fingerprints insert-size` | fixture | 12.6 / 96 | 0.02 |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing
