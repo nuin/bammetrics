@@ -99,8 +99,19 @@ pub fn number_format_en_us(value: f64) -> String {
 /// the even one on a tie; Rust's shortest form gives the length.
 fn shortest(a: f64) -> (Vec<u8>, i64) {
     let text = format!("{a:e}");
-    let (mantissa, _) = text.split_once('e').expect("exponent form");
-    let length = mantissa.bytes().filter(u8::is_ascii_digit).count();
+    let (mantissa, exponent) = text.split_once('e').expect("exponent form");
+    let rust: Vec<u8> = mantissa
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .map(|b| b - b'0')
+        .collect();
+    let length = rust.len();
+    // Two decimals of `length` digits tie only when the exact value has
+    // `length + 1` significant digits, at most 18: a value with more than 28
+    // fractional bits has more than 18, so Rust's choice is Java's.
+    if fractional_bits(a) > 28 {
+        return (rust, exponent.parse::<i64>().expect("exponent") + 1);
+    }
     let (mut digits, mut point) = exact(a);
     if digits.len() > length {
         let next = digits[length];
@@ -132,10 +143,26 @@ fn shortest(a: f64) -> (Vec<u8>, i64) {
     (digits, point)
 }
 
+/// The number of binary fractional digits of a positive finite double:
+/// `a = m / 2^k` with `m` odd, 0 for an integer. Its exact decimal form has
+/// as many fractional digits.
+fn fractional_bits(a: f64) -> u32 {
+    let bits = a.to_bits();
+    let biased = ((bits >> 52) & 0x7ff) as i32;
+    let fraction = bits & ((1 << 52) - 1);
+    let (mantissa, exponent) = if biased == 0 {
+        (fraction, -1074)
+    } else {
+        (fraction | (1 << 52), biased - 1075)
+    };
+    let lowest = exponent + mantissa.trailing_zeros() as i32;
+    (-lowest).max(0) as u32
+}
+
 /// Every decimal digit of a positive finite double, no leading or trailing
 /// zero, and the place of the decimal point.
 fn exact(a: f64) -> (Vec<u8>, i64) {
-    let text = format!("{a:.1074}");
+    let text = format!("{a:.*}", fractional_bits(a).max(1) as usize);
     let (whole, fraction) = text.split_once('.').expect("a fraction");
     let whole = whole.trim_start_matches('0');
     let mut digits: Vec<u8> = whole
