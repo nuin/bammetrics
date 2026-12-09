@@ -364,9 +364,20 @@ pub fn load_vcf(
     map: &HaplotypeMap,
     sample: Option<&str>,
 ) -> Result<Vec<(String, Fingerprint)>> {
+    load_vcf_as(path, path, map, sample)
+}
+
+/// [`load_vcf`] of the file at `path`, its messages naming `shown`: a VCF
+/// on standard input is read from its spooled copy and named as given.
+pub fn load_vcf_as(
+    path: &Path,
+    shown: &Path,
+    map: &HaplotypeMap,
+    sample: Option<&str>,
+) -> Result<Vec<(String, Fingerprint)>> {
     let mut reader = VcfReader::open(path)?;
     let dictionary = reader.dictionary().map(|d| vcf_sequences(&d));
-    check_dictionary(dictionary.as_deref(), map, path)?;
+    check_dictionary(dictionary.as_deref(), map, shown)?;
     let header = reader.samples();
     let position: HashMap<&str, usize> = header
         .iter()
@@ -476,7 +487,7 @@ pub fn load_vcf(
             "{} samples of {}: Picard's order of them depends on a HashMap tree bin, which \
              bammetrics does not reproduce",
             names.len(),
-            path.display()
+            shown.display()
         ))
     })?;
     let mut slots: Vec<Option<(String, Fingerprint)>> =

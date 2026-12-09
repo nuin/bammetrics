@@ -516,3 +516,62 @@ fn rg_twin_rows() {
     .collect();
     assert_eq!(got, picard);
 }
+
+/// `check-fingerprint -` on the VCF `feed` gives as standard input.
+fn verb_on_stdin(prefix: &Path, feed: std::process::Stdio) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_bammetrics"))
+        .args([
+            "check-fingerprint",
+            "-",
+            "--observed-sample-alias",
+            "P0",
+            "--genotypes",
+            PEOPLE,
+            "-H",
+            MAP,
+            "-o",
+            &path(prefix),
+        ])
+        .current_dir(root())
+        .stdin(feed)
+        .output()
+        .expect("run bammetrics")
+}
+
+#[test]
+fn vcf_on_standard_input_equals_path() {
+    let dir = fresh_dir("vcf-stdin");
+    let by_path = dir.join("path");
+    let out = bammetrics(&[
+        "check-fingerprint",
+        PEOPLE,
+        "--observed-sample-alias",
+        "P0",
+        "--genotypes",
+        PEOPLE,
+        "-H",
+        MAP,
+        "-o",
+        &path(&by_path),
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(!rows(&summary(&by_path)).is_empty());
+
+    let redirected = dir.join("redirect");
+    let file = fs::File::open(root().join(PEOPLE)).expect("open VCF");
+    let out = verb_on_stdin(&redirected, file.into());
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_same_files(&by_path, &redirected);
+
+    let piped = dir.join("pipe");
+    let mut cat = Command::new("cat")
+        .arg(root().join(PEOPLE))
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("run cat");
+    let pipe = cat.stdout.take().expect("cat stdout");
+    let out = verb_on_stdin(&piped, pipe.into());
+    assert!(cat.wait().expect("cat").success());
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_same_files(&by_path, &piped);
+}

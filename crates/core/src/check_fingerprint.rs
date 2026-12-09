@@ -38,7 +38,7 @@ use crate::create_sequence_dictionary::file_uri;
 use crate::error::{Error, Result};
 use crate::fingerprint::matching::{MatchResults, best_match};
 use crate::fingerprint::reads::{ReadSink, fingerprint_reads};
-use crate::fingerprint::vcf_load::{load_vcf, vcf_sequences};
+use crate::fingerprint::vcf_load::{load_vcf, load_vcf_as, vcf_sequences};
 use crate::fingerprint::{Fingerprint, IdDetails};
 use crate::haplotype_map::{HaplotypeMap, Sequence};
 use crate::levels::read_groups;
@@ -46,6 +46,7 @@ use crate::locus::{Classic, Engine};
 use crate::metric::{MetricRow, MetricsOutput, ToolOutput, Value};
 use crate::pass::{self, Accumulator, Collector};
 use crate::registry::{Invocation, Opt, Tool};
+use crate::spill::TempDir;
 use crate::vcf::VcfReader;
 
 /// `CheckFingerprint.FINGERPRINT_SUMMARY_FILE_SUFFIX`.
@@ -729,14 +730,45 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
             build_check(opts, Arc::clone(&map), header, &uri)
         });
     }
-    check_vcf(&opts, &map)
+    let temp = TempDir::new(
+        inv.all("TMP_DIR").first().map(Path::new),
+        "check-fingerprint",
+    );
+    let read_from = spooled(Path::new(&opts.input), &temp)?;
+    check_vcf(&opts, &map, &read_from)
+}
+
+/// The file a VCF `INPUT` is read from: the input itself when it is a
+/// regular file, else (`-`, `/dev/stdin`, a pipe) a copy in `temp`, so
+/// the header read and the record read see the same bytes. `/dev/stdin`
+/// on a redirect is a regular file whose offset the first read moves, so
+/// every name under `/dev` is copied.
+fn spooled(input: &Path, temp: &TempDir) -> Result<PathBuf> {
+    let standard_input = input == Path::new("-");
+    let device = input.starts_with("/dev");
+    let regular = std::fs::metadata(input).is_ok_and(|m| m.is_file());
+    if !standard_input && !device && regular {
+        return Ok(input.to_path_buf());
+    }
+    let (path, mut file) = temp.create_file("input")?;
+    let copied = if standard_input {
+        std::io::copy(&mut std::io::stdin().lock(), &mut file)
+    } else {
+        std::fs::File::open(input).and_then(|mut source| std::io::copy(&mut source, &mut file))
+    };
+    copied.map_err(|source| Error::Input {
+        path: input.to_path_buf(),
+        source,
+    })?;
+    Ok(path)
 }
 
 /// `INPUT` a VCF: `checkFingerprintsFromPaths`, one result per sample of
 /// `INPUT`, the observed sample's fingerprint the only one with evidence.
-fn check_vcf(opts: &Options, map: &HaplotypeMap) -> Result<ToolOutput> {
+/// `read_from` holds the bytes of `INPUT` ([`spooled`]).
+fn check_vcf(opts: &Options, map: &HaplotypeMap, read_from: &Path) -> Result<ToolOutput> {
     let input = Path::new(&opts.input);
-    let reader = VcfReader::open(input)?;
+    let reader = VcfReader::open(read_from)?;
     let input_dictionary = reader.dictionary().map(|d| vcf_sequences(&d));
     let input_samples = reader.samples();
     drop(reader);
@@ -773,10 +805,11 @@ fn check_vcf(opts: &Options, map: &HaplotypeMap) -> Result<ToolOutput> {
         return Ok(not_found(opts));
     }
     let expected = load_vcf(&opts.genotypes, map, Some(&sample))?;
-    let observed: Vec<(Option<String>, Fingerprint)> = load_vcf(input, map, Some(&observed))?
-        .into_iter()
-        .map(|(_, fingerprint)| (None, fingerprint))
-        .collect();
+    let observed: Vec<(Option<String>, Fingerprint)> =
+        load_vcf_as(read_from, input, map, Some(&observed))?
+            .into_iter()
+            .map(|(_, fingerprint)| (None, fingerprint))
+            .collect();
     matched(&observed, &expected, &sample, map, opts)
 }
 
