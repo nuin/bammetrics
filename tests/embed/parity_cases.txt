@@ -1,4 +1,4 @@
-# 868 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 900 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -18,6 +18,7 @@ chain_check_fingerprint_insert_size
 chain_check_fingerprint_status
 chain_clean_sam
 chain_cram
+chain_crosscheck_fingerprints_insert_size
 chain_downsample_sam
 chain_dry_run
 chain_dry_run_add_or_replace_read_groups_sorted
@@ -170,6 +171,8 @@ error_chain_combine_genotyping_array_vcfs
 error_chain_combine_genotyping_array_vcfs_on_bam
 error_chain_convert_haplotype_database_to_vcf
 error_chain_cram_no_reference
+error_chain_crosscheck_second_input
+error_chain_crosscheck_vcf_stream
 error_chain_empty_prefix
 error_chain_empty_step
 error_chain_extract_sequences
@@ -326,6 +329,15 @@ error_cram_no_reference
 error_create_baf_regress_metrics_file_bad_row
 error_create_sequence_dictionary_exists
 error_create_verify_id_intensity_contamination_metrics_file_bad_llk
+error_crosscheck_bad_by
+error_crosscheck_cram_no_reference
+error_crosscheck_map_mutex
+error_crosscheck_mo_with_si
+error_crosscheck_no_sm
+error_crosscheck_require_index
+error_crosscheck_sample_map_dup
+error_crosscheck_sample_map_short
+error_crosscheck_threads_zero
 error_downsample_sam_accuracy
 error_downsample_sam_cram_output
 error_downsample_sam_probability
@@ -609,6 +621,25 @@ picard_create_baf_regress_metrics_file
 picard_create_sequence_dictionary
 picard_create_sequence_dictionary_options
 picard_create_verify_id_intensity_contamination_metrics_file
+picard_crosscheck_all_others
+picard_crosscheck_allow_duplicates
+picard_crosscheck_by_file
+picard_crosscheck_by_library
+picard_crosscheck_by_sample
+picard_crosscheck_empty_rg
+picard_crosscheck_errors_only
+picard_crosscheck_fingerprints
+picard_crosscheck_fingerprints_stdout
+picard_crosscheck_individual_map
+picard_crosscheck_lanes
+picard_crosscheck_list_file
+picard_crosscheck_no_valid_checks
+picard_crosscheck_nopu
+picard_crosscheck_rg20
+picard_crosscheck_sample_map
+picard_crosscheck_second_input
+picard_crosscheck_threads_4
+picard_crosscheck_vcf
 picard_downsample_sam
 picard_downsample_sam_again
 picard_downsample_sam_chained_index
@@ -846,6 +877,7 @@ picard_view_sam_intervals
 picard_view_sam_sam
 picard_wgs_metrics_cram
 plan_chain_check_fingerprint
+plan_chain_crosscheck_fingerprints
 plan_chain_materialize
 plan_chain_smdwmc
 plan_chain_umi_aware

@@ -688,6 +688,37 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "crosschecks the identity of read groups and samples as Picard's \
+             CrosscheckFingerprints does: every read group of each SAM, BAM or CRAM input and \
+             every sample of each VCF input is fingerprinted over the haplotype blocks of \
+             --haplotype-map, grouped by --crosscheck-by (READGROUP, LIBRARY, SAMPLE or FILE), \
+             and each group matched against every other, or against the groups of \
+             --second-input; one CrosscheckMetric row per pair to -o or standard output, the \
+             LODs as a matrix to --matrix-output. Exits 1 with no file when every LOD is 0, \
+             and 1 after the files when some pair did not relate as expected.",
+        ),
+        reads: &[
+            "HAPLOTYPE_MAP",
+            "INPUT_INDEX_MAP",
+            "INPUT_SAMPLE_MAP",
+            "INPUT_SAMPLE_FILE_MAP",
+            "SECOND_INPUT",
+            "SECOND_INPUT_INDEX_MAP",
+            "SECOND_INPUT_SAMPLE_MAP",
+            "SAMPLE_INDIVIDUAL_MAP",
+        ],
+        also_writes: &["MATRIX_OUTPUT"],
+        ..with_input(
+            verb(
+                "crosscheck-fingerprints",
+                "CrosscheckFingerprints",
+                Files::Single,
+            ),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \

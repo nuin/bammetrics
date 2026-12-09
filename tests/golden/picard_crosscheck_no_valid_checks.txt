@@ -1,0 +1,10 @@
+## argv
+CrosscheckFingerprints
+I=/tmp/bammetrics-golden-crosscheck/empty_rg.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/cc.txt
+MO=OUT/cc.matrix
+## exit
+1
+## stdout
+## stderr

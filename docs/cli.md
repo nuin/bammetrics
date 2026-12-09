@@ -3663,6 +3663,44 @@ Picard 3.5.0's `CheckFingerprint`: is the input the person the genotypes say it 
   returns one row per file and raises nothing for the exit codes; a chain `Run.exit_code`
   holds them.
 
+### crosscheck-fingerprints
+
+```bash
+bammetrics crosscheck-fingerprints a.bam b.bam -H map.haplotype_map.txt -o cc.txt
+bammetrics CrosscheckFingerprints I=a.bam I=b.bam H=map.haplotype_map.txt CROSSCHECK_BY=LIBRARY O=cc.txt
+bammetrics crosscheck-fingerprints a.bam --second-input calls.vcf -H map.txt -o cc.txt
+bammetrics chain sample.bam -o out/s + crosscheck-fingerprints -H map.txt + insert-size
+```
+
+Picard 3.5.0's `CrosscheckFingerprints`: do the read groups, libraries, samples or files come
+from the individuals their sample names say?
+
+- Each input is reads when its name ends `.bam`, `.sam` or `.cram` (a CRAM with `-R`), a VCF
+  when it ends `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf`, and otherwise a list of such paths, one
+  per line. Every read group of a SAM, BAM or CRAM and every sample of a VCF is fingerprinted
+  over the haplotype blocks of `--haplotype-map`; `--num-threads` files at once, with the same
+  output for any count.
+- `--crosscheck-by` groups the fingerprints by `READGROUP` (the `PU`, the default), `LIBRARY`
+  (`SAMPLE::LIBRARY`), `SAMPLE` or `FILE`, and each group is matched against every group: one
+  `CrosscheckMetric` row per pair, in Picard's order, to `-o` or standard output. A pair whose
+  samples (or individuals, `--sample-individual-map`) agree is expected to match;
+  `--lod-threshold` sets the line. `--matrix-output` writes the LODs as a tab-separated matrix
+  (`NumberFormat` of `en_US`, at most 4 fraction digits).
+- `--second-input` matches `INPUT` against a second set: by sample (`CHECK_SAME_SAMPLE`, the
+  default, which groups by `SAMPLE`) or every group against every group
+  (`--crosscheck-mode CHECK_ALL_OTHERS`). `--input-sample-map`, `--input-sample-file-map` and
+  `--second-input-sample-map` rename samples first.
+- When every LOD is 0 no file is written and the command exits 1
+  (`--exit-code-when-no-valid-checks`); when some pair did not relate as expected the files are
+  written and the command exits 1 (`--exit-code-when-mismatch`). Picard's log lines are not
+  printed.
+- Under `--validation-stringency LENIENT` or `SILENT`, reads without `RG` feed one more
+  read group, `<UNKNOWN>`; `STRICT` fails on them. `--allow-duplicate-reads` counts duplicate and
+  supplementary reads.
+- A chain tap on a BAM stream when the stream is its one input: a further input,
+  `--second-input`, the index maps, `--input-sample-file-map` and `--require-index-files` are
+  refused before the first read. Refused on a VCF stream. The chain exits with the tap's code.
+
 ### report
 
 ```bash

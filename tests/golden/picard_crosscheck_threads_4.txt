@@ -1,0 +1,60 @@
+## argv
+CrosscheckFingerprints
+I=/tmp/bammetrics-golden-crosscheck/p0.bam
+I=/tmp/bammetrics-golden-crosscheck/p1.bam
+I=/tmp/bammetrics-golden-crosscheck/mix.bam
+I=/tmp/bammetrics-golden-crosscheck/rg20.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+CROSSCHECK_BY=LIBRARY
+NUM_THREADS=4
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+## file cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam INPUT=/tmp/bammetrics-golden-crosscheck/p1.bam INPUT=/tmp/bammetrics-golden-crosscheck/mix.bam INPUT=/tmp/bammetrics-golden-crosscheck/rg20.bam HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt CROSSCHECK_BY=LIBRARY NUM_THREADS=4 OUTPUT=OUT/cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.CrosscheckMetric
+LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+P0::libmix	P0::libmix	EXPECTED_MATCH	LIBRARY	3.610811	3.465182	3.465182	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+P0::libmix	P1::lib1	EXPECTED_MISMATCH	LIBRARY	-2.744049	-2.543179	2.088755	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+P0::libmix	P0::lib1	UNEXPECTED_MISMATCH	LIBRARY	-0.644215	-0.765603	0.859561	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::libmix	P0::lib0	UNEXPECTED_MISMATCH	LIBRARY	-9.846931	-8.953278	0.398271	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>
+P0::libmix	P0::lib2	UNEXPECTED_MISMATCH	LIBRARY	-6.1815	-5.991282	-0.065725	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::libmix	P0::lib3	UNEXPECTED_MISMATCH	LIBRARY	-3.287315	-3.299044	-0.053167	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P1::lib1	P0::libmix	EXPECTED_MISMATCH	LIBRARY	-2.744049	2.088755	-2.543179	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+P1::lib1	P1::lib1	EXPECTED_MATCH	LIBRARY	5.605061	4.409002	4.409002	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+P1::lib1	P0::lib1	EXPECTED_MISMATCH	LIBRARY	-3.710137	-1.415773	-2.206404	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P1::lib1	P0::lib0	EXPECTED_MISMATCH	LIBRARY	-15.746121	-10.264992	-6.363868	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>
+P1::lib1	P0::lib2	EXPECTED_MISMATCH	LIBRARY	-8.504538	-5.720353	-3.100326	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P1::lib1	P0::lib3	EXPECTED_MISMATCH	LIBRARY	-6.278573	-3.686633	-2.969885	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib1	P0::libmix	UNEXPECTED_MISMATCH	LIBRARY	-0.644215	0.859561	-0.765603	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+P0::lib1	P1::lib1	EXPECTED_MISMATCH	LIBRARY	-3.710137	-2.206404	-1.415773	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+P0::lib1	P0::lib1	EXPECTED_MATCH	LIBRARY	3.150133	2.716624	2.716624	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib1	P0::lib0	EXPECTED_MATCH	LIBRARY	3.261004	2.797606	2.703735	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>
+P0::lib1	P0::lib2	EXPECTED_MATCH	LIBRARY	2.253207	1.800916	2.129187	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib1	P0::lib3	EXPECTED_MATCH	LIBRARY	2.394742	1.953348	1.916325	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib0	P0::libmix	UNEXPECTED_MISMATCH	LIBRARY	-9.846931	0.398271	-8.953278	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+P0::lib0	P1::lib1	EXPECTED_MISMATCH	LIBRARY	-15.746121	-6.363868	-10.264992	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+P0::lib0	P0::lib1	EXPECTED_MATCH	LIBRARY	3.261004	2.703735	2.797606	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib0	P0::lib0	EXPECTED_MATCH	LIBRARY	4.184557	3.402999	3.402999	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>
+P0::lib0	P0::lib2	EXPECTED_MATCH	LIBRARY	3.107122	2.371848	2.799328	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib0	P0::lib3	EXPECTED_MATCH	LIBRARY	3.18507	2.475183	2.558719	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib2	P0::libmix	UNEXPECTED_MISMATCH	LIBRARY	-6.1815	-0.065725	-5.991282	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+P0::lib2	P1::lib1	EXPECTED_MISMATCH	LIBRARY	-8.504538	-3.100326	-5.720353	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+P0::lib2	P0::lib1	EXPECTED_MATCH	LIBRARY	2.253207	2.129187	1.800916	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib2	P0::lib0	EXPECTED_MATCH	LIBRARY	3.107122	2.799328	2.371848	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>
+P0::lib2	P0::lib2	EXPECTED_MATCH	LIBRARY	4.077191	3.179643	3.179643	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib2	P0::lib3	EXPECTED_MATCH	LIBRARY	3.112911	2.475548	2.513462	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib3	P0::libmix	UNEXPECTED_MISMATCH	LIBRARY	-3.287315	-0.053167	-3.299044	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+P0::lib3	P1::lib1	EXPECTED_MISMATCH	LIBRARY	-6.278573	-2.969885	-3.686633	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+P0::lib3	P0::lib1	EXPECTED_MATCH	LIBRARY	2.394742	1.916325	1.953348	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib1	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib3	P0::lib0	EXPECTED_MATCH	LIBRARY	3.18507	2.558719	2.475183	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	<MULTIPLE_VALUES>	-2147483648	<MULTIPLE_VALUES>	lib0	P0	<MULTIPLE_VALUES>
+P0::lib3	P0::lib2	EXPECTED_MATCH	LIBRARY	3.112911	2.513462	2.475548	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib2	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+P0::lib3	P0::lib3	EXPECTED_MATCH	LIBRARY	3.147844	2.569377	2.569377	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam	FC4	-2147483648		lib3	P0	file:///tmp/bammetrics-golden-crosscheck/rg20.bam
+
+

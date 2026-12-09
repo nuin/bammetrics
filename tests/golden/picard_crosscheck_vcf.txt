@@ -1,0 +1,34 @@
+## argv
+CrosscheckFingerprints
+I=/tmp/bammetrics-golden-crosscheck/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/cc.txt
+MO=OUT/cc.matrix
+## exit
+0
+## stdout
+## stderr
+## file cc.matrix
+READGROUP	-889010922	-889010924	-889010923
+-889010922	5.1155	-5.2443	-10.898
+-889010924	-5.2443	4.1204	-9.3818
+-889010923	-10.898	-9.3818	4.8324
+## file cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/cc.txt MATRIX_OUTPUT=OUT/cc.matrix
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.CrosscheckMetric
+LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+-889010922	-889010922	EXPECTED_MATCH	READGROUP	5.115492	4.135273	4.135273					P2	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P2	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+-889010922	-889010924	EXPECTED_MISMATCH	READGROUP	-5.244253	-2.822016	-3.177952					P2	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P0	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+-889010922	-889010923	EXPECTED_MISMATCH	READGROUP	-10.897966	-5.343046	-7.118579					P2	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P1	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+-889010924	-889010922	EXPECTED_MISMATCH	READGROUP	-5.244253	-3.177952	-2.822016					P0	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P2	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+-889010924	-889010924	EXPECTED_MATCH	READGROUP	4.120411	3.340421	3.340421					P0	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P0	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+-889010924	-889010923	EXPECTED_MISMATCH	READGROUP	-9.381792	-3.999733	-4.993661					P0	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P1	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+-889010923	-889010922	EXPECTED_MISMATCH	READGROUP	-10.897966	-7.118579	-5.343046					P1	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P2	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+-889010923	-889010924	EXPECTED_MISMATCH	READGROUP	-9.381792	-4.993661	-3.999733					P1	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P0	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+-889010923	-889010923	EXPECTED_MATCH	READGROUP	4.832382	3.845603	3.845603					P1	file:///tmp/bammetrics-golden-crosscheck/people.vcf					P1	file:///tmp/bammetrics-golden-crosscheck/people.vcf
+
+

@@ -1,0 +1,26 @@
+## argv
+CrosscheckFingerprints
+I=/tmp/bammetrics-golden-crosscheck/p0.bam
+I=/tmp/bammetrics-golden-crosscheck/p1.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+CROSSCHECK_BY=SAMPLE
+SAMPLE_INDIVIDUAL_MAP=tests/data/fingerprint/individual_map.tsv
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+## file cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam INPUT=/tmp/bammetrics-golden-crosscheck/p1.bam HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt CROSSCHECK_BY=SAMPLE SAMPLE_INDIVIDUAL_MAP=tests/data/fingerprint/individual_map.tsv OUTPUT=OUT/cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.CrosscheckMetric
+LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+P1	P1	EXPECTED_MATCH	SAMPLE	5.605061	4.409002	4.409002	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+P1	P0	UNEXPECTED_MISMATCH	SAMPLE	-15.14648	-9.539353	-6.469416	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+P0	P1	UNEXPECTED_MISMATCH	SAMPLE	-15.14648	-6.469416	-9.539353	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+P0	P0	EXPECTED_MATCH	SAMPLE	4.16598	3.389475	3.389475	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+
+

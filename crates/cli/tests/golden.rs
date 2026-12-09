@@ -342,6 +342,11 @@ fn documented_check_fingerprint_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_crosscheck_commands_on_the_fixtures() {
+    check(CROSSCHECK_CASES);
+}
+
+#[test]
 fn documented_fastq_chain_commands_on_the_fixtures() {
     check(FASTQ_CHAIN_CASES);
 }
@@ -515,6 +520,7 @@ fn case_names_are_unique() {
         .chain(REPLICATE_CASES)
         .chain(HAPLOTYPE_MAP_CASES)
         .chain(FINGERPRINT_CASES)
+        .chain(CROSSCHECK_CASES)
         .chain(FASTQ_CHAIN_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)

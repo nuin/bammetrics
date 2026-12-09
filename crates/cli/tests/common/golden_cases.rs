@@ -160,6 +160,25 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("HM_LIFT_DICT", "tests/data/fingerprint/lift_target.dict"),
     ("FP_P0_CRAM", "tests/data/fingerprint/p0.cram"),
     ("FP_P0", "tests/data/fingerprint/p0.bam"),
+    ("FP_P0_NOIDX", "tests/data/fingerprint/p0_noidx.bam"),
+    ("FP_NOSM", "tests/data/fingerprint/nosm.bam"),
+    ("FP_SAMPLE_MAP", "tests/data/fingerprint/sample_map.tsv"),
+    (
+        "FP_SAMPLE_MAP_SHORT",
+        "tests/data/fingerprint/sample_map_short.tsv",
+    ),
+    (
+        "FP_SAMPLE_MAP_DUP",
+        "tests/data/fingerprint/sample_map_dup.tsv",
+    ),
+    (
+        "FP_SAMPLE_FILE_MAP",
+        "tests/data/fingerprint/sample_file_map.tsv",
+    ),
+    (
+        "FP_INDIVIDUAL_MAP",
+        "tests/data/fingerprint/individual_map.tsv",
+    ),
     ("FP_P1", "tests/data/fingerprint/p1.bam"),
     ("FP_NORG", "tests/data/fingerprint/norg.bam"),
     ("FP_QUERYNAME", "tests/data/fingerprint/queryname.bam"),
@@ -2027,6 +2046,49 @@ pub const FINGERPRINT_CASES: &[Case] = &[
     case!("error_chain_check_fingerprint_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "check-fingerprint", "--genotypes", "FP_PEOPLE", "-H", "HM_MAP"),
 ];
 
+/// `CrosscheckFingerprints` (wave W27, tool 108) on tests/data/fingerprint.
+/// Picard orders the rows by a hash of each input's file URI and prints the
+/// URI, so every case with rows reads its inputs from [`FIXED_DIR`]
+/// (`CC_*`).
+#[rustfmt::skip]
+pub const CROSSCHECK_CASES: &[Case] = &[
+    case!("picard_crosscheck_fingerprints", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "H=HM_MAP", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_fingerprints_stdout", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "H=HM_MAP"),
+    case!("verb_crosscheck_fingerprints", "crosscheck-fingerprints", "CC_P0", "CC_P1", "-H", "HM_MAP", "-o", "OUT/cc.txt"),
+    case!("verb_crosscheck_fingerprints_json", "crosscheck-fingerprints", "CC_P0", "CC_P1", "--haplotype-map", "HM_MAP", "--format", "picard,json", "-o", "OUT/cc.txt"),
+    case!("picard_crosscheck_by_library", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "I=CC_MIX", "H=HM_MAP", "CROSSCHECK_BY=LIBRARY", "O=OUT/cc.txt", "MO=OUT/cc.matrix"),
+    case!("picard_crosscheck_by_sample", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "I=CC_MIX", "H=HM_MAP", "CROSSCHECK_BY=SAMPLE", "O=OUT/cc.txt", "MO=OUT/cc.matrix"),
+    case!("picard_crosscheck_by_file", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "I=CC_MIX", "H=HM_MAP", "CROSSCHECK_BY=FILE", "O=OUT/cc.txt", "MO=OUT/cc.matrix"),
+    case!("picard_crosscheck_rg20", "CrosscheckFingerprints", "I=CC_RG20", "H=HM_MAP", "CROSSCHECK_BY=READGROUP", "O=OUT/cc.txt", "MO=OUT/cc.matrix"),
+    case!("picard_crosscheck_lanes", "CrosscheckFingerprints", "I=CC_LANES", "H=HM_MAP", "CROSSCHECK_BY=SAMPLE", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_nopu", "CrosscheckFingerprints", "I=CC_NOPU", "H=HM_MAP", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_vcf", "CrosscheckFingerprints", "I=CC_PEOPLE", "H=HM_MAP", "O=OUT/cc.txt", "MO=OUT/cc.matrix"),
+    case!("picard_crosscheck_second_input", "CrosscheckFingerprints", "I=CC_P0", "SI=CC_PEOPLE", "H=HM_MAP", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_all_others", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "SI=CC_PEOPLE_PL", "H=HM_MAP", "CROSSCHECK_MODE=CHECK_ALL_OTHERS", "CROSSCHECK_BY=SAMPLE", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_list_file", "CrosscheckFingerprints", "I=CC_LIST", "H=HM_MAP", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_sample_map", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "H=HM_MAP", "CROSSCHECK_BY=SAMPLE", "INPUT_SAMPLE_MAP=FP_SAMPLE_MAP", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_individual_map", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "H=HM_MAP", "CROSSCHECK_BY=SAMPLE", "SAMPLE_INDIVIDUAL_MAP=FP_INDIVIDUAL_MAP", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_errors_only", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "I=CC_MIX", "H=HM_MAP", "OUTPUT_ERRORS_ONLY=true", "EXPECT_ALL_GROUPS_TO_MATCH=true", "EXIT_CODE_WHEN_MISMATCH=7", "O=OUT/cc.txt", "MO=OUT/cc.matrix"),
+    case!("picard_crosscheck_empty_rg", "CrosscheckFingerprints", "I=CC_EMPTY", "I=CC_P0", "H=HM_MAP", "O=OUT/cc.txt", "MO=OUT/cc.matrix"),
+    case!("picard_crosscheck_no_valid_checks", "CrosscheckFingerprints", "I=CC_EMPTY", "H=HM_MAP", "O=OUT/cc.txt", "MO=OUT/cc.matrix"),
+    case!("picard_crosscheck_allow_duplicates", "CrosscheckFingerprints", "I=CC_DUPS", "I=CC_P1", "H=HM_MAP", "ALLOW_DUPLICATE_READS=true", "O=OUT/cc.txt"),
+    case!("picard_crosscheck_threads_4", "CrosscheckFingerprints", "I=CC_P0", "I=CC_P1", "I=CC_MIX", "I=CC_RG20", "H=HM_MAP", "CROSSCHECK_BY=LIBRARY", "NUM_THREADS=4", "O=OUT/cc.txt"),
+    case!("chain_crosscheck_fingerprints_insert_size", "chain", "CC_P0", "-o", "OUT/c", "+", "crosscheck-fingerprints", "-H", "HM_MAP", "--matrix-output", "OUT/c.matrix", "+", "insert-size"),
+    case!("plan_chain_crosscheck_fingerprints", "chain", "CC_P0", "--dry-run", "-o", "OUT/c", "+", "crosscheck-fingerprints", "-H", "HM_MAP", "+", "insert-size"),
+    case!("error_crosscheck_cram_no_reference", "CrosscheckFingerprints", "I=FP_P0_CRAM", "H=HM_MAP", "O=OUT/cc.txt"),
+    case!("error_crosscheck_mo_with_si", "CrosscheckFingerprints", "I=FP_P0", "SI=FP_PEOPLE", "H=HM_MAP", "MO=OUT/m.txt", "O=OUT/cc.txt"),
+    case!("error_crosscheck_map_mutex", "CrosscheckFingerprints", "I=FP_P0", "H=HM_MAP", "INPUT_SAMPLE_MAP=FP_SAMPLE_MAP", "INPUT_SAMPLE_FILE_MAP=FP_SAMPLE_FILE_MAP", "O=OUT/cc.txt"),
+    case!("error_crosscheck_bad_by", "CrosscheckFingerprints", "I=FP_P0", "H=HM_MAP", "CROSSCHECK_BY=PU", "O=OUT/cc.txt"),
+    case!("error_crosscheck_threads_zero", "CrosscheckFingerprints", "I=FP_P0", "H=HM_MAP", "NUM_THREADS=0", "O=OUT/cc.txt"),
+    case!("error_crosscheck_sample_map_short", "CrosscheckFingerprints", "I=FP_P0", "H=HM_MAP", "INPUT_SAMPLE_MAP=FP_SAMPLE_MAP_SHORT", "O=OUT/cc.txt"),
+    case!("error_crosscheck_sample_map_dup", "CrosscheckFingerprints", "I=FP_P0", "H=HM_MAP", "INPUT_SAMPLE_MAP=FP_SAMPLE_MAP_DUP", "O=OUT/cc.txt"),
+    case!("error_crosscheck_require_index", "CrosscheckFingerprints", "I=FP_P0_NOIDX", "H=HM_MAP", "REQUIRE_INDEX_FILES=true", "O=OUT/cc.txt"),
+    case!("error_crosscheck_no_sm", "CrosscheckFingerprints", "I=FP_NOSM", "H=HM_MAP", "O=OUT/cc.txt"),
+    case!("error_verb_crosscheck_bad_mode", "crosscheck-fingerprints", "FP_P0", "-H", "HM_MAP", "--crosscheck-mode", "BOGUS", "-o", "OUT/cc.txt"),
+    case!("error_chain_crosscheck_second_input", "chain", "FP_P0", "-o", "OUT/c", "+", "crosscheck-fingerprints", "-H", "HM_MAP", "--second-input", "FP_PEOPLE"),
+    case!("error_chain_crosscheck_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "crosscheck-fingerprints", "-H", "HM_MAP"),
+];
+
 /// The FASTQ side of `chain` (wave W22, docs/chaining.md section 38): a
 /// FASTQ source read by `fastq-to-sam`, `revert-sam` as a transform, the
 /// `sam-to-fastq` sinks, and each refusal.
@@ -2280,6 +2342,71 @@ pub fn binary() -> PathBuf {
     )
 }
 
+/// The directory the [`FIXED_FIXTURES`] are copied to: Picard orders
+/// CrosscheckFingerprints' rows by a hash of each input's file URI, which
+/// the rows also print, so those cases read their inputs at one absolute
+/// path in every checkout.
+pub const FIXED_DIR: &str = "/tmp/bammetrics-golden-crosscheck";
+
+/// Fixtures read from [`FIXED_DIR`]: the name, the committed file copied
+/// there (its file name kept), or `None` for the list file written there.
+pub const FIXED_FIXTURES: &[(&str, Option<&str>)] = &[
+    ("CC_P0", Some("tests/data/fingerprint/p0.bam")),
+    ("CC_P1", Some("tests/data/fingerprint/p1.bam")),
+    ("CC_MIX", Some("tests/data/fingerprint/mix.bam")),
+    ("CC_RG20", Some("tests/data/fingerprint/rg20.bam")),
+    ("CC_LANES", Some("tests/data/fingerprint/lanes.bam")),
+    ("CC_NOPU", Some("tests/data/fingerprint/nopu.bam")),
+    ("CC_EMPTY", Some("tests/data/fingerprint/empty_rg.bam")),
+    ("CC_DUPS", Some("tests/data/fingerprint/dups.bam")),
+    ("CC_PEOPLE", Some("tests/data/fingerprint/people.vcf")),
+    (
+        "CC_PEOPLE_PL",
+        Some("tests/data/fingerprint/people_pl.vcf.gz"),
+    ),
+    // tests/data/fingerprint/inputs.list with the fixed paths.
+    ("CC_LIST", None),
+];
+
+/// Write `bytes` at `path` unless a file of the same bytes is there: under
+/// a name of this process, renamed into place, so parallel runs never see
+/// half a file.
+fn place(path: &Path, bytes: &[u8]) {
+    if fs::read(path).is_ok_and(|held| held == bytes) {
+        return;
+    }
+    fs::create_dir_all(FIXED_DIR).expect("fixed fixture directory");
+    let partial = path.with_extension(format!("part{}", std::process::id()));
+    fs::write(&partial, bytes).expect("fixed fixture copy");
+    fs::rename(&partial, path).expect("fixed fixture rename");
+}
+
+/// The path of fixed fixture `name`, copied or written there first.
+fn fixed(name: &str) -> Option<String> {
+    let (_, source) = FIXED_FIXTURES.iter().find(|(n, _)| *n == name)?;
+    let target = |source: &str| {
+        let file = Path::new(source).file_name().expect("file name");
+        Path::new(FIXED_DIR).join(file)
+    };
+    let copy = |source: &str| {
+        let path = target(source);
+        place(&path, &fs::read(root().join(source)).expect("fixture"));
+        path
+    };
+    let path = match source {
+        Some(source) => copy(source),
+        None => {
+            let p0 = copy("tests/data/fingerprint/p0.bam");
+            let p1 = copy("tests/data/fingerprint/p1.bam");
+            let path = Path::new(FIXED_DIR).join("inputs.list");
+            let text = format!("{}\n\n{}\n", p0.display(), p1.display());
+            place(&path, text.as_bytes());
+            path
+        }
+    };
+    Some(path.display().to_string())
+}
+
 /// `arg` with each fixture name (whole, or after a `KEY=`) replaced by its
 /// path under `base` (empty for the repository root as working directory),
 /// and `OUT` by the case's output directory.
@@ -2288,6 +2415,12 @@ pub fn resolve(arg: &str, out: &str, base: &str) -> String {
         Some((k, t)) => (Some(k), t),
         None => (None, arg),
     };
+    if let Some(path) = fixed(token) {
+        return match key {
+            Some(key) => format!("{key}={path}"),
+            None => path,
+        };
+    }
     let path = FIXTURES
         .iter()
         .chain(T1_FIXTURES)
@@ -3011,6 +3144,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         REPLICATE_CASES,
         HAPLOTYPE_MAP_CASES,
         FINGERPRINT_CASES,
+        CROSSCHECK_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

@@ -1,0 +1,16 @@
+## argv
+chain
+tests/data/fingerprint/people.vcf
+-o
+OUT/c
++
+crosscheck-fingerprints
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (crosscheck-fingerprints): crosscheck-fingerprints reads a BAM stream in a chain; run it on its own for a VCF INPUT
+  run it on its own: bammetrics crosscheck-fingerprints calls.vcf -H MAP
+  the steps: bammetrics chain --help

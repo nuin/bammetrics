@@ -759,6 +759,21 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("MINIMUM_GQ", "99")),
             picard_outputs: single,
         },
+        Case {
+            verb: "crosscheck-fingerprints",
+            class: "CrosscheckFingerprints",
+            verb_args: strings(&[
+                "tests/data/fingerprint/p0.bam",
+                "--haplotype-map",
+                "tests/data/fingerprint/map.haplotype_map.txt",
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/p0.bam",
+                "H=tests/data/fingerprint/map.haplotype_map.txt",
+            ]),
+            option: Some(("LOSS_OF_HET_RATE", "0.25")),
+            picard_outputs: single,
+        },
         // METRICS_FILE_PREFIX is the prefix of the two files.
         Case {
             verb: "rrbs",
@@ -1303,7 +1318,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 107);
+    assert_eq!(classes.len(), 108);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

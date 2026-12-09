@@ -949,3 +949,22 @@ picard.analysis.FingerprintingDetailMetrics	OBSERVED_GENOTYPE	string	The most li
 picard.analysis.FingerprintingDetailMetrics	LOD	float	Log10 odds of the most likely observed genotype against the second most likely.
 picard.analysis.FingerprintingDetailMetrics	OBS_A	int	Bases that showed the SNP's first allele (one base per read name, quality 20 or more); 0 for a VCF input.
 picard.analysis.FingerprintingDetailMetrics	OBS_B	int	Bases that showed the SNP's second allele; 0 for a VCF input.
+picard.fingerprint.CrosscheckMetric	LEFT_GROUP_VALUE	string	The group of the left side: the PU (READGROUP), SAMPLE::LIBRARY (LIBRARY), FILE::SAMPLE (FILE) or the sample (SAMPLE); the hash code of the details for a group with no PU.
+picard.fingerprint.CrosscheckMetric	RIGHT_GROUP_VALUE	string	The group of the right side, in the form of LEFT_GROUP_VALUE.
+picard.fingerprint.CrosscheckMetric	RESULT	string	EXPECTED_MATCH, EXPECTED_MISMATCH, UNEXPECTED_MATCH, UNEXPECTED_MISMATCH or INCONCLUSIVE: LOD_SCORE against LOD_THRESHOLD, for a pair expected to match when the two sides share a sample (or an individual).
+picard.fingerprint.CrosscheckMetric	DATA_TYPE	string	The unit compared: FILE, SAMPLE, LIBRARY or READGROUP.
+picard.fingerprint.CrosscheckMetric	LOD_SCORE	float	Log10 of the likelihood that the two groups come from one individual over the likelihood that they come from two, summed over the haplotype blocks both hold.
+picard.fingerprint.CrosscheckMetric	LOD_SCORE_TUMOR_NORMAL	float	LOD_SCORE with the left group read as a tumor that may have lost heterozygosity (LOSS_OF_HET_RATE); 0 without CALCULATE_TUMOR_AWARE_RESULTS.
+picard.fingerprint.CrosscheckMetric	LOD_SCORE_NORMAL_TUMOR	float	LOD_SCORE with the right group read as the tumor; 0 without CALCULATE_TUMOR_AWARE_RESULTS.
+picard.fingerprint.CrosscheckMetric	LEFT_RUN_BARCODE	string	The run barcode of the left group: the PU before its first dot; ? for a PU of another shape, empty for a VCF sample, <MULTIPLE_VALUES> for a group of several.
+picard.fingerprint.CrosscheckMetric	LEFT_LANE	int	The lane of the left group: the second piece of the PU; -1 when there is none, empty for a VCF sample, -2147483648 for a group of several lanes.
+picard.fingerprint.CrosscheckMetric	LEFT_MOLECULAR_BARCODE_SEQUENCE	string	The molecular barcode of the left group: the third piece of the PU, empty with two pieces; ? for a PU of another shape.
+picard.fingerprint.CrosscheckMetric	LEFT_LIBRARY	string	The library (LB) of the left group; <MULTIPLE_VALUES> for a group of several.
+picard.fingerprint.CrosscheckMetric	LEFT_SAMPLE	string	The sample (SM, or the VCF sample, after the sample maps) of the left group; <MULTIPLE_VALUES> for a group of several.
+picard.fingerprint.CrosscheckMetric	LEFT_FILE	string	The file URI of the left group; <MULTIPLE_VALUES> for a group of several files.
+picard.fingerprint.CrosscheckMetric	RIGHT_RUN_BARCODE	string	The run barcode of the right group, as LEFT_RUN_BARCODE.
+picard.fingerprint.CrosscheckMetric	RIGHT_LANE	int	The lane of the right group, as LEFT_LANE.
+picard.fingerprint.CrosscheckMetric	RIGHT_MOLECULAR_BARCODE_SEQUENCE	string	The molecular barcode of the right group, as LEFT_MOLECULAR_BARCODE_SEQUENCE.
+picard.fingerprint.CrosscheckMetric	RIGHT_LIBRARY	string	The library of the right group, as LEFT_LIBRARY.
+picard.fingerprint.CrosscheckMetric	RIGHT_SAMPLE	string	The sample of the right group, as LEFT_SAMPLE.
+picard.fingerprint.CrosscheckMetric	RIGHT_FILE	string	The file URI of the right group, as LEFT_FILE.

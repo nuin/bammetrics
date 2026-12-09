@@ -212,6 +212,11 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
             ("DETAIL_OUTPUT", ".fingerprinting_detail_metrics"),
         ],
     ),
+    // The name of Picard's usage example.
+    (
+        "CrosscheckFingerprints",
+        &[("OUTPUT", ".crosscheck_metrics")],
+    ),
     (
         "SplitVcfs",
         &[

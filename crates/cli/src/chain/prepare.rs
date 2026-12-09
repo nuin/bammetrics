@@ -861,6 +861,10 @@ fn file_kind(tool: &Tool, option: &str) -> &'static str {
         .any(|(name, _)| *name == option);
     match option {
         "GAPS_FILE" => "gaps",
+        // CrosscheckFingerprints' matrix is text, not a metrics file.
+        "MATRIX_OUTPUT" if tool.name == bammetrics_core::crosscheck_fingerprints::TOOL.name => {
+            "file"
+        }
         _ if in_table
             || option == tool.output_name()
             || matches!(option, "UMI_METRICS_FILE" | "MATRIX_OUTPUT") =>

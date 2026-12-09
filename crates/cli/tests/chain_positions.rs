@@ -234,6 +234,16 @@ const CASES: &[Case] = &[
         ],
         Out::Prefix,
     ),
+    case(
+        "CrosscheckFingerprints",
+        "crosscheck-fingerprints",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+        ],
+        Out::File,
+    ),
     // Transforms.
     case(
         "MarkDuplicates",
@@ -704,6 +714,25 @@ fn body(path: &Path) -> String {
         .collect()
 }
 
+/// The lines of a text file without its `StringHeader` lines, sorted;
+/// with `blank_files`, a `CrosscheckMetric` row's `LEFT_FILE` and
+/// `RIGHT_FILE` emptied.
+fn sorted_rows(path: &Path, blank_files: bool) -> Vec<String> {
+    let mut lines: Vec<String> = body(path)
+        .lines()
+        .map(|line| {
+            let mut fields: Vec<&str> = line.split('\t').collect();
+            if blank_files && fields.len() == 19 {
+                fields[12] = "";
+                fields[18] = "";
+            }
+            fields.join("\t")
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
 /// The header lines of a BAM without the `CL` field of `@PG`, and every
 /// record as bytes.
 fn bam(path: &Path) -> (Vec<String>, Vec<RawRecord>) {
@@ -877,6 +906,12 @@ fn staged(case: &Case, dir: &Path, before: usize, after: usize, refflat: &Path) 
 /// The differences between a chained and a staged output, as text.
 fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
     match case.out {
+        // Picard orders the read groups by a hash of the input's file URI,
+        // which LEFT_FILE and RIGHT_FILE print: the staged run reads in.bam,
+        // the chain the source.
+        Out::File if case.class == "CrosscheckFingerprints" => (sorted_rows(chained, true)
+            != sorted_rows(staged, true))
+        .then(|| "the files differ".to_owned()),
         Out::File => (body(chained) != body(staged)).then(|| "the files differ".to_owned()),
         Out::Bam => (bam(chained) != bam(staged)).then(|| "the BAMs differ".to_owned()),
         Out::Fastq => {
@@ -933,12 +968,7 @@ fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
                     // Picard orders the read groups by a hash of the input's
                     // file URI: the staged run reads in.bam, the chain the
                     // source, so the rows are compared as sorted lines.
-                    let sorted = |p: &Path| {
-                        let mut lines: Vec<String> = body(p).lines().map(str::to_owned).collect();
-                        lines.sort();
-                        lines
-                    };
-                    sorted(&a) == sorted(&b)
+                    sorted_rows(&a, false) == sorted_rows(&b, false)
                 } else {
                     name.ends_with(".bai") || name.ends_with(".md5") || body(&a) == body(&b)
                 };
@@ -995,7 +1025,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (62, 45));
+    assert_eq!((CASES.len(), REFUSED.len()), (63, 45));
 }
 
 /// Every output a case names lands in the run's directory, where the

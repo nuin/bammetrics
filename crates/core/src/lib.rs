@@ -39,6 +39,7 @@ pub mod coverage_gaps;
 pub mod cram;
 pub mod cram_writer;
 pub mod create_sequence_dictionary;
+pub mod crosscheck_fingerprints;
 pub mod cycle;
 pub mod doctor;
 pub mod downsample_sam;
