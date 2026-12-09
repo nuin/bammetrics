@@ -1,6 +1,6 @@
-// Writes crates/core/src/java_math/jvm.tsv: the bits of Math.log10(x) and
-// Math.pow(10, x) for seeded inputs x, which crates/core/src/java_math.rs must
-// equal bit for bit (java_math::tests::jvm_table). Run with the JVM the
+// Writes crates/core/src/java_math/jvm.tsv: the bits of Math.log10(x),
+// Math.pow(10, x) and Math.log(x) for seeded inputs x, which crates/core/src/java_math.rs must
+// equal bit for bit (java_math::tests::jvm_table and log_table). Run with the JVM the
 // `picard` wrapper uses:
 //   /opt/homebrew/opt/openjdk/bin/java tests/data/JavaMath.java 2626 20000 > crates/core/src/java_math/jvm.tsv
 //
@@ -20,7 +20,8 @@
 // with StrictMath and Double.parseDouble, so both passes see the same values.
 //
 // Lines: a header, then x, log10 interpreted, pow interpreted, log10 compiled,
-// pow compiled, each as the 16 hex digits of Double.doubleToRawLongBits.
+// pow compiled, log interpreted, log compiled, each as the 16 hex digits of
+// Double.doubleToRawLongBits.
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -33,7 +34,8 @@ public class JavaMath {
         if (args.length > 2 && args[2].equals("--interpreted")) {
             StringBuilder out = new StringBuilder();
             for (double x : xs) {
-                out.append(hex(Math.log10(x))).append('\t').append(hex(Math.pow(10d, x))).append('\n');
+                out.append(hex(Math.log10(x))).append('\t').append(hex(Math.pow(10d, x))).append('\t')
+                    .append(hex(Math.log(x))).append('\n');
             }
             System.out.print(out);
             return;
@@ -42,17 +44,19 @@ public class JavaMath {
         double sink = 0;
         for (int i = 0; i < 200_000; i++) {
             double x = xs[i % xs.length];
-            double v = Math.log10(Math.abs(x) + 1) + Math.pow(10d, x / 1000d);
+            double v = Math.log10(Math.abs(x) + 1) + Math.pow(10d, x / 1000d) + Math.log(Math.abs(x) + 1);
             if (Double.isFinite(v)) {
                 sink += v;
             }
         }
         StringBuilder out = new StringBuilder();
-        out.append("x\tlog10_interpreted\tpow_interpreted\tlog10_compiled\tpow_compiled\n");
+        out.append("x\tlog10_interpreted\tpow_interpreted\tlog10_compiled\tpow_compiled\tlog_interpreted\tlog_compiled\n");
         for (int i = 0; i < xs.length; i++) {
             double x = xs[i];
-            out.append(hex(x)).append('\t').append(first[i]).append('\t')
-                .append(hex(Math.log10(x))).append('\t').append(hex(Math.pow(10d, x))).append('\n');
+            String[] interp = first[i].split("\t");
+            out.append(hex(x)).append('\t').append(interp[0]).append('\t').append(interp[1]).append('\t')
+                .append(hex(Math.log10(x))).append('\t').append(hex(Math.pow(10d, x))).append('\t')
+                .append(interp[2]).append('\t').append(hex(Math.log(x))).append('\n');
         }
         System.out.print(out);
         if (!Double.isFinite(sink)) {

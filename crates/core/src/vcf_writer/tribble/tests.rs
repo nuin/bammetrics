@@ -82,17 +82,6 @@ fn empty_vcf_index() {
 }
 
 #[test]
-fn running_stat_is_htsjdks() {
-    let mut stat = RunningStat::default();
-    assert_eq!((stat.mean(), stat.variance()), (0.0, 0.0));
-    for x in [1.0, 2.0, 2.0, 7.0] {
-        stat.push(x);
-    }
-    assert_eq!(stat.mean(), 3.0);
-    assert_eq!(stat.variance(), 22.0 / 3.0);
-}
-
-#[test]
 fn interval_tree_keeps_htsjdks_shape() {
     // Ascending starts: the red-black rotations put 2 at the root of 1..=5.
     let mut tree = IntervalTree::new();

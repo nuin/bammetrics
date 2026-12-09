@@ -5,7 +5,21 @@
 //!
 //! The coefficient tables are commons-math's literals, digit for digit, so
 //! they round to the same `f64` values.
+//!
+//! CalculateFingerprintMetrics adds `MersenneTwister` and the permutation
+//! draws (`mersenne`), `FastMath.exp` and `log` (`fast_math`), the
+//! regularized gamma functions (`gamma`) and the chi-squared test
+//! (`chi_square`), each held bit for bit to a JVM table under `jvm/`
+//! (`tests/data/CommonsMath.java`).
 #![allow(clippy::excessive_precision)]
+
+pub mod chi_square;
+pub mod fast_math;
+mod fast_math_tables;
+pub mod gamma;
+pub mod mersenne;
+
+use mersenne::BitsStream;
 
 /// `Well19937c`: the WELL generator with 19937 bits of state in 624 words.
 pub struct Well19937c {
@@ -50,7 +64,7 @@ impl Well19937c {
     }
 
     /// `Well19937c.next(bits)`: the top `bits` of the next word.
-    fn next(&mut self, bits: u32) -> u32 {
+    fn next_bits(&mut self, bits: u32) -> u32 {
         let index_rm1 = self.i_rm1[self.index];
         let index_rm2 = self.i_rm2[self.index];
         let v0 = self.v[self.index];
@@ -73,9 +87,15 @@ impl Well19937c {
 
     /// `BitsStreamGenerator.nextDouble`: 52 random bits over 2^52.
     pub fn next_double(&mut self) -> f64 {
-        let high = u64::from(self.next(26)) << 26;
-        let low = u64::from(self.next(26));
+        let high = u64::from(self.next_bits(26)) << 26;
+        let low = u64::from(self.next_bits(26));
         (high | low) as f64 * f64::from_bits(0x3CB0_0000_0000_0000)
+    }
+}
+
+impl BitsStream for Well19937c {
+    fn next(&mut self, bits: u32) -> i32 {
+        self.next_bits(bits) as i32
     }
 }
 
@@ -544,68 +564,4 @@ pub fn gamma(x: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // Expected values below were printed by commons-math 3.6.1 (the copy in
-    // picard.jar 3.5.0) from the same calls.
-
-    #[test]
-    fn well19937c_matches_commons_math() {
-        let mut rng = Well19937c::new(51);
-        let draws: Vec<f64> = (0..3).map(|_| rng.next_double()).collect();
-        assert_eq!(
-            draws,
-            [0.6236127482818385, 0.31954229124778966, 0.960406052784996]
-        );
-    }
-
-    #[test]
-    fn binomial_samples_match_commons_math() {
-        let mut rng = Well19937c::new(51);
-        let b = Binomial::new(37, 0.3);
-        let draws: Vec<i32> = (0..8).map(|_| b.sample(&mut rng)).collect();
-        assert_eq!(draws, [12, 10, 16, 10, 11, 18, 9, 13]);
-        let mut rng = Well19937c::new(51);
-        let b = Binomial::new(180, 0.005);
-        let draws: Vec<i32> = (0..8).map(|_| b.sample(&mut rng)).collect();
-        assert_eq!(draws, [1, 0, 3, 0, 1, 4, 0, 2]);
-    }
-
-    fn close(a: f64, b: f64) -> bool {
-        (a - b).abs() <= 4.0 * f64::EPSILON * a.abs().max(b.abs()).max(1.0)
-    }
-
-    #[test]
-    fn beta_and_gamma_match_commons_math() {
-        assert!(close(regularized_beta(0.3, 4.0, 7.0), 0.3503892815999999));
-        assert!(close(
-            regularized_beta(0.005, 12.0, 169.0),
-            1.8668447642726031E-10
-        ));
-        assert_eq!(regularized_beta(0.5, 1.0, 1.0), 0.5);
-        assert!(close(log_beta(12.0, 15.0), -18.568172732389435));
-        assert!(close(log_beta(3.0, 2000.0), -22.111059573441036));
-        assert!(close(log_beta(1.0, 7.0), -1.9459101490553135));
-        assert!(close(log_beta(2.0, 3.0), -2.4849066497880004));
-        assert!(close(log_beta(5.0, 40.0), -15.50745705836549));
-        assert!(close(log_gamma(5.0), 3.1780538303479458));
-        assert!(close(log_gamma(0.5), 0.5723649429247001));
-        assert!(close(log_gamma(1.7), -0.09580769740706588));
-        assert!(close(log_gamma(30.5), 72.9534711841694));
-        assert!(close(gamma(5.0), 24.0));
-    }
-
-    #[test]
-    fn inverse_cdf_brackets_the_quantile() {
-        let b = Binomial::new(10, 0.3);
-        assert_eq!(b.inverse_cumulative_probability(0.0), 0);
-        assert_eq!(b.inverse_cumulative_probability(1.0), 10);
-        assert_eq!(b.inverse_cumulative_probability(0.5), 3);
-        assert_eq!(b.inverse_cumulative_probability(0.65), 4);
-        assert_eq!(b.cumulative_probability(-1), 0.0);
-        assert_eq!(b.cumulative_probability(10), 1.0);
-        assert_eq!(Binomial::new(5, 0.0).inverse_cumulative_probability(0.5), 0);
-        assert_eq!(Binomial::new(5, 1.0).inverse_cumulative_probability(0.5), 5);
-    }
-}
+mod tests;
