@@ -7,10 +7,13 @@
 //! The parser skips empty lines and lines that start with `#`, splits at
 //! each tab (two tabs in a row give an empty column), and takes the column
 //! count of the first line it parses for every line: a shorter line is
-//! padded with `null`s, a longer one fails. `getCurrentLine()` lags one
+//! padded with `null`s, a longer one fails, and fails before the entry
+//! ahead of it is checked. `getCurrentLine()` lags one
 //! line behind the reader: when a line's entry is checked, the reader has
 //! already read up to the next entry's line, and the current line is the
-//! last line before it that is no comment (an empty line counts).
+//! last line before it that is no comment (an empty line counts). Picard
+//! 3.5.0 probes on 18 map files hold each rule (`fingerprint/tests/`
+//! `crosscheck.rs`, `tsv_sentences` and `tsv_parser_against_picard_probes`).
 
 use std::path::Path;
 
@@ -109,18 +112,25 @@ pub fn read_two_column(path: &Path, option: &str) -> Result<Vec<(String, String)
             .find(|line| !line.starts_with('#'))
             .unwrap_or("null")
     };
-    let mut count = None;
-    let mut pairs: Vec<(String, String)> = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    for (r, &at) in records.iter().enumerate() {
+    let count = records.first().map_or(0, |&at| word_count(lines[at]));
+    let parse = |at: usize| {
         let line = lines[at];
-        let count = *count.get_or_insert_with(|| word_count(line));
-        let parts = parse_line(line, count).map_err(|index| {
+        parse_line(line, count).map_err(|index| {
             Error::Metric(format!(
                 "Unexpected number of elements found when parsing file {absolute}: {index}.  \
                  Expected a maximum of {count} elements per line:{line}"
             ))
-        })?;
+        })
+    };
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for (r, &at) in records.iter().enumerate() {
+        let parts = parse(at)?;
+        // The parser reads one entry ahead: the next line fails before
+        // this entry is checked (probe `space_hash`).
+        if let Some(&next) = records.get(r + 1) {
+            parse(next)?;
+        }
         let bound = records.get(r + 1).copied().unwrap_or(lines.len());
         if parts.len() != 2 {
             return Err(Error::Metric(format!(

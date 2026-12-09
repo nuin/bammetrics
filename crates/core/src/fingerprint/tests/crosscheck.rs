@@ -938,27 +938,126 @@ fn tsv_sentences() {
         multiple_samples_sentence("file:///x.bam", &["B", "A"]),
         "fingerprinting file (file:///x.bamin INPUT_SAMPLE_FILE_MAP contains multiple samples: AB"
     );
-    // A line longer than the first fails in the parser.
-    let long = put("long.tsv", "a\tb\nc\td\te\n");
-    assert!(message(&long).contains(&format!(
-        "Unexpected number of elements found when parsing file {}: 2.  Expected a maximum of 2 \
-         elements per line:c\td\te",
-        long.display()
-    )));
-    // Comments and empty lines are skipped; the current line lags behind.
-    let skipped = put("skip.tsv", "# a comment\nA\tX\n\nB\tY\n# end\n");
-    assert_eq!(
-        read_two_column(&skipped, "INPUT_SAMPLE_MAP").unwrap(),
-        [
-            ("A".to_owned(), "X".to_owned()),
-            ("B".to_owned(), "Y".to_owned())
-        ]
-    );
-    let blank_then_twice = put("blank.tsv", "A\tX\nA\tY\n\nB\tZ\n");
-    assert!(message(&blank_then_twice).contains("found [A] twice. Right before [] in"));
-    // A shorter later line pads with null: refused.
+    // A shorter later line pads with null. Picard 3.5.0 maps `B` to null and
+    // exits 0 when no sample is `B` (probe `short`); bammetrics refuses it.
     let short = put("short.tsv", "A\tX\nB\n");
     assert!(message(&short).contains("has an empty column ([B, null])"));
+    // Picard fails with a NullPointerException on `P02` mapped to null
+    // (probe `empty2`); bammetrics refuses it with its own sentence.
+    let empty = put("empty2.tsv", "P02\t\n");
+    assert!(message(&empty).contains("has an empty column ([P02, null])"));
+}
+
+/// Picard 3.5.0 `CrosscheckFingerprints I=case_1.bam CROSSCHECK_BY=SAMPLE
+/// INPUT_SAMPLE_MAP=<file>`, one probe per file: the parser skips lines
+/// that start with `#` and empty lines, a longer line fails with the
+/// parser's index, and `getCurrentLine()` is the last line before the next
+/// entry that is no comment.
+#[test]
+fn tsv_parser_against_picard_probes() {
+    let dir = scratch("tsv-probes");
+    let pairs = |list: &[(&str, &str)]| -> Vec<(String, String)> {
+        list.iter()
+            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+            .collect()
+    };
+    // Picard exit 0; `skip` and `blank_first` print sample PX, `hash_only`
+    // and `skip_two` print P02.
+    let accepted: [(&str, &str, Vec<(String, String)>); 4] = [
+        ("skip", "# a comment\nP02\tPX\n", pairs(&[("P02", "PX")])),
+        ("blank_first", "\nP02\tPX\n", pairs(&[("P02", "PX")])),
+        ("hash_only", "#P02\tPX\n", Vec::new()),
+        (
+            "skip_two",
+            "# a comment\nA\tX\n\nB\tY\n# end\n",
+            pairs(&[("A", "X"), ("B", "Y")]),
+        ),
+    ];
+    for (name, text, want) in accepted {
+        let path = dir.join(format!("{name}.tsv"));
+        std::fs::write(&path, text).unwrap();
+        assert_eq!(
+            read_two_column(&path, "INPUT_SAMPLE_MAP").unwrap(),
+            want,
+            "{name}"
+        );
+    }
+    // Picard exit 1: the text before the file's path, the text after it.
+    let long = "Unexpected number of elements found when parsing file ";
+    let twice = "Strings in first column of the INPUT_SAMPLE_MAP must be unique. found ";
+    let refused: [(&str, &str, String, &str); 10] = [
+        // The parser reads one entry ahead: the long line fails before the
+        // repeated `P02` is checked.
+        (
+            "twice_then_long",
+            "P02\tA\nP02\tB\nc\td\te\n",
+            long.into(),
+            ": 2.  Expected a maximum of 2 elements per line:c\td\te",
+        ),
+        (
+            "twice_blank_long",
+            "P02\tA\nP02\tB\n\nc\td\te\n",
+            long.into(),
+            ": 2.  Expected a maximum of 2 elements per line:c\td\te",
+        ),
+        (
+            "long",
+            "a\tb\nc\td\te\n",
+            long.into(),
+            ": 2.  Expected a maximum of 2 elements per line:c\td\te",
+        ),
+        (
+            "long4",
+            "a\tb\nc\td\te\tf\n",
+            long.into(),
+            ": 3.  Expected a maximum of 2 elements per line:c\td\te\tf",
+        ),
+        (
+            "long_empty",
+            "a\tb\nc\t\td\n",
+            long.into(),
+            ": 2.  Expected a maximum of 2 elements per line:c\t\td",
+        ),
+        (
+            "space_hash",
+            " # x\nP02\tPX\n",
+            long.into(),
+            ": 1.  Expected a maximum of 1 elements per line:P02\tPX",
+        ),
+        (
+            "blank",
+            "A\tX\nA\tY\n\nB\tZ\n",
+            format!("{twice}[A] twice. Right before [] in "),
+            "",
+        ),
+        (
+            "blank_before",
+            "A\tX\n\nA\tY\n",
+            format!("{twice}[A] twice. Right before [A\tY] in "),
+            "",
+        ),
+        (
+            "skip_twice",
+            "P02\tA\n# c\nP02\tB\n",
+            format!("{twice}[P02] twice. Right before [P02\tB] in "),
+            "",
+        ),
+        (
+            "skip_twice_tail",
+            "P02\tA\n# c\nP02\tB\n# d\n",
+            format!("{twice}[P02] twice. Right before [P02\tB] in "),
+            "",
+        ),
+    ];
+    for (name, text, head, tail) in refused {
+        let path = dir.join(format!("{name}.tsv"));
+        std::fs::write(&path, text).unwrap();
+        let got = read_two_column(&path, "INPUT_SAMPLE_MAP")
+            .unwrap_err()
+            .to_string();
+        let want = format!("{head}{}{tail}", path.display());
+        assert!(got.contains(&want), "{name}: {got}\nwant: {want}");
+    }
 }
 
 #[test]
