@@ -1,0 +1,37 @@
+## argv
+CrosscheckFingerprints
+I=/tmp/bammetrics-golden-crosscheck/p0.bam
+I=/tmp/bammetrics-golden-crosscheck/p1.bam
+I=/tmp/bammetrics-golden-crosscheck/mix.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+CROSSCHECK_BY=FILE
+O=OUT/cc.txt
+MO=OUT/cc.matrix
+## exit
+1
+## stdout
+## stderr
+## file cc.matrix
+FILE	file:///tmp/bammetrics-golden-crosscheck/mix.bam::P0	file:///tmp/bammetrics-golden-crosscheck/p1.bam::P1	file:///tmp/bammetrics-golden-crosscheck/p0.bam::P0
+file:///tmp/bammetrics-golden-crosscheck/mix.bam::P0	3.6108	-2.744	-8.9513
+file:///tmp/bammetrics-golden-crosscheck/p1.bam::P1	-2.744	5.6051	-15.1465
+file:///tmp/bammetrics-golden-crosscheck/p0.bam::P0	-8.9513	-15.1465	4.166
+## file cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam INPUT=/tmp/bammetrics-golden-crosscheck/p1.bam INPUT=/tmp/bammetrics-golden-crosscheck/mix.bam HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt CROSSCHECK_BY=FILE OUTPUT=OUT/cc.txt MATRIX_OUTPUT=OUT/cc.matrix
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.CrosscheckMetric
+LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+file:///tmp/bammetrics-golden-crosscheck/mix.bam::P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam::P0	EXPECTED_MATCH	FILE	3.610811	3.465182	3.465182	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+file:///tmp/bammetrics-golden-crosscheck/mix.bam::P0	file:///tmp/bammetrics-golden-crosscheck/p1.bam::P1	EXPECTED_MISMATCH	FILE	-2.744049	-2.543179	2.088755	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+file:///tmp/bammetrics-golden-crosscheck/mix.bam::P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam::P0	UNEXPECTED_MISMATCH	FILE	-8.951305	-8.188835	0.405559	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+file:///tmp/bammetrics-golden-crosscheck/p1.bam::P1	file:///tmp/bammetrics-golden-crosscheck/mix.bam::P0	EXPECTED_MISMATCH	FILE	-2.744049	2.088755	-2.543179	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+file:///tmp/bammetrics-golden-crosscheck/p1.bam::P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam::P1	EXPECTED_MATCH	FILE	5.605061	4.409002	4.409002	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+file:///tmp/bammetrics-golden-crosscheck/p1.bam::P1	file:///tmp/bammetrics-golden-crosscheck/p0.bam::P0	EXPECTED_MISMATCH	FILE	-15.14648	-9.539353	-6.469416	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+file:///tmp/bammetrics-golden-crosscheck/p0.bam::P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam::P0	UNEXPECTED_MISMATCH	FILE	-8.951305	0.405559	-8.188835	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+file:///tmp/bammetrics-golden-crosscheck/p0.bam::P0	file:///tmp/bammetrics-golden-crosscheck/p1.bam::P1	EXPECTED_MISMATCH	FILE	-15.14648	-6.469416	-9.539353	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+file:///tmp/bammetrics-golden-crosscheck/p0.bam::P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam::P0	EXPECTED_MATCH	FILE	4.16598	3.389475	3.389475	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+
+

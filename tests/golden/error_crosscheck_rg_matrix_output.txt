@@ -1,0 +1,13 @@
+## argv
+CrosscheckReadGroupFingerprints
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+MO=OUT/m.txt
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: When calling CrosscheckReadGroupFingerprints, please refrain from supplying a MATRIX_OUTPUT argument.
+(Found value OUT/m.txt
+Use CrosscheckFingerprints if you would like to do that.

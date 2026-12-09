@@ -62,6 +62,13 @@ BAM_TOOLS = {"MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar",
 UMI_TOOL = "UmiAwareMarkDuplicatesWithMateCigar"
 REPLICATE_TOOL = "CollectIndependentReplicateMetrics"
 FINGERPRINT_TOOL = "CheckFingerprint"
+CROSSCHECK_TOOLS = ("CrosscheckFingerprints", "CrosscheckReadGroupFingerprints")
+CLUSTER_TOOL = "ClusterCrosscheckMetrics"
+# Tools that read the fingerprint example (`fingerprint_spec`) and exit with a status after
+# writing their files: 2 for CheckFingerprint (no valid check), 1 for the crosscheck tools
+# (a mismatch).
+FINGERPRINT_TOOLS = (FINGERPRINT_TOOL, *CROSSCHECK_TOOLS)
+STATUS_AFTER_FILES = {FINGERPRINT_TOOL: 2, **{tool: 1 for tool in CROSSCHECK_TOOLS}}
 FINGERPRINT_BLOCK = 1500
 PAIRED, PROPER, UNMAPPED, MATE_UNMAPPED, REVERSE, MATE_REVERSE = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
 FIRST, SECOND, SECONDARY, QCFAIL, DUPLICATE, SUPPLEMENTARY = 0x40, 0x80, 0x100, 0x200, 0x400, 0x800
@@ -454,7 +461,7 @@ def input_spec(tool, spec):
     UmiAware an `RX` on every record too, the replicate tool `RX` and `QX` (its
     duplicate sets need `MC` as Simple's do), CheckFingerprint known read groups of
     one sample (`fingerprint_spec`)."""
-    if tool == FINGERPRINT_TOOL:
+    if tool in FINGERPRINT_TOOLS:
         return fingerprint_spec(spec)
     if tool == UMI_TOOL:
         return umi_spec(mate_cigar_spec(spec))
@@ -748,7 +755,27 @@ def random_commands(rng, bam, fasta):
             ("EstimateLibraryComplexity", "O", complexity),
             *[(tool, "M", args) for tool, args in mate_cigar.items()],
             (UMI_TOOL, "M", umi), (REPLICATE_TOOL, "O", replicate),
-            (FINGERPRINT_TOOL, "O", fingerprint)]
+            (FINGERPRINT_TOOL, "O", fingerprint),
+            *crosscheck_commands(rng, bam, fasta)]
+
+
+CROSSCHECK_BY = ("FILE", "SAMPLE", "LIBRARY", "READGROUP")
+
+
+def crosscheck_commands(rng, bam, fasta):
+    """The two crosscheck tools on the example (ruling R29). CROSSCHECK_BY of the first and
+    the mode of the alias come from the SHA-256 of the BAM's bytes (of its name when the file
+    is not there), one byte for each, so the commands draw nothing from `rng` (the argument says so: its state is the
+    same after the call) and earlier commands and cache keys stay. Every read group is of
+    sample `S` (`fingerprint_spec`), so a pair is an expected match; a mismatch exit comes
+    from low depth."""
+    path = Path(bam)
+    digest = hashlib.sha256(path.read_bytes() if path.exists() else path.name.encode()).digest()
+    map_arg = f"H={fasta.with_name('example.haplotype_map.txt')}"
+    by = f"CROSSCHECK_BY={CROSSCHECK_BY[digest[0] % 4]}"
+    # The alias refuses CROSSCHECK_BY: its own modes are read group, libraries and samples.
+    mode = [[], ["CROSSCHECK_LIBRARIES=true"], ["CROSSCHECK_SAMPLES=true"]][digest[1] % 3]
+    return [(CROSSCHECK_TOOLS[0], "O", [map_arg, by]), (CROSSCHECK_TOOLS[1], "O", [map_arg, *mode])]
 
 
 def cache_key(bam, tool, args):
@@ -762,6 +789,8 @@ def extra_outputs(tool, work):
     """The output arguments a tool takes beside its main file: the BAM of the
     BAM tools, the UMI metrics of UmiAware, the matrix of the replicate tool."""
     out = [f"O={work / 'out.bam'}"] if tool in BAM_TOOLS else []
+    if tool == CROSSCHECK_TOOLS[0]:
+        out.append(f"MATRIX_OUTPUT={work / 'out.matrix'}")
     if tool == UMI_TOOL:
         out.append(f"UMI_METRICS_FILE={work / 'out.umi_metrics'}")
     if tool == REPLICATE_TOOL:
@@ -770,9 +799,10 @@ def extra_outputs(tool, work):
 
 
 def wrote_with_status(tool, code, files):
-    """CheckFingerprint exits 2 after writing both files when no check was valid: a run
-    with that status and files is a result (its exit code is compared as `.exit`)."""
-    return tool == FINGERPRINT_TOOL and code == 2 and bool(files)
+    """CheckFingerprint exits 2 after writing both files when no check was valid, the
+    crosscheck tools exit 1 after writing their files on an unexpected result: a run with
+    that status and files is a result (its exit code is compared as `.exit`)."""
+    return STATUS_AFTER_FILES.get(tool) == code and bool(files)
 
 
 def run_picard(tool, bam, key, args, out_dir, cache):
@@ -798,7 +828,7 @@ def run_picard(tool, bam, key, args, out_dir, cache):
     if status["exit"] != 0 and not wrote_with_status(tool, status["exit"], list(entry.glob("out*"))):
         return None
     files = {p.name[3:]: p.read_bytes() for p in entry.glob("out*")}
-    if tool == FINGERPRINT_TOOL:
+    if tool in FINGERPRINT_TOOLS:
         files[".exit"] = str(status["exit"]).encode()
     return files
 
@@ -808,19 +838,23 @@ def run_bammetrics(tool, bam, key, args, out_dir):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     bam_out = extra_outputs(tool, work)
-    result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, *args],
+    # Picard runs with SILENT (`run_picard`): the crosscheck tools read a record with no
+    # read group as `<UNKNOWN>` under it, and fail at the default STRICT.
+    silent = [SILENT] if tool in CROSSCHECK_TOOLS else []
+    result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out,
+                             *silent, *args],
                             capture_output=True, text=True)
     (work / "stderr.txt").write_text(result.stderr)
     if result.returncode != 0 and not wrote_with_status(tool, result.returncode,
                                                          list(work.glob("out*"))):
         return None, result.stderr
     files = {p.name[3:]: p.read_bytes() for p in work.glob("out*")}
-    if tool == FINGERPRINT_TOOL:
+    if tool in FINGERPRINT_TOOLS:
         files[".exit"] = str(result.returncode).encode()
     return files, ""
 
 
-def compare_command(tool, key, args, bam, out_dir, cache):
+def compare_command(tool, key, args, bam, out_dir, cache, extra=None):
     """None when the two tools agree, 'both-err' when both failed, else a
     description of the mismatch."""
     picard = run_picard(tool, bam, key, args, out_dir, cache)
@@ -840,7 +874,47 @@ def compare_command(tool, key, args, bam, out_dir, cache):
                 return f"{tool}: {problems[0]}"
         elif strip_headers(picard[suffix]) != strip_headers(ours[suffix]):
             return f"{tool}: file {suffix!r} differs"
+    if tool in CROSSCHECK_TOOLS and "" in picard:
+        return cluster_outcome(tool, picard[""], out_dir, cache, extra)
     return None
+
+
+def cluster_outcome(tool, crosscheck_file, out_dir, cache, extra):
+    """ClusterCrosscheckMetrics on the crosscheck metrics file Picard wrote, through both
+    tools (ruling R29): None when they agree. `extra` (a list or None) receives the
+    (tool, outcome, error) of the cluster run, so the counts are per tool."""
+    work = out_dir / "cluster_work"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    source = work / "in.txt"
+    source.write_bytes(crosscheck_file)
+    entry = cache / hashlib.sha256(crosscheck_file + b"cluster picard-3.5.0").hexdigest()
+    if not (entry / "status.json").exists():
+        run = subprocess.run(["picard", CLUSTER_TOOL, f"INPUT={source}", f"OUTPUT={work / 'out'}",
+                              "QUIET=true", "VERBOSITY=ERROR"], env=picard_env(),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        entry.mkdir(parents=True, exist_ok=True)
+        (entry / "stderr.txt").write_bytes(run.stderr)
+        for path in work.glob("out*"):
+            shutil.copy(path, entry / path.name)
+        (entry / "status.json").write_text(json.dumps({"exit": run.returncode}))
+    picard_ok = json.loads((entry / "status.json").read_text())["exit"] == 0
+    ours = subprocess.run([str(BAMMETRICS), CLUSTER_TOOL, f"INPUT={source}",
+                           f"OUTPUT={work / 'ours'}"], capture_output=True, text=True)
+    ours_ok = ours.returncode == 0
+    if not picard_ok and not ours_ok:
+        outcome = "both-err"
+    elif picard_ok != ours_ok:
+        outcome = f"{CLUSTER_TOOL} after {tool}: Picard ok {picard_ok}, bammetrics ok {ours_ok}"
+    elif strip_headers((entry / "out").read_bytes()) != strip_headers((work / "ours").read_bytes()):
+        outcome = f"{CLUSTER_TOOL} after {tool}: the clustered files differ"
+    else:
+        outcome = None
+    if extra is not None:
+        extra.append((CLUSTER_TOOL, "agree" if outcome is None else
+                      ("both-err" if outcome == "both-err" else "mismatch"),
+                      ours.stderr.strip()[:160]))
+    return None if outcome in (None, "both-err") else outcome
 
 
 def diff_bam_bytes_as_text(picard_bytes, ours_bytes, out_dir):
@@ -871,10 +945,10 @@ def run_example(spec, commands_seed, out_dir, cache):
     holds (tool, 'agree' | 'both-err' | 'mismatch', bammetrics's error line)."""
     bam, fasta = write_inputs(spec, out_dir)
     inputs = {}
-    for tool in (*BAM_TOOLS, REPLICATE_TOOL, FINGERPRINT_TOOL):
+    for tool in (*BAM_TOOLS, REPLICATE_TOOL, *FINGERPRINT_TOOLS):
         # Tools that read the example as drawn are not in this table.
         kind = {UMI_TOOL: "umi", REPLICATE_TOOL: "replicate",
-                FINGERPRINT_TOOL: "fingerprint"}.get(tool, "mate_cigar")
+                **{t: "fingerprint" for t in FINGERPRINT_TOOLS}}.get(tool, "mate_cigar")
         if kind not in inputs:
             inputs[kind] = write_inputs(input_spec(tool, spec), out_dir / kind)
         inputs[tool] = inputs[kind]
@@ -883,7 +957,7 @@ def run_example(spec, commands_seed, out_dir, cache):
     for tool, key, args in random_commands(rng, bam, fasta):
         tool_bam, tool_fasta = inputs.get(tool, (bam, fasta))
         args = rebind(args, tool_fasta)
-        outcome = compare_command(tool, key, args, tool_bam, out_dir, cache)
+        outcome = compare_command(tool, key, args, tool_bam, out_dir, cache, outcomes)
         if outcome == "both-err":
             picard = picard_error(cache / cache_key(tool_bam, tool, args))
             ours = last_error(out_dir)

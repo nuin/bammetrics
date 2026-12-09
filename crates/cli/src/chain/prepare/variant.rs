@@ -343,6 +343,19 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
         ))
         .hint("run it on its own: bammetrics check-fingerprint calls.vcf --genotypes G -H MAP");
     }
+    if kind == Kind::Variants
+        && (verb.class == bammetrics_core::crosscheck_fingerprints::TOOL.name
+            || verb.class == bammetrics_core::crosscheck_read_group_fingerprints::TOOL.name)
+    {
+        return super::usage(format!(
+            "{place}: {} reads a BAM stream in a chain; run it on its own for a VCF INPUT",
+            verb.name
+        ))
+        .hint(format!(
+            "run it on its own: bammetrics {} calls.vcf -H MAP",
+            verb.name
+        ));
+    }
     if kind == Kind::Variants && !super::is_step(verb) {
         return super::usage(format!(
             "{place}: {} reads a {} file of its own: it cannot be a step; a VCF stream takes \

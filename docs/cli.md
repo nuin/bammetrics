@@ -1455,7 +1455,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 62 of the 107 (docs/chaining.md sections 31, 38, 40, 41 and 42). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 64 of the 110 (docs/chaining.md sections 31, 38, 40, 41, 42 and 43). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3662,6 +3662,87 @@ Picard 3.5.0's `CheckFingerprint`: is the input the person the genotypes say it 
   `check_fingerprint("s.bam", genotypes="g.vcf", haplotype_map="map.txt", output="s")`
   returns one row per file and raises nothing for the exit codes; a chain `Run.exit_code`
   holds them.
+
+### crosscheck-fingerprints
+
+```bash
+bammetrics crosscheck-fingerprints a.bam b.bam -H map.haplotype_map.txt -o cc.txt
+bammetrics CrosscheckFingerprints I=a.bam I=b.bam H=map.haplotype_map.txt CROSSCHECK_BY=LIBRARY O=cc.txt
+bammetrics crosscheck-fingerprints a.bam --second-input calls.vcf -H map.txt -o cc.txt
+bammetrics chain sample.bam -o out/s + crosscheck-fingerprints -H map.txt + insert-size
+```
+
+Picard 3.5.0's `CrosscheckFingerprints`: do the read groups, libraries, samples or files come
+from the individuals their sample names say?
+
+- Each input is reads when its name ends `.bam`, `.sam` or `.cram` (a CRAM with `-R`), a VCF
+  when it ends `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf`, and otherwise a list of such paths, one
+  per line. Every read group of a SAM, BAM or CRAM and every sample of a VCF is fingerprinted
+  over the haplotype blocks of `--haplotype-map`; `--num-threads` files at once, with the same
+  output for any count.
+- `--crosscheck-by` groups the fingerprints by `READGROUP` (the `PU`, the default), `LIBRARY`
+  (`SAMPLE::LIBRARY`), `SAMPLE` or `FILE`, and each group is matched against every group: one
+  `CrosscheckMetric` row per pair, in Picard's order, to `-o` or standard output. A pair whose
+  samples (or individuals, `--sample-individual-map`) agree is expected to match;
+  `--lod-threshold` sets the line. `--matrix-output` writes the LODs as a tab-separated matrix
+  (`NumberFormat` of `en_US`, at most 4 fraction digits).
+- `--second-input` matches `INPUT` against a second set: by sample (`CHECK_SAME_SAMPLE`, the
+  default, which groups by `SAMPLE`) or every group against every group
+  (`--crosscheck-mode CHECK_ALL_OTHERS`). `--input-sample-map`, `--input-sample-file-map` and
+  `--second-input-sample-map` rename samples first.
+- When every LOD is 0 no file is written and the command exits 1
+  (`--exit-code-when-no-valid-checks`); when some pair did not relate as expected the files are
+  written and the command exits 1 (`--exit-code-when-mismatch`). Picard's log lines are not
+  printed.
+- Under `--validation-stringency LENIENT` or `SILENT`, reads without `RG` feed one more
+  read group, `<UNKNOWN>`; `STRICT` fails on them. `--allow-duplicate-reads` counts duplicate and
+  supplementary reads.
+- A chain tap on a BAM stream when the stream is its one input: a further input,
+  `--second-input`, the index maps, `--input-sample-file-map` and `--require-index-files` are
+  refused before the first read. Refused on a VCF stream. The chain exits with the tap's code.
+
+### crosscheck-read-group-fingerprints
+
+```bash
+bammetrics crosscheck-read-group-fingerprints a.bam b.bam -H map.haplotype_map.txt -o cc.txt
+bammetrics CrosscheckReadGroupFingerprints I=a.bam H=map.txt CROSSCHECK_SAMPLES=true O=samples.txt
+bammetrics chain sample.bam -o out/s + crosscheck-read-group-fingerprints -H map.txt
+```
+
+Picard 3.5.0's `CrosscheckReadGroupFingerprints`, the deprecated subclass of
+`CrosscheckFingerprints`, with its options and three more.
+
+- By default the read groups are crosschecked, as `crosscheck-fingerprints --crosscheck-by
+  READGROUP` does: one `CrosscheckMetric` row per pair to `-o` or standard output.
+- `--crosscheck-samples` or `--crosscheck-libraries` (which wins) groups by sample or by library
+  and writes the LOD matrix as the `-o` file; no metrics file is written. Picard writes its
+  metrics to `/dev/null` there; bammetrics writes none. Without `-o` nothing is written.
+- `--expect-all-read-groups-to-match` expects every pair to match; it cannot be given with
+  `--expect-all-groups-to-match`.
+- `--crosscheck-by` other than `READGROUP`, `--matrix-output` and `--second-input` are refused
+  with Picard's sentences, all of them at once.
+- The exit codes are those of `crosscheck-fingerprints`. A chain tap on a BAM stream with the
+  same refusals.
+
+### cluster-crosscheck
+
+```bash
+bammetrics cluster-crosscheck cc.txt -o clusters.txt
+bammetrics ClusterCrosscheckMetrics I=cc.txt LOD=5 O=clusters.txt
+```
+
+Picard 3.5.0's `ClusterCrosscheckMetrics`: which groups of a crosscheck belong together?
+
+- Reads a `CrosscheckMetric` (or `ClusteredCrosscheckMetric`) file as htsjdk does, its
+  failures with htsjdk's messages. Each pair with `LOD_SCORE` above `--lod-threshold` (default
+  0) links its two groups; the clusters are the connected groups.
+- Every input row whose two groups fall in one cluster is written, its LOD above the threshold
+  or not, with `CLUSTER` (the id of the cluster's root group, in the order the groups were first
+  seen) and `CLUSTER_SIZE`; clusters and rows in Picard's order, rows that print alike once.
+- `-o` is required: Picard fails without `OUTPUT` after clustering, bammetrics before the read.
+  A row with no `LOD_SCORE` and rows of another metrics class are refused with a sentence;
+  another class with no row writes the empty file.
+- Not a chain step: it reads no BAM.
 
 ### report
 

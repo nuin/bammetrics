@@ -1,0 +1,16 @@
+## argv
+ClusterCrosscheckMetrics
+I=tests/data/fingerprint/cluster_other_empty.txt
+O=OUT/cl.txt
+## exit
+0
+## stdout
+## stderr
+## file cl.txt
+## htsjdk.samtools.metrics.StringHeader
+# ClusterCrosscheckMetrics INPUT=tests/data/fingerprint/cluster_other_empty.txt OUTPUT=OUT/cl.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+

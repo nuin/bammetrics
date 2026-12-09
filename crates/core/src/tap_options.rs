@@ -96,6 +96,15 @@ const CHECKS: &[(&str, Check)] = &[
     (crate::check_fingerprint::TOOL.name, |inv| {
         crate::check_fingerprint::Options::from_invocation_reading(inv, true).map(drop)
     }),
+    (crate::crosscheck_fingerprints::TOOL.name, |inv| {
+        let opts = crate::crosscheck_fingerprints::Options::from_invocation(inv)?;
+        crate::crosscheck_fingerprints::check_tap(inv, "crosscheck-fingerprints")?;
+        crate::crosscheck_fingerprints::check_threads(opts.threads).map(drop)
+    }),
+    (
+        crate::crosscheck_read_group_fingerprints::TOOL.name,
+        crate::crosscheck_read_group_fingerprints::check_step,
+    ),
 ];
 
 /// Parse the options of `tool` as its collector would, and build nothing.

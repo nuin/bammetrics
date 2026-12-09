@@ -1,0 +1,23 @@
+## argv
+CrosscheckFingerprints
+I=/tmp/bammetrics-golden-crosscheck/nopu.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/cc.txt
+## exit
+0
+## stdout
+## stderr
+## file cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/nopu.bam HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.CrosscheckMetric
+LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+-1345595851	-1345595851	EXPECTED_MATCH	READGROUP	3.785806	3.159346	3.159346	?	-1	?	lib1	P0	file:///tmp/bammetrics-golden-crosscheck/nopu.bam	?	-1	?	lib1	P0	file:///tmp/bammetrics-golden-crosscheck/nopu.bam
+-1345595851	-1345596812	EXPECTED_MATCH	READGROUP	3.104738	2.500704	2.584672	?	-1	?	lib1	P0	file:///tmp/bammetrics-golden-crosscheck/nopu.bam	?	-1	?	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/nopu.bam
+-1345596812	-1345595851	EXPECTED_MATCH	READGROUP	3.104738	2.584672	2.500704	?	-1	?	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/nopu.bam	?	-1	?	lib1	P0	file:///tmp/bammetrics-golden-crosscheck/nopu.bam
+-1345596812	-1345596812	EXPECTED_MATCH	READGROUP	3.822845	3.11909	3.11909	?	-1	?	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/nopu.bam	?	-1	?	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/nopu.bam
+
+

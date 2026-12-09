@@ -143,6 +143,9 @@ pub struct Filters {
     /// `InsertSizeFilter(min, max)`: drops an unpaired record and one whose
     /// `|TLEN|` is outside `min..=max`.
     insert_size: Option<(i32, i32)>,
+    /// `DuplicateReadFilter`: false only for fingerprints of
+    /// `ALLOW_DUPLICATE_READS`.
+    drop_duplicates: bool,
     minimum_mapping_quality: i32,
     count_unpaired: bool,
     pub excluded_adapter: i64,
@@ -157,6 +160,7 @@ impl Filters {
             adapters: Adapters::default(),
             adapter_filter: true,
             insert_size: None,
+            drop_duplicates: true,
             minimum_mapping_quality,
             count_unpaired,
             excluded_adapter: 0,
@@ -192,7 +196,7 @@ impl Filters {
             &mut self.excluded_adapter
         } else if i32::from(mapq) < self.minimum_mapping_quality {
             &mut self.excluded_mapq
-        } else if flags.is_duplicate() {
+        } else if self.drop_duplicates && flags.is_duplicate() {
             &mut self.excluded_dupe
         } else if !self.count_unpaired && (!flags.is_segmented() || flags.is_mate_unmapped()) {
             &mut self.excluded_unpaired
@@ -600,10 +604,13 @@ pub enum Setup {
         insert_size: Option<(i32, i32)>,
         include_non_pf: bool,
     },
-    /// `CheckFingerprint`'s `SamLocusIterator`: `SecondaryOrSupplementaryFilter`
+    /// `FingerprintChecker`'s `SamLocusIterator`: `SecondaryOrSupplementaryFilter`
     /// and `DuplicateReadFilter`, the MAPQ cutoff, non-PF reads kept,
-    /// uncovered loci emitted, each read's `RG` decoded for the sink.
-    Fingerprint,
+    /// uncovered loci emitted, each read's `RG` decoded for the sink. With
+    /// `allow_duplicates` (CrosscheckFingerprints' `ALLOW_DUPLICATE_READS`)
+    /// the two filters give way to `SecondaryAlignmentFilter` alone, so
+    /// duplicates and supplementary records count.
+    Fingerprint { allow_duplicates: bool },
 }
 
 /// The check of the `AbstractLocusIterator` constructor: a header sort
@@ -724,20 +731,24 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
                 insert_size,
                 ..Filters::new(settings.minimum_mapping_quality, true)
             },
-            Setup::Fingerprint => Filters {
+            Setup::Fingerprint { allow_duplicates } => Filters {
                 adapter_filter: false,
+                drop_duplicates: !allow_duplicates,
                 ..Filters::new(settings.minimum_mapping_quality, true)
             },
         };
-        let read_groups =
-            matches!(settings.setup, Setup::OxoG { .. } | Setup::Fingerprint).then(|| {
-                header
-                    .read_groups()
-                    .keys()
-                    .enumerate()
-                    .map(|(i, id)| (id.to_vec(), i))
-                    .collect()
-            });
+        let read_groups = matches!(
+            settings.setup,
+            Setup::OxoG { .. } | Setup::Fingerprint { .. }
+        )
+        .then(|| {
+            header
+                .read_groups()
+                .keys()
+                .enumerate()
+                .map(|(i, id)| (id.to_vec(), i))
+                .collect()
+        });
         Self {
             filters,
             read_groups,
@@ -820,7 +831,10 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
     /// `emitUncoveredLoci`: true for `CollectWgsMetrics` and
     /// `CheckFingerprint`, false for `CollectOxoGMetrics`.
     fn emit_uncovered(&self) -> bool {
-        matches!(self.settings.setup, Setup::Wgs { .. } | Setup::Fingerprint)
+        matches!(
+            self.settings.setup,
+            Setup::Wgs { .. } | Setup::Fingerprint { .. }
+        )
     }
 
     /// `createNextUncoveredLocusInfo(stop)`: the next masked position after
@@ -989,7 +1003,7 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
             Setup::OxoG {
                 include_non_pf: true,
                 ..
-            } | Setup::Fingerprint
+            } | Setup::Fingerprint { .. }
         );
         if flags.is_unmapped() || (flags.is_qc_fail() && !include_non_pf) {
             return Ok(());
@@ -1047,8 +1061,12 @@ impl<P: Piler, S: Sink<P::Entry>> Accumulator for Engine<P, S> {
             return Ok(());
         }
         if record.flags().is_secondary()
-            || (matches!(self.settings.setup, Setup::Fingerprint)
-                && record.flags().is_supplementary())
+            || (matches!(
+                self.settings.setup,
+                Setup::Fingerprint {
+                    allow_duplicates: false
+                }
+            ) && record.flags().is_supplementary())
         {
             return Ok(());
         }

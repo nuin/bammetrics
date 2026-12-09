@@ -719,3 +719,110 @@ def compare_metrics_tier_c(picard_path, ours_path, key_columns):
             else:
                 result.bad_cells.append((key, column, p[column], o[column]))
     return result
+
+
+# --- tier C of the crosscheck family (wave W27): NUM_THREADS above 1 --------------------
+
+def tier_c_cell_relative(picard, ours, rel=1e-5, floor=1.5e-6):
+    """"exact", "near" or "differ" for one printed cell under the R27 rule for
+    `NUM_THREADS` above 1: strings, enums, integers and `?` must be equal; two numbers
+    are "near" within `rel` of the larger, or within `floor` (one unit of the 6th printed
+    digit, which a LOD near 0 needs, since a relative bound there is printing noise)."""
+    if picard == ours:
+        return "exact"
+    if _INTEGER_TEXT.fullmatch(picard) and _INTEGER_TEXT.fullmatch(ours):
+        return "differ"
+    numeric = [t for t in (picard, ours)
+               if _DOUBLE_TEXT.fullmatch(t) or _INTEGER_TEXT.fullmatch(t)]
+    if len(numeric) < 2:
+        return "differ"
+    a, b = float(picard), float(ours)
+    return "near" if abs(a - b) <= max(rel * max(abs(a), abs(b)), floor) else "differ"
+
+
+def matrix_rule(picard, ours):
+    """`tier_c_cell_relative` for a matrix cell, printed with 4 fraction digits: the floor is
+    one unit of the 4th digit."""
+    return tier_c_cell_relative(picard, ours, floor=1.5e-4)
+
+
+def _tier_c_rows(result, key, p, o, columns, rule):
+    for column in columns:
+        verdict = rule(p[column], o[column])
+        if verdict == "exact":
+            result.exact_cells += 1
+        elif verdict == "near":
+            result.near_cells.append((key, column, p[column], o[column]))
+        else:
+            result.bad_cells.append((key, column, p[column], o[column]))
+
+
+def compare_crosscheck_tier_c(picard_path, ours_path, by_key, rule):
+    """Two crosscheck metrics files cell by cell under `rule` (`tier_c_cell` or
+    `tier_c_cell_relative`): class, columns and row count equal. `by_key` False: the rows
+    are in the same order (NUM_THREADS 1); True: rows are matched on
+    (LEFT_GROUP_VALUE, RIGHT_GROUP_VALUE), the order of rows being Picard's thread timing.
+    Returns `TierC`."""
+    picard, ours = parse_picard_metrics(picard_path), parse_picard_metrics(ours_path)
+    result = TierC()
+    if picard.metrics_class != ours.metrics_class:
+        result.problems.append(f"class: Picard {picard.metrics_class!r}, "
+                               f"bammetrics {ours.metrics_class!r}")
+    if picard.columns != ours.columns:
+        result.problems.append(f"columns: Picard {picard.columns}, bammetrics {ours.columns}")
+        return result
+    if len(picard.rows) != len(ours.rows):
+        result.problems.append(f"row count: Picard {len(picard.rows)}, "
+                               f"bammetrics {len(ours.rows)}")
+        return result
+    keys = ("LEFT_GROUP_VALUE", "RIGHT_GROUP_VALUE")
+    key_of = lambda row: tuple(row.get(c, "") for c in keys)  # noqa: E731
+    if not by_key:
+        for p, o in zip(picard.rows, ours.rows):
+            if key_of(p) != key_of(o):
+                result.problems.append(f"row order: Picard row {key_of(p)}, "
+                                       f"bammetrics row {key_of(o)}")
+                continue
+            _tier_c_rows(result, key_of(p), p, o, picard.columns, rule)
+        return result
+    waiting = {}
+    for o in ours.rows:
+        waiting.setdefault(key_of(o), []).append(o)
+    for p in picard.rows:
+        found = waiting.get(key_of(p))
+        if not found:
+            result.problems.append(f"row {key_of(p)} is in Picard's file only")
+            continue
+        _tier_c_rows(result, key_of(p), p, found.pop(0), picard.columns, rule)
+    for key, left in waiting.items():
+        if left:
+            result.problems.append(f"row {key} is in bammetrics' file only")
+    return result
+
+
+def compare_matrix(picard_path, ours_path, rule, ordered=True):
+    """Two `MATRIX_OUTPUT` files (a header row of group names, then one row per group)
+    cell by cell under `rule`. `ordered` False matches rows and columns by their names."""
+    def read(path):
+        lines = [l.split("\t") for l in Path(path).read_text().splitlines() if l]
+        return lines[0] if lines else [], lines[1:]
+    result = TierC()
+    (ph, pr), (oh, orows) = read(picard_path), read(ours_path)
+    if ordered and (ph != oh or [r[0] for r in pr] != [r[0] for r in orows]):
+        result.problems.append(f"row order: Picard columns {ph[1:4]}..., bammetrics {oh[1:4]}...")
+        return result
+    if sorted(ph) != sorted(oh) or sorted(r[0] for r in pr) != sorted(r[0] for r in orows):
+        result.problems.append(f"groups: Picard {len(pr)} rows, bammetrics {len(orows)}")
+        return result
+    ours_cell = {(r[0], c): v for r in orows for c, v in zip(oh[1:], r[1:])}
+    for r in pr:
+        for c, v in zip(ph[1:], r[1:]):
+            mine = ours_cell[(r[0], c)]
+            verdict = rule(v, mine)
+            if verdict == "exact":
+                result.exact_cells += 1
+            elif verdict == "near":
+                result.near_cells.append(((r[0], c), "matrix", v, mine))
+            else:
+                result.bad_cells.append(((r[0], c), "matrix", v, mine))
+    return result

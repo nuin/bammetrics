@@ -563,3 +563,35 @@ pub(crate) fn java_map_order(ops: &[(i32, Insert)]) -> Option<Vec<usize>> {
     }
     Some(bins.into_iter().flatten().collect())
 }
+
+/// `FingerprintChecker.fingerprintVcf`: every sample's fingerprint of the
+/// VCF at `path` (messages naming `shown`), keyed by
+/// [`IdDetails::of_vcf_sample`] with `file_uri`, put into a `HashMap` in the
+/// order [`load_vcf_as`] gives, and returned in that map's order.
+pub fn fingerprint_vcf(
+    path: &Path,
+    shown: &Path,
+    map: &HaplotypeMap,
+    file_uri: &str,
+) -> Result<Vec<(super::IdDetails, Fingerprint)>> {
+    let samples = load_vcf_as(path, shown, map, None)?;
+    let keyed: Vec<(super::IdDetails, Fingerprint)> = samples
+        .into_iter()
+        .map(|(sample, fp)| (super::IdDetails::of_vcf_sample(&sample, file_uri), fp))
+        .collect();
+    let hashes: Vec<i32> = keyed.iter().map(|(d, _)| d.java_hash()).collect();
+    let order = crate::java::hash_map_order_checked(&hashes).ok_or_else(|| {
+        crate::error::Error::Metric(format!(
+            "{} samples of {}: Picard's order of them depends on a HashMap tree bin, which \
+             bammetrics does not reproduce",
+            keyed.len(),
+            shown.display()
+        ))
+    })?;
+    let mut slots: Vec<Option<(super::IdDetails, Fingerprint)>> =
+        keyed.into_iter().map(Some).collect();
+    Ok(order
+        .into_iter()
+        .map(|i| slots[i].take().expect("each sample once"))
+        .collect())
+}

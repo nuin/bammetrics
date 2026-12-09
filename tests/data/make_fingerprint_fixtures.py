@@ -32,6 +32,13 @@ of 100,000 bases); the maps carry the `@SQ` line of `tests/data/chr1.dict`:
   maps, both on chr1 (probe shapes of spec-HaplotypeMap sections 1 and 2).
 * `probe/`: the CheckFingerprint probe inputs (`--probes DIR` writes them as
   `DIR/fp/`), which the unit tests of `crates/core/src/fingerprint` read.
+* W27, from their own `Random(2727)` after every writer above, so each file above stays
+  equal: `empty_rg.bam` (header only, PU `pzz`, SM `PE`), `nopu.bam`, `nosm.bam` (an `@RG` with
+  no `SM`), `lanes.bam` (PUs `FC1.1.AAA`, `FC2.1`, `FC3.2.CCC`, two libraries), `dups.bam` (every
+  read flagged duplicate, one supplementary record over a SNP), `p0_noidx.bam` (`p0.bam`, no
+  index), `inputs.list`, the TSV maps of `INPUT_SAMPLE_MAP` and its kin (`sample_map*.tsv`,
+  `sample_file_map.tsv`, `individual_map.tsv`, `index_map.tsv`) and the nine
+  `cluster_*.txt` inputs of ClusterCrosscheckMetrics.
 
 `--probes DIR` writes the inputs the Picard probes of wave W26 ran on:
 `DIR/fp/` (`ref.fa`, `in.sam`, `norg.sam`, `qn.sam`, `us.sam`, `map.txt`,
@@ -769,6 +776,7 @@ def fixtures(out):
         positions[p] = q
     error_maps(out, a=("chr1", 100_000), b=("chr2", 100), positions=positions)
     probe_fp(out / "probe")
+    crosscheck_fixtures(out, reference, loci, people["P0"])
 
 
 def map_only(count, out):
@@ -794,6 +802,189 @@ def map_only(count, out):
     people = {"P0": alleles_of(blocks, draw_haplotypes(rng, blocks))}
     write_bytes(out / f"people_{count}.vcf", genotype_vcf([CHR1], reference, snps, people))
     print(path)
+
+
+# ---------------------------------------------------------------- crosscheck fixtures (W27)
+
+CROSSCHECK_SEED = 2727
+CLUSTER_COLUMNS = [
+    "LEFT_GROUP_VALUE", "RIGHT_GROUP_VALUE", "RESULT", "DATA_TYPE", "LOD_SCORE",
+    "LOD_SCORE_TUMOR_NORMAL", "LOD_SCORE_NORMAL_TUMOR", "LEFT_RUN_BARCODE", "LEFT_LANE",
+    "LEFT_MOLECULAR_BARCODE_SEQUENCE", "LEFT_LIBRARY", "LEFT_SAMPLE", "LEFT_FILE",
+    "RIGHT_RUN_BARCODE", "RIGHT_LANE", "RIGHT_MOLECULAR_BARCODE_SEQUENCE", "RIGHT_LIBRARY",
+    "RIGHT_SAMPLE", "RIGHT_FILE"]
+CROSSCHECK_CLASS = "picard.fingerprint.CrosscheckMetric"
+CLUSTERED_CLASS = "picard.fingerprint.ClusteredCrosscheckMetric"
+CLUSTER_HEADER = (
+    "## htsjdk.samtools.metrics.StringHeader\n"
+    "# CrosscheckFingerprints INPUT=[people.vcf.gz] OUTPUT=crosscheck.txt "
+    "HAPLOTYPE_MAP=map.haplotype_map.txt CROSSCHECK_BY=SAMPLE LOD_THRESHOLD=0.0\n"
+    "## htsjdk.samtools.metrics.StringHeader\n# Started on: Wed Dec 09 09:24:42 MST 2026\n\n")
+WRAP_EDGES = {
+    5: (
+        "N47-N22 N44-N47 N41-N33 N1-N29 N15-N41 N3-N10 N7-N23 N30-N15 N24-N34 N6-N36 N15-N0 "
+        "N46-N13 N26-N17 N11-N24 N10-N48 N4-N8 N39-N39 N28-N8 N8-N0 N0-N13 N13-N10 N10-N18 "
+        "N20-N12 N34-N43 N40-N13 N11-N44 N12-N24 N19-N1 N23-N26 N10-N9 N16-N4 N21-N19 N38-N37 "
+        "N0-N38 N43-N45 N21-N4 N19-N22"
+    ),
+    6: (
+        "N31-N16 N2-N0 N9-N42 N37-N30 N23-N20 N1-N17 N31-N12 N26-N34 N34-N43 N6-N12 N36-N35 "
+        "N44-N16 N42-N39 N43-N5 N27-N21"
+    ),
+    9: (
+        "N17-N8 N11-N0 N21-N32 N29-N38 N5-N21 N35-N2 N24-N10 N28-N27 N10-N10 N15-N3 N7-N8 "
+        "N32-N37 N4-N24 N6-N18 N13-N14 N26-N5 N17-N13 N25-N17 N21-N2 N12-N0 N26-N3 N24-N31 "
+        "N8-N1 N15-N27 N7-N38 N0-N7 N37-N12 N12-N21 N0-N5 N8-N34 N1-N32 N5-N36 N31-N34 "
+        "N12-N26 N4-N25 N12-N5 N37-N9 N11-N38 N2-N3 N17-N35 N38-N9 N17-N36 N2-N7 N25-N15 "
+        "N10-N32 N2-N23 N33-N37 N36-N5 N22-N7 N37-N23 N28-N13 N25-N12"
+    ),
+    16: (
+        "N30-N18 N26-N14 N28-N0 N26-N16 N15-N14 N0-N18 N19-N21 N9-N19 N1-N14 N16-N1 N9-N1 "
+        "N29-N29 N18-N14 N19-N23 N16-N26 N5-N22 N31-N27 N11-N18 N2-N18 N5-N0 N23-N15 N31-N9 "
+        "N19-N19 N20-N29 N29-N4 N10-N30 N0-N28 N31-N0 N30-N7 N29-N5 N31-N1 N9-N14 N25-N23 "
+        "N2-N2 N25-N20 N30-N32 N4-N14 N20-N6 N5-N7 N15-N0 N25-N2 N7-N3 N25-N9 N16-N15 N11-N0 "
+        "N15-N15 N7-N6 N9-N17 N24-N26 N2-N25 N29-N29 N29-N16 N2-N3 N1-N12 N27-N16 N32-N24 "
+        "N6-N13 N7-N26 N6-N18 N7-N29 N27-N9 N25-N15 N8-N8 N25-N27 N32-N14"
+    ),
+}
+
+
+def metrics_text(rows, cls=CROSSCHECK_CLASS, columns=None, header=CLUSTER_HEADER):
+    """A metrics file of `cls` with `columns` (the CrosscheckMetric ones by default) and `rows`
+    (each a list of cells), headers as Picard writes them, then the blank line."""
+    columns = CLUSTER_COLUMNS if columns is None else columns
+    text = header + f"## METRICS CLASS\t{cls}\n" + "\t".join(columns) + "\n"
+    return text + "".join("\t".join(row) + "\n" for row in rows) + "\n"
+
+
+def cluster_row(left, right, lod, result="INCONCLUSIVE", full=True):
+    """A CrosscheckMetric row of 19 cells: groups, result, SAMPLE and LOD, then (`full`) the
+    tumor LODs 1.5 and -2 and the left and right sample equal to the group; the other cells
+    are empty."""
+    cells = [""] * len(CLUSTER_COLUMNS)
+    cells[0], cells[1], cells[2], cells[3], cells[4] = left, right, result, "SAMPLE", lod
+    if full:
+        cells[5], cells[6], cells[11], cells[17] = "1.5", "-2", left, right
+    return cells
+
+
+def wrap_rows(n):
+    """The non-ascending-order graphs of spec-Cluster: edges `a-b`, LOD 1, as Picard clustered them."""
+    return [cluster_row(*pair.split("-"), "1", full=False) for pair in WRAP_EDGES[n].split()]
+
+
+def chain3_rows():
+    """Ten samples, every pair: P02-P03 at 5 and P04-P03 at 7.25 join three into one cluster
+    that is not transitive, P05's own row at -1 isolates it."""
+    names = [f"P{k:02d}" for k in range(10)]
+    special = {("P02", "P03"): "5", ("P04", "P03"): "7.25", ("P05", "P05"): "-1"}
+    rows = []
+    for a in names:
+        for b in names:
+            lod = special.get((a, b)) or (str(30 + int(a[1:]) * 3) if a == b
+                                          else str(-50 - int(a[1:]) - int(b[1:]) / 4))
+            result = ("EXPECTED_MATCH" if a == b else "UNEXPECTED_MATCH" if (a, b) in special
+                      else "EXPECTED_MISMATCH")
+            rows.append(cluster_row(a, b, lod, result))
+    return rows
+
+
+def tie_rows():
+    """Exact copies, a row at the threshold, NaN and infinities, numbers in other spellings."""
+    pairs = [("A", "A", "3"), ("A", "A", "3"), ("A", "B", "0"), ("B", "B", "?"),
+             ("C", "C", "Infinity"), ("D", "D", "-Infinity"), ("D", "E", "1.0000000"),
+             ("E", "F", "1e2"), ("F", "F", "0.0000004"), ("G", "G", "2.0000005"),
+             ("G", "G", "2.000000500001")]
+    return [cluster_row(*pair) for pair in pairs]
+
+
+def name_rows():
+    """Group values beyond ASCII and empty ones."""
+    pairs = [("\u00c4", "\u00c4", "2"), ("\u00e9", "\u00c4", "-3"), ("", "", "4"),
+             ("", "x", "5"), ("x", "x", "-1")]
+    return [cluster_row(*pair) for pair in pairs]
+
+
+def cluster_error_text(name):
+    """The Picard-shaped inputs ClusterCrosscheckMetrics cannot read or cluster as given."""
+    good = cluster_row("P00", "P00", "30", "EXPECTED_MATCH")
+    if name == "null_lod":
+        empty = list(good)
+        empty[4] = ""
+        return metrics_text([good, cluster_row("P01", "P01", "31", "EXPECTED_MATCH"), empty])
+    if name == "unknown_column":
+        return metrics_text([good + ["x"]], columns=[*CLUSTER_COLUMNS, "FOO"])
+    other = ["MEDIAN_INSERT_SIZE", "READ_PAIRS"]
+    if name == "other_class":
+        return metrics_text([["310", "100"]], "picard.analysis.InsertSizeMetrics", other)
+    if name == "other_empty":
+        return metrics_text([], "picard.analysis.InsertSizeMetrics", other)
+    if name == "clustered_in":
+        rows = [["0", "2", *cluster_row("P00", "P00", "30", "EXPECTED_MATCH")],
+                ["0", "2", *cluster_row("P00", "P01", "4.5", "UNEXPECTED_MATCH")],
+                ["3", "1", *cluster_row("P03", "P03", "28", "EXPECTED_MATCH")]]
+        return metrics_text(rows, CLUSTERED_CLASS, ["CLUSTER", "CLUSTER_SIZE", *CLUSTER_COLUMNS])
+    raise KeyError(name)
+
+
+def crosscheck_fixtures(out, reference, loci, p0):
+    """The W27 inputs of tests/data/fingerprint, from their own Random(2727) after every W26
+    writer: BAMs of P0 on chr1 of ref_100k.fa (depth 6), the list and map files the crosscheck
+    options read, and the cluster inputs."""
+    rng = random.Random(CROSSCHECK_SEED)
+    sq = CHR1_SQ.replace("\tUR:ref_100k.fa", "")
+
+    def bam(name, rg_lines, groups, alleles, flags=None, depth=6, extra=None):
+        lines = read_pairs(rng, reference, loci, alleles, depth, 50, (120, 220), groups,
+                           f"{name}_", flags=flags) if groups else []
+        lines += extra(lines) if extra else []
+        head = f"@HD\tVN:1.6\tSO:coordinate\n{sq}\n" + "".join(line + "\n" for line in rg_lines)
+        return sam_to_bam(head + "".join(line + "\n" for line in lines), out / f"{name}.bam")
+
+    # A header and no record: PU pzz, SM PE (the probe `empty2`).
+    bam("empty_rg", ["@RG\tID:rg0\tSM:PE\tLB:lib0\tPU:pzz"], [], [])
+    bam("nopu", ["@RG\tID:rg0\tSM:P0\tLB:lib0", "@RG\tID:rg1\tSM:P0\tLB:lib1"],
+        ["rg0", "rg1"], [p0])
+    bam("nosm", ["@RG\tID:rg0\tLB:lib0\tPU:pu0", "@RG\tID:rg1\tLB:lib1\tPU:pu1"],
+        ["rg0", "rg1"], [p0])
+    bam("lanes", ["@RG\tID:rg0\tSM:P0\tLB:lib0\tPU:FC1.1.AAA",
+                  "@RG\tID:rg1\tSM:P0\tLB:lib1\tPU:FC2.1",
+                  "@RG\tID:rg2\tSM:P0\tLB:lib1\tPU:FC3.2.CCC"], ["rg0", "rg1", "rg2"], [p0])
+
+    def over_a_locus(line):
+        fields = line.split("\t")
+        chrom, pos = fields[2], int(fields[3])
+        return any(c == chrom and pos <= p < pos + len(fields[9]) for c, p in loci)
+
+    def supplementary(lines):
+        at = next(i for i, line in enumerate(lines) if over_a_locus(line))
+        fields = lines[at].split("\t")
+        fields[0] += "_supp"
+        fields[1] = str((int(fields[1]) & ~0x400) | 0x800)
+        return ["\t".join(fields)]
+
+    def all_duplicates(rng_):
+        return 0x400, 60
+
+    bam("dups", ["@RG\tID:rg0\tSM:P0\tLB:lib0\tPU:pu0"], ["rg0"], [p0], flags=all_duplicates,
+        extra=supplementary)
+    # p0.bam copied without its index: the input of REQUIRE_INDEX_FILES.
+    write_bytes(out / "p0_noidx.bam", (out / "p0.bam").read_bytes())
+    write_bytes(out / "inputs.list",
+                "tests/data/fingerprint/p0.bam\n\ntests/data/fingerprint/p1.bam\n")
+    write_bytes(out / "sample_map.tsv", "P0\tPX\n")
+    write_bytes(out / "sample_map_short.tsv", "P0\n")
+    write_bytes(out / "sample_map_dup.tsv", "P0\tA\nP0\tB\n")
+    write_bytes(out / "sample_map_collide.tsv", "P0\tP1\n")
+    write_bytes(out / "sample_file_map.tsv", "PX\ttests/data/fingerprint/p0.bam\n")
+    write_bytes(out / "individual_map.tsv", "P0\tIND1\nP1\tIND1\n")
+    write_bytes(out / "index_map.tsv",
+                "tests/data/fingerprint/p0_noidx.bam\ttests/data/fingerprint/p0.bam.bai\n")
+    for name, rows in (("chain3", chain3_rows()), ("ties", tie_rows()), ("names", name_rows()),
+                       ("wrap5", wrap_rows(5))):
+        write_bytes(out / f"cluster_{name}.txt", metrics_text(rows))
+    for name in ("null_lod", "other_class", "other_empty", "unknown_column", "clustered_in"):
+        write_bytes(out / f"cluster_{name}.txt", cluster_error_text(name))
 
 
 def main():

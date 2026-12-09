@@ -465,6 +465,9 @@ pub const TOOLS: &[&Tool] = &[
     &crate::convert_haplotype_database_to_vcf::TOOL,
     &crate::lift_over_haplotype_map::TOOL,
     &crate::check_fingerprint::TOOL,
+    &crate::crosscheck_fingerprints::TOOL,
+    &crate::crosscheck_read_group_fingerprints::TOOL,
+    &crate::cluster_crosscheck_metrics::TOOL,
 ];
 
 /// The tool named `name`.

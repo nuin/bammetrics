@@ -948,6 +948,39 @@ def test_step_check_fingerprint_equals_staged(tmp_path):
     assert status.exit_code == 2
 
 
+@needs_cli
+def test_step_crosscheck_equals_staged(tmp_path):
+    """Both crosscheck tools are taps on a one-BAM stream: the chain's file is the stand-alone
+    run's, and the chain's exit code is the tap's status (rg20.bam by read group: 62 pairs
+    unexpected, exit 1 after the file)."""
+    hmap = FINGERPRINT / "map.haplotype_map.txt"
+    source = FINGERPRINT / "rg20.bam"
+    for name, verb in (("crosscheck_fingerprints", "crosscheck-fingerprints"),
+                       ("crosscheck_read_group_fingerprints", "crosscheck-read-group-fingerprints")):
+        staged = getattr(bm, name)(source, haplotype_map=hmap, output=tmp_path / f"{name}.txt")
+        step = bm.step(name, haplotype_map=hmap)
+        assert step.verb == verb and step.role == "tap"
+        run = bm.chain(source, [step, "insert_size"], output=tmp_path / name)
+        assert run.errors == {} and [s.status for s in run.stages] == ["ok", "ok"]
+        assert run.exit_code == staged.exit_code == 1
+        assert body(tmp_path / f"{name}.crosscheck_metrics") == body(tmp_path / f"{name}.txt")
+    library = bm.chain(source, [bm.step("crosscheck_fingerprints", haplotype_map=hmap,
+                                        crosscheck_by="LIBRARY",
+                                        matrix_output=tmp_path / "lib.matrix")],
+                       output=tmp_path / "lib")
+    assert library.exit_code == 0 and (tmp_path / "lib.matrix").exists()
+    assert len((tmp_path / "lib.matrix").read_text().splitlines()) == 5
+
+
+def test_cluster_refused_as_step():
+    with pytest.raises(bm.UsageError, match="cluster-crosscheck.*reads no BAM"):
+        bm.step("cluster_crosscheck_metrics")
+    with pytest.raises(bm.UsageError, match="SECOND_INPUT|second-input|further"):
+        bm.chain(FINGERPRINT / "p0.bam",
+                 [bm.step("crosscheck_fingerprints", haplotype_map=FINGERPRINT / "map.haplotype_map.txt",
+                          second_input=FINGERPRINT / "p1.bam")], output="/nonexistent/x")
+
+
 def test_map_tools_refused_as_steps():
     for name, verb in (("convert_haplotype_database_to_vcf", "convert-haplotype-database-to-vcf"),
                        ("lift_over_haplotype_map", "lift-over-haplotype-map")):

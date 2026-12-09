@@ -63,6 +63,8 @@ fn reads(sam: &Path, input: &str, as_file: &str) -> Result<Vec<(IdDetails, Finge
 
 use crate::error::Result;
 
+mod crosscheck;
+
 /// The summary and detail data lines `CheckFingerprint.doWork` writes for
 /// one result.
 fn lines(
@@ -295,26 +297,26 @@ fn id_details_hash() {
     }
     let details = IdDetails::from_read_group(&group("FC1.x.AC"), "f");
     assert_eq!(
-        (details.run_barcode.as_str(), details.run_lane),
-        ("FC1", -1)
+        (details.run_barcode.as_deref(), details.run_lane),
+        (Some("FC1"), Some(-1))
     );
     let details = IdDetails::from_read_group(&group("A.B.C.D"), "f");
     assert_eq!(
         (
-            details.run_barcode.as_str(),
+            details.run_barcode.as_deref(),
             details.run_lane,
-            details.molecular_barcode.as_str()
+            details.molecular_barcode.as_deref()
         ),
-        ("?", -1, "?")
+        (Some("?"), Some(-1), Some("?"))
     );
     let details = IdDetails::from_read_group(&group("FC9.3"), "f");
     assert_eq!(
         (
-            details.run_barcode.as_str(),
+            details.run_barcode.as_deref(),
             details.run_lane,
-            details.molecular_barcode.as_str()
+            details.molecular_barcode.as_deref()
         ),
-        ("FC9", 3, "")
+        (Some("FC9"), Some(3), Some(""))
     );
 }
 

@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+## 0.44.0
+
+Wave W27: Picard's crosscheck family, the Picard tools CrosscheckFingerprints, CrosscheckReadGroupFingerprints and ClusterCrosscheckMetrics. 110 registry tools (107 at 0.43.0). Decisions D461 to D487 in docs/07. `chain_positions.rs` lists 64 steps and 46 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 79 names. `picard_fields.tsv` is unchanged: it already held both classes.
+
+### Added
+
+- `CrosscheckFingerprints` (verb `crosscheck-fingerprints`, tool 108): do the read groups, libraries, samples or files of SAM, BAM, CRAM and VCF inputs come from the same person? One `CrosscheckMetric` row per pair (19 columns, `RESULT` from `LOD_THRESHOLD`, tumor-aware LODs), grouped by `CROSSCHECK_BY` (`READGROUP`, `LIBRARY`, `SAMPLE`, `FILE`), `CROSSCHECK_MODE` `CHECK_SAME_SAMPLE` or `CHECK_ALL_OTHERS`, `SECOND_INPUT`, `INPUT` as a list file, the sample, index and individual maps, `MATRIX_OUTPUT`, `NUM_THREADS`, every option of Picard 3.5.0. Rows in Picard's `ConcurrentHashMap` and `HashMap` order. Exit codes `EXIT_CODE_WHEN_MISMATCH` (after the files) and `EXIT_CODE_WHEN_NO_VALID_CHECKS` (no file), default 1 (D461, D462).
+- `CrosscheckReadGroupFingerprints` (verb `crosscheck-read-group-fingerprints`, tool 109): the deprecated subclass, read groups by default, with `CROSSCHECK_SAMPLES` and `CROSSCHECK_LIBRARIES` writing the LOD matrix as `OUTPUT` (D470). `ClusterCrosscheckMetrics` (verb `cluster-crosscheck`, tool 110): the groups of a crosscheck metrics file clustered by the pairs above `LOD_THRESHOLD`, as `ClusteredCrosscheckMetric` rows with Picard's union-find ids and hash order (D471 to D473).
+- Both crosscheck tools are chain taps on a BAM stream that is their one `INPUT`, with Picard's exit code as the chain's (D461). `ClusterCrosscheckMetrics` is refused. docs/chaining.md section 43.
+- `java/chm.rs` (the `ConcurrentHashMap` order for one inserting thread, held to 1,663 JVM rows, D463), `java/number_format.rs` (`NumberFormat` in `en_US`, 5,000 JVM rows, D467), `fingerprint/crosscheck.rs` (the maps, capping, merging, the matrix, `FingerprintResult`), `fingerprint/tsv.rs` (the map file parser, D478), `IdDetails` with nullable fields, `Probs::Capped`, `calculate_pair`, `Setup::Fingerprint { allow_duplicates }` in `locus.rs`.
+- Concordance against Picard 3.5.0: `test_crosscheck_fingerprints.py` (131 cases), `test_crosscheck_read_group_fingerprints.py` (46), `test_cluster_crosscheck_metrics.py` (14) and `test_crosscheck_tier_c.py`: row order equal in 24 of 24 configurations (1, 2 and 3 libraries, 13, 20 and 40 read groups, the four `CROSSCHECK_BY`); 60 configurations at `NUM_THREADS=1` with 68,311 of 68,311 cells equal as printed, exit codes equal in 60; the same 60 at `NUM_THREADS=4` within 1e-5 relative, 68,311 exact; 145 cluster runs byte equal (D474). All three tools join `tests/concordance/fuzz.py` (`make fuzz SEED=1 N=200 JOBS=8`: 0 mismatches, 3,534 templates; D484).
+- Golden `CROSSCHECK_CASES` (35 forms), `CROSSCHECK_RG_CASES` (10) and `CLUSTER_CROSSCHECK_CASES` (15), 60 more records, 1,402 record files; `tests/embed/parity_cases.txt` gains 58 cases (868 to 926); `benches/memgate.toml` six fixture rows (D476); wrappers for the three tools (109 of 110 tools wrapped, 116 CWL files, D477); the Python functions `crosscheck_fingerprints`, `crosscheck_read_group_fingerprints` and `cluster_crosscheck_metrics`, with `Run.exit_code` for the two taps.
+
+### Changed
+
+- `check_fingerprint.rs` exposes `given`, `exit_code`, `assert_readable` and `check_dictionaries`; `compare_metrics::reader` is `pub(crate)`; `IdDetails` fields `run_barcode`, `run_lane` and `molecular_barcode` are optional (hash 0). The `CheckFingerprint` records did not change.
+- `fingerprint_inputs.stamp()` hashes the fixtures writer, so the W26 tier C corpus rewrites once with equal bytes (D475).
+
+### Fixed
+
+- A registry function in Python given a list of `pathlib.Path` read the list as one path (`entity not found`); each item now goes through `str()` (D487).
+
+### Known differences
+
+- `NUM_THREADS` below 1 exits 1; the matrix is written in `en_US`; a group of three or more files merges in map order; a `HashMap` tree bin is refused; an `@RG` without `SM` under `LENIENT` or `SILENT` exits 1 before the read; the alias's matrix mode writes no metrics file and never opens `/dev/null`; three Java exceptions of `ClusterCrosscheckMetrics` have sentences. See KNOWN_DIFFERENCES.md, section "Crosscheck family (wave W27)".
+
 ## 0.43.0
 
 Wave W26: Picard's haplotype map and fingerprint model, the Picard tools ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap and CheckFingerprint. 107 registry tools (104 at 0.42.0). Decisions D427 to D459 in docs/07. `chain_positions.rs` lists 62 steps and 45 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 77 names. `picard_fields.tsv` is unchanged: it already held both Fingerprinting classes.

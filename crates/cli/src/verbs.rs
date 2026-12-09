@@ -688,6 +688,89 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "crosschecks the identity of read groups and samples as Picard's \
+             CrosscheckFingerprints does: every read group of each SAM, BAM or CRAM input and \
+             every sample of each VCF input is fingerprinted over the haplotype blocks of \
+             --haplotype-map, grouped by --crosscheck-by (READGROUP, LIBRARY, SAMPLE or FILE), \
+             and each group matched against every other, or against the groups of \
+             --second-input; one CrosscheckMetric row per pair to -o or standard output, the \
+             LODs as a matrix to --matrix-output. Exits 1 with no file when every LOD is 0, \
+             and 1 after the files when some pair did not relate as expected.",
+        ),
+        reads: &[
+            "HAPLOTYPE_MAP",
+            "INPUT_INDEX_MAP",
+            "INPUT_SAMPLE_MAP",
+            "INPUT_SAMPLE_FILE_MAP",
+            "SECOND_INPUT",
+            "SECOND_INPUT_INDEX_MAP",
+            "SECOND_INPUT_SAMPLE_MAP",
+            "SAMPLE_INDIVIDUAL_MAP",
+        ],
+        also_writes: &["MATRIX_OUTPUT"],
+        ..with_input(
+            verb(
+                "crosscheck-fingerprints",
+                "CrosscheckFingerprints",
+                Files::Single,
+            ),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        about: Some(
+            "crosschecks read groups as Picard's CrosscheckReadGroupFingerprints does, the \
+             deprecated form of crosscheck-fingerprints grouped by READGROUP: one \
+             CrosscheckMetric row per pair of read groups to -o or standard output. With \
+             --crosscheck-samples or --crosscheck-libraries the sample or library LOD matrix \
+             is the -o file and no metrics file is written; without -o nothing is written. \
+             Exits 1 with no file when every LOD is 0, and 1 after the files when some pair \
+             did not relate as expected.",
+        ),
+        reads: &[
+            "HAPLOTYPE_MAP",
+            "INPUT_INDEX_MAP",
+            "INPUT_SAMPLE_MAP",
+            "INPUT_SAMPLE_FILE_MAP",
+            "SECOND_INPUT",
+            "SECOND_INPUT_INDEX_MAP",
+            "SECOND_INPUT_SAMPLE_MAP",
+            "SAMPLE_INDIVIDUAL_MAP",
+        ],
+        also_writes: &["MATRIX_OUTPUT"],
+        ..with_input(
+            verb(
+                "crosscheck-read-group-fingerprints",
+                "CrosscheckReadGroupFingerprints",
+                Files::Single,
+            ),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        input: "FILE",
+        about: Some(
+            "clusters the groups of a CrosscheckFingerprints metrics file as Picard's \
+             ClusterCrosscheckMetrics does: the pairs with LOD_SCORE above --lod-threshold link \
+             their groups, and every input row whose two groups fall in one cluster is written \
+             with CLUSTER and CLUSTER_SIZE to -o, which is required.",
+        ),
+        writes: "clustered crosscheck metrics",
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (
+                Key::Sample,
+                "a crosscheck metrics file names its own samples",
+            ),
+        ],
+        ..verb(
+            "cluster-crosscheck",
+            "ClusterCrosscheckMetrics",
+            Files::Single,
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \

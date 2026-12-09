@@ -1,0 +1,9 @@
+## argv
+ClusterCrosscheckMetrics
+I=tests/data/fingerprint/cluster_null_lod.txt
+O=OUT/cl.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Row 3 of tests/data/fingerprint/cluster_null_lod.txt has no LOD_SCORE: Picard 3.5.0 fails with a NullPointerException

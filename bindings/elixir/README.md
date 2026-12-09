@@ -1,7 +1,7 @@
 # BAMmetrics for Elixir
 
 BAMmetrics in process through a Rustler NIF over `bammetrics-embed`, or the
-CLI in a Port. Version 0.43.0. Built inside a checkout of the repository
+CLI in a Port. Version 0.44.0. Built inside a checkout of the repository
 only: the NIF crate depends on `crates/embed` by path. Nothing is published
 to Hex.
 

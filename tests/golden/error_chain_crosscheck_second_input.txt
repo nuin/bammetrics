@@ -1,0 +1,16 @@
+## argv
+chain
+tests/data/fingerprint/p0.bam
+-o
+OUT/c
++
+crosscheck-fingerprints
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+--second-input
+tests/data/fingerprint/people.vcf
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (crosscheck-fingerprints): crosscheck-fingerprints as a chain step reads the chain's stream alone: SECOND_INPUT names further files; run it on its own

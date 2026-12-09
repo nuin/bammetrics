@@ -30,6 +30,9 @@ GENE_LIST = "text"
 GENOTYPES = "vcf"
 HAPLOTYPE_MAP = "text"
 HEADER = "text"
+INPUT_INDEX_MAP = "text"
+INPUT_SAMPLE_FILE_MAP = "text"
+INPUT_SAMPLE_MAP = "text"
 INPUT_BASE = "prefix"
 INTERVALS = "interval"
 INTERVAL_LIST = "interval"
@@ -38,6 +41,9 @@ ORIGINAL_VCF = "vcf"
 PED_FILE = "text"
 PRE_ADAPTER_IN = "metrics"
 READ_LIST_FILE = "text"
+SAMPLE_INDIVIDUAL_MAP = "text"
+SECOND_INPUT_INDEX_MAP = "text"
+SECOND_INPUT_SAMPLE_MAP = "text"
 REFERENCE = "fasta"
 REF_FLAT = "text"
 RIBOSOMAL_INTERVALS = "interval"
@@ -136,6 +142,26 @@ group = "metrics"
 [verb.check-fingerprint]
 group = "metrics"
 input_roles = { INPUT = "bam" }
+
+# The two crosscheck tools (wave W27) accept exit 1 by owner decision (D477, 2026-12-09): a
+# pair that did not relate as expected exits 1 after the files are written, and that
+# mismatch is the result a crosscheck exists to report. Exit 1 with no file (every LOD 0)
+# fails in CWL, WDL, Nextflow and Snakemake on the missing metrics file. The alias with CROSSCHECK_SAMPLES or
+# CROSSCHECK_LIBRARIES writes the matrix as OUTPUT and no metrics file.
+[verb.crosscheck-fingerprints]
+group = "metrics"
+input_roles = { INPUT = "bam", SECOND_INPUT = "bam" }
+ok_codes = [0, 1]
+
+[verb.crosscheck-read-group-fingerprints]
+group = "metrics"
+input_roles = { INPUT = "bam" }
+ok_codes = [0, 1]
+
+[verb.cluster-crosscheck]
+group = "metrics"
+out = ".clustered_crosscheck_metrics"
+input_roles = { INPUT = "metrics" }
 
 [verb.exon-coverage]
 group = "metrics"

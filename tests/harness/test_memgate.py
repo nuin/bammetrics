@@ -115,7 +115,13 @@ def test_the_committed_table_parses_and_names_both_tiers():
                            "chain check-fingerprint insert-size fixture",
                            "convert-haplotype-database-to-vcf fixture",
                            "lift-over-haplotype-map fixture",
-                           "check-fingerprint map 100k fixture"]
+                           "check-fingerprint map 100k fixture",
+                           "crosscheck-fingerprints rg20 fixture",
+                           "crosscheck-fingerprints libraries threads fixture",
+                           "crosscheck-fingerprints map 100k fixture",
+                           "crosscheck-read-group-fingerprints rg20 fixture",
+                           "cluster-crosscheck 10000 rows fixture",
+                           "chain crosscheck-fingerprints insert-size fixture"]
     for r in rows:
         # A row whose input a script writes first runs both in one `sh -c`.
         shell = r.argv[0] in ("sh", "/bin/sh") and r.argv[1:2] == ["-c"] and "{bin}" in r.argv[2]

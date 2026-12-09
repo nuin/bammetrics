@@ -1904,7 +1904,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41), 62 of the 107 at 0.43.0 (section 42). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41), 62 of the 107 at 0.43.0 (section 42), 64 of the 110 at 0.44.0 (section 43). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2802,3 +2802,32 @@ bammetrics chain sample.bam -o out/s --resume + check-fingerprint -G expected.vc
 | `tests/concordance/test_check_fingerprint.py` | the tool against Picard on the fixtures, the probes, the options and the errors (67 cases) |
 | `tests/concordance/test_check_fingerprint_tier_c.py` | 100 seeded cases through one JVM: exit codes and every cell equal as printed (D444) |
 | `crates/cli/tests/golden.rs` (`FINGERPRINT_CASES`, `HAPLOTYPE_MAP_CASES`) | the chain forms, the plan, the exit code and the errors |
+
+## 43. W27: the crosscheck taps and the cluster refusal
+
+`crosscheck-fingerprints` and `crosscheck-read-group-fingerprints` are taps on a BAM stream. `cluster-crosscheck` is not a step.
+
+```bash
+bammetrics chain sample.bam -o out/s + crosscheck-fingerprints -H map.haplotype_map.txt --crosscheck-by SAMPLE + insert-size
+bammetrics chain sample.bam -o out/s --resume + crosscheck-read-group-fingerprints -H map.txt --crosscheck-samples
+```
+
+- The stream is the tap's one `INPUT`: one coordinate pass, no index, the match and the files at the end (`PREFIX.crosscheck_metrics`, and `MATRIX_OUTPUT` when given). `LEFT_FILE` and `RIGHT_FILE` hold the chain source as typed. The crosscheck of several files is a stand-alone run (D461).
+- Refused before the first read, exit 2: a further `INPUT`, `SECOND_INPUT`, `SECOND_INPUT_INDEX_MAP`, `SECOND_INPUT_SAMPLE_MAP`, `INPUT_SAMPLE_FILE_MAP`, `INPUT_INDEX_MAP` and `REQUIRE_INDEX_FILES=true` (`crosscheck-fingerprints as a chain step reads the chain's stream alone: OPTION names further files; run it on its own`). `--input` belongs to the chain, so the chain grammar refuses it first. `INPUT_SAMPLE_MAP`, `SAMPLE_INDIVIDUAL_MAP`, `CROSSCHECK_BY`, `CROSSCHECK_MODE` and the thresholds are step options. `MATRIX_OUTPUT` is a plain file of the step: no `--format` siblings, and the chain does not read it as a metrics file. The alias refuses `MATRIX_OUTPUT`; with `--crosscheck-samples` or `--crosscheck-libraries` the step's file `PREFIX.crosscheck_metrics` holds the matrix and no metrics file is written (D470).
+- The haplotype map and every map file load when the collector is built, so a bad map, a dictionary that does not match or an `@RG` without `SM` fails before the first read.
+- Neither tool is a `CollectMultipleMetrics` program and `qc` does not use them. They are not `--keep` streams.
+- The exit code is a tap's status (D438): `EXIT_CODE_WHEN_MISMATCH` (default 1) after the files when a pair did not relate as expected, `EXIT_CODE_WHEN_NO_VALID_CHECKS` (default 1) with no file when every LOD is 0. The chain exits with the largest status of its taps when no step failed, the summary says `step N (crosscheck-fingerprints): exit S`, and manifest 2 records the status so `--resume` keeps it (D452). Python's `Run.exit_code` holds it.
+- On a VCF stream both taps are refused: `crosscheck-fingerprints reads a BAM stream in a chain; run it on its own for a VCF INPUT`, with the hint `bammetrics crosscheck-fingerprints calls.vcf -H MAP`.
+- `cluster-crosscheck` reads a `CrosscheckMetric` file, not a BAM. As a step it exits 2 with `reads no BAM, and a chain hands on the records of a BAM: it cannot be a step`.
+- `chain_positions.rs`: 64 steps, 46 refusals. `stage::STAGES` holds 20 rows. Python's `_StepVerb` holds 79 names.
+
+### 43.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/crosscheck_fingerprints.rs` | the tap equals the stand-alone tool (rows compared as a set), the refusals of further files, the VCF stream refusal, the status in the chain exit, the alias against its parent (29 tests) |
+| `crates/cli/tests/chain_positions.rs` | both taps equal the staged run at three positions (rows sorted, the file columns blanked); `cluster-crosscheck` is refused with `no BAM` |
+| `crates/cli/tests/cluster_crosscheck.rs` | the cluster verb and the Picard face, the three sentences, the refusal as a step (10 tests) |
+| `tests/concordance/test_crosscheck_tier_c.py` | 24 row-order configurations, 60 configurations at 1 and 4 threads, 145 cluster runs against Picard (D474) |
+| `crates/cli/tests/golden.rs` (`CROSSCHECK_CASES`, `CROSSCHECK_RG_CASES`, `CLUSTER_CROSSCHECK_CASES`) | the chain forms, the plans, the exit codes and the errors on `tests/data/fingerprint` |
+| `tests/python/test_crosscheck.py`, `tests/python/test_chain.py` | the Python functions equal the verbs, `Run.exit_code`, the step equals the staged run, the cluster step is refused |

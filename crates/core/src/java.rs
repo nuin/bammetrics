@@ -11,6 +11,12 @@
 
 use std::collections::HashMap;
 
+mod chm;
+mod number_format;
+
+pub use chm::concurrent_hash_map_order;
+pub use number_format::number_format_en_us;
+
 /// `String.hashCode`: `31 * h + c` over UTF-16 code units, wrapping.
 pub fn string_hash_code(text: &str) -> i32 {
     text.encode_utf16()
