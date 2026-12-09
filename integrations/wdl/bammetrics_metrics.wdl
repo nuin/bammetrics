@@ -1978,7 +1978,7 @@ task crosscheck_fingerprints {
   runtime {
     cpu: cpu
     memory: memory
-    returnCodes: [0, 10, 11]
+    returnCodes: [0, 1, 10, 11]
   }
 }
 
@@ -2099,7 +2099,7 @@ task crosscheck_read_group_fingerprints {
   runtime {
     cpu: cpu
     memory: memory
-    returnCodes: [0, 10, 11]
+    returnCodes: [0, 1, 10, 11]
   }
 }
 

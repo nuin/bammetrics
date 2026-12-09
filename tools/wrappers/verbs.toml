@@ -143,17 +143,20 @@ group = "metrics"
 group = "metrics"
 input_roles = { INPUT = "bam" }
 
-# The three crosscheck tools (wave W27) take no ok_codes (D457): exit 1 after the files (a
-# pair did not relate as expected) and exit 1 with no file (every LOD 0) both fail the
-# wrapper, since a mismatch is the result a crosscheck exists to report. The alias with
-# CROSSCHECK_SAMPLES or CROSSCHECK_LIBRARIES writes the matrix as OUTPUT and no metrics file.
+# The two crosscheck tools (wave W27) accept exit 1 by owner decision (D477, 2026-12-09): a
+# pair that did not relate as expected exits 1 after the files are written, and that
+# mismatch is the result a crosscheck exists to report. Exit 1 with no file (every LOD 0)
+# fails in CWL, WDL, Nextflow and Snakemake on the missing metrics file. The alias with CROSSCHECK_SAMPLES or
+# CROSSCHECK_LIBRARIES writes the matrix as OUTPUT and no metrics file.
 [verb.crosscheck-fingerprints]
 group = "metrics"
 input_roles = { INPUT = "bam", SECOND_INPUT = "bam" }
+ok_codes = [0, 1]
 
 [verb.crosscheck-read-group-fingerprints]
 group = "metrics"
 input_roles = { INPUT = "bam" }
+ok_codes = [0, 1]
 
 [verb.cluster-crosscheck]
 group = "metrics"

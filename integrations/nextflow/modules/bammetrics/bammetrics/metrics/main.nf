@@ -130,10 +130,12 @@ process BAMMETRICS_METRICS {
         inputs = [input].flatten().collect { f -> "--input ${f}" }.join(' ')
         flags = "--threads ${task.cpus} --no-config"
         output = "-o ${prefix}.crosscheck_metrics"
+        ok = '1'
     } else if (verb == 'crosscheck-read-group-fingerprints') {
         inputs = [input].flatten().collect { f -> "--input ${f}" }.join(' ')
         flags = "--threads ${task.cpus} --no-config"
         output = "-o ${prefix}.crosscheck_metrics"
+        ok = '1'
     } else if (verb == 'cluster-crosscheck') {
         inputs = "${input}"
         flags = "--threads ${task.cpus} --no-config"

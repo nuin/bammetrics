@@ -123,7 +123,8 @@ def test_rule_flags(model, listing):
     assert all(model.verbs[n].env == {"TZ": "UTC"} for n in arrays)
     assert sum(1 for v in model.verbs.values() if v.env) == 3
     assert model.verbs["check-terminator-block"].ok_codes == (0, 100)
-    for name in ("compare-metrics", "compare-s-a-ms", "check-duplicate-marking"):
+    for name in ("compare-metrics", "compare-s-a-ms", "check-duplicate-marking",
+                 "crosscheck-fingerprints", "crosscheck-read-group-fingerprints"):
         assert model.verbs[name].ok_codes == (0, 1)
     assert model.verbs["qc"].ok_codes == (0, 10, 11)
     assert model.verbs["chain"].tmp_dir and not model.verbs["qc"].tmp_dir
@@ -366,6 +367,7 @@ def test_galaxy_exit_codes_per_verb(model):
     accept = {
         "compare-metrics": "1", "compare-s-a-ms": "1", "check-duplicate-marking": "1",
         "lift-over-interval-list": "1",
+        "crosscheck-fingerprints": "1", "crosscheck-read-group-fingerprints": "1",
         "check-terminator-block": "100", "chain": "10|11",
     }
     for name, verb in model.verbs.items():

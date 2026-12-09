@@ -760,6 +760,7 @@
                     --max-effect-of-each-haplotype-block '$verb_cond.o_max_effect_of_each_haplotype_block'
                 #end if
                 $verb_cond.o_test_input_readability
+                || { rc=\$?; case \$rc in 1) ;; *) exit \$rc;; esac; }
         #elif $verb_cond.verb == 'crosscheck-read-group-fingerprints'
             bammetrics crosscheck-read-group-fingerprints
                 #for $f in $verb_cond.i_input
@@ -825,6 +826,7 @@
                     --max-effect-of-each-haplotype-block '$verb_cond.o_max_effect_of_each_haplotype_block'
                 #end if
                 $verb_cond.o_test_input_readability
+                || { rc=\$?; case \$rc in 1) ;; *) exit \$rc;; esac; }
         #elif $verb_cond.verb == 'cluster-crosscheck'
             bammetrics cluster-crosscheck
                 '$verb_cond.i_input'
