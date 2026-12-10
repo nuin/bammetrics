@@ -171,7 +171,7 @@ fn cram_refused_names_w31() {
     assert_eq!((status, out.as_str()), (1, ""));
     assert_eq!(
         err,
-        "validate_sam: validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31\n"
+        "validate_sam: validate_sam reads BAM and SAM text in 0.48.0: CRAM arrives in W31\n"
     );
 }
 

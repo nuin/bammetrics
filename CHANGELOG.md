@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.48.0
+
+Wave W31: ValidateSamFile part 3, CRAM input and its rules, the index check, the remaining options and registration as tool 114. Filled by the last task of the wave.
+
 ## 0.47.0
 
 Wave W30: ValidateSamFile part 2, the header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE` with the NM check and `IS_BISULFITE_SEQUENCED`, as the library `validate_sam` and a core example. No registry tool until W31 (R1): 113 tools, as at 0.46.0. Decisions D532 to D548 in docs/07.

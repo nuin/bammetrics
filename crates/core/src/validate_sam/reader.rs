@@ -52,7 +52,7 @@ const READ_STEP: usize = 1 << 20;
 const BAM_MAGIC: [u8; 4] = *b"BAM\x01";
 /// The sentence of R24: the input kind W30 does not read (CRAM), also given
 /// for a file the BAM reader finds no BAM in.
-pub const KIND_REFUSAL: &str = "validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31";
+pub const KIND_REFUSAL: &str = "validate_sam reads BAM and SAM text in 0.48.0: CRAM arrives in W31";
 
 /// The reference dictionary of the binary header: names and lengths by index.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -605,7 +605,7 @@ fn input_refused_or_missing() {
     assert_eq!(err, format!("validate_sam: {}\n", reader::KIND_REFUSAL));
     assert_eq!(
         reader::KIND_REFUSAL,
-        "validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31"
+        "validate_sam reads BAM and SAM text in 0.48.0: CRAM arrives in W31"
     );
     // SAM text is read: a header alone with no read group.
     let sam = scratch.0.join("a.sam");

@@ -1,6 +1,6 @@
-# Picard parity status at 0.47.0
+# Picard parity status at 0.48.0
 
-This page is the state of the Picard port at 0.47.0 for a maintainer. It is a snapshot of branch w30/validate-sam-2. Recount with the commands in section 6 before quoting a number.
+This page is the state of the Picard port at 0.48.0 for a maintainer. It is a snapshot of branch w31/validate-sam-3. Recount with the commands in section 6 before quoting a number.
 
 ## 1. Summary
 
@@ -208,7 +208,7 @@ Each wave runs under the base gate: fmt, clippy, tests, golden, concordance, rou
 | Wave | Version | Tools | Depends on | Truth tier | Exit gate | Data needed |
 |---|---|---|---|---|---|---|
 | W30 | 0.47.0 (planned 0.48.0) | ValidateSamFile, part 2 | W29 | A | Each header, RG, PG, sort and tag message equal | Done: 146 broken files in `tests/data/validate_sam`, 270 cases equal Picard. |
-| W31 | 0.49.0 | ValidateSamFile, part 3 | W30 | A | About 70 rules covered; rules 3.5.0 cannot trigger listed | Missing: broken CRAM and index files. |
+| W31 | 0.48.0 (planned 0.49.0) | ValidateSamFile, part 3 | W30 | A | About 70 rules covered; rules 3.5.0 cannot trigger listed | Missing: broken CRAM and index files. |
 | W32 | 0.50.0 | CollectSamErrorMetrics, part 1 | W17 | A | 5 stratifier files equal | Exists: corpus, `variant_vcfs.py`. Needs an indexed VCF. |
 | W33 | 0.51.0 | CollectSamErrorMetrics, part 2 | W32 | A | Every stratifier equal | As W32. docs/04 lists about 30 stratifiers. |
 | W34 | 0.52.0 | BaitDesigner, CollectQualityYieldMetricsFlow (2) | W12 | A for BaitDesigner, D for Flow | BaitDesigner equal; Flow labelled best effort | Missing: any public Ultima BAM; soft-masked reference (made). |
