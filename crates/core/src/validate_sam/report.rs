@@ -81,22 +81,33 @@ impl<'w> Report<'w> {
         Ok(None)
     }
 
-    /// [`Report::add`] of `times` copies of `error`, in one step in
-    /// `SUMMARY`, where no line is written and nothing stops.
+    /// Whether `addError` drops `error` uncounted: its type in `IGNORE`, or
+    /// a warning under `IGNORE_WARNINGS`.
+    fn dropped(&self, error: &ValidationError) -> bool {
+        self.ignored[error.kind.ordinal()]
+            || (self.ignore_warnings && error.kind.severity() == Severity::Warning)
+    }
+
+    /// [`Report::add`] of `times` copies of `error`: nothing for a dropped
+    /// error; in `VERBOSE` a line each up to the `MAX_OUTPUT` stop; in
+    /// `SUMMARY`, where no line is written and nothing stops, one step.
     pub fn add_times(&mut self, error: ValidationError, times: u64) -> io::Result<Option<Stop>> {
-        if let Mode::Verbose { .. } = self.mode {
-            for _ in 0..times {
+        if times == 0 || self.dropped(&error) {
+            return Ok(None);
+        }
+        if let Mode::Verbose { max_output } = self.mode {
+            // `add` stops once the count reaches `MAX_OUTPUT`, after at
+            // least one line.
+            let room =
+                (i64::from(max_output) - i64::try_from(self.total).unwrap_or(i64::MAX)).max(1);
+            for _ in 0..times.min(room as u64) {
                 if let Some(stop) = self.add(error.clone())? {
                     return Ok(Some(stop));
                 }
             }
             return Ok(None);
         }
-        if times == 0 || self.ignored[error.kind.ordinal()] {
-            return Ok(None);
-        }
         match error.kind.severity() {
-            Severity::Warning if self.ignore_warnings => return Ok(None),
             Severity::Warning => self.warnings += times,
             Severity::Error => self.errors += times,
         }

@@ -660,3 +660,40 @@ fn one_base_of_phred_9_is_quality_not_stored() {
          to include qualities \n"
     );
 }
+
+/// `add_times` of ten million copies: dropped ones cost nothing, VERBOSE
+/// stops at `MAX_OUTPUT`, SUMMARY counts them in one step.
+#[test]
+fn add_times_skips_dropped_errors_and_stops_at_max_output() {
+    let started = std::time::Instant::now();
+    let many = 10_000_000;
+    let warning = ValidationError::new(Type::ADJACENT_INDEL_IN_CIGAR, "m")
+        .named(b"r".to_vec())
+        .at(1);
+    for (ignore, iw) in [
+        (vec![Type::ADJACENT_INDEL_IN_CIGAR], false),
+        (Vec::new(), true),
+    ] {
+        let mut out = Vec::new();
+        let mut report = Report::new(&mut out, Mode::Verbose { max_output: 100 }, &ignore, iw);
+        assert_eq!(
+            report.add_times(warning.clone(), many).expect("written"),
+            None
+        );
+        assert_eq!(report.finish(None).expect("written"), 0);
+        assert_eq!(out, b"No errors found\n");
+    }
+    let mut out = Vec::new();
+    let mut report = Report::new(&mut out, Mode::Verbose { max_output: 100 }, &[], false);
+    report.add(error(Type::INVALID_CIGAR)).expect("written");
+    assert_eq!(
+        report.add_times(warning.clone(), many).expect("written"),
+        Some(Stop::MaxOutput)
+    );
+    assert_eq!((report.errors(), report.warnings()), (1, 99));
+    let mut out = Vec::new();
+    let mut report = Report::new(&mut out, Mode::Summary, &[], false);
+    assert_eq!(report.add_times(warning, many).expect("written"), None);
+    assert_eq!(report.warnings(), many);
+    assert!(started.elapsed() < std::time::Duration::from_secs(2));
+}
