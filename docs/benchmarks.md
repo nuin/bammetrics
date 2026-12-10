@@ -1120,6 +1120,28 @@ union-find and the cluster row sets:
 | `cluster-crosscheck` 10,000 rows | fixture | 28.8 / 256 | 0.13 |
 | `chain crosscheck-fingerprints insert-size` | fixture | 12.6 / 96 | 0.02 |
 
+Wave W28 rows (0.45.0, 2026-12-09, three runs each through `benches/memgate.py`, the largest
+peak shown; limits are 8 times the peak, rounded up to a multiple of 32 MiB; no scale row,
+R8 and R29). The rows read `tests/data/fingerprint` (`p0.bam`, `deep.bam` with 60 to 250
+reads per locus, `mix_rate.bam`, `rg20.bam`, `people.vcf`). The two 100,000-SNP rows write
+the map of the W26 row: `extract-fingerprint` writes 100,000 blocks to a VCF (the map, the
+blocks and the 1.8 MB VCF in memory, 0.9 s), `calculate-fingerprint` with
+`--calculate-by SAMPLE` merges the 20 read groups of `rg20.bam` into one fingerprint and
+runs its 100 permutations over the 100,000 blocks (2.7 s, far under the 60 s a row may
+take, so no limit was raised for time). The sampling draws of `--locus-max-reads` add no
+memory: one `java.util.Random` per run:
+
+| command | tier | peak RSS MiB / limit | wall s |
+|---|---|---|---:|
+| `extract-fingerprint p0.bam` | fixture | 11.2 / 96 | 0.01 |
+| `extract-fingerprint deep.bam` | fixture | 11.9 / 96 | 0.01 |
+| `extract-fingerprint p0.bam` 100,000-SNP map | fixture | 123.5 / 992 | 0.91 |
+| `identify-contaminant mix_rate.bam` | fixture | 11.4 / 96 | 0.01 |
+| `calculate-fingerprint rg20.bam` | fixture | 10.3 / 96 | 0.03 |
+| `calculate-fingerprint people.vcf` | fixture | 9.1 / 96 | 0.01 |
+| `calculate-fingerprint rg20.bam` 100,000-SNP map, `--calculate-by SAMPLE` | fixture | 311.1 / 2,496 | 2.71 |
+| `chain extract-fingerprint insert-size` | fixture | 12.1 / 128 | 0.01 |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing
