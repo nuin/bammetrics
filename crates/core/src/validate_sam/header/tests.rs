@@ -664,13 +664,17 @@ fn read_group_on_records() {
         tags,
         ..Fields::mapped("r1")
     });
+    // `RG RG NM`: the second `RG` replaces the appended tail, so the `NM`
+    // after it is lost from the list (`bam_raw::HtsjdkTags`): Picard 3.5.0
+    // prints `MISSING_TAG_NM` too (probe `t3probe3`, 2026-12-10).
     assert_eq!(
         validate_bam("dup_rg_tag", &bam, "VERBOSE", &[]),
         (
             2,
             format!(
                 "ERROR::READ_GROUP_NOT_FOUND:Record 1, Read name r1, RG ID on SAMRecord not \
-                 found in header: rgX\n{missing}"
+                 found in header: rgX\n{missing}WARNING::MISSING_TAG_NM:Record 1, Read name r1, \
+                 NM tag (nucleotide differences) is missing\n"
             )
         )
     );

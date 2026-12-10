@@ -48,6 +48,7 @@ use crate::cleanup::AtomicFile;
 use crate::interval_ops::SortOrder;
 use crate::metric::ToolOutput;
 use crate::registry::{Invocation, Opt, Tool};
+use crate::sam_order;
 use crate::spill::TempDir;
 use crate::{Error, Result};
 
@@ -55,8 +56,10 @@ use mates::{PairEndInfo, PairMap, validate_mates};
 pub use options::Options;
 use reader::{Crash, Dictionary, Event, LenientRecord, OpenFailure, Reader, TagValue, Termination};
 use report::{Report, Stop};
+use rules::nm::{NmTag, read_nm};
 use rules::quality::QualityChecks;
 use rules::record::UNMAPPED;
+use rules::sort::SortChecker;
 use rules::{BamView, ReadGroups, RecordView};
 use types::{Type, ValidationError};
 
@@ -251,6 +254,7 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
     let temp = TempDir::new(opts.tmp_dirs.first().map(PathBuf::as_path), "validate-sam");
     let coordinate = opened.sort_order == SortOrder::Coordinate;
     let mut steps = Steps {
+        sort: SortChecker::new(opened.sort_order, &opened.header.header),
         read_groups: ReadGroups::from_model(&opened.header.header),
         empty_dictionary: opened.header.header.sequences.is_empty(),
         dictionary: opened.dictionary,
@@ -304,6 +308,8 @@ impl From<Crash> for Failure {
 /// pass, and the state they carry.
 struct Steps<'d> {
     dictionary: Dictionary,
+    /// `orderChecker`: the header's sort order and the last record read.
+    sort: SortChecker,
     read_groups: ReadGroups,
     /// `sequenceDictionaryEmptyAndNoWarningEmitted`: the header's dictionary
     /// is empty and its line not yet written.
@@ -342,6 +348,42 @@ fn settle(flow: ControlFlow<io::Result<Stop>>) -> std::result::Result<Option<Sto
     }
 }
 
+/// `addError` of each `(type, message)` with the record's name and number,
+/// in order, up to a stop.
+fn add_all(
+    report: &mut Report,
+    record: &LenientRecord,
+    number: u64,
+    errors: impl IntoIterator<Item = (Type, String)>,
+) -> std::result::Result<Option<Stop>, Failure> {
+    for (kind, message) in errors {
+        let error = ValidationError::new(kind, message)
+            .named(record.name()?)
+            .at(number);
+        if let Some(stop) = report.add(error)? {
+            return Ok(Some(stop));
+        }
+    }
+    Ok(None)
+}
+
+/// The tag half of `validateNmTag` on a mapped record:
+/// `getIntegerAttribute(NM)` and `MISSING_TAG_NM`. The reference half is
+/// W30 Task 4.
+fn nm_step(
+    record: &LenientRecord,
+    number: u64,
+    report: &mut Report,
+) -> std::result::Result<Option<Stop>, Failure> {
+    match read_nm(&record.tags()?)? {
+        NmTag::Missing => {
+            let (kind, message) = rules::nm::MISSING;
+            add_all(report, record, number, [(kind, message.to_owned())])
+        }
+        NmTag::Value(_) => Ok(None),
+    }
+}
+
 /// `SAMUtils.getMateCigarString`, `getStringAttribute(MC)`: a tag of
 /// another type throws `SAMException`.
 fn mate_cigar_text(record: &LenientRecord) -> std::result::Result<Option<Vec<u8>>, Crash> {
@@ -358,6 +400,7 @@ fn mate_cigar_text(record: &LenientRecord) -> std::result::Result<Option<Vec<u8>
     Err(Crash {
         message: format!("Value for tag MC is not a String: class {class}"),
         in_loop: false,
+        swallowable: false,
     })
 }
 
@@ -366,7 +409,10 @@ impl Steps<'_> {
     /// quality detector's add, `isValid`, `validateMateFields`, the sort order
     /// (W30), the read group (W30), `validateCigar`, the NM tag (W30), E2 and
     /// U2 (W30), the tags (W30), the validator's empty dictionary (W30),
-    /// `QUALITY_NOT_STORED`. `number` is the record's 1-based number.
+    /// `QUALITY_NOT_STORED`. `number` is the record's 1-based number. The NM
+    /// step runs on a mapped record whose CIGAR step raised nothing; a
+    /// `SAMException` out of it (a `MAX_OUTPUT` stop among them) is
+    /// swallowed when the sort check failed.
     ///
     /// `isValid` decodes the tags of every record (`getAttribute(RG)`), so a
     /// tag that does not decode fails inside it and loses its errors; the read
@@ -395,18 +441,74 @@ impl Steps<'_> {
         {
             return Ok(Some(stop));
         }
+        let duplicate = |libraries: &sam_order::Libraries| {
+            let raw = crate::bam_raw::RawRecord::from_bytes(record.bytes().to_vec())
+                .map_err(|error| Crash::other(error.to_string()))?;
+            sam_order::DuplicateKey::of(&raw, libraries)
+                .map(sam_order::DuplicateKey::into_owned)
+                .map_err(|error| Crash::other(error.to_string()))
+        };
+        let sorted = match self.sort.check(&view, record.name(), duplicate)? {
+            None => true,
+            Some((kind, message)) => {
+                let error = ValidationError::new(kind, message)
+                    .named(record.name()?)
+                    .at(number);
+                if let Some(stop) = report.add(error)? {
+                    return Ok(Some(stop));
+                }
+                false
+            }
+        };
         if let Some(stop) = self.read_group(record, &view, report)? {
             return Ok(Some(stop));
         }
+        // `cigarIsValid`: no error from the CIGAR step, an ignored one
+        // included (it counts before `addError` drops it).
+        let mut cigar_errors = false;
         if flag & UNMAPPED == 0 {
+            let mut add = adder(report, record, number);
             let flow = rules::cigar::validate_cigar_with(
                 &view,
                 &self.dictionary,
-                &mut adder(report, record, number),
+                &mut |kind, message, times| {
+                    cigar_errors = true;
+                    add(kind, message, times)
+                },
             )?;
             if let Some(stop) = settle(flow)? {
                 return Ok(Some(stop));
             }
+        }
+        if !cigar_errors && flag & UNMAPPED == 0 {
+            // `catch (SAMException e)`, rethrown on a record in order:
+            // `MaxOutputExceededException` is a `SAMException` too, so a
+            // stop at an NM line of a record out of order is swallowed and
+            // the walk goes on (Picard 3.5.0 probe, `MAX_OUTPUT=4` on
+            // `r_all_steps`: five lines). A `RuntimeException` is never
+            // swallowed.
+            match nm_step(record, number, report) {
+                Ok(None) => {}
+                Ok(Some(stop)) if sorted => return Ok(Some(stop)),
+                Ok(Some(_)) => {}
+                Err(Failure::Crash(crash)) if crash.swallowable && !sorted => {}
+                Err(failure) => return Err(failure),
+            }
+        }
+        let tags = record.tags()?;
+        let tag = |name: &[u8; 2]| tags.iter().find(|t| &t.name == name).map(|t| &t.value);
+        let bases = record.bases()?.unwrap_or_default();
+        let secondary = rules::secondary::e2_errors(&bases, tag(b"E2"))?;
+        if let Some(stop) = add_all(report, record, number, secondary)? {
+            return Ok(Some(stop));
+        }
+        let u2 = rules::secondary::u2_error(bases.len(), tag(b"U2"))?;
+        if let Some(stop) = add_all(report, record, number, u2)? {
+            return Ok(Some(stop));
+        }
+        let tag_errors = rules::tags::validate_tags(&tags);
+        if let Some(stop) = add_all(report, record, number, tag_errors)? {
+            return Ok(Some(stop));
         }
         if self.empty_dictionary && flag & UNMAPPED == 0 {
             self.empty_dictionary = false;

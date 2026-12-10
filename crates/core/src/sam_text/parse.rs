@@ -487,6 +487,7 @@ impl RecordView for SamView<'_, '_> {
                 let cigar = parse_cigar(&java_bytes(self.cigar_text)).map_err(|message| Crash {
                     message,
                     in_loop: false,
+                    swallowable: false,
                 })?;
                 elements(&cigar)
             }
@@ -507,6 +508,7 @@ impl RecordView for SamView<'_, '_> {
             Some(_) => Err(Crash {
                 message: "the RG tag is not a string (java.lang.ClassCastException)".to_owned(),
                 in_loop: false,
+                swallowable: false,
             }),
             None => Ok(None),
         }

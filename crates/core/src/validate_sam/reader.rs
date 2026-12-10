@@ -148,6 +148,12 @@ fn is_bgzf_header(head: &[u8]) -> bool {
 pub struct Crash {
     pub message: String,
     pub in_loop: bool,
+    /// A `SAMException` out of the NM step's reference walk (W30, ruling
+    /// R22): `validateSamRecordsAndQualityFormat` swallows it on a record
+    /// that failed the sort check. A `RuntimeException` (a tag that is no
+    /// `Integer`, any decode failure) is never swallowed: false everywhere
+    /// else.
+    pub swallowable: bool,
 }
 
 impl Crash {
@@ -155,6 +161,7 @@ impl Crash {
         Self {
             message: message.into(),
             in_loop: true,
+            swallowable: false,
         }
     }
 
@@ -162,6 +169,7 @@ impl Crash {
         Self {
             message: message.into(),
             in_loop: false,
+            swallowable: false,
         }
     }
 }
@@ -421,6 +429,12 @@ impl LenientRecord {
             ));
         }
         Ok(decoded)
+    }
+
+    /// The record's bytes after its `block_size`, as a `bam_raw::RawRecord`
+    /// holds them (the duplicate order's key reads them).
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.body
     }
 
     /// The number of bases (`l_seq`, 0 when negative).

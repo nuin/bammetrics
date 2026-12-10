@@ -3,7 +3,9 @@
 //! copy of htsjdk's code. [`record::is_valid`] is `SAMRecord.isValid` whole;
 //! [`cigar`] is `Cigar.isValid` and `validateCigar`, [`mate_cigar`]
 //! `validateMateCigar`; [`quality`] holds `QUALITY_NOT_STORED` and the quality
-//! detector's phred check. `sam_text::LineParser` calls [`record::is_valid`] for its own
+//! detector's phred check; [`sort`] `validateSortOrder`, [`nm`] the NM
+//! tag's read, [`secondary`] the `E2` and `U2` checks, [`tags`]
+//! `validateTags` (W30). `sam_text::LineParser` calls [`record::is_valid`] for its own
 //! stringency reports (ruling R26).
 //!
 //! A view touches the lazy fields of a `BAMRecord` where htsjdk touches them,
@@ -15,8 +17,12 @@
 
 pub mod cigar;
 pub mod mate_cigar;
+pub mod nm;
 pub mod quality;
 pub mod record;
+pub mod secondary;
+pub mod sort;
+pub mod tags;
 
 #[cfg(test)]
 mod tests;
@@ -199,6 +205,7 @@ impl RecordView for BamView<'_> {
                     "java.lang.ClassCastException: the RG tag is not a String ({other:?})"
                 ),
                 in_loop: false,
+                swallowable: false,
             }),
         }
     }

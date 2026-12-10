@@ -150,6 +150,7 @@ fn crash(message: &str, in_loop: bool) -> Crash {
     Crash {
         message: message.to_owned(),
         in_loop,
+        swallowable: false,
     }
 }
 

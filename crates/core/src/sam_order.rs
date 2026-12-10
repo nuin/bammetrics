@@ -338,6 +338,36 @@ impl Libraries {
         }
     }
 
+    /// The library IDs of read groups given as `(ID, LB)`, in header order:
+    /// a repeated ID takes the library of its last line (`setReadGroups`
+    /// builds a map), and every line's library counts in the `TreeSet`.
+    pub fn from_read_groups<I>(read_groups: I) -> Self
+    where
+        I: IntoIterator<Item = (Vec<u8>, Option<String>)>,
+    {
+        let groups: Vec<(Vec<u8>, Option<String>)> = read_groups.into_iter().collect();
+        let mut names: Vec<String> = groups.iter().filter_map(|(_, lb)| lb.clone()).collect();
+        names.push(UNKNOWN_LIBRARY.to_owned());
+        names.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+        names.dedup();
+        let id_of = |name: &str| {
+            names
+                .binary_search_by(|probe| probe.encode_utf16().cmp(name.encode_utf16()))
+                .map_or(0, |index| index as i32 + 1)
+        };
+        let mut by_read_group = HashMap::new();
+        for (id, library) in &groups {
+            match library {
+                Some(name) => by_read_group.insert(id.clone(), id_of(name)),
+                None => by_read_group.remove(id),
+            };
+        }
+        Self {
+            by_read_group,
+            unknown: id_of(UNKNOWN_LIBRARY),
+        }
+    }
+
     /// `getLibraryId`: the library of the record's read group, or the ID
     /// of `Unknown Library`.
     fn id(&self, read_group: Option<&[u8]>) -> i32 {

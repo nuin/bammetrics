@@ -65,6 +65,7 @@ fn crash(message: impl Into<String>) -> Crash {
     Crash {
         message: message.into(),
         in_loop: false,
+        swallowable: false,
     }
 }
 
