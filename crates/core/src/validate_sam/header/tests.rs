@@ -835,3 +835,24 @@ fn the_field_cap_refuses_before_the_errors() {
     assert!(result.is_err());
     assert!(errors.is_empty());
 }
+
+#[test]
+fn the_line_cap_counts_lines_with_no_tab() {
+    let mut errors = Vec::new();
+    let lines = "@CO\n".repeat(crate::interval_ops::MAX_HEADER_FIELDS + 1);
+    let result = crate::sam_text::decode_collecting(&lines, &mut errors);
+    let message = result.expect_err("refused");
+    assert!(message.contains("lines and fields"), "{message}");
+    assert!(errors.is_empty());
+}
+
+#[test]
+fn the_error_cap_refuses_a_header_of_bad_lines() {
+    let mut errors = Vec::new();
+    let cap = crate::sam_text::MAX_CODEC_ERRORS;
+    let lines = "@X\n".repeat(cap + 1);
+    let result = crate::sam_text::decode_collecting(&lines, &mut errors);
+    let message = result.expect_err("refused");
+    assert!(message.contains("errors, the most kept"), "{message}");
+    assert_eq!(errors.len(), cap);
+}

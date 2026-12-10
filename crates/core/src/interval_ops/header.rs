@@ -23,7 +23,8 @@ const VERSION: &str = "1.6";
 
 /// The `KEY:VALUE` fields [`Header::decode`] reads at most over a header:
 /// about 100 bytes each in memory, so a line of millions of short tags is
-/// refused before it is held.
+/// refused before it is held. `sam_text::decode_collecting` charges each
+/// header line one more against the same cap.
 pub const MAX_HEADER_FIELDS: usize = 8_000_000;
 
 /// `SAMFileHeader.SortOrder`.

@@ -192,6 +192,11 @@ fn span(text: &[u8], part: &[u8]) -> Option<Range<usize>> {
 /// `interval_ops::Header::decode`.
 const MAX_LINE_FIELDS: usize = crate::interval_ops::MAX_HEADER_FIELDS;
 
+/// The codec errors [`decode_collecting`] keeps at most: about 90 bytes
+/// each, so a header of a million short bad lines holds about 100 MB of
+/// errors before it is refused. Picard keeps every error.
+pub(crate) const MAX_CODEC_ERRORS: usize = 1_000_000;
+
 /// One header line under `SAMTextHeaderCodec`'s checks.
 struct HeaderLine<'a> {
     stringency: Stringency,
@@ -210,6 +215,11 @@ impl<'a> HeaderLine<'a> {
     /// `LENIENT`, nothing under `SILENT` unless the errors are collected.
     fn report(&mut self, kind: CodecKind, reason: Reason) -> io::Result<()> {
         if let Some(errors) = self.errors.as_deref_mut() {
+            if errors.len() >= MAX_CODEC_ERRORS {
+                return Err(invalid(format!(
+                    "the header holds more than {MAX_CODEC_ERRORS} errors, the most kept"
+                )));
+            }
             let text = self.text;
             let line = self
                 .shared
@@ -480,11 +490,12 @@ pub(crate) fn decode_collecting(
     let mut kept = String::new();
     let mut fields_left = crate::interval_ops::MAX_HEADER_FIELDS;
     for line in header_lines(text) {
-        // The cap of the whole header, before a field of the line is read.
-        let fields = line.bytes().filter(|&b| b == b'\t').count();
+        // The cap of the whole header, before a field of the line is read:
+        // a line costs one plus its tabs, so lines with no tab count too.
+        let fields = 1 + line.bytes().filter(|&b| b == b'\t').count();
         fields_left = fields_left.checked_sub(fields).ok_or_else(|| {
             format!(
-                "the header holds more than {} fields, the most read",
+                "the header holds more than {} lines and fields, the most read",
                 crate::interval_ops::MAX_HEADER_FIELDS
             )
         })?;
