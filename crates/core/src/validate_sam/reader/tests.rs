@@ -3,6 +3,58 @@ use std::path::{Path, PathBuf};
 use super::*;
 use crate::validate_sam::testing::{Breaker, Fields, RawBam, reg2bin, tag_z};
 
+/// The core's unit-test binary allocates through `Largest`, which records the
+/// largest single allocation each thread asks for while `Largest::watch` runs.
+#[global_allocator]
+static ALLOCATOR: Largest = Largest;
+
+struct Largest;
+
+std::thread_local! {
+    static WATCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static LARGEST: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl Largest {
+    fn note(size: usize) {
+        if WATCHING.try_with(std::cell::Cell::get).unwrap_or(false) {
+            let _ = LARGEST.try_with(|largest| largest.set(largest.get().max(size)));
+        }
+    }
+
+    /// `run`'s result and the largest single allocation made on this thread during it.
+    fn watch<T>(run: impl FnOnce() -> T) -> (T, usize) {
+        LARGEST.with(|largest| largest.set(0));
+        WATCHING.with(|watching| watching.set(true));
+        let out = run();
+        WATCHING.with(|watching| watching.set(false));
+        (out, LARGEST.with(std::cell::Cell::get))
+    }
+}
+
+// SAFETY: every call goes to `System` unchanged; `note` touches only const
+// thread-locals, which neither allocate nor register a destructor.
+unsafe impl std::alloc::GlobalAlloc for Largest {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        Self::note(layout.size());
+        unsafe { std::alloc::System.alloc(layout) }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        Self::note(layout.size());
+        unsafe { std::alloc::System.alloc_zeroed(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+        unsafe { std::alloc::System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
+        Self::note(new_size);
+        unsafe { std::alloc::System.realloc(ptr, layout, new_size) }
+    }
+}
+
 const HEADER: &str =
     "@HD\tVN:1.6\tSO:unsorted\n@SQ\tSN:chr1\tLN:1000\n@RG\tID:rg1\tSM:s\tPL:ILLUMINA\n";
 const REFS: [(&str, u32); 1] = [("chr1", 1000)];
@@ -318,7 +370,12 @@ fn block_size_past_data_premature_eof() {
         .raw(raw_record(0x7FFF_FF00, &body));
     let path = scratch.file("in.bam", &bam.bytes());
     let file = std::path::absolute(&path).expect("absolute");
-    let events = events_at(&path);
+    let (events, largest) = Largest::watch(|| events_at(&path));
+    assert!(
+        largest <= READ_STEP,
+        "a block_size of 0x7FFFFF00 over 40 bytes allocated {largest} bytes at once, \
+         over the {READ_STEP}-byte read step"
+    );
     assert_eq!(
         events,
         [Event::Fatal(crash(
