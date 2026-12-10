@@ -825,13 +825,14 @@ bam30("h_sq_ln_text", HD + "@SQ\tSN:chr1\tLN:abc\n" + RG)
 bam30("h_sq_ln_negative", HD + "@SQ\tSN:chr1\tLN:-5\n" + RG, refs=[("chr1", -5)])
 bam30("h_text_binary_name_differs", HD + SQ1 + RG, refs=[("chrZ", 1000)])
 bam30("h_no_eof_and_header", "@HD\tVN:1.6\tGO:bogus\n" + SQ1 + RG, eof=False)
-# the new case of R17: alternate names written in an order a HashSet changes, one repeated
+# the new case of R17: alternate names in a file order a HashSet would change, one repeated;
+# htsjdk keeps a LinkedHashSet, so Picard prints zz, a, mm
 bam30(
     "h_long_ref_alt_order",
     HD + "@SQ\tSN:chr1\tLN:536870913\tAN:zz,a,mm,a\n" + RG,
     refs=[("chr1", 536870913)],
     rules="REF_SEQ_TOO_LONG_FOR_BAI",
-    note="new",
+    note="alternate names in file order, a repeated name once (LinkedHashSet)",
 )
 # records, BAM
 bam30("r_rg_not_found", HD + SQ1 + RG, [rec(rg=False, tags=tag_z("RG", "rgX"))])
@@ -851,7 +852,8 @@ bam30("r_order_unknown", hd("unknown") + SQ1 + RG, [rec(name="a", pos=200), rec(
 bam30("r_order_so_bogus", hd("bogus") + SQ1 + RG, [rec(name="a", pos=200), rec(name="b", pos=100)])
 bam30("r_order_duplicate", hd("duplicate") + SQ1 + RG, [rec(name="a", pos=200), rec(name="b", pos=100)])
 # the new case of R19: two unmapped first reads with a mapped mate and no MC tie in the file
-# order, so the comparator scores the first of them (sam_order::Scoring)
+# order. Picard 3.5.0 prints MATE_NOT_FOUND twice and exits 3: fileOrderCompare scores nothing,
+# so no key is scored and nothing crashes
 bam30(
     "r_order_duplicate_unscored",
     hd("duplicate") + SQ1 + RG,
@@ -859,8 +861,8 @@ bam30(
         unmapped(name="a", ref=0, pos=100, flag=0x1 | 0x40 | 0x4, mref=0, mpos=100, seq="ACGTACGTAC"),
         unmapped(name="b", ref=0, pos=100, flag=0x1 | 0x40 | 0x4, mref=0, mpos=100, seq="ACGTACGTAC"),
     ],
-    rules="",
-    note="new",
+    rules="MATE_NOT_FOUND",
+    note="fileOrderCompare scores nothing: no crash",
 )
 bam30("r_nm_wrong", HD + SQ1 + RG, [rec(nm=False, tags=tag_c("NM", 1))])
 bam30("r_nm_mismatch_base", HD + SQ1 + RG, [rec(seq="ACGTACGTAA")])
@@ -920,7 +922,12 @@ bam30("r_nm_too_large", HD + SQ1 + RG, [rec(nm=False, tags=tag_i("NM", 300000000
 bam30("r_nm_float", HD + SQ1 + RG, [rec(nm=False, tags=b"NMf" + struct.pack("<f", 1.9))])
 # the new case of R23: a mapped record on the unplaced reference
 file("r_nm_mapped_star.bam", lambda: std([rec(ref=-1, pos=0, flag=0, cigar="10M")]))
-variant("r_nm_mapped_star@ref", "r_nm_mapped_star", rules="", note="new")
+variant(
+    "r_nm_mapped_star@ref",
+    "r_nm_mapped_star",
+    rules="INVALID_FLAG_READ_UNMAPPED",
+    note="crash: the walker holds no contig -1",
+)
 
 # SAM text
 sam30("s_clean", SH + LINE)
@@ -974,7 +981,7 @@ sam30("s_nm_float", SH + text_line("a", 100, "RG:Z:rg1\tNM:f:1.9"))
 HEADER_ERRORS = ("@HD\tVN:1.6\tGO:bogus\n" + SQ1 + "@RG\tID:rg1\tSM:s\tPL:ILLUMINA\tPI:abc\n" + LINE).encode()
 GZ_RULES = "HEADER_TAG_NON_CONFORMING_VALUE,INVALID_PREDICTED_MEDIAN_INSERT_SIZE"
 sam30(
-    "s_gz_header_errors", "", ext="sam.gz", data=gzip.compress(HEADER_ERRORS, mtime=0), rules=GZ_RULES, note="new"
+    "s_gz_header_errors", "", ext="sam.gz", data=gzip.compress(HEADER_ERRORS, mtime=0), rules=GZ_RULES, note="the s_header_errors report from gzip"
 )
 sam30(
     "s_bgzf_header_errors",
@@ -982,10 +989,13 @@ sam30(
     ext="sam.gz",
     data=bgzf_blocks(chunks_of(HEADER_ERRORS)),
     rules=GZ_RULES,
-    note="new",
+    note="the s_header_errors report from BGZF",
 )
 
 
+# Every record after the first is on an unknown reference: replace("r1", ...) also turns chr1
+# into chr<k> (the slip of s_order_coord, R26). Picard prints 46 INVALID_REFERENCE_INDEX lines
+# (records 2 to 47) and exits 255 where the cut member fails.
 def truncated_gzip():
     lines = [LINE] + [LINE.replace("r1", f"r{k}") for k in range(2, 52)]
     parts = [SH + "".join(lines[:20]), "".join(lines[20:40]), "".join(lines[40:])]
@@ -993,7 +1003,8 @@ def truncated_gzip():
     return data[:-20]
 
 
-sam30("s_gz_truncated", "", ext="sam.gz", data=truncated_gzip(), rules="", note="new")
+sam30("s_gz_truncated", "", ext="sam.gz", data=truncated_gzip(), rules="INVALID_REFERENCE_INDEX",
+      note="crash: a cut gzip member ends with no line")
 
 # the variants: the references and options (22 runs)
 REF2 = ("R=ref2.fa",)

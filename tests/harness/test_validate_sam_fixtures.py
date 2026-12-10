@@ -151,7 +151,7 @@ def test_w30_rows_count():
 def test_new_cases_present():
     for name in NEW_30:
         assert name in gen.CASES and gen.CASES[name].wave == 30, name
-        assert not (CORPUS / "expected" / f"{name}.VERBOSE.txt").exists(), name
+        assert (CORPUS / "expected" / f"{name}.VERBOSE.txt").is_file(), name
         assert (CORPUS / gen.CASES[name].input).is_file(), name
     assert gen.CASES["r_nm_mapped_star@ref"].args == ("R=ref.fa",)
     assert gen.CASES["h_long_ref_alt_order"].rules == "REF_SEQ_TOO_LONG_FOR_BAI"
@@ -203,10 +203,8 @@ def test_expected_copied():
     codes = dict(
         line.split("\t") for line in (expected / "codes.tsv").read_text().splitlines()
     )
-    assert len(codes) == 2 * (len(gen.CASES) - len(NEW_30))
+    assert len(codes) == 2 * len(gen.CASES)
     for name in gen.CASES:
-        if name in NEW_30:
-            continue
         for mode in ("VERBOSE", "SUMMARY"):
             assert (expected / f"{name}.{mode}.txt").is_file(), (name, mode)
             assert codes[f"{name}.{mode}"] in {"-1", "0", "1", "2", "3"}

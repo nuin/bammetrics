@@ -530,11 +530,11 @@ h_long_ref_alt_order.VERBOSE	1
 h_long_ref_alt_order.SUMMARY	1
 r_order_duplicate_unscored.VERBOSE	3
 r_order_duplicate_unscored.SUMMARY	3
-r_nm_mapped_star@ref.VERBOSE	255
-r_nm_mapped_star@ref.SUMMARY	255
+r_nm_mapped_star@ref.VERBOSE	-1
+r_nm_mapped_star@ref.SUMMARY	-1
 s_gz_header_errors.VERBOSE	3
 s_gz_header_errors.SUMMARY	3
 s_bgzf_header_errors.VERBOSE	3
 s_bgzf_header_errors.SUMMARY	3
-s_gz_truncated.VERBOSE	255
-s_gz_truncated.SUMMARY	255
+s_gz_truncated.VERBOSE	-1
+s_gz_truncated.SUMMARY	-1
