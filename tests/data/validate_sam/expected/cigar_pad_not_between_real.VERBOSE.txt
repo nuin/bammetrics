@@ -1,0 +1,1 @@
+ERROR::INVALID_CIGAR:Record 1, Read name r1, Padding operator not between real operators in CIGAR

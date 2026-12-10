@@ -1,0 +1,7 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:INVALID_CIGAR	1
+ERROR:MISMATCH_MATE_CIGAR_STRING	1
+

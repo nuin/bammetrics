@@ -172,6 +172,7 @@ deflater-spike: release
 # MEMGATE_ARGS="--out-root DIR --markdown" passes further options.
 TIER ?= fixture
 memgate: release
+	cargo build --release -p bammetrics-core --example validate_sam
 	python3 benches/memgate.py --tier $(TIER) $(MEMGATE_ARGS)
 
 # integrations/tools.json is the release binary's `tools --format json` (the commit

@@ -1142,6 +1142,22 @@ memory: one `java.util.Random` per run:
 | `calculate-fingerprint rg20.bam` 100,000-SNP map, `--calculate-by SAMPLE` | fixture | 311.1 / 2,496 | 2.71 |
 | `chain extract-fingerprint insert-size` | fixture | 12.1 / 128 | 0.01 |
 
+Wave W29 rows (0.46.0, 2026-12-10, `ValidateSamFile` part 1, four runs each through
+`benches/memgate.py`, the largest peak shown; no scale row, R10). Each row runs
+`tests/data/make_validate_sam_fixtures.py --many 200000` and the core example
+`validate_sam` (`MODE=SUMMARY`) in one shell, so the Python generator is in the peak (135
+to 154 MiB). The example alone, three runs under `/usr/bin/time -l`: `many_unsorted.bam`
+29.3 MiB in 0.20 s, `many_coordinate.bam` 38.0 MiB in 0.27 s. Each limit is 8 times the
+example's own peak, rounded up (256 and 320 MiB), not 8 times the shell's, which would
+leave the example no gate. Both files give 100,000 `MATE_NOT_FOUND` and exit 2; the
+unsorted file keeps the pending mates in one `HashMap`, the coordinate file spills them
+into 4 to 5 files of the `validate-sam` temporary directory (3.7 MiB sampled):
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `validate-sam example many unsorted fixture` | fixture | 145.2 / 256 | 2.55 | |
+| `validate-sam example many coordinate fixture` | fixture | 154.0 / 320 | 2.44 | 3.7 |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing

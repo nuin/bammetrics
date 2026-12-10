@@ -1,0 +1,1 @@
+ERROR::MATE_NOT_FOUND:Read name lonely, Mate not found for paired read

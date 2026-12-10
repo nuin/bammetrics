@@ -1,0 +1,2 @@
+ERROR::INVALID_CIGAR:Record 1, Read name r1, Unrecognized CigarOperator: 9
+WARNING::QUALITY_NOT_STORED:Record 1, Read name r1, QUAL field is set to * (unspecified quality scores), this is allowed by the SAM specification but many tools expect reads to include qualities 

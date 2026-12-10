@@ -1,0 +1,7 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:INVALID_CIGAR	1
+WARNING:QUALITY_NOT_STORED	1
+

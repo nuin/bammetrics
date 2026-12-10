@@ -104,7 +104,9 @@ D427 to D460), and the crosscheck family `CrosscheckFingerprints`,
 `CrosscheckReadGroupFingerprints` and `ClusterCrosscheckMetrics` (tools 108 to 110, 0.44.0,
 wave W27; docs/chaining.md section 43, docs/07 D461 to D487), and the seeded fingerprint tools
 `ExtractFingerprint`, `IdentifyContaminant` and `CalculateFingerprintMetrics` (tools 111 to
-113, 0.45.0, wave W28; docs/chaining.md section 44, docs/07 D488 to D512).
+113, 0.45.0, wave W28; docs/chaining.md section 44, docs/07 D488 to D512), and the record, flag,
+CIGAR, mate and quality rules of `ValidateSamFile` as the library `validate_sam` and a core
+example, with no registry tool until W31 (0.46.0, wave W29; docs/07 D513 to D531).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:

@@ -1,0 +1,2 @@
+ERROR::INVALID_MATE_REF_INDEX:Record 1, Read name r1, MRNM should not be set for unpaired read.
+ERROR::INVALID_UNPAIRED_MATE_REFERENCE:Record 1, Read name r1, Unpaired read mate reference is chr1 not * for unpaired read

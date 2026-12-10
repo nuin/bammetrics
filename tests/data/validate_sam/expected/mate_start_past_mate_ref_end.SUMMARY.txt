@@ -1,0 +1,7 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:INVALID_ALIGNMENT_START	1
+ERROR:MATE_NOT_FOUND	1
+

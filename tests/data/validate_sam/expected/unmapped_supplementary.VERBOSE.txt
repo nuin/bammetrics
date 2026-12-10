@@ -1,0 +1,1 @@
+ERROR::INVALID_FLAG_SUPPLEMENTARY_ALIGNMENT:Record 1, Read name r1, Supplementary alignment flag should not be set for unmapped read.

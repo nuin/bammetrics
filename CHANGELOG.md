@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.46.0
+
+Wave W29: ValidateSamFile part 1, the lenient BAM reader, the rule framework, the raw-bytes BAM writer and the record, flag, CIGAR, mate and quality rules, as the library `validate_sam` and a core example. No registry tool until W31 (R2): 113 tools, as at 0.45.0. Decisions D513 to D531 in docs/07.
+
+### Added
+
+- `crates/core/src/validate_sam/` (3,987 lines apart from its tests): `reader.rs` and `reader/bgzf.rs` (a lenient BAM reader that owns its BGZF and hands each record on as bytes, one record ahead as htsjdk's `BAMFileIterator` does, a crash where Picard crashes), `types.rs` (the 68 `SAMValidationError.Type` values with severity), `report.rs` (VERBOSE and SUMMARY, `MAX_OUTPUT`, `IGNORE`, `IGNORE_WARNINGS`, exit 0 to 3 and 255), `options.rs`, `mod.rs` (`TOOL`, `run_cli`), `rules/` (`SAMRecord.isValid`, `Cigar.isValid` and `validateCigar`, `validateMateCigar`, the quality detector), `mates.rs` (the pending-mate maps: in memory, and `CoordinateSortedPairInfoMap` with per-reference spill) and `testing.rs` (the raw-bytes BAM writer).
+- The core example `validate_sam` (`cargo run --release -p bammetrics-core --example validate_sam -- I=in.bam MODE=SUMMARY`): Picard's arguments, Picard's report bytes and exit status. It reads a BAM; SAM text, CRAM and the keys of W30 and W31 (`R`, `IS_BISULFITE_SEQUENCED`, `VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY`) exit 1 naming the wave.
+- `java/hash_map.rs`: `JavaHashMap`, `StringHashMapOrder` (put, remove, peak capacity, a tree bin refused) and `integer_hash_set_order`, held to OpenJDK 27 by `java/hash_map_order.tsv`.
+- `tests/concordance/raw_bam.py` (a raw-bytes BAM writer with every fixed field free), `tests/data/make_validate_sam_fixtures.py` and `tests/data/validate_sam/` (129 broken BAMs, `cases.tsv`, Picard 3.5.0's report per case and mode in `expected/`).
+- Concordance against Picard 3.5.0: `test_validate_sam_file.py` (260 tests). On the 124 `wave = 29` cases, in VERBOSE and SUMMARY, the example's standard output equals Picard's `OUTPUT` file byte for byte and its status equals Picard's return. 61 message sites of 38 types: 49 reached by a fixture, 12 listed with the reason none can be (5 need SAM text, 7 htsjdk 5.0.0 never raises). 28 option runs, one direct 255 run. `crates/core/tests/validate_sam.rs` holds the same cases without a JVM.
+- Two memgate rows (`validate-sam example many unsorted fixture`, `many coordinate fixture`, 200,000 records each).
+
+### Changed
+
+- `sam_text/parse.rs` and `CigarUtil.isValidCigar` call the one `Cigar.isValid` of `validate_sam::rules`. The start-padding error htsjdk 5.0.0 removed is gone (`1P10M` passes at `STRICT`) and the off-reference test uses Java `int` arithmetic (D526). Golden records and `test_view_sam.py` are unchanged.
+- `make memgate` builds the example first.
+
 ## 0.45.0
 
 Wave W28: Picard's seeded fingerprint tools, the Picard tools ExtractFingerprint, IdentifyContaminant and CalculateFingerprintMetrics. 113 registry tools (110 at 0.44.0). Decisions D488 to D512 in docs/07. `chain_positions.rs` lists 67 steps and 46 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 82 names. `picard_fields.tsv` is unchanged: it already held `FingerprintMetrics`.

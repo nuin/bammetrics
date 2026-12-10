@@ -1,0 +1,6 @@
+ERROR::INVALID_FLAG_PROPER_PAIR:Record 1, Read name r1, Proper pair flag should not be set for unpaired read.
+ERROR::INVALID_INSERT_SIZE:Record 1, Read name r1, Insert size out of range
+ERROR::INVALID_FLAG_NOT_PRIM_ALIGNMENT:Record 1, Read name r1, Secondary alignment flag should not be set for unmapped read.
+ERROR::INVALID_MAPPING_QUALITY:Record 1, Read name r1, MAPQ should be 0 for unmapped read.
+ERROR::INVALID_ALIGNMENT_START:Record 1, Read name r1, Alignment start should be 0 because reference name = *.
+ERROR::INVALID_UNALIGNED_MATE_START:Record 1, Read name r1, The unaligned mate start position is 5, should be 0

@@ -1,0 +1,3 @@
+ERROR::MATE_NOT_FOUND:Read name zeta, Mate not found for paired read
+ERROR::MATE_NOT_FOUND:Read name alpha, Mate not found for paired read
+ERROR::MATE_NOT_FOUND:Read name m, Mate not found for paired read

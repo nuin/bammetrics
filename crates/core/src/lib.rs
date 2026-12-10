@@ -179,6 +179,7 @@ pub mod umi_graph;
 pub mod umi_metrics;
 pub mod umi_prevalence;
 pub mod update_vcf_sequence_dictionary;
+pub mod validate_sam;
 pub mod variant_calling_metrics;
 pub mod vcf;
 pub mod vcf_format_converter;

@@ -1,0 +1,2 @@
+ERROR::TRUNCATED_FILE:Read name <uri>, BAM file has defective last gzip block
+ERROR::TRUNCATED_FILE:File is truncated

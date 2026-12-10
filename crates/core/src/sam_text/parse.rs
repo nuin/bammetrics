@@ -2,8 +2,9 @@
 //! `SAMRecord.isValid`: one SAM text line into a [`RawRecord`].
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -12,6 +13,9 @@ use noodles::sam;
 use super::{Stringency, invalid, java_bytes};
 use crate::bam_raw::{Fields, RawRecord, TagValue, Tags};
 use crate::java;
+use crate::validate_sam::reader::{CigarElement, CigarOp, Crash, Dictionary};
+use crate::validate_sam::rules::{ReadGroups, RecordView, RefIndex, cigar, record::is_valid};
+use crate::validate_sam::types::Type;
 
 /// htsjdk's `mFields` array: a line is cut into at most this many fields.
 const MAX_FIELDS: usize = 10_000;
@@ -72,114 +76,10 @@ fn parse_cigar_into(text: &[u8], cigar: &mut Vec<(u32, u8)>) -> Result<(), Strin
     Ok(())
 }
 
-/// The read bases a CIGAR covers: `M`, `I`, `S`, `=` and `X`.
-fn read_length(cigar: &[(u32, u8)]) -> i64 {
-    cigar
-        .iter()
-        .filter(|(_, op)| matches!(op, 0 | 1 | 4 | 7 | 8))
-        .map(|(len, _)| i64::from(*len))
-        .sum()
-}
-
 /// The `ADJACENT_INDEL_IN_CIGAR` errors reported for one CIGAR at most.
 /// htsjdk reports one per pair of operators, a number that grows with the
 /// square of the CIGAR's length.
 const MAX_ADJACENT_INDEL_ERRORS: usize = 100;
-
-/// `Cigar.isValid`: each error as its `SAMValidationError` type (with the
-/// severity) and message.
-pub(crate) fn cigar_errors(cigar: &[(u32, u8)]) -> Vec<(&'static str, &'static str)> {
-    const INVALID: &str = "ERROR::INVALID_CIGAR";
-    let real = |op: u8| matches!(op, 0 | 1 | 2 | 3 | 7 | 8);
-    // htsjdk reports an `I` or `D` once for each later operator of the
-    // same kind before the next `M`, `N`, `=`, `X` or `P`. Counted from the
-    // right, so a long CIGAR is walked once.
-    let mut later_same = vec![0u32; cigar.len()];
-    let (mut insertions, mut deletions) = (0u32, 0u32);
-    for (i, &(_, op)) in cigar.iter().enumerate().rev() {
-        match op {
-            1 => {
-                later_same[i] = insertions;
-                insertions += 1;
-            }
-            2 => {
-                later_same[i] = deletions;
-                deletions += 1;
-            }
-            0 | 3 | 6 | 7 | 8 => (insertions, deletions) = (0, 0),
-            _ => {}
-        }
-    }
-    let mut adjacent = 0;
-    let mut errors = Vec::new();
-    let mut seen_real = false;
-    let last = cigar.len().wrapping_sub(1);
-    for (i, &(length, op)) in cigar.iter().enumerate() {
-        if length == 0 {
-            errors.push((INVALID, "CIGAR element with zero length"));
-        }
-        match op {
-            5 if i != 0 && i != last => {
-                errors.push((
-                    INVALID,
-                    "Hard clipping operator not at start or end of CIGAR",
-                ));
-            }
-            4 if i != 0 && i != last => {
-                let inside =
-                    "Soft clipping CIGAR operator can only be inside of hard clipping operator";
-                if i == 1 {
-                    let both_ends = cigar.len() == 3 && cigar[2].1 == 5;
-                    if !both_ends && cigar[0].1 != 5 {
-                        errors.push((INVALID, inside));
-                    }
-                } else if i == cigar.len() - 2 {
-                    if cigar[last].1 != 5 {
-                        errors.push((INVALID, inside));
-                    }
-                } else {
-                    errors.push((
-                        INVALID,
-                        "Soft clipping CIGAR operator can at start or end of read, or be inside of hard clipping operator",
-                    ));
-                }
-            }
-            _ if real(op) => {
-                seen_real = true;
-                // Zero for an operator that is no `I` and no `D`.
-                let message = if op == 1 {
-                    "No M or N operator between pair of I operators in CIGAR"
-                } else {
-                    "No M or N operator between pair of D operators in CIGAR"
-                };
-                let room = MAX_ADJACENT_INDEL_ERRORS.saturating_sub(adjacent);
-                let more = (later_same[i] as usize).min(room);
-                adjacent += more;
-                errors.extend(std::iter::repeat_n(
-                    ("WARNING::ADJACENT_INDEL_IN_CIGAR", message),
-                    more,
-                ));
-            }
-            6 => {
-                if i == 0 {
-                    errors.push((INVALID, "Padding operator not valid at start of CIGAR"));
-                } else if i == last {
-                    errors.push((INVALID, "Padding operator not valid at end of CIGAR"));
-                } else if !real(cigar[i - 1].1) || !real(cigar[i + 1].1) {
-                    errors.push((
-                        INVALID,
-                        "Padding operator not between real operators in CIGAR",
-                    ));
-                }
-            }
-            _ => {}
-        }
-    }
-    if !seen_real {
-        errors.push((INVALID, "No real operator (M|I|D|N) in CIGAR"));
-    }
-    errors
-}
 
 /// A reference field as `SAMRecord` holds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -199,11 +99,6 @@ impl Reference {
             Reference::Known(index) => index,
             _ => -1,
         }
-    }
-
-    /// `hasReferenceName`.
-    fn named(self) -> bool {
-        self != Reference::None
     }
 }
 
@@ -521,6 +416,103 @@ impl Parsed<'_> {
     }
 }
 
+/// A parsed line as `SAMRecord.isValid` reads it.
+struct SamView<'p, 'a> {
+    parsed: &'p Parsed<'a>,
+    cigar_text: &'p [u8],
+    /// The CIGAR when the line's mapped record has decoded it.
+    decoded: Option<&'p [(u32, u8)]>,
+}
+
+impl SamView<'_, '_> {
+    fn reference(reference: Reference, name: &[u8]) -> RefIndex {
+        match reference {
+            Reference::None => RefIndex::Star,
+            Reference::Known(index) => RefIndex::Known(index),
+            Reference::Unknown => RefIndex::Unknown(name.to_vec()),
+        }
+    }
+}
+
+fn elements(cigar: &[(u32, u8)]) -> Result<Vec<CigarElement>, Crash> {
+    cigar
+        .iter()
+        .map(|&(len, op)| {
+            Ok(CigarElement {
+                len,
+                op: CigarOp::from_code(u32::from(op))?,
+            })
+        })
+        .collect()
+}
+
+impl RecordView for SamView<'_, '_> {
+    fn flag(&self) -> u16 {
+        self.parsed.flags as u16
+    }
+
+    fn ref_index(&self) -> RefIndex {
+        Self::reference(self.parsed.reference, &self.parsed.reference_name)
+    }
+
+    fn pos(&self) -> i32 {
+        self.parsed.start
+    }
+
+    fn mapq(&self) -> i32 {
+        self.parsed.mapq
+    }
+
+    fn mate_ref_index(&self) -> RefIndex {
+        Self::reference(self.parsed.mate, &self.parsed.mate_name)
+    }
+
+    fn mate_pos(&self) -> i32 {
+        self.parsed.mate_start
+    }
+
+    fn tlen(&self) -> i64 {
+        i64::from(self.parsed.template_length)
+    }
+
+    fn cigar_len(&self) -> usize {
+        self.decoded.map_or(0, <[(u32, u8)]>::len)
+    }
+
+    /// `TextCigarCodec.decode`, as `getCigar` decodes the text on first use.
+    fn cigar(&self) -> Result<Vec<CigarElement>, Crash> {
+        match self.decoded {
+            Some(cigar) => elements(cigar),
+            None => {
+                let cigar = parse_cigar(&java_bytes(self.cigar_text)).map_err(|message| Crash {
+                    message,
+                    in_loop: false,
+                })?;
+                elements(&cigar)
+            }
+        }
+    }
+
+    fn read_len(&self) -> usize {
+        self.parsed.read_len()
+    }
+
+    fn quals_len(&self) -> Option<usize> {
+        self.parsed.qualities.as_ref().map(Vec::len)
+    }
+
+    fn rg(&self) -> Result<Option<Vec<u8>>, Crash> {
+        match self.parsed.tags.get(*b"RG") {
+            Some(TagValue::String(id)) => Ok(Some(id.clone())),
+            Some(_) => Err(Crash {
+                message: "the RG tag is not a string (java.lang.ClassCastException)".to_owned(),
+                in_loop: false,
+            }),
+            None => Ok(None),
+        }
+    }
+}
+
 /// `SAMLineParser` for one file: the sequence dictionary and read groups
 /// of its header, and the stringency.
 pub struct LineParser {
@@ -528,8 +520,9 @@ pub struct LineParser {
     /// `File <path>; `, empty without a file.
     file_message: Arc<str>,
     references: HashMap<Vec<u8>, i32>,
-    lengths: Vec<i64>,
-    read_groups: HashSet<Vec<u8>>,
+    /// The dictionary as `SAMRecord.isValid` reads it.
+    dictionary: Dictionary,
+    read_groups: ReadGroups,
     /// The CIGAR of the line being parsed, once [`LineParser::decode_cigar`]
     /// has run for it.
     cigar: Vec<(u32, u8)>,
@@ -545,23 +538,31 @@ impl LineParser {
             .enumerate()
             .map(|(index, name)| (java_bytes(name).into_owned(), index as i32))
             .collect();
-        let lengths = header
-            .reference_sequences()
-            .values()
-            .map(|map| usize::from(map.length()) as i64)
-            .collect();
-        let read_groups = header
-            .read_groups()
-            .keys()
-            .map(|id| java_bytes(id).into_owned())
-            .collect();
+        let read_groups = ReadGroups::from_ids(
+            header
+                .read_groups()
+                .keys()
+                .map(|id| java_bytes(id).into_owned()),
+        );
+        let dictionary = Dictionary {
+            names: header
+                .reference_sequences()
+                .keys()
+                .map(|name| String::from_utf8_lossy(name).into_owned())
+                .collect(),
+            lengths: header
+                .reference_sequences()
+                .values()
+                .map(|map| i32::try_from(usize::from(map.length())).unwrap_or(i32::MAX))
+                .collect(),
+        };
         Self {
             stringency,
             file_message: file
                 .map_or_else(String::new, |f| format!("File {}; ", f.display()))
                 .into(),
             references,
-            lengths,
+            dictionary,
             read_groups,
             cigar: Vec::new(),
             cigar_decoded: false,
@@ -785,82 +786,42 @@ impl LineParser {
         })
     }
 
-    /// `isValidReferenceIndexAndPosition`.
-    fn reference_errors(
-        &self,
-        reference: Reference,
-        name: &[u8],
-        start: i32,
-        mate: bool,
-        errors: &mut Vec<String>,
-    ) {
-        let prefix = if mate { "Mate " } else { "" };
-        if !reference.named() {
-            if start != 0 {
-                errors.push(format!(
-                    "{prefix}Alignment start should be 0 because reference name = *."
-                ));
-            }
-            return;
-        }
-        if start == 0 {
-            errors.push(format!(
-                "{prefix}Alignment start should != 0 because reference name != *."
-            ));
-        }
-        if self.references.is_empty() {
-            return;
-        }
-        match reference {
-            Reference::Known(index) => {
-                let length = self.lengths[index as usize];
-                if i64::from(start) > length {
-                    errors.push(format!(
-                        "{prefix}Alignment start ({start}) must be <= reference sequence length \
-                         ({length}) on reference {}",
-                        String::from_utf8_lossy(name)
-                    ));
-                }
-            }
-            _ => errors.push(format!(
-                "{prefix}Reference sequence not found in sequence dictionary."
-            )),
-        }
-    }
-
     /// `SAMRecord.getCigar` of a mapped record under `STRICT` or
-    /// `LENIENT`: decode, then `validateCigar`, whose errors do not go
-    /// through the line parser's report.
+    /// `LENIENT`: decode, then `validateCigar` (`validate_sam::rules::cigar`,
+    /// the one copy), whose errors do not go through the line parser's
+    /// report. At most [`MAX_ADJACENT_INDEL_ERRORS`] adjacent-indel warnings
+    /// are reported.
     fn validate_cigar(&mut self, parsed: &Parsed<'_>, text: &[u8]) -> io::Result<()> {
         self.decode_cigar(text)?;
-        let mut errors: Vec<(&str, &str)> = cigar_errors(&self.cigar);
-        if self.cigar.is_empty() {
-            errors.clear();
-        }
-        if let Reference::Known(index) = parsed.reference {
-            let length = self.lengths[index as usize];
-            let mut position = i64::from(parsed.start);
-            for &(len, op) in &self.cigar {
-                let len = i64::from(len);
-                match op {
-                    0 | 7 | 8 => {
-                        if position + len - 1 > length {
-                            errors.push((
-                                "ERROR::CIGAR_MAPS_OFF_REFERENCE",
-                                "Read CIGAR M operator maps off end of reference",
-                            ));
-                            break;
-                        }
-                        position += len;
-                    }
-                    2 | 3 => position += len,
-                    _ => {}
+        let cigar = cigar::elements(&self.cigar);
+        let reference = match parsed.reference {
+            Reference::Known(index) => RefIndex::Known(index),
+            Reference::None => RefIndex::Star,
+            Reference::Unknown => RefIndex::Unknown(parsed.reference_name.to_vec()),
+        };
+        let mut adjacent = 0;
+        let mut errors: Vec<(Type, String)> = Vec::new();
+        let _: ControlFlow<()> = cigar::each_validate_error(
+            &cigar,
+            &reference,
+            parsed.start,
+            &self.dictionary,
+            cigar::READ_CIGAR,
+            &mut |kind, message, times| {
+                let mut times = times as usize;
+                if kind == Type::ADJACENT_INDEL_IN_CIGAR {
+                    times = times.min(MAX_ADJACENT_INDEL_ERRORS - adjacent);
+                    adjacent += times;
                 }
-            }
-        }
+                errors.extend((0..times).map(|_| (kind, message.to_owned())));
+                ControlFlow::Continue(())
+            },
+        );
         for (kind, message) in errors {
             let text = format!(
-                "{kind}:Read name {}, {message}",
+                "{}::{}:Read name {}, {message}",
+                kind.severity().name(),
+                kind.name(),
                 String::from_utf8_lossy(&parsed.name)
             );
             if self.stringency == Stringency::Strict {
@@ -871,129 +832,23 @@ impl LineParser {
         Ok(())
     }
 
-    /// `SAMRecord.isValid`, each error reported in order.
+    /// `SAMRecord.isValid` (`validate_sam::rules::record::is_valid`, the
+    /// one copy), each error reported in order. A mapped record's
+    /// `getCigarLength` decodes and checks its CIGAR first (`getCigar` under
+    /// `STRICT` or `LENIENT`); no error is reported before that, so it may run
+    /// ahead of the list.
     fn validate(&mut self, at: &Line<'_>, parsed: &Parsed<'_>, cigar: &[u8]) -> io::Result<()> {
-        let mut errors = Vec::new();
-        let unmapped = parsed.has(UNMAPPED);
-        if !parsed.has(PAIRED) {
-            for (flag, what) in [
-                (PROPER_PAIR, "Proper pair"),
-                (MATE_UNMAPPED, "Mate unmapped"),
-                (MATE_REVERSE, "Mate negative strand"),
-                (FIRST, "First of pair"),
-                (SECOND, "Second of pair"),
-            ] {
-                if parsed.has(flag) {
-                    errors.push(format!("{what} flag should not be set for unpaired read."));
-                }
-            }
-            if parsed.mate.index() != -1 {
-                errors.push("MRNM should not be set for unpaired read.".to_owned());
-            }
-            if parsed.mate_name.as_ref() != b"*" {
-                errors.push(format!(
-                    "Unpaired read mate reference is {} not * for unpaired read",
-                    String::from_utf8_lossy(&parsed.mate_name)
-                ));
-            }
-        } else {
-            self.reference_errors(
-                parsed.mate,
-                &parsed.mate_name,
-                parsed.mate_start,
-                true,
-                &mut errors,
-            );
-            if !parsed.mate.named() && !parsed.has(MATE_UNMAPPED) {
-                errors.push("Mapped mate should have mate reference name".to_owned());
-            }
-            if !parsed.has(FIRST) && !parsed.has(SECOND) {
-                errors.push(
-                    "Paired read should be marked as first of pair or second of pair.".to_owned(),
-                );
-            }
-        }
-        if parsed.template_length == i32::MIN {
-            errors.push("Insert size out of range".to_owned());
-        }
-        if unmapped {
-            if parsed.has(SECONDARY) {
-                errors.push(
-                    "Secondary alignment flag should not be set for unmapped read.".to_owned(),
-                );
-            }
-            if parsed.has(SUPPLEMENTARY) {
-                errors.push(
-                    "Supplementary alignment flag should not be set for unmapped read.".to_owned(),
-                );
-            }
-            if parsed.mapq != 0 {
-                errors.push("MAPQ should be 0 for unmapped read.".to_owned());
-            }
-        } else {
-            if parsed.mapq >= 256 {
-                errors.push("MAPQ should be < 256.".to_owned());
-            }
+        if !parsed.has(UNMAPPED) {
             self.validate_cigar(parsed, cigar)?;
-            if self.cigar.is_empty() {
-                errors.push("CIGAR should have > zero elements for mapped read.".to_owned());
-            }
-            if self.references.is_empty() {
-                errors.push("Empty sequence dictionary.".to_owned());
-            }
-            if !parsed.reference.named() {
-                errors.push("Mapped read should have valid reference name".to_owned());
-            }
         }
-        match parsed.tags.get(*b"RG") {
-            Some(TagValue::String(id)) => {
-                if !self.read_groups.contains(id) {
-                    errors.push(format!(
-                        "RG ID on SAMRecord not found in header: {}",
-                        String::from_utf8_lossy(id)
-                    ));
-                }
-            }
-            Some(_) => {
-                return Err(invalid(
-                    "the RG tag is not a string (java.lang.ClassCastException)".to_owned(),
-                ));
-            }
-            None => {}
-        }
-        self.reference_errors(
-            parsed.reference,
-            &parsed.reference_name,
-            parsed.start,
-            false,
-            &mut errors,
-        );
-        let read_len = parsed.read_len();
-        let quals_len = parsed.qualities.as_ref().map_or(0, Vec::len);
-        if parsed.qualities.is_some() && read_len != quals_len {
-            errors.push("Read length does not match quals length".to_owned());
-        }
-        if parsed.mate_name.as_ref() == b"*" && parsed.mate_start != 0 {
-            errors.push(format!(
-                "The unaligned mate start position is {}, should be 0",
-                parsed.start
-            ));
-        }
-        if read_len != 0 {
-            self.decode_cigar(cigar)?;
-            let covered = read_length(&self.cigar);
-            if covered != 0 && covered != read_len as i64 {
-                errors.push(format!(
-                    "CIGAR covers {covered} bases but the sequence is {read_len} read bases "
-                ));
-            }
-        }
-        if quals_len != 0 && read_len != quals_len {
-            errors.push(format!(
-                "Read length is  {read_len} bases but have {quals_len} qualities "
-            ));
-        }
-        errors.iter().try_for_each(|error| at.report(error))
+        let view = SamView {
+            parsed,
+            cigar_text: cigar,
+            decoded: self.cigar_decoded.then_some(self.cigar.as_slice()),
+        };
+        let errors = is_valid(&view, &self.dictionary, &self.read_groups)
+            .map_err(|crash| invalid(crash.message))?;
+        errors.iter().try_for_each(|(_, error)| at.report(error))
     }
 
     /// The BAM bytes of the record.

@@ -1,0 +1,3 @@
+ERROR::INVALID_FLAG_NOT_PRIM_ALIGNMENT:Record 1, Read name r1, Secondary alignment flag should not be set for unmapped read.
+ERROR::INVALID_FLAG_SUPPLEMENTARY_ALIGNMENT:Record 1, Read name r1, Supplementary alignment flag should not be set for unmapped read.
+ERROR::INVALID_MAPPING_QUALITY:Record 1, Read name r1, MAPQ should be 0 for unmapped read.

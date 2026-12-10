@@ -1,0 +1,3 @@
+WARNING::PAIRED_READ_NOT_MARKED_AS_FIRST_OR_SECOND:Record 1, Read name p, Paired read should be marked as first of pair or second of pair.
+WARNING::PAIRED_READ_NOT_MARKED_AS_FIRST_OR_SECOND:Record 2, Read name p, Paired read should be marked as first of pair or second of pair.
+ERROR::MATES_ARE_SAME_END:Record 1, Read name p, Both mates are marked as second of pair

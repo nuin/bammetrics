@@ -1,0 +1,1 @@
+ERROR::INVALID_ALIGNMENT_START:Record 1, Read name r1, Alignment start (1001) must be <= reference sequence length (1000) on reference chr1

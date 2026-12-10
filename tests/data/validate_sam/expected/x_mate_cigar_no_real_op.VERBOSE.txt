@@ -1,0 +1,2 @@
+ERROR::INVALID_CIGAR:Record 1, Read name p, No real operator (M|I|D|N) in CIGAR
+ERROR::MISMATCH_MATE_CIGAR_STRING:Record 1, Read name p, Mate CIGAR string does not match CIGAR string of mate

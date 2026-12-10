@@ -1,0 +1,1 @@
+ERROR::MISMATCH_MATE_ALIGNMENT_START:Record 1, Read name p, Mate alignment does not match alignment start of mate
