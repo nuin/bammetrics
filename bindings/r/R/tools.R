@@ -2309,11 +2309,11 @@ identify_contaminant <- function(input, output, haplotype_map, contamination = N
   .bm_tool("IdentifyContaminant", list(INPUT = input, OUTPUT = output, HAPLOTYPE_MAP = haplotype_map, CONTAMINATION = contamination, SAMPLE_ALIAS = sample_alias, LOCUS_MAX_READS = locus_max_reads, EXTRACT_CONTAMINATED = extract_contaminated, TEST_INPUT_READABILITY = test_input_readability, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
 }
 
-#' CalculateFingerprintMetrics: one FingerprintMetrics row per fingerprint of the SAM,
-#' BAM, CRAM and VCF inputs over the blocks of HAPLOTYPE_MAP, grouped by CALCULATE_BY: the
-#' genotype counts against the map's expectation as chi-squared p-values and cross
-#' entropies, the LOD of the fingerprint against itself and its DISCRIMINATORY_POWER
-#' against 100 permutations of itself.
+#' CalculateFingerprintMetrics: one FingerprintMetrics row per fingerprint of the SAM, BAM
+#' and VCF inputs (a CRAM is refused) over the blocks of HAPLOTYPE_MAP, grouped by
+#' CALCULATE_BY: the genotype counts against the map's expectation as chi-squared p-values
+#' and cross entropies, the LOD of the fingerprint against itself and its
+#' DISCRIMINATORY_POWER against 100 permutations of itself.
 #' @param input character vector (Picard INPUT)
 #' @param output character (Picard OUTPUT)
 #' @param haplotype_map character (Picard HAPLOTYPE_MAP)

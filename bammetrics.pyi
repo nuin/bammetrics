@@ -2579,10 +2579,10 @@ def calculate_fingerprint_metrics(
     reference_sequence: _Path | None = None,
 ) -> Rows[dict[str, Any]]:
     """CalculateFingerprintMetrics: one FingerprintMetrics row per fingerprint of the SAM,
-    BAM, CRAM and VCF inputs over the blocks of HAPLOTYPE_MAP, grouped by CALCULATE_BY:
-    the genotype counts against the map's expectation as chi-squared p-values and cross
-    entropies, the LOD of the fingerprint against itself and its DISCRIMINATORY_POWER
-    against 100 permutations of itself."""
+    BAM and VCF inputs (a CRAM is refused) over the blocks of HAPLOTYPE_MAP, grouped by
+    CALCULATE_BY: the genotype counts against the map's expectation as chi-squared
+    p-values and cross entropies, the LOD of the fingerprint against itself and its
+    DISCRIMINATORY_POWER against 100 permutations of itself."""
 
 # END registry tools
 
