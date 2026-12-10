@@ -468,9 +468,59 @@ impl Probs {
                 *obs2 += b;
                 *o += c;
             }
-            _ => unreachable!("only sequence evidence of one block is merged"),
+            // `UsingLogLikelihoods.merge`: any log-likelihood kind is summed.
+            (Probs::FromGenotypeLikelihoods { ll }, other)
+                if !matches!(other, Probs::FromGenotype { .. }) =>
+            {
+                let ll2 = other.java_log_likelihoods();
+                let mut sum = [0.0; 3];
+                for i in 0..3 {
+                    sum[i] = ll[i] + ll2[i];
+                }
+                set_log_likelihoods(&mut sum);
+                *ll = sum;
+            }
+            // `HaplotypeProbabilitiesFromGenotype.merge`: the likelihoods
+            // multiplied, not normalized.
+            (Probs::FromGenotype { p, .. }, Probs::FromGenotype { p: p2, .. }) => {
+                for (x, y) in p.iter_mut().zip(p2) {
+                    *x *= y;
+                }
+            }
+            (Probs::FromGenotype { .. }, _) => {
+                return Err("Can only merge HaplotypeProbabilities of same class.".to_owned());
+            }
+            (this, Probs::FromGenotype { .. }) => {
+                return Err(format!(
+                    "Can only merge HaplotypeProbabilities of same class. Found class \
+                     picard.fingerprint.{} and class \
+                     picard.fingerprint.HaplotypeProbabilitiesFromGenotype",
+                    this.java_class()
+                ));
+            }
+            (this, other) => {
+                return Err(format!(
+                    "Can only merge() HaplotypeProbabilities of same class: Tried to merge a \
+                     picard.fingerprint.{} with a picard.fingerprint.{}.",
+                    this.java_class(),
+                    other.java_class()
+                ));
+            }
         }
         Ok(())
+    }
+
+    /// The simple name of the Picard class of this evidence.
+    fn java_class(&self) -> &'static str {
+        match self {
+            Probs::FromSequence { .. } => "HaplotypeProbabilitiesFromSequence",
+            Probs::FromGenotypeLikelihoods { .. } => {
+                "HaplotypeProbabilitiesFromGenotypeLikelihoods"
+            }
+            Probs::FromGenotype { .. } => "HaplotypeProbabilitiesFromGenotype",
+            Probs::Capped { .. } => "CappedHaplotypeProbabilities",
+            Probs::FromContaminator { .. } => "HaplotypeProbabilitiesFromContaminatorSequence",
+        }
     }
 
     /// `getObsAllele1`, `getObsAllele2`: 0 for VCF evidence.

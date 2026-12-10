@@ -1,4 +1,4 @@
-# 946 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 963 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -12,6 +12,7 @@ chain_bare_and_plus
 chain_bare_split_output
 chain_bare_steps
 chain_bare_write_output
+chain_calculate_fingerprint_insert_size
 chain_calculate_read_group_checksum
 chain_check_duplicate_marking
 chain_check_fingerprint_insert_size
@@ -152,6 +153,12 @@ error_bam_to_bfq_prefix_and_flowcell
 error_bam_to_bfq_reads_to_align
 error_build_bam_index_assume_sorted
 error_build_bam_index_queryname
+error_calculate_fingerprint_bad_by
+error_calculate_fingerprint_bad_number
+error_calculate_fingerprint_cram
+error_calculate_fingerprint_empty_sample
+error_calculate_fingerprint_mixed_kinds
+error_calculate_fingerprint_no_input
 error_calculate_read_group_checksum_input_output
 error_calculate_read_group_checksum_missing
 error_chain_add_comments_index
@@ -167,6 +174,8 @@ error_chain_bare_output_twice
 error_chain_bare_source_is_step
 error_chain_bare_write_option
 error_chain_build_bam_index
+error_chain_calculate_fingerprint_further_input
+error_chain_calculate_fingerprint_vcf_stream
 error_chain_check_fingerprint_vcf_stream
 error_chain_clean_sam_output
 error_chain_cluster_crosscheck
@@ -603,6 +612,14 @@ picard_bed_to_interval_list_cram
 picard_bed_to_interval_list_gzip
 picard_build_bam_index
 picard_build_bam_index_options
+picard_calculate_fingerprint_by_file
+picard_calculate_fingerprint_by_library
+picard_calculate_fingerprint_by_sample
+picard_calculate_fingerprint_maf0_block
+picard_calculate_fingerprint_metrics
+picard_calculate_fingerprint_number_of_sampling
+picard_calculate_fingerprint_two_files
+picard_calculate_fingerprint_vcf
 picard_calculate_read_group_checksum
 picard_calculate_read_group_checksum_cram
 picard_check_duplicate_marking

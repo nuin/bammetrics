@@ -989,3 +989,27 @@ picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_MOLECULAR_BARCODE_SEQUENCE	st
 picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_LIBRARY	string	The library of the right group, as LEFT_LIBRARY. Copied from the input row.
 picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_SAMPLE	string	The sample of the right group, as LEFT_SAMPLE. Copied from the input row.
 picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_FILE	string	The file URI of the right group, as LEFT_FILE. Copied from the input row.
+picard.fingerprint.FingerprintMetrics	SAMPLE_ALIAS	string	The sample of the fingerprint: the SM of its read groups, or the VCF sample; empty for a read group without SM.
+picard.fingerprint.FingerprintMetrics	SOURCE	string	The file URI the fingerprint came from; empty when several fingerprints were merged into the row.
+picard.fingerprint.FingerprintMetrics	INFO	string	The PU of a read group's fingerprint, empty for a VCF sample; for a merged row the CALCULATE_BY group (the sample, SAMPLE::LIBRARY, FILE::SAMPLE or the PU).
+picard.fingerprint.FingerprintMetrics	HAPLOTYPES	int	The haplotype blocks in the fingerprint: every block of the map for reads, the blocks with a record for a VCF sample.
+picard.fingerprint.FingerprintMetrics	HAPLOTYPES_WITH_EVIDENCE	int	The blocks with evidence: a base of either allele, a non-zero log likelihood, or a called genotype.
+picard.fingerprint.FingerprintMetrics	DEFINITE_GENOTYPES	int	The blocks whose most probable genotype beats the next by a LOD of 3 or more.
+picard.fingerprint.FingerprintMetrics	NUM_HOM_ALLELE1	int	The posterior probabilities of the first allele's homozygote summed over the blocks, rounded.
+picard.fingerprint.FingerprintMetrics	NUM_HOM_ALLELE2	int	The posterior probabilities of the second allele's homozygote summed over the blocks, rounded.
+picard.fingerprint.FingerprintMetrics	NUM_HOM_ANY	int	The het count, as Picard 3.5.0 prints it: it reads the het entry of its homozygote-against-het counts, so this equals NUM_HET.
+picard.fingerprint.FingerprintMetrics	NUM_HET	int	The posterior probabilities of the heterozygote summed over the blocks, rounded.
+picard.fingerprint.FingerprintMetrics	EXPECTED_HOM_ALLELE1	float	The map's frequencies of the first allele's homozygote summed over the blocks.
+picard.fingerprint.FingerprintMetrics	EXPECTED_HOM_ALLELE2	float	The map's frequencies of the second allele's homozygote summed over the blocks.
+picard.fingerprint.FingerprintMetrics	EXPECTED_HET	float	The map's frequencies of the heterozygote summed over the blocks.
+picard.fingerprint.FingerprintMetrics	CHI_SQUARED_PVALUE	float	The chi-squared p-value of the three rounded genotype counts against the three expected counts (2 degrees of freedom).
+picard.fingerprint.FingerprintMetrics	LOG10_CHI_SQUARED_PVALUE	float	log10 of CHI_SQUARED_PVALUE.
+picard.fingerprint.FingerprintMetrics	CROSS_ENTROPY_LOD	float	The Kullback-Leibler divergence of the genotype counts from the expected counts, both normalized.
+picard.fingerprint.FingerprintMetrics	HET_CHI_SQUARED_PVALUE	float	The chi-squared p-value of homozygotes against heterozygotes, rounded counts against expected (1 degree of freedom).
+picard.fingerprint.FingerprintMetrics	LOG10_HET_CHI_SQUARED_PVALUE	float	log10 of HET_CHI_SQUARED_PVALUE.
+picard.fingerprint.FingerprintMetrics	HET_CROSS_ENTROPY_LOD	float	The Kullback-Leibler divergence of the homozygote and heterozygote counts from their expected counts.
+picard.fingerprint.FingerprintMetrics	HOM_CHI_SQUARED_PVALUE	float	The chi-squared p-value of the two homozygotes against each other, rounded counts against expected (1 degree of freedom).
+picard.fingerprint.FingerprintMetrics	LOG10_HOM_CHI_SQUARED_PVALUE	float	log10 of HOM_CHI_SQUARED_PVALUE.
+picard.fingerprint.FingerprintMetrics	HOM_CROSS_ENTROPY_LOD	float	The Kullback-Leibler divergence of the two homozygote counts from their expected counts.
+picard.fingerprint.FingerprintMetrics	LOD_SELF_CHECK	float	The LOD of the fingerprint matched against itself.
+picard.fingerprint.FingerprintMetrics	DISCRIMINATORY_POWER	float	LOD_SELF_CHECK less the mean LOD of the fingerprint against 100 random permutations of its own genotype likelihoods (MersenneTwister seeded 42).

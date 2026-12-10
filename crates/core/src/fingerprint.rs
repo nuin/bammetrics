@@ -84,14 +84,23 @@ impl Fingerprint {
     /// capped again), a block both have is merged. Blocks are independent,
     /// so the order of Picard's `HashSet` of blocks does not matter.
     pub fn merge(&mut self, other: &Fingerprint) {
+        if let Err(message) = self.try_merge(other) {
+            panic!("{message}");
+        }
+    }
+
+    /// [`Fingerprint::merge`] with Picard's refusal of two blocks of
+    /// different kinds ([`Probs::try_merge`]).
+    pub fn try_merge(&mut self, other: &Fingerprint) -> Result<(), String> {
         for (key, probs) in &other.blocks {
             match self.blocks.get_mut(key) {
-                Some(mine) => mine.merge(probs),
+                Some(mine) => mine.try_merge(probs)?,
                 None => {
                     self.blocks.insert(*key, probs.deep_copy());
                 }
             }
         }
+        Ok(())
     }
 }
 

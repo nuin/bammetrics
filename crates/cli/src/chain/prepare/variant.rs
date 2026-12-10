@@ -345,7 +345,8 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     }
     if kind == Kind::Variants
         && (verb.class == bammetrics_core::crosscheck_fingerprints::TOOL.name
-            || verb.class == bammetrics_core::crosscheck_read_group_fingerprints::TOOL.name)
+            || verb.class == bammetrics_core::crosscheck_read_group_fingerprints::TOOL.name
+            || verb.class == bammetrics_core::calculate_fingerprint_metrics::TOOL.name)
     {
         return super::usage(format!(
             "{place}: {} reads a BAM stream in a chain; run it on its own for a VCF INPUT",

@@ -3799,6 +3799,40 @@ Picard 3.5.0's `IdentifyContaminant`: ExtractFingerprint for the contaminant.
   fails at the first block. As a chain tap it reads the records the chain decoded, a CRAM
   source included.
 
+### calculate-fingerprint
+
+```bash
+bammetrics calculate-fingerprint sample.bam -H map.haplotype_map.txt -o sample.fingerprint_metrics
+bammetrics CalculateFingerprintMetrics I=a.bam I=calls.vcf H=map.haplotype_map.txt CALCULATE_BY=SAMPLE O=m.txt
+bammetrics chain sample.bam -o out/s + calculate-fingerprint -H map.txt + insert-size
+```
+
+Picard 3.5.0's `CalculateFingerprintMetrics`: does each fingerprint look like one diploid
+person under the map's allele frequencies?
+
+- Each input is reads when its name ends `.bam`, `.sam` or `.cram`, else a VCF; no list file
+  is unrolled. Every read group of a SAM or BAM and every sample of a VCF is fingerprinted over
+  the haplotype blocks of `--haplotype-map`, then merged by `--calculate-by`: `READGROUP` (the
+  default), `LIBRARY`, `SAMPLE` or `FILE`. One `FingerprintMetrics` row per group, in Picard's
+  order.
+- Each row: the posterior genotype counts against the map's expected counts as three
+  chi-squared p-values (all three genotypes, homozygotes against heterozygotes, the two
+  homozygotes) with their `log10` and cross entropies; the LOD of the fingerprint against
+  itself; and `DISCRIMINATORY_POWER`, that LOD less the mean LOD against 100 permutations of
+  its genotype likelihoods drawn from a `MersenneTwister` seeded 42 for each row. `NUM_HOM_ANY`
+  prints the het count, as Picard 3.5.0 does.
+- `--number-of-sampling` and `--genotype-lod-threshold` are parsed and change nothing: Picard
+  uses 100 and 3.0 whatever is given. A value that is no number is refused with Picard's
+  sentence.
+- Refused with a sentence and no file: a CRAM input (Picard never gives its reader the
+  reference), a fingerprint with an expected count of 0 in a chi-squared test (a VCF sample
+  with no record over the map, a map whose blocks all have MAF 0), and a group that merges read
+  evidence with a VCF sample's genotypes (Picard's `Can only merge` sentence). Under
+  `--validation-stringency LENIENT` or `SILENT` a read group without `SM` gets a row with an
+  empty sample.
+- A chain tap on a BAM stream when the stream is its one input: a further input is refused
+  before the first read; `SOURCE` names the chain source as typed. Refused on a VCF stream.
+
 ### report
 
 ```bash

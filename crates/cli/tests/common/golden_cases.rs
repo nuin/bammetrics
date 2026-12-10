@@ -211,6 +211,8 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("FP_QUERYNAME", "tests/data/fingerprint/queryname.bam"),
     ("FP_PEOPLE_PL", "tests/data/fingerprint/people_pl.vcf.gz"),
     ("FP_PEOPLE", "tests/data/fingerprint/people.vcf"),
+    ("CF_MAF0", "tests/data/fingerprint/maf0.haplotype_map.txt"),
+    ("CF_EMPTY_PEOPLE", "tests/data/fingerprint/empty_people.vcf"),
     ("FP_PROBE_IN", "tests/data/fingerprint/probe/in.sam"),
     ("FP_PROBE_MAP", "tests/data/fingerprint/probe/map.txt"),
     ("FP_PROBE_BADG", "tests/data/fingerprint/probe/badg.vcf"),
@@ -2169,6 +2171,33 @@ pub const EXTRACT_FINGERPRINT_CASES: &[Case] = &[
     case!("error_extract_format_json", "extract-fingerprint", "FP_P0", "-H", "HM_MAP", "-R", "HM_REF", "--format", "picard,json", "-o", "OUT/fp.vcf"),
 ];
 
+/// `CalculateFingerprintMetrics` (wave W28, tool 113) on
+/// tests/data/fingerprint. `SOURCE` prints each input's file URI and the
+/// rows follow a hash of it, so every case with rows reads its inputs from
+/// [`FIXED_DIR`] (`CC_*`, `EF_*`).
+#[rustfmt::skip]
+pub const CALCULATE_FINGERPRINT_CASES: &[Case] = &[
+    case!("picard_calculate_fingerprint_metrics", "CalculateFingerprintMetrics", "I=CC_P0", "H=HM_MAP", "O=OUT/m.txt"),
+    case!("verb_calculate_fingerprint", "calculate-fingerprint", "CC_P0", "-H", "HM_MAP", "-o", "OUT/m.txt"),
+    case!("verb_calculate_fingerprint_json", "calculate-fingerprint", "CC_P0", "--haplotype-map", "HM_MAP", "--format", "picard,json", "-o", "OUT/m.txt"),
+    case!("picard_calculate_fingerprint_by_sample", "CalculateFingerprintMetrics", "I=EF_MIX_3RG", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_by_file", "CalculateFingerprintMetrics", "I=EF_MIX_3RG", "H=HM_MAP", "CALCULATE_BY=FILE", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_by_library", "CalculateFingerprintMetrics", "I=EF_MIX_3RG", "H=HM_MAP", "CALCULATE_BY=LIBRARY", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_vcf", "CalculateFingerprintMetrics", "I=CC_PEOPLE", "H=HM_MAP", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_two_files", "CalculateFingerprintMetrics", "I=CC_P0", "I=CC_P1", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_number_of_sampling", "CalculateFingerprintMetrics", "I=CC_P0", "H=HM_MAP", "NUMBER_OF_SAMPLING=5", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_maf0_block", "CalculateFingerprintMetrics", "I=CC_P0", "H=CF_MAF0", "O=OUT/m.txt"),
+    case!("chain_calculate_fingerprint_insert_size", "chain", "CC_P0", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP", "+", "insert-size"),
+    case!("error_calculate_fingerprint_no_input", "CalculateFingerprintMetrics", "H=HM_MAP", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_empty_sample", "CalculateFingerprintMetrics", "I=CF_EMPTY_PEOPLE", "H=HM_MAP", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_bad_by", "CalculateFingerprintMetrics", "I=FP_P0", "H=HM_MAP", "CALCULATE_BY=sample", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_bad_number", "CalculateFingerprintMetrics", "I=FP_P0", "H=HM_MAP", "NUMBER_OF_SAMPLING=abc", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_cram", "CalculateFingerprintMetrics", "I=FP_P0_CRAM", "H=HM_MAP", "R=HM_REF", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_mixed_kinds", "CalculateFingerprintMetrics", "I=FP_P0", "I=FP_PEOPLE", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
+    case!("error_chain_calculate_fingerprint_further_input", "chain", "FP_P0", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP", "--input", "FP_P1"),
+    case!("error_chain_calculate_fingerprint_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP"),
+];
+
 /// `ClusterCrosscheckMetrics` (wave W27, tool 110) on the cluster inputs of
 /// tests/data/fingerprint (make_fingerprint_fixtures.py).
 #[rustfmt::skip]
@@ -3262,6 +3291,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         CROSSCHECK_RG_CASES,
         CLUSTER_CROSSCHECK_CASES,
         EXTRACT_FINGERPRINT_CASES,
+        CALCULATE_FINGERPRINT_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

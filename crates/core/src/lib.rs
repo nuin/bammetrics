@@ -21,6 +21,7 @@ pub mod bed_to_interval_list;
 pub mod bgzf_copy;
 pub mod blocks;
 pub mod build_bam_index;
+pub mod calculate_fingerprint_metrics;
 pub mod calculate_read_group_checksum;
 pub mod cancel;
 pub mod check_duplicate_marking;

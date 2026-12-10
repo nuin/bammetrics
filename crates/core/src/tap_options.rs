@@ -111,6 +111,10 @@ const CHECKS: &[(&str, Check)] = &[
     (crate::extract_fingerprint::IDENTIFY.name, |inv| {
         crate::extract_fingerprint::Options::from_invocation(inv, true).map(drop)
     }),
+    (crate::calculate_fingerprint_metrics::TOOL.name, |inv| {
+        crate::calculate_fingerprint_metrics::Options::from_invocation(inv)?;
+        crate::calculate_fingerprint_metrics::check_tap(inv)
+    }),
 ];
 
 /// Parse the options of `tool` as its collector would, and build nothing.

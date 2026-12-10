@@ -830,6 +830,21 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: sites_vcf,
         },
         Case {
+            verb: "calculate-fingerprint",
+            class: "CalculateFingerprintMetrics",
+            verb_args: strings(&[
+                "tests/data/fingerprint/mix_3rg.bam",
+                "--haplotype-map",
+                HAPLOTYPE_MAP,
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/mix_3rg.bam",
+                &format!("H={HAPLOTYPE_MAP}"),
+            ]),
+            option: Some(("CALCULATE_BY", "SAMPLE")),
+            picard_outputs: single,
+        },
+        Case {
             verb: "cluster-crosscheck",
             class: "ClusterCrosscheckMetrics",
             verb_args: strings(&["tests/data/fingerprint/cluster_ties.txt"]),
@@ -1383,7 +1398,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 112);
+    assert_eq!(classes.len(), 113);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

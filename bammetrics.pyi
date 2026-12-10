@@ -2566,6 +2566,24 @@ def identify_contaminant(
     CONTAMINATION over the blocks of HAPLOTYPE_MAP as a VCF, one record per block with
     AD, DP and PL, with an index beside it. Returns no rows."""
 
+def calculate_fingerprint_metrics(
+    input: _Paths,
+    *,
+    output: _Path | None = None,
+    haplotype_map: _Path,
+    calculate_by: str | None = None,
+    genotype_lod_threshold: float | None = None,
+    number_of_sampling: int | None = None,
+    test_input_readability: bool | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CalculateFingerprintMetrics: one FingerprintMetrics row per fingerprint of the SAM,
+    BAM, CRAM and VCF inputs over the blocks of HAPLOTYPE_MAP, grouped by CALCULATE_BY:
+    the genotype counts against the map's expectation as chi-squared p-values and cross
+    entropies, the LOD of the fingerprint against itself and its DISCRIMINATORY_POWER
+    against 100 permutations of itself."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2830,6 +2848,7 @@ _StepVerb = Literal[
     "crosscheck_read_group_fingerprints",
     "extract_fingerprint",
     "identify_contaminant",
+    "calculate_fingerprint",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

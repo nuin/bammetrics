@@ -1,10 +1,12 @@
 //! `FingerprintChecker.calculateMatchResults` and the `TreeSet` of
 //! `MatchResults` CheckFingerprint takes the first of.
 
+use crate::commons_math::mersenne::{MersenneTwister, next_permutation};
 use crate::haplotype_map::{DiploidGenotype, HaplotypeMap};
+use crate::picard_math::set_log_likelihoods;
 use crate::tree_set::TreeSet;
 
-use super::{Fingerprint, match_order};
+use super::{Fingerprint, Probs, match_order};
 
 /// One block present in both fingerprints (`LocusResult`).
 #[derive(Clone, Debug, PartialEq)]
@@ -195,4 +197,26 @@ pub fn calculate_pair(
         tumor_normal,
         normal_tumor,
     }
+}
+
+/// `CalculateFingerprintMetrics.randomizeFingerprint`: a fingerprint of no
+/// sample whose every block holds `HaplotypeProbabilitiesFromGenotypeLikelihoods`
+/// of the block's log likelihoods (`getLogLikelihoods`) permuted by
+/// `nextPermutation(3, 3)` on `rg`, blocks in `TreeMap` order. Each value
+/// is added to a fresh `{0, 0, 0}` (`MathUtil.sum`, so `-0.0` becomes
+/// `0.0`), then `setLogLikelihoods`.
+pub fn randomize(fp: &Fingerprint, rg: &mut MersenneTwister) -> Fingerprint {
+    let mut out = Fingerprint::new(None);
+    for (key, probs) in &fp.blocks {
+        let ll = probs.java_log_likelihoods();
+        let p = next_permutation(rg, 3, 3);
+        let mut sum = [0.0; 3];
+        for (cell, &at) in sum.iter_mut().zip(&p) {
+            *cell = 0.0 + ll[at as usize];
+        }
+        set_log_likelihoods(&mut sum);
+        out.blocks
+            .insert(*key, Probs::FromGenotypeLikelihoods { ll: sum });
+    }
+    out
 }

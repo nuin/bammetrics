@@ -1,0 +1,12 @@
+## argv
+CalculateFingerprintMetrics
+I=tests/data/fingerprint/p0.bam
+I=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+CALCULATE_BY=SAMPLE
+O=OUT/m.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Can only merge HaplotypeProbabilities of same class. Found class picard.fingerprint.HaplotypeProbabilitiesFromSequence and class picard.fingerprint.HaplotypeProbabilitiesFromGenotype

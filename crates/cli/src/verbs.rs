@@ -801,6 +801,26 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "calculates statistics of each fingerprint on its own, as Picard's \
+             CalculateFingerprintMetrics does: the reads of each read group of every SAM or BAM \
+             input and every sample of each VCF input over the haplotype blocks of \
+             --haplotype-map, grouped by --calculate-by (READGROUP, LIBRARY, SAMPLE or FILE); \
+             one FingerprintMetrics row per group with the genotype counts against the map's \
+             expectation (chi-squared p-values and cross entropies), the LOD against itself and \
+             the discriminatory power against 100 permutations of itself. A CRAM is refused.",
+        ),
+        reads: &["HAPLOTYPE_MAP"],
+        ..with_input(
+            verb(
+                "calculate-fingerprint",
+                "CalculateFingerprintMetrics",
+                Files::Single,
+            ),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \

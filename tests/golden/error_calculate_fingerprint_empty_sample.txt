@@ -1,0 +1,10 @@
+## argv
+CalculateFingerprintMetrics
+I=tests/data/fingerprint/empty_people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/m.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Fingerprint P0 has an expected count of 0 in a chi-squared test: Picard 3.5.0 fails with NotStrictlyPositiveException (0 is smaller than, or equal to, the minimum (0))

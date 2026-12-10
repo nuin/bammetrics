@@ -362,6 +362,11 @@ fn documented_extract_fingerprint_commands_on_the_fixtures() {
 }
 
 #[test]
+fn documented_calculate_fingerprint_commands_on_the_fixtures() {
+    check(CALCULATE_FINGERPRINT_CASES);
+}
+
+#[test]
 fn documented_fastq_chain_commands_on_the_fixtures() {
     check(FASTQ_CHAIN_CASES);
 }
@@ -538,7 +543,11 @@ fn case_names_are_unique() {
         .chain(CROSSCHECK_CASES)
         .chain(CROSSCHECK_RG_CASES)
         .chain(CLUSTER_CROSSCHECK_CASES)
-        .chain(EXTRACT_FINGERPRINT_CASES)
+        .chain(
+            EXTRACT_FINGERPRINT_CASES
+                .iter()
+                .chain(CALCULATE_FINGERPRINT_CASES),
+        )
         .chain(FASTQ_CHAIN_CASES)
         .chain(MERGE_VCFS_CASES)
         .chain(MENDELIAN_CASES)

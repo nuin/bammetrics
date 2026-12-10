@@ -230,6 +230,11 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
         "IdentifyContaminant",
         &[("OUTPUT", crate::extract_fingerprint::IDENTIFY_EXTENSION)],
     ),
+    // The name of Picard's usage example.
+    (
+        "CalculateFingerprintMetrics",
+        &[("OUTPUT", crate::calculate_fingerprint_metrics::EXTENSION)],
+    ),
     (
         "SplitVcfs",
         &[
