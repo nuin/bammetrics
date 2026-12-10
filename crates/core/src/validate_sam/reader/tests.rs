@@ -676,7 +676,7 @@ fn header_decoded_as_htsjdk_decodes_it() {
     match Reader::open(&path) {
         Ok((_, opened)) => {
             assert_eq!(opened.header.codec.len(), 1);
-            assert_eq!(opened.header.codec[0].reason, "@SQ line missing LN tag");
+            assert_eq!(opened.header.codec[0].reason(), "@SQ line missing LN tag");
             assert_eq!(opened.header.header.sequences.len(), 1);
             assert_eq!(opened.header.header.sequences[0].name, "chr1");
         }

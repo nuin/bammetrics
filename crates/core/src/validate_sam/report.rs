@@ -81,6 +81,15 @@ impl<'w> Report<'w> {
         Ok(None)
     }
 
+    /// Whether an error of `kind` would be written: `VERBOSE`, and the type
+    /// neither in `IGNORE` nor a warning under `IGNORE_WARNINGS`. A caller
+    /// builds a costly message only then.
+    pub fn writes(&self, kind: Type) -> bool {
+        matches!(self.mode, Mode::Verbose { .. })
+            && !self.ignored[kind.ordinal()]
+            && !(self.ignore_warnings && kind.severity() == Severity::Warning)
+    }
+
     /// Whether `addError` drops `error` uncounted: its type in `IGNORE`, or
     /// a warning under `IGNORE_WARNINGS`.
     fn dropped(&self, error: &ValidationError) -> bool {

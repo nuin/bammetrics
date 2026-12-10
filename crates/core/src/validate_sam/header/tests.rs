@@ -786,3 +786,52 @@ fn max_output_counts_a_codec_error_once() {
          type. Line:\n@XY\tAB:cd\n"
     );
 }
+
+#[test]
+fn a_long_line_of_bad_fields_costs_linear_memory() {
+    // A 1 MiB `@SQ` line of 524,282 bad fields (`X`, no colon). Memory bound:
+    // one copy of the line, shared by every error, plus at most 96 bytes per
+    // error (48 MiB here); no message is built in SUMMARY, two in VERBOSE
+    // with MAX_OUTPUT=2. Time bound: 30 s in a debug build.
+    let started = std::time::Instant::now();
+    let mut line = String::from("@SQ\tSN:chr1\tLN:1000");
+    while line.len() < 1 << 20 {
+        line.push_str("\tX");
+    }
+    let decoded = decode(&format!("{HD}{line}\n{RG}")).expect("decoded");
+    assert!(decoded.codec.len() > 500_000, "{}", decoded.codec.len());
+    let first = &decoded.codec[0].line;
+    assert!(
+        decoded
+            .codec
+            .iter()
+            .all(|e| std::sync::Arc::ptr_eq(&e.line, first))
+    );
+    assert!(std::mem::size_of::<crate::sam_text::CodecError>() <= 96);
+    let mut out = Vec::new();
+    let mut report = Report::new(&mut out, Mode::Summary, &[], false);
+    assert_eq!(
+        validate_header(&decoded, Some("x"), None, &mut report).ok(),
+        Some(None)
+    );
+    assert_eq!(report.finish(None).expect("written"), 3);
+    let mut out = Vec::new();
+    let mut report = Report::new(&mut out, Mode::Verbose { max_output: 2 }, &[], false);
+    let stop = validate_header(&decoded, None, None, &mut report)
+        .ok()
+        .flatten();
+    assert_eq!(stop, Some(Stop::MaxOutput));
+    let prefix = "ERROR::POORLY_FORMATTED_HEADER_TAG:Error parsing SAM header. Problem parsing \
+                  @SQ key:value pair. Line:\n";
+    assert_eq!(out.len(), 2 * (prefix.len() + line.len() + 1));
+    assert!(started.elapsed() < std::time::Duration::from_secs(30));
+}
+
+#[test]
+fn the_field_cap_refuses_before_the_errors() {
+    let mut errors = Vec::new();
+    let tabs = "\tX".repeat(crate::interval_ops::MAX_HEADER_FIELDS + 1);
+    let result = crate::sam_text::decode_collecting(&format!("@SQ{tabs}\n"), &mut errors);
+    assert!(result.is_err());
+    assert!(errors.is_empty());
+}

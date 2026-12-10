@@ -109,21 +109,29 @@ pub fn validate_header(
     reference: Option<&[Sequence]>,
     report: &mut Report,
 ) -> Result<Option<Stop>, Failure> {
-    let mut errors = Vec::new();
     for error in &decoded.codec {
-        let mut line = ValidationError::new(
-            codec_type(error.kind),
+        let kind = codec_type(error.kind);
+        // The text of a line SUMMARY counts, or IGNORE drops, is never
+        // built: a line of many bad fields would cost its length per field.
+        let message = if report.writes(kind) {
             format!(
                 "Error parsing SAM header. {}. Line:\n{}",
-                error.reason, error.line
-            ),
-        );
+                error.reason(),
+                error.line
+            )
+        } else {
+            String::new()
+        };
+        let mut line = ValidationError::new(kind, message);
         if let Some(source) = source {
             line = line.from_source(source);
         }
-        errors.push(line);
+        if let Some(stop) = report.add(line)? {
+            return Ok(Some(stop));
+        }
     }
     let header = &decoded.header;
+    let mut errors = Vec::new();
     match header.hd_attribute("VN") {
         // `new SAMFileHeader()` sets `VN`: unreachable from the codec.
         None => errors.push(ValidationError::new(

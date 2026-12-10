@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{self, BufRead, Read};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -105,15 +106,91 @@ pub enum CodecKind {
     InvalidDate,
 }
 
+/// Why the codec reports a line. Every piece of text it quotes is a span of
+/// the line, so an error holds no copy of the line and no value of it: a
+/// line of many bad fields costs memory linear in its fields.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Reason {
+    UnrecognizedType,
+    PoorlyFormatted,
+    /// `KEY:VALUE` against an earlier value of the key; `earlier` is `None`
+    /// for an `SO` the codec read as `unknown`.
+    Clash {
+        key: Range<usize>,
+        value: Range<usize>,
+        earlier: Option<Range<usize>>,
+    },
+    InvalidKey(Range<usize>),
+    Missing(&'static str),
+    GroupOrder(Range<usize>),
+    MedianInsertSize(Range<usize>),
+    Date(Range<usize>),
+}
+
+impl Reason {
+    /// The reason text `reportErrorParsingLine` gets for `line`.
+    fn text(&self, line: &[u8]) -> String {
+        let show = |span: &Range<usize>| String::from_utf8_lossy(&line[span.clone()]).into_owned();
+        let tab = line.iter().position(|&b| b == b'\t').unwrap_or(line.len());
+        let kind = String::from_utf8_lossy(&line[..tab]);
+        match self {
+            Reason::UnrecognizedType => "Unrecognized header record type".to_owned(),
+            Reason::PoorlyFormatted => format!("Problem parsing {kind} key:value pair"),
+            Reason::Clash {
+                key,
+                value,
+                earlier,
+            } => format!(
+                "Problem parsing {kind} key:value pair {0}:{1} clashes with {0}:{2}",
+                show(key),
+                show(value),
+                earlier.as_ref().map_or_else(|| "unknown".to_owned(), show)
+            ),
+            Reason::InvalidKey(key) => format!(
+                "Problem parsing {kind} key:value pair {}:<value> key is not two characters",
+                show(key)
+            ),
+            Reason::Missing(tag) => format!("{kind} line missing {tag} tag"),
+            Reason::GroupOrder(value) => {
+                format!("@HD line has non-conforming GO tag value: {}.", show(value))
+            }
+            Reason::MedianInsertSize(value) => format!("PI is not numeric: {}", show(value)),
+            Reason::Date(value) => {
+                format!("DT tag value '{}' is not parseable as a date", show(value))
+            }
+        }
+    }
+}
+
 /// One header error the codec keeps at `SILENT` (`reportErrorParsingLine`
-/// adds it to `getValidationErrors`): its type, its reason and the line as
-/// read, without its line end.
+/// adds it to `getValidationErrors`): its type, the line as read without
+/// its line end (one copy for every error of the line), and the reason,
+/// rendered from the line by [`CodecError::reason`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodecError {
     pub kind: CodecKind,
-    pub reason: String,
-    pub line: String,
+    pub line: Arc<str>,
+    reason: Reason,
 }
+
+impl CodecError {
+    /// The reason text: `<reason>` of `Error parsing SAM header. <reason>.
+    /// Line:\n<line>`.
+    pub fn reason(&self) -> String {
+        self.reason.text(self.line.as_bytes())
+    }
+}
+
+/// The span of `part`, a slice of `text`, in `text`; `None` for a slice
+/// of other bytes.
+fn span(text: &[u8], part: &[u8]) -> Option<Range<usize>> {
+    let start = (part.as_ptr() as usize).checked_sub(text.as_ptr() as usize)?;
+    (start + part.len() <= text.len()).then(|| start..start + part.len())
+}
+
+/// The fields of one header line read at most, the `KEY:VALUE` cap of
+/// `interval_ops::Header::decode`.
+const MAX_LINE_FIELDS: usize = crate::interval_ops::MAX_HEADER_FIELDS;
 
 /// One header line under `SAMTextHeaderCodec`'s checks.
 struct HeaderLine<'a> {
@@ -124,17 +201,23 @@ struct HeaderLine<'a> {
     /// Where the errors go at `SILENT` in collecting mode, which also
     /// checks an `@RG` `DT` ([`decode_collecting`]).
     errors: Option<&'a mut Vec<CodecError>>,
+    /// The line the collected errors share, made at the first.
+    shared: Option<Arc<str>>,
 }
 
 impl<'a> HeaderLine<'a> {
     /// `reportErrorParsingLine`: an error under `STRICT`, a warning under
     /// `LENIENT`, nothing under `SILENT` unless the errors are collected.
-    fn report(&mut self, kind: CodecKind, reason: &str) -> io::Result<()> {
+    fn report(&mut self, kind: CodecKind, reason: Reason) -> io::Result<()> {
         if let Some(errors) = self.errors.as_deref_mut() {
+            let text = self.text;
+            let line = self
+                .shared
+                .get_or_insert_with(|| Arc::from(String::from_utf8_lossy(text).as_ref()));
             errors.push(CodecError {
                 kind,
-                reason: reason.to_owned(),
-                line: String::from_utf8_lossy(self.text).into_owned(),
+                line: Arc::clone(line),
+                reason,
             });
             return Ok(());
         }
@@ -144,7 +227,8 @@ impl<'a> HeaderLine<'a> {
             return Ok(());
         }
         let reason = format!(
-            "Error parsing SAM header. {reason}. Line:\n{}",
+            "Error parsing SAM header. {}. Line:\n{}",
+            reason.text(self.text),
             String::from_utf8_lossy(self.text)
         );
         match self.stringency {
@@ -167,30 +251,35 @@ impl<'a> HeaderLine<'a> {
 
     /// The line as htsjdk keeps it: `None` for a line it drops, else the
     /// line without the fields it drops and with a non-conforming `SO`
-    /// read as `unknown`.
+    /// read as `unknown`. A line of more than [`MAX_LINE_FIELDS`] fields
+    /// is refused before any of them is read.
     fn clean(&mut self) -> io::Result<Option<Vec<u8>>> {
         let text: &'a [u8] = self.text;
         let mut fields = text.split(|&b| b == b'\t');
         let kind = fields.next().unwrap_or_default();
-        let required: &[&[u8]] = match kind {
+        let required: &[&'static str] = match kind {
             b"@CO" => return Ok(Some(text.to_vec())),
-            b"@HD" => &[b"VN"],
-            b"@SQ" => &[b"SN", b"LN"],
-            b"@RG" | b"@PG" => &[b"ID"],
+            b"@HD" => &["VN"],
+            b"@SQ" => &["SN", "LN"],
+            b"@RG" | b"@PG" => &["ID"],
             _ => {
-                self.report(
-                    CodecKind::UnrecognizedType,
-                    "Unrecognized header record type",
-                )?;
+                self.report(CodecKind::UnrecognizedType, Reason::UnrecognizedType)?;
                 return Ok(None);
             }
         };
         let kind = String::from_utf8_lossy(kind);
-        let mut fields: Vec<&[u8]> = fields.collect();
+        let mut fields: Vec<&[u8]> = fields.take(MAX_LINE_FIELDS.saturating_add(2)).collect();
         // `StringUtil.split` drops an empty last token.
         if fields.last().is_some_and(|field| field.is_empty()) {
             fields.pop();
         }
+        if fields.len() > MAX_LINE_FIELDS {
+            return Err(invalid(format!(
+                "the SAM header line {} holds more than {MAX_LINE_FIELDS} fields, the most read",
+                self.number
+            )));
+        }
+        let at = |part: &[u8]| span(text, part).expect("a slice of the line");
         let mut kept: Vec<(&[u8], &[u8])> = Vec::new();
         let mut index: HashMap<&[u8], usize> = HashMap::new();
         for field in fields {
@@ -199,10 +288,7 @@ impl<'a> HeaderLine<'a> {
                 .map(|at| (&field[..at], &field[at + 1..]))
                 .filter(|(_, value)| !value.is_empty())
             else {
-                self.report(
-                    CodecKind::PoorlyFormatted,
-                    &format!("Problem parsing {kind} key:value pair"),
-                )?;
+                self.report(CodecKind::PoorlyFormatted, Reason::PoorlyFormatted)?;
                 continue;
             };
             let show = |text: &[u8]| String::from_utf8_lossy(text).into_owned();
@@ -210,23 +296,16 @@ impl<'a> HeaderLine<'a> {
             if let Some(earlier) = earlier.filter(|earlier| *earlier != value) {
                 self.report(
                     CodecKind::MultiplyDefined,
-                    &format!(
-                        "Problem parsing {kind} key:value pair {0}:{1} clashes with {0}:{2}",
-                        show(key),
-                        show(value),
-                        show(earlier)
-                    ),
+                    Reason::Clash {
+                        key: at(key),
+                        value: at(value),
+                        earlier: span(text, earlier),
+                    },
                 )?;
                 continue;
             }
             if utf16_units(key) != 2 {
-                self.report(
-                    CodecKind::InvalidKey,
-                    &format!(
-                        "Problem parsing {kind} key:value pair {}:<value> key is not two characters",
-                        show(key)
-                    ),
-                )?;
+                self.report(CodecKind::InvalidKey, Reason::InvalidKey(at(key)))?;
                 continue;
             }
             let value = if key == b"SO" && !SORT_ORDERS.contains(&value) {
@@ -255,29 +334,20 @@ impl<'a> HeaderLine<'a> {
         }
         let value_of = |tag: &[u8]| index.get(tag).map(|&at| kept[at].1);
         for tag in required {
-            if value_of(tag).is_none() {
-                self.report(
-                    CodecKind::MissingRequiredTag,
-                    &format!("{kind} line missing {} tag", String::from_utf8_lossy(tag)),
-                )?;
+            if value_of(tag.as_bytes()).is_none() {
+                self.report(CodecKind::MissingRequiredTag, Reason::Missing(tag))?;
                 return Ok(None);
             }
         }
         match kind.as_ref() {
             "@HD" => {
                 if let Some(order) = value_of(b"GO").filter(|v| !GROUP_ORDERS.contains(v)) {
-                    self.report(
-                        CodecKind::NonConformingValue,
-                        &format!(
-                            "@HD line has non-conforming GO tag value: {}.",
-                            String::from_utf8_lossy(order)
-                        ),
-                    )?;
+                    self.report(CodecKind::NonConformingValue, Reason::GroupOrder(at(order)))?;
                 }
             }
             "@RG" => {
                 if value_of(b"SM").is_none() {
-                    self.report(CodecKind::MissingRequiredTag, "@RG line missing SM tag")?;
+                    self.report(CodecKind::MissingRequiredTag, Reason::Missing("SM"))?;
                 }
                 if let Some(size) = value_of(b"PI")
                     && std::str::from_utf8(size)
@@ -287,7 +357,7 @@ impl<'a> HeaderLine<'a> {
                 {
                     self.report(
                         CodecKind::InvalidMedianInsertSize,
-                        &format!("PI is not numeric: {}", String::from_utf8_lossy(size)),
+                        Reason::MedianInsertSize(at(size)),
                     )?;
                 }
                 // `decodeDate` of the `DT`, checked only when the errors are
@@ -295,13 +365,9 @@ impl<'a> HeaderLine<'a> {
                 if self.errors.is_some()
                     && let Some(date) = value_of(b"DT")
                 {
-                    let date = String::from_utf8_lossy(date).into_owned();
-                    match crate::java_date::decode_date(&date) {
+                    match crate::java_date::decode_date(&String::from_utf8_lossy(date)) {
                         Ok(Some(_)) => {}
-                        Ok(None) => self.report(
-                            CodecKind::InvalidDate,
-                            &format!("DT tag value '{date}' is not parseable as a date"),
-                        )?,
+                        Ok(None) => self.report(CodecKind::InvalidDate, Reason::Date(at(date)))?,
                         Err(crash) => return Err(invalid(crash)),
                     }
                 }
@@ -394,6 +460,7 @@ pub(crate) fn clean_header_line(
         text,
         number: 0,
         errors: None,
+        shared: None,
     }
     .clean()
 }
@@ -411,13 +478,23 @@ pub(crate) fn decode_collecting(
     errors: &mut Vec<CodecError>,
 ) -> Result<String, String> {
     let mut kept = String::new();
+    let mut fields_left = crate::interval_ops::MAX_HEADER_FIELDS;
     for line in header_lines(text) {
+        // The cap of the whole header, before a field of the line is read.
+        let fields = line.bytes().filter(|&b| b == b'\t').count();
+        fields_left = fields_left.checked_sub(fields).ok_or_else(|| {
+            format!(
+                "the header holds more than {} fields, the most read",
+                crate::interval_ops::MAX_HEADER_FIELDS
+            )
+        })?;
         let cleaned = HeaderLine {
             stringency: Stringency::Silent,
             file: None,
             text: line.as_bytes(),
             number: 0,
             errors: Some(errors),
+            shared: None,
         }
         .clean()
         .map_err(|e| e.to_string())?;
@@ -487,6 +564,7 @@ impl<R: BufRead> Reader<R> {
                 text: text.as_bytes(),
                 number: lines.number,
                 errors: None,
+                shared: None,
             };
             let Some(clean) = checked.clean()? else {
                 continue;
