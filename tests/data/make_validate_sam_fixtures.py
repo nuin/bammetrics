@@ -528,7 +528,7 @@ single(
 single(
     "crash_tag_type",
     [rec(name="a"), rec(name="b"), rec(name="c", tags=b"XYq\x00")],
-    note="crash: an unknown tag type decodes at validateReadGroup",
+    note="crash: an unknown tag type decodes inside SAMRecord.isValid (getAttribute RG)",
 )
 add(
     "flag_bad_then_short",

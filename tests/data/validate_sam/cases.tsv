@@ -123,7 +123,7 @@ y_negative_mate_pos	29	MATE_NOT_FOUND
 crash_flag_then_bad_op	29		crash: a throw inside isValid loses the record's isValid errors
 crash_quality_94_second	29	INVALID_FLAG_PROPER_PAIR	crash: the detector throws on record 2
 crash_cspi_put_twice	29		crash: CoordinateSortedPairInfoMap
-crash_tag_type	29		crash: an unknown tag type decodes at validateReadGroup
+crash_tag_type	29		crash: an unknown tag type decodes inside SAMRecord.isValid (getAttribute RG)
 flag_bad_then_short	29		crash: record 2 fails to decode before record 1 is validated
 mate_not_found_unmatched3	29	MATE_NOT_FOUND	
 name_length_zero_tag_after	29		crash: l_read_name 0 (R23), only tag bytes after the fixed fields; Range [0, 0 + -1) out of bounds

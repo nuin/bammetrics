@@ -2511,6 +2511,44 @@ refusals and header lines.
   `NullPointerException` (D495).
 - `nextGaussian` of `MersenneTwister` is not ported: no tool draws it (D489).
 
+## ValidateSamFile part 1 (wave W29)
+
+Decision numbers are the rows of docs/07 (D513 to D531). The core example `validate_sam`
+equals Picard 3.5.0 byte for byte in the report and in the exit status on the 124 BAMs of
+`tests/data/validate_sam` tagged `wave = 29`, in `MODE=VERBOSE` and `MODE=SUMMARY` (D528).
+ValidateSamFile is not a registry tool before W31; what the example does not read or check
+yet is listed here.
+
+- An exception out of Picard's `doWork` exits 255 with the lines printed so far; the
+  example does the same, but writes `OUTPUT` through an `AtomicFile`, so a run that exits
+  255 leaves no file and an earlier file at that path whole, where Picard leaves the partial
+  file (D515). Owner question. `OUTPUT` naming `INPUT` exits 1 before anything is written;
+  Picard truncates the input and fails reading it.
+- BAM only. SAM text and CRAM exit 1 naming W30 and W31. The five message sites a BAM cannot
+  hold (`INVALID_REFERENCE_INDEX` twice, `INVALID_MAPPING_QUALITY` at 256 and up,
+  `MISMATCH_READ_LENGTH_AND_QUALS_LENGTH`, `MISMATCH_SEQ_QUAL_LENGTH`) are ported and unit
+  tested; their concordance waits for W30 (D517). No header, read-group, program-record,
+  sort-order, tag or index rule runs yet, so the example prints `No errors found` for a file
+  that only those rules reject.
+- `REFERENCE_SEQUENCE` (`R`) and `IS_BISULFITE_SEQUENCED` exit 1 naming W30,
+  `VALIDATE_INDEX` and `INDEX_VALIDATION_STRINGENCY` exit 1 naming W31, where Picard takes
+  them. `MAX_OPEN_TEMP_FILES` and `VALIDATION_STRINGENCY` are accepted and change nothing.
+  `MAX_OUTPUT=null` exits 1; Picard exits 255 in VERBOSE with nothing printed (D518).
+- A run whose pending mates would fill a `HashMap` bin past 8 names (a table of 64 slots or
+  more, which Picard iterates as a tree) exits 1 with a sentence. Picard prints the
+  `MATE_NOT_FOUND` lines in tree order, which BAMmetrics does not model. The `--many`
+  fixtures of 200,000 records make no tree bin (D525). Owner question.
+- The mate-spill file of `SO:coordinate` input is BAMmetrics' own format in `TMP_DIR`
+  (`validate-sam`); at most 64 files are open at once where Picard opens up to
+  `MAX_OPEN_TEMP_FILES`. Output does not depend on it (D524).
+- Picard's INFO and WARN log lines and the stack trace of a crash are not printed; standard
+  error carries `validate_sam: <message>` (D514).
+- `ADJACENT_INDEL_IN_CIGAR` of a CIGAR with a quadratic number of pairs is added one step
+  per element in SUMMARY and one line per pair in VERBOSE until `MAX_OUTPUT`; the counts and
+  lines equal Picard's (D530).
+- The SAM text parser of the other tools no longer reports `Padding operator not valid at
+  start of CIGAR`, which htsjdk 5.0.0 removed (D526).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))
