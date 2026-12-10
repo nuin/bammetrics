@@ -106,7 +106,9 @@ wave W27; docs/chaining.md section 43, docs/07 D461 to D487), and the seeded fin
 `ExtractFingerprint`, `IdentifyContaminant` and `CalculateFingerprintMetrics` (tools 111 to
 113, 0.45.0, wave W28; docs/chaining.md section 44, docs/07 D488 to D512), and the record, flag,
 CIGAR, mate and quality rules of `ValidateSamFile` as the library `validate_sam` and a core
-example, with no registry tool until W31 (0.46.0, wave W29; docs/07 D513 to D531).
+example, with no registry tool until W31 (0.46.0, wave W29; docs/07 D513 to D531), and its
+header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE`
+with the NM check and `IS_BISULFITE_SEQUENCED` (0.47.0, wave W30; docs/07 D532 to D548).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
