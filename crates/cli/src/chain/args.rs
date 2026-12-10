@@ -587,7 +587,12 @@ pub fn step_flags(verb: &Verb) -> Vec<Flag> {
         .into_iter()
         .filter(|flag| !is_chain_key(Some(verb), flag.key))
         .filter(|flag| {
-            let own_file = is_split(verb) || (is_materialized(verb) && !materialize_leaves(verb));
+            // A split, a materialized tool that writes no BAM and a fingerprint tap (a VCF)
+            // name their own file with `-o`; any other `Files::Bam` verb leaves the BAM to
+            // `write`.
+            let own_file = is_split(verb)
+                || (is_materialized(verb) && !materialize_leaves(verb))
+                || super::prepare::writes_fingerprint_vcf(verb.tool());
             !(verb.files == Files::Bam && flag.key == Key::Output && !own_file)
         })
         .collect();

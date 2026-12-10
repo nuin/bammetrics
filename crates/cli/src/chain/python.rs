@@ -228,8 +228,15 @@ fn tool_keywords(verb: &Verb) -> (Vec<Keyword>, Vec<(&'static str, String)>) {
         // A split's `output` is its directory, the step's own `-o`; a
         // FASTQ sink's (`sam-to-fastq`) is its `FASTQ`.
         let split_output = is_split(verb) && (keyword.picard == "OUTPUT" || keyword.output);
-        // A transform that writes a BAM as a tool writes none in a chain.
-        if verb.files == Files::Bam && keyword.picard == "OUTPUT" && !split_output && !own_file {
+        // A transform that writes a BAM as a tool writes none in a chain; a fingerprint tap
+        // writes a VCF, which its `output` names (the step's own file).
+        let writes_vcf = super::prepare::writes_fingerprint_vcf(tool);
+        if verb.files == Files::Bam
+            && keyword.picard == "OUTPUT"
+            && !split_output
+            && !own_file
+            && !writes_vcf
+        {
             refused.push((
                 "output",
                 format!(
@@ -239,7 +246,7 @@ fn tool_keywords(verb: &Verb) -> (Vec<Keyword>, Vec<(&'static str, String)>) {
             ));
             continue;
         }
-        let named_output = own_file && keyword.picard == "OUTPUT";
+        let named_output = (own_file || writes_vcf) && keyword.picard == "OUTPUT";
         let key = if (keyword.output && verb.files != Files::Bam) || split_output || named_output {
             Key::Output
         } else {
@@ -580,7 +587,8 @@ mod tests {
                 let bam = verb.files == Files::Bam
                     && keyword.picard == "OUTPUT"
                     && !is_split(verb)
-                    && !own_file;
+                    && !own_file
+                    && !super::super::prepare::writes_fingerprint_vcf(verb.tool());
                 let chain_s = keyword.picard == "VALIDATION_STRINGENCY";
                 assert_eq!(
                     table.keywords.iter().any(|k| k.name == keyword.name),
