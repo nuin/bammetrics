@@ -207,7 +207,7 @@ Each wave runs under the base gate: fmt, clippy, tests, golden, concordance, rou
 
 | Wave | Version | Tools | Depends on | Truth tier | Exit gate | Data needed |
 |---|---|---|---|---|---|---|
-| W29 | 0.47.0 | ValidateSamFile, part 1 | W15 | A | Record, flag, CIGAR and mate rule messages equal | Missing: one broken record per rule (about 70 files over W29 to W31). |
+| W29 | 0.46.0 (planned 0.47.0) | ValidateSamFile, part 1 | W15 | A | Record, flag, CIGAR and mate rule messages equal | Missing: one broken record per rule (about 70 files over W29 to W31). |
 | W30 | 0.48.0 | ValidateSamFile, part 2 | W29 | A | Each header, RG, PG, sort and tag message equal | Missing: broken header, RG, PG, sort files. |
 | W31 | 0.49.0 | ValidateSamFile, part 3 | W30 | A | About 70 rules covered; rules 3.5.0 cannot trigger listed | Missing: broken CRAM and index files. |
 | W32 | 0.50.0 | CollectSamErrorMetrics, part 1 | W17 | A | 5 stratifier files equal | Exists: corpus, `variant_vcfs.py`. Needs an indexed VCF. |

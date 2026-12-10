@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.46.0
+
+Wave W29: ValidateSamFile part 1, the lenient BAM reader, the rule framework, the raw-bytes BAM writer, and the record, flag, CIGAR and mate rules, as a library and a core example (no registry tool until W31; 113 tools). Filled by the last task of the wave.
+
 ## 0.45.0
 
 Wave W28: Picard's seeded fingerprint tools, the Picard tools ExtractFingerprint, IdentifyContaminant and CalculateFingerprintMetrics. 113 registry tools (110 at 0.44.0). Decisions D488 to D512 in docs/07. `chain_positions.rs` lists 67 steps and 46 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 82 names. `picard_fields.tsv` is unchanged: it already held `FingerprintMetrics`.
