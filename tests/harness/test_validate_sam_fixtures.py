@@ -1,4 +1,4 @@
-"""The ValidateSamFile corpus (waves W29 and W30): tests/data/validate_sam and its generator.
+"""The ValidateSamFile corpus (waves W29 to W31): tests/data/validate_sam and its generator.
 
 No Picard and no release build. The committed files must equal what the generator
 writes (a stable generator, not proof it writes the records Picard was probed with:
@@ -7,6 +7,7 @@ carries a wave and its rules, the expected reports are copied with the file URI 
 `<uri>`, and the files of `--many` make no tree bin in a Java HashMap.
 """
 import collections
+import hashlib
 import struct
 import sys
 import zlib
@@ -24,6 +25,12 @@ import raw_bam  # noqa: E402
 CORPUS = ROOT / "tests" / "data" / "validate_sam"
 PROBES = ROOT / ".superpowers" / "sdd" / "w29-validate-sam-1" / "probes" / "out"
 PROBES_30 = ROOT / ".superpowers" / "sdd" / "w30-validate-sam-2" / "probes"
+PROBES_31 = ROOT / ".superpowers" / "sdd" / "w31-validate-sam-3" / "probes" / "work"
+# The probe directories of wave W31 in the order they were run; a later one wins (out7 over out).
+PROBE_DIRS_31 = ("out", "out3", "out4", "out5", "out6", "out7", "out_lg")
+# The two cases W31 added before their Picard run: no expected file until Task 5.
+NEW_31 = {"c_no_eof_small", "c_crai_unmapped"}
+W31 = CORPUS / "w31"
 # The runs of the W30 probes that are not corpus cases: the three path spellings and the batch.
 PATH_PROBES = {"dot", "dotdot", "slash", "batch"}
 # The six cases W30 added before their Picard run: no expected file until Task 5.
@@ -84,6 +91,7 @@ def test_committed_equal_regenerated(regenerated):
     committed = sorted(
         p.name for p in CORPUS.iterdir() if p.is_file() and p.name not in COPIED
     )
+    # w31/ (a directory) is not in `committed`: its bytes are the probe's, never regenerated
     assert committed == sorted(p.name for p in regenerated.iterdir())
     for name in committed:
         assert (CORPUS / name).read_bytes() == (regenerated / name).read_bytes(), name
@@ -94,7 +102,7 @@ def wave_29_names():
 
 
 def test_probe_cases_all_present():
-    assert len(gen.CASES) == 270
+    assert len(gen.CASES) == 370
     assert len(wave_29_names()) == 129
     assert len(wave_29_names() - NEW_CASES) == 121
     assert NEW_CASES <= set(gen.CASES)
@@ -132,7 +140,7 @@ def test_each_case_has_wave_and_rules():
     assert [r[0] for r in rows[1:]] == list(gen.CASES)
     assert (CORPUS / "cases.tsv").read_text() == gen.tsv()
     for name, case in gen.CASES.items():
-        assert case.wave in (29, 30), name
+        assert case.wave in (29, 30, 31), name
         types = set(filter(None, case.rules.split(",")))
         assert case.rules == ",".join(sorted(types)), f"{name}: rules not sorted"
         assert types or case.note, f"{name}: no rule and no note"
@@ -144,8 +152,8 @@ def test_each_case_has_wave_and_rules():
 
 def test_w30_rows_count():
     waves = collections.Counter(c.wave for c in gen.CASES.values())
-    assert waves == {29: 124, 30: 146}
-    assert len(gen.CASES) == 270
+    assert waves == {29: 124, 30: 146, 31: 100}
+    assert len(gen.CASES) == 370
 
 
 def test_new_cases_present():
@@ -203,8 +211,10 @@ def test_expected_copied():
     codes = dict(
         line.split("\t") for line in (expected / "codes.tsv").read_text().splitlines()
     )
-    assert len(codes) == 2 * len(gen.CASES)
+    assert len(codes) == 2 * (len(gen.CASES) - len(NEW_31))
     for name in gen.CASES:
+        if name in NEW_31:
+            continue
         for mode in ("VERBOSE", "SUMMARY"):
             assert (expected / f"{name}.{mode}.txt").is_file(), (name, mode)
             assert codes[f"{name}.{mode}"] in {"-1", "0", "1", "2", "3"}
@@ -219,11 +229,129 @@ def test_expected_rules_match_cases():
     import re
 
     for name, case in gen.CASES.items():
-        if name in NEW_30:
+        if name in NEW_30 or name in NEW_31:
             continue
         text = (CORPUS / "expected" / f"{name}.VERBOSE.txt").read_bytes().decode("latin1")
         found = ",".join(sorted(set(re.findall(r"^(?:ERROR|WARNING)::([A-Z_]+):", text, re.M))))
         assert found == case.rules, name
+
+
+# --- wave 31
+
+
+def w31_rows():
+    return {n: c for n, c in gen.CASES.items() if c.wave == 31}
+
+
+def test_w31_probe_runs_all_present():
+    """Every run of the W31 probes is a row, `out7` over `out`: 98 runs, 100 rows with the new cases."""
+    if not PROBES_31.is_dir():
+        pytest.skip("the W31 probe outputs are not in this checkout")
+    runs = {}
+    for directory in PROBE_DIRS_31:
+        for line in (PROBES_31 / directory / "codes.txt").read_text().splitlines():
+            key = line.split("\t")[0].rsplit(".", 1)[0]
+            runs[key] = directory
+    assert len(runs) == 98
+    assert runs["c_mate_start_detached"] == "out7"
+    assert set(runs) == set(w31_rows()) - NEW_31
+
+
+def test_w31_inputs_exist():
+    for name, case in w31_rows().items():
+        assert case.input.startswith("w31/"), name
+        assert (CORPUS / case.input).is_file(), (name, case.input)
+        for arg in case.args:
+            _, _, value = arg.partition("=")
+            if value.startswith("w31/"):
+                assert (CORPUS / value).is_file(), (name, arg)
+    for ref in ("ref", "ref_other", "ref_100k"):
+        for suffix in (".fa", ".fa.fai", ".dict"):
+            assert (W31 / f"{ref}{suffix}").is_file(), ref + suffix
+
+
+def test_w31_sha256sums():
+    listed = {}
+    for line in (W31 / "SHA256SUMS").read_text().splitlines():
+        digest, _, name = line.partition("  ")
+        listed[name] = digest
+    files = {
+        str(p.relative_to(W31)): p for p in W31.rglob("*") if p.is_file() and p.name != "SHA256SUMS"
+    }
+    assert sorted(listed) == sorted(files)
+    for name, path in files.items():
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == listed[name], name
+
+
+def test_w31_index_names_stay_in_their_directory():
+    """An index beside a corpus file would give it an index check: only w31/<case>/ holds one."""
+    for path in CORPUS.rglob("*"):
+        name = path.name
+        if path.is_file() and name.endswith((".bai", ".csi", ".crai")):
+            parts = path.relative_to(CORPUS).parts
+            assert parts[0] == "w31" and len(parts) == 3, path
+
+
+def test_w31_expected_path_placeholder():
+    expected = CORPUS / "expected"
+    for path in expected.glob("*.txt"):
+        data = path.read_bytes()
+        assert b"/private/" not in data and b"/Users/" not in data, path.name
+    forms = {
+        "b_bai_chunk_u12": b"file: <path>",
+        "b_bai_chunk_u300": b"file: <path>",
+        "b_bai_chunk_past_eof": b"for <path>",
+        "b_bai_chunk_not_block": b"INVALID_INDEX_FILE_POINTER:<path> has invalid uncompressedLength",
+    }
+    for name, form in forms.items():
+        assert form in (expected / f"{name}.VERBOSE.txt").read_bytes(), name
+
+
+def test_w31_rows_count():
+    waves = collections.Counter(c.wave for c in gen.CASES.values())
+    assert waves[31] == 100 and len(gen.CASES) == 370
+
+
+def test_w31_new_cases_present():
+    for name in NEW_31:
+        assert name in gen.CASES and gen.CASES[name].wave == 31, name
+        assert (CORPUS / gen.CASES[name].input).is_file(), name
+        assert not (CORPUS / "expected" / f"{name}.VERBOSE.txt").exists(), name
+        assert not (CORPUS / "expected" / f"{name}.SUMMARY.txt").exists(), name
+    eof = bytes.fromhex("0f000000ffffffff0fe0454f4600000000010005bdd94f0001000606010001000100ee63014b")
+    source = (ROOT / "tests" / "data" / "insert_size.cram").read_bytes()
+    assert source.endswith(eof + eof)  # two EOF containers: cutting 38 bytes leaves one
+    small = (W31 / "c_no_eof_small" / "x.cram").read_bytes()
+    assert small == source[:-76] and eof not in small
+    assert (W31 / "c_crai_unmapped" / "x.cram.crai").is_file()
+    assert gen.CASES["c_no_eof_small"].args == ("R=w31/ref_100k.fa",)
+    assert gen.CASES["c_crai_unmapped"].args == ("R=w31/ref.fa",)
+
+
+def test_departures_rows():
+    rows = [line.split("\t") for line in (CORPUS / "departures.tsv").read_text().splitlines()]
+    assert rows[0] == ["case", "mode", "exit", "reason"]
+    assert [(r[0], r[1], r[2]) for r in rows[1:]] == [
+        ("c_21", "VERBOSE", "1"),
+        ("c_21", "SUMMARY", "1"),
+    ]
+    assert all(r[0] in gen.CASES for r in rows[1:])
+
+
+def test_import_expected_uses_later_probe_and_empty_usage_reports(tmp_path):
+    for name, code, text in (("a", "3", b"/x/cases/c/x.bam"), ("b", "1", None)):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "codes.txt").write_text(f"r.VERBOSE\t{code}\nr.SUMMARY\t{code}\n")
+        if text is not None:
+            (d / "r.VERBOSE.txt").write_bytes(text)
+            (d / "r.SUMMARY.txt").write_bytes(text)
+    out = tmp_path / "out"
+    gen.import_expected([tmp_path / "a"], out)
+    assert (out / "expected" / "r.VERBOSE.txt").read_bytes() == b"<path>"
+    gen.import_expected([tmp_path / "b"], out)  # a directory not named out7 does not override
+    assert (out / "expected" / "r.VERBOSE.txt").read_bytes() == b""
+    assert (out / "expected" / "codes.tsv").read_text().splitlines()[0] == "r.VERBOSE\t3"
 
 
 # --- raw_bam

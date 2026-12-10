@@ -8,10 +8,15 @@
 //!
 //! [`ENABLED`] lists the wave 29 cases task by task as their rules landed;
 //! `every_wave_29_case` runs every `wave = 29` case of the table.
-//! `every_wave_30_case` runs every `wave = 30` case that is not in
-//! [`IGNORED_UNTIL`] (empty since W30 landed); each has an expected report,
+//! `every_wave_30_case` runs every `wave = 30` case; each has an expected report,
 //! the six cases added in W30 included (their Picard outcomes are recorded in
-//! `tests/concordance/test_validate_sam_file.py`).
+//! `tests/concordance/test_validate_sam_file.py`). `every_wave_31_case` runs
+//! every `wave = 31` case that is not in [`IGNORED_UNTIL`] (the CRAM and SAM text
+//! rows until W31 task 2, the index and option rows until task 3; empty after
+//! task 3). Inputs sit in `w31/<case>/`; `departures.tsv` lists the runs where
+//! bammetrics differs from Picard on purpose: its exit status is the row's and
+//! its standard output empty. A row with no expected report is skipped
+//! ([`NEW_31`], until the Picard run of W31 task 5).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -152,10 +157,114 @@ const ENABLED: &[&str] = &[
     "name_length_zero_cigar_after",
 ];
 
-/// The `wave = 30` cases and the task of wave W30 that enables each: the header,
-/// read-group and program-record rules (2), the sort-order and tag rules (3), SAM text
-/// input and the reference checks (4). A task removes its rows when its rules land.
-const IGNORED_UNTIL: &[(&str, u8)] = &[];
+/// The `wave = 31` cases and the task of wave W31 that enables each: CRAM input and
+/// SAM text (2), the index check and the options (3). A task removes its rows when its
+/// rules land.
+const IGNORED_UNTIL: &[(&str, u8)] = &[
+    ("b_bai_bad_csi_ok", 3),
+    ("b_bai_chunk_at_eof", 3),
+    ("b_bai_chunk_end_zero", 3),
+    ("b_bai_chunk_later_record", 3),
+    ("b_bai_chunk_mid", 3),
+    ("b_bai_chunk_not_block", 3),
+    ("b_bai_chunk_past_eof", 3),
+    ("b_bai_chunk_ref2", 3),
+    ("b_bai_chunk_u1", 3),
+    ("b_bai_chunk_u100", 3),
+    ("b_bai_chunk_u12", 3),
+    ("b_bai_chunk_u151", 3),
+    ("b_bai_chunk_u2", 3),
+    ("b_bai_chunk_u20", 3),
+    ("b_bai_chunk_u3", 3),
+    ("b_bai_chunk_u300", 3),
+    ("b_bai_chunk_u33", 3),
+    ("b_bai_chunk_u4", 3),
+    ("b_bai_chunk_u5", 3),
+    ("b_bai_chunk_u50", 3),
+    ("b_bai_chunk_u6", 3),
+    ("b_bai_chunk_u8", 3),
+    ("b_bai_cut", 3),
+    ("b_bai_empty", 3),
+    ("b_bai_last_good", 3),
+    ("b_bai_linear_mid", 3),
+    ("b_bai_linear_past_eof", 3),
+    ("b_bai_magic", 3),
+    ("b_bai_nref_fewer", 3),
+    ("b_bai_nref_more", 3),
+    ("b_bai_other", 3),
+    ("b_bambai_ok", 3),
+    ("b_csi_chunk_mid", 3),
+    ("b_csi_magic", 3),
+    ("b_csi_ok", 3),
+    ("b_empty_ref", 3),
+    ("b_mate_start", 3),
+    ("b_nm", 3),
+    ("b_noindex", 3),
+    ("b_ok", 3),
+    ("b_record_err_bad_bai", 3),
+    ("b_unmapped_mapq", 3),
+    ("b_unpaired_mate", 3),
+    ("b_unplaced_tail", 3),
+    ("c_21", 2),
+    ("c_31", 2),
+    ("c_bai_beside", 2),
+    ("c_cg", 2),
+    ("c_crai_cut", 2),
+    ("c_crai_gz_garbage", 2),
+    ("c_crai_ok", 2),
+    ("c_cut", 2),
+    ("c_e2_len", 2),
+    ("c_flip", 2),
+    ("c_header_err", 2),
+    ("c_mate_start", 2),
+    ("c_mate_start_detached", 2),
+    ("c_md5", 2),
+    ("c_named_bam", 2),
+    ("c_nm", 2),
+    ("c_nm_embed_ref", 2),
+    ("c_nm_no_ref", 2),
+    ("c_nm_store", 2),
+    ("c_no_eof", 2),
+    ("c_no_rg_header", 2),
+    ("c_ok", 2),
+    ("c_ok_crai_bad", 2),
+    ("c_order", 2),
+    ("c_qual_star", 2),
+    ("c_rg_missing", 2),
+    ("c_rg_notfound", 2),
+    ("c_tag_large", 2),
+    ("c_unmapped_mapq", 2),
+    ("c_unpaired_mate", 2),
+    ("c_xcrai_bad", 2),
+    ("s_sambai", 2),
+    ("s_samcsi", 2),
+    ("s_with_bai", 2),
+    ("s_xbai", 2),
+    ("b_bai_chunk_mid@vi_false", 3),
+    ("b_bai_chunk_mid@less", 3),
+    ("b_bai_chunk_mid@vi_false_only", 3),
+    ("b_bai_chunk_mid@ivs_none_only", 3),
+    ("b_bai_chunk_mid@ignore", 3),
+    ("b_bai_chunk_mid@ignore_warnings", 3),
+    ("b_bai_chunk_mid@vi_true_exh", 3),
+    ("b_empty_ref@less", 3),
+    ("b_record_err_bad_bai@mo1", 3),
+    ("b_nm@ref", 3),
+    ("c_ok@noref", 2),
+    ("c_nm@bis", 2),
+    ("c_ok@vi_false", 2),
+    ("b_bai_magic_vf@vi_false", 3),
+    ("c_nm_no_ref@noref", 2),
+    ("c_nm_embed_ref@noref", 2),
+    ("b_record_err_bad_bai@mo3", 3),
+    ("b_record_err_bad_bai@mo2", 3),
+    ("c_order@smv", 2),
+    ("c_no_eof_small", 2),
+    ("c_crai_unmapped", 2),
+];
+
+/// The wave 31 cases added before their Picard run: no expected report until task 5.
+const NEW_31: &[&str] = &["c_no_eof_small", "c_crai_unmapped"];
 
 fn corpus() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/validate_sam")
@@ -230,6 +339,31 @@ fn mask_hash(text: &str) -> String {
     out
 }
 
+struct Departure {
+    case: String,
+    mode: String,
+    exit: i32,
+    reason: String,
+}
+
+/// `departures.tsv`: the runs where bammetrics differs from Picard on purpose.
+fn departures() -> Vec<Departure> {
+    let text = std::fs::read_to_string(corpus().join("departures.tsv")).expect("departures.tsv");
+    let mut lines = text.lines();
+    assert_eq!(lines.next(), Some("case\tmode\texit\treason"), "departures.tsv columns");
+    lines
+        .map(|line| {
+            let mut fields = line.split('\t');
+            Departure {
+                case: fields.next().expect("case").to_owned(),
+                mode: fields.next().expect("mode").to_owned(),
+                exit: fields.next().expect("exit").parse().expect("an exit status"),
+                reason: fields.next().expect("reason").to_owned(),
+            }
+        })
+        .collect()
+}
+
 /// `expected/codes.tsv`: Picard's `doWork` return by `case.MODE`, -1 as 255.
 fn codes() -> HashMap<String, i32> {
     let text =
@@ -250,7 +384,25 @@ fn check(case: &Case, codes: &HashMap<String, i32>) -> Option<Vec<String>> {
     let input = std::path::absolute(corpus().join(&case.input)).expect("absolute path");
     let uri = file_uri(&input).expect("URI");
     let mut problems = Vec::new();
+    let departed = departures();
     for mode in ["VERBOSE", "SUMMARY"] {
+        if let Some(departure) = departed.iter().find(|d| d.case == *name && d.mode == mode) {
+            let mut stdout = Vec::new();
+            let mut stderr = Vec::new();
+            let mut args = vec![format!("I={}", input.display()), format!("MODE={mode}")];
+            args.extend(case.args.iter().map(|arg| resolve(arg)));
+            let status = run_cli(&args, &mut stdout, &mut stderr);
+            if status != departure.exit || !stdout.is_empty() {
+                problems.push(format!(
+                    "{name} {mode}: status {status} (departure {}: {}), {} bytes on standard output\n--- stderr\n{}",
+                    departure.exit,
+                    departure.reason,
+                    stdout.len(),
+                    String::from_utf8_lossy(&stderr)
+                ));
+            }
+            continue;
+        }
         let expected = corpus().join(format!("expected/{name}.{mode}.txt"));
         let expected = std::fs::read_to_string(&expected)
             .ok()?
@@ -322,34 +474,13 @@ fn every_wave_29_case() {
 }
 
 #[test]
-fn ignored_until_lists_every_wave_30_case() {
-    let wave_30: Vec<String> = cases()
-        .into_iter()
-        .filter(|c| c.wave == 30)
-        .map(|c| c.name)
-        .collect();
-    let mut listed: Vec<&str> = IGNORED_UNTIL.iter().map(|(name, _)| *name).collect();
-    for (name, task) in IGNORED_UNTIL {
-        assert!((2..=4).contains(task), "{name}: task {task}");
-        assert!(wave_30.iter().any(|w| w == name), "{name} is not wave 30");
-    }
-    listed.sort_unstable();
-    listed.dedup();
-    assert_eq!(listed.len(), IGNORED_UNTIL.len(), "a case twice");
-}
-
-#[test]
 fn every_wave_30_case() {
     let wave_30: Vec<Case> = cases().into_iter().filter(|c| c.wave == 30).collect();
     assert_eq!(wave_30.len(), 146, "the wave 30 rows");
     let codes = codes();
     let mut problems = Vec::new();
-    let (mut passed, mut ignored) = (0, 0);
+    let mut passed = 0;
     for case in &wave_30 {
-        if IGNORED_UNTIL.iter().any(|(name, _)| *name == case.name) {
-            ignored += 1;
-            continue;
-        }
         match check(case, &codes) {
             Some(found) if found.is_empty() => passed += 1,
             Some(found) => problems.push(format!("{}: {}", case.name, found.join("\n"))),
@@ -358,7 +489,71 @@ fn every_wave_30_case() {
     }
     assert!(
         problems.is_empty(),
-        "{passed} wave 30 cases equal Picard ({ignored} ignored); differing:\n{}",
+        "{passed} wave 30 cases equal Picard; differing:\n{}",
+        problems.join("\n")
+    );
+}
+
+#[test]
+fn ignored_until_lists_every_wave_31_case() {
+    let wave_31: Vec<String> = cases()
+        .into_iter()
+        .filter(|c| c.wave == 31)
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(wave_31.len(), 100, "the wave 31 rows");
+    let mut listed: Vec<&str> = IGNORED_UNTIL.iter().map(|(name, _)| *name).collect();
+    for (name, task) in IGNORED_UNTIL {
+        assert!((2..=3).contains(task), "{name}: task {task}");
+        assert!(wave_31.iter().any(|w| w == name), "{name} is not wave 31");
+        assert_eq!(*task == 3, name.starts_with("b_"), "{name}: task {task}");
+    }
+    listed.sort_unstable();
+    listed.dedup();
+    assert_eq!(listed.len(), IGNORED_UNTIL.len(), "a case twice");
+    for name in NEW_31 {
+        assert!(wave_31.iter().any(|w| w == name), "{name} is not wave 31");
+    }
+}
+
+#[test]
+fn departures_name_wave_31_cases() {
+    let all = cases();
+    let departed = departures();
+    assert_eq!(departed.len(), 2, "c_21 in both modes");
+    for departure in &departed {
+        let case = all.iter().find(|c| c.name == departure.case).expect("a case");
+        assert_eq!(case.wave, 31, "{}", departure.case);
+        assert!(!departure.reason.is_empty());
+    }
+}
+
+#[test]
+fn every_wave_31_case() {
+    let wave_31: Vec<Case> = cases().into_iter().filter(|c| c.wave == 31).collect();
+    assert_eq!(wave_31.len(), 100, "the wave 31 rows");
+    let codes = codes();
+    let mut problems = Vec::new();
+    let (mut passed, mut ignored) = (0, 0);
+    let mut skipped = Vec::new();
+    for case in &wave_31 {
+        if IGNORED_UNTIL.iter().any(|(name, _)| *name == case.name) {
+            ignored += 1;
+            continue;
+        }
+        match check(case, &codes) {
+            Some(found) if found.is_empty() => passed += 1,
+            Some(found) => problems.push(format!("{}: {}", case.name, found.join("\n"))),
+            None => skipped.push(case.name.as_str()),
+        }
+    }
+    for name in &skipped {
+        assert!(NEW_31.contains(name), "{name}: no expected report");
+    }
+    assert!(
+        problems.is_empty(),
+        "{passed} wave 31 cases equal Picard ({ignored} ignored, {} skipped); differing:\n{}",
+        skipped.len(),
         problems.join("\n")
     );
 }

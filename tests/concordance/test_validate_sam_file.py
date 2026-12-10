@@ -351,9 +351,22 @@ def cases(wave=None):
     return [row.case for row in rows() if wave is None or row.wave == wave]
 
 
+def departures():
+    """departures.tsv: {(case, mode): (exit status, reason)} where bammetrics differs from Picard on purpose."""
+    lines = (DATA / "departures.tsv").read_text().splitlines()
+    assert lines[0] == "case\tmode\texit\treason"
+    out = {}
+    for line in lines[1:]:
+        case, mode, status, reason = line.split("\t")
+        out[(case, mode)] = (int(status), reason)
+    return out
+
+
 ROWS = {row.case: row for row in rows()}
+DEPARTURES = departures()
 CASES_29 = cases(29)
 CASES_30 = cases(30)
+CASES_31 = cases(31)  # inputs in w31/<case>/; Task 5 runs them against Picard
 CASES_ALL = CASES_29 + CASES_30
 # The six cases W30 added before their Picard run: `expected/` holds their reports.
 NEW_30 = ["h_long_ref_alt_order", "r_order_duplicate_unscored", "r_nm_mapped_star@ref",
