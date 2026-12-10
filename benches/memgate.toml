@@ -2135,3 +2135,31 @@ needs = ["~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam"]
 max_rss_mib = 640
 spill_dir = "{out}/tmp"
 max_spill_mib = 2080
+
+# ValidateSamFile part 1 (wave W29, docs/07 D529): the core example on 200,000 records
+# of two broken files that tests/data/make_validate_sam_fixtures.py --many writes in the
+# same shell, so its Python counts (135 to 154 MiB); the example alone peaks at 29.3 and
+# 38.0 MiB, and each limit is 8 times that, rounded up. The
+# unsorted file holds 100,000 mates that never come in one in-memory map; the coordinate
+# file puts the mates on other references, so the mate map spills into {out}/tmp. The
+# example exits 2 (errors found).
+[[command]]
+name = "validate-sam example many unsorted fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_validate_sam_fixtures.py --many 200000 {out} && \"$(dirname {bin})/examples/validate_sam\" I={out}/many_unsorted.bam MODE=SUMMARY > /dev/null; test $? -eq 2",
+]
+needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
+max_rss_mib = 256
+max_seconds = 60
+
+[[command]]
+name = "validate-sam example many coordinate fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_validate_sam_fixtures.py --many 200000 {out} && mkdir -p {out}/tmp && \"$(dirname {bin})/examples/validate_sam\" I={out}/many_coordinate.bam MODE=SUMMARY TMP_DIR={out}/tmp > /dev/null; test $? -eq 2",
+]
+needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
+max_rss_mib = 320
+max_seconds = 60
+spill_dir = "{out}/tmp"
