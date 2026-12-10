@@ -40,6 +40,9 @@ WAVE_30 = {
     "y_no_nm_bad_cigar",
     "x_many_in_one_record",
 }
+# Files of the corpus directory the generator does not write: types.tsv is
+# copied from htsjdk 5.0.0 SAMValidationError.java (Task 3 of W29).
+COPIED = {"types.tsv"}
 # The types of the header, read group and tag rules of wave W30.
 WAVE_30_TYPES = {
     "MISSING_READ_GROUP",
@@ -66,7 +69,9 @@ def test_same_bytes_twice(regenerated, tmp_path):
 
 
 def test_committed_equal_regenerated(regenerated):
-    committed = sorted(p.name for p in CORPUS.iterdir() if p.is_file())
+    committed = sorted(
+        p.name for p in CORPUS.iterdir() if p.is_file() and p.name not in COPIED
+    )
     assert committed == sorted(p.name for p in regenerated.iterdir())
     for name in committed:
         assert (CORPUS / name).read_bytes() == (regenerated / name).read_bytes(), name
