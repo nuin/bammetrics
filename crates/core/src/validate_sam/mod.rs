@@ -6,7 +6,7 @@
 //! on as bytes and fails where htsjdk fails, the rule framework (the 68
 //! `SAMValidationError.Type` values, their messages and severities, the counts
 //! and the output of `MODE=VERBOSE` and `MODE=SUMMARY`), the rules, and the pair
-//! maps. [`testing`] is the first piece: a raw-bytes BAM writer that writes one
+//! maps. [`reader`] is the lenient reader; [`testing`] is a raw-bytes BAM writer that writes one
 //! broken record per rule, any field of it wrong, for the unit tests and the
 //! corpus generators. It writes the bytes `tests/concordance/raw_bam.py` writes.
 //!
@@ -14,4 +14,5 @@
 //! `validate_sam`, which `tests/concordance/test_validate_sam_file.py` holds to
 //! Picard's output byte for byte.
 
+pub mod reader;
 pub mod testing;
