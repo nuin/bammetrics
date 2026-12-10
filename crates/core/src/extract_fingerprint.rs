@@ -336,10 +336,10 @@ pub fn extract(
     for entry in &merged {
         if samples.contains(&entry.details.sample) {
             return Err(Error::Metric(format!(
-                "Two fingerprints of {} have sample {}: Picard 3.5.0 fails with an \
-                 IllegalStateException (Duplicate key)",
+                "Two fingerprints of {} have sample {sample}: Picard 3.5.0 fails with an \
+                 IllegalStateException (Duplicate key {sample})",
                 opts.input,
-                entry.details.sample.as_deref().unwrap_or("null")
+                sample = entry.details.sample.as_deref().unwrap_or("null")
             )));
         }
         samples.push(entry.details.sample.clone());
@@ -396,13 +396,19 @@ impl Accumulator for Extract {
     }
 }
 
-/// The steps once the reads' header is known: under `STRICT` an `@RG`
-/// without `SM` fails as htsjdk's header parse does, then the locus engine.
+/// The steps once the reads' header is known, in Picard's order of
+/// failures: under `STRICT` an `@RG` without `SM` fails as htsjdk's header
+/// parse does; the dictionary and sort order checks and the locus engine;
+/// with `refuse_cram` (IdentifyContaminant on a CRAM `INPUT`) the refusal
+/// naming the first contig, where Picard fails at the first block; then
+/// the writer failures Picard swallows ([`vcf_out::check_writable`]), all
+/// before the first record.
 fn build(
     opts: Options,
     map: Arc<HaplotypeMap>,
     header: &sam::Header,
     file_uri: &str,
+    refuse_cram: bool,
 ) -> Result<Extract> {
     if opts.stringency == Stringency::Strict {
         check_read_group_samples(header, &opts.input, true)?;
@@ -413,6 +419,22 @@ fn build(
         &opts.input,
         file_uri,
         opts.read_options(),
+    )?;
+    if refuse_cram {
+        let contig = header
+            .reference_sequences()
+            .keys()
+            .next()
+            .map(|n| String::from_utf8_lossy(n).into_owned())
+            .unwrap_or_default();
+        return Err(Error::Metric(cram_refusal(&contig)));
+    }
+    vcf_out::check_writable(
+        opts.tool(),
+        &map,
+        &opts.reference,
+        &opts.output,
+        !opts.non_representatives,
     )?;
     Ok(Extract {
         engine: Box::new(engine),
@@ -430,15 +452,8 @@ fn collector_of(
 ) -> Result<Box<dyn Collector>> {
     let opts = Options::from_invocation(inv, identify)?;
     let map = Arc::new(HaplotypeMap::read(&opts.map)?);
-    vcf_out::check_writable(
-        opts.tool(),
-        &map,
-        &opts.reference,
-        &opts.output,
-        !opts.non_representatives,
-    )?;
     let uri = file_uri(&inv.input)?;
-    Ok(pass::boxed(build(opts, map, header, &uri)?, Ok))
+    Ok(pass::boxed(build(opts, map, header, &uri, false)?, Ok))
 }
 
 /// IdentifyContaminant's refusal of a CRAM `INPUT` (docs/07 R16): Picard
@@ -463,26 +478,10 @@ fn run_tool(inv: &Invocation, identify: bool) -> Result<ToolOutput> {
     let index = index_path(&opts.output);
     registry::check_writable([opts.output.as_path(), index.as_path()], &reads)?;
     let map = Arc::new(HaplotypeMap::read(&opts.map)?);
-    vcf_out::check_writable(
-        opts.tool(),
-        &map,
-        &opts.reference,
-        &opts.output,
-        !opts.non_representatives,
-    )?;
     let uri = file_uri(&inv.input)?;
     let cram = identify && crate::cram::is_cram(&inv.input);
     inv.read_whole(&inv.input, |header| {
-        if cram {
-            let contig = header
-                .reference_sequences()
-                .keys()
-                .next()
-                .map(|n| String::from_utf8_lossy(n).into_owned())
-                .unwrap_or_default();
-            return Err(Error::Metric(cram_refusal(&contig)));
-        }
-        build(opts, Arc::clone(&map), header, &uri)
+        build(opts, Arc::clone(&map), header, &uri, cram)
     })
 }
 
