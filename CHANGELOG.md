@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.47.0
+
+Wave W30: ValidateSamFile part 2, the header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE` with the NM check and `IS_BISULFITE_SEQUENCED`, as a library and a core example (no registry tool until W31; 113 tools). Filled by the last task of the wave.
+
 ## 0.46.0
 
 Wave W29: ValidateSamFile part 1, the lenient BAM reader, the rule framework, the raw-bytes BAM writer and the record, flag, CIGAR, mate and quality rules, as the library `validate_sam` and a core example. No registry tool until W31 (R2): 113 tools, as at 0.45.0. Decisions D513 to D531 in docs/07.

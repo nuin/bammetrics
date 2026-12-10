@@ -59,7 +59,7 @@ use types::{Type, ValidationError};
 
 /// Why [`TOOL`]'s `run` returns no rows.
 pub const NO_ROWS: &str = "ValidateSamFile writes a report and an exit status, no rows: in \
-                           0.46.0 it runs as the core example validate_sam";
+                           0.47.0 it runs as the core example validate_sam";
 
 /// `ValidateSamFile`, parsed as a registry tool. W31 adds it to
 /// `registry::TOOLS`.

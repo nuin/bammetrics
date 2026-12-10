@@ -651,7 +651,7 @@ fn sam_and_cram_refused() {
     assert_eq!(refused(&bgzf_sam), KIND_REFUSAL);
     assert_eq!(
         KIND_REFUSAL,
-        "validate_sam reads a BAM in 0.46.0: SAM text arrives in W30, CRAM in W31"
+        "validate_sam reads a BAM in 0.47.0: SAM text arrives in W30, CRAM in W31"
     );
     match Reader::open(&scratch.0.join("missing.bam")) {
         Err(OpenFailure::Crash(c)) => {
