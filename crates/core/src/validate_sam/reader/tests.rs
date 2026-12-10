@@ -625,12 +625,15 @@ fn header_refused_names_w30() {
     let bam = RawBam::new(HEADER, &[("chr2", 1000)]).record(named("a"));
     let path = scratch.file("mismatch.bam", &bam.bytes());
     match Reader::open(&path) {
-        Err(OpenFailure::Crash(c)) => assert!(
-            c.message
-                .starts_with("For sequence 0, text and binary have different names in file "),
-            "{}",
-            c.message
-        ),
+        Err(OpenFailure::Crash(c)) => {
+            assert!(!c.in_loop, "at open, outside the validator's try");
+            assert!(
+                c.message
+                    .starts_with("For sequence 0, text and binary have different names in file "),
+                "{}",
+                c.message
+            );
+        }
         other => panic!("{:?}", other.map(|(_, o)| o.sort_order)),
     }
 }

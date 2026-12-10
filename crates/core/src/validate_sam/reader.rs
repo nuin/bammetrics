@@ -949,7 +949,7 @@ impl Reader {
             })
             .collect();
         if !listed.is_empty() && count as i64 != listed.len() as i64 {
-            return Err(OpenFailure::Crash(Crash::format(format!(
+            return Err(OpenFailure::Crash(Crash::other(format!(
                 "Number of sequences in text header ({}) != number of sequences in binary header ({count}) for file {source}",
                 listed.len()
             ))));
@@ -958,7 +958,7 @@ impl Reader {
         for i in 0..count.max(0) {
             let name_length = self.read_i32().map_err(|t| crash(self, t))?;
             if name_length <= 1 {
-                return Err(OpenFailure::Crash(Crash::format(format!(
+                return Err(OpenFailure::Crash(Crash::other(format!(
                     "Invalid BAM file header: missing sequence name in file {source}"
                 ))));
             }
@@ -970,12 +970,12 @@ impl Reader {
             let name = latin1(&name);
             if let Some((text_name, text_length)) = listed.get(i as usize) {
                 if *text_name != name {
-                    return Err(OpenFailure::Crash(Crash::format(format!(
+                    return Err(OpenFailure::Crash(Crash::other(format!(
                         "For sequence {i}, text and binary have different names in file {source}"
                     ))));
                 }
                 if *text_length != length {
-                    return Err(OpenFailure::Crash(Crash::format(format!(
+                    return Err(OpenFailure::Crash(Crash::other(format!(
                         "For sequence {i}, text and binary have different lengths in file {source}"
                     ))));
                 }
