@@ -7,7 +7,8 @@
 //! `SAMValidationError.Type` values, their messages and severities, the counts
 //! and the output of `MODE=VERBOSE` and `MODE=SUMMARY`), the rules, and the pair
 //! maps. [`reader`] is the lenient reader; [`types`] and [`report`] are the
-//! rule framework; [`options`] reads the command line; [`testing`] is a
+//! rule framework; [`rules`] holds `SAMRecord.isValid` and the quality steps;
+//! [`options`] reads the command line; [`testing`] is a
 //! raw-bytes BAM writer that writes one broken record per rule, any field of it
 //! wrong, for the unit tests and the corpus generators. It writes the bytes
 //! `tests/concordance/raw_bam.py` writes.
@@ -28,6 +29,7 @@
 pub mod options;
 pub mod reader;
 pub mod report;
+pub mod rules;
 pub mod testing;
 pub mod types;
 
@@ -42,8 +44,10 @@ use crate::registry::{Invocation, Opt, Tool};
 use crate::{Error, Result};
 
 pub use options::Options;
-use reader::{Crash, Event, LenientRecord, OpenFailure, Reader, Termination};
+use reader::{Crash, Dictionary, Event, LenientRecord, OpenFailure, Reader, Termination};
 use report::{Report, Stop};
+use rules::quality::QualityChecks;
+use rules::{BamView, ReadGroups};
 use types::{Type, ValidationError};
 
 /// Why [`TOOL`]'s `run` returns no rows.
@@ -186,7 +190,7 @@ fn unwritten(source: io::Error) -> Error {
 /// `validateSamFile` and its report on `out`. A refused input (SAM text,
 /// CRAM, a header W30 reads) is a usage error.
 pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
-    let (mut reader, _opened) = match Reader::open(&opts.input) {
+    let (mut reader, opened) = match Reader::open(&opts.input) {
         Ok(opened) => opened,
         Err(OpenFailure::Refused(message)) => return Err(Error::Usage(message)),
         Err(OpenFailure::Crash(crash)) => return Ok(Outcome::crashed(crash.message)),
@@ -219,7 +223,11 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
             return Ok(Outcome::crashed("maxVerboseOutput exceeded."));
         }
     }
-    let mut steps = Steps;
+    let mut steps = Steps {
+        read_groups: ReadGroups::from_header(&opened.header),
+        dictionary: opened.dictionary,
+        quality: QualityChecks::new(),
+    };
     match walk(&mut steps, &mut reader, &mut report).map_err(unwritten)? {
         Walked::Crashed(message) => Ok(Outcome::crashed(message)),
         Walked::Finished(stopped) => Ok(Outcome {
@@ -258,22 +266,49 @@ impl From<Crash> for Failure {
 }
 
 /// The per-record steps of `validateSamRecordsAndQualityFormat` and the pair
-/// pass, and the state they carry. The rules arrive in Tasks 4 and 5.
-struct Steps;
+/// pass, and the state they carry. The CIGAR and mate rules arrive in Task 5.
+struct Steps {
+    dictionary: Dictionary,
+    read_groups: ReadGroups,
+    quality: QualityChecks,
+}
 
 impl Steps {
     /// One record's steps, in htsjdk's order (spec-rules section 2): the
     /// quality detector's add, `isValid`, `validateMateFields`, the sort order
-    /// (W30), the read group (W30, its tag decode a touch point here),
-    /// `validateCigar`, the NM tag (W30), E2 and U2 (W30), the tags (W30), the
-    /// validator's empty dictionary (W30), `QUALITY_NOT_STORED`. `number` is
-    /// the record's 1-based number.
+    /// (W30), the read group (W30), `validateCigar`, the NM tag (W30), E2 and
+    /// U2 (W30), the tags (W30), the validator's empty dictionary (W30),
+    /// `QUALITY_NOT_STORED`. `number` is the record's 1-based number.
+    ///
+    /// `isValid` decodes the tags of every record (`getAttribute(RG)`), so a
+    /// tag that does not decode fails inside it and loses its errors; the read
+    /// group step after it (`getReadGroup`) decodes nothing more.
     fn record(
         &mut self,
-        _record: &LenientRecord,
-        _number: u64,
-        _report: &mut Report,
+        record: &LenientRecord,
+        number: u64,
+        report: &mut Report,
     ) -> std::result::Result<Option<Stop>, Failure> {
+        let quals = record.qualities()?;
+        self.quality.detector(quals)?;
+        let view = BamView::new(record, quals);
+        let errors = rules::record::is_valid(&view, &self.dictionary, &self.read_groups)?;
+        for (kind, message) in errors {
+            let error = ValidationError::new(kind, message)
+                .named(record.name()?)
+                .at(number);
+            if let Some(stop) = report.add(error)? {
+                return Ok(Some(stop));
+            }
+        }
+        if let Some((kind, message)) = self.quality.not_stored(quals) {
+            let error = ValidationError::new(kind, message)
+                .named(record.name()?)
+                .at(number);
+            if let Some(stop) = report.add(error)? {
+                return Ok(Some(stop));
+            }
+        }
         Ok(None)
     }
 

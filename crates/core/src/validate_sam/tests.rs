@@ -617,3 +617,46 @@ fn stop_is_reported_once() {
     );
     assert_eq!((report.errors(), report.warnings()), (2, 0));
 }
+
+/// Picard 3.5.0 on the same records (probe `tag_crash_after_isvalid_error`):
+/// `isValid` decodes the tags at its read group check, so the proper pair
+/// error of record 2 is lost with it and only the exception line prints.
+#[test]
+fn a_tag_that_does_not_decode_loses_the_records_is_valid_errors() {
+    let scratch = Scratch::new("tag_crash_in_is_valid");
+    let mut bad = Fields::mapped("b");
+    bad.flag = 0x2;
+    bad.tags.extend_from_slice(b"XYq\0");
+    let bam = scratch.bam(
+        "in.bam",
+        &RawBam::new(HEADER, &REFS)
+            .record(Fields::mapped("a"))
+            .record(bad),
+    );
+    for mode in ["VERBOSE", "SUMMARY"] {
+        let (status, stdout, _) = run(&[arg("I", &bam), format!("MODE={mode}")]);
+        assert_eq!(
+            (status, stdout.as_str()),
+            (255, "SAMFormatException on record 11\n")
+        );
+    }
+}
+
+/// Picard 3.5.0 (probe `qual_star_one_base`): one base of phred 9 prints as
+/// `*`, so `QUALITY_NOT_STORED` warns.
+#[test]
+fn one_base_of_phred_9_is_quality_not_stored() {
+    let scratch = Scratch::new("phred_9");
+    let mut record = Fields::unmapped("a");
+    record.seq = b"A".to_vec();
+    record.qual = vec![9];
+    let bam = scratch.bam("in.bam", &RawBam::new(HEADER, &REFS).record(record));
+    let (status, stdout, _) = run(&[arg("I", &bam)]);
+    assert_eq!(status, 1);
+    assert_eq!(
+        stdout,
+        "WARNING::QUALITY_NOT_STORED:Record 1, Read name a, QUAL field is set to * (unspecified \
+         quality scores), this is allowed by the SAM specification but many tools expect reads \
+         to include qualities \n"
+    );
+}

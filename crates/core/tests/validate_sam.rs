@@ -16,8 +16,9 @@ use bammetrics_core::create_sequence_dictionary::file_uri;
 use bammetrics_core::validate_sam::run_cli;
 
 /// The cases the framework, the reader and the rules built so far reproduce:
-/// the reader's ends and crashes, and the clean cases, which hold every rule
-/// to printing nothing where Picard prints nothing.
+/// the reader's ends and crashes, the clean cases, which hold every rule to
+/// printing nothing where Picard prints nothing, and the `isValid` and quality
+/// cases.
 const ENABLED: &[&str] = &[
     "clean_unpaired",
     "clean_unmapped",
@@ -53,6 +54,51 @@ const ENABLED: &[&str] = &[
     "y_qns_after_100_clean",
     "y_negative_pos",
     "flag_bad_then_short",
+    // Task 4: `isValid`, the quality detector and `QUALITY_NOT_STORED`.
+    "flag_proper_pair_unpaired",
+    "flag_mate_unmapped_unpaired",
+    "flag_mate_neg_strand_unpaired",
+    "flag_first_of_pair_unpaired",
+    "flag_second_of_pair_unpaired",
+    "flag_all_unpaired_bits",
+    "mate_ref_index_unpaired",
+    "mate_ref_index_unpaired_with_pos",
+    "unaligned_mate_start_unpaired",
+    "insert_size_min_int",
+    "unmapped_secondary",
+    "unmapped_supplementary",
+    "unmapped_mapq",
+    "unmapped_all_three",
+    "unmapped_start_without_ref",
+    "unmapped_placed_past_end",
+    "mapped_no_cigar",
+    "mapped_no_ref",
+    "mapped_no_ref_with_pos",
+    "mapped_pos_zero",
+    "cigar_seq_length",
+    "qual_missing",
+    "qual_first_ff_only",
+    "empty_read_mapped",
+    "empty_read_unmapped",
+    "cigar_bad_op_code_with_seq",
+    "record_numbers",
+    "quality_not_stored_cap",
+    "max_output_reached",
+    "x_quality_94",
+    "x_quality_100",
+    "x_quality_200",
+    "x_many_in_one_unmapped",
+    "x_empty_name",
+    "x_star_name",
+    "y_qns_after_99_clean",
+    "y_qual_0x80",
+    "y_qual_ff_second",
+    "y_unmapped_bad_cigar_seq_len",
+    "y_negative_pos_unmapped",
+    "crash_flag_then_bad_op",
+    "crash_quality_94_second",
+    "crash_tag_type",
+    "name_length_zero_tag_after",
 ];
 
 /// The `wave = 30` cases: their Picard output holds a line of a W30 rule.
@@ -168,7 +214,7 @@ fn wave_30_cases_are_skipped() {
 }
 
 #[test]
-#[ignore = "the record and quality rules arrive in Task 4, the CIGAR and mate rules in Task 5"]
+#[ignore = "the CIGAR and mate rules arrive in Task 5"]
 fn every_wave_29_case() {
     let names: Vec<String> = cases()
         .into_iter()
