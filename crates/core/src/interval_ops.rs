@@ -38,6 +38,7 @@ mod regions;
 mod scatter;
 mod write;
 
+pub(crate) use header::hex_value;
 pub use header::{Header, HeaderRecord, MAX_HEADER_FIELDS, Sequence, SortOrder};
 pub use ops::{
     MAX_BAND_PIECES, MAX_INTERSECTION_PAIRS, MAX_MADE_NAME_BYTES, break_at_band_multiples,

@@ -6,7 +6,10 @@
 //! on as bytes and fails where htsjdk fails, the rule framework (the 68
 //! `SAMValidationError.Type` values, their messages and severities, the counts
 //! and the output of `MODE=VERBOSE` and `MODE=SUMMARY`), the rules, and the pair
-//! maps. [`reader`] is the lenient reader; [`types`] and [`report`] are the
+//! maps. [`reader`] is the lenient BAM reader, [`sam_input`] the SAM text
+//! reader (W30), [`reference`] the `REFERENCE_SEQUENCE` walker of the NM check
+//! (W30); [`header`] decodes the header as
+//! htsjdk's codec does and holds `validateHeader` (W30); [`types`] and [`report`] are the
 //! rule framework; [`rules`] holds `SAMRecord.isValid`, the CIGAR and mate
 //! CIGAR checks and the quality steps; [`mates`] the pair maps and the pair
 //! checks; [`options`] reads the command line; [`testing`] is a
@@ -27,11 +30,14 @@
 //! [`run_cli`]; `tests/concordance/test_validate_sam_file.py` holds it to
 //! Picard's output byte for byte.
 
+pub mod header;
 pub mod mates;
 pub mod options;
 pub mod reader;
+pub mod reference;
 pub mod report;
 pub mod rules;
+pub mod sam_input;
 pub mod testing;
 pub mod types;
 
@@ -40,32 +46,42 @@ mod tests;
 
 use std::io::{self, BufWriter, Write};
 use std::ops::ControlFlow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::cleanup::AtomicFile;
+use crate::cram::Kind;
+use crate::interval_ops::SortOrder;
 use crate::metric::ToolOutput;
 use crate::registry::{Invocation, Opt, Tool};
+use crate::sam_order;
 use crate::spill::TempDir;
 use crate::{Error, Result};
 
 use mates::{PairEndInfo, PairMap, validate_mates};
 pub use options::Options;
-use reader::{Crash, Dictionary, Event, LenientRecord, OpenFailure, Reader, TagValue, Termination};
+use reader::{
+    Crash, Dictionary, Event, LenientRecord, OpenFailure, Opened, Reader, TagValue, Termination,
+};
+use reference::Walker;
 use report::{Report, Stop};
+use rules::nm::{NmTag, read_nm};
 use rules::quality::QualityChecks;
 use rules::record::UNMAPPED;
-use rules::{BamView, ReadGroups};
+use rules::sort::SortChecker;
+use rules::{ReadGroups, RecordView, ValidatorRecord};
+use sam_input::TextReader;
 use types::{Type, ValidationError};
 
 /// Why [`TOOL`]'s `run` returns no rows.
 pub const NO_ROWS: &str = "ValidateSamFile writes a report and an exit status, no rows: in \
-                           0.46.0 it runs as the core example validate_sam";
+                           0.47.0 it runs as the core example validate_sam";
 
 /// `ValidateSamFile`, parsed as a registry tool. W31 adds it to
 /// `registry::TOOLS`.
 pub const TOOL: Tool = Tool {
     name: "ValidateSamFile",
-    summary: "the record, flag, CIGAR, mate and quality errors of a BAM as Picard's \
+    summary: "the header, record, flag, CIGAR, mate, sort-order, tag and quality errors of a \
+              BAM or SAM text as Picard's \
               ValidateSamFile reports them: one line per error (MODE=VERBOSE) or a count per \
               type (MODE=SUMMARY), exit 0 clean, 1 warnings, 2 errors and warnings, 3 errors.",
     options: &[
@@ -96,11 +112,13 @@ pub const TOOL: Tool = Tool {
         ),
         Opt::path(
             &["REFERENCE_SEQUENCE", "R"],
-            "The NM checks; refused until W30.",
+            "An indexed FASTA (.fai beside it): each mapped record's NM tag is checked \
+             against it, and the header's dictionary against its .dict when it has one.",
         ),
         Opt::bool(
             &["IS_BISULFITE_SEQUENCED", "BISULFITE"],
-            "The NM checks; refused until W30.",
+            "The NM check counts a read T on a reference C (an A on a G for a reverse-strand \
+             read) as no mismatch (default false).",
         ),
         Opt::bool(&["VALIDATE_INDEX"], "The index checks; refused until W31."),
         Opt::text(
@@ -163,7 +181,11 @@ fn run(args: &[String], stdout: &mut dyn Write) -> Result<Outcome> {
     let Some(path) = opts.output.clone() else {
         return validate(&opts, stdout);
     };
-    match crate::registry::check_writable([path.as_path()], std::slice::from_ref(&opts.input)) {
+    let mut inputs = vec![opts.input.clone()];
+    if let Some(reference) = &opts.reference {
+        inputs.extend(crate::indexed_fasta::files_read(reference));
+    }
+    match crate::registry::check_writable([path.as_path()], &inputs) {
         Ok(()) => {}
         Err(Error::Usage(message)) => return Err(Error::Usage(message)),
         Err(error) => return Ok(Outcome::crashed(error.to_string())),
@@ -193,18 +215,46 @@ fn unwritten(source: io::Error) -> Error {
     Error::Metric(format!("the report could not be written: {source}"))
 }
 
+/// The input as `SamReaderFactory` opens it: a BAM through the lenient
+/// reader, SAM text (plain, gzip or BGZF) through the text reader.
+enum Input {
+    Bam(Reader),
+    Sam(TextReader),
+}
+
+/// Open `path` by what its first bytes hold (`cram::sniff`, R24): a CRAM is
+/// refused (W31); a missing file, a pipe and anything that is no SAM text go
+/// to the BAM reader, which fails or refuses as in W29.
+fn open_input(path: &Path) -> std::result::Result<(Input, Opened), OpenFailure> {
+    let kind = match std::fs::File::open(path) {
+        Ok(file) if file.metadata().is_ok_and(|m| m.is_file()) => {
+            crate::cram::sniff(file).ok().map(|sniffed| sniffed.kind)
+        }
+        _ => None,
+    };
+    match kind {
+        Some(Kind::Cram) => Err(OpenFailure::Refused(reader::KIND_REFUSAL.to_owned())),
+        Some(Kind::Sam) => TextReader::open(path, false).map(|(r, o)| (Input::Sam(r), o)),
+        Some(Kind::GzipSam) => TextReader::open(path, true).map(|(r, o)| (Input::Sam(r), o)),
+        Some(Kind::Bam) | None => Reader::open(path).map(|(r, o)| (Input::Bam(r), o)),
+    }
+}
+
 /// `doWork` from the header read on: the termination check, then
-/// `validateSamFile` and its report on `out`. A refused input (SAM text,
-/// CRAM, a header W30 reads) is a usage error.
+/// `validateSamFile` and its report on `out`. A refused input (CRAM, a file
+/// that is neither BAM nor SAM text) and a `REFERENCE_SEQUENCE` without its
+/// index are usage errors.
 pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
-    let (mut reader, opened) = match Reader::open(&opts.input) {
+    let reference = opts.reference.as_deref().map(Walker::open).transpose()?;
+    let (input, opened) = match open_input(&opts.input) {
         Ok(opened) => opened,
         Err(OpenFailure::Refused(message)) => return Err(Error::Usage(message)),
         Err(OpenFailure::Crash(crash)) => return Ok(Outcome::crashed(crash.message)),
     };
     let mut report = Report::new(out, opts.mode, &opts.ignore, opts.ignore_warnings);
     // `validateBamFileTermination` runs outside `validateSamFile`'s catch of
-    // `MaxOutputExceededException`: a stop there escapes `doWork` (R14).
+    // `MaxOutputExceededException`: a stop there escapes `doWork` (R14). A
+    // plain or gzip SAM text is healthy; a BGZF one is checked as a BAM.
     if std::fs::metadata(&opts.input).is_ok_and(|m| m.is_file()) {
         let error = match reader::termination(&opts.input) {
             Ok(Termination::Healthy) => None,
@@ -230,16 +280,47 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
             return Ok(Outcome::crashed("maxVerboseOutput exceeded."));
         }
     }
+    // `validateHeader`, inside `validateSamFile`: a `MAX_OUTPUT` stop there
+    // is caught, and neither the records nor the pairs are read (R16). Only
+    // a BAM's codec errors name the file (R14).
+    let source = match input {
+        Input::Bam(_) => Some(crate::java::absolute_path(&opts.input)),
+        Input::Sam(_) => None,
+    };
+    let dictionary = reference
+        .as_ref()
+        .and_then(Walker::dictionary)
+        .map(|header| header.sequences.as_slice());
+    match header::validate_header(&opened.header, source.as_deref(), dictionary, &mut report) {
+        Ok(None) => {}
+        Ok(Some(stop)) => {
+            return Ok(Outcome {
+                status: report.finish(Some(stop)).map_err(unwritten)?,
+                crash: None,
+            });
+        }
+        Err(Failure::Crash(crash)) => return Ok(Outcome::crashed(crash.message)),
+        Err(Failure::Write(error)) => return Err(unwritten(error)),
+        Err(Failure::TreeBin) => return Err(Error::Metric(mates::TREE_BIN.to_owned())),
+    }
     let temp = TempDir::new(opts.tmp_dirs.first().map(PathBuf::as_path), "validate-sam");
-    let coordinate = opened.sort_order.as_deref() == Some("coordinate");
+    let coordinate = opened.sort_order == SortOrder::Coordinate;
     let mut steps = Steps {
-        read_groups: ReadGroups::from_header(&opened.header),
+        sort: SortChecker::new(opened.sort_order, &opened.header.header),
+        read_groups: ReadGroups::from_model(&opened.header.header),
+        empty_dictionary: opened.header.header.sequences.is_empty(),
         dictionary: opened.dictionary,
         quality: QualityChecks::new(),
         mates: Some(PairMap::new(coordinate, &temp)),
         skip_mates: opts.skip_mate_validation,
+        reference,
+        bisulfite: opts.bisulfite,
     };
-    match walk(&mut steps, &mut reader, &mut report).map_err(unwritten)? {
+    let walked = match input {
+        Input::Bam(mut reader) => walk(&mut steps, &mut reader, &mut report),
+        Input::Sam(mut reader) => walk(&mut steps, &mut reader, &mut report),
+    };
+    match walked.map_err(unwritten)? {
         Walked::Crashed(message) => Ok(Outcome::crashed(message)),
         Walked::TreeBin => Err(Error::Metric(mates::TREE_BIN.to_owned())),
         Walked::Finished(stopped) => Ok(Outcome {
@@ -281,23 +362,64 @@ impl From<Crash> for Failure {
     }
 }
 
+/// The records of an input, as the walk reads them.
+trait Records {
+    type Record: ValidatorRecord;
+    fn next_event(&mut self) -> Event<Self::Record>;
+    /// The records handed on so far.
+    fn count(&self) -> u64;
+}
+
+impl Records for Reader {
+    type Record = LenientRecord;
+
+    fn next_event(&mut self) -> Event {
+        Reader::next_event(self)
+    }
+
+    fn count(&self) -> u64 {
+        Reader::count(self)
+    }
+}
+
+impl Records for TextReader {
+    type Record = crate::sam_text::TextRecord;
+
+    fn next_event(&mut self) -> Event<Self::Record> {
+        TextReader::next_event(self)
+    }
+
+    fn count(&self) -> u64 {
+        TextReader::count(self)
+    }
+}
+
 /// The per-record steps of `validateSamRecordsAndQualityFormat` and the pair
 /// pass, and the state they carry.
 struct Steps<'d> {
     dictionary: Dictionary,
+    /// `orderChecker`: the header's sort order and the last record read.
+    sort: SortChecker,
     read_groups: ReadGroups,
+    /// `sequenceDictionaryEmptyAndNoWarningEmitted`: the header's dictionary
+    /// is empty and its line not yet written.
+    empty_dictionary: bool,
     quality: QualityChecks,
     /// `pairEndInfoByName`; taken by the pair pass.
     mates: Option<PairMap<'d>>,
     /// `SKIP_MATE_VALIDATION`: the mate CIGAR checks run, the map stays empty.
     skip_mates: bool,
+    /// `refFileWalker`: `REFERENCE_SEQUENCE`, when given.
+    reference: Option<Walker>,
+    /// `IS_BISULFITE_SEQUENCED`.
+    bisulfite: bool,
 }
 
 /// `addError` of each CIGAR error of `record` as a rule hands it on, with
 /// the record's name and number; a stop or a write failure breaks the walk.
-fn adder<'a>(
+fn adder<'a, R: ValidatorRecord>(
     report: &'a mut Report<'_>,
-    record: &'a LenientRecord,
+    record: &'a R,
     number: u64,
 ) -> impl FnMut(Type, &str, u64) -> ControlFlow<io::Result<Stop>> + 'a {
     move |kind, message, times| {
@@ -320,10 +442,44 @@ fn settle(flow: ControlFlow<io::Result<Stop>>) -> std::result::Result<Option<Sto
     }
 }
 
+/// `addError` of each `(type, message)` with the record's name and number,
+/// in order, up to a stop.
+fn add_all(
+    report: &mut Report,
+    record: &impl ValidatorRecord,
+    number: u64,
+    errors: impl IntoIterator<Item = (Type, String)>,
+) -> std::result::Result<Option<Stop>, Failure> {
+    for (kind, message) in errors {
+        let error = ValidationError::new(kind, message)
+            .named(record.name()?)
+            .at(number);
+        if let Some(stop) = report.add(error)? {
+            return Ok(Some(stop));
+        }
+    }
+    Ok(None)
+}
+
+/// The BAM code of a CIGAR operator (`MIDNSHP=X`).
+fn op_code(op: reader::CigarOp) -> u8 {
+    use reader::CigarOp;
+    match op {
+        CigarOp::M => 0,
+        CigarOp::I => 1,
+        CigarOp::D => 2,
+        CigarOp::N => 3,
+        CigarOp::S => 4,
+        CigarOp::H => 5,
+        CigarOp::P => 6,
+        CigarOp::Eq => 7,
+        CigarOp::X => 8,
+    }
+}
+
 /// `SAMUtils.getMateCigarString`, `getStringAttribute(MC)`: a tag of
 /// another type throws `SAMException`.
-fn mate_cigar_text(record: &LenientRecord) -> std::result::Result<Option<Vec<u8>>, Crash> {
-    let tags = record.tags()?;
+fn mate_cigar_text(tags: &[reader::Tag<'_>]) -> std::result::Result<Option<Vec<u8>>, Crash> {
     let class = match tags.iter().find(|t| &t.name == b"MC").map(|t| &t.value) {
         None => return Ok(None),
         Some(TagValue::Text(text)) => return Ok(Some(text.to_vec())),
@@ -336,6 +492,7 @@ fn mate_cigar_text(record: &LenientRecord) -> std::result::Result<Option<Vec<u8>
     Err(Crash {
         message: format!("Value for tag MC is not a String: class {class}"),
         in_loop: false,
+        swallowable: false,
     })
 }
 
@@ -344,20 +501,23 @@ impl Steps<'_> {
     /// quality detector's add, `isValid`, `validateMateFields`, the sort order
     /// (W30), the read group (W30), `validateCigar`, the NM tag (W30), E2 and
     /// U2 (W30), the tags (W30), the validator's empty dictionary (W30),
-    /// `QUALITY_NOT_STORED`. `number` is the record's 1-based number.
+    /// `QUALITY_NOT_STORED`. `number` is the record's 1-based number. The NM
+    /// step runs on a mapped record whose CIGAR step raised nothing; a
+    /// `SAMException` out of it (a `MAX_OUTPUT` stop among them) is
+    /// swallowed when the sort check failed.
     ///
-    /// `isValid` decodes the tags of every record (`getAttribute(RG)`), so a
-    /// tag that does not decode fails inside it and loses its errors; the read
-    /// group step after it (`getReadGroup`) decodes nothing more.
-    fn record(
+    /// `isValid` decodes the tags of every BAM record (`getAttribute(RG)`),
+    /// so a tag that does not decode fails inside it and loses its errors;
+    /// the read group step after it (`getReadGroup`) decodes nothing more.
+    fn record<R: ValidatorRecord>(
         &mut self,
-        record: &LenientRecord,
+        record: &R,
         number: u64,
         report: &mut Report,
     ) -> std::result::Result<Option<Stop>, Failure> {
         let quals = record.qualities()?;
         self.quality.detector(quals)?;
-        let view = BamView::new(record, quals);
+        let view = record.view(quals);
         let errors = rules::record::is_valid(&view, &self.dictionary, &self.read_groups)?;
         for (kind, message) in errors {
             let error = ValidationError::new(kind, message)
@@ -373,13 +533,82 @@ impl Steps<'_> {
         {
             return Ok(Some(stop));
         }
+        let duplicate = |libraries: &sam_order::Libraries| {
+            let raw = record.raw()?;
+            sam_order::DuplicateKey::of(&raw, libraries)
+                .map(sam_order::DuplicateKey::into_owned)
+                .map_err(|error| Crash::other(error.to_string()))
+        };
+        let sorted = match self.sort.check(&view, record.name(), duplicate)? {
+            None => true,
+            Some((kind, message)) => {
+                let error = ValidationError::new(kind, message)
+                    .named(record.name()?)
+                    .at(number);
+                if let Some(stop) = report.add(error)? {
+                    return Ok(Some(stop));
+                }
+                false
+            }
+        };
+        if let Some(stop) = self.read_group(record, &view, report)? {
+            return Ok(Some(stop));
+        }
+        // `cigarIsValid`: no error from the CIGAR step, an ignored one
+        // included (it counts before `addError` drops it).
+        let mut cigar_errors = false;
         if flag & UNMAPPED == 0 {
+            let mut add = adder(report, record, number);
             let flow = rules::cigar::validate_cigar_with(
                 &view,
                 &self.dictionary,
-                &mut adder(report, record, number),
+                &mut |kind, message, times| {
+                    cigar_errors = true;
+                    add(kind, message, times)
+                },
             )?;
             if let Some(stop) = settle(flow)? {
+                return Ok(Some(stop));
+            }
+        }
+        if !cigar_errors && flag & UNMAPPED == 0 {
+            // `catch (SAMException e)`, rethrown on a record in order:
+            // `MaxOutputExceededException` is a `SAMException` too, so a
+            // stop at an NM line of a record out of order is swallowed and
+            // the walk goes on (Picard 3.5.0 probe, `MAX_OUTPUT=4` on
+            // `r_all_steps`: five lines). The reference walker's throws are
+            // swallowed the same way (`reference.rs`). A `RuntimeException`
+            // is never swallowed.
+            match self.nm_step(record, &view, number, report) {
+                Ok(None) => {}
+                Ok(Some(stop)) if sorted => return Ok(Some(stop)),
+                Ok(Some(_)) => {}
+                Err(Failure::Crash(crash)) if crash.swallowable && !sorted => {}
+                Err(failure) => return Err(failure),
+            }
+        }
+        let tags = record.tags()?;
+        let tag = |name: &[u8; 2]| tags.iter().find(|t| &t.name == name).map(|t| &t.value);
+        let bases = record.bases()?.unwrap_or_default();
+        let secondary = rules::secondary::e2_errors(&bases, tag(b"E2"))?;
+        if let Some(stop) = add_all(report, record, number, secondary)? {
+            return Ok(Some(stop));
+        }
+        let u2 = rules::secondary::u2_error(bases.len(), tag(b"U2"))?;
+        if let Some(stop) = add_all(report, record, number, u2)? {
+            return Ok(Some(stop));
+        }
+        let tag_errors = rules::tags::validate_tags(&tags);
+        if let Some(stop) = add_all(report, record, number, tag_errors)? {
+            return Ok(Some(stop));
+        }
+        if self.empty_dictionary && flag & UNMAPPED == 0 {
+            self.empty_dictionary = false;
+            let error = ValidationError::new(
+                Type::MISSING_SEQUENCE_DICTIONARY,
+                "Sequence dictionary is empty",
+            );
+            if let Some(stop) = report.add(error)? {
                 return Ok(Some(stop));
             }
         }
@@ -394,18 +623,95 @@ impl Steps<'_> {
         Ok(None)
     }
 
+    /// `validateNmTag` on a mapped record: `getIntegerAttribute(NM)` and
+    /// `MISSING_TAG_NM`; with `REFERENCE_SEQUENCE`, the walker's contig of
+    /// the record's reference and `calculateSamNmTag` against the tag
+    /// (`INVALID_TAG_NM`). The walker's throws and a `countMismatches`
+    /// failure are swallowable `SAMException`s.
+    fn nm_step<R: ValidatorRecord>(
+        &mut self,
+        record: &R,
+        view: &impl RecordView,
+        number: u64,
+        report: &mut Report,
+    ) -> std::result::Result<Option<Stop>, Failure> {
+        let tag = match read_nm(&record.tags()?)? {
+            NmTag::Missing => {
+                let (kind, message) = rules::nm::MISSING;
+                return add_all(report, record, number, [(kind, message.to_owned())]);
+            }
+            NmTag::Value(tag) => tag,
+        };
+        let Some(walker) = self.reference.as_mut() else {
+            return Ok(None);
+        };
+        let reference = walker.get(record.ref_id())?;
+        let cigar: Vec<(u32, u8)> = view
+            .cigar()?
+            .iter()
+            .map(|e| (e.len, op_code(e.op)))
+            .collect();
+        let read = record.bases()?.unwrap_or_default();
+        let actual = crate::set_nm_md_and_uq_tags::sam_nm(
+            &cigar,
+            &read,
+            reference,
+            view.pos(),
+            record.flag() & rules::record::REVERSE != 0,
+            self.bisulfite,
+        )
+        .map_err(|_| Crash {
+            message: format!(
+                "Exception counting mismatches for read {}",
+                rules::latin1(record.name().unwrap_or_default())
+            ),
+            in_loop: false,
+            swallowable: true,
+        })?;
+        if tag == actual {
+            return Ok(None);
+        }
+        let message = format!(
+            "NM tag (nucleotide differences) in file [{tag}] does not match reality [{actual}]"
+        );
+        add_all(report, record, number, [(Type::INVALID_TAG_NM, message)])
+    }
+
+    /// `validateReadGroup`: `getReadGroup()` is null for a record without an
+    /// `RG` and for an ID the header lacks, so both give
+    /// `RECORD_MISSING_READ_GROUP`, with the name and no record number. The
+    /// `RG` cast already ran in `isValid`; it throws there for a tag that is
+    /// not a `String`.
+    fn read_group(
+        &self,
+        record: &impl ValidatorRecord,
+        view: &impl RecordView,
+        report: &mut Report,
+    ) -> std::result::Result<Option<Stop>, Failure> {
+        let found = view.rg()?.is_some_and(|id| self.read_groups.contains(&id));
+        if found {
+            return Ok(None);
+        }
+        let error = ValidationError::new(
+            Type::RECORD_MISSING_READ_GROUP,
+            "A record is missing a read group",
+        )
+        .named(record.name()?);
+        Ok(report.add(error)?)
+    }
+
     /// `validateMateFields` of a paired primary record: `validateMateCigar`,
     /// then, unless `SKIP_MATE_VALIDATION`, the waiting end of its name
     /// taken (`remove` by its reference) and checked against it, or the
     /// record put to wait (by its mate's reference).
-    fn mate_fields(
+    fn mate_fields<R: ValidatorRecord>(
         &mut self,
-        record: &LenientRecord,
-        view: &BamView<'_>,
+        record: &R,
+        view: &impl RecordView,
         number: u64,
         report: &mut Report,
     ) -> std::result::Result<Option<Stop>, Failure> {
-        let mc = mate_cigar_text(record)?;
+        let mc = mate_cigar_text(&record.tags()?)?;
         let flow = rules::mate_cigar::validate_mate_cigar_with(
             view,
             mc.as_deref(),
@@ -455,7 +761,11 @@ impl Steps<'_> {
 /// `count` is the records validated so far, and ends the run; any other
 /// exception ends it with no line; a cut block adds `File is truncated` and
 /// goes on to the pairs.
-fn walk(steps: &mut Steps<'_>, reader: &mut Reader, report: &mut Report) -> io::Result<Walked> {
+fn walk<S: Records>(
+    steps: &mut Steps<'_>,
+    reader: &mut S,
+    report: &mut Report,
+) -> io::Result<Walked> {
     loop {
         match reader.next_event() {
             Event::Record(record) => {

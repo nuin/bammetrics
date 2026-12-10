@@ -1,0 +1,2 @@
+ERROR::DUPLICATE_READ_GROUP_ID:Duplicate read group id: rg1
+ERROR::DUPLICATE_READ_GROUP_ID:Duplicate read group id: rg1

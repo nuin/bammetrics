@@ -1,5 +1,6 @@
-//! The options of `ValidateSamFile` that wave W29 reads (ruling R16), parsed
-//! from an [`Invocation`] of [`super::TOOL`] so W31's registry row reuses them.
+//! The options of `ValidateSamFile` that waves W29 and W30 read (rulings R16
+//! and R23), parsed from an [`Invocation`] of [`super::TOOL`] so W31's
+//! registry row reuses them.
 
 use std::path::PathBuf;
 
@@ -11,8 +12,6 @@ use crate::{Error, Result};
 /// The keys whose checks arrive in a later wave: given, the run stops with a
 /// usage error, so a report never looks checked for what was not checked.
 const LATER: &[(&str, &str)] = &[
-    ("REFERENCE_SEQUENCE", "W30 (NM checks)"),
-    ("IS_BISULFITE_SEQUENCED", "W30 (NM checks)"),
     ("VALIDATE_INDEX", "W31 (index checks)"),
     ("INDEX_VALIDATION_STRINGENCY", "W31 (index checks)"),
 ];
@@ -35,6 +34,10 @@ pub struct Options {
     pub skip_mate_validation: bool,
     /// `TMP_DIR`: where the pair map of a coordinate-sorted file spills.
     pub tmp_dirs: Vec<PathBuf>,
+    /// `REFERENCE_SEQUENCE`: the FASTA the NM tags are checked against.
+    pub reference: Option<PathBuf>,
+    /// `IS_BISULFITE_SEQUENCED`: the NM check forgives bisulfite conversion.
+    pub bisulfite: bool,
 }
 
 impl Options {
@@ -76,6 +79,8 @@ impl Options {
             ignore_warnings: inv.flag("IGNORE_WARNINGS", false)?,
             skip_mate_validation: inv.flag("SKIP_MATE_VALIDATION", false)?,
             tmp_dirs,
+            reference: inv.get("REFERENCE_SEQUENCE").map(PathBuf::from),
+            bisulfite: inv.flag("IS_BISULFITE_SEQUENCED", false)?,
         })
     }
 }

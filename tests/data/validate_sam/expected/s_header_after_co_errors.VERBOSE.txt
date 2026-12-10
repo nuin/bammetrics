@@ -1,0 +1,3 @@
+ERROR::INVALID_PREDICTED_MEDIAN_INSERT_SIZE:Error parsing SAM header. PI is not numeric: z. Line:
+@RG	ID:rg2	SM:s	PL:x	PI:z
+ERROR::INVALID_PLATFORM_VALUE:Read name rg2, The platform (PL) attribute (x) + was not one of the valid values for read group 

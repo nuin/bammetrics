@@ -1,0 +1,2 @@
+ERROR::POORLY_FORMATTED_HEADER_TAG:File <path>, Error parsing SAM header. Problem parsing @SQ key:value pair. Line:
+@SQ	SN:chr1	LN:1000	XY

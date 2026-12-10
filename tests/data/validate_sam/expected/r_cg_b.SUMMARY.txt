@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:CG_TAG_FOUND_IN_ATTRIBUTES	1
+

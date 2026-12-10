@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.47.0
+
+Wave W30: ValidateSamFile part 2, the header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE` with the NM check and `IS_BISULFITE_SEQUENCED`, as the library `validate_sam` and a core example. No registry tool until W31 (R1): 113 tools, as at 0.46.0. Decisions D532 to D548 in docs/07.
+
+### Added
+
+- `validate_sam/` grows to 5,531 lines apart from tests (3,987 at 0.46.0): `header.rs` (`validateHeader`: version, `MISMATCH_FILE_SEQ_DICT` through `is_same_dictionary` with `BigInteger` M5, `REF_SEQ_TOO_LONG_FOR_BAI`, read groups and platforms, the header codec errors in line and field order), `rules/sort.rs` (`SAMSortOrderChecker` over the `sam_order` keys), `rules/nm.rs`, `rules/secondary.rs` (E2 and U2), `rules/tags.rs` (`TAG_VALUE_TOO_LARGE`, `CG_TAG_FOUND_IN_ATTRIBUTES`), `reference.rs` (`ReferenceSequenceFileWalker` over `indexed_fasta`), `sam_input.rs` (SAM text, gzip and BGZF, one record at a time, no read-ahead) and the `ValidatorRecord` trait, so one copy of the record steps serves BAM and SAM text.
+- `sam_text/read.rs` `decode_collecting` (codec errors kept at SILENT, `DT` through `java_date::decode_date`), `interval_ops::Header::decode_validating` (a duplicate `@RG` kept), `java::absolute_path`, `set_nm_md_and_uq_tags::sam_nm` (`calculateSamNmTag`, `bisulfite_nm` over it), `sam_order::Libraries::from_read_groups`, `sam_text/parse.rs` `TextRecord`, `LineParser::parse_fields` and `from_dictionary`.
+- The example reads SAM text (plain, gzip, BGZF) and takes `R=` and `IS_BISULFITE_SEQUENCED`. `VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY` and CRAM exit 1 naming W31.
+- Corpus: `tests/data/validate_sam/` holds 215 BAMs, 30 SAM texts, 3 gzip SAM texts, 4 references with `.fai` and 3 `.dict`, `cases.tsv` (270 rows: `case, wave, input, args, rules, note`; 124 at wave 29, 146 at wave 30) and Picard 3.5.0's report per case and mode in `expected/` (540 files and `codes.tsv`; the file path as `<path>`, the URI as `<uri>`, an array hash as `[I@<hash>`).
+- Concordance against Picard 3.5.0: `test_validate_sam_file.py` (556 tests). On all 270 cases, in VERBOSE and SUMMARY, the example's standard output equals Picard's `OUTPUT` file byte for byte and its status Picard's return (540 case runs through one `picard_batch` JVM per mode, 28 option runs, one direct 255 run). `SITES30` lists 32 sites of 29 types: 27 reached by a fixture, 5 in `UNREACHABLE30` with the reason; with the 61 sites of W29 (54 fixtured, 7 unreachable). `crates/core/tests/validate_sam.rs` holds the 270 cases without a JVM (`every_wave_30_case`: 146 rows).
+- Memgate row `validate-sam example many sam text fixture` (200,000 records as SAM text; the example alone peaks at 28.9 MiB, limit 256).
+
+### Changed
+
+- The header is read by one htsjdk-shaped decoder (`decode_collecting`); noodles no longer reads a header in `validate_sam`. `clean` and `clean_header_line` give the other tools the same lines as before: golden both builds and `test_view_sam.py` are unchanged.
+- The `wave = 30` fixtures W29 generated and skipped now run; `IGNORED_UNTIL` of the Rust gate is empty.
+- Differences from Picard, in KNOWN_DIFFERENCES.md: an array tag value prints `[I@0` (Picard prints an identity hash), a FASTA with no `.fai` exits 1, an exit 255 at open leaves no `OUTPUT` file.
+
 ## 0.46.0
 
 Wave W29: ValidateSamFile part 1, the lenient BAM reader, the rule framework, the raw-bytes BAM writer and the record, flag, CIGAR, mate and quality rules, as the library `validate_sam` and a core example. No registry tool until W31 (R2): 113 tools, as at 0.45.0. Decisions D513 to D531 in docs/07.

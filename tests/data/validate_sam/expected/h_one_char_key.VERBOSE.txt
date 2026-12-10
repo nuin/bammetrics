@@ -1,0 +1,2 @@
+ERROR::HEADER_TAG_INVALID_KEY:File <path>, Error parsing SAM header. Problem parsing @SQ key:value pair X:<value> key is not two characters. Line:
+@SQ	SN:chr1	LN:1000	X:1

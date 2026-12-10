@@ -1,0 +1,4 @@
+@HD	VN:1.6	SO:unsorted
+@SQ	SN:chr1	LN:1000
+@RG	ID:rg1	SM:s	PL:ILLUMINA
+r1	0	chr1	100	60	10M	*	0	0	ACGTACGTAC	??????????	RG:Z:rg1

@@ -388,6 +388,7 @@ impl Line<'_> {
 }
 
 /// The fields of a line as `SAMRecord` holds them before `isValid`.
+#[derive(Clone, Debug)]
 struct Parsed<'a> {
     name: Cow<'a, [u8]>,
     flags: i32,
@@ -407,6 +408,26 @@ struct Parsed<'a> {
 }
 
 impl Parsed<'_> {
+    /// The fields with every borrowed text copied.
+    fn into_owned(self) -> Parsed<'static> {
+        let own = |text: Cow<'_, [u8]>| Cow::Owned(text.into_owned());
+        Parsed {
+            name: own(self.name),
+            flags: self.flags,
+            reference: self.reference,
+            reference_name: own(self.reference_name),
+            start: self.start,
+            mapq: self.mapq,
+            mate: self.mate,
+            mate_name: own(self.mate_name),
+            mate_start: self.mate_start,
+            template_length: self.template_length,
+            bases: self.bases.map(own),
+            qualities: self.qualities,
+            tags: self.tags,
+        }
+    }
+
     fn has(&self, flag: i32) -> bool {
         self.flags & flag != 0
     }
@@ -417,7 +438,7 @@ impl Parsed<'_> {
 }
 
 /// A parsed line as `SAMRecord.isValid` reads it.
-struct SamView<'p, 'a> {
+pub struct SamView<'p, 'a> {
     parsed: &'p Parsed<'a>,
     cigar_text: &'p [u8],
     /// The CIGAR when the line's mapped record has decoded it.
@@ -475,8 +496,12 @@ impl RecordView for SamView<'_, '_> {
         i64::from(self.parsed.template_length)
     }
 
-    fn cigar_len(&self) -> usize {
-        self.decoded.map_or(0, <[(u32, u8)]>::len)
+    /// `getCigarLength`, which decodes the text when it is not decoded yet.
+    fn cigar_len(&self) -> Result<usize, Crash> {
+        match self.decoded {
+            Some(cigar) => Ok(cigar.len()),
+            None => self.cigar().map(|cigar| cigar.len()),
+        }
     }
 
     /// `TextCigarCodec.decode`, as `getCigar` decodes the text on first use.
@@ -487,6 +512,7 @@ impl RecordView for SamView<'_, '_> {
                 let cigar = parse_cigar(&java_bytes(self.cigar_text)).map_err(|message| Crash {
                     message,
                     in_loop: false,
+                    swallowable: false,
                 })?;
                 elements(&cigar)
             }
@@ -507,6 +533,7 @@ impl RecordView for SamView<'_, '_> {
             Some(_) => Err(Crash {
                 message: "the RG tag is not a string (java.lang.ClassCastException)".to_owned(),
                 in_loop: false,
+                swallowable: false,
             }),
             None => Ok(None),
         }
@@ -569,6 +596,31 @@ impl LineParser {
         }
     }
 
+    /// The parser of a header decoded as htsjdk decodes it (`ValidateSamFile`,
+    /// W30): the dictionary's names and lengths in `@SQ` order, the read
+    /// group IDs, no file named in messages.
+    pub fn from_dictionary(
+        dictionary: &Dictionary,
+        read_groups: ReadGroups,
+        stringency: Stringency,
+    ) -> Self {
+        let references = dictionary
+            .names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| (super::held_bytes(name.as_bytes()), index as i32))
+            .collect();
+        Self {
+            stringency,
+            file_message: "".into(),
+            references,
+            dictionary: dictionary.clone(),
+            read_groups,
+            cigar: Vec::new(),
+            cigar_decoded: false,
+        }
+    }
+
     /// `TextCigarCodec.decode` of the line's CIGAR, once per line.
     fn decode_cigar(&mut self, text: &[u8]) -> io::Result<()> {
         if !self.cigar_decoded {
@@ -615,6 +667,38 @@ impl LineParser {
             text: line,
             number: line_number,
         };
+        let parsed = self.parse_line(&at, line)?;
+        self.encode(&at, &parsed.0, parsed.1)
+    }
+
+    /// `parseLine` of `line` into a [`TextRecord`] that keeps what a BAM
+    /// record cannot hold (a `MAPQ` over 255, a reference name the
+    /// dictionary lacks, a `QUAL` of another length than `SEQ`), with the
+    /// CIGAR text and its decoded form, `None` when it does not decode
+    /// (`ValidateSamFile` at `SILENT`, W30).
+    pub fn parse_fields(&mut self, line: &[u8], line_number: u64) -> Result<TextRecord, LineError> {
+        let file_message = Arc::clone(&self.file_message);
+        let at = Line {
+            stringency: self.stringency,
+            file_message: &file_message,
+            text: line,
+            number: line_number,
+        };
+        let (parsed, cigar_text) = self.parse_line(&at, line).map_err(LineError::of)?;
+        let cigar = parse_cigar(&java_bytes(cigar_text)).ok();
+        Ok(TextRecord {
+            parsed: parsed.into_owned(),
+            cigar_text: cigar_text.to_vec(),
+            cigar,
+        })
+    }
+
+    /// The fields of `line` and its CIGAR text, checked at the stringency.
+    fn parse_line<'a>(
+        &mut self,
+        at: &Line<'_>,
+        line: &'a [u8],
+    ) -> io::Result<(Parsed<'a>, &'a [u8])> {
         let mut fields: Vec<&[u8]> = line
             .splitn(MAX_FIELDS + 1, |&b| b == b'\t')
             .take(MAX_FIELDS)
@@ -635,11 +719,11 @@ impl LineParser {
             }
         }
         self.cigar_decoded = false;
-        let parsed = self.fields(&at, &fields)?;
+        let parsed = self.fields(at, &fields)?;
         if self.stringency != Stringency::Silent {
-            self.validate(&at, &parsed, fields[5])?;
+            self.validate(at, &parsed, fields[5])?;
         }
-        self.encode(&at, &parsed, fields[5])
+        Ok((parsed, fields[5]))
     }
 
     /// The eleven mandatory fields and the tags, with the checks
@@ -882,5 +966,123 @@ impl LineParser {
             tags: &parsed.tags,
         })
         .map_err(|e| at.fatal(&e.to_string()))
+    }
+}
+
+/// Why [`LineParser::parse_fields`] gave no record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LineError {
+    /// `reportFatalErrorParsingLine`: a `SAMFormatException`.
+    Format(String),
+    /// Any other exception: `Invalid fastq character` (`fastqToPhred`), a
+    /// tag name that is not two characters (`makeBinaryTag`).
+    Other(String),
+}
+
+impl LineError {
+    /// The class of an error the line parser raised: every
+    /// `reportFatalErrorParsingLine` message starts with `makeErrorString`'s
+    /// text, and no other error does.
+    fn of(error: io::Error) -> Self {
+        let message = error.to_string();
+        if message.starts_with("Error parsing text SAM file. ") {
+            LineError::Format(message)
+        } else {
+            LineError::Other(message)
+        }
+    }
+}
+
+/// One SAM text record as `SAMLineParser` sets its fields at `SILENT`,
+/// before anything decodes the CIGAR: the fields as written (a `MAPQ` over
+/// 255, a reference name the header lacks, any `QUAL` length), the bases
+/// and qualities as htsjdk holds them, the tags in htsjdk's order.
+#[derive(Clone, Debug)]
+pub struct TextRecord {
+    parsed: Parsed<'static>,
+    cigar_text: Vec<u8>,
+    /// `TextCigarCodec.decode` of the text, `None` when it throws.
+    cigar: Option<Vec<(u32, u8)>>,
+}
+
+impl TextRecord {
+    /// The record as `SAMRecord.isValid` reads it.
+    pub fn view(&self) -> SamView<'_, 'static> {
+        SamView {
+            parsed: &self.parsed,
+            cigar_text: &self.cigar_text,
+            decoded: self.cigar.as_deref(),
+        }
+    }
+
+    /// `getReadName`, one byte per Java character.
+    pub fn name(&self) -> &[u8] {
+        &self.parsed.name
+    }
+
+    pub fn flag(&self) -> u16 {
+        self.parsed.flags as u16
+    }
+
+    /// `getReferenceIndex`: -1 for `*` and for a name the header lacks.
+    pub fn reference_index(&self) -> i32 {
+        self.parsed.reference.index()
+    }
+
+    /// `getMateReferenceIndex`.
+    pub fn mate_reference_index(&self) -> i32 {
+        self.parsed.mate.index()
+    }
+
+    /// `getReadBases`, `None` for `*`.
+    pub fn bases(&self) -> Option<&[u8]> {
+        self.parsed.bases.as_deref()
+    }
+
+    /// `getBaseQualities` as phred scores, `None` for `*`.
+    pub fn qualities(&self) -> Option<&[u8]> {
+        self.parsed.qualities.as_deref()
+    }
+
+    /// The tags, in htsjdk's order, the last value of a repeated tag kept
+    /// (`setAttribute`).
+    pub fn tags(&self) -> &Tags {
+        &self.parsed.tags
+    }
+
+    /// The BAM record htsjdk would encode: an error for what a BAM record
+    /// cannot hold.
+    pub fn raw_record(&self) -> Result<RawRecord, String> {
+        let cigar = self.cigar.as_deref().ok_or_else(|| {
+            format!(
+                "Malformed CIGAR string: {}",
+                String::from_utf8_lossy(&self.cigar_text)
+            )
+        })?;
+        let parsed = &self.parsed;
+        let bases: &[u8] = parsed.bases.as_deref().unwrap_or_default();
+        if parsed
+            .qualities
+            .as_ref()
+            .is_some_and(|q| q.len() != bases.len())
+            || !(0..=255).contains(&parsed.mapq)
+        {
+            return Err("a record a BAM cannot hold".to_owned());
+        }
+        RawRecord::from_fields(&Fields {
+            name: &parsed.name,
+            flags: parsed.flags as u16,
+            reference_id: parsed.reference.index(),
+            alignment_start: parsed.start,
+            mapping_quality: parsed.mapq as u8,
+            cigar,
+            mate_reference_id: parsed.mate.index(),
+            mate_alignment_start: parsed.mate_start,
+            template_length: parsed.template_length,
+            bases,
+            qualities: parsed.qualities.as_deref(),
+            tags: &parsed.tags,
+        })
+        .map_err(|error| error.to_string())
     }
 }

@@ -1,0 +1,2 @@
+WARNING::INVALID_DATE_STRING:File <path>, Error parsing SAM header. DT tag value 'notadate' is not parseable as a date. Line:
+@RG	ID:rg1	SM:s	PL:ILLUMINA	DT:notadate

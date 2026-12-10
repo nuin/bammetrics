@@ -257,3 +257,44 @@ fn the_header_must_say_coordinate() {
     }
     assert!(check_order(&parse("@HD\tVN:1.6\tSO:coordinate\n")).is_ok());
 }
+
+#[test]
+fn sam_nm_plain_and_bisulfite() {
+    let reference = b"ACGTCCGG";
+    let c_to_t = b"ATGTTTGG";
+    let cigar = [(8u32, M)];
+    // `bisulfite_nm` is `sam_nm` with the bisulfite comparison.
+    for read in [c_to_t.as_slice(), b"ACATCCAA", reference] {
+        for negative in [false, true] {
+            assert_eq!(
+                sam_nm(&cigar, read, reference, 1, negative, true),
+                bisulfite_nm(&cigar, read, reference, 1, negative)
+            );
+        }
+    }
+    // Plain: C to T is a mismatch on either strand; case and IUPAC by
+    // `basesEqual` (an `N` equals only `N`).
+    assert_eq!(sam_nm(&cigar, c_to_t, reference, 1, false, false), Ok(3));
+    assert_eq!(
+        sam_nm(&cigar, b"acgtccgg", reference, 1, true, false),
+        Ok(0)
+    );
+    assert_eq!(
+        sam_nm(&cigar, b"NCGTCCGG", reference, 1, false, false),
+        Ok(1)
+    );
+    // Indels add their lengths; a block past the contig end is htsjdk's throw.
+    assert_eq!(
+        sam_nm(
+            &[(4, M), (1, I), (4, M)],
+            b"ACGTAACGT",
+            b"ACGTACGT",
+            1,
+            false,
+            false
+        ),
+        Ok(1)
+    );
+    assert!(sam_nm(&cigar, reference, reference, 2, false, false).is_err());
+    assert!(sam_nm(&cigar, b"", reference, 1, false, false).is_err());
+}

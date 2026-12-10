@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+WARNING:E2_BASE_EQUALS_PRIMARY_BASE	1
+

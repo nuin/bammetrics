@@ -1,0 +1,1 @@
+ERROR::CG_TAG_FOUND_IN_ATTRIBUTES:Record 1, Read name r1, The CG Tag should only be used in BAM format to hold a large cigar. It was found containing the value: [I@<hash>

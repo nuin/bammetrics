@@ -25,6 +25,7 @@ pub fn decode_text_cigar(text: &[u8]) -> Result<Vec<CigarElement>, Crash> {
     let crash = |message: String| Crash {
         message,
         in_loop: false,
+        swallowable: false,
     };
     let pairs = parse_cigar(text).map_err(crash)?;
     pairs

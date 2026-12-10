@@ -1,130 +1,271 @@
-case	wave	rules	note
-clean_unpaired	29		clean
-clean_unmapped	29		clean
-clean_pair	29		clean
-flag_proper_pair_unpaired	29	INVALID_FLAG_PROPER_PAIR	
-flag_mate_unmapped_unpaired	29	INVALID_FLAG_MATE_UNMAPPED	
-flag_mate_neg_strand_unpaired	29	INVALID_FLAG_MATE_NEG_STRAND	
-flag_first_of_pair_unpaired	29	INVALID_FLAG_FIRST_OF_PAIR	
-flag_second_of_pair_unpaired	29	INVALID_FLAG_SECOND_OF_PAIR	
-flag_all_unpaired_bits	29	INVALID_FLAG_FIRST_OF_PAIR,INVALID_FLAG_MATE_NEG_STRAND,INVALID_FLAG_MATE_UNMAPPED,INVALID_FLAG_PROPER_PAIR,INVALID_FLAG_SECOND_OF_PAIR	
-mate_ref_index_unpaired	29	INVALID_MATE_REF_INDEX,INVALID_UNPAIRED_MATE_REFERENCE	
-mate_ref_index_unpaired_with_pos	29	INVALID_MATE_REF_INDEX,INVALID_UNPAIRED_MATE_REFERENCE	
-unaligned_mate_start_unpaired	29	INVALID_UNALIGNED_MATE_START	
-mapped_mate_without_mate_ref	29	INVALID_FLAG_MATE_UNMAPPED,MATE_NOT_FOUND	
-paired_not_first_or_second	29	MATES_ARE_SAME_END,PAIRED_READ_NOT_MARKED_AS_FIRST_OR_SECOND	
-mate_start_nonzero_mate_ref_star	29	INVALID_ALIGNMENT_START,INVALID_UNALIGNED_MATE_START,MATE_NOT_FOUND	
-mate_start_zero_mate_ref_set	29	INVALID_ALIGNMENT_START,MATE_NOT_FOUND	
-mate_start_past_mate_ref_end	29	INVALID_ALIGNMENT_START,MATE_NOT_FOUND	
-insert_size_min_int	29	INVALID_INSERT_SIZE	
-unmapped_secondary	29	INVALID_FLAG_NOT_PRIM_ALIGNMENT	
-unmapped_supplementary	29	INVALID_FLAG_SUPPLEMENTARY_ALIGNMENT	
-unmapped_mapq	29	INVALID_MAPPING_QUALITY	
-unmapped_all_three	29	INVALID_FLAG_NOT_PRIM_ALIGNMENT,INVALID_FLAG_SUPPLEMENTARY_ALIGNMENT,INVALID_MAPPING_QUALITY	
-unmapped_start_without_ref	29	INVALID_ALIGNMENT_START	
-unmapped_placed_past_end	29	INVALID_ALIGNMENT_START	
-unmapped_with_cigar	29		clean: an unmapped read skips validateCigar
-mapped_no_cigar	29	INVALID_CIGAR	
-mapped_no_ref	29	INVALID_FLAG_READ_UNMAPPED	
-mapped_no_ref_with_pos	29	INVALID_ALIGNMENT_START,INVALID_FLAG_READ_UNMAPPED	
-mapped_pos_zero	29	INVALID_ALIGNMENT_START	
-mapped_past_end	29	CIGAR_MAPS_OFF_REFERENCE,INVALID_ALIGNMENT_START	
-mapq_255	29		clean
-cigar_seq_length	29	MISMATCH_CIGAR_SEQ_LENGTH	
-qual_missing	29	QUALITY_NOT_STORED	
-qual_first_ff_only	29	QUALITY_NOT_STORED	
-empty_read_mapped	29	QUALITY_NOT_STORED	
-empty_read_unmapped	29	QUALITY_NOT_STORED	
-cigar_zero_length	29	INVALID_CIGAR	
-cigar_hard_clip_middle	29	INVALID_CIGAR	
-cigar_soft_clip_second	29	INVALID_CIGAR	
-cigar_soft_clip_second_last	29	INVALID_CIGAR	
-cigar_soft_clip_middle	29	INVALID_CIGAR	
-cigar_soft_clip_inside_hard_ok	29		clean
-cigar_soft_one_from_both_ends_ok	29		clean
-cigar_pad_end	29	INVALID_CIGAR	
-cigar_pad_not_between_real	29	INVALID_CIGAR	
-cigar_no_real_operator	29	INVALID_CIGAR	
-cigar_adjacent_insertions	29	ADJACENT_INDEL_IN_CIGAR	
-cigar_adjacent_deletions	29	ADJACENT_INDEL_IN_CIGAR	
-cigar_three_insertions	29	ADJACENT_INDEL_IN_CIGAR	
-cigar_insertion_then_deletion	29		clean
-cigar_maps_off_reference	29	CIGAR_MAPS_OFF_REFERENCE	
-cigar_bad_op_code_empty_seq	29	INVALID_CIGAR,QUALITY_NOT_STORED	
-cigar_bad_op_code_with_seq	29		crash
-cigar_two_errors	29	INVALID_CIGAR	
-mismatch_mate_start	29	MISMATCH_MATE_ALIGNMENT_START	
-mismatch_mate_neg_strand	29	MISMATCH_FLAG_MATE_NEG_STRAND	
-mismatch_mate_unmapped	29	MISMATCH_FLAG_MATE_UNMAPPED	
-mismatch_mate_cigar	29	MISMATCH_MATE_CIGAR_STRING	
-mate_cigar_matches	29		clean
-mate_cigar_mate_unmapped	29	MATE_CIGAR_STRING_INVALID_PRESENCE	
-mate_cigar_unpaired	29		clean: validateMateFields returns first for an unpaired read, site 994 unreachable
-mate_cigar_invalid_ops	29	INVALID_CIGAR,MISMATCH_MATE_CIGAR_STRING	
-mate_cigar_off_reference	29	CIGAR_MAPS_OFF_REFERENCE	
-mate_cigar_unparsable	29		crash
-mates_both_first	29	MATES_ARE_SAME_END	
-mates_both_second	29	MATES_ARE_SAME_END	
-mate_not_found	29	MATE_NOT_FOUND	
-mate_not_found_order	29	MATE_NOT_FOUND	
-mate_three_records	29	MATE_NOT_FOUND	
-mate_secondary_skipped	29		clean
-mate_neg_and_start	29	MISMATCH_FLAG_MATE_NEG_STRAND,MISMATCH_MATE_ALIGNMENT_START	
-record_numbers	29	INVALID_FLAG_FIRST_OF_PAIR,INVALID_FLAG_PROPER_PAIR	
-ref_id_out_of_range	29		crash
-ref_id_out_of_range_second	29		crash
-mate_ref_id_out_of_range	29		crash
-block_size_too_small	29		crash
-quality_format_high	29		clean: INVALID_QUALITY_FORMAT unreachable, the detector expects Standard
-quality_not_stored_cap	29	QUALITY_NOT_STORED	
-max_output_reached	29	INVALID_FLAG_PROPER_PAIR	
-mismatch_mate_ref_index	29	MISMATCH_MATE_REF_INDEX	
-mismatch_mate_ref_index_coord	29	MISMATCH_MATE_REF_INDEX	
-mate_not_found_coord	29	MATE_NOT_FOUND	
-no_eof_block	29	BAM_FILE_MISSING_TERMINATOR_BLOCK	
-truncated_block	29		crash
-truncated_record	29		crash
-empty_dictionary_mapped	30	INVALID_FLAG_READ_UNMAPPED,MISSING_SEQUENCE_DICTIONARY	
-no_hd_no_rg	30	MISSING_READ_GROUP,RECORD_MISSING_READ_GROUP	
-x_truncated_last_block	29	TRUNCATED_FILE	
-x_truncated_middle_block	29		crash
-x_bad_crc	29		crash
-x_block_size_after_one	29		crash
-x_block_size_after_three	29		crash
-x_cut_record_after_one	29		crash
-x_quality_93	29		clean
-x_quality_94	29		crash
-x_quality_100	29		crash
-x_quality_200	29		crash
-x_quality_mixed_low	29		clean
-x_mate_cigar_off_reference	29	CIGAR_MAPS_OFF_REFERENCE	
-x_mate_cigar_off_reference_lone	29	CIGAR_MAPS_OFF_REFERENCE,MATE_NOT_FOUND	
-x_mate_cigar_no_real_op	29	INVALID_CIGAR,MISMATCH_MATE_CIGAR_STRING	
-x_mate_cigar_star	29	MISMATCH_MATE_CIGAR_STRING	
-x_many_in_one_record	30	INVALID_CIGAR,INVALID_FLAG_PROPER_PAIR,QUALITY_NOT_STORED,RECORD_MISSING_READ_GROUP	
-x_many_in_one_unmapped	29	INVALID_ALIGNMENT_START,INVALID_FLAG_NOT_PRIM_ALIGNMENT,INVALID_FLAG_PROPER_PAIR,INVALID_INSERT_SIZE,INVALID_MAPPING_QUALITY,INVALID_UNALIGNED_MATE_START	
-x_wrong_bin	29		clean: the INVALID_INDEXING_BIN check is commented out in htsjdk 5.0.0
-x_empty_name	29	INVALID_FLAG_PROPER_PAIR	
-x_star_name	29	INVALID_FLAG_PROPER_PAIR	
-x_paired_unmapped_both_unplaced	29		clean
-x_mate_unmapped_pair_ok	29		clean
-x_insert_size_max_int	29		clean
-x_max_output_with_mates	29	INVALID_FLAG_PROPER_PAIR,MATE_NOT_FOUND	
-y_qns_after_100_clean	29		clean: QUALITY_NOT_STORED counts records 1 to 100
-y_qns_after_99_clean	29	QUALITY_NOT_STORED	
-y_qual_0x80	29		crash
-y_qual_ff_second	29		crash
-y_unmapped_bad_cigar_seq_len	29	MISMATCH_CIGAR_SEQ_LENGTH	
-y_negative_pos	29		clean
-y_negative_pos_unmapped	29	INVALID_ALIGNMENT_START	
-y_no_nm	30	MISSING_TAG_NM	
-y_no_nm_bad_cigar	30	INVALID_CIGAR	
-y_negative_mate_pos	29	MATE_NOT_FOUND	
-crash_flag_then_bad_op	29		crash: a throw inside isValid loses the record's isValid errors
-crash_quality_94_second	29	INVALID_FLAG_PROPER_PAIR	crash: the detector throws on record 2
-crash_cspi_put_twice	29		crash: CoordinateSortedPairInfoMap
-crash_tag_type	29		crash: an unknown tag type decodes inside SAMRecord.isValid (getAttribute RG)
-flag_bad_then_short	29		crash: record 2 fails to decode before record 1 is validated
-mate_not_found_unmatched3	29	MATE_NOT_FOUND	
-name_length_zero_tag_after	29		crash: l_read_name 0 (R23), only tag bytes after the fixed fields; Range [0, 0 + -1) out of bounds
-name_length_zero_cigar_after	29		crash: l_read_name 0 (R23), the CIGAR right after the fixed fields; Range [0, 0 + -1) out of bounds
+case	wave	input	args	rules	note
+clean_unpaired	29	clean_unpaired.bam			clean
+clean_unmapped	29	clean_unmapped.bam			clean
+clean_pair	29	clean_pair.bam			clean
+flag_proper_pair_unpaired	29	flag_proper_pair_unpaired.bam		INVALID_FLAG_PROPER_PAIR	
+flag_mate_unmapped_unpaired	29	flag_mate_unmapped_unpaired.bam		INVALID_FLAG_MATE_UNMAPPED	
+flag_mate_neg_strand_unpaired	29	flag_mate_neg_strand_unpaired.bam		INVALID_FLAG_MATE_NEG_STRAND	
+flag_first_of_pair_unpaired	29	flag_first_of_pair_unpaired.bam		INVALID_FLAG_FIRST_OF_PAIR	
+flag_second_of_pair_unpaired	29	flag_second_of_pair_unpaired.bam		INVALID_FLAG_SECOND_OF_PAIR	
+flag_all_unpaired_bits	29	flag_all_unpaired_bits.bam		INVALID_FLAG_FIRST_OF_PAIR,INVALID_FLAG_MATE_NEG_STRAND,INVALID_FLAG_MATE_UNMAPPED,INVALID_FLAG_PROPER_PAIR,INVALID_FLAG_SECOND_OF_PAIR	
+mate_ref_index_unpaired	29	mate_ref_index_unpaired.bam		INVALID_MATE_REF_INDEX,INVALID_UNPAIRED_MATE_REFERENCE	
+mate_ref_index_unpaired_with_pos	29	mate_ref_index_unpaired_with_pos.bam		INVALID_MATE_REF_INDEX,INVALID_UNPAIRED_MATE_REFERENCE	
+unaligned_mate_start_unpaired	29	unaligned_mate_start_unpaired.bam		INVALID_UNALIGNED_MATE_START	
+mapped_mate_without_mate_ref	29	mapped_mate_without_mate_ref.bam		INVALID_FLAG_MATE_UNMAPPED,MATE_NOT_FOUND	
+paired_not_first_or_second	29	paired_not_first_or_second.bam		MATES_ARE_SAME_END,PAIRED_READ_NOT_MARKED_AS_FIRST_OR_SECOND	
+mate_start_nonzero_mate_ref_star	29	mate_start_nonzero_mate_ref_star.bam		INVALID_ALIGNMENT_START,INVALID_UNALIGNED_MATE_START,MATE_NOT_FOUND	
+mate_start_zero_mate_ref_set	29	mate_start_zero_mate_ref_set.bam		INVALID_ALIGNMENT_START,MATE_NOT_FOUND	
+mate_start_past_mate_ref_end	29	mate_start_past_mate_ref_end.bam		INVALID_ALIGNMENT_START,MATE_NOT_FOUND	
+insert_size_min_int	29	insert_size_min_int.bam		INVALID_INSERT_SIZE	
+unmapped_secondary	29	unmapped_secondary.bam		INVALID_FLAG_NOT_PRIM_ALIGNMENT	
+unmapped_supplementary	29	unmapped_supplementary.bam		INVALID_FLAG_SUPPLEMENTARY_ALIGNMENT	
+unmapped_mapq	29	unmapped_mapq.bam		INVALID_MAPPING_QUALITY	
+unmapped_all_three	29	unmapped_all_three.bam		INVALID_FLAG_NOT_PRIM_ALIGNMENT,INVALID_FLAG_SUPPLEMENTARY_ALIGNMENT,INVALID_MAPPING_QUALITY	
+unmapped_start_without_ref	29	unmapped_start_without_ref.bam		INVALID_ALIGNMENT_START	
+unmapped_placed_past_end	29	unmapped_placed_past_end.bam		INVALID_ALIGNMENT_START	
+unmapped_with_cigar	29	unmapped_with_cigar.bam			clean: an unmapped read skips validateCigar
+mapped_no_cigar	29	mapped_no_cigar.bam		INVALID_CIGAR	
+mapped_no_ref	29	mapped_no_ref.bam		INVALID_FLAG_READ_UNMAPPED	
+mapped_no_ref_with_pos	29	mapped_no_ref_with_pos.bam		INVALID_ALIGNMENT_START,INVALID_FLAG_READ_UNMAPPED	
+mapped_pos_zero	29	mapped_pos_zero.bam		INVALID_ALIGNMENT_START	
+mapped_past_end	29	mapped_past_end.bam		CIGAR_MAPS_OFF_REFERENCE,INVALID_ALIGNMENT_START	
+mapq_255	29	mapq_255.bam			clean
+cigar_seq_length	29	cigar_seq_length.bam		MISMATCH_CIGAR_SEQ_LENGTH	
+qual_missing	29	qual_missing.bam		QUALITY_NOT_STORED	
+qual_first_ff_only	29	qual_first_ff_only.bam		QUALITY_NOT_STORED	
+empty_read_mapped	29	empty_read_mapped.bam		QUALITY_NOT_STORED	
+empty_read_unmapped	29	empty_read_unmapped.bam		QUALITY_NOT_STORED	
+cigar_zero_length	29	cigar_zero_length.bam		INVALID_CIGAR	
+cigar_hard_clip_middle	29	cigar_hard_clip_middle.bam		INVALID_CIGAR	
+cigar_soft_clip_second	29	cigar_soft_clip_second.bam		INVALID_CIGAR	
+cigar_soft_clip_second_last	29	cigar_soft_clip_second_last.bam		INVALID_CIGAR	
+cigar_soft_clip_middle	29	cigar_soft_clip_middle.bam		INVALID_CIGAR	
+cigar_soft_clip_inside_hard_ok	29	cigar_soft_clip_inside_hard_ok.bam			clean
+cigar_soft_one_from_both_ends_ok	29	cigar_soft_one_from_both_ends_ok.bam			clean
+cigar_pad_end	29	cigar_pad_end.bam		INVALID_CIGAR	
+cigar_pad_not_between_real	29	cigar_pad_not_between_real.bam		INVALID_CIGAR	
+cigar_no_real_operator	29	cigar_no_real_operator.bam		INVALID_CIGAR	
+cigar_adjacent_insertions	29	cigar_adjacent_insertions.bam		ADJACENT_INDEL_IN_CIGAR	
+cigar_adjacent_deletions	29	cigar_adjacent_deletions.bam		ADJACENT_INDEL_IN_CIGAR	
+cigar_three_insertions	29	cigar_three_insertions.bam		ADJACENT_INDEL_IN_CIGAR	
+cigar_insertion_then_deletion	29	cigar_insertion_then_deletion.bam			clean
+cigar_maps_off_reference	29	cigar_maps_off_reference.bam		CIGAR_MAPS_OFF_REFERENCE	
+cigar_bad_op_code_empty_seq	29	cigar_bad_op_code_empty_seq.bam		INVALID_CIGAR,QUALITY_NOT_STORED	
+cigar_bad_op_code_with_seq	29	cigar_bad_op_code_with_seq.bam			crash
+cigar_two_errors	29	cigar_two_errors.bam		INVALID_CIGAR	
+mismatch_mate_start	29	mismatch_mate_start.bam		MISMATCH_MATE_ALIGNMENT_START	
+mismatch_mate_neg_strand	29	mismatch_mate_neg_strand.bam		MISMATCH_FLAG_MATE_NEG_STRAND	
+mismatch_mate_unmapped	29	mismatch_mate_unmapped.bam		MISMATCH_FLAG_MATE_UNMAPPED	
+mismatch_mate_cigar	29	mismatch_mate_cigar.bam		MISMATCH_MATE_CIGAR_STRING	
+mate_cigar_matches	29	mate_cigar_matches.bam			clean
+mate_cigar_mate_unmapped	29	mate_cigar_mate_unmapped.bam		MATE_CIGAR_STRING_INVALID_PRESENCE	
+mate_cigar_unpaired	29	mate_cigar_unpaired.bam			clean: validateMateFields returns first for an unpaired read, site 994 unreachable
+mate_cigar_invalid_ops	29	mate_cigar_invalid_ops.bam		INVALID_CIGAR,MISMATCH_MATE_CIGAR_STRING	
+mate_cigar_off_reference	29	mate_cigar_off_reference.bam		CIGAR_MAPS_OFF_REFERENCE	
+mate_cigar_unparsable	29	mate_cigar_unparsable.bam			crash
+mates_both_first	29	mates_both_first.bam		MATES_ARE_SAME_END	
+mates_both_second	29	mates_both_second.bam		MATES_ARE_SAME_END	
+mate_not_found	29	mate_not_found.bam		MATE_NOT_FOUND	
+mate_not_found_order	29	mate_not_found_order.bam		MATE_NOT_FOUND	
+mate_three_records	29	mate_three_records.bam		MATE_NOT_FOUND	
+mate_secondary_skipped	29	mate_secondary_skipped.bam			clean
+mate_neg_and_start	29	mate_neg_and_start.bam		MISMATCH_FLAG_MATE_NEG_STRAND,MISMATCH_MATE_ALIGNMENT_START	
+record_numbers	29	record_numbers.bam		INVALID_FLAG_FIRST_OF_PAIR,INVALID_FLAG_PROPER_PAIR	
+ref_id_out_of_range	29	ref_id_out_of_range.bam			crash
+ref_id_out_of_range_second	29	ref_id_out_of_range_second.bam			crash
+mate_ref_id_out_of_range	29	mate_ref_id_out_of_range.bam			crash
+block_size_too_small	29	block_size_too_small.bam			crash
+quality_format_high	29	quality_format_high.bam			clean: INVALID_QUALITY_FORMAT unreachable, the detector expects Standard
+quality_not_stored_cap	29	quality_not_stored_cap.bam		QUALITY_NOT_STORED	
+max_output_reached	29	max_output_reached.bam		INVALID_FLAG_PROPER_PAIR	
+mismatch_mate_ref_index	29	mismatch_mate_ref_index.bam		MISMATCH_MATE_REF_INDEX	
+mismatch_mate_ref_index_coord	29	mismatch_mate_ref_index_coord.bam		MISMATCH_MATE_REF_INDEX	
+mate_not_found_coord	29	mate_not_found_coord.bam		MATE_NOT_FOUND	
+no_eof_block	29	no_eof_block.bam		BAM_FILE_MISSING_TERMINATOR_BLOCK	
+truncated_block	29	truncated_block.bam			crash
+truncated_record	29	truncated_record.bam			crash
+empty_dictionary_mapped	30	empty_dictionary_mapped.bam		INVALID_FLAG_READ_UNMAPPED,MISSING_SEQUENCE_DICTIONARY	
+no_hd_no_rg	30	no_hd_no_rg.bam		MISSING_READ_GROUP,RECORD_MISSING_READ_GROUP	
+x_truncated_last_block	29	x_truncated_last_block.bam		TRUNCATED_FILE	
+x_truncated_middle_block	29	x_truncated_middle_block.bam			crash
+x_bad_crc	29	x_bad_crc.bam			crash
+x_block_size_after_one	29	x_block_size_after_one.bam			crash
+x_block_size_after_three	29	x_block_size_after_three.bam			crash
+x_cut_record_after_one	29	x_cut_record_after_one.bam			crash
+x_quality_93	29	x_quality_93.bam			clean
+x_quality_94	29	x_quality_94.bam			crash
+x_quality_100	29	x_quality_100.bam			crash
+x_quality_200	29	x_quality_200.bam			crash
+x_quality_mixed_low	29	x_quality_mixed_low.bam			clean
+x_mate_cigar_off_reference	29	x_mate_cigar_off_reference.bam		CIGAR_MAPS_OFF_REFERENCE	
+x_mate_cigar_off_reference_lone	29	x_mate_cigar_off_reference_lone.bam		CIGAR_MAPS_OFF_REFERENCE,MATE_NOT_FOUND	
+x_mate_cigar_no_real_op	29	x_mate_cigar_no_real_op.bam		INVALID_CIGAR,MISMATCH_MATE_CIGAR_STRING	
+x_mate_cigar_star	29	x_mate_cigar_star.bam		MISMATCH_MATE_CIGAR_STRING	
+x_many_in_one_record	30	x_many_in_one_record.bam		INVALID_CIGAR,INVALID_FLAG_PROPER_PAIR,QUALITY_NOT_STORED,RECORD_MISSING_READ_GROUP	
+x_many_in_one_unmapped	29	x_many_in_one_unmapped.bam		INVALID_ALIGNMENT_START,INVALID_FLAG_NOT_PRIM_ALIGNMENT,INVALID_FLAG_PROPER_PAIR,INVALID_INSERT_SIZE,INVALID_MAPPING_QUALITY,INVALID_UNALIGNED_MATE_START	
+x_wrong_bin	29	x_wrong_bin.bam			clean: the INVALID_INDEXING_BIN check is commented out in htsjdk 5.0.0
+x_empty_name	29	x_empty_name.bam		INVALID_FLAG_PROPER_PAIR	
+x_star_name	29	x_star_name.bam		INVALID_FLAG_PROPER_PAIR	
+x_paired_unmapped_both_unplaced	29	x_paired_unmapped_both_unplaced.bam			clean
+x_mate_unmapped_pair_ok	29	x_mate_unmapped_pair_ok.bam			clean
+x_insert_size_max_int	29	x_insert_size_max_int.bam			clean
+x_max_output_with_mates	29	x_max_output_with_mates.bam		INVALID_FLAG_PROPER_PAIR,MATE_NOT_FOUND	
+y_qns_after_100_clean	29	y_qns_after_100_clean.bam			clean: QUALITY_NOT_STORED counts records 1 to 100
+y_qns_after_99_clean	29	y_qns_after_99_clean.bam		QUALITY_NOT_STORED	
+y_qual_0x80	29	y_qual_0x80.bam			crash
+y_qual_ff_second	29	y_qual_ff_second.bam			crash
+y_unmapped_bad_cigar_seq_len	29	y_unmapped_bad_cigar_seq_len.bam		MISMATCH_CIGAR_SEQ_LENGTH	
+y_negative_pos	29	y_negative_pos.bam			clean
+y_negative_pos_unmapped	29	y_negative_pos_unmapped.bam		INVALID_ALIGNMENT_START	
+y_no_nm	30	y_no_nm.bam		MISSING_TAG_NM	
+y_no_nm_bad_cigar	30	y_no_nm_bad_cigar.bam		INVALID_CIGAR	
+y_negative_mate_pos	29	y_negative_mate_pos.bam		MATE_NOT_FOUND	
+crash_flag_then_bad_op	29	crash_flag_then_bad_op.bam			crash: a throw inside isValid loses the record's isValid errors
+crash_quality_94_second	29	crash_quality_94_second.bam		INVALID_FLAG_PROPER_PAIR	crash: the detector throws on record 2
+crash_cspi_put_twice	29	crash_cspi_put_twice.bam			crash: CoordinateSortedPairInfoMap
+crash_tag_type	29	crash_tag_type.bam			crash: an unknown tag type decodes inside SAMRecord.isValid (getAttribute RG)
+flag_bad_then_short	29	flag_bad_then_short.bam			crash: record 2 fails to decode before record 1 is validated
+mate_not_found_unmatched3	29	mate_not_found_unmatched3.bam		MATE_NOT_FOUND	
+name_length_zero_tag_after	29	name_length_zero_tag_after.bam			crash: l_read_name 0 (R23), only tag bytes after the fixed fields; Range [0, 0 + -1) out of bounds
+name_length_zero_cigar_after	29	name_length_zero_cigar_after.bam			crash: l_read_name 0 (R23), the CIGAR right after the fixed fields; Range [0, 0 + -1) out of bounds
+h_clean	30	h_clean.bam			clean
+h_unrecognized_type	30	h_unrecognized_type.bam		UNRECOGNIZED_HEADER_TYPE	
+h_unrecognized_lower	30	h_unrecognized_lower.bam		UNRECOGNIZED_HEADER_TYPE	
+h_poorly_formatted	30	h_poorly_formatted.bam		POORLY_FORMATTED_HEADER_TAG	
+h_trailing_tab	30	h_trailing_tab.bam			clean
+h_multiply_defined	30	h_multiply_defined.bam		HEADER_TAG_MULTIPLY_DEFINED	
+h_same_value_twice	30	h_same_value_twice.bam			clean
+h_invalid_key	30	h_invalid_key.bam		HEADER_TAG_INVALID_KEY	
+h_one_char_key	30	h_one_char_key.bam		HEADER_TAG_INVALID_KEY	
+h_colon_in_value	30	h_colon_in_value.bam			clean
+h_sq_missing_ln	30	h_sq_missing_ln.bam		HEADER_RECORD_MISSING_REQUIRED_TAG	
+h_sq_missing_sn	30	h_sq_missing_sn.bam		HEADER_RECORD_MISSING_REQUIRED_TAG	
+h_rg_missing_id	30	h_rg_missing_id.bam		HEADER_RECORD_MISSING_REQUIRED_TAG,MISSING_READ_GROUP	
+h_rg_missing_sm	30	h_rg_missing_sm.bam		HEADER_RECORD_MISSING_REQUIRED_TAG	
+h_pg_missing_id	30	h_pg_missing_id.bam		HEADER_RECORD_MISSING_REQUIRED_TAG	
+h_hd_missing_vn	30	h_hd_missing_vn.bam		HEADER_RECORD_MISSING_REQUIRED_TAG	
+h_hd_vn_bad	30	h_hd_vn_bad.bam		INVALID_VERSION_NUMBER	
+h_hd_vn_empty	30	h_hd_vn_empty.bam		HEADER_RECORD_MISSING_REQUIRED_TAG,POORLY_FORMATTED_HEADER_TAG	
+h_no_hd	30	h_no_hd.bam			clean
+h_so_bad	30	h_so_bad.bam			clean
+h_go_bad	30	h_go_bad.bam		HEADER_TAG_NON_CONFORMING_VALUE	
+h_pi_bad	30	h_pi_bad.bam		INVALID_PREDICTED_MEDIAN_INSERT_SIZE	
+h_dt_bad	30	h_dt_bad.bam		INVALID_DATE_STRING	
+h_dt_good	30	h_dt_good.bam			clean
+h_long_ref	30	h_long_ref.bam		REF_SEQ_TOO_LONG_FOR_BAI	
+h_long_ref_edge	30	h_long_ref_edge.bam			clean
+h_long_ref_two	30	h_long_ref_two.bam		REF_SEQ_TOO_LONG_FOR_BAI	
+h_no_rg	30	h_no_rg.bam		MISSING_READ_GROUP	
+h_dup_rg	30	h_dup_rg.bam		DUPLICATE_READ_GROUP_ID	
+h_dup_rg_three	30	h_dup_rg_three.bam		DUPLICATE_READ_GROUP_ID	
+h_rg_no_pl	30	h_rg_no_pl.bam		MISSING_PLATFORM_VALUE	
+h_rg_pl_empty	30	h_rg_pl_empty.bam		MISSING_PLATFORM_VALUE,POORLY_FORMATTED_HEADER_TAG	
+h_rg_pl_bad	30	h_rg_pl_bad.bam		INVALID_PLATFORM_VALUE	
+h_rg_pl_lower	30	h_rg_pl_lower.bam			clean
+h_dup_pg	30	h_dup_pg.bam			crash
+h_dup_pg_two_rgs	30	h_dup_pg_two_rgs.bam		DUPLICATE_READ_GROUP_ID,INVALID_PLATFORM_VALUE,MISSING_PLATFORM_VALUE	
+h_many	30	h_many.bam		DUPLICATE_READ_GROUP_ID,HEADER_RECORD_MISSING_REQUIRED_TAG,HEADER_TAG_NON_CONFORMING_VALUE,INVALID_DATE_STRING,INVALID_PLATFORM_VALUE,INVALID_PREDICTED_MEDIAN_INSERT_SIZE,INVALID_VERSION_NUMBER,MISSING_PLATFORM_VALUE,REF_SEQ_TOO_LONG_FOR_BAI,UNRECOGNIZED_HEADER_TYPE	
+h_then_record	30	h_then_record.bam		HEADER_TAG_NON_CONFORMING_VALUE,INVALID_FLAG_PROPER_PAIR	
+h_text_dict_empty_binary_one	30	h_text_dict_empty_binary_one.bam			clean
+h_line_three_errors	30	h_line_three_errors.bam		HEADER_TAG_INVALID_KEY,HEADER_TAG_MULTIPLY_DEFINED,POORLY_FORMATTED_HEADER_TAG	
+h_sq_ln_text	30	h_sq_ln_text.bam			crash
+h_sq_ln_negative	30	h_sq_ln_negative.bam			clean
+h_text_binary_name_differs	30	h_text_binary_name_differs.bam			crash
+h_no_eof_and_header	30	h_no_eof_and_header.bam		BAM_FILE_MISSING_TERMINATOR_BLOCK,HEADER_TAG_NON_CONFORMING_VALUE	
+h_long_ref_alt_order	30	h_long_ref_alt_order.bam		REF_SEQ_TOO_LONG_FOR_BAI	alternate names in file order, a repeated name once (LinkedHashSet)
+r_rg_not_found	30	r_rg_not_found.bam		READ_GROUP_NOT_FOUND,RECORD_MISSING_READ_GROUP	
+r_rg_missing	30	r_rg_missing.bam		RECORD_MISSING_READ_GROUP	
+r_rg_missing_unmapped	30	r_rg_missing_unmapped.bam		RECORD_MISSING_READ_GROUP	
+r_rg_int	30	r_rg_int.bam			crash
+r_order_coord	30	r_order_coord.bam		RECORD_OUT_OF_ORDER	
+r_order_coord_unmapped_first	30	r_order_coord_unmapped_first.bam		RECORD_OUT_OF_ORDER	
+r_order_coord_three	30	r_order_coord_three.bam		RECORD_OUT_OF_ORDER	
+r_order_qname	30	r_order_qname.bam		RECORD_OUT_OF_ORDER	
+r_order_qname_natural	30	r_order_qname_natural.bam			clean
+r_order_unknown	30	r_order_unknown.bam			clean
+r_order_so_bogus	30	r_order_so_bogus.bam			clean
+r_order_duplicate	30	r_order_duplicate.bam		RECORD_OUT_OF_ORDER	
+r_order_duplicate_unscored	30	r_order_duplicate_unscored.bam		MATE_NOT_FOUND	fileOrderCompare scores nothing: no crash
+r_nm_wrong	30	r_nm_wrong.bam			clean
+r_nm_mismatch_base	30	r_nm_mismatch_base.bam			clean
+r_nm_bisulfite	30	r_nm_bisulfite.bam			clean
+r_nm_bisulfite_rev	30	r_nm_bisulfite_rev.bam			clean
+r_nm_type_z	30	r_nm_type_z.bam			crash
+r_nm_unmapped_none	30	r_nm_unmapped_none.bam			clean
+r_nm_with_indel	30	r_nm_with_indel.bam			clean
+r_e2_len	30	r_e2_len.bam			clean
+r_e2_equal	30	r_e2_equal.bam			clean
+r_e2_no_call	30	r_e2_no_call.bam			clean
+r_e2_lower	30	r_e2_lower.bam			clean
+r_e2_short_equal	30	r_e2_short_equal.bam			clean
+r_u2_len	30	r_u2_len.bam			clean
+r_tag_too_large	30	r_tag_too_large.bam		TAG_VALUE_TOO_LARGE	
+r_tag_max_int	30	r_tag_max_int.bam			clean
+r_dup_tag	30	r_dup_tag.bam			clean
+r_dup_tag_three	30	r_dup_tag_three.bam			clean
+r_dup_rg_tag	30	r_dup_rg_tag.bam		READ_GROUP_NOT_FOUND,RECORD_MISSING_READ_GROUP	
+r_cg_z	30	r_cg_z.bam		CG_TAG_FOUND_IN_ATTRIBUTES	
+r_cg_b	30	r_cg_b.bam		CG_TAG_FOUND_IN_ATTRIBUTES	
+r_all_steps	30	r_all_steps.bam		CG_TAG_FOUND_IN_ATTRIBUTES,MISSING_TAG_NM,READ_GROUP_NOT_FOUND,RECORD_MISSING_READ_GROUP,RECORD_OUT_OF_ORDER,TAG_VALUE_TOO_LARGE	
+r_nm_type_z_out_of_order	30	r_nm_type_z_out_of_order.bam		RECORD_OUT_OF_ORDER	crash
+r_nm_walker_back	30	r_nm_walker_back.bam			clean
+r_nm_walker_back_coord	30	r_nm_walker_back_coord.bam		RECORD_OUT_OF_ORDER	
+r_rg_no_header_rgs	30	r_rg_no_header_rgs.bam		MISSING_READ_GROUP,READ_GROUP_NOT_FOUND,RECORD_MISSING_READ_GROUP	
+r_nm_too_large	30	r_nm_too_large.bam			crash
+r_nm_float	30	r_nm_float.bam			clean
+r_nm_mapped_star@ref	30	r_nm_mapped_star.bam	R=ref.fa	INVALID_FLAG_READ_UNMAPPED	crash: the walker holds no contig -1
+s_clean	30	s_clean.sam			clean
+s_header_errors	30	s_header_errors.sam		HEADER_TAG_NON_CONFORMING_VALUE,INVALID_PREDICTED_MEDIAN_INSERT_SIZE	
+s_header_line_numbers	30	s_header_line_numbers.sam		UNRECOGNIZED_HEADER_TYPE	
+s_mapq_300	30	s_mapq_300.sam		INVALID_MAPPING_QUALITY	
+s_unknown_rname	30	s_unknown_rname.sam		INVALID_REFERENCE_INDEX	
+s_unknown_mate_rname	30	s_unknown_mate_rname.sam		INVALID_REFERENCE_INDEX,MATE_NOT_FOUND,PAIRED_READ_NOT_MARKED_AS_FIRST_OR_SECOND	
+s_qual_short	30	s_qual_short.sam		MISMATCH_READ_LENGTH_AND_QUALS_LENGTH,MISMATCH_SEQ_QUAL_LENGTH	
+s_not_enough_fields_first	30	s_not_enough_fields_first.sam			crash
+s_not_enough_fields_third	30	s_not_enough_fields_third.sam		INVALID_REFERENCE_INDEX	crash
+s_bad_pos	30	s_bad_pos.sam			crash
+s_bad_flag	30	s_bad_flag.sam			clean
+s_dup_tag	30	s_dup_tag.sam			clean
+s_tag_too_large	30	s_tag_too_large.sam		TAG_VALUE_TOO_LARGE	
+s_cg_z	30	s_cg_z.sam		CG_TAG_FOUND_IN_ATTRIBUTES	
+s_cg_b	30	s_cg_b.sam		CG_TAG_FOUND_IN_ATTRIBUTES	
+s_bad_tag	30	s_bad_tag.sam			clean
+s_rg_not_found	30	s_rg_not_found.sam		READ_GROUP_NOT_FOUND,RECORD_MISSING_READ_GROUP	
+s_unknown_rname_second	30	s_unknown_rname_second.sam		INVALID_REFERENCE_INDEX	
+s_no_nm	30	s_no_nm.sam		MISSING_TAG_NM	
+s_crlf	30	s_crlf.sam			clean
+s_header_only	30	s_header_only.sam			clean
+s_dup_pg	30	s_dup_pg.sam			crash
+s_order_coord2	30	s_order_coord2.sam		INVALID_REFERENCE_INDEX	
+s_empty_dict_mapped	30	s_empty_dict_mapped.sam		MISSING_SEQUENCE_DICTIONARY	
+s_tag_too_small	30	s_tag_too_small.sam			clean
+s_header_after_co_errors	30	s_header_after_co_errors.sam		INVALID_PLATFORM_VALUE,INVALID_PREDICTED_MEDIAN_INSERT_SIZE	
+s_order_coord	30	s_order_coord.sam		RECORD_OUT_OF_ORDER	
+s_order_qname	30	s_order_qname.sam		RECORD_OUT_OF_ORDER	
+s_e2_u2	30	s_e2_u2.sam			clean
+s_nm_float	30	s_nm_float.sam			clean
+s_gz_header_errors	30	s_gz_header_errors.sam.gz		HEADER_TAG_NON_CONFORMING_VALUE,INVALID_PREDICTED_MEDIAN_INSERT_SIZE	the s_header_errors report from gzip
+s_bgzf_header_errors	30	s_bgzf_header_errors.sam.gz		HEADER_TAG_NON_CONFORMING_VALUE,INVALID_PREDICTED_MEDIAN_INSERT_SIZE	the s_header_errors report from BGZF
+s_gz_truncated	30	s_gz_truncated.sam.gz		INVALID_REFERENCE_INDEX	crash: a cut gzip member ends with no line
+h_clean@ref	30	h_clean.bam	R=ref.fa		clean
+h_clean@ref_long	30	h_clean.bam	R=ref_long.fa	MISMATCH_FILE_SEQ_DICT	
+r_nm_wrong@ref	30	r_nm_wrong.bam	R=ref.fa	INVALID_TAG_NM	
+r_nm_wrong@ref_long	30	r_nm_wrong.bam	R=ref_long.fa	INVALID_TAG_NM,MISMATCH_FILE_SEQ_DICT	
+r_nm_wrong@ref_nodict	30	r_nm_wrong.bam	R=ref_nodict.fa	INVALID_TAG_NM	
+r_nm_mismatch_base@ref	30	r_nm_mismatch_base.bam	R=ref.fa	INVALID_TAG_NM	
+r_nm_mismatch_base@ref_bis	30	r_nm_mismatch_base.bam	R=ref.fa IS_BISULFITE_SEQUENCED=true	INVALID_TAG_NM	
+r_nm_bisulfite@ref	30	r_nm_bisulfite.bam	R=ref.fa	INVALID_TAG_NM	
+r_nm_bisulfite@ref_bis	30	r_nm_bisulfite.bam	R=ref.fa IS_BISULFITE_SEQUENCED=true		clean
+r_nm_bisulfite_rev@ref	30	r_nm_bisulfite_rev.bam	R=ref.fa	INVALID_TAG_NM	
+r_nm_bisulfite_rev@ref_bis	30	r_nm_bisulfite_rev.bam	R=ref.fa IS_BISULFITE_SEQUENCED=true		clean
+r_nm_type_z@ref	30	r_nm_type_z.bam	R=ref.fa		crash
+r_nm_with_indel@ref	30	r_nm_with_indel.bam	R=ref.fa	INVALID_TAG_NM	
+r_all_steps@ref	30	r_all_steps.bam	R=ref.fa	CG_TAG_FOUND_IN_ATTRIBUTES,INVALID_TAG_NM,MISSING_TAG_NM,READ_GROUP_NOT_FOUND,RECORD_MISSING_READ_GROUP,RECORD_OUT_OF_ORDER,TAG_VALUE_TOO_LARGE	
+s_clean@ref	30	s_clean.sam	R=ref.fa		clean
+s_no_nm@ref	30	s_no_nm.sam	R=ref.fa	MISSING_TAG_NM	
+s_nm_float@ref	30	s_nm_float.sam	R=ref.fa	INVALID_TAG_NM	
+r_nm_float@ref	30	r_nm_float.bam	R=ref.fa	INVALID_TAG_NM	
+h_many@mo2	30	h_many.bam	MAX_OUTPUT=2	HEADER_TAG_NON_CONFORMING_VALUE,UNRECOGNIZED_HEADER_TYPE	
+r_nm_walker_back@ref	30	r_nm_walker_back.bam	R=ref2.fa	INVALID_TAG_NM	crash
+r_nm_walker_back_coord@ref	30	r_nm_walker_back_coord.bam	R=ref2.fa	INVALID_TAG_NM,RECORD_OUT_OF_ORDER	
+r_nm_type_z_out_of_order@ref	30	r_nm_type_z_out_of_order.bam	R=ref2.fa	INVALID_TAG_NM,MISMATCH_FILE_SEQ_DICT,RECORD_OUT_OF_ORDER	crash

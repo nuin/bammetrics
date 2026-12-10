@@ -150,6 +150,7 @@ fn crash(message: &str, in_loop: bool) -> Crash {
     Crash {
         message: message.to_owned(),
         in_loop,
+        swallowable: false,
     }
 }
 
@@ -163,7 +164,7 @@ fn clean_records_in_order() {
     let scratch = Scratch::new("clean");
     let path = scratch.file("in.bam", &bam.bytes());
     let (mut reader, opened) = Reader::open(&path).expect("opened");
-    assert_eq!(opened.sort_order.as_deref(), Some("unsorted"));
+    assert_eq!(opened.sort_order, crate::interval_ops::SortOrder::Unsorted);
     assert_eq!(opened.dictionary.names, ["chr1"]);
     assert_eq!(opened.dictionary.lengths, [1000]);
     let mut seen = Vec::new();
@@ -632,6 +633,8 @@ fn uri_percent_encoded() {
 }
 
 #[test]
+/// The BAM reader refuses what holds no BAM; `validate` routes SAM text to
+/// `sam_input` before it (R24).
 fn sam_and_cram_refused() {
     let scratch = Scratch::new("kinds");
     let refused = |path: &Path| match Reader::open(path) {
@@ -651,7 +654,7 @@ fn sam_and_cram_refused() {
     assert_eq!(refused(&bgzf_sam), KIND_REFUSAL);
     assert_eq!(
         KIND_REFUSAL,
-        "validate_sam reads a BAM in 0.46.0: SAM text arrives in W30, CRAM in W31"
+        "validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31"
     );
     match Reader::open(&scratch.0.join("missing.bam")) {
         Err(OpenFailure::Crash(c)) => {
@@ -667,16 +670,20 @@ fn sam_and_cram_refused() {
 }
 
 #[test]
-fn header_refused_names_w30() {
-    let scratch = Scratch::new("header_w30");
+fn header_decoded_as_htsjdk_decodes_it() {
+    let scratch = Scratch::new("header_codec");
+    // `@SQ` without `LN` is a codec error and the line is dropped: the
+    // binary reference becomes the header's dictionary.
     let bam = RawBam::new("@HD\tVN:1.6\n@SQ\tSN:chr1\n", &REFS).record(named("a"));
     let path = scratch.file("in.bam", &bam.bytes());
     match Reader::open(&path) {
-        Err(OpenFailure::Refused(text)) => assert!(
-            text.starts_with("validate_sam reads this header from W30 on: "),
-            "{text}"
-        ),
-        other => panic!("{:?}", other.map(|(_, o)| o.sort_order)),
+        Ok((_, opened)) => {
+            assert_eq!(opened.header.codec.len(), 1);
+            assert_eq!(opened.header.codec[0].reason(), "@SQ line missing LN tag");
+            assert_eq!(opened.header.header.sequences.len(), 1);
+            assert_eq!(opened.header.header.sequences[0].name, "chr1");
+        }
+        Err(other) => panic!("{other:?}"),
     }
     // A text dictionary that is not the binary one is htsjdk's own failure.
     let bam = RawBam::new(HEADER, &[("chr2", 1000)]).record(named("a"));

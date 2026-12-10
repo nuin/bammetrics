@@ -1,0 +1,1 @@
+WARNING::MISSING_TAG_NM:Record 1, Read name r1, NM tag (nucleotide differences) is missing

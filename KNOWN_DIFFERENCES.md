@@ -2549,6 +2549,42 @@ yet is listed here.
 - The SAM text parser of the other tools no longer reports `Padding operator not valid at
   start of CIGAR`, which htsjdk 5.0.0 removed (D526).
 
+## ValidateSamFile part 2 (wave W30)
+
+Decision numbers are the rows of docs/07 (D532 to D548). The core example `validate_sam`
+now equals Picard 3.5.0 byte for byte in the report and in the exit status on all 270
+cases of `tests/data/validate_sam` (146 tagged `wave = 30`), in `MODE=VERBOSE` and
+`MODE=SUMMARY` (D545), with the header, read-group, program-record, sort-order and tag
+rules, SAM text, `R=` and `IS_BISULFITE_SEQUENCED`. The three bullets about input kinds and
+options in the W29 section above are superseded by this section: SAM text, `R` and
+`IS_BISULFITE_SEQUENCED` are read (D543); CRAM, `VALIDATE_INDEX` and
+`INDEX_VALIDATION_STRINGENCY` exit 1 naming W31. Still not registered: W31 makes it tool 114.
+
+- An array tag value prints `[I@0` (or `[B@0`, `[S@0`, `[F@0`) where Picard prints the
+  identity hash of the Java array (`CG:B:I` raises `CG_TAG_FOUND_IN_ATTRIBUTES` with such a
+  value). The expected files hold `[I@<hash>` and the gates rewrite both sides to it
+  (D539).
+- `REFERENCE_SEQUENCE` needs the `.fai` beside the FASTA (and the `.gzi` of a BGZF FASTA),
+  as every reference-reading tool here does. A FASTA with no index exits 1 with a sentence;
+  Picard reads it in order and checks NM (D542). Owner question 1.
+- An exit 255 at open (a duplicate `@PG` ID, a non-numeric `@SQ` `LN`, a text dictionary
+  that differs from the binary one) leaves no `OUTPUT` file, as an exit 255 in the loop does
+  (D515, D533); Picard leaves an empty file at that path. Owner question 2.
+- The `File <path>, ` slot is written for BAM header codec errors only, as Picard writes it;
+  the corpus holds `<path>` for the path of the probe machine (D534).
+- Picard's stderr text for the walker's `SAMException`s, a cut gzip member and the other
+  crashes is not printed, as in W29; the lines printed before the exception and the exit
+  status are equal (D514, D547).
+- The header decoder caps a header at 8,000,000 lines and fields and keeps at most
+  1,000,000 codec errors; the next one exits 255. Picard has no cap (D532).
+- `DUPLICATE_SAM_TAG`, `DUPLICATE_PROGRAM_GROUP_ID`, `MISSING_VERSION_NUMBER`, the `SO`
+  site of `HEADER_TAG_NON_CONFORMING_VALUE` and `READ_GROUP_NOT_FOUND` at
+  `SamFileValidator` 393 cannot be raised by htsjdk 5.0.0 and are listed with their reason
+  in `UNREACHABLE30` (D544).
+- A mapped first-of-pair record with a mapped mate and no `MC` under `SO:duplicate` exits
+  255 at its first comparison, as Picard does; a `CG` sentinel record under `SO:duplicate`
+  compares the stored CIGAR where htsjdk compares the `CG` one (no fixture).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

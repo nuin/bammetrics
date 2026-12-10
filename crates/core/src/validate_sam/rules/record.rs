@@ -18,6 +18,7 @@ pub const PAIRED: u16 = 0x1;
 pub const PROPER_PAIR: u16 = 0x2;
 pub const UNMAPPED: u16 = 0x4;
 pub const MATE_UNMAPPED: u16 = 0x8;
+pub const REVERSE: u16 = 0x10;
 pub const MATE_REVERSE: u16 = 0x20;
 pub const FIRST: u16 = 0x40;
 pub const SECOND: u16 = 0x80;
@@ -136,7 +137,7 @@ pub fn is_valid(
         if r.mapq() >= 256 {
             errors.push(Type::INVALID_MAPPING_QUALITY, "MAPQ should be < 256.")?;
         }
-        if r.cigar_len() == 0 {
+        if r.cigar_len()? == 0 {
             errors.push(
                 Type::INVALID_CIGAR,
                 "CIGAR should have > zero elements for mapped read.",

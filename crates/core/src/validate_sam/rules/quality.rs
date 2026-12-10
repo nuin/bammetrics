@@ -63,6 +63,7 @@ impl QualityChecks {
             Some(score) => Err(Crash {
                 message: format!("Cannot encode phred score: {score}"),
                 in_loop: false,
+                swallowable: false,
             }),
         }
     }

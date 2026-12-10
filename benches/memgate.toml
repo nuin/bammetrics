@@ -2163,3 +2163,18 @@ needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/va
 max_rss_mib = 320
 max_seconds = 60
 spill_dir = "{out}/tmp"
+
+# ValidateSamFile part 2 (wave W30, docs/07 D546): the same 200,000 records as SAM text,
+# through the text reader of the core example (one record line at a time, the mate map as for
+# the BAM). The example alone peaks at 28.9 MiB (three runs: 28.9, 28.1 and 28.8); the limit is
+# 8 times that, rounded up to 256 MiB, which also covers the Python generator in the same
+# shell. Exit 2 (errors found), the report the BAM's.
+[[command]]
+name = "validate-sam example many sam text fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_validate_sam_fixtures.py --many 200000 {out} && \"$(dirname {bin})/examples/validate_sam\" I={out}/many_unsorted.sam MODE=SUMMARY > /dev/null; test $? -eq 2",
+]
+needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
+max_rss_mib = 256
+max_seconds = 60
