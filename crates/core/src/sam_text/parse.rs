@@ -674,8 +674,8 @@ impl LineParser {
     /// `parseLine` of `line` into a [`TextRecord`] that keeps what a BAM
     /// record cannot hold (a `MAPQ` over 255, a reference name the
     /// dictionary lacks, a `QUAL` of another length than `SEQ`), with the
-    /// CIGAR decoded only when a caller asks for it (`ValidateSamFile` at
-    /// `SILENT`, W30).
+    /// CIGAR text and its decoded form, `None` when it does not decode
+    /// (`ValidateSamFile` at `SILENT`, W30).
     pub fn parse_fields(&mut self, line: &[u8], line_number: u64) -> Result<TextRecord, LineError> {
         let file_message = Arc::clone(&self.file_message);
         let at = Line {

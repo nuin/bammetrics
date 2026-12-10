@@ -1,6 +1,6 @@
 # Picard parity status at 0.47.0
 
-This page is the state of the Picard port at 0.47.0 for a maintainer. It is a snapshot of branch w29/validate-sam-1. Recount with the commands in section 6 before quoting a number.
+This page is the state of the Picard port at 0.47.0 for a maintainer. It is a snapshot of branch w30/validate-sam-2. Recount with the commands in section 6 before quoting a number.
 
 ## 1. Summary
 
