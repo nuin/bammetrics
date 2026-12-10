@@ -356,6 +356,19 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
             verb.name
         ));
     }
+    if kind == Kind::Variants
+        && (verb.class == bammetrics_core::extract_fingerprint::TOOL.name
+            || verb.class == bammetrics_core::extract_fingerprint::IDENTIFY.name)
+    {
+        return super::usage(format!(
+            "{place}: {} reads a BAM stream in a chain: a VCF stream holds no reads",
+            verb.name
+        ))
+        .hint(format!(
+            "run it on a BAM: bammetrics {} in.bam -o out.vcf -H MAP -R REF",
+            verb.name
+        ));
+    }
     if kind == Kind::Variants && !super::is_step(verb) {
         return super::usage(format!(
             "{place}: {} reads a {} file of its own: it cannot be a step; a VCF stream takes \

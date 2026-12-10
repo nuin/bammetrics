@@ -432,6 +432,7 @@ impl Options {
         ReadOptions {
             allow_duplicates: self.allow_duplicates,
             lenient: self.stringency != Stringency::Strict,
+            ..ReadOptions::default()
         }
     }
 }

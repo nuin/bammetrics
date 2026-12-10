@@ -69,6 +69,8 @@ check-fingerprint                                  CheckFingerprint
 crosscheck-fingerprints                            CrosscheckFingerprints
 crosscheck-read-group-fingerprints                 CrosscheckReadGroupFingerprints
 cluster-crosscheck                                 ClusterCrosscheckMetrics
+extract-fingerprint                                ExtractFingerprint
+identify-contaminant                               IdentifyContaminant
 split-sam-by-library                               SplitSamByLibrary
 split-sam-by-number-of-reads                       SplitSamByNumberOfReads
 gather-bam-files                                   GatherBamFiles

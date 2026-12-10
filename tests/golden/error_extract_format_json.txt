@@ -1,0 +1,17 @@
+## argv
+extract-fingerprint
+tests/data/fingerprint/p0.bam
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+-R
+tests/data/fingerprint/ref.fa
+--format
+picard,json
+-o
+OUT/fp.vcf
+## exit
+2
+## stdout
+## stderr
+bammetrics extract-fingerprint: --format picard,json has nothing to write (from --format)
+  this verb writes the VCF and no metrics file

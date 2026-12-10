@@ -221,6 +221,15 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
         "CrosscheckReadGroupFingerprints",
         &[("OUTPUT", ".crosscheck_metrics")],
     ),
+    // A VCF, not a metrics file; its index is a companion.
+    (
+        "ExtractFingerprint",
+        &[("OUTPUT", crate::extract_fingerprint::EXTRACT_EXTENSION)],
+    ),
+    (
+        "IdentifyContaminant",
+        &[("OUTPUT", crate::extract_fingerprint::IDENTIFY_EXTENSION)],
+    ),
     (
         "SplitVcfs",
         &[

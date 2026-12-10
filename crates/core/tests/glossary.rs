@@ -170,6 +170,8 @@ const EXEMPT: &[(&str, &str)] = &[
         "LiftOverHaplotypeMap",
         "writes a haplotype map: the lifted map as text, no metrics file, no row",
     ),
+    ("ExtractFingerprint", "writes a VCF: no metrics file"),
+    ("IdentifyContaminant", "writes a VCF: no metrics file"),
     (
         "SortGff",
         "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",

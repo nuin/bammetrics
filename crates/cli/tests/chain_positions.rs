@@ -45,6 +45,9 @@ enum Out {
     /// FASTQ files: `-o OUT_1.fastq` and the further files the case names
     /// (`OUT_2.fastq`), every file of the directory compared whole.
     Fastq,
+    /// A VCF with its `.idx`: the record lines compared (`##fileDate` and
+    /// `##source` name the time and the input).
+    Vcf,
 }
 
 struct Case {
@@ -253,6 +256,33 @@ const CASES: &[Case] = &[
             "tests/data/fingerprint/map.haplotype_map.txt",
         ],
         Out::File,
+    ),
+    // A VCF and its .idx; the record lines compared.
+    case(
+        "ExtractFingerprint",
+        "extract-fingerprint",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+            "-R",
+            "tests/data/fingerprint/ref.fa",
+        ],
+        Out::Vcf,
+    ),
+    case(
+        "IdentifyContaminant",
+        "identify-contaminant",
+        "tests/data/fingerprint/mix.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+            "-R",
+            "tests/data/fingerprint/ref.fa",
+            "--contamination",
+            "0.3",
+        ],
+        Out::Vcf,
     ),
     // Transforms.
     case(
@@ -790,6 +820,7 @@ fn target(case: &Case, dir: &Path) -> PathBuf {
         Out::Bam => dir.join("out.bam"),
         Out::Dir => dir.join("split"),
         Out::Fastq => dir.join("out_1.fastq"),
+        Out::Vcf => dir.join("out.vcf"),
     }
 }
 
@@ -930,6 +961,14 @@ fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
                 .then(|| "the files differ".to_owned())
         }
         Out::File => (body(chained) != body(staged)).then(|| "the files differ".to_owned()),
+        Out::Vcf => {
+            let index = |vcf: &Path| vcf.with_extension("vcf.idx").is_file();
+            if !index(chained) || !index(staged) {
+                Some("an .idx is missing".to_owned())
+            } else {
+                (body(chained) != body(staged)).then(|| "the VCFs differ".to_owned())
+            }
+        }
         Out::Bam => (bam(chained) != bam(staged)).then(|| "the BAMs differ".to_owned()),
         Out::Fastq => {
             let (ours, theirs) = (
@@ -1042,7 +1081,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (64, 46));
+    assert_eq!((CASES.len(), REFUSED.len()), (66, 46));
 }
 
 /// Every output a case names lands in the run's directory, where the

@@ -1107,10 +1107,14 @@ def seeded_fixtures(out, reference, loci, people):
                 head + f"chr1\t{sites[0]}\tna1\t{alleles[0]}\t{alleles[1]}\t0.3\n"
                 f"chr1\t{sites[1]}\tna2\t{reference['chr1'][sites[1] - 1].upper()}\t"
                 f"{minor_base(reference['chr1'][sites[1] - 1].upper())}\t0.3\n")
+    # Two blocks (anchors da and db) whose first SNP is named dn1: Picard keeps both, and
+    # its VCF writer finds the name twice. Rows without an anchor would share one block.
     rows = ""
-    for name, pos in (("dn1", sites[0]), ("dn1", sites[1]), ("dn2", sites[2])):
+    fourth = loci[3][1]
+    for name, pos, anchor in (("dn1", sites[0], "da"), ("da", sites[1], ""),
+                              ("dn1", sites[2], "db"), ("db", fourth, "")):
         ref = reference["chr1"][pos - 1].upper()
-        rows += f"chr1\t{pos}\t{name}\t{ref}\t{minor_base(ref)}\t0.3\n"
+        rows += f"chr1\t{pos}\t{name}\t{ref}\t{minor_base(ref)}\t0.3\t{anchor}\n"
     write_bytes(out / "dup_name.haplotype_map.txt", head + rows)
     rows = ""
     for name, pos, maf in (("mf0", sites[0], "0.0"), ("mf1", sites[1], "0.3"),

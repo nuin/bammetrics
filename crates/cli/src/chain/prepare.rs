@@ -777,6 +777,16 @@ fn tap_names(
         files => files,
     };
     let base = match (own_output.map(|given| given.values[0].as_str()), files) {
+        // A fingerprint VCF: the step's -o names the file, its index beside it.
+        (Some("-"), _) if writes_fingerprint_vcf(tool) => {
+            return Err(draft
+                .usage("the VCF and its index are files: standard output holds neither")
+                .hint("give the step -o FILE.vcf"));
+        }
+        (Some(path), _) if writes_fingerprint_vcf(tool) => {
+            named.args.push(format!("{output}={path}"));
+            return Ok(named);
+        }
         (Some("-"), Files::Single) => {
             named.stdout = true;
             return Ok(named);
@@ -861,6 +871,8 @@ fn file_kind(tool: &Tool, option: &str) -> &'static str {
         .any(|(name, _)| *name == option);
     match option {
         "GAPS_FILE" => "gaps",
+        // The fingerprint VCF of ExtractFingerprint and IdentifyContaminant.
+        "OUTPUT" if writes_fingerprint_vcf(tool) => "vcf",
         // CrosscheckFingerprints' matrix is text, not a metrics file.
         "MATRIX_OUTPUT"
             if tool.name == bammetrics_core::crosscheck_fingerprints::TOOL.name
@@ -876,6 +888,13 @@ fn file_kind(tool: &Tool, option: &str) -> &'static str {
         }
         _ => "file",
     }
+}
+
+/// True for ExtractFingerprint and IdentifyContaminant: taps whose
+/// `OUTPUT` is a VCF they write with its index.
+pub(super) fn writes_fingerprint_vcf(tool: &Tool) -> bool {
+    tool.name == bammetrics_core::extract_fingerprint::TOOL.name
+        || tool.name == bammetrics_core::extract_fingerprint::IDENTIFY.name
 }
 
 /// True for a tool whose `OUTPUT` (or own output option) is a prefix: it
@@ -918,6 +937,15 @@ pub(super) fn planned_files(tool: &Tool, argv: &[String], formats: &[Format]) ->
                     })
             })
             .collect::<Vec<_>>();
+        if kind == "vcf" {
+            let index = bammetrics_core::vcf_writer::index_path(&path);
+            files.push(PlannedFile { path, kind });
+            files.push(PlannedFile {
+                path: index,
+                kind: "index",
+            });
+            continue;
+        }
         files.push(PlannedFile { path, kind });
         files.extend(siblings);
     }
@@ -981,6 +1009,22 @@ fn tool_step(
         .picard_arguments(&draft.parsed, &draft.flags)
         .map_err(|e| draft.error(e))?;
     let (input, own) = picard.split_first().expect("the source is the first input");
+    if writes_fingerprint_vcf(tool)
+        && let Some(given) = draft.parsed.last(Key::Format)
+        && format::parse_list(VERB, &given.values[0], &given.spelled)
+            .map_or(true, |list| list != [Format::Picard])
+    {
+        return Err(draft
+            .usage(format!("--format {} has nothing to write", given.values[0]))
+            .from(given.spelled.clone())
+            .hint(format!("{} writes the VCF and no metrics file", verb.name)));
+    }
+    if writes_fingerprint_vcf(tool) && cx.reference.is_none() && !sets(own, "REFERENCE_SEQUENCE") {
+        return Err(draft.usage(format!(
+            "{} as a chain step needs the chain's -R: it writes REF from the reference",
+            verb.name
+        )));
+    }
     let named = match role {
         Role::Transform => transform_names(cx, tool, &position, own),
         Role::Materialize if materialize_leaves(verb) => Named::default(),

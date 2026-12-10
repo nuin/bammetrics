@@ -51,6 +51,7 @@ pub mod duplicate_sets;
 pub mod duplication;
 pub mod error;
 pub mod exon_coverage;
+pub mod extract_fingerprint;
 pub mod extract_sequences;
 pub mod fasta_reader;
 pub mod fasta_writer;

@@ -96,7 +96,11 @@ fn bodies(dir: &Path) -> BTreeMap<String, String> {
         }
         let text =
             String::from_utf8(bytes).unwrap_or_else(|binary| format!("{:?}", binary.into_bytes()));
-        let body: Vec<&str> = text.lines().filter(|l| !l.starts_with("# ")).collect();
+        // A fingerprint VCF's `##fileDate` is the time it was written.
+        let body: Vec<&str> = text
+            .lines()
+            .filter(|l| !l.starts_with("# ") && !l.starts_with("##fileDate="))
+            .collect();
         let name = path
             .file_name()
             .expect("name")
@@ -790,6 +794,42 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: single,
         },
         Case {
+            verb: "extract-fingerprint",
+            class: "ExtractFingerprint",
+            verb_args: strings(&[
+                "tests/data/fingerprint/deep.bam",
+                "--haplotype-map",
+                HAPLOTYPE_MAP,
+                "-R",
+                HAPLOTYPE_REF,
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/deep.bam",
+                &format!("H={HAPLOTYPE_MAP}"),
+                &format!("R={HAPLOTYPE_REF}"),
+            ]),
+            option: Some(("LOCUS_MAX_READS", "5")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "identify-contaminant",
+            class: "IdentifyContaminant",
+            verb_args: strings(&[
+                "tests/data/fingerprint/mix_rate.bam",
+                "--haplotype-map",
+                HAPLOTYPE_MAP,
+                "-R",
+                HAPLOTYPE_REF,
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/mix_rate.bam",
+                &format!("H={HAPLOTYPE_MAP}"),
+                &format!("R={HAPLOTYPE_REF}"),
+            ]),
+            option: Some(("CONTAMINATION", "0.2")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
             verb: "cluster-crosscheck",
             class: "ClusterCrosscheckMetrics",
             verb_args: strings(&["tests/data/fingerprint/cluster_ties.txt"]),
@@ -1184,7 +1224,9 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "merge-vcfs"
         | "combine-genotyping-array-vcfs"
         | "vcf-format-converter"
-        | "convert-haplotype-database-to-vcf" => Some("vcf"),
+        | "convert-haplotype-database-to-vcf"
+        | "extract-fingerprint"
+        | "identify-contaminant" => Some("vcf"),
         "sort-gff" => Some("gff3"),
         "sam-to-fastq" | "sam-to-fastq-with-tags" => Some("fastq"),
         _ => None,
@@ -1341,7 +1383,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 110);
+    assert_eq!(classes.len(), 112);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

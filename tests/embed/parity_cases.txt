@@ -1,4 +1,4 @@
-# 922 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 946 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -35,6 +35,7 @@ chain_dry_run_spill
 chain_dry_run_split
 chain_dry_run_two_barriers
 chain_duplicate_by_tile
+chain_extract_fingerprint_insert_size
 chain_failing_tap
 chain_failing_transform
 chain_filter_sam_reads
@@ -177,7 +178,9 @@ error_chain_crosscheck_second_input
 error_chain_crosscheck_vcf_stream
 error_chain_empty_prefix
 error_chain_empty_step
+error_chain_extract_no_reference
 error_chain_extract_sequences
+error_chain_extract_vcf_stream
 error_chain_fastq_to_sam
 error_chain_fifo_buffer
 error_chain_filter_sam_reads_reads_files
@@ -356,8 +359,16 @@ error_downsample_sam_strategy
 error_duplicate_by_tile_level
 error_exon_coverage_feature
 error_exon_coverage_no_annotation
+error_extract_bad_extension
+error_extract_bcf
+error_extract_contamination_range
+error_extract_dup_snp_name
+error_extract_missing_ref_allele
+error_extract_negative_cap
+error_extract_no_dict
 error_extract_sequences_dictionary
 error_extract_sequences_line_length_zero
+error_extract_two_samples
 error_fastq_to_sam_all_excluded
 error_fastq_to_sam_cut_record
 error_fastq_to_sam_empty
@@ -384,6 +395,8 @@ error_gather_bam_files_sam_name
 error_gather_vcfs_order
 error_gather_vcfs_output
 error_hs_no_targets
+error_identify_cram
+error_identify_non_representatives
 error_index_depth_cram
 error_index_depth_stop_after
 error_input_not_sam
@@ -673,6 +686,14 @@ picard_duplicate_metrics_rejects_output
 picard_duplicate_metrics_stdout
 picard_exon_coverage
 picard_exon_coverage_bed12_stdout
+picard_extract_fingerprint
+picard_extract_fingerprint_3rg
+picard_extract_fingerprint_alias
+picard_extract_fingerprint_cap_5
+picard_extract_fingerprint_contamination
+picard_extract_fingerprint_extract_contamination
+picard_extract_fingerprint_gz
+picard_extract_fingerprint_non_representatives
 picard_extract_sequences
 picard_extract_sequences_gz
 picard_fastq_to_sam
@@ -704,6 +725,8 @@ picard_gc_bias_stdout
 picard_hs_metrics
 picard_hs_metrics_per_base
 picard_hs_metrics_stdout
+picard_identify_contaminant
+picard_identify_contaminant_extract_contaminated
 picard_index_depth
 picard_insert_size
 picard_insert_size_dashed_levels
@@ -900,6 +923,7 @@ picard_view_sam_sam
 picard_wgs_metrics_cram
 plan_chain_check_fingerprint
 plan_chain_crosscheck_fingerprints
+plan_chain_extract_fingerprint
 plan_chain_materialize
 plan_chain_smdwmc
 plan_chain_umi_aware

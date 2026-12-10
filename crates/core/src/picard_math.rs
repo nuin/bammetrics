@@ -58,6 +58,18 @@ pub fn log10_sum_log10(x: &[f64; 3]) -> f64 {
     log10(sum)
 }
 
+/// `MathUtil.LOG_10_MATH.sum(values)`: the first largest value as the
+/// scale, `Math.pow(10, v - scale)` summed from 0.0 left to right, then
+/// `log10` of the sum (the `Math.log10` override) plus the scale.
+pub fn log10_math_sum(values: &[f64; 3]) -> f64 {
+    let scale = values[index_of_max(values)];
+    let mut sum = 0.0;
+    for &value in values {
+        sum += pow(10.0, value - scale);
+    }
+    log10_value(sum) + scale
+}
+
 /// `HaplotypeProbabilitiesUsingLogLikelihoods.setLogLikelihoods`: subtract
 /// the first largest value (`subtractMax`), then add `-log10(s)`, where `s` is
 /// the sum of the powers of ten of the shifted values.

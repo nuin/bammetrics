@@ -1,0 +1,14 @@
+## argv
+chain
+tests/data/fingerprint/p0.bam
+-o
+OUT/c
++
+extract-fingerprint
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (extract-fingerprint): extract-fingerprint as a chain step needs the chain's -R: it writes REF from the reference

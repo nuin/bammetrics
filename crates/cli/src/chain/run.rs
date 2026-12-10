@@ -426,6 +426,21 @@ fn finish_step(
     if chain.steps[index].tool.is_some() {
         files.extend(write_tool_files(chain, index, products, sample)?);
     }
+    // A tap that writes its own VCF and index (ExtractFingerprint) renamed
+    // them into place when it finished.
+    let step = &chain.steps[index];
+    if step.role == Role::Tap
+        && step
+            .tool
+            .is_some_and(super::prepare::writes_fingerprint_vcf)
+    {
+        files.extend(
+            step.files
+                .iter()
+                .filter(|f| matches!(f.kind, "vcf" | "index"))
+                .map(|f| Written::new(f.path.clone(), f.kind)),
+        );
+    }
     // The tool wrote its files and fails, as it exits 1 on its own.
     let status = match products.failure {
         Some(_) => StepStatus::Failed,

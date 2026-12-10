@@ -707,7 +707,7 @@ fn allow_duplicates() {
         allow_duplicates: true,
         ..ReadOptions::default()
     };
-    let with = fingerprints(&map, &dups, uri, allowed).unwrap();
+    let with = fingerprints(&map, &dups, uri, allowed.clone()).unwrap();
     assert!(
         with.iter()
             .any(|(_, fp)| fp.blocks.values().any(Probs::has_evidence))
@@ -731,7 +731,7 @@ fn allow_duplicates() {
         ),
     ] {
         let files = vec![
-            fingerprints(&map, &dup, &in_uri("dup.bam"), options).unwrap(),
+            fingerprints(&map, &dup, &in_uri("dup.bam"), options.clone()).unwrap(),
             fingerprints(
                 &map,
                 &corpus.join("cases/case_1.bam"),

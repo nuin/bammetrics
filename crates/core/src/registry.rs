@@ -468,6 +468,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::crosscheck_fingerprints::TOOL,
     &crate::crosscheck_read_group_fingerprints::TOOL,
     &crate::cluster_crosscheck_metrics::TOOL,
+    &crate::extract_fingerprint::TOOL,
+    &crate::extract_fingerprint::IDENTIFY,
 ];
 
 /// The tool named `name`.

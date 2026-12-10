@@ -348,7 +348,7 @@ pub fn reference_assembly(name: &str) -> Option<&'static str> {
 /// failures. A position below 1 reads the byte before the contig in
 /// htsjdk, a line end or a header character that matches no allele; here
 /// it is a byte that matches none.
-fn reference_base(reference: &mut IndexedFasta, snp: &Snp) -> Result<u8> {
+pub(crate) fn reference_base(reference: &mut IndexedFasta, snp: &Snp) -> Result<u8> {
     let Some(index) = reference.find(&snp.chrom) else {
         return Err(Error::Metric(format!(
             "Unable to find entry for contig: {}",

@@ -1,0 +1,11 @@
+## argv
+ExtractFingerprint
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/fp.bcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: ExtractFingerprint writes VCF text: a .bcf OUTPUT is refused (Picard 3.5.0 writes BCF 2.1)

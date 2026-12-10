@@ -1,7 +1,10 @@
 //! Picard's `HaplotypeProbabilities` family as CheckFingerprint uses it:
 //! `HaplotypeProbabilitiesFromSequence` (bases of reads),
 //! `HaplotypeProbabilitiesFromGenotypeLikelihoods` (a VCF `PL`) and
-//! `HaplotypeProbabilitiesFromGenotype` (a VCF `GT`).
+//! `HaplotypeProbabilitiesFromGenotype` (a VCF `GT`); and as
+//! ExtractFingerprint and IdentifyContaminant use it,
+//! `HaplotypeProbabilitiesFromContaminatorSequence` (bases of a mix of two
+//! people at a contamination rate).
 //!
 //! The first two keep normalized log10 likelihoods (`UsingLogLikelihoods`):
 //! every update ends in `setLogLikelihoods`, and the likelihoods, the
@@ -14,8 +17,8 @@
 use crate::haplotype_map::{DiploidGenotype, HaplotypeBlock, Snp};
 use crate::java_math::log10;
 use crate::picard_math::{
-    error_probability, log10_dot, multiply, p_normalize_log_probability, p_normalize_vector,
-    set_log_likelihoods,
+    error_probability, log10_dot, log10_math_sum, log10_value, multiply,
+    p_normalize_log_probability, p_normalize_vector, set_log_likelihoods,
 };
 
 /// The evidence for one haplotype block.
@@ -41,6 +44,50 @@ pub enum Probs {
     /// normalization (`-MAX_EFFECT_OF_EACH_HAPLOTYPE_BLOCK`). No count is
     /// kept.
     Capped { ll: [f64; 3], floor: f64 },
+    /// `HaplotypeProbabilitiesFromContaminatorSequence`: the log10
+    /// likelihood of the bases under each pair of genotypes (`map[c][m]`,
+    /// `c` the contaminant's, `m` the main person's), the counts of allele
+    /// 1, allele 2 and other bases, the contamination and the block's
+    /// prior. `ll` holds the contaminant's normalized log10 likelihoods
+    /// Picard's `updateLikelihoods` derives from `map` and `prior`; it is
+    /// recomputed after every base and merge, which gives the bits Picard's
+    /// lazy update gives.
+    FromContaminator {
+        ll: [f64; 3],
+        map: [[f64; 3]; 3],
+        obs1: u32,
+        obs2: u32,
+        other: u32,
+        contamination: f64,
+        prior: [f64; 3],
+    },
+}
+
+/// Picard's sentence when two contaminator blocks of different
+/// contamination are merged.
+pub const OTHER_CONTAMINATION: &str = "Can only merge HaplotypeProbabilitiesFromContaminatorSequence \
+                                       with the same contamination value.";
+
+/// `updateLikelihoods`: for each contaminant genotype `c`,
+/// `LOG_10_MATH.sum(LOG_10_MATH.getLogValue(prior) + map[c])`, then
+/// `setLogLikelihoods`.
+fn contaminator_ll(map: &[[f64; 3]; 3], prior: &[f64; 3]) -> [f64; 3] {
+    let log_prior = [
+        log10_value(prior[0]),
+        log10_value(prior[1]),
+        log10_value(prior[2]),
+    ];
+    let mut ll = [0.0; 3];
+    for (cell, row) in ll.iter_mut().zip(map) {
+        let summed = [
+            log_prior[0] + row[0],
+            log_prior[1] + row[1],
+            log_prior[2] + row[2],
+        ];
+        *cell = log10_math_sum(&summed);
+    }
+    set_log_likelihoods(&mut ll);
+    ll
 }
 
 /// Why a base could not be added: htsjdk's quality table stops at 100.
@@ -59,12 +106,82 @@ impl Probs {
         }
     }
 
+    /// A fresh `HaplotypeProbabilitiesFromContaminatorSequence(block, c)`:
+    /// an empty map, no observation; `prior` is the block's haplotype
+    /// frequencies. The caller checks `c` (Picard's `validateArg`).
+    pub fn from_contaminator(contamination: f64, prior: [f64; 3]) -> Self {
+        let map = [[0.0; 3]; 3];
+        Probs::FromContaminator {
+            ll: contaminator_ll(&map, &prior),
+            map,
+            obs1: 0,
+            obs2: 0,
+            other: 0,
+            contamination,
+            prior,
+        }
+    }
+
+    /// The contaminator's `addToProbs(snp, base, qual)`: a base of neither
+    /// allele only counts (no quality is looked up); else the count, then
+    /// for each contaminant genotype `c` and main genotype `m`, with
+    /// `theta = 0.5 * ((1 - c) * m + c * c_g)`, `map[c][m]` gains
+    /// `log10((alt ? theta : 1 - theta) * (1 - pErr) + (alt ? 1 - theta :
+    /// theta) * pErr)`.
+    fn add_contaminator_base(
+        &mut self,
+        snp: &Snp,
+        base: u8,
+        qual: u8,
+    ) -> Result<(), QualityPastTable> {
+        let Probs::FromContaminator {
+            ll,
+            map,
+            obs1,
+            obs2,
+            other,
+            contamination,
+            prior,
+        } = self
+        else {
+            unreachable!("contaminator evidence only")
+        };
+        let alt = if base == snp.allele1 {
+            *obs1 += 1;
+            false
+        } else if base == snp.allele2 {
+            *obs2 += 1;
+            true
+        } else {
+            *other += 1;
+            return Ok(());
+        };
+        let p_err = error_probability(qual).ok_or(QualityPastTable(qual))?;
+        let c = *contamination;
+        for (cont, row) in map.iter_mut().enumerate() {
+            for (main, cell) in row.iter_mut().enumerate() {
+                let theta = 0.5 * ((1.0 - c) * main as f64 + c * cont as f64);
+                let (seen, unseen) = if alt {
+                    (theta, 1.0 - theta)
+                } else {
+                    (1.0 - theta, theta)
+                };
+                *cell += log10(seen * (1.0 - p_err) + unseen * p_err);
+            }
+        }
+        *ll = contaminator_ll(map, prior);
+        Ok(())
+    }
+
     /// `addToProbs(snp, base, qual)`: a base equal to allele 1 or allele 2
     /// adds `log10((1 - pAlt)(1 - pError) + pAlt pError)` to each of the
     /// three log likelihoods; any other base only counts. Then
     /// `setLogLikelihoods`, for every base. `base` is upper-cased by the
     /// caller.
     pub fn add_base(&mut self, snp: &Snp, base: u8, qual: u8) -> Result<(), QualityPastTable> {
+        if matches!(self, Probs::FromContaminator { .. }) {
+            return self.add_contaminator_base(snp, base, qual);
+        }
         let Probs::FromSequence {
             ll,
             obs1,
@@ -124,7 +241,8 @@ impl Probs {
         match self {
             Probs::FromSequence { ll, .. }
             | Probs::FromGenotypeLikelihoods { ll }
-            | Probs::Capped { ll, .. } => Some(ll),
+            | Probs::Capped { ll, .. }
+            | Probs::FromContaminator { ll, .. } => Some(ll),
             Probs::FromGenotype { .. } => None,
         }
     }
@@ -247,7 +365,8 @@ impl Probs {
     /// sequence evidence with a base of either allele; a genotype always.
     pub fn has_evidence(&self) -> bool {
         match self {
-            Probs::FromSequence { ll, obs1, obs2, .. } => {
+            Probs::FromSequence { ll, obs1, obs2, .. }
+            | Probs::FromContaminator { ll, obs1, obs2, .. } => {
                 ll.iter().any(|&x| x != 0.0) || *obs1 > 0 || *obs2 > 0
             }
             Probs::FromGenotypeLikelihoods { ll } | Probs::Capped { ll, .. } => {
@@ -273,6 +392,51 @@ impl Probs {
     /// blocks merge as `UsingLogLikelihoods.merge`: `MathUtil.sum` element
     /// by element, then `setLogLikelihoods`.
     pub fn merge(&mut self, other: &Probs) {
+        if let Err(message) = self.try_merge(other) {
+            panic!("{message}");
+        }
+    }
+
+    /// [`Probs::merge`], with Picard's refusal of two contaminator blocks of
+    /// different contamination. Two contaminator blocks merge as Picard's
+    /// `merge` leaves them: the counts added, the maps added row by row
+    /// (`this + other`), the log likelihoods derived from the summed map
+    /// (what `super.merge` set is discarded by the next update).
+    pub fn try_merge(&mut self, other: &Probs) -> Result<(), String> {
+        if let (
+            Probs::FromContaminator {
+                ll,
+                map,
+                obs1,
+                obs2,
+                other: o,
+                contamination,
+                prior,
+            },
+            Probs::FromContaminator {
+                map: map2,
+                obs1: a,
+                obs2: b,
+                other: c,
+                contamination: contamination2,
+                ..
+            },
+        ) = (&mut *self, other)
+        {
+            if *contamination != *contamination2 {
+                return Err(OTHER_CONTAMINATION.to_owned());
+            }
+            *obs1 += a;
+            *obs2 += b;
+            *o += c;
+            for (row, row2) in map.iter_mut().zip(map2) {
+                for (x, y) in row.iter_mut().zip(row2) {
+                    *x += y;
+                }
+            }
+            *ll = contaminator_ll(map, prior);
+            return Ok(());
+        }
         match (self, other) {
             (Probs::Capped { ll, .. }, Probs::Capped { ll: ll2, .. }) => {
                 let mut sum = [0.0; 3];
@@ -306,13 +470,30 @@ impl Probs {
             }
             _ => unreachable!("only sequence evidence of one block is merged"),
         }
+        Ok(())
     }
 
     /// `getObsAllele1`, `getObsAllele2`: 0 for VCF evidence.
     pub fn observations(&self) -> (u32, u32) {
         match self {
-            Probs::FromSequence { obs1, obs2, .. } => (*obs1, *obs2),
+            Probs::FromSequence { obs1, obs2, .. } | Probs::FromContaminator { obs1, obs2, .. } => {
+                (*obs1, *obs2)
+            }
             _ => (0, 0),
+        }
+    }
+
+    /// `getTotalObs`: allele 1, allele 2 and other bases; 0 for VCF
+    /// evidence.
+    pub fn total_obs(&self) -> u32 {
+        match self {
+            Probs::FromSequence {
+                obs1, obs2, other, ..
+            }
+            | Probs::FromContaminator {
+                obs1, obs2, other, ..
+            } => obs1 + obs2 + other,
+            _ => 0,
         }
     }
 

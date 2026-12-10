@@ -25,6 +25,7 @@ pub mod probabilities;
 pub mod reads;
 pub mod tsv;
 pub mod vcf_load;
+pub mod vcf_out;
 
 #[cfg(test)]
 mod tests;
@@ -223,10 +224,16 @@ impl IdDetails {
     /// + uri)` with `LB` and `SM` `<UNKNOWN>` and `PU` `<UNKNOWN>.0.ZZZ`, so
     /// run barcode `<UNKNOWN>`, lane 0, molecular barcode `ZZZ`.
     pub fn unknown(file_uri: &str) -> Self {
+        Self::unknown_of(file_uri, None)
+    }
+
+    /// [`IdDetails::unknown`] with `defaultSampleID` `sample` as `SM` (by
+    /// default `<UNKNOWN>`).
+    pub fn unknown_of(file_uri: &str, sample: Option<&str>) -> Self {
         Self::from_fields(
             Some(format!("{UNKNOWN}.0.ZZZ")),
             Some(UNKNOWN.to_owned()),
-            Some(UNKNOWN.to_owned()),
+            Some(sample.unwrap_or(UNKNOWN).to_owned()),
             file_uri,
         )
     }
