@@ -29,7 +29,8 @@ mod tests;
 
 use std::collections::HashSet;
 
-use super::reader::{CigarElement, CigarOp, Crash, LenientRecord, TagValue};
+use super::reader::{CigarElement, CigarOp, Crash, LenientRecord, Tag, TagValue};
+use crate::bam_raw::RawRecord;
 
 /// A reference field as `SAMRecord` holds it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,8 +60,9 @@ pub trait RecordView {
     fn mate_ref_index(&self) -> RefIndex;
     fn mate_pos(&self) -> i32;
     fn tlen(&self) -> i64;
-    /// `getCigarLength`; a BAM record answers from its fixed fields.
-    fn cigar_len(&self) -> usize;
+    /// `getCigarLength`; a BAM record answers from its fixed fields, a SAM
+    /// text record decodes its CIGAR, which may throw.
+    fn cigar_len(&self) -> Result<usize, Crash>;
     /// `getCigar`.
     fn cigar(&self) -> Result<Vec<CigarElement>, Crash>;
     /// `getReadLength`.
@@ -72,6 +74,75 @@ pub trait RecordView {
     /// `getReadName`, called for its failure only.
     fn touch_name(&self) -> Result<(), Crash> {
         Ok(())
+    }
+}
+
+/// One record as the validator's steps read it, a BAM record or a SAM text
+/// record: `validate_sam`'s steps and walk exist once, over this (W30,
+/// ruling R24).
+pub trait ValidatorRecord {
+    /// The record as `isValid` reads it.
+    type View<'v>: RecordView
+    where
+        Self: 'v;
+    /// `getBaseQualities`, `None` for `*`: the quality detector's touch, the
+    /// first of each record.
+    fn qualities(&self) -> Result<Option<&[u8]>, Crash>;
+    /// The view, its qualities those [`ValidatorRecord::qualities`] gave.
+    fn view<'v>(&'v self, quals: Option<&'v [u8]>) -> Self::View<'v>;
+    /// `getReadName`, one byte per Java character.
+    fn name(&self) -> Result<&[u8], Crash>;
+    fn flag(&self) -> u16;
+    /// `getReferenceIndex`: -1 for `*` and for a name the header lacks.
+    fn ref_id(&self) -> i32;
+    /// `getMateReferenceIndex`.
+    fn mate_ref_id(&self) -> i32;
+    /// `getReadBases`, `None` for `*`.
+    fn bases(&self) -> Result<Option<Vec<u8>>, Crash>;
+    /// `getAttributes`, in htsjdk's order, one value per tag.
+    fn tags(&self) -> Result<Vec<Tag<'_>>, Crash>;
+    /// The record as a BAM record holds it, for the duplicate order's key.
+    fn raw(&self) -> Result<RawRecord, Crash>;
+}
+
+impl ValidatorRecord for LenientRecord {
+    type View<'v> = BamView<'v>;
+
+    fn qualities(&self) -> Result<Option<&[u8]>, Crash> {
+        LenientRecord::qualities(self)
+    }
+
+    fn view<'v>(&'v self, quals: Option<&'v [u8]>) -> BamView<'v> {
+        BamView::new(self, quals)
+    }
+
+    fn name(&self) -> Result<&[u8], Crash> {
+        LenientRecord::name(self)
+    }
+
+    fn flag(&self) -> u16 {
+        LenientRecord::flag(self)
+    }
+
+    fn ref_id(&self) -> i32 {
+        LenientRecord::ref_id(self)
+    }
+
+    fn mate_ref_id(&self) -> i32 {
+        LenientRecord::mate_ref_id(self)
+    }
+
+    fn bases(&self) -> Result<Option<Vec<u8>>, Crash> {
+        LenientRecord::bases(self)
+    }
+
+    fn tags(&self) -> Result<Vec<Tag<'_>>, Crash> {
+        LenientRecord::tags(self)
+    }
+
+    fn raw(&self) -> Result<RawRecord, Crash> {
+        RawRecord::from_bytes(self.bytes().to_vec())
+            .map_err(|error| Crash::other(error.to_string()))
     }
 }
 
@@ -173,8 +244,8 @@ impl RecordView for BamView<'_> {
         i64::from(self.record.tlen())
     }
 
-    fn cigar_len(&self) -> usize {
-        usize::from(self.record.n_cigar_op())
+    fn cigar_len(&self) -> Result<usize, Crash> {
+        Ok(usize::from(self.record.n_cigar_op()))
     }
 
     fn cigar(&self) -> Result<Vec<CigarElement>, Crash> {

@@ -633,6 +633,8 @@ fn uri_percent_encoded() {
 }
 
 #[test]
+/// The BAM reader refuses what holds no BAM; `validate` routes SAM text to
+/// `sam_input` before it (R24).
 fn sam_and_cram_refused() {
     let scratch = Scratch::new("kinds");
     let refused = |path: &Path| match Reader::open(path) {
@@ -652,7 +654,7 @@ fn sam_and_cram_refused() {
     assert_eq!(refused(&bgzf_sam), KIND_REFUSAL);
     assert_eq!(
         KIND_REFUSAL,
-        "validate_sam reads a BAM in 0.47.0: SAM text arrives in W30, CRAM in W31"
+        "validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31"
     );
     match Reader::open(&scratch.0.join("missing.bam")) {
         Err(OpenFailure::Crash(c)) => {

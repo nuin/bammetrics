@@ -1,7 +1,8 @@
 //! The tag half of `validateNmTag` (SamFileValidator lines 537 to 561):
 //! `getIntegerAttribute(NM)` (SAMRecord lines 1216 to 1231) and
 //! `MISSING_TAG_NM`. The comparison with the reference (`INVALID_TAG_NM`)
-//! needs `REFERENCE_SEQUENCE` and comes with it (W30 Task 4).
+//! needs `REFERENCE_SEQUENCE`: `Steps::nm_step` in `validate_sam` over
+//! `reference.rs`.
 //!
 //! `getIntegerAttribute` returns an `Integer` as it is; any other `Number`
 //! through `longValue()` (a float truncated toward zero, NaN as 0, an

@@ -50,9 +50,9 @@ const FIXED_BYTES: usize = 32;
 const READ_STEP: usize = 1 << 20;
 /// `BAMFileConstants.BAM_MAGIC`.
 const BAM_MAGIC: [u8; 4] = *b"BAM\x01";
-/// The sentence of R15: the input kinds W29 does not read.
-pub const KIND_REFUSAL: &str =
-    "validate_sam reads a BAM in 0.47.0: SAM text arrives in W30, CRAM in W31";
+/// The sentence of R24: the input kind W30 does not read (CRAM), also given
+/// for a file the BAM reader finds no BAM in.
+pub const KIND_REFUSAL: &str = "validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31";
 
 /// The reference dictionary of the binary header: names and lengths by index.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -736,8 +736,8 @@ fn hex(text: &[u8]) -> std::result::Result<Vec<u8>, Crash> {
 
 /// What [`Reader::next_event`] hands on.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Event {
-    Record(LenientRecord),
+pub enum Event<R = LenientRecord> {
+    Record(R),
     /// No more records.
     End,
     /// A block cut short after the first record: `TRUNCATED_FILE`, `File is

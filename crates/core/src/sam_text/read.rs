@@ -28,16 +28,16 @@ const GROUP_ORDERS: [&[u8]; 3] = [b"none", b"query", b"reference"];
 const MAX_LINE_BYTES: usize = 1 << 30;
 
 /// Lines as `BufferedReader.readLine` ends them: at `\n`, `\r` or `\r\n`.
-struct LineReader<R> {
+pub(crate) struct LineReader<R> {
     inner: R,
     /// Lines read so far: the number of the last one, from 1.
-    number: u64,
+    pub(crate) number: u64,
     /// The last line ended at `\r`: a `\n` next belongs to that line end.
     after_cr: bool,
 }
 
 impl<R: BufRead> LineReader<R> {
-    fn new(inner: R) -> Self {
+    pub(crate) fn new(inner: R) -> Self {
         Self {
             inner,
             number: 0,
@@ -46,7 +46,7 @@ impl<R: BufRead> LineReader<R> {
     }
 
     /// The first byte of the next line; `None` at the end.
-    fn peek(&mut self) -> io::Result<Option<u8>> {
+    pub(crate) fn peek(&mut self) -> io::Result<Option<u8>> {
         if self.after_cr {
             if self.inner.fill_buf()?.first() == Some(&b'\n') {
                 self.inner.consume(1);
@@ -57,7 +57,7 @@ impl<R: BufRead> LineReader<R> {
     }
 
     /// Read the next line into `line` without its end. False at the end.
-    fn read_line(&mut self, line: &mut Vec<u8>) -> io::Result<bool> {
+    pub(crate) fn read_line(&mut self, line: &mut Vec<u8>) -> io::Result<bool> {
         line.clear();
         if self.peek()?.is_none() {
             return Ok(false);

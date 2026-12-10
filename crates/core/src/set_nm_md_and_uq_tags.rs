@@ -296,15 +296,32 @@ pub fn sum_qualities_of_mismatches(
     Ok(sum)
 }
 
-/// htsjdk `SequenceUtil.calculateSamNmTag` of bisulfite data: the
-/// mismatches over the aligned blocks, then the length of every insertion
-/// and deletion of the CIGAR.
+/// htsjdk `SequenceUtil.calculateSamNmTag` of bisulfite data: [`sam_nm`]
+/// with the bisulfite comparison.
 pub fn bisulfite_nm(
     cigar: &[(u32, u8)],
     read: &[u8],
     reference: &[u8],
     alignment_start: i32,
     negative: bool,
+) -> std::result::Result<i64, &'static str> {
+    sam_nm(cigar, read, reference, alignment_start, negative, true)
+}
+
+/// htsjdk `SequenceUtil.calculateSamNmTag(read, referenceBases, 0,
+/// bisulfite)`: `countMismatches` with `matchAmbiguousRef` false over the
+/// aligned blocks (`basesEqual`, or `bisulfiteBasesEqual` for bisulfite
+/// data), then the length of every insertion and deletion of the CIGAR.
+/// `cigar` holds `(length, BAM op code)`; `alignment_start` is 1-based. An
+/// `Err` is where Java's array access throws inside `countMismatches`, which
+/// htsjdk wraps as `Exception counting mismatches for read ...`.
+pub fn sam_nm(
+    cigar: &[(u32, u8)],
+    read: &[u8],
+    reference: &[u8],
+    alignment_start: i32,
+    negative: bool,
+    bisulfite: bool,
 ) -> std::result::Result<i64, &'static str> {
     let mut nm = 0i64;
     aligned_pairs(
@@ -313,7 +330,7 @@ pub fn bisulfite_nm(
         reference,
         alignment_start,
         |_, read_base, ref_base| {
-            if !bisulfite_bases_equal(negative, read_base, ref_base) {
+            if !same_base(bisulfite, negative, read_base, ref_base) {
                 nm += 1;
             }
         },

@@ -106,8 +106,8 @@ impl RecordView for View {
     fn tlen(&self) -> i64 {
         self.tlen
     }
-    fn cigar_len(&self) -> usize {
-        self.cigar.as_ref().map_or(1, Vec::len)
+    fn cigar_len(&self) -> Result<usize, Crash> {
+        Ok(self.cigar.as_ref().map_or(1, Vec::len))
     }
     fn cigar(&self) -> Result<Vec<CigarElement>, Crash> {
         self.cigar.clone()

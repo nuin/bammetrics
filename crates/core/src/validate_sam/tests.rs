@@ -61,6 +61,81 @@ fn arg(key: &str, value: impl AsRef<Path>) -> String {
     format!("{key}={}", value.as_ref().display())
 }
 
+/// `tests/data/validate_sam`.
+pub(super) fn corpus() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/validate_sam")
+}
+
+/// The differences of the corpus case `name` (a row of `cases.tsv`, its input
+/// and arguments) from Picard's report and exit status in both modes, as the
+/// gate `crates/core/tests/validate_sam.rs` takes them: `<path>` and `<uri>`
+/// put back, an array's hash after `[I@` masked. Empty when equal.
+pub(super) fn corpus_case(name: &str) -> Vec<String> {
+    let cases = std::fs::read_to_string(corpus().join("cases.tsv")).expect("cases.tsv");
+    let row: Vec<&str> = cases
+        .lines()
+        .map(|line| line.split('\t').collect::<Vec<_>>())
+        .find(|fields| fields[0] == name)
+        .unwrap_or_else(|| panic!("{name} is not in cases.tsv"));
+    let input = std::path::absolute(corpus().join(row[2])).expect("absolute path");
+    let codes = std::fs::read_to_string(corpus().join("expected/codes.tsv")).expect("codes");
+    let uri = crate::create_sequence_dictionary::file_uri(&input).expect("URI");
+    let mask = |text: &str| {
+        let mut out = String::new();
+        let mut rest = text;
+        while let Some(at) = rest.find("[I@") {
+            out.push_str(&rest[..at + 3]);
+            rest = &rest[at + 3..];
+            let digits = rest
+                .find(|c: char| !c.is_ascii_hexdigit())
+                .unwrap_or(rest.len());
+            if digits > 0 {
+                out.push_str("<hash>");
+            }
+            rest = &rest[digits..];
+        }
+        out + rest
+    };
+    let mut problems = Vec::new();
+    for mode in ["VERBOSE", "SUMMARY"] {
+        let expected =
+            std::fs::read_to_string(corpus().join(format!("expected/{name}.{mode}.txt")))
+                .unwrap_or_else(|_| panic!("{name}: no expected report"))
+                .replace("<uri>", &uri)
+                .replace("<path>", &input.display().to_string());
+        let key = format!("{name}.{mode}\t");
+        let code: i32 = codes
+            .lines()
+            .find_map(|line| line.strip_prefix(&key))
+            .expect("a code")
+            .parse()
+            .expect("a number");
+        let code = if code == -1 { 255 } else { code };
+        let mut args = vec![arg("I", &input), format!("MODE={mode}")];
+        for extra in row[3].split_whitespace() {
+            args.push(match extra.split_once('=') {
+                Some((key, value)) if corpus().join(value).is_file() => {
+                    arg(key, corpus().join(value))
+                }
+                _ => extra.to_owned(),
+            });
+        }
+        let (status, out, err) = run(&args);
+        if (status, mask(&out)) != (code, mask(&expected)) {
+            problems.push(format!(
+                "{name} {mode}: status {status} (Picard {code})\n{out}--- Picard\n{expected}--- stderr\n{err}"
+            ));
+        }
+    }
+    problems
+}
+
+/// Every case of `names` equals Picard.
+pub(super) fn assert_corpus(names: &[&str]) {
+    let problems: Vec<String> = names.iter().flat_map(|name| corpus_case(name)).collect();
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
 fn error(kind: Type) -> ValidationError {
     ValidationError::new(kind, "m").named(b"r".to_vec()).at(1)
 }
@@ -454,22 +529,9 @@ fn options_refused() {
     let scratch = Scratch::new("options_refused");
     let bam = scratch.bam("clean.bam", &clean_bam());
     let cases = [
-        (
-            "R=ref.fa",
-            "REFERENCE_SEQUENCE takes effect in W30 (NM checks)",
-        ),
-        (
-            "REFERENCE_SEQUENCE=ref.fa",
-            "REFERENCE_SEQUENCE takes effect in W30 (NM checks)",
-        ),
-        (
-            "IS_BISULFITE_SEQUENCED=true",
-            "IS_BISULFITE_SEQUENCED takes effect in W30 (NM checks)",
-        ),
-        (
-            "BISULFITE=false",
-            "IS_BISULFITE_SEQUENCED takes effect in W30 (NM checks)",
-        ),
+        ("R=no_such_ref.fa", "no_such_ref.fa"),
+        ("REFERENCE_SEQUENCE=ref.txt", "ref.txt"),
+        ("IS_BISULFITE_SEQUENCED=maybe", "IS_BISULFITE_SEQUENCED"),
         (
             "VALIDATE_INDEX=true",
             "VALIDATE_INDEX takes effect in W31 (index checks)",
@@ -503,6 +565,8 @@ fn options_refused() {
         "IGNORE=MISSING_TAG_NM",
         "IGNORE=null",
         "MO=7",
+        "IS_BISULFITE_SEQUENCED=true",
+        "BISULFITE=false",
     ] {
         let (status, out, _) = run(&[arg("I", &bam), extra.to_owned()]);
         assert_eq!((status, out.as_str()), (0, "No errors found\n"), "{extra}");
@@ -534,11 +598,23 @@ fn options_refused() {
 #[test]
 fn input_refused_or_missing() {
     let scratch = Scratch::new("input_refused");
-    let sam = scratch.0.join("a.sam");
-    std::fs::write(&sam, "@HD\tVN:1.6\n").expect("SAM");
-    let (status, out, err) = run(&[arg("I", &sam)]);
+    let cram = scratch.0.join("a.cram");
+    std::fs::write(&cram, b"CRAM\x03\x00rest of a CRAM file").expect("CRAM");
+    let (status, out, err) = run(&[arg("I", &cram)]);
     assert_eq!((status, out.as_str()), (1, ""));
     assert_eq!(err, format!("validate_sam: {}\n", reader::KIND_REFUSAL));
+    assert_eq!(
+        reader::KIND_REFUSAL,
+        "validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31"
+    );
+    // SAM text is read: a header alone with no read group.
+    let sam = scratch.0.join("a.sam");
+    std::fs::write(&sam, "@HD\tVN:1.6\n").expect("SAM");
+    let (status, out, _) = run(&[arg("I", &sam)]);
+    assert_eq!(
+        (status, out.as_str()),
+        (3, "ERROR::MISSING_READ_GROUP:Read groups is empty\n")
+    );
     let missing = scratch.0.join("missing.bam");
     let (status, out, err) = run(&[arg("I", &missing)]);
     assert_eq!((status, out.as_str()), (255, ""));
@@ -569,10 +645,10 @@ fn output_file_equals_stdout() {
     let (status, out, _) = run(&[arg("I", &bam), arg("O", scratch.0.join("no/such/r.txt"))]);
     assert_eq!((status, out.as_str()), (255, ""));
     // An input refused leaves no file.
-    let sam = scratch.0.join("a.sam");
-    std::fs::write(&sam, "@HD\tVN:1.6\n").expect("SAM");
+    let cram = scratch.0.join("a.cram");
+    std::fs::write(&cram, b"CRAM\x03\x00rest of a CRAM file").expect("CRAM");
     let report = scratch.0.join("refused.txt");
-    let (status, _, _) = run(&[arg("I", &sam), arg("O", &report)]);
+    let (status, _, _) = run(&[arg("I", &cram), arg("O", &report)]);
     assert_eq!(status, 1);
     assert!(!report.exists());
 }
