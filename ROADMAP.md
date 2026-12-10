@@ -102,14 +102,16 @@ haplotype map tools `ConvertHaplotypeDatabaseToVcf` and `LiftOverHaplotypeMap` w
 `CheckFingerprint` (tools 105 to 107, 0.43.0, wave W26; docs/chaining.md section 42, docs/07
 D427 to D460), and the crosscheck family `CrosscheckFingerprints`,
 `CrosscheckReadGroupFingerprints` and `ClusterCrosscheckMetrics` (tools 108 to 110, 0.44.0,
-wave W27; docs/chaining.md section 43, docs/07 D461 to D487).
+wave W27; docs/chaining.md section 43, docs/07 D461 to D487), and the seeded fingerprint tools
+`ExtractFingerprint`, `IdentifyContaminant` and `CalculateFingerprintMetrics` (tools 111 to
+113, 0.45.0, wave W28; docs/chaining.md section 44, docs/07 D488 to D512).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
 
 - bioconda recipe and a PyPI release (first push of the branch runs the CI workflow).
 - The Picard tools still to build, further formats and DOCX reports: the program plan
-  `docs/07_full_parity_program.md` (waves W28 onward);
+  `docs/07_full_parity_program.md` (waves W29 onward);
   docs/04 section 4 holds the P9 queue.
 
 Exit criterion: a `pip install`-able library that produces correct, hand-verified numbers.

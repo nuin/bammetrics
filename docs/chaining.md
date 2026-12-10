@@ -1904,7 +1904,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41), 62 of the 107 at 0.43.0 (section 42), 64 of the 110 at 0.44.0 (section 43). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41), 62 of the 107 at 0.43.0 (section 42), 64 of the 110 at 0.44.0 (section 43), 67 of the 113 at 0.45.0 (section 44). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2831,3 +2831,34 @@ bammetrics chain sample.bam -o out/s --resume + crosscheck-read-group-fingerprin
 | `tests/concordance/test_crosscheck_tier_c.py` | 24 row-order configurations, 60 configurations at 1 and 4 threads, 145 cluster runs against Picard (D474) |
 | `crates/cli/tests/golden.rs` (`CROSSCHECK_CASES`, `CROSSCHECK_RG_CASES`, `CLUSTER_CROSSCHECK_CASES`) | the chain forms, the plans, the exit codes and the errors on `tests/data/fingerprint` |
 | `tests/python/test_crosscheck.py`, `tests/python/test_chain.py` | the Python functions equal the verbs, `Run.exit_code`, the step equals the staged run, the cluster step is refused |
+
+## 44. W28: the seeded fingerprint taps
+
+`extract-fingerprint`, `identify-contaminant` and `calculate-fingerprint` are taps on a BAM stream.
+
+```bash
+bammetrics chain sample.bam -R ref.fa -o out/s + extract-fingerprint -H map.haplotype_map.txt --locus-max-reads 50 + insert-size
+bammetrics chain sample.bam -R ref.fa -o out/s --resume + identify-contaminant -H map.txt -C 0.1 --extract-contaminated
+bammetrics chain sample.bam -o out/s + calculate-fingerprint -H map.txt --calculate-by SAMPLE
+```
+
+- Each reads the stream once (one coordinate pass, no index). The haplotype map loads when the collector is built, so a bad map or a dictionary that does not match fails before the first read; the files come at the end (D488).
+- `extract-fingerprint` writes `PREFIX.fingerprint.vcf` and `identify-contaminant` `PREFIX.contaminant.vcf`, each with its index: `.idx` beside a `.vcf`, `.tbi` beside a `.vcf.gz` or `.vcf.bgz`. Manifest 2 records the kinds `vcf` and `index`. A step `-o FILE` names the VCF itself, not a prefix (`-o -` is refused); the Python keyword is `output` (D510). No `.md5` is written and a `.bcf` is refused (D500).
+- The VCF writer reads the chain's reference for its `.fai` and `.dict`, so both VCF taps need the chain's `-R`. Without it prepare exits 2 with `extract-fingerprint as a chain step needs the chain's -R: it writes REF from the reference`. A reference with no `.fai` or `.dict`, a SNP whose alleles both differ from the reference base, a SNP name twice, an `OUTPUT` with no VCF extension and a SNP past its contig fail the step before the first record with Picard's message and `Picard 3.5.0 logs this and exits 0` (D490); a failed tap leaves no VCF.
+- `calculate-fingerprint` writes `PREFIX.fingerprint_metrics`. `SOURCE` holds the chain source as typed through `Path.toUri` (D441), so the same BAM run staged from another path can print the same rows in another order. A further `INPUT` exits 2 before the first read (`calculate-fingerprint as a chain step reads the chain's stream alone: INPUT names further files; run it on its own`); `--input` belongs to the chain, so the chain grammar refuses it first.
+- `--locus-max-reads` above 0 draws a sublist at a locus over the cap from one `Random(42)` per run, so a tap equals a stand-alone run (D498). A negative value exits 1 before the read (D491).
+- A chain whose source is a CRAM runs the three taps on the records the chain decoded; stand-alone, `identify-contaminant` and `calculate-fingerprint` refuse a CRAM `INPUT` (D493).
+- On a VCF stream all three are refused: `extract-fingerprint reads a BAM stream in a chain: a VCF stream holds no reads` (D509).
+- None is a `CollectMultipleMetrics` program, a `qc` source or a `--keep` stream.
+- `chain_positions.rs`: 67 steps, 46 refusals. `stage::STAGES` holds 20 rows. Python's `_StepVerb` holds 82 names (`extract_fingerprint`, `identify_contaminant`, `calculate_fingerprint`).
+
+### 44.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/extract_fingerprint.rs` | the tap equals the stand-alone tool, the `-R` requirement, the index, no `.md5`, the refusals, the failed tap leaving no VCF (10 tests) |
+| `crates/cli/tests/calculate_fingerprint.rs` | the tap equals the stand-alone tool, the further-`INPUT` refusal, the VCF-stream refusal, the CRAM source (8 tests) |
+| `crates/cli/tests/chain_positions.rs` | the three taps equal the staged run at three positions (VCF records compared as files, `SOURCE` blanked) |
+| `tests/concordance/test_seeded_fingerprint_tier_c.py` | the draw fixture, 250 runs over 50 seeds, planted truth, the metrics branches (D501) |
+| `crates/cli/tests/golden.rs` (`EXTRACT_FINGERPRINT_CASES`, `CALCULATE_FINGERPRINT_CASES`) | the chain forms, the plans and the errors on `tests/data/fingerprint` (27 and 19 forms) |
+| `tests/python/test_seeded_fingerprint.py`, `tests/python/test_chain.py` | the Python functions equal the verbs, the step equals the staged run |
