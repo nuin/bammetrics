@@ -127,35 +127,42 @@ pub struct Options {
     pub inputs: Vec<String>,
     pub output: PathBuf,
     pub map: PathBuf,
-    pub by: CrosscheckBy,
+    /// `CALCULATE_BY`; `None` for `null`, which Picard takes and fails on
+    /// once the files are fingerprinted ([`by_or_fail`]).
+    pub by: Option<CrosscheckBy>,
     pub test_readability: bool,
     pub reference: Option<PathBuf>,
     pub stringency: Stringency,
 }
 
 impl Options {
-    /// The parser's checks of the three typed options in command-line
-    /// order, each with Picard's sentence.
+    /// The parser's checks of the typed options in command-line order, each
+    /// with Picard's sentence: an enum value, an `Integer` or `Double` that
+    /// does not parse, and `null` for a primitive field.
     pub fn from_invocation(inv: &Invocation) -> Result<Self> {
-        let mut by = CrosscheckBy::ReadGroup;
+        let mut by = Some(CrosscheckBy::ReadGroup);
         for (name, value) in &inv.given {
-            if value == "null" {
-                continue;
-            }
+            let null = value == "null";
             match *name {
+                "CALCULATE_BY" if null => by = None,
                 "CALCULATE_BY" => {
-                    by = CrosscheckBy::parse(value).ok_or_else(|| {
+                    by = Some(CrosscheckBy::parse(value).ok_or_else(|| {
                         Error::Usage(format!(
                             "ERROR: '{value}' is not a valid value for DataType."
                         ))
-                    })?;
+                    })?);
                 }
+                "NUMBER_OF_SAMPLING" if null => return Err(null_field("final int", name)),
                 "NUMBER_OF_SAMPLING" => {
                     crate::java::parse_integer(value, 32).map_err(|_| problem("Integer", value))?;
+                }
+                "GENOTYPE_LOD_THRESHOLD" if null => {
+                    return Err(null_field("final double", name));
                 }
                 "GENOTYPE_LOD_THRESHOLD" => {
                     crate::java::parse_double(value).map_err(|_| problem("Double", value))?;
                 }
+                "TEST_INPUT_READABILITY" if null => return Err(null_field("boolean", name)),
                 _ => {}
             }
         }
@@ -177,6 +184,28 @@ impl Options {
     fn read_options(&self) -> ReadOptions {
         ReadOptions::default()
     }
+}
+
+/// The parser's refusal of `null` for a primitive field: the reflection
+/// error Picard 3.5.0 ends with.
+fn null_field(kind: &str, name: &str) -> Error {
+    Error::Usage(format!(
+        "Can not set {kind} field picard.fingerprint.CalculateFingerprintMetrics.{name} to null \
+         value"
+    ))
+}
+
+/// `CALCULATE_BY=null`: Picard fingerprints the files, then fails in
+/// `getFingerprintIdDetailsStringFunction`.
+fn by_or_fail(by: Option<CrosscheckBy>) -> Result<CrosscheckBy> {
+    by.ok_or_else(|| {
+        Error::Metric(
+            "CALCULATE_BY=null: Picard 3.5.0 fails with a NullPointerException (Cannot invoke \
+             \"picard.fingerprint.CrosscheckMetric$DataType.ordinal()\" because \
+             \"CROSSCHECK_BY\" is null)"
+                .to_owned(),
+        )
+    })
 }
 
 /// The parser's refusal of a value that is no `class`.
@@ -388,8 +417,9 @@ pub fn metrics_row(origin: &Origin, fp: &Fingerprint, map: &HaplotypeMap) -> Res
 fn rows(
     map: &HaplotypeMap,
     first: Vec<crate::fingerprint::crosscheck::Keyed>,
-    by: CrosscheckBy,
+    by: Option<CrosscheckBy>,
 ) -> Result<ToolOutput> {
+    let by = by_or_fail(by)?;
     let mut rows = Vec::new();
     for (entry, origin) in merge_by_origins(first, by)? {
         rows.push(metrics_row(&origin, &entry.fp, map)?);
@@ -495,7 +525,7 @@ pub fn check_tap(inv: &Invocation) -> Result<()> {
 pub struct Tap {
     engine: Box<Engine<Classic, ReadSink>>,
     map: Arc<HaplotypeMap>,
-    by: CrosscheckBy,
+    by: Option<CrosscheckBy>,
 }
 
 impl Accumulator for Tap {

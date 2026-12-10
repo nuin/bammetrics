@@ -429,3 +429,47 @@ fn read_without_group_fails_under_lenient() {
         "{error}"
     );
 }
+
+/// `null` for a primitive field fails in Picard's parser with the
+/// reflection error, in command-line order; `CALCULATE_BY=null` fails once
+/// the files are read.
+#[test]
+fn null_values() {
+    let parse = |extra: &[&str]| {
+        let mut args = vec![
+            "I=a.bam".to_owned(),
+            "H=m.txt".to_owned(),
+            "O=o.txt".to_owned(),
+        ];
+        args.extend(extra.iter().map(|a| (*a).to_owned()));
+        Options::from_invocation(&TOOL.parse(&args)?).map(drop)
+    };
+    let sentence = |extra: &[&str]| parse(extra).unwrap_err().to_string();
+    assert_eq!(
+        sentence(&["NUMBER_OF_SAMPLING=null", "CALCULATE_BY=bad"]),
+        "Can not set final int field picard.fingerprint.CalculateFingerprintMetrics.\
+         NUMBER_OF_SAMPLING to null value"
+    );
+    assert_eq!(
+        sentence(&["CALCULATE_BY=bad", "NUMBER_OF_SAMPLING=null"]),
+        "ERROR: 'bad' is not a valid value for DataType."
+    );
+    assert_eq!(
+        sentence(&["GENOTYPE_LOD_THRESHOLD=null"]),
+        "Can not set final double field picard.fingerprint.CalculateFingerprintMetrics.\
+         GENOTYPE_LOD_THRESHOLD to null value"
+    );
+    assert_eq!(
+        sentence(&["TEST_INPUT_READABILITY=null"]),
+        "Can not set boolean field picard.fingerprint.CalculateFingerprintMetrics.\
+         TEST_INPUT_READABILITY to null value"
+    );
+    parse(&["CALCULATE_BY=null"]).unwrap();
+    let error = run(&["p0.bam"], MAP, &["CALCULATE_BY=null"]).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .starts_with("CALCULATE_BY=null: Picard 3.5.0 fails with a NullPointerException"),
+        "{error}"
+    );
+}
