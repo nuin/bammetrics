@@ -170,6 +170,8 @@ const EXEMPT: &[(&str, &str)] = &[
         "LiftOverHaplotypeMap",
         "writes a haplotype map: the lifted map as text, no metrics file, no row",
     ),
+    ("ExtractFingerprint", "writes a VCF: no metrics file"),
+    ("IdentifyContaminant", "writes a VCF: no metrics file"),
     (
         "SortGff",
         "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
@@ -648,6 +650,15 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             format!("I={DATA}/fingerprint/p1.bam"),
             format!("H={DATA}/fingerprint/map.haplotype_map.txt"),
             out("crosscheck_fingerprints"),
+        ],
+    );
+    args.insert(
+        "CalculateFingerprintMetrics",
+        vec![
+            format!("I={DATA}/fingerprint/mix_3rg.bam"),
+            format!("I={DATA}/fingerprint/people.vcf"),
+            format!("H={DATA}/fingerprint/map.haplotype_map.txt"),
+            out("calculate_fingerprint_metrics"),
         ],
     );
     args.insert(

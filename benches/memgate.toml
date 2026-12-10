@@ -2015,6 +2015,83 @@ needs = ["tests/data/fingerprint/rg20.bam", "tests/data/ref_100k.fa", "tests/dat
 max_rss_mib = 96
 max_seconds = 30
 
+# Wave W28 (three runs each through benches/memgate.py, limits at 8 times the largest peak RSS,
+# rounded up to a multiple of 32 MiB; the slowest run 2.7 s). The 100,000-SNP rows write 100,000 blocks to a
+# VCF (extract) or run 100 permutations of each fingerprint over them (calculate).
+[[command]]
+name = "extract-fingerprint p0 fixture"
+argv = [
+    "{bin}", "extract-fingerprint", "tests/data/fingerprint/p0.bam", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/ef.vcf",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/ref.fa"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "extract-fingerprint deep fixture"
+argv = [
+    "{bin}", "extract-fingerprint", "tests/data/fingerprint/deep.bam", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/ef.vcf",
+]
+needs = ["tests/data/fingerprint/deep.bam", "tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/ref.fa"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "extract-fingerprint map 100k fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_fingerprint_fixtures.py --map-only 100000 {out} && {bin} extract-fingerprint tests/data/fingerprint/p0.bam -H {out}/map_100000.haplotype_map.txt -R tests/data/fingerprint/ref.fa -o {out}/ef.vcf",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/ref.fa", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 992
+max_seconds = 60
+
+[[command]]
+name = "identify-contaminant mix_rate fixture"
+argv = [
+    "{bin}", "identify-contaminant", "tests/data/fingerprint/mix_rate.bam", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/ic.vcf",
+]
+needs = ["tests/data/fingerprint/mix_rate.bam", "tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/ref.fa"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "calculate-fingerprint rg20 fixture"
+argv = [
+    "{bin}", "calculate-fingerprint", "tests/data/fingerprint/rg20.bam", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cf.txt",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "calculate-fingerprint people vcf fixture"
+argv = [
+    "{bin}", "calculate-fingerprint", "tests/data/fingerprint/people.vcf", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cf.txt",
+]
+needs = ["tests/data/fingerprint/people.vcf", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "calculate-fingerprint map 100k fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_fingerprint_fixtures.py --map-only 100000 {out} && {bin} calculate-fingerprint tests/data/fingerprint/rg20.bam -H {out}/map_100000.haplotype_map.txt --calculate-by SAMPLE -o {out}/cf.txt",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 2496
+max_seconds = 60
+
+[[command]]
+name = "chain extract-fingerprint insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/fingerprint/p0.bam", "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/ch", "+", "extract-fingerprint", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "+", "insert-size",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/ref.fa", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 128
+max_seconds = 30
+
 # The slice of the three mate-cigar tools: chr20 to 22 of the exome (8,421,967 records,
 # 645 MB) after `samtools fixmate -m`, an RX on every record and the records without a
 # mate CIGAR dropped (benches/make_umi_slice.py). Built outside the repository:

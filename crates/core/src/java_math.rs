@@ -1,5 +1,6 @@
-//! `StrictMath.log10` and `StrictMath.pow` as JDK 27's `java.lang.FdLibm`
-//! computes them (`Log10.compute`, `Log.compute`, `Pow.compute`), bit for bit.
+//! `StrictMath.log10`, `StrictMath.log` and `StrictMath.pow` as JDK 27's
+//! `java.lang.FdLibm` computes them (`Log10.compute`, `Log.compute`,
+//! `Pow.compute`), bit for bit.
 //!
 //! Picard's fingerprint code calls `Math.log10` and `Math.pow` and sums the
 //! results, so a last-unit difference can move the 6th printed digit of a LOD.
@@ -7,7 +8,7 @@
 //! and compiled code both reach fdlibm, which these ports follow line by line,
 //! the fast paths of `Pow.compute` included. `java_math/jvm.tsv` holds the
 //! JVM's bits for 20,000 inputs (`tests/data/JavaMath.java`), and
-//! `tests::jvm_table` holds both functions to it.
+//! `tests::jvm_table` and `tests::log_table` hold the three functions to it.
 //!
 //! Rust's `f64::log10` and `f64::powf` call the platform libm, which differs
 //! from fdlibm in the last unit for some inputs.
@@ -52,8 +53,10 @@ fn scalb_down(z: f64, n: i32) -> f64 {
     z * first * min_normal
 }
 
-/// `StrictMath.log` (fdlibm `__ieee754_log`), which `log10` calls.
-fn log(mut x: f64) -> f64 {
+/// `StrictMath.log` (fdlibm `__ieee754_log`), which `log10` calls. On
+/// HotSpot for aarch64 `Math.log` gives the same bits, interpreted and
+/// compiled (`tests::log_table`): `MathUtil.klDivergance` calls it.
+pub fn log(mut x: f64) -> f64 {
     const LN2_HI: f64 = f64::from_bits(0x3fe6_2e42_fee0_0000);
     const LN2_LO: f64 = f64::from_bits(0x3dea_39ef_3579_3c76);
     const LG1: f64 = f64::from_bits(0x3fe5_5555_5555_5593);

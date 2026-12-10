@@ -209,7 +209,8 @@ def test_old_commands_keep_their_draws():
     assert [c[0] for c in commands] == [
         "CollectMultipleMetrics", "CollectDuplicateMetrics", "EstimateLibraryComplexity",
         "MarkDuplicatesWithMateCigar", "SimpleMarkDuplicatesWithMateCigar",
-        fuzz.UMI_TOOL, fuzz.REPLICATE_TOOL, fuzz.FINGERPRINT_TOOL, *fuzz.CROSSCHECK_TOOLS]
+        fuzz.UMI_TOOL, fuzz.REPLICATE_TOOL, fuzz.FINGERPRINT_TOOL, *fuzz.CROSSCHECK_TOOLS,
+        *fuzz.SEEDED_TOOLS]
     assert commands[6][2][0] == "V=d/example.vcf"
     assert commands[7][2][:2] == ["G=d/example_genotypes.vcf", "H=d/example.haplotype_map.txt"]
     again = fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))
@@ -232,8 +233,39 @@ def test_crosscheck_draws_nothing():
     assert by[0] == "CROSSCHECK_BY" and by[1] in ("FILE", "SAMPLE", "LIBRARY", "READGROUP")
     assert commands[1][2][1:] in ([], ["CROSSCHECK_LIBRARIES=true"], ["CROSSCHECK_SAMPLES=true"])
     assert commands == fuzz.crosscheck_commands(random.Random(1), Path("a.bam"), Path("d/ref.fa"))
-    ends = fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))[-2:]
+    ends = fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))[-5:-3]
     assert [c[0] for c in ends] == list(fuzz.CROSSCHECK_TOOLS)
+
+
+def test_seeded_fingerprint_draws_nothing():
+    """The three W28 commands take C, LOCUS_MAX_READS and CALCULATE_BY from a hash of the
+    example, so the generator state after them is the one before (ruling R28): earlier
+    commands and cache keys stay."""
+    rng = random.Random(9)
+    state, shared = rng.getstate(), random.getstate()
+    commands = fuzz.seeded_fingerprint_commands(rng, Path("a.bam"), Path("d/ref.fa"))
+    assert rng.getstate() == state and random.getstate() == shared
+    assert [c[0] for c in commands] == list(fuzz.SEEDED_TOOLS)
+    for tool, key, args in commands:
+        assert key == "O" and "H=d/example.haplotype_map.txt" in args
+    for _, _, args in commands[:2]:
+        assert args[0] == "R=d/ref.fa"
+        assert 0 <= float(args[2].split("=")[1]) <= 0.5
+        assert int(args[3].split("=")[1]) in fuzz.SEEDED_CAPS
+    assert commands[2][2][1].split("=")[1] in fuzz.CROSSCHECK_BY
+    assert commands == fuzz.seeded_fingerprint_commands(random.Random(1), Path("a.bam"),
+                                                        Path("d/ref.fa"))
+    assert fuzz.random_commands(random.Random(5), Path("a.bam"), Path("d/ref.fa"))[-3:] == commands
+
+
+def test_seeded_tools_read_known_groups_and_name_a_vcf():
+    spec = fuzz.random_spec(random.Random(17))
+    for tool in fuzz.SEEDED_TOOLS:
+        assert fuzz.input_spec(tool, spec).sam_text() == \
+            fuzz.input_spec(fuzz.FINGERPRINT_TOOL, spec).sam_text()
+        assert not fuzz.wrote_with_status(tool, 1, ["out"])
+    assert [fuzz.out_name(t) for t in fuzz.SEEDED_TOOLS] == ["out.vcf", "out.vcf", "out"]
+    assert fuzz.vcf_record_lines(b"##a=1\n#CHROM\tPOS\nchr1\t5\n") == [b"#CHROM\tPOS", b"chr1\t5"]
 
 
 def test_crosscheck_tools_read_known_groups_and_exit_with_files():

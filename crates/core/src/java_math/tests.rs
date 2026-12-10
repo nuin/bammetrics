@@ -1,7 +1,8 @@
-use super::{log10, pow};
+use super::{log, log10, pow};
 use crate::picard_math::error_probability;
 
 /// `jvm.tsv`: `x`, then `Math.log10(x)` and `Math.pow(10, x)` from the
+/// interpreter and from compiled code, then `Math.log(x)` from the
 /// interpreter and from compiled code, each as the hex of its raw bits.
 const JVM: &str = include_str!("jvm.tsv");
 
@@ -15,7 +16,7 @@ fn jvm_table() {
     let mut wrong = Vec::new();
     for line in JVM.lines().skip(1) {
         let fields: Vec<&str> = line.split('\t').collect();
-        assert_eq!(fields.len(), 5, "{line}");
+        assert_eq!(fields.len(), 7, "{line}");
         let x = f64::from_bits(bits(fields[0]));
         let ours_log = log10(x).to_bits();
         let ours_pow = pow(10.0, x).to_bits();
@@ -23,6 +24,33 @@ fn jvm_table() {
             if ours != bits(fields[column]) {
                 wrong.push(format!(
                     "x {x:e} column {column}: {ours:016x} JVM {}",
+                    fields[column]
+                ));
+            }
+        }
+        rows += 1;
+    }
+    assert_eq!(rows, 20_000);
+    assert!(
+        wrong.is_empty(),
+        "{} differences, first: {:?}",
+        wrong.len(),
+        &wrong[..wrong.len().min(10)]
+    );
+}
+
+#[test]
+fn log_table() {
+    let mut rows = 0;
+    let mut wrong = Vec::new();
+    for line in JVM.lines().skip(1) {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let x = f64::from_bits(bits(fields[0]));
+        let ours = log(x).to_bits();
+        for column in [5, 6] {
+            if ours != bits(fields[column]) {
+                wrong.push(format!(
+                    "log({x:e}) column {column}: {ours:016x} JVM {}",
                     fields[column]
                 ));
             }

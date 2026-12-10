@@ -22770,6 +22770,964 @@ json
       ]
     },
     {
+      "verb": "extract-fingerprint",
+      "class": "ExtractFingerprint",
+      "summary": "writes the fingerprint of the one sample of a SAM, BAM or CRAM as a VCF, as Picard's ExtractFingerprint does: one record per haplotype block of --haplotype-map (every SNP with --extract-non-representatives-too) with AD, DP and PL, the genotype likelihoods of the contaminated person at the contamination --contamination (of the contaminant with --extract-contamination), REF from -R; at most --locus-max-reads bases per locus, drawn at random with seed 42. -o gets an .idx beside a .vcf and a .tbi beside a .vcf.gz; a .bcf is refused.",
+      "input": "BAM",
+      "reads_stdin": true,
+      "files": "bam",
+      "writes": "VCF",
+      "extensions": [
+        ".fingerprint.vcf"
+      ],
+      "chain_role": "tap",
+      "options": [
+        {
+          "names": [
+            "INPUT",
+            "I"
+          ],
+          "flag": "--input",
+          "short": "-i",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": false,
+          "help": "The SAM, BAM or CRAM of one sample."
+        },
+        {
+          "names": [
+            "OUTPUT",
+            "O"
+          ],
+          "flag": "--output",
+          "short": "-o",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": true,
+          "help": "The fingerprint VCF: block-compressed with a .tbi for .vcf.gz or .vcf.bgz, plain with an .idx for .vcf. A .bcf is refused."
+        },
+        {
+          "names": [
+            "HAPLOTYPE_MAP",
+            "H"
+          ],
+          "flag": "--haplotype-map",
+          "short": "-H",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": false,
+          "help": "The haplotype map: text form, or the VCF form for a .vcf or .vcf.gz name."
+        },
+        {
+          "names": [
+            "CONTAMINATION",
+            "C"
+          ],
+          "flag": "--contamination",
+          "short": "-C",
+          "type": "float",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "The fraction of the reads from the other person (default 0.0)."
+        },
+        {
+          "names": [
+            "SAMPLE_ALIAS"
+          ],
+          "flag": "--sample-alias",
+          "short": null,
+          "type": "text",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "The sample name of the VCF, and of reads without a read group under LENIENT or SILENT (default: the SM of the read groups)."
+        },
+        {
+          "names": [
+            "LOCUS_MAX_READS"
+          ],
+          "flag": "--locus-max-reads",
+          "short": null,
+          "type": "int",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "At most this many bases of a locus are used, drawn at random (seed 42); 0 uses every base (default 50)."
+        },
+        {
+          "names": [
+            "EXTRACT_CONTAMINATION"
+          ],
+          "flag": "--extract-contamination",
+          "short": null,
+          "type": "bool",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Write the contaminant's genotypes, sample <SM>-contaminant (default false)."
+        },
+        {
+          "names": [
+            "TEST_INPUT_READABILITY"
+          ],
+          "flag": "--test-input-readability",
+          "short": null,
+          "type": "bool",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Check INPUT is readable before it is opened (default true)."
+        },
+        {
+          "names": [
+            "EXTRACT_NON_REPRESENTATIVES_TOO"
+          ],
+          "flag": "--extract-non-representatives-too",
+          "short": null,
+          "type": "bool",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "One record per SNP of each block, not only its first (default false)."
+        },
+        {
+          "names": [
+            "REFERENCE_SEQUENCE",
+            "R",
+            "REFERENCE"
+          ],
+          "flag": "--reference-sequence",
+          "short": "-R",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": false,
+          "help": "The reference FASTA with its .fai and .dict: each SNP's REF, the contig lines and the index."
+        },
+        {
+          "names": [
+            "CREATE_INDEX"
+          ],
+          "flag": "--create-index",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "the index is always written, as in Picard"
+        },
+        {
+          "names": [
+            "CREATE_MD5_FILE"
+          ],
+          "flag": "--create-md5-file",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no .md5 is written, as in Picard"
+        },
+        {
+          "names": [
+            "COMPRESSION_LEVEL"
+          ],
+          "flag": "--compression-level",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "a .vcf.gz is written at level 5, as in Picard"
+        },
+        {
+          "names": [
+            "ASSUME_SORTED",
+            "AS"
+          ],
+          "flag": null,
+          "short": null,
+          "type": "text",
+          "kind": "rejected",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": ""
+        },
+        {
+          "names": [
+            "VALIDATION_STRINGENCY"
+          ],
+          "flag": "--validation-stringency",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "a BAM or CRAM is not validated; SAM text is checked at the level given"
+        },
+        {
+          "names": [
+            "TMP_DIR"
+          ],
+          "flag": "--tmp-dir",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no temporary files are written"
+        },
+        {
+          "names": [
+            "QUIET"
+          ],
+          "flag": null,
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "progress is not logged"
+        },
+        {
+          "names": [
+            "VERBOSITY"
+          ],
+          "flag": "--verbosity",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "progress is not logged"
+        },
+        {
+          "names": [
+            "MAX_RECORDS_IN_RAM"
+          ],
+          "flag": "--max-records-in-ram",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "records are streamed"
+        },
+        {
+          "names": [
+            "GA4GH_CLIENT_SECRETS"
+          ],
+          "flag": "--ga4gh-client-secrets",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no GA4GH access"
+        },
+        {
+          "names": [
+            "USE_JDK_DEFLATER",
+            "USE_JDK_INFLATER"
+          ],
+          "flag": "--use-jdk-deflater",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no JDK codec"
+        }
+      ],
+      "verb_options": [
+        {
+          "flag": "--format",
+          "short": null,
+          "takes_value": true,
+          "repeated": false,
+          "required": false,
+          "help": "picard only: the VCF has no other form."
+        },
+        {
+          "flag": "--threads",
+          "short": "-@",
+          "takes_value": true,
+          "repeated": false,
+          "required": false,
+          "help": "BGZF decompression threads, or CRAM container decoders (default: available cores, at most 8; 8 here; 0 counts as 1)."
+        },
+        {
+          "flag": "--quiet",
+          "short": "-q",
+          "takes_value": false,
+          "repeated": false,
+          "required": false,
+          "help": "No notes on standard error."
+        },
+        {
+          "flag": "--verbose",
+          "short": "-v",
+          "takes_value": false,
+          "repeated": false,
+          "required": false,
+          "help": "Print the Picard command line and each file written on standard error."
+        }
+      ]
+    },
+    {
+      "verb": "identify-contaminant",
+      "class": "IdentifyContaminant",
+      "summary": "writes the fingerprint of the contaminant in a SAM or BAM as a VCF, as Picard's IdentifyContaminant does: one record per haplotype block of --haplotype-map with AD, DP and PL, the genotype likelihoods of the contaminant at the contamination --contamination (of the contaminated person with --extract-contaminated), REF from -R; at most --locus-max-reads bases per locus, drawn at random with seed 42. -o gets an .idx beside a .vcf and a .tbi beside a .vcf.gz; a CRAM and a .bcf are refused.",
+      "input": "BAM",
+      "reads_stdin": true,
+      "files": "bam",
+      "writes": "VCF",
+      "extensions": [
+        ".contaminant.vcf"
+      ],
+      "chain_role": "tap",
+      "options": [
+        {
+          "names": [
+            "INPUT",
+            "I"
+          ],
+          "flag": "--input",
+          "short": "-i",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": false,
+          "help": "The SAM, BAM or CRAM of one sample."
+        },
+        {
+          "names": [
+            "OUTPUT",
+            "O"
+          ],
+          "flag": "--output",
+          "short": "-o",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": true,
+          "help": "The fingerprint VCF: block-compressed with a .tbi for .vcf.gz or .vcf.bgz, plain with an .idx for .vcf. A .bcf is refused."
+        },
+        {
+          "names": [
+            "HAPLOTYPE_MAP",
+            "H"
+          ],
+          "flag": "--haplotype-map",
+          "short": "-H",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": false,
+          "help": "The haplotype map: text form, or the VCF form for a .vcf or .vcf.gz name."
+        },
+        {
+          "names": [
+            "CONTAMINATION",
+            "C"
+          ],
+          "flag": "--contamination",
+          "short": "-C",
+          "type": "float",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "The fraction of the reads from the other person (default 0.0)."
+        },
+        {
+          "names": [
+            "SAMPLE_ALIAS"
+          ],
+          "flag": "--sample-alias",
+          "short": null,
+          "type": "text",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "The sample name of the VCF, and of reads without a read group under LENIENT or SILENT (default: the SM of the read groups)."
+        },
+        {
+          "names": [
+            "LOCUS_MAX_READS"
+          ],
+          "flag": "--locus-max-reads",
+          "short": null,
+          "type": "int",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "At most this many bases of a locus are used, drawn at random (seed 42); 0 uses every base (default 200)."
+        },
+        {
+          "names": [
+            "EXTRACT_CONTAMINATED"
+          ],
+          "flag": "--extract-contaminated",
+          "short": null,
+          "type": "bool",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Write the contaminated person's genotypes, sample <SM> (default false)."
+        },
+        {
+          "names": [
+            "TEST_INPUT_READABILITY"
+          ],
+          "flag": "--test-input-readability",
+          "short": null,
+          "type": "bool",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Check INPUT is readable before it is opened (default true)."
+        },
+        {
+          "names": [
+            "REFERENCE_SEQUENCE",
+            "R",
+            "REFERENCE"
+          ],
+          "flag": "--reference-sequence",
+          "short": "-R",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": false,
+          "help": "The reference FASTA with its .fai and .dict: each SNP's REF, the contig lines and the index."
+        },
+        {
+          "names": [
+            "CREATE_INDEX"
+          ],
+          "flag": "--create-index",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "the index is always written, as in Picard"
+        },
+        {
+          "names": [
+            "CREATE_MD5_FILE"
+          ],
+          "flag": "--create-md5-file",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no .md5 is written, as in Picard"
+        },
+        {
+          "names": [
+            "COMPRESSION_LEVEL"
+          ],
+          "flag": "--compression-level",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "a .vcf.gz is written at level 5, as in Picard"
+        },
+        {
+          "names": [
+            "ASSUME_SORTED",
+            "AS"
+          ],
+          "flag": null,
+          "short": null,
+          "type": "text",
+          "kind": "rejected",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": ""
+        },
+        {
+          "names": [
+            "VALIDATION_STRINGENCY"
+          ],
+          "flag": "--validation-stringency",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "a BAM or CRAM is not validated; SAM text is checked at the level given"
+        },
+        {
+          "names": [
+            "TMP_DIR"
+          ],
+          "flag": "--tmp-dir",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no temporary files are written"
+        },
+        {
+          "names": [
+            "QUIET"
+          ],
+          "flag": null,
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "progress is not logged"
+        },
+        {
+          "names": [
+            "VERBOSITY"
+          ],
+          "flag": "--verbosity",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "progress is not logged"
+        },
+        {
+          "names": [
+            "MAX_RECORDS_IN_RAM"
+          ],
+          "flag": "--max-records-in-ram",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "records are streamed"
+        },
+        {
+          "names": [
+            "GA4GH_CLIENT_SECRETS"
+          ],
+          "flag": "--ga4gh-client-secrets",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no GA4GH access"
+        },
+        {
+          "names": [
+            "USE_JDK_DEFLATER",
+            "USE_JDK_INFLATER"
+          ],
+          "flag": "--use-jdk-deflater",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no JDK codec"
+        }
+      ],
+      "verb_options": [
+        {
+          "flag": "--format",
+          "short": null,
+          "takes_value": true,
+          "repeated": false,
+          "required": false,
+          "help": "picard only: the VCF has no other form."
+        },
+        {
+          "flag": "--threads",
+          "short": "-@",
+          "takes_value": true,
+          "repeated": false,
+          "required": false,
+          "help": "BGZF decompression threads, or CRAM container decoders (default: available cores, at most 8; 8 here; 0 counts as 1)."
+        },
+        {
+          "flag": "--quiet",
+          "short": "-q",
+          "takes_value": false,
+          "repeated": false,
+          "required": false,
+          "help": "No notes on standard error."
+        },
+        {
+          "flag": "--verbose",
+          "short": "-v",
+          "takes_value": false,
+          "repeated": false,
+          "required": false,
+          "help": "Print the Picard command line and each file written on standard error."
+        }
+      ]
+    },
+    {
+      "verb": "calculate-fingerprint",
+      "class": "CalculateFingerprintMetrics",
+      "summary": "calculates statistics of each fingerprint on its own, as Picard's CalculateFingerprintMetrics does: the reads of each read group of every SAM or BAM input and every sample of each VCF input over the haplotype blocks of --haplotype-map, grouped by --calculate-by (READGROUP, LIBRARY, SAMPLE or FILE); one FingerprintMetrics row per group with the genotype counts against the map's expectation (chi-squared p-values and cross entropies), the LOD against itself and the discriminatory power against 100 permutations of itself. A CRAM is refused.",
+      "input": "BAM or VCF",
+      "reads_stdin": true,
+      "files": "single",
+      "writes": "metrics file",
+      "extensions": [
+        ".fingerprint_metrics"
+      ],
+      "chain_role": "tap",
+      "options": [
+        {
+          "names": [
+            "INPUT",
+            "I"
+          ],
+          "flag": "--input",
+          "short": "-i",
+          "type": "path",
+          "kind": "value",
+          "repeated": true,
+          "required": true,
+          "written": false,
+          "help": "A SAM, BAM or CRAM (a name ending .bam, .sam or .cram) or a VCF; repeat for more. A CRAM is refused, as Picard never decodes one."
+        },
+        {
+          "names": [
+            "OUTPUT",
+            "O"
+          ],
+          "flag": "--output",
+          "short": "-o",
+          "type": "path",
+          "kind": "output",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "The FingerprintMetrics file."
+        },
+        {
+          "names": [
+            "HAPLOTYPE_MAP",
+            "H"
+          ],
+          "flag": "--haplotype-map",
+          "short": "-H",
+          "type": "path",
+          "kind": "value",
+          "repeated": false,
+          "required": true,
+          "written": false,
+          "help": "The haplotype map: text form, or the VCF form for a .vcf or .vcf.gz name."
+        },
+        {
+          "names": [
+            "CALCULATE_BY"
+          ],
+          "flag": "--calculate-by",
+          "short": null,
+          "type": "text",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "The unit of a row: READGROUP, LIBRARY, SAMPLE or FILE (default READGROUP)."
+        },
+        {
+          "names": [
+            "GENOTYPE_LOD_THRESHOLD"
+          ],
+          "flag": "--genotype-lod-threshold",
+          "short": null,
+          "type": "float",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Parsed and unused: DEFINITE_GENOTYPES counts LODs of at least 3.0 whatever the value, as in Picard (default 3.0)."
+        },
+        {
+          "names": [
+            "NUMBER_OF_SAMPLING"
+          ],
+          "flag": "--number-of-sampling",
+          "short": null,
+          "type": "int",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Parsed and unused: DISCRIMINATORY_POWER takes 100 permutations whatever the value, as in Picard (default 100)."
+        },
+        {
+          "names": [
+            "TEST_INPUT_READABILITY"
+          ],
+          "flag": "--test-input-readability",
+          "short": null,
+          "type": "bool",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Check every INPUT is readable before the first is fingerprinted (default true)."
+        },
+        {
+          "names": [
+            "ASSUME_SORTED",
+            "AS"
+          ],
+          "flag": null,
+          "short": null,
+          "type": "text",
+          "kind": "rejected",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": ""
+        },
+        {
+          "names": [
+            "VALIDATION_STRINGENCY"
+          ],
+          "flag": "--validation-stringency",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "a BAM or CRAM is not validated; SAM text is checked at the level given"
+        },
+        {
+          "names": [
+            "TMP_DIR"
+          ],
+          "flag": "--tmp-dir",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no temporary files are written"
+        },
+        {
+          "names": [
+            "QUIET"
+          ],
+          "flag": null,
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "progress is not logged"
+        },
+        {
+          "names": [
+            "VERBOSITY"
+          ],
+          "flag": "--verbosity",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "progress is not logged"
+        },
+        {
+          "names": [
+            "COMPRESSION_LEVEL"
+          ],
+          "flag": "--compression-level",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no BAM is written"
+        },
+        {
+          "names": [
+            "MAX_RECORDS_IN_RAM"
+          ],
+          "flag": "--max-records-in-ram",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "records are streamed"
+        },
+        {
+          "names": [
+            "CREATE_INDEX"
+          ],
+          "flag": "--create-index",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no BAM is written"
+        },
+        {
+          "names": [
+            "CREATE_MD5_FILE"
+          ],
+          "flag": "--create-md5-file",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no BAM is written"
+        },
+        {
+          "names": [
+            "GA4GH_CLIENT_SECRETS"
+          ],
+          "flag": "--ga4gh-client-secrets",
+          "short": null,
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no GA4GH access"
+        },
+        {
+          "names": [
+            "USE_JDK_DEFLATER",
+            "USE_JDK_INFLATER"
+          ],
+          "flag": "--use-jdk-deflater",
+          "short": null,
+          "type": "bool",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "no JDK codec"
+        },
+        {
+          "names": [
+            "REFERENCE_SEQUENCE",
+            "R",
+            "REFERENCE"
+          ],
+          "flag": "--reference-sequence",
+          "short": "-R",
+          "type": "text",
+          "kind": "ignored",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "this metric does not read the reference"
+        }
+      ],
+      "verb_options": [
+        {
+          "flag": "--format",
+          "short": null,
+          "takes_value": true,
+          "repeated": false,
+          "required": false,
+          "help": "picard (the metrics file), json, tsv, jsonl, human, csv, markdown, parquet, xlsx, docx or sql. A list (picard,json) writes the first to -o and each further one beside it, as FILE.json."
+        },
+        {
+          "flag": "--sample",
+          "short": null,
+          "takes_value": true,
+          "repeated": false,
+          "required": false,
+          "help": "Sample name for the json and jsonl forms (default the first @RG SM, else the input name); never written into a Picard file."
+        },
+        {
+          "flag": "--threads",
+          "short": "-@",
+          "takes_value": true,
+          "repeated": false,
+          "required": false,
+          "help": "BGZF decompression threads, or CRAM container decoders (default: available cores, at most 8; 8 here; 0 counts as 1)."
+        },
+        {
+          "flag": "--quiet",
+          "short": "-q",
+          "takes_value": false,
+          "repeated": false,
+          "required": false,
+          "help": "No notes on standard error."
+        },
+        {
+          "flag": "--verbose",
+          "short": "-v",
+          "takes_value": false,
+          "repeated": false,
+          "required": false,
+          "help": "Print the Picard command line and each file written on standard error."
+        }
+      ]
+    },
+    {
       "verb": "split-sam-by-library",
       "class": "SplitSamByLibrary",
       "summary": "writes one file per library of a SAM, BAM or CRAM header into the directory -o (made when missing; the current directory without -o), as Picard's SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's read groups, unknown.bam for the records without a library. Every file is renamed into place after the last record; a run that fails leaves none.",

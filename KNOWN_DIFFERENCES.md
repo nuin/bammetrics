@@ -2471,6 +2471,46 @@ Decision numbers are the rows of docs/07 (D461 to D487).
 - The wrappers carry no `ok_codes` for the two exit codes (D477). `picard_fields.tsv` is
   unchanged: it already held both classes.
 
+## Seeded fingerprint tools (wave W28)
+
+Decision numbers are the rows of docs/07 (D488 to D512). `ExtractFingerprint`,
+`IdentifyContaminant` and `CalculateFingerprintMetrics` equal Picard 3.5.0 in every
+record and cell on the 250 runs of tier C (D501); the differences below are failures,
+refusals and header lines.
+
+- Picard catches every exception of its VCF writer, logs it and exits 0, leaving a
+  header-only VCF, a 0-byte file or nothing. BAMmetrics exits 1 with no file, before the
+  first record, with Picard's message and `: Picard 3.5.0 logs this and exits 0`. Six causes:
+  a written SNP whose alleles both differ from the reference base, a SNP name twice, a
+  reference without `.fai`, a reference without `.dict`, an `OUTPUT` with no VCF extension
+  and a SNP on a contig the FASTA lacks or past its end (D490). Owner question.
+- Three Java crashes are refused with a sentence and exit 1: `LOCUS_MAX_READS` below 0
+  (`Illegal Capacity`, D491), a chi-squared test with an expected count of 0
+  (`NotStrictlyPositiveException`, D492) and a CRAM `INPUT` of `IdentifyContaminant` or
+  `CalculateFingerprintMetrics`, which Picard never passes `REFERENCE_SEQUENCE` for
+  (D493). A chain tap on a CRAM source runs on the decoded records.
+- `##fileDate` prints the date in UTC where Picard prints the JVM's zone (D496).
+  `##reference` is the absolute path of `R` as given, `##source` holds `INPUT` as typed
+  and the flipped `CONTAMINATION` through `Double.toString` (D494). Tier C drops `fileDate`
+  alone.
+- Picard's sublist draw uses a static `Random(42)` that runs on across runs of one JVM.
+  BAMmetrics draws from a fresh `Random(42)` per run, which equals Picard in a fresh JVM
+  (D498).
+- `NUM_HOM_ANY` prints the het count, as Picard 3.5.0 does (D497). `NUMBER_OF_SAMPLING` and
+  `GENOTYPE_LOD_THRESHOLD` are parsed with Java's grammar and change nothing (D495).
+  `INPUT` of `CalculateFingerprintMetrics` is required: Picard writes the header and three
+  empty lines, BAMmetrics exits 1 on the Picard face and 2 on the verb.
+- `.bcf` and a non-regular `OUTPUT` (`/dev/stdout`) are refused where Picard writes them
+  (D500). No `.md5` is written, as in Picard.
+- A merged group of mixed evidence (reads with VCF genotypes, `GT` with `PL` blocks) fails
+  with Picard's `Can only merge` sentence for the pair in map order; Picard's outcome
+  follows an identity-hashed set (D511). Three or more read groups of one sample merge in
+  `fingerprintSamFile`'s `HashMap` order, the first member deep-copied; a last-bit PL flip
+  is possible and did not occur in 50 seeds (D499).
+- `CALCULATE_BY=null` fails after the files are fingerprinted with a sentence for Picard's
+  `NullPointerException` (D495).
+- `nextGaussian` of `MersenneTwister` is not ported: no tool draws it (D489).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

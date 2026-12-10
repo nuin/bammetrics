@@ -826,3 +826,28 @@ def compare_matrix(picard_path, ours_path, rule, ordered=True):
             else:
                 result.bad_cells.append(((r[0], c), "matrix", v, mine))
     return result
+
+
+def compare_fingerprint_vcf(picard_path, ours_path, drop=("fileDate",)):
+    """Assert two fingerprint VCFs (ExtractFingerprint, IdentifyContaminant) are equal: every
+    header line but the date and command lines and the keys in `drop`, and every record line
+    (docs/07 W28: `##fileDate` is the one header line that differs)."""
+    problems = diff_vcf(picard_path, ours_path, drop=drop)
+    assert not problems, "\n  ".join(problems[:20])
+
+
+def lowest_pl_genotypes(vcf_path):
+    """{(contig, position): alternate-allele count} of the lowest `PL` of the one sample of a
+    fingerprint VCF, over the records that hold a read (`DP` over 0). The `PL` order is the
+    VCF's (REF/REF, REF/ALT, ALT/ALT), so the index is the count of ALT alleles; the first
+    lowest value wins a tie."""
+    found = {}
+    for line in vcf_records(vcf_lines(vcf_path)):
+        fields = line.split("\t")
+        keys, values = fields[8].split(":"), fields[9].split(":")
+        cell = dict(zip(keys, values))
+        if int(cell.get("DP", "0")) <= 0:
+            continue
+        pls = [int(p) for p in cell["PL"].split(",")]
+        found[(fields[0], int(fields[1]))] = pls.index(min(pls))
+    return found

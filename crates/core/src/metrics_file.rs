@@ -214,13 +214,18 @@ impl CivilTime {
 /// the time in `java.util.Date.toString` form (UTC here, where Picard prints
 /// the JVM's zone).
 pub fn started_on(seconds_since_epoch: u64) -> String {
+    format!("Started on: {}", java_date(seconds_since_epoch))
+}
+
+/// `java.util.Date.toString` in UTC: `EEE MMM dd HH:mm:ss UTC yyyy`.
+pub fn java_date(seconds_since_epoch: u64) -> String {
     const DAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
     let t = CivilTime::from_seconds(seconds_since_epoch);
     format!(
-        "Started on: {} {} {:02} {:02}:{:02}:{:02} UTC {}",
+        "{} {} {:02} {:02}:{:02}:{:02} UTC {}",
         DAYS[t.weekday],
         MONTHS[(t.month - 1) as usize],
         t.day,

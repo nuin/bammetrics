@@ -1,0 +1,11 @@
+## argv
+ExtractFingerprint
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/ref_100k.fa
+O=OUT/fp.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: A reference dictionary is required for creating Tribble indices on the fly: Picard 3.5.0 logs this and exits 0

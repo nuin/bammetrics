@@ -123,6 +123,25 @@ pub fn cap_all(map: Vec<Keyed>, max_effect: f64) -> Result<Vec<Keyed>> {
 /// again), the rest summed. Picard merges in the order of a `HashSet`
 /// hashed by identity, which changes from one JVM run to the next.
 pub fn merge_by(map: Vec<Keyed>, by: CrosscheckBy) -> Result<Vec<Keyed>> {
+    Ok(merge_by_origins(map, by)?
+        .into_iter()
+        .map(|(entry, _)| entry)
+        .collect())
+}
+
+/// What `Fingerprint.getSource` and `getInfo` give for a merged entry: a
+/// group of one distinct fingerprint keeps that fingerprint's file URI and
+/// its read group's `PU` (none for a VCF sample); a merged fingerprint has
+/// no source and the group key as its info (`by.apply(firstDetail)`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Origin {
+    pub source: Option<String>,
+    pub info: Option<String>,
+}
+
+/// [`merge_by`], each entry with its [`Origin`]. Two blocks of different
+/// kinds fail with Picard's sentence ([`Fingerprint::try_merge`]).
+pub fn merge_by_origins(map: Vec<Keyed>, by: CrosscheckBy) -> Result<Vec<(Keyed, Origin)>> {
     let mut keys: Vec<String> = Vec::new();
     let mut members: Vec<Vec<usize>> = Vec::new();
     let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
@@ -140,7 +159,7 @@ pub fn merge_by(map: Vec<Keyed>, by: CrosscheckBy) -> Result<Vec<Keyed>> {
     let key_hashes: Vec<i32> = keys.iter().map(|k| string_hash_code(k)).collect();
     let group_order = compute_if_absent_order(&key_hashes)
         .ok_or_else(|| tree_bin("HashMap", "group keys", &key_hashes))?;
-    let mut merged: Vec<Keyed> = Vec::with_capacity(keys.len());
+    let mut merged: Vec<(Keyed, Origin)> = Vec::with_capacity(keys.len());
     for g in group_order {
         let list = &members[g];
         let mut details = if list.len() == 1 {
@@ -156,20 +175,28 @@ pub fn merge_by(map: Vec<Keyed>, by: CrosscheckBy) -> Result<Vec<Keyed>> {
             .filter(|&i| !map[i].fp.blocks.is_empty())
             .collect();
         let distinct = non_empty.len() + usize::from(non_empty.len() < list.len());
-        let fp = if distinct == 1 {
+        let (fp, origin) = if distinct == 1 {
             let single = non_empty.first().copied().unwrap_or(list[0]);
-            map[single].fp.clone()
+            let origin = Origin {
+                source: Some(map[single].details.file.clone()).filter(|f| !f.is_empty()),
+                info: map[single].details.platform_unit.clone(),
+            };
+            (map[single].fp.clone(), origin)
         } else {
             let mut fp = Fingerprint::new(map[list[0]].details.sample.clone());
             for &i in &non_empty {
-                fp.merge(&map[i].fp);
+                fp.try_merge(&map[i].fp).map_err(Error::Metric)?;
             }
-            fp
+            let origin = Origin {
+                source: None,
+                info: Some(keys[g].clone()),
+            };
+            (fp, origin)
         };
-        merged.push(Keyed { details, fp });
+        merged.push((Keyed { details, fp }, origin));
     }
     let mut seen = std::collections::HashSet::new();
-    for entry in &merged {
+    for (entry, _) in &merged {
         if !seen.insert(&entry.details) {
             return Err(Error::Metric(format!(
                 "Two {} groups merge to the same details (group {}): Picard 3.5.0 fails with an \
@@ -179,7 +206,7 @@ pub fn merge_by(map: Vec<Keyed>, by: CrosscheckBy) -> Result<Vec<Keyed>> {
             )));
         }
     }
-    let hashes: Vec<i32> = merged.iter().map(|e| e.details.java_hash()).collect();
+    let hashes: Vec<i32> = merged.iter().map(|(e, _)| e.details.java_hash()).collect();
     let order = hash_map_order_checked(&hashes)
         .ok_or_else(|| tree_bin("HashMap", "group details", &hashes))?;
     Ok(reordered(merged, &order))

@@ -1,0 +1,11 @@
+## argv
+ExtractFingerprint
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/ref_noallele.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/fp.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: Don't know how to deal with missing reference allele in fingerprinting map: Picard 3.5.0 logs this and exits 0

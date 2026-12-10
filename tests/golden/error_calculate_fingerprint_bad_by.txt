@@ -1,0 +1,11 @@
+## argv
+CalculateFingerprintMetrics
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+CALCULATE_BY=sample
+O=OUT/m.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: 'sample' is not a valid value for DataType.

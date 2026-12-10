@@ -771,6 +771,56 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "writes the fingerprint of the one sample of a SAM, BAM or CRAM as a VCF, as \
+             Picard's ExtractFingerprint does: one record per haplotype block of \
+             --haplotype-map (every SNP with --extract-non-representatives-too) with AD, DP \
+             and PL, the genotype likelihoods of the contaminated person at the contamination \
+             --contamination (of the contaminant with --extract-contamination), REF from -R; \
+             at most --locus-max-reads bases per locus, drawn at random with seed 42. -o gets \
+             an .idx beside a .vcf and a .tbi beside a .vcf.gz; a .bcf is refused.",
+        ),
+        writes: "VCF",
+        reads: &["REFERENCE_SEQUENCE", "HAPLOTYPE_MAP"],
+        ignores: &[(Key::Sample, "--sample-alias names the VCF's sample")],
+        ..verb("extract-fingerprint", "ExtractFingerprint", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the fingerprint of the contaminant in a SAM or BAM as a VCF, as Picard's \
+             IdentifyContaminant does: one record per haplotype block of --haplotype-map with \
+             AD, DP and PL, the genotype likelihoods of the contaminant at the contamination \
+             --contamination (of the contaminated person with --extract-contaminated), REF \
+             from -R; at most --locus-max-reads bases per locus, drawn at random with seed 42. \
+             -o gets an .idx beside a .vcf and a .tbi beside a .vcf.gz; a CRAM and a .bcf are \
+             refused.",
+        ),
+        writes: "VCF",
+        reads: &["REFERENCE_SEQUENCE", "HAPLOTYPE_MAP"],
+        ignores: &[(Key::Sample, "--sample-alias names the VCF's sample")],
+        ..verb("identify-contaminant", "IdentifyContaminant", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "calculates statistics of each fingerprint on its own, as Picard's \
+             CalculateFingerprintMetrics does: the reads of each read group of every SAM or BAM \
+             input and every sample of each VCF input over the haplotype blocks of \
+             --haplotype-map, grouped by --calculate-by (READGROUP, LIBRARY, SAMPLE or FILE); \
+             one FingerprintMetrics row per group with the genotype counts against the map's \
+             expectation (chi-squared p-values and cross entropies), the LOD against itself and \
+             the discriminatory power against 100 permutations of itself. A CRAM is refused.",
+        ),
+        reads: &["HAPLOTYPE_MAP"],
+        ..with_input(
+            verb(
+                "calculate-fingerprint",
+                "CalculateFingerprintMetrics",
+                Files::Single,
+            ),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \

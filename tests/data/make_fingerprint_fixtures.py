@@ -40,6 +40,15 @@ of 100,000 bases); the maps carry the `@SQ` line of `tests/data/chr1.dict`:
   `sample_file_map.tsv`, `individual_map.tsv`, `index_map.tsv`) and the nine
   `cluster_*.txt` inputs of ClusterCrosscheckMetrics.
 
+* W28, from their own `Random(2828)` after every writer above (so each file above stays
+  equal; `tests/harness/test_contamination_inputs.py` checks it): `draw.bam` + `.bai` and
+  `draw.haplotype_map.txt` (28 single-SNP blocks for the LOCUS_MAX_READS draw), `draw_expected.tsv`
+  (`CAP`, `SNP`, `AD_REF`, `AD_ALT` that the `java.util.Random(42)` model of
+  `tests/concordance/contamination_inputs.py` predicts per cap), `mix_rate.bam` (P0 with P1 at 0.2,
+  60 pairs per locus), `mix_3rg.bam`, `two_samples.bam`, `deep.bam`,
+  `ref_noallele.haplotype_map.txt`, `dup_name.haplotype_map.txt`, `maf0.haplotype_map.txt` and
+  `empty_people.vcf`.
+
 `--probes DIR` writes the inputs the Picard probes of wave W26 ran on:
 `DIR/fp/` (`ref.fa`, `in.sam`, `norg.sam`, `qn.sam`, `us.sam`, `map.txt`,
 `genotypes.vcf`, `swap.vcf`, `dup.vcf`, `nocontig.vcf`, `badmap.txt`,
@@ -372,13 +381,16 @@ def index_alleles(alleles):
 
 def read_pairs(rng, reference, sites, people_alleles, depth, read_length, insert,
                groups, prefix, quality="I", low_quality="+", low_rate=0.05, error_rate=0.0,
-               flags=None):
+               flags=None, pick=None):
     """SAM lines of read pairs over each SNP locus in `sites`: `depth` pairs
     per locus, the start uniform so the SNP falls in either read, each pair
     from one haplotype of one person (`people_alleles` a list of allele maps,
     one drawn per pair), every map SNP the pair covers given that
     haplotype's allele. `groups` the read group IDs, one drawn per pair.
-    `flags(rng)` returns (extra flag, MAPQ) per pair."""
+    `flags(rng)` returns (extra flag, MAPQ) per pair. `pick(rng, indexed)` (wave W28)
+    returns the allele map of a pair in place of `rng.choice(indexed)`: a mix at a
+    known rate draws it from the rate; without it the draws of W26 and W27 are
+    unchanged."""
     lines = []
     k = 0
     indexed = [index_alleles(alleles) for alleles in people_alleles]
@@ -394,7 +406,7 @@ def read_pairs(rng, reference, sites, people_alleles, depth, read_length, insert
                 start = pos - size + rng.randint(1, read_length)
             start = max(1, min(start, len(seq_ref) - size + 1))
             mate = start + size - read_length
-            alleles = rng.choice(indexed)
+            alleles = pick(rng, indexed) if pick else rng.choice(indexed)
             hap = rng.randint(0, 1)
             group = rng.choice(groups)
             extra, mapq = flags(rng) if flags else (0, 60)
@@ -777,6 +789,7 @@ def fixtures(out):
     error_maps(out, a=("chr1", 100_000), b=("chr2", 100), positions=positions)
     probe_fp(out / "probe")
     crosscheck_fixtures(out, reference, loci, people["P0"])
+    seeded_fixtures(out, reference, loci, people)
 
 
 def map_only(count, out):
@@ -985,6 +998,138 @@ def crosscheck_fixtures(out, reference, loci, p0):
         write_bytes(out / f"cluster_{name}.txt", metrics_text(rows))
     for name in ("null_lod", "other_class", "other_empty", "unknown_column", "clustered_in"):
         write_bytes(out / f"cluster_{name}.txt", cluster_error_text(name))
+
+
+SEEDED_SEED = 2828
+DRAW_PLAN = [("big", 30), ("exact", 10), ("empty", 0), ("lowq", 25), ("spanA", 20), ("spanB", 0),
+             ("after", 40), ("dups", 20)]
+
+
+def minor_base(base):
+    return {"A": "C", "C": "G", "G": "T", "T": "A"}[base]
+
+
+def draw_files(out, fasta, rng):
+    """`draw.bam` (+ `.bai`) and `draw.haplotype_map.txt` in `out`: 28 single-SNP blocks on chr1
+    of `fasta` (with its `.fai`), the loci of the LOCUS_MAX_READS draw tests: a 30-read locus,
+    a 10-read locus, an uncovered one, low-quality bases, 20 reads over two SNPs, duplicates,
+    and 20 loci of 5 to 60 reads. The major allele is the reference base, the minor the next of
+    ACGT. Reads are written in coordinate order (the pileup order of the draw)."""
+    out, fasta = Path(out), Path(fasta)
+    chr1 = read_fasta(fasta)["chr1"].upper()
+    plan = list(DRAW_PLAN) + [(f"r{k}", rng.randint(5, 60)) for k in range(20)]
+    snps, records, pos, prev = [], [], 1000, 0
+    for label, count in plan:
+        if label == "spanB":
+            snps.append((prev + 40, label))
+            continue
+        prev = pos
+        snps.append((pos, label))
+        for j in range(count):
+            alt = rng.random() < 0.45
+            lowq = label == "lowq" and j % 5 == 2
+            dup = label == "dups" and j % 4 == 1
+            records.append((pos - 20, f"{label}_{j}", alt, lowq, dup))
+        pos += 1000
+    snp_at = {p: (chr1[p - 1], minor_base(chr1[p - 1])) for p, _ in snps}
+    fai = [line.split("\t") for line in (fasta.parent / (fasta.name + ".fai")).read_text()
+           .splitlines()]
+    sq = "".join(f"@SQ\tSN:{name}\tLN:{length}\n" for name, length, *_ in fai)
+    rows = "".join(f"chr1\t{p}\ts{k}_{label}\t{snp_at[p][0]}\t{snp_at[p][1]}\t0.3\t\t\n"
+                   for k, (p, label) in enumerate(snps))
+    write_bytes(out / "draw.haplotype_map.txt", "@HD\tVN:1.6\n" + sq + COLUMNS + "\n" + rows)
+    length = 100
+    sam = "@HD\tVN:1.6\tSO:coordinate\n" + sq + "@RG\tID:g\tSM:S1\tLB:l\tPU:u\n"
+    for start, name, alt, lowq, dup in records:
+        bases, quals = list(chr1[start - 1:start - 1 + length]), ["I"] * length
+        for p, (_, minor) in snp_at.items():
+            if start <= p < start + length:
+                if alt:
+                    bases[p - start] = minor
+                if lowq:
+                    quals[p - start] = "+"
+        sam += "\t".join([name, "1024" if dup else "0", "chr1", str(start), "60", f"{length}M",
+                          "*", "0", "0", "".join(bases), "".join(quals), "RG:Z:g"]) + "\n"
+    bam = sam_to_bam(sam, out / "draw.bam", order=None, index=False)
+    run(["samtools", "index", bam])
+    return bam, out / "draw.haplotype_map.txt"
+
+
+def seeded_fixtures(out, reference, loci, people):
+    """The W28 inputs of tests/data/fingerprint, from their own Random(2828) after every W26
+    and W27 writer: the draw BAM and map, three mixes and two-sample BAMs of P0 and P1 on chr1
+    of ref_100k.fa, a deep BAM (loci of 60 to 250 reads), and the maps and VCF the writer and
+    model checks read."""
+    rng = random.Random(SEEDED_SEED)
+    draw_files(out, HERE / "ref_100k.fa", rng)
+    sq = CHR1_SQ.replace("\tUR:ref_100k.fa", "")
+    p0, p1 = people["P0"], people["P1"]
+
+    def bam(name, rg_lines, lines):
+        head = f"@HD\tVN:1.6\tSO:coordinate\n{sq}\n" + "".join(line + "\n" for line in rg_lines)
+        return sam_to_bam(head + "".join(line + "\n" for line in lines), out / f"{name}.bam")
+
+    def pairs(prefix, alleles, depth, groups, sites=loci, **kwargs):
+        return read_pairs(rng, reference, sites, alleles, depth, 50, (120, 220), groups, prefix,
+                          **kwargs)
+
+    def at_rate(rate):
+        def pick(rng_, indexed):
+            return indexed[1] if rng_.random() < rate else indexed[0]
+        return pick
+
+    rg = "@RG\tID:{id}\tSM:{sm}\tLB:{lb}\tPU:{pu}"
+    # P0 with P1 at 0.2, 60 pairs at each of the first 10 loci, one sample.
+    bam("mix_rate", [rg.format(id="rg0", sm="P0", lb="lib0", pu="FC6.1")],
+        pairs("mr_", [p0, p1], 60, ["rg0"], loci[:10], pick=at_rate(0.2), low_rate=0.0))
+    # Three read groups of one sample (two libraries) over every locus.
+    groups = ["rg0", "rg1", "rg2"]
+    bam("mix_3rg", [rg.format(id=g, sm="P0", lb=f"lib{k % 2}", pu=f"FC7.{k + 1}")
+                    for k, g in enumerate(groups)],
+        pairs("m3_", [p0, p1], 12, groups, pick=at_rate(0.1)))
+    # Two samples in one file.
+    bam("two_samples", [rg.format(id="rg0", sm="P0", lb="lib0", pu="FC8.1"),
+                        rg.format(id="rg1", sm="P1", lb="lib1", pu="FC8.2")],
+        pairs("t0_", [p0], 6, ["rg0"]) + pairs("t1_", [p1], 6, ["rg1"]))
+    # Loci of 60 to 250 reads: above the cap of both tools at its default (50 and 200).
+    lines = []
+    for k, depth in enumerate((60, 120, 250, 60, 120, 250, 150, 200)):
+        lines += pairs(f"d{k}_", [p0], depth, ["rg0"], [loci[k]], low_rate=0.0)
+    bam("deep", [rg.format(id="rg0", sm="P0", lb="lib0", pu="FC9.1")], lines)
+
+    # Maps over chr1: a SNP whose alleles both differ from the reference base, a name twice,
+    # and a MAF of 0.
+    head = "@HD\tVN:1.6\n" + sq + "\n" + COLUMNS + "\n"
+    sites = [pos for _, pos in loci[:3]]
+    base = reference["chr1"][sites[0] - 1].upper()
+    alleles = [b for b in BASES if b != base][:2]
+    write_bytes(out / "ref_noallele.haplotype_map.txt",
+                head + f"chr1\t{sites[0]}\tna1\t{alleles[0]}\t{alleles[1]}\t0.3\n"
+                f"chr1\t{sites[1]}\tna2\t{reference['chr1'][sites[1] - 1].upper()}\t"
+                f"{minor_base(reference['chr1'][sites[1] - 1].upper())}\t0.3\n")
+    # Two blocks (anchors da and db) whose first SNP is named dn1: Picard keeps both, and
+    # its VCF writer finds the name twice. Rows without an anchor would share one block.
+    rows = ""
+    fourth = loci[3][1]
+    for name, pos, anchor in (("dn1", sites[0], "da"), ("da", sites[1], ""),
+                              ("dn1", sites[2], "db"), ("db", fourth, "")):
+        ref = reference["chr1"][pos - 1].upper()
+        rows += f"chr1\t{pos}\t{name}\t{ref}\t{minor_base(ref)}\t0.3\t{anchor}\n"
+    write_bytes(out / "dup_name.haplotype_map.txt", head + rows)
+    rows = ""
+    for name, pos, maf in (("mf0", sites[0], "0.0"), ("mf1", sites[1], "0.3"),
+                           ("mf2", sites[2], "0.4")):
+        ref = reference["chr1"][pos - 1].upper()
+        rows += f"chr1\t{pos}\t{name}\t{ref}\t{minor_base(ref)}\t{maf}\n"
+    write_bytes(out / "maf0.haplotype_map.txt", head + rows)
+    # A sample in the header and no record.
+    write_bytes(out / "empty_people.vcf", genotype_vcf([CHR1], reference, [], {"P0": {}}))
+    # The AD the java.util.Random(42) model predicts per cap (imported late: that module
+    # imports this one).
+    sys.path.insert(0, str(HERE.parent / "concordance"))
+    import contamination_inputs
+    contamination_inputs.write_draw_expected(out / "draw.bam", out / "draw.haplotype_map.txt",
+                                             out / "draw_expected.tsv")
 
 
 def main():

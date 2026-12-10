@@ -1,0 +1,35 @@
+## argv
+ExtractFingerprint
+I=/tmp/bammetrics-golden-crosscheck/deep.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=/tmp/bammetrics-golden-crosscheck/ref.fa
+LOCUS_MAX_READS=5
+O=OUT/fp.vcf
+## exit
+0
+## stdout
+## stderr
+## file fp.vcf
+##fileformat=VCFv4.2
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths for the ref and alt alleles in the order listed">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Approximate read depth (reads with MQ=255 or with bad mates are filtered)">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Normalized, Phred-scaled likelihoods for genotypes as defined in the VCF specification">
+##contig=<ID=chr1,length=100000>
+##fileDate=<date>
+##reference=/tmp/bammetrics-golden-crosscheck/ref.fa
+##source=PLs derived from /tmp/bammetrics-golden-crosscheck/deep.bam using an assumed contamination of 1.0
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	P0
+chr1	2427	.	T	A	.	.	.	AD:DP:PL	3,2:5:65,0,105
+chr1	10529	.	A	G	.	.	.	AD:DP:PL	0,10:10:400,30,0
+chr1	18647	.	A	G	.	.	.	AD:DP:PL	0,15:15:600,45,0
+chr1	26040	.	A	C	.	.	.	AD:DP:PL	5,0:5:0,15,200
+chr1	30923	.	C	G	.	.	.	AD:DP:PL	9,0:9:0,27,360
+chr1	35797	.	C	T	.	.	.	AD:DP:PL	0,0:0:0,0,0
+chr1	50284	.	G	A	.	.	.	AD:DP:PL	0,0:0:0,0,0
+chr1	57950	.	A	C	.	.	.	AD:DP:PL	0,0:0:0,0,0
+chr1	62412	.	G	C	.	.	.	AD:DP:PL	0,0:0:0,0,0
+chr1	75750	.	T	G	.	.	.	AD:DP:PL	0,0:0:0,0,0
+chr1	89899	.	A	G	.	.	.	AD:DP:PL	0,0:0:0,0,0
+chr1	96153	.	A	G	.	.	.	AD:DP:PL	0,0:0:0,0,0
+## file fp.vcf.idx
+<index not recorded>

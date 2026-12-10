@@ -36,6 +36,7 @@ use std::path::Path;
 
 use crate::cleanup::AtomicFile;
 use crate::error::{Error, Result};
+use crate::picard_math::RunningStat;
 use crate::vcf::Dictionary;
 
 #[cfg(test)]
@@ -61,44 +62,6 @@ const MAX_BIN_WIDTH: i32 = 1_000_000_000;
 const MAX_BIN_WIDTH_FOR_OCCUPIED: i64 = 1_024_000;
 /// The merges `ChrIndex.optimize` allows before it fails.
 const MAX_MERGES: u32 = 30;
-
-/// htsjdk's `MathUtils.RunningStat`.
-#[derive(Default)]
-struct RunningStat {
-    old_mean: f64,
-    new_mean: f64,
-    old_sum: f64,
-    new_sum: f64,
-    count: i64,
-}
-
-impl RunningStat {
-    fn push(&mut self, x: f64) {
-        self.count += 1;
-        if self.count == 1 {
-            self.old_mean = x;
-            self.new_mean = x;
-            self.old_sum = 0.0;
-        } else {
-            self.new_mean = self.old_mean + (x - self.old_mean) / self.count as f64;
-            self.new_sum = self.old_sum + (x - self.old_mean) * (x - self.new_mean);
-            self.old_mean = self.new_mean;
-            self.old_sum = self.new_sum;
-        }
-    }
-
-    fn mean(&self) -> f64 {
-        if self.count > 0 { self.new_mean } else { 0.0 }
-    }
-
-    fn variance(&self) -> f64 {
-        if self.count > 1 {
-            self.new_sum / (self.count - 1) as f64
-        } else {
-            0.0
-        }
-    }
-}
 
 /// `Block`: a start offset and a size in bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

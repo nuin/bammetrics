@@ -1,0 +1,11 @@
+## argv
+CalculateFingerprintMetrics
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+NUMBER_OF_SAMPLING=abc
+O=OUT/m.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Problem constructing Integer from the string 'abc'.

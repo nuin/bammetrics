@@ -67,8 +67,16 @@ CLUSTER_TOOL = "ClusterCrosscheckMetrics"
 # Tools that read the fingerprint example (`fingerprint_spec`) and exit with a status after
 # writing their files: 2 for CheckFingerprint (no valid check), 1 for the crosscheck tools
 # (a mismatch).
-FINGERPRINT_TOOLS = (FINGERPRINT_TOOL, *CROSSCHECK_TOOLS)
+# The W28 seeded tools (ruling R28): two write a VCF (`out.vcf` and its `.idx`, compared as
+# record lines), one a metrics file. They read the example's reference, map and `fingerprint_spec`
+# BAM, and Picard exits 0 after five writer failures that bammetrics refuses with exit 1.
+SEEDED_VCF_TOOLS = ("ExtractFingerprint", "IdentifyContaminant")
+SEEDED_METRICS_TOOL = "CalculateFingerprintMetrics"
+SEEDED_TOOLS = (*SEEDED_VCF_TOOLS, SEEDED_METRICS_TOOL)
+SWALLOWED = ": Picard 3.5.0 logs this and exits 0"
+FINGERPRINT_TOOLS = (FINGERPRINT_TOOL, *CROSSCHECK_TOOLS, *SEEDED_TOOLS)
 STATUS_AFTER_FILES = {FINGERPRINT_TOOL: 2, **{tool: 1 for tool in CROSSCHECK_TOOLS}}
+SEEDED_CAPS = (0, 1, 5, 20, 50, 200)
 FINGERPRINT_BLOCK = 1500
 PAIRED, PROPER, UNMAPPED, MATE_UNMAPPED, REVERSE, MATE_REVERSE = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
 FIRST, SECOND, SECONDARY, QCFAIL, DUPLICATE, SUPPLEMENTARY = 0x40, 0x80, 0x100, 0x200, 0x400, 0x800
@@ -756,7 +764,26 @@ def random_commands(rng, bam, fasta):
             *[(tool, "M", args) for tool, args in mate_cigar.items()],
             (UMI_TOOL, "M", umi), (REPLICATE_TOOL, "O", replicate),
             (FINGERPRINT_TOOL, "O", fingerprint),
-            *crosscheck_commands(rng, bam, fasta)]
+            *crosscheck_commands(rng, bam, fasta),
+            *seeded_fingerprint_commands(rng, bam, fasta)]
+
+
+def seeded_fingerprint_commands(rng, bam, fasta):
+    """The three W28 tools on the example (ruling R28). C, LOCUS_MAX_READS, the extract flag
+    and CALCULATE_BY come from the SHA-256 of the BAM's bytes (of its name when the file is not
+    there), so the commands draw nothing from `rng` and earlier commands and cache keys stay.
+    C runs 0.00 to 0.50, LOCUS_MAX_READS over 0, 1, 5, 20, 50 and 200."""
+    path = Path(bam)
+    digest = hashlib.sha256((path.read_bytes() if path.exists() else path.name.encode())
+                            + b"seeded").digest()
+    map_arg = f"H={fasta.with_name('example.haplotype_map.txt')}"
+    c = f"C={digest[0] % 51 / 100:.2f}"
+    cap = f"LOCUS_MAX_READS={SEEDED_CAPS[digest[1] % len(SEEDED_CAPS)]}"
+    extract = [f"R={fasta}", map_arg, c, cap] + (["EXTRACT_CONTAMINATION=true"] if digest[2] % 2 else [])
+    identify = [f"R={fasta}", map_arg, c, cap] + (["EXTRACT_CONTAMINATED=true"] if digest[3] % 2 else [])
+    metrics = [map_arg, f"CALCULATE_BY={CROSSCHECK_BY[digest[4] % 4]}"]
+    return [(SEEDED_VCF_TOOLS[0], "O", extract), (SEEDED_VCF_TOOLS[1], "O", identify),
+            (SEEDED_METRICS_TOOL, "O", metrics)]
 
 
 CROSSCHECK_BY = ("FILE", "SAMPLE", "LIBRARY", "READGROUP")
@@ -798,6 +825,11 @@ def extra_outputs(tool, work):
     return out
 
 
+def out_name(tool):
+    """The output file name: a VCF tool needs a VCF extension (Picard writes `.idx` beside)."""
+    return "out.vcf" if tool in SEEDED_VCF_TOOLS else "out"
+
+
 def wrote_with_status(tool, code, files):
     """CheckFingerprint exits 2 after writing both files when no check was valid, the
     crosscheck tools exit 1 after writing their files on an unexpected result: a run with
@@ -816,7 +848,7 @@ def run_picard(tool, bam, key, args, out_dir, cache):
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
         bam_out = extra_outputs(tool, work)
-        result = subprocess.run(["picard", tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out, SILENT, *args,
+        result = subprocess.run(["picard", tool, f"I={bam}", f"{key}={work / out_name(tool)}", *bam_out, SILENT, *args,
                                  "QUIET=true", "VERBOSITY=ERROR"], env=picard_env(),
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         entry.mkdir(parents=True, exist_ok=True)
@@ -840,8 +872,9 @@ def run_bammetrics(tool, bam, key, args, out_dir):
     bam_out = extra_outputs(tool, work)
     # Picard runs with SILENT (`run_picard`): the crosscheck tools read a record with no
     # read group as `<UNKNOWN>` under it, and fail at the default STRICT.
-    silent = [SILENT] if tool in CROSSCHECK_TOOLS else []
-    result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / 'out'}", *bam_out,
+    silent = [SILENT] if tool in (*CROSSCHECK_TOOLS, *SEEDED_TOOLS) else []
+    result = subprocess.run([str(BAMMETRICS), tool, f"I={bam}", f"{key}={work / out_name(tool)}",
+                             *bam_out,
                              *silent, *args],
                             capture_output=True, text=True)
     (work / "stderr.txt").write_text(result.stderr)
@@ -861,6 +894,11 @@ def compare_command(tool, key, args, bam, out_dir, cache, extra=None):
     ours, stderr = run_bammetrics(tool, bam, key, args, out_dir)
     if picard is None and ours is None:
         return "both-err"
+    if (ours is None and picard is not None and tool in SEEDED_VCF_TOOLS
+            and SWALLOWED in stderr and not vcf_records_only(picard.get(".vcf", b""))):
+        # Picard logged a writer failure and exited 0 with a header-only VCF or none: the
+        # owner question of docs/07 R15, bammetrics exits 1 with no file.
+        return "both-err"
     if picard is None:
         return f"{tool}: Picard failed, bammetrics wrote {sorted(ours)}"
     if ours is None:
@@ -872,6 +910,11 @@ def compare_command(tool, key, args, bam, out_dir, cache, extra=None):
             problems = diff_bam_bytes_as_text(picard[suffix], ours[suffix], out_dir)
             if problems:
                 return f"{tool}: {problems[0]}"
+        elif suffix == ".vcf":
+            if vcf_record_lines(picard[suffix]) != vcf_record_lines(ours[suffix]):
+                return f"{tool}: file {suffix!r} differs"
+        elif suffix == ".vcf.idx":
+            continue
         elif strip_headers(picard[suffix]) != strip_headers(ours[suffix]):
             return f"{tool}: file {suffix!r} differs"
     if tool in CROSSCHECK_TOOLS and "" in picard:
@@ -924,6 +967,17 @@ def diff_bam_bytes_as_text(picard_bytes, ours_bytes, out_dir):
     (work / "picard.bam").write_bytes(picard_bytes)
     (work / "ours.bam").write_bytes(ours_bytes)
     return diff_bam(work / "picard.bam", work / "ours.bam")
+
+
+def vcf_record_lines(data):
+    """The lines of a VCF's text without its `##` lines (the date, the paths of the reference
+    and the input differ between the two runs); the `#CHROM` line stays."""
+    return [l for l in data.split(b"\n") if l and not l.startswith(b"##")]
+
+
+def vcf_records_only(data):
+    """The record lines of a VCF (no `#` line)."""
+    return [l for l in vcf_record_lines(data) if not l.startswith(b"#")]
 
 
 def strip_headers(data):

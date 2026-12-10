@@ -2528,6 +2528,62 @@ def cluster_crosscheck_metrics(
     LOD_SCORE above LOD_THRESHOLD: one ClusteredCrosscheckMetric row per such input row,
     with CLUSTER (the cluster's id) and CLUSTER_SIZE (its groups)."""
 
+def extract_fingerprint(
+    input: _Path,
+    *,
+    output: _Path,
+    haplotype_map: _Path,
+    contamination: float | None = None,
+    sample_alias: str | None = None,
+    locus_max_reads: int | None = None,
+    extract_contamination: bool | None = None,
+    test_input_readability: bool | None = None,
+    extract_non_representatives_too: bool | None = None,
+    reference_sequence: _Path,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """ExtractFingerprint: writes OUTPUT: the fingerprint of the one sample of INPUT over
+    the blocks of HAPLOTYPE_MAP as a VCF, one record per block (every SNP with
+    EXTRACT_NON_REPRESENTATIVES_TOO) with AD, DP and PL, the genotype likelihoods of the
+    contaminated person (of the contaminant with EXTRACT_CONTAMINATION) at the
+    contamination CONTAMINATION, with an index beside it. Returns no rows."""
+
+def identify_contaminant(
+    input: _Path,
+    *,
+    output: _Path,
+    haplotype_map: _Path,
+    contamination: float | None = None,
+    sample_alias: str | None = None,
+    locus_max_reads: int | None = None,
+    extract_contaminated: bool | None = None,
+    test_input_readability: bool | None = None,
+    reference_sequence: _Path,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """IdentifyContaminant: writes OUTPUT: the fingerprint of the contaminant in INPUT (of
+    the contaminated person with EXTRACT_CONTAMINATED) at the contamination
+    CONTAMINATION over the blocks of HAPLOTYPE_MAP as a VCF, one record per block with
+    AD, DP and PL, with an index beside it. Returns no rows."""
+
+def calculate_fingerprint_metrics(
+    input: _Paths,
+    *,
+    output: _Path | None = None,
+    haplotype_map: _Path,
+    calculate_by: str | None = None,
+    genotype_lod_threshold: float | None = None,
+    number_of_sampling: int | None = None,
+    test_input_readability: bool | None = None,
+    validation_stringency: str | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CalculateFingerprintMetrics: one FingerprintMetrics row per fingerprint of the SAM,
+    BAM and VCF inputs (a CRAM is refused) over the blocks of HAPLOTYPE_MAP, grouped by
+    CALCULATE_BY: the genotype counts against the map's expectation as chi-squared
+    p-values and cross entropies, the LOD of the fingerprint against itself and its
+    DISCRIMINATORY_POWER against 100 permutations of itself."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2790,6 +2846,9 @@ _StepVerb = Literal[
     "check_fingerprint",
     "crosscheck_fingerprints",
     "crosscheck_read_group_fingerprints",
+    "extract_fingerprint",
+    "identify_contaminant",
+    "calculate_fingerprint",
     "split_sam_by_library",
     "split_sam_by_number_of_reads",
     "gather_bam_files",

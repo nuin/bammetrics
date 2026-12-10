@@ -180,6 +180,15 @@ pub const FIXTURES: &[(&str, &str)] = &[
         "tests/data/fingerprint/individual_map.tsv",
     ),
     ("FP_P1", "tests/data/fingerprint/p1.bam"),
+    (
+        "EF_NOALLELE_MAP",
+        "tests/data/fingerprint/ref_noallele.haplotype_map.txt",
+    ),
+    (
+        "EF_DUP_MAP",
+        "tests/data/fingerprint/dup_name.haplotype_map.txt",
+    ),
+    ("EF_TWO", "tests/data/fingerprint/two_samples.bam"),
     ("CL_CHAIN3", "tests/data/fingerprint/cluster_chain3.txt"),
     ("CL_TIES", "tests/data/fingerprint/cluster_ties.txt"),
     ("CL_NAMES", "tests/data/fingerprint/cluster_names.txt"),
@@ -202,6 +211,8 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("FP_QUERYNAME", "tests/data/fingerprint/queryname.bam"),
     ("FP_PEOPLE_PL", "tests/data/fingerprint/people_pl.vcf.gz"),
     ("FP_PEOPLE", "tests/data/fingerprint/people.vcf"),
+    ("CF_MAF0", "tests/data/fingerprint/maf0.haplotype_map.txt"),
+    ("CF_EMPTY_PEOPLE", "tests/data/fingerprint/empty_people.vcf"),
     ("FP_PROBE_IN", "tests/data/fingerprint/probe/in.sam"),
     ("FP_PROBE_MAP", "tests/data/fingerprint/probe/map.txt"),
     ("FP_PROBE_BADG", "tests/data/fingerprint/probe/badg.vcf"),
@@ -2124,6 +2135,69 @@ pub const CROSSCHECK_RG_CASES: &[Case] = &[
     case!("error_crosscheck_rg_mutex", "CrosscheckReadGroupFingerprints", "I=FP_P0", "H=HM_MAP", "EXPECT_ALL_READ_GROUPS_TO_MATCH=true", "EXPECT_ALL_GROUPS_TO_MATCH=true", "O=OUT/cc.txt"),
 ];
 
+/// `ExtractFingerprint` and `IdentifyContaminant` (wave W28, tools 111 and
+/// 112) on tests/data/fingerprint. `##reference` and `##source` print the
+/// absolute reference and `INPUT` as given, so every case with a VCF reads
+/// its inputs from [`FIXED_DIR`] (`CC_*`, `EF_*`); `##fileDate` is
+/// recorded as `<date>`.
+#[rustfmt::skip]
+pub const EXTRACT_FINGERPRINT_CASES: &[Case] = &[
+    case!("picard_extract_fingerprint", "ExtractFingerprint", "I=CC_P0", "H=HM_MAP", "R=EF_REF", "O=OUT/fp.vcf"),
+    case!("picard_extract_fingerprint_gz", "ExtractFingerprint", "I=CC_P0", "H=HM_MAP", "R=EF_REF", "O=OUT/fp.vcf.gz"),
+    case!("verb_extract_fingerprint", "extract-fingerprint", "CC_P0", "-H", "HM_MAP", "-R", "EF_REF", "-o", "OUT/fp.vcf"),
+    case!("picard_extract_fingerprint_contamination", "ExtractFingerprint", "I=EF_MIX_RATE", "H=HM_MAP", "R=EF_REF", "C=0.2", "O=OUT/fp.vcf"),
+    case!("picard_extract_fingerprint_extract_contamination", "ExtractFingerprint", "I=EF_MIX_RATE", "H=HM_MAP", "R=EF_REF", "C=0.2", "EXTRACT_CONTAMINATION=true", "O=OUT/fp.vcf"),
+    case!("picard_extract_fingerprint_non_representatives", "ExtractFingerprint", "I=CC_P0", "H=HM_MAP", "R=EF_REF", "EXTRACT_NON_REPRESENTATIVES_TOO=true", "O=OUT/fp.vcf"),
+    case!("picard_extract_fingerprint_cap_5", "ExtractFingerprint", "I=EF_DEEP", "H=HM_MAP", "R=EF_REF", "LOCUS_MAX_READS=5", "O=OUT/fp.vcf"),
+    case!("picard_extract_fingerprint_alias", "ExtractFingerprint", "I=CC_P0", "H=HM_MAP", "R=EF_REF", "SAMPLE_ALIAS=ZZ", "O=OUT/fp.vcf"),
+    case!("picard_extract_fingerprint_3rg", "ExtractFingerprint", "I=EF_MIX_3RG", "H=HM_MAP", "R=EF_REF", "C=0.2", "O=OUT/fp.vcf"),
+    case!("picard_identify_contaminant", "IdentifyContaminant", "I=EF_MIX_RATE", "H=HM_MAP", "R=EF_REF", "C=0.2", "O=OUT/ic.vcf"),
+    case!("verb_identify_contaminant", "identify-contaminant", "EF_MIX_RATE", "-H", "HM_MAP", "-R", "EF_REF", "--contamination", "0.2", "-o", "OUT/ic.vcf"),
+    case!("picard_identify_contaminant_extract_contaminated", "IdentifyContaminant", "I=EF_MIX_RATE", "H=HM_MAP", "R=EF_REF", "C=0.2", "EXTRACT_CONTAMINATED=true", "O=OUT/ic.vcf"),
+    case!("chain_extract_fingerprint_insert_size", "chain", "CC_P0", "-R", "EF_REF", "-o", "OUT/c", "+", "extract-fingerprint", "-H", "HM_MAP", "+", "insert-size"),
+    case!("plan_chain_extract_fingerprint", "chain", "CC_P0", "--dry-run", "-R", "EF_REF", "-o", "OUT/c", "+", "extract-fingerprint", "-H", "HM_MAP", "+", "insert-size"),
+    case!("error_extract_two_samples", "ExtractFingerprint", "I=EF_TWO", "H=HM_MAP", "R=HM_REF", "O=OUT/fp.vcf"),
+    case!("error_extract_negative_cap", "ExtractFingerprint", "I=FP_P0", "H=HM_MAP", "R=HM_REF", "LOCUS_MAX_READS=-5", "O=OUT/fp.vcf"),
+    case!("error_extract_contamination_range", "ExtractFingerprint", "I=FP_P0", "H=HM_MAP", "R=HM_REF", "C=1.5", "O=OUT/fp.vcf"),
+    case!("error_extract_missing_ref_allele", "ExtractFingerprint", "I=FP_P0", "H=EF_NOALLELE_MAP", "R=HM_REF", "O=OUT/fp.vcf"),
+    case!("error_extract_dup_snp_name", "ExtractFingerprint", "I=FP_P0", "H=EF_DUP_MAP", "R=HM_REF", "O=OUT/fp.vcf"),
+    case!("error_extract_no_dict", "ExtractFingerprint", "I=FP_P0", "H=HM_MAP", "R=REF", "O=OUT/fp.vcf"),
+    case!("error_extract_bad_extension", "ExtractFingerprint", "I=FP_P0", "H=HM_MAP", "R=HM_REF", "O=OUT/fp.txt"),
+    case!("error_extract_bcf", "ExtractFingerprint", "I=FP_P0", "H=HM_MAP", "R=HM_REF", "O=OUT/fp.bcf"),
+    case!("error_identify_cram", "IdentifyContaminant", "I=FP_P0_CRAM", "H=HM_MAP", "R=HM_REF", "O=OUT/ic.vcf"),
+    case!("error_identify_non_representatives", "IdentifyContaminant", "I=FP_P0", "H=HM_MAP", "R=HM_REF", "EXTRACT_NON_REPRESENTATIVES_TOO=true", "O=OUT/ic.vcf"),
+    case!("error_chain_extract_no_reference", "chain", "FP_P0", "-o", "OUT/c", "+", "extract-fingerprint", "-H", "HM_MAP"),
+    case!("error_chain_extract_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "extract-fingerprint", "-H", "HM_MAP"),
+    case!("error_extract_format_json", "extract-fingerprint", "FP_P0", "-H", "HM_MAP", "-R", "HM_REF", "--format", "picard,json", "-o", "OUT/fp.vcf"),
+];
+
+/// `CalculateFingerprintMetrics` (wave W28, tool 113) on
+/// tests/data/fingerprint. `SOURCE` prints each input's file URI and the
+/// rows follow a hash of it, so every case with rows reads its inputs from
+/// [`FIXED_DIR`] (`CC_*`, `EF_*`).
+#[rustfmt::skip]
+pub const CALCULATE_FINGERPRINT_CASES: &[Case] = &[
+    case!("picard_calculate_fingerprint_metrics", "CalculateFingerprintMetrics", "I=CC_P0", "H=HM_MAP", "O=OUT/m.txt"),
+    case!("verb_calculate_fingerprint", "calculate-fingerprint", "CC_P0", "-H", "HM_MAP", "-o", "OUT/m.txt"),
+    case!("verb_calculate_fingerprint_json", "calculate-fingerprint", "CC_P0", "--haplotype-map", "HM_MAP", "--format", "picard,json", "-o", "OUT/m.txt"),
+    case!("picard_calculate_fingerprint_by_sample", "CalculateFingerprintMetrics", "I=EF_MIX_3RG", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_by_file", "CalculateFingerprintMetrics", "I=EF_MIX_3RG", "H=HM_MAP", "CALCULATE_BY=FILE", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_by_library", "CalculateFingerprintMetrics", "I=EF_MIX_3RG", "H=HM_MAP", "CALCULATE_BY=LIBRARY", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_vcf", "CalculateFingerprintMetrics", "I=CC_PEOPLE", "H=HM_MAP", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_two_files", "CalculateFingerprintMetrics", "I=CC_P0", "I=CC_P1", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_number_of_sampling", "CalculateFingerprintMetrics", "I=CC_P0", "H=HM_MAP", "NUMBER_OF_SAMPLING=5", "O=OUT/m.txt"),
+    case!("picard_calculate_fingerprint_maf0_block", "CalculateFingerprintMetrics", "I=CC_P0", "H=CF_MAF0", "O=OUT/m.txt"),
+    case!("chain_calculate_fingerprint_insert_size", "chain", "CC_P0", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP", "+", "insert-size"),
+    case!("error_calculate_fingerprint_no_input", "CalculateFingerprintMetrics", "H=HM_MAP", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_empty_sample", "CalculateFingerprintMetrics", "I=CF_EMPTY_PEOPLE", "H=HM_MAP", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_bad_by", "CalculateFingerprintMetrics", "I=FP_P0", "H=HM_MAP", "CALCULATE_BY=sample", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_bad_number", "CalculateFingerprintMetrics", "I=FP_P0", "H=HM_MAP", "NUMBER_OF_SAMPLING=abc", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_cram", "CalculateFingerprintMetrics", "I=FP_P0_CRAM", "H=HM_MAP", "R=HM_REF", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_mixed_kinds", "CalculateFingerprintMetrics", "I=FP_P0", "I=FP_PEOPLE", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
+    case!("error_chain_calculate_fingerprint_further_input", "chain", "FP_P0", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP", "--input", "FP_P1"),
+    case!("error_chain_calculate_fingerprint_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP"),
+];
+
 /// `ClusterCrosscheckMetrics` (wave W27, tool 110) on the cluster inputs of
 /// tests/data/fingerprint (make_fingerprint_fixtures.py).
 #[rustfmt::skip]
@@ -2422,6 +2496,11 @@ pub const FIXED_FIXTURES: &[(&str, Option<&str>)] = &[
     ),
     // tests/data/fingerprint/inputs.list with the fixed paths.
     ("CC_LIST", None),
+    // The reference of the fingerprint VCFs, its .fai and .dict copied beside it.
+    ("EF_REF", Some("tests/data/fingerprint/ref.fa")),
+    ("EF_MIX_RATE", Some("tests/data/fingerprint/mix_rate.bam")),
+    ("EF_MIX_3RG", Some("tests/data/fingerprint/mix_3rg.bam")),
+    ("EF_DEEP", Some("tests/data/fingerprint/deep.bam")),
 ];
 
 /// Write `bytes` at `path` unless a file of the same bytes is there: under
@@ -2450,6 +2529,11 @@ fn fixed(name: &str) -> Option<String> {
         path
     };
     let path = match source {
+        Some(source) if name == "EF_REF" => {
+            copy("tests/data/fingerprint/ref.fa.fai");
+            copy("tests/data/fingerprint/ref.dict");
+            copy(source)
+        }
         Some(source) => copy(source),
         None => {
             let p0 = copy("tests/data/fingerprint/p0.bam");
@@ -2987,6 +3071,9 @@ pub fn normalize(text: &str, out: &str) -> String {
         }
         if line.starts_with("# Started on: ") {
             normalized.push_str("# Started on: <time>");
+        } else if line.starts_with("##fileDate=") {
+            // The time a fingerprint VCF was written.
+            normalized.push_str("##fileDate=<date>");
         } else if line.starts_with("header Started on: ") {
             // The same header in the decoded form of a Parquet file.
             normalized.push_str("header Started on: <time>");
@@ -3203,6 +3290,8 @@ pub fn all_cases() -> Vec<&'static Case> {
         CROSSCHECK_CASES,
         CROSSCHECK_RG_CASES,
         CLUSTER_CROSSCHECK_CASES,
+        EXTRACT_FINGERPRINT_CASES,
+        CALCULATE_FINGERPRINT_CASES,
         MERGE_VCFS_CASES,
         COMBINE_ARRAYS_CASES,
         MENDELIAN_CASES,

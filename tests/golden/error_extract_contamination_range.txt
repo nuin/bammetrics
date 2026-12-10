@@ -1,0 +1,12 @@
+## argv
+ExtractFingerprint
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+C=1.5
+O=OUT/fp.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: contamination must be >=0, found -0.5

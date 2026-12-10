@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 0.45.0
+
+Wave W28: Picard's seeded fingerprint tools, the Picard tools ExtractFingerprint, IdentifyContaminant and CalculateFingerprintMetrics. 113 registry tools (110 at 0.44.0). Decisions D488 to D512 in docs/07. `chain_positions.rs` lists 67 steps and 46 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 82 names. `picard_fields.tsv` is unchanged: it already held `FingerprintMetrics`.
+
+### Added
+
+- `ExtractFingerprint` (verb `extract-fingerprint`, tool 111): the fingerprint of the one sample of a SAM, BAM or CRAM over the haplotype blocks of `HAPLOTYPE_MAP`, written as a VCF with `AD:DP:PL` and its `.idx` or `.tbi`. `LOCUS_MAX_READS` samples a locus from one `Random(42)` per run, equal to Picard's draw (D498); `CONTAMINATION` is flipped to `1 - C` unless `EXTRACT_CONTAMINATION` (D494); `EXTRACT_NON_REPRESENTATIVES_TOO`, `SAMPLE_ALIAS`, every option of Picard 3.5.0.
+- `IdentifyContaminant` (verb `identify-contaminant`, tool 112): the same VCF from the contaminant model (`HaplotypeProbabilitiesFromContaminatorSequence`), `LOCUS_MAX_READS` 200, `EXTRACT_CONTAMINATED`.
+- `CalculateFingerprintMetrics` (verb `calculate-fingerprint`, tool 113): one `FingerprintMetrics` row (24 columns) per read group, library, sample or file of `CALCULATE_BY`, from a fresh `MersenneTwister(42)`: three chi-squared tests, three cross entropies and 100 randomized matches per row (D512). SAM, BAM, VCF and list inputs.
+- The three are chain taps on a BAM stream. The two VCF taps need the chain's `-R` and take `-o FILE` for the VCF; `calculate-fingerprint` refuses a further `INPUT`; a VCF stream refuses all three. docs/chaining.md section 44 (D488, D509, D510).
+- `commons_math/` (from `commons_math.rs`): `MersenneTwister(int)`, `nextInt(n)`, `nextDouble`, `nextLong`, `UniformIntegerDistribution`, `MathArrays.shuffle`, `nextPermutation`, `FastMath.exp` and `log` over 6,074 generated `u64` constants, `regularizedGammaP` and `Q`, `Precision.equals`, `chiSquare` and `chiSquareTest`, each held bit for bit to JVM tables (`commons_math/jvm/`, 52,000 rows and 20 MD5s of 10,000 draws, D489). `java_math::log` (fdlibm) is public and held to 20,000 JVM rows. `picard_math.rs` gains the slice forms, `kl_divergence` and `RunningStat`.
+- `fingerprint/vcf_out.rs` (the fingerprint VCF writer), `Probs::FromContaminator`, `fingerprint/matching.rs` `randomize`, `Fingerprint::try_merge`, `fingerprint/crosscheck.rs` `merge_by_origins`.
+- Concordance against Picard 3.5.0: `test_extract_fingerprint.py` (86 cases), `test_identify_contaminant.py` (67), `test_calculate_fingerprint_metrics.py` (137) and `test_seeded_fingerprint_tier_c.py` (11 gates, D501): the draw fixture equal at caps 0, 1, 7, 10 and 50; 250 runs over 50 seeded mixes (rates 0 to 0.5) with exit codes equal in 250, every VCF equal apart from `##fileDate` and every metrics cell and row equal as printed; 41 of 50 seeds sample a locus (4,249 and 4,053 loci in all); the planted contaminant recovered at 85.2 percent and the main person at 96.9 percent. All three tools join `tests/concordance/fuzz.py` (`make fuzz SEED=1 N=200 JOBS=8`: 0 mismatches, D504). `PicardBatch --reset-fingerprint-random` gives each batch line a fresh `Random(42)` (D502).
+- Golden `EXTRACT_FINGERPRINT_CASES` (27 forms) and `CALCULATE_FINGERPRINT_CASES` (19), 46 more records, 1,448 record files; `tests/embed/parity_cases.txt` gains 41 cases (922 to 963); `benches/memgate.toml` eight fixture rows (D505); wrappers for the three tools (112 of 113 tools wrapped, 119 CWL files, D506); the Python functions `extract_fingerprint`, `identify_contaminant` and `calculate_fingerprint_metrics`.
+
+### Changed
+
+- Picard's swallowed writer failures exit 1 with no file and Picard's message (D490); `LOCUS_MAX_READS` below 0, an expected count of 0 and a CRAM `INPUT` of two tools are refused with a sentence (D491 to D493). Owner question: a pipeline that relied on exit 0 after a writer failure sees a failure.
+- `commons_math.rs` is `commons_math/mod.rs`; `Well19937c::next` is `next_bits`; `RunningStat` moved from `vcf_writer/tribble.rs` to `picard_math.rs`.
+
+### Fixed
+
+- A fingerprint tap took no `output` keyword in Python and `-o` was filtered from its chain help; both now name the VCF (D510).
+
 ## 0.44.0
 
 Wave W27: Picard's crosscheck family, the Picard tools CrosscheckFingerprints, CrosscheckReadGroupFingerprints and ClusterCrosscheckMetrics. 110 registry tools (107 at 0.43.0). Decisions D461 to D487 in docs/07. `chain_positions.rs` lists 64 steps and 46 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 79 names. `picard_fields.tsv` is unchanged: it already held both classes.

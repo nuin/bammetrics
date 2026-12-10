@@ -63,6 +63,7 @@ fn reads(sam: &Path, input: &str, as_file: &str) -> Result<Vec<(IdDetails, Finge
 
 use crate::error::Result;
 
+mod contaminator;
 mod crosscheck;
 
 /// The summary and detail data lines `CheckFingerprint.doWork` writes for

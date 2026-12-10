@@ -2266,3 +2266,65 @@ crosscheck_read_group_fingerprints <- function(input, crosscheck_samples = NULL,
 cluster_crosscheck_metrics <- function(input, output = NULL, lod_threshold = NULL) {
   .bm_tool("ClusterCrosscheckMetrics", list(INPUT = input, OUTPUT = output, LOD_THRESHOLD = lod_threshold))
 }
+
+#' ExtractFingerprint: writes OUTPUT: the fingerprint of the one sample of INPUT over the
+#' blocks of HAPLOTYPE_MAP as a VCF, one record per block (every SNP with
+#' EXTRACT_NON_REPRESENTATIVES_TOO) with AD, DP and PL, the genotype likelihoods of the
+#' contaminated person (of the contaminant with EXTRACT_CONTAMINATION) at the
+#' contamination CONTAMINATION, with an index beside it. Returns no rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param haplotype_map character (Picard HAPLOTYPE_MAP)
+#' @param contamination numeric (Picard CONTAMINATION)
+#' @param sample_alias character (Picard SAMPLE_ALIAS)
+#' @param locus_max_reads integer (Picard LOCUS_MAX_READS)
+#' @param extract_contamination logical (Picard EXTRACT_CONTAMINATION)
+#' @param test_input_readability logical (Picard TEST_INPUT_READABILITY)
+#' @param extract_non_representatives_too logical (Picard EXTRACT_NON_REPRESENTATIVES_TOO)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+extract_fingerprint <- function(input, output, haplotype_map, contamination = NULL, sample_alias = NULL, locus_max_reads = NULL, extract_contamination = NULL, test_input_readability = NULL, extract_non_representatives_too = NULL, reference_sequence, validation_stringency = NULL) {
+  .bm_tool("ExtractFingerprint", list(INPUT = input, OUTPUT = output, HAPLOTYPE_MAP = haplotype_map, CONTAMINATION = contamination, SAMPLE_ALIAS = sample_alias, LOCUS_MAX_READS = locus_max_reads, EXTRACT_CONTAMINATION = extract_contamination, TEST_INPUT_READABILITY = test_input_readability, EXTRACT_NON_REPRESENTATIVES_TOO = extract_non_representatives_too, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' IdentifyContaminant: writes OUTPUT: the fingerprint of the contaminant in INPUT (of the
+#' contaminated person with EXTRACT_CONTAMINATED) at the contamination CONTAMINATION over
+#' the blocks of HAPLOTYPE_MAP as a VCF, one record per block with AD, DP and PL, with an
+#' index beside it. Returns no rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param haplotype_map character (Picard HAPLOTYPE_MAP)
+#' @param contamination numeric (Picard CONTAMINATION)
+#' @param sample_alias character (Picard SAMPLE_ALIAS)
+#' @param locus_max_reads integer (Picard LOCUS_MAX_READS)
+#' @param extract_contaminated logical (Picard EXTRACT_CONTAMINATED)
+#' @param test_input_readability logical (Picard TEST_INPUT_READABILITY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+identify_contaminant <- function(input, output, haplotype_map, contamination = NULL, sample_alias = NULL, locus_max_reads = NULL, extract_contaminated = NULL, test_input_readability = NULL, reference_sequence, validation_stringency = NULL) {
+  .bm_tool("IdentifyContaminant", list(INPUT = input, OUTPUT = output, HAPLOTYPE_MAP = haplotype_map, CONTAMINATION = contamination, SAMPLE_ALIAS = sample_alias, LOCUS_MAX_READS = locus_max_reads, EXTRACT_CONTAMINATED = extract_contaminated, TEST_INPUT_READABILITY = test_input_readability, REFERENCE_SEQUENCE = reference_sequence, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CalculateFingerprintMetrics: one FingerprintMetrics row per fingerprint of the SAM, BAM
+#' and VCF inputs (a CRAM is refused) over the blocks of HAPLOTYPE_MAP, grouped by
+#' CALCULATE_BY: the genotype counts against the map's expectation as chi-squared p-values
+#' and cross entropies, the LOD of the fingerprint against itself and its
+#' DISCRIMINATORY_POWER against 100 permutations of itself.
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param haplotype_map character (Picard HAPLOTYPE_MAP)
+#' @param calculate_by character (Picard CALCULATE_BY)
+#' @param genotype_lod_threshold numeric (Picard GENOTYPE_LOD_THRESHOLD)
+#' @param number_of_sampling integer (Picard NUMBER_OF_SAMPLING)
+#' @param test_input_readability logical (Picard TEST_INPUT_READABILITY)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+calculate_fingerprint_metrics <- function(input, output = NULL, haplotype_map, calculate_by = NULL, genotype_lod_threshold = NULL, number_of_sampling = NULL, test_input_readability = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("CalculateFingerprintMetrics", list(INPUT = input, OUTPUT = output, HAPLOTYPE_MAP = haplotype_map, CALCULATE_BY = calculate_by, GENOTYPE_LOD_THRESHOLD = genotype_lod_threshold, NUMBER_OF_SAMPLING = number_of_sampling, TEST_INPUT_READABILITY = test_input_readability, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+}

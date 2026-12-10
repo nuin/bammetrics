@@ -45,6 +45,9 @@ enum Out {
     /// FASTQ files: `-o OUT_1.fastq` and the further files the case names
     /// (`OUT_2.fastq`), every file of the directory compared whole.
     Fastq,
+    /// A VCF with its `.idx`: the record lines compared (`##fileDate` and
+    /// `##source` name the time and the input).
+    Vcf,
 }
 
 struct Case {
@@ -253,6 +256,43 @@ const CASES: &[Case] = &[
             "tests/data/fingerprint/map.haplotype_map.txt",
         ],
         Out::File,
+    ),
+    case(
+        "CalculateFingerprintMetrics",
+        "calculate-fingerprint",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+        ],
+        Out::File,
+    ),
+    // A VCF and its .idx; the record lines compared.
+    case(
+        "ExtractFingerprint",
+        "extract-fingerprint",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+            "-R",
+            "tests/data/fingerprint/ref.fa",
+        ],
+        Out::Vcf,
+    ),
+    case(
+        "IdentifyContaminant",
+        "identify-contaminant",
+        "tests/data/fingerprint/mix.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+            "-R",
+            "tests/data/fingerprint/ref.fa",
+            "--contamination",
+            "0.3",
+        ],
+        Out::Vcf,
     ),
     // Transforms.
     case(
@@ -727,7 +767,7 @@ fn body(path: &Path) -> String {
 
 /// The lines of a text file without its `StringHeader` lines, sorted;
 /// with `blank_files`, a `CrosscheckMetric` row's `LEFT_FILE` and
-/// `RIGHT_FILE` emptied.
+/// `RIGHT_FILE` emptied, and a `FingerprintMetrics` row's `SOURCE`.
 fn sorted_rows(path: &Path, blank_files: bool) -> Vec<String> {
     let mut lines: Vec<String> = body(path)
         .lines()
@@ -736,6 +776,9 @@ fn sorted_rows(path: &Path, blank_files: bool) -> Vec<String> {
             if blank_files && fields.len() == 19 {
                 fields[12] = "";
                 fields[18] = "";
+            }
+            if blank_files && fields.len() == 24 {
+                fields[1] = "";
             }
             fields.join("\t")
         })
@@ -790,6 +833,7 @@ fn target(case: &Case, dir: &Path) -> PathBuf {
         Out::Bam => dir.join("out.bam"),
         Out::Dir => dir.join("split"),
         Out::Fastq => dir.join("out_1.fastq"),
+        Out::Vcf => dir.join("out.vcf"),
     }
 }
 
@@ -918,18 +962,28 @@ fn staged(case: &Case, dir: &Path, before: usize, after: usize, refflat: &Path) 
 fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
     match case.out {
         // Picard orders the read groups by a hash of the input's file URI,
-        // which LEFT_FILE and RIGHT_FILE print: the staged run reads in.bam,
+        // which LEFT_FILE and RIGHT_FILE (SOURCE) print: the staged run reads in.bam,
         // the chain the source.
         Out::File
             if matches!(
                 case.class,
-                "CrosscheckFingerprints" | "CrosscheckReadGroupFingerprints"
+                "CrosscheckFingerprints"
+                    | "CrosscheckReadGroupFingerprints"
+                    | "CalculateFingerprintMetrics"
             ) =>
         {
             (sorted_rows(chained, true) != sorted_rows(staged, true))
                 .then(|| "the files differ".to_owned())
         }
         Out::File => (body(chained) != body(staged)).then(|| "the files differ".to_owned()),
+        Out::Vcf => {
+            let index = |vcf: &Path| vcf.with_extension("vcf.idx").is_file();
+            if !index(chained) || !index(staged) {
+                Some("an .idx is missing".to_owned())
+            } else {
+                (body(chained) != body(staged)).then(|| "the VCFs differ".to_owned())
+            }
+        }
         Out::Bam => (bam(chained) != bam(staged)).then(|| "the BAMs differ".to_owned()),
         Out::Fastq => {
             let (ours, theirs) = (
@@ -1042,7 +1096,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (64, 46));
+    assert_eq!((CASES.len(), REFUSED.len()), (67, 46));
 }
 
 /// Every output a case names lands in the run's directory, where the

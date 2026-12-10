@@ -1,0 +1,11 @@
+## argv
+ExtractFingerprint
+I=tests/data/fingerprint/two_samples.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/fp.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: Expected exactly 1 fingerprint in Input file, found 2

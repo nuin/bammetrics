@@ -1455,7 +1455,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 64 of the 110 (docs/chaining.md sections 31, 38, 40, 41, 42 and 43). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 67 of the 113 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3743,6 +3743,95 @@ Picard 3.5.0's `ClusterCrosscheckMetrics`: which groups of a crosscheck belong t
   A row with no `LOD_SCORE` and rows of another metrics class are refused with a sentence;
   another class with no row writes the empty file.
 - Not a chain step: it reads no BAM.
+
+### extract-fingerprint
+
+```bash
+bammetrics extract-fingerprint in.bam -H map.haplotype_map.txt -R ref.fa -o in.fingerprint.vcf
+bammetrics extract-fingerprint mix.bam -H map.haplotype_map.txt -R ref.fa --contamination 0.2 -o fp.vcf.gz
+bammetrics ExtractFingerprint I=in.bam H=map.haplotype_map.txt R=ref.fa O=fp.vcf LOCUS_MAX_READS=0
+```
+
+Picard 3.5.0's `ExtractFingerprint`: the genotype likelihoods of one sample at the haplotype
+blocks of a map, as a VCF another fingerprint tool reads.
+
+- The reads of every read group are taken at the map's SNPs as CheckFingerprint takes them
+  (mapping quality 10, base quality 20, one base per read name, duplicates and secondary
+  reads left out), the read groups merged by sample; one sample must remain (`Expected
+  exactly 1 fingerprint in Input file, found N`).
+- The reads are a mix of two people at `--contamination` (default 0): each block holds the
+  likelihood of the bases under every pair of genotypes, and the VCF holds those of the
+  contaminated person, or of the contaminant with `--extract-contamination` (sample
+  `<SM>-contaminant`). `--sample-alias` names the sample, and the reads without a read group
+  under `LENIENT` or `SILENT`.
+- `--locus-max-reads` (default 50, 0 for every base): a locus with more bases keeps that many,
+  drawn from `java.util.Random(42)` as Picard draws them, one stream for the run.
+- One record per block (`--extract-non-representatives-too`: per SNP), `ID`, `QUAL`, `FILTER`
+  and `INFO` `.`, `REF` the base of `-R` (the alleles, `AD` and `PL` reversed when it is the
+  map's minor allele), `AD:DP:PL` with no `GT`; `PL` is not capped at 255. The header holds
+  the `.dict` contigs, `##fileDate` (`Date.toString` in UTC), `##reference` (the absolute path
+  of `-R`) and `##source` (the input as given and the contamination of the model).
+- `-R` is required and needs its `.fai` and `.dict`. `-o` gets an `.idx` beside a `.vcf` and a
+  `.tbi` beside a `.vcf.gz` or `.vcf.bgz`, whatever `CREATE_INDEX` says; no `.md5`. A `.bcf`
+  and an `-o` that is no regular file path are refused.
+- Picard logs and exits 0, leaving a header-only VCF, an empty file or none, when a written SNP
+  matches neither reference allele, a SNP name is written twice, the reference has no `.fai`
+  or no `.dict`, or `-o` has no VCF extension. bammetrics finds each before the first read and
+  exits 1 with Picard's message and `: Picard 3.5.0 logs this and exits 0`, leaving no file.
+  A negative `--locus-max-reads` exits 1 before the read (Picard fails at the first locus).
+- A chain tap on a BAM stream (`+ extract-fingerprint -H MAP`, file `PREFIX.fingerprint.vcf`
+  and its `.idx`); it needs the chain's `-R`; `--format` takes `picard` only.
+
+### identify-contaminant
+
+```bash
+bammetrics identify-contaminant mix.bam -H map.haplotype_map.txt -R ref.fa --contamination 0.2 -o mix.contaminant.vcf
+bammetrics IdentifyContaminant I=mix.bam H=map.haplotype_map.txt R=ref.fa C=0.2 O=c.vcf
+```
+
+Picard 3.5.0's `IdentifyContaminant`: ExtractFingerprint for the contaminant.
+
+- The same reading, model and VCF as `extract-fingerprint`, with the contaminant's genotype
+  likelihoods by default (sample `<SM>-contaminant`, `##source` the contamination as given)
+  and the contaminated person's with `--extract-contaminated`.
+- `--locus-max-reads` defaults to 200. There is no `--extract-non-representatives-too`.
+- A CRAM input is refused before the read: Picard never gives its reader the reference and
+  fails at the first block. As a chain tap it reads the records the chain decoded, a CRAM
+  source included.
+
+### calculate-fingerprint
+
+```bash
+bammetrics calculate-fingerprint sample.bam -H map.haplotype_map.txt -o sample.fingerprint_metrics
+bammetrics CalculateFingerprintMetrics I=a.bam I=calls.vcf H=map.haplotype_map.txt CALCULATE_BY=SAMPLE O=m.txt
+bammetrics chain sample.bam -o out/s + calculate-fingerprint -H map.txt + insert-size
+```
+
+Picard 3.5.0's `CalculateFingerprintMetrics`: does each fingerprint look like one diploid
+person under the map's allele frequencies?
+
+- Each input is reads when its name ends `.bam`, `.sam` or `.cram`, else a VCF; no list file
+  is unrolled. Every read group of a SAM or BAM and every sample of a VCF is fingerprinted over
+  the haplotype blocks of `--haplotype-map`, then merged by `--calculate-by`: `READGROUP` (the
+  default), `LIBRARY`, `SAMPLE` or `FILE`. One `FingerprintMetrics` row per group, in Picard's
+  order.
+- Each row: the posterior genotype counts against the map's expected counts as three
+  chi-squared p-values (all three genotypes, homozygotes against heterozygotes, the two
+  homozygotes) with their `log10` and cross entropies; the LOD of the fingerprint against
+  itself; and `DISCRIMINATORY_POWER`, that LOD less the mean LOD against 100 permutations of
+  its genotype likelihoods drawn from a `MersenneTwister` seeded 42 for each row. `NUM_HOM_ANY`
+  prints the het count, as Picard 3.5.0 does.
+- `--number-of-sampling` and `--genotype-lod-threshold` are parsed and change nothing: Picard
+  uses 100 and 3.0 whatever is given. A value that is no number is refused with Picard's
+  sentence.
+- Refused with a sentence and no file: a CRAM input (Picard never gives its reader the
+  reference), a fingerprint with an expected count of 0 in a chi-squared test (a VCF sample
+  with no record over the map, a map whose blocks all have MAF 0), and a group that merges read
+  evidence with a VCF sample's genotypes (Picard's `Can only merge` sentence). Under
+  `--validation-stringency LENIENT` or `SILENT` a read group without `SM` gets a row with an
+  empty sample.
+- A chain tap on a BAM stream when the stream is its one input: a further input is refused
+  before the first read; `SOURCE` names the chain source as typed. Refused on a VCF stream.
 
 ### report
 

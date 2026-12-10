@@ -10,6 +10,16 @@
 //! checker at its default `STRICT` stringency fails it; under `LENIENT` and
 //! `SILENT` (CrosscheckFingerprints) it feeds one more fingerprint, the
 //! `<UNKNOWN>` read group of `createUnknownFP`.
+//!
+//! ExtractFingerprint and IdentifyContaminant set three more things
+//! ([`ReadOptions`]): the evidence of each block (`blockToProbMapper`,
+//! contaminator evidence at a contamination rate), the sample of the
+//! `<UNKNOWN>` read group (`defaultSampleID`, their `SAMPLE_ALIAS`), and
+//! `locusMaxReads`: a locus whose bases (after the base quality cutoff,
+//! over every read group, in record order) outnumber it keeps a random
+//! sublist of them ([`random_sublist`]) drawn from one `java.util.Random`
+//! seeded 42 for the whole run, before the read-group lookup and the
+//! read-name test.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -19,6 +29,7 @@ use noodles::sam;
 use crate::error::{Error, Result};
 use crate::haplotype_map::{HaplotypeMap, upper};
 use crate::intervals::{Interval, uniqued};
+use crate::java_random::JavaRandom;
 use crate::levels::read_groups;
 use crate::locus::{BaseEntry, Classic, Engine, Settings, Setup, Sink, check_sort_order};
 
@@ -34,14 +45,49 @@ pub const MINIMUM_MAPPING_QUALITY: i32 = 10;
 pub const MINIMUM_BASE_QUALITY: i8 = 20;
 
 /// How a file's reads are fingerprinted: CheckFingerprint takes the
-/// default, CrosscheckFingerprints sets both from its options.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// default, CrosscheckFingerprints sets the first two from its options,
+/// ExtractFingerprint and IdentifyContaminant every one.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ReadOptions {
     /// `ALLOW_DUPLICATE_READS`.
     pub allow_duplicates: bool,
     /// `VALIDATION_STRINGENCY` `LENIENT` or `SILENT`: a read without a known
     /// read group goes to the `<UNKNOWN>` fingerprint, where `STRICT` fails.
     pub lenient: bool,
+    /// `locusMaxReads`: 0 keeps every base of a locus; more bases than
+    /// this at a locus keep a random sublist of this many. Not negative
+    /// (the caller refuses that).
+    pub locus_max_reads: i32,
+    /// `defaultSampleID`: the sample of the `<UNKNOWN>` read group, by
+    /// default `<UNKNOWN>`.
+    pub default_sample: Option<String>,
+    /// The contamination of contaminator evidence
+    /// ([`Probs::from_contaminator`]); `None` for sequence evidence.
+    pub contamination: Option<f64>,
+}
+
+/// `MathUtil.randomSublist(list, n, random)`: the list itself when it holds
+/// at most `n` items (no draw); else one `nextDouble` per item, the item
+/// kept when the draw is below `stillNeeded / availableElements`, until
+/// `n` are kept.
+pub fn random_sublist<T: Copy>(list: &[T], n: usize, rng: &mut JavaRandom) -> Vec<T> {
+    let mut available = list.len();
+    if available <= n {
+        return list.to_vec();
+    }
+    let mut still_needed = n;
+    let mut short = Vec::with_capacity(n);
+    for &item in list {
+        if rng.next_double() < still_needed as f64 / available as f64 {
+            short.push(item);
+            still_needed -= 1;
+        }
+        if still_needed == 0 {
+            break;
+        }
+        available -= 1;
+    }
+    short
 }
 
 /// The fingerprints of one file's read groups, filled locus by locus.
@@ -65,15 +111,31 @@ pub struct ReadSink {
     unknown: Option<usize>,
     coordinate: bool,
     found_locus: bool,
+    /// `locusMaxReads`; 0 keeps every base.
+    cap: usize,
+    /// `FingerprintChecker.random`, seeded once per run.
+    random: JavaRandom,
+    /// `defaultSampleID`.
+    default_sample: Option<String>,
+    /// The contamination of contaminator evidence.
+    contamination: Option<f64>,
 }
 
-/// A fresh fingerprint: sequence evidence with no base for every block.
-fn fresh(map: &HaplotypeMap, order: &BlockOrder, sample: Option<String>) -> Fingerprint {
+/// A fresh fingerprint: evidence with no base for every block, sequence
+/// evidence, or contaminator evidence at `contamination`.
+fn fresh(
+    map: &HaplotypeMap,
+    order: &BlockOrder,
+    sample: Option<String>,
+    contamination: Option<f64>,
+) -> Fingerprint {
     let mut fingerprint = Fingerprint::new(sample);
-    for block in 0..map.blocks.len() {
-        fingerprint
-            .blocks
-            .insert(order.key(block), Probs::from_sequence());
+    for (block, haplotype) in map.blocks.iter().enumerate() {
+        let probs = match contamination {
+            Some(c) => Probs::from_contaminator(c, haplotype.freqs),
+            None => Probs::from_sequence(),
+        };
+        fingerprint.blocks.insert(order.key(block), probs);
     }
     fingerprint
 }
@@ -97,7 +159,8 @@ impl ReadSink {
         options: ReadOptions,
     ) -> Self {
         let order = BlockOrder::new(&map);
-        let fresh = |sample: Option<String>| fresh(&map, &order, sample);
+        let contamination = options.contamination;
+        let fresh = |sample: Option<String>| fresh(&map, &order, sample, contamination);
         let mut keys: Vec<IdDetails> = Vec::new();
         let mut key_of_group = Vec::new();
         let mut fingerprints = Vec::new();
@@ -135,6 +198,10 @@ impl ReadSink {
             unknown: None,
             coordinate,
             found_locus: false,
+            cap: usize::try_from(options.locus_max_reads).unwrap_or(0),
+            random: JavaRandom::new(42),
+            default_sample: options.default_sample,
+            contamination,
         }
     }
 
@@ -146,8 +213,13 @@ impl ReadSink {
         if let Some(at) = self.unknown {
             return at;
         }
-        let details = IdDetails::unknown(&self.file_uri);
-        let fingerprint = fresh(&self.map, &self.order, details.sample.clone());
+        let details = IdDetails::unknown_of(&self.file_uri, self.default_sample.as_deref());
+        let fingerprint = fresh(
+            &self.map,
+            &self.order,
+            details.sample.clone(),
+            self.contamination,
+        );
         let at = match self.keys.iter().position(|k| *k == details) {
             Some(at) => {
                 self.fingerprints[at] = fingerprint;
@@ -219,12 +291,20 @@ impl Sink<BaseEntry> for ReadSink {
             return Ok(());
         };
         let key = self.order.key(block);
-        for entry in entries {
+        // SamLocusIterator's quality cutoff, a Java byte: the bases
+        // `getRecordAndOffsets` holds.
+        let mut kept: Vec<usize> = Vec::with_capacity(entries.len());
+        for (i, entry) in entries.iter().enumerate() {
             let read = &entry.read;
-            // SamLocusIterator's quality cutoff, a Java byte.
-            if !read.qualities.is_empty() && read.quality(entry.offset)? < MINIMUM_BASE_QUALITY {
-                continue;
+            if read.qualities.is_empty() || read.quality(entry.offset)? >= MINIMUM_BASE_QUALITY {
+                kept.push(i);
             }
+        }
+        if self.cap > 0 {
+            kept = random_sublist(&kept, self.cap, &mut self.random);
+        }
+        for entry in kept.into_iter().map(|i| &entries[i]) {
+            let read = &entry.read;
             let name = String::from_utf8_lossy(&read.name);
             let owner = match read.read_group {
                 Some(group) => self.key_of_group[group],
@@ -306,6 +386,7 @@ pub fn fingerprint_reads_with(
         })
         .collect();
     let unique = uniqued(&loci);
+    let allow_duplicates = options.allow_duplicates;
     let sink = ReadSink::with_options(header, Arc::clone(&map), input, file_uri, options);
     Ok(Engine::with_reference(
         Classic,
@@ -315,9 +396,7 @@ pub fn fingerprint_reads_with(
         Some(&unique),
         Settings {
             minimum_mapping_quality: MINIMUM_MAPPING_QUALITY,
-            setup: Setup::Fingerprint {
-                allow_duplicates: options.allow_duplicates,
-            },
+            setup: Setup::Fingerprint { allow_duplicates },
             locus_accumulation_cap: None,
             stop_after: 0,
         },

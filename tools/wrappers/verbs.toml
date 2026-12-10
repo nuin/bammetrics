@@ -158,6 +158,24 @@ group = "metrics"
 input_roles = { INPUT = "bam" }
 ok_codes = [0, 1]
 
+# Wave W28: the fingerprint of one sample as a VCF (an index beside it, the reference needs its
+# .dict and .fai), the same of the contaminant, and the per-fingerprint statistics. None has
+# an exit code beside 0 (R10 does not apply): every failure leaves no file.
+[verb.extract-fingerprint]
+group = "metrics"
+out = ".fingerprint.vcf"
+input_roles = { INPUT = "bam" }
+
+[verb.identify-contaminant]
+group = "metrics"
+out = ".contaminant.vcf"
+input_roles = { INPUT = "bam" }
+
+[verb.calculate-fingerprint]
+group = "metrics"
+out = ".fingerprint_metrics"
+input_roles = { INPUT = "bam" }
+
 [verb.cluster-crosscheck]
 group = "metrics"
 out = ".clustered_crosscheck_metrics"
