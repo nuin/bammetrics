@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:MATE_CIGAR_STRING_INVALID_PRESENCE	1
+

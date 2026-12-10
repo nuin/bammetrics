@@ -1,0 +1,1 @@
+ERROR::MISMATCH_FLAG_MATE_UNMAPPED:Record 1, Read name p, Mate unmapped flag does not match read unmapped flag of mate

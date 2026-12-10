@@ -1,0 +1,1 @@
+ERROR::MATES_ARE_SAME_END:Record 1, Read name p, Both mates are marked as first of pair

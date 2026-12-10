@@ -1,0 +1,3 @@
+ERROR::MISSING_SEQUENCE_DICTIONARY:Record 1, Read name r1, Empty sequence dictionary.
+ERROR::INVALID_FLAG_READ_UNMAPPED:Record 1, Read name r1, Mapped read should have valid reference name
+ERROR::MISSING_SEQUENCE_DICTIONARY:Sequence dictionary is empty

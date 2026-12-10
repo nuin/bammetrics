@@ -1,0 +1,2 @@
+ERROR::INVALID_FLAG_PROPER_PAIR:Record 2, Read name b, Proper pair flag should not be set for unpaired read.
+ERROR::INVALID_FLAG_FIRST_OF_PAIR:Record 4, Read name d, First of pair flag should not be set for unpaired read.

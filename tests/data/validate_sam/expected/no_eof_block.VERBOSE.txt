@@ -1,0 +1,1 @@
+WARNING::BAM_FILE_MISSING_TERMINATOR_BLOCK:Read name <uri>, Older BAM file -- does not have terminator block

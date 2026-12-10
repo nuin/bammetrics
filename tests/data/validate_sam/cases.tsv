@@ -1,0 +1,130 @@
+case	wave	rules	note
+clean_unpaired	29		clean
+clean_unmapped	29		clean
+clean_pair	29		clean
+flag_proper_pair_unpaired	29	INVALID_FLAG_PROPER_PAIR	
+flag_mate_unmapped_unpaired	29	INVALID_FLAG_MATE_UNMAPPED	
+flag_mate_neg_strand_unpaired	29	INVALID_FLAG_MATE_NEG_STRAND	
+flag_first_of_pair_unpaired	29	INVALID_FLAG_FIRST_OF_PAIR	
+flag_second_of_pair_unpaired	29	INVALID_FLAG_SECOND_OF_PAIR	
+flag_all_unpaired_bits	29	INVALID_FLAG_FIRST_OF_PAIR,INVALID_FLAG_MATE_NEG_STRAND,INVALID_FLAG_MATE_UNMAPPED,INVALID_FLAG_PROPER_PAIR,INVALID_FLAG_SECOND_OF_PAIR	
+mate_ref_index_unpaired	29	INVALID_MATE_REF_INDEX,INVALID_UNPAIRED_MATE_REFERENCE	
+mate_ref_index_unpaired_with_pos	29	INVALID_MATE_REF_INDEX,INVALID_UNPAIRED_MATE_REFERENCE	
+unaligned_mate_start_unpaired	29	INVALID_UNALIGNED_MATE_START	
+mapped_mate_without_mate_ref	29	INVALID_FLAG_MATE_UNMAPPED,MATE_NOT_FOUND	
+paired_not_first_or_second	29	MATES_ARE_SAME_END,PAIRED_READ_NOT_MARKED_AS_FIRST_OR_SECOND	
+mate_start_nonzero_mate_ref_star	29	INVALID_ALIGNMENT_START,INVALID_UNALIGNED_MATE_START,MATE_NOT_FOUND	
+mate_start_zero_mate_ref_set	29	INVALID_ALIGNMENT_START,MATE_NOT_FOUND	
+mate_start_past_mate_ref_end	29	INVALID_ALIGNMENT_START,MATE_NOT_FOUND	
+insert_size_min_int	29	INVALID_INSERT_SIZE	
+unmapped_secondary	29	INVALID_FLAG_NOT_PRIM_ALIGNMENT	
+unmapped_supplementary	29	INVALID_FLAG_SUPPLEMENTARY_ALIGNMENT	
+unmapped_mapq	29	INVALID_MAPPING_QUALITY	
+unmapped_all_three	29	INVALID_FLAG_NOT_PRIM_ALIGNMENT,INVALID_FLAG_SUPPLEMENTARY_ALIGNMENT,INVALID_MAPPING_QUALITY	
+unmapped_start_without_ref	29	INVALID_ALIGNMENT_START	
+unmapped_placed_past_end	29	INVALID_ALIGNMENT_START	
+unmapped_with_cigar	29		clean: an unmapped read skips validateCigar
+mapped_no_cigar	29	INVALID_CIGAR	
+mapped_no_ref	29	INVALID_FLAG_READ_UNMAPPED	
+mapped_no_ref_with_pos	29	INVALID_ALIGNMENT_START,INVALID_FLAG_READ_UNMAPPED	
+mapped_pos_zero	29	INVALID_ALIGNMENT_START	
+mapped_past_end	29	CIGAR_MAPS_OFF_REFERENCE,INVALID_ALIGNMENT_START	
+mapq_255	29		clean
+cigar_seq_length	29	MISMATCH_CIGAR_SEQ_LENGTH	
+qual_missing	29	QUALITY_NOT_STORED	
+qual_first_ff_only	29	QUALITY_NOT_STORED	
+empty_read_mapped	29	QUALITY_NOT_STORED	
+empty_read_unmapped	29	QUALITY_NOT_STORED	
+cigar_zero_length	29	INVALID_CIGAR	
+cigar_hard_clip_middle	29	INVALID_CIGAR	
+cigar_soft_clip_second	29	INVALID_CIGAR	
+cigar_soft_clip_second_last	29	INVALID_CIGAR	
+cigar_soft_clip_middle	29	INVALID_CIGAR	
+cigar_soft_clip_inside_hard_ok	29		clean
+cigar_soft_one_from_both_ends_ok	29		clean
+cigar_pad_end	29	INVALID_CIGAR	
+cigar_pad_not_between_real	29	INVALID_CIGAR	
+cigar_no_real_operator	29	INVALID_CIGAR	
+cigar_adjacent_insertions	29	ADJACENT_INDEL_IN_CIGAR	
+cigar_adjacent_deletions	29	ADJACENT_INDEL_IN_CIGAR	
+cigar_three_insertions	29	ADJACENT_INDEL_IN_CIGAR	
+cigar_insertion_then_deletion	29		clean
+cigar_maps_off_reference	29	CIGAR_MAPS_OFF_REFERENCE	
+cigar_bad_op_code_empty_seq	29	INVALID_CIGAR,QUALITY_NOT_STORED	
+cigar_bad_op_code_with_seq	29		crash
+cigar_two_errors	29	INVALID_CIGAR	
+mismatch_mate_start	29	MISMATCH_MATE_ALIGNMENT_START	
+mismatch_mate_neg_strand	29	MISMATCH_FLAG_MATE_NEG_STRAND	
+mismatch_mate_unmapped	29	MISMATCH_FLAG_MATE_UNMAPPED	
+mismatch_mate_cigar	29	MISMATCH_MATE_CIGAR_STRING	
+mate_cigar_matches	29		clean
+mate_cigar_mate_unmapped	29	MATE_CIGAR_STRING_INVALID_PRESENCE	
+mate_cigar_unpaired	29		clean: validateMateFields returns first for an unpaired read, site 994 unreachable
+mate_cigar_invalid_ops	29	INVALID_CIGAR,MISMATCH_MATE_CIGAR_STRING	
+mate_cigar_off_reference	29	CIGAR_MAPS_OFF_REFERENCE	
+mate_cigar_unparsable	29		crash
+mates_both_first	29	MATES_ARE_SAME_END	
+mates_both_second	29	MATES_ARE_SAME_END	
+mate_not_found	29	MATE_NOT_FOUND	
+mate_not_found_order	29	MATE_NOT_FOUND	
+mate_three_records	29	MATE_NOT_FOUND	
+mate_secondary_skipped	29		clean
+mate_neg_and_start	29	MISMATCH_FLAG_MATE_NEG_STRAND,MISMATCH_MATE_ALIGNMENT_START	
+record_numbers	29	INVALID_FLAG_FIRST_OF_PAIR,INVALID_FLAG_PROPER_PAIR	
+ref_id_out_of_range	29		crash
+ref_id_out_of_range_second	29		crash
+mate_ref_id_out_of_range	29		crash
+block_size_too_small	29		crash
+quality_format_high	29		clean: INVALID_QUALITY_FORMAT unreachable, the detector expects Standard
+quality_not_stored_cap	29	QUALITY_NOT_STORED	
+max_output_reached	29	INVALID_FLAG_PROPER_PAIR	
+mismatch_mate_ref_index	29	MISMATCH_MATE_REF_INDEX	
+mismatch_mate_ref_index_coord	29	MISMATCH_MATE_REF_INDEX	
+mate_not_found_coord	29	MATE_NOT_FOUND	
+no_eof_block	29	BAM_FILE_MISSING_TERMINATOR_BLOCK	
+truncated_block	29		crash
+truncated_record	29		crash
+empty_dictionary_mapped	30	INVALID_FLAG_READ_UNMAPPED,MISSING_SEQUENCE_DICTIONARY	
+no_hd_no_rg	30	MISSING_READ_GROUP,RECORD_MISSING_READ_GROUP	
+x_truncated_last_block	29	TRUNCATED_FILE	
+x_truncated_middle_block	29		crash
+x_bad_crc	29		crash
+x_block_size_after_one	29		crash
+x_block_size_after_three	29		crash
+x_cut_record_after_one	29		crash
+x_quality_93	29		clean
+x_quality_94	29		crash
+x_quality_100	29		crash
+x_quality_200	29		crash
+x_quality_mixed_low	29		clean
+x_mate_cigar_off_reference	29	CIGAR_MAPS_OFF_REFERENCE	
+x_mate_cigar_off_reference_lone	29	CIGAR_MAPS_OFF_REFERENCE,MATE_NOT_FOUND	
+x_mate_cigar_no_real_op	29	INVALID_CIGAR,MISMATCH_MATE_CIGAR_STRING	
+x_mate_cigar_star	29	MISMATCH_MATE_CIGAR_STRING	
+x_many_in_one_record	30	INVALID_CIGAR,INVALID_FLAG_PROPER_PAIR,QUALITY_NOT_STORED,RECORD_MISSING_READ_GROUP	
+x_many_in_one_unmapped	29	INVALID_ALIGNMENT_START,INVALID_FLAG_NOT_PRIM_ALIGNMENT,INVALID_FLAG_PROPER_PAIR,INVALID_INSERT_SIZE,INVALID_MAPPING_QUALITY,INVALID_UNALIGNED_MATE_START	
+x_wrong_bin	29		clean: the INVALID_INDEXING_BIN check is commented out in htsjdk 5.0.0
+x_empty_name	29	INVALID_FLAG_PROPER_PAIR	
+x_star_name	29	INVALID_FLAG_PROPER_PAIR	
+x_paired_unmapped_both_unplaced	29		clean
+x_mate_unmapped_pair_ok	29		clean
+x_insert_size_max_int	29		clean
+x_max_output_with_mates	29	INVALID_FLAG_PROPER_PAIR,MATE_NOT_FOUND	
+y_qns_after_100_clean	29		clean: QUALITY_NOT_STORED counts records 1 to 100
+y_qns_after_99_clean	29	QUALITY_NOT_STORED	
+y_qual_0x80	29		crash
+y_qual_ff_second	29		crash
+y_unmapped_bad_cigar_seq_len	29	MISMATCH_CIGAR_SEQ_LENGTH	
+y_negative_pos	29		clean
+y_negative_pos_unmapped	29	INVALID_ALIGNMENT_START	
+y_no_nm	30	MISSING_TAG_NM	
+y_no_nm_bad_cigar	30	INVALID_CIGAR	
+y_negative_mate_pos	29	MATE_NOT_FOUND	
+crash_flag_then_bad_op	29		crash: a throw inside isValid loses the record's isValid errors
+crash_quality_94_second	29	INVALID_FLAG_PROPER_PAIR	crash: the detector throws on record 2
+crash_cspi_put_twice	29		crash: CoordinateSortedPairInfoMap
+crash_tag_type	29		crash: an unknown tag type decodes at validateReadGroup
+flag_bad_then_short	29		crash: record 2 fails to decode before record 1 is validated
+mate_not_found_unmatched3	29	MATE_NOT_FOUND	
+name_length_zero_tag_after	29		crash: l_read_name 0 (R23), only tag bytes after the fixed fields; Range [0, 0 + -1) out of bounds
+name_length_zero_cigar_after	29		crash: l_read_name 0 (R23), the CIGAR right after the fixed fields; Range [0, 0 + -1) out of bounds

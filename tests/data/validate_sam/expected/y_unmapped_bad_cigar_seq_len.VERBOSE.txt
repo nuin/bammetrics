@@ -1,0 +1,1 @@
+ERROR::MISMATCH_CIGAR_SEQ_LENGTH:Record 1, Read name r1, CIGAR covers 10 bases but the sequence is 8 read bases 

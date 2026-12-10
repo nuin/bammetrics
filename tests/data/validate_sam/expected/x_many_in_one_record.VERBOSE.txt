@@ -1,0 +1,4 @@
+ERROR::INVALID_FLAG_PROPER_PAIR:Record 1, Read name r1, Proper pair flag should not be set for unpaired read.
+WARNING::RECORD_MISSING_READ_GROUP:Read name r1, A record is missing a read group
+ERROR::INVALID_CIGAR:Record 1, Read name r1, Hard clipping operator not at start or end of CIGAR
+WARNING::QUALITY_NOT_STORED:Record 1, Read name r1, QUAL field is set to * (unspecified quality scores), this is allowed by the SAM specification but many tools expect reads to include qualities 

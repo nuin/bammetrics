@@ -1,0 +1,2 @@
+ERROR::INVALID_CIGAR:Record 1, Read name r1, CIGAR element with zero length
+ERROR::INVALID_CIGAR:Record 1, Read name r1, Hard clipping operator not at start or end of CIGAR
