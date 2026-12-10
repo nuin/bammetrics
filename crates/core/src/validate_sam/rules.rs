@@ -82,9 +82,15 @@ impl ReadGroups {
         Self(ids.into_iter().map(Into::into).collect())
     }
 
-    /// The IDs of a BAM header, as the bytes of its text.
-    pub fn from_header(header: &noodles::sam::Header) -> Self {
-        Self::from_ids(header.read_groups().keys().map(|id| id.to_vec()))
+    /// The `@RG` IDs of a decoded header, each as the bytes a record's `RG`
+    /// holds: the BAM header text is read one character per byte, so each
+    /// character of an ID is one byte.
+    pub fn from_model(header: &crate::interval_ops::Header) -> Self {
+        Self::from_ids(header.read_groups.iter().map(|g| {
+            g.id.chars()
+                .map(|c| u32::from(c) as u8)
+                .collect::<Vec<u8>>()
+        }))
     }
 
     /// `getReadGroup(id) != null`.
@@ -179,7 +185,13 @@ impl RecordView for BamView<'_> {
 
     fn rg(&self) -> Result<Option<Vec<u8>>, Crash> {
         let tags = self.record.tags()?;
-        match tags.iter().find(|t| &t.name == b"RG").map(|t| &t.value) {
+        // `readTags` keeps the last value of a repeated tag.
+        match tags
+            .iter()
+            .rev()
+            .find(|t| &t.name == b"RG")
+            .map(|t| &t.value)
+        {
             None => Ok(None),
             Some(TagValue::Text(id)) => Ok(Some(id.to_vec())),
             Some(other) => Err(Crash {

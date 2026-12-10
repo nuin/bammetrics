@@ -112,7 +112,7 @@ impl Sequence {
 
 /// `new BigInteger(text, 16)`: the digits without leading zeros, so two
 /// `M5` values compare as numbers.
-fn hex_value(text: &str) -> Result<String, String> {
+pub(crate) fn hex_value(text: &str) -> Result<String, String> {
     let digits = text.strip_prefix('+').unwrap_or(text);
     let (sign, digits) = match digits.strip_prefix('-') {
         Some(rest) if !text.starts_with('+') => ("-", rest),
@@ -281,10 +281,29 @@ impl Header {
         Self::decode_limited(lines, MAX_HEADER_FIELDS)
     }
 
+    /// [`Header::decode`] for `ValidateSamFile`: the header `SamReader`
+    /// opens, whose `setReadGroups` keeps a second `@RG` with an ID (the
+    /// validator reports it as `DUPLICATE_READ_GROUP_ID`). Every other
+    /// failure of `decode` stays: htsjdk throws there at open. `text` is the
+    /// kept lines of `sam_text::decode_collecting`, each ended by `\n`.
+    pub(crate) fn decode_validating(text: &str) -> Result<Header, String> {
+        Self::decode_with(text.lines(), MAX_HEADER_FIELDS, true)
+    }
+
     /// [`Header::decode`] reading at most `max_fields` fields.
     pub(super) fn decode_limited<'a>(
         lines: impl IntoIterator<Item = &'a str>,
         max_fields: usize,
+    ) -> Result<Header, String> {
+        Self::decode_with(lines, max_fields, false)
+    }
+
+    /// [`Header::decode_limited`], a second `@RG` ID kept when
+    /// `keep_duplicate_read_groups`.
+    fn decode_with<'a>(
+        lines: impl IntoIterator<Item = &'a str>,
+        max_fields: usize,
+        keep_duplicate_read_groups: bool,
     ) -> Result<Header, String> {
         let mut header = Header::default();
         let mut read_group_ids = HashSet::new();
@@ -377,7 +396,7 @@ impl Header {
             }
         }
         for group in &header.read_groups {
-            if !read_group_ids.insert(group.id.as_str()) {
+            if !read_group_ids.insert(group.id.as_str()) && !keep_duplicate_read_groups {
                 return Err(format!(
                     "Read group with group id {} already exists in SAMFileHeader!",
                     group.id

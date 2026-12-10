@@ -6,7 +6,8 @@
 //! on as bytes and fails where htsjdk fails, the rule framework (the 68
 //! `SAMValidationError.Type` values, their messages and severities, the counts
 //! and the output of `MODE=VERBOSE` and `MODE=SUMMARY`), the rules, and the pair
-//! maps. [`reader`] is the lenient reader; [`types`] and [`report`] are the
+//! maps. [`reader`] is the lenient reader; [`header`] decodes the header as
+//! htsjdk's codec does and holds `validateHeader` (W30); [`types`] and [`report`] are the
 //! rule framework; [`rules`] holds `SAMRecord.isValid`, the CIGAR and mate
 //! CIGAR checks and the quality steps; [`mates`] the pair maps and the pair
 //! checks; [`options`] reads the command line; [`testing`] is a
@@ -27,6 +28,7 @@
 //! [`run_cli`]; `tests/concordance/test_validate_sam_file.py` holds it to
 //! Picard's output byte for byte.
 
+pub mod header;
 pub mod mates;
 pub mod options;
 pub mod reader;
@@ -43,6 +45,7 @@ use std::ops::ControlFlow;
 use std::path::PathBuf;
 
 use crate::cleanup::AtomicFile;
+use crate::interval_ops::SortOrder;
 use crate::metric::ToolOutput;
 use crate::registry::{Invocation, Opt, Tool};
 use crate::spill::TempDir;
@@ -54,7 +57,7 @@ use reader::{Crash, Dictionary, Event, LenientRecord, OpenFailure, Reader, TagVa
 use report::{Report, Stop};
 use rules::quality::QualityChecks;
 use rules::record::UNMAPPED;
-use rules::{BamView, ReadGroups};
+use rules::{BamView, ReadGroups, RecordView};
 use types::{Type, ValidationError};
 
 /// Why [`TOOL`]'s `run` returns no rows.
@@ -230,10 +233,26 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
             return Ok(Outcome::crashed("maxVerboseOutput exceeded."));
         }
     }
+    // `validateHeader`, inside `validateSamFile`: a `MAX_OUTPUT` stop there
+    // is caught, and neither the records nor the pairs are read (R16).
+    let source = crate::java::absolute_path(&opts.input);
+    match header::validate_header(&opened.header, Some(&source), None, &mut report) {
+        Ok(None) => {}
+        Ok(Some(stop)) => {
+            return Ok(Outcome {
+                status: report.finish(Some(stop)).map_err(unwritten)?,
+                crash: None,
+            });
+        }
+        Err(Failure::Crash(crash)) => return Ok(Outcome::crashed(crash.message)),
+        Err(Failure::Write(error)) => return Err(unwritten(error)),
+        Err(Failure::TreeBin) => return Err(Error::Metric(mates::TREE_BIN.to_owned())),
+    }
     let temp = TempDir::new(opts.tmp_dirs.first().map(PathBuf::as_path), "validate-sam");
-    let coordinate = opened.sort_order.as_deref() == Some("coordinate");
+    let coordinate = opened.sort_order == SortOrder::Coordinate;
     let mut steps = Steps {
-        read_groups: ReadGroups::from_header(&opened.header),
+        read_groups: ReadGroups::from_model(&opened.header.header),
+        empty_dictionary: opened.header.header.sequences.is_empty(),
         dictionary: opened.dictionary,
         quality: QualityChecks::new(),
         mates: Some(PairMap::new(coordinate, &temp)),
@@ -286,6 +305,9 @@ impl From<Crash> for Failure {
 struct Steps<'d> {
     dictionary: Dictionary,
     read_groups: ReadGroups,
+    /// `sequenceDictionaryEmptyAndNoWarningEmitted`: the header's dictionary
+    /// is empty and its line not yet written.
+    empty_dictionary: bool,
     quality: QualityChecks,
     /// `pairEndInfoByName`; taken by the pair pass.
     mates: Option<PairMap<'d>>,
@@ -373,6 +395,9 @@ impl Steps<'_> {
         {
             return Ok(Some(stop));
         }
+        if let Some(stop) = self.read_group(record, &view, report)? {
+            return Ok(Some(stop));
+        }
         if flag & UNMAPPED == 0 {
             let flow = rules::cigar::validate_cigar_with(
                 &view,
@@ -380,6 +405,16 @@ impl Steps<'_> {
                 &mut adder(report, record, number),
             )?;
             if let Some(stop) = settle(flow)? {
+                return Ok(Some(stop));
+            }
+        }
+        if self.empty_dictionary && flag & UNMAPPED == 0 {
+            self.empty_dictionary = false;
+            let error = ValidationError::new(
+                Type::MISSING_SEQUENCE_DICTIONARY,
+                "Sequence dictionary is empty",
+            );
+            if let Some(stop) = report.add(error)? {
                 return Ok(Some(stop));
             }
         }
@@ -392,6 +427,29 @@ impl Steps<'_> {
             }
         }
         Ok(None)
+    }
+
+    /// `validateReadGroup`: `getReadGroup()` is null for a record without an
+    /// `RG` and for an ID the header lacks, so both give
+    /// `RECORD_MISSING_READ_GROUP`, with the name and no record number. The
+    /// `RG` cast already ran in `isValid`; it throws there for a tag that is
+    /// not a `String`.
+    fn read_group(
+        &self,
+        record: &LenientRecord,
+        view: &BamView<'_>,
+        report: &mut Report,
+    ) -> std::result::Result<Option<Stop>, Failure> {
+        let found = view.rg()?.is_some_and(|id| self.read_groups.contains(&id));
+        if found {
+            return Ok(None);
+        }
+        let error = ValidationError::new(
+            Type::RECORD_MISSING_READ_GROUP,
+            "A record is missing a read group",
+        )
+        .named(record.name()?);
+        Ok(report.add(error)?)
     }
 
     /// `validateMateFields` of a paired primary record: `validateMateCigar`,

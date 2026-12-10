@@ -145,7 +145,8 @@ impl Type {
     }
 }
 
-/// One `SAMValidationError`: its type, message, read name and record number.
+/// One `SAMValidationError`: its type, message, source, read name and record
+/// number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValidationError {
     pub kind: Type,
@@ -155,6 +156,9 @@ pub struct ValidationError {
     pub read_name: Option<Vec<u8>>,
     /// The 1-based record number; `None` (Java's -1) prints no slot.
     pub record: Option<u64>,
+    /// `setSource`: the file a header codec error of a BAM names
+    /// (`getAbsolutePath`); `None` prints no slot.
+    pub source: Option<String>,
 }
 
 impl ValidationError {
@@ -165,7 +169,14 @@ impl ValidationError {
             message: message.into(),
             read_name: None,
             record: None,
+            source: None,
         }
+    }
+
+    /// The error with this source.
+    pub fn from_source(mut self, source: impl Into<String>) -> Self {
+        self.source = Some(source.into());
+        self
     }
 
     /// The error with this read name.
@@ -181,15 +192,20 @@ impl ValidationError {
     }
 
     /// `SAMValidationError.toString` and a line end:
-    /// `<SEVERITY>::<TYPE>:[Record <n>, ][Read name <name>, ]<message>`. The
-    /// `File` slot is never set by the validator for a BAM record. The name's
-    /// bytes print as the UTF-8 of their one-byte Java characters.
+    /// `<SEVERITY>::<TYPE>:[File <source>, ][Record <n>, ][Read name <name>, ]<message>`.
+    /// Only a header codec error of a BAM has a source. The name's bytes print
+    /// as the UTF-8 of their one-byte Java characters.
     pub fn write_line(&self, out: &mut dyn Write) -> io::Result<()> {
         let mut line = Vec::with_capacity(self.message.len() + 64);
         line.extend_from_slice(self.kind.severity().name().as_bytes());
         line.extend_from_slice(b"::");
         line.extend_from_slice(self.kind.name().as_bytes());
         line.push(b':');
+        if let Some(source) = &self.source {
+            line.extend_from_slice(b"File ");
+            line.extend_from_slice(source.as_bytes());
+            line.extend_from_slice(b", ");
+        }
         if let Some(record) = self.record.filter(|&n| n > 0) {
             line.extend_from_slice(format!("Record {record}, ").as_bytes());
         }

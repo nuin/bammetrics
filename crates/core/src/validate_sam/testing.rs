@@ -189,9 +189,15 @@ impl RawBam {
     /// A BAM with this SAM header text and binary reference list; records follow in
     /// the same block until [`RawBam::break_block`].
     pub fn new(text: &str, refs: &[(&str, u32)]) -> Self {
+        Self::with_text_bytes(text.as_bytes(), refs)
+    }
+
+    /// [`RawBam::new`] with the header text as bytes (one Java character
+    /// each when htsjdk reads them).
+    pub fn with_text_bytes(text: &[u8], refs: &[(&str, u32)]) -> Self {
         let mut head = b"BAM\x01".to_vec();
         head.extend_from_slice(&(text.len() as i32).to_le_bytes());
-        head.extend_from_slice(text.as_bytes());
+        head.extend_from_slice(text);
         head.extend_from_slice(&(refs.len() as i32).to_le_bytes());
         for (name, length) in refs {
             head.extend_from_slice(&(name.len() as i32 + 1).to_le_bytes());

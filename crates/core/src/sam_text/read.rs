@@ -91,18 +91,53 @@ impl<R: BufRead> LineReader<R> {
     }
 }
 
+/// The `SAMValidationError.Type` of a header error `SAMTextHeaderCodec`
+/// raises.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CodecKind {
+    UnrecognizedType,
+    PoorlyFormatted,
+    MultiplyDefined,
+    InvalidKey,
+    MissingRequiredTag,
+    NonConformingValue,
+    InvalidMedianInsertSize,
+    InvalidDate,
+}
+
+/// One header error the codec keeps at `SILENT` (`reportErrorParsingLine`
+/// adds it to `getValidationErrors`): its type, its reason and the line as
+/// read, without its line end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodecError {
+    pub kind: CodecKind,
+    pub reason: String,
+    pub line: String,
+}
+
 /// One header line under `SAMTextHeaderCodec`'s checks.
 struct HeaderLine<'a> {
     stringency: Stringency,
     file: Option<&'a Path>,
     text: &'a [u8],
     number: u64,
+    /// Where the errors go at `SILENT` in collecting mode, which also
+    /// checks an `@RG` `DT` ([`decode_collecting`]).
+    errors: Option<&'a mut Vec<CodecError>>,
 }
 
-impl HeaderLine<'_> {
+impl<'a> HeaderLine<'a> {
     /// `reportErrorParsingLine`: an error under `STRICT`, a warning under
-    /// `LENIENT`, nothing under `SILENT`.
-    fn report(&self, reason: &str) -> io::Result<()> {
+    /// `LENIENT`, nothing under `SILENT` unless the errors are collected.
+    fn report(&mut self, kind: CodecKind, reason: &str) -> io::Result<()> {
+        if let Some(errors) = self.errors.as_deref_mut() {
+            errors.push(CodecError {
+                kind,
+                reason: reason.to_owned(),
+                line: String::from_utf8_lossy(self.text).into_owned(),
+            });
+            return Ok(());
+        }
         // The message holds the whole line: built for every field of a long
         // line under `SILENT` it would cost time quadratic in the line.
         if self.stringency == Stringency::Silent {
@@ -133,16 +168,20 @@ impl HeaderLine<'_> {
     /// The line as htsjdk keeps it: `None` for a line it drops, else the
     /// line without the fields it drops and with a non-conforming `SO`
     /// read as `unknown`.
-    fn clean(&self) -> io::Result<Option<Vec<u8>>> {
-        let mut fields = self.text.split(|&b| b == b'\t');
+    fn clean(&mut self) -> io::Result<Option<Vec<u8>>> {
+        let text: &'a [u8] = self.text;
+        let mut fields = text.split(|&b| b == b'\t');
         let kind = fields.next().unwrap_or_default();
         let required: &[&[u8]] = match kind {
-            b"@CO" => return Ok(Some(self.text.to_vec())),
+            b"@CO" => return Ok(Some(text.to_vec())),
             b"@HD" => &[b"VN"],
             b"@SQ" => &[b"SN", b"LN"],
             b"@RG" | b"@PG" => &[b"ID"],
             _ => {
-                self.report("Unrecognized header record type")?;
+                self.report(
+                    CodecKind::UnrecognizedType,
+                    "Unrecognized header record type",
+                )?;
                 return Ok(None);
             }
         };
@@ -160,25 +199,34 @@ impl HeaderLine<'_> {
                 .map(|at| (&field[..at], &field[at + 1..]))
                 .filter(|(_, value)| !value.is_empty())
             else {
-                self.report(&format!("Problem parsing {kind} key:value pair"))?;
+                self.report(
+                    CodecKind::PoorlyFormatted,
+                    &format!("Problem parsing {kind} key:value pair"),
+                )?;
                 continue;
             };
             let show = |text: &[u8]| String::from_utf8_lossy(text).into_owned();
             let earlier = index.get(key).map(|&at| kept[at].1);
             if let Some(earlier) = earlier.filter(|earlier| *earlier != value) {
-                self.report(&format!(
-                    "Problem parsing {kind} key:value pair {0}:{1} clashes with {0}:{2}",
-                    show(key),
-                    show(value),
-                    show(earlier)
-                ))?;
+                self.report(
+                    CodecKind::MultiplyDefined,
+                    &format!(
+                        "Problem parsing {kind} key:value pair {0}:{1} clashes with {0}:{2}",
+                        show(key),
+                        show(value),
+                        show(earlier)
+                    ),
+                )?;
                 continue;
             }
             if utf16_units(key) != 2 {
-                self.report(&format!(
-                    "Problem parsing {kind} key:value pair {}:<value> key is not two characters",
-                    show(key)
-                ))?;
+                self.report(
+                    CodecKind::InvalidKey,
+                    &format!(
+                        "Problem parsing {kind} key:value pair {}:<value> key is not two characters",
+                        show(key)
+                    ),
+                )?;
                 continue;
             }
             let value = if key == b"SO" && !SORT_ORDERS.contains(&value) {
@@ -208,25 +256,28 @@ impl HeaderLine<'_> {
         let value_of = |tag: &[u8]| index.get(tag).map(|&at| kept[at].1);
         for tag in required {
             if value_of(tag).is_none() {
-                self.report(&format!(
-                    "{kind} line missing {} tag",
-                    String::from_utf8_lossy(tag)
-                ))?;
+                self.report(
+                    CodecKind::MissingRequiredTag,
+                    &format!("{kind} line missing {} tag", String::from_utf8_lossy(tag)),
+                )?;
                 return Ok(None);
             }
         }
         match kind.as_ref() {
             "@HD" => {
                 if let Some(order) = value_of(b"GO").filter(|v| !GROUP_ORDERS.contains(v)) {
-                    self.report(&format!(
-                        "@HD line has non-conforming GO tag value: {}.",
-                        String::from_utf8_lossy(order)
-                    ))?;
+                    self.report(
+                        CodecKind::NonConformingValue,
+                        &format!(
+                            "@HD line has non-conforming GO tag value: {}.",
+                            String::from_utf8_lossy(order)
+                        ),
+                    )?;
                 }
             }
             "@RG" => {
                 if value_of(b"SM").is_none() {
-                    self.report("@RG line missing SM tag")?;
+                    self.report(CodecKind::MissingRequiredTag, "@RG line missing SM tag")?;
                 }
                 if let Some(size) = value_of(b"PI")
                     && std::str::from_utf8(size)
@@ -234,10 +285,25 @@ impl HeaderLine<'_> {
                         .and_then(|size| size.parse::<i32>().ok())
                         .is_none()
                 {
-                    self.report(&format!(
-                        "PI is not numeric: {}",
-                        String::from_utf8_lossy(size)
-                    ))?;
+                    self.report(
+                        CodecKind::InvalidMedianInsertSize,
+                        &format!("PI is not numeric: {}", String::from_utf8_lossy(size)),
+                    )?;
+                }
+                // `decodeDate` of the `DT`, checked only when the errors are
+                // collected: the other readers keep the text as it is.
+                if self.errors.is_some()
+                    && let Some(date) = value_of(b"DT")
+                {
+                    let date = String::from_utf8_lossy(date).into_owned();
+                    match crate::java_date::decode_date(&date) {
+                        Ok(Some(_)) => {}
+                        Ok(None) => self.report(
+                            CodecKind::InvalidDate,
+                            &format!("DT tag value '{date}' is not parseable as a date"),
+                        )?,
+                        Err(crash) => return Err(invalid(crash)),
+                    }
                 }
             }
             _ => {}
@@ -327,8 +393,61 @@ pub(crate) fn clean_header_line(
         file: None,
         text,
         number: 0,
+        errors: None,
     }
     .clean()
+}
+
+/// `SAMTextHeaderCodec.decode` at `SILENT` of a header `text` with its
+/// errors kept, as `getValidationErrors` keeps them: lines end at `\n`,
+/// `\r` or `\r\n` (`BufferedReader.readLine`) and the header ends at the
+/// first line that does not start with `@` (`advanceLine`). Each line is
+/// checked as [`clean_header_line`] checks it, plus an `@RG` `DT` through
+/// `TextTagCodec.decodeDate`. Returns the kept lines, each ended by `\n`;
+/// an `Err` is the exception `decode` throws (a `DT` `DateParser` fails on
+/// with `NoSuchElementException`).
+pub(crate) fn decode_collecting(
+    text: &str,
+    errors: &mut Vec<CodecError>,
+) -> Result<String, String> {
+    let mut kept = String::new();
+    for line in header_lines(text) {
+        let cleaned = HeaderLine {
+            stringency: Stringency::Silent,
+            file: None,
+            text: line.as_bytes(),
+            number: 0,
+            errors: Some(errors),
+        }
+        .clean()
+        .map_err(|e| e.to_string())?;
+        if let Some(cleaned) = cleaned {
+            kept.push_str(&String::from_utf8_lossy(&cleaned));
+            kept.push('\n');
+        }
+    }
+    Ok(kept)
+}
+
+/// The lines of a header text as `SAMTextHeaderCodec.decode` reads them:
+/// ended by `\n`, `\r` or `\r\n`, up to the first that does not start
+/// with `@`.
+fn header_lines(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        if !rest.starts_with('@') {
+            return None;
+        }
+        let end = rest.find(['\n', '\r']).unwrap_or(rest.len());
+        let line = &rest[..end];
+        rest = &rest[end..];
+        if let Some(after) = rest.strip_prefix("\r\n") {
+            rest = after;
+        } else if !rest.is_empty() {
+            rest = &rest[1..];
+        }
+        Some(line)
+    })
 }
 
 /// A SAM text file: [`Reader::new`] reads the header, [`Reader::records`]
@@ -362,11 +481,12 @@ impl<R: BufRead> Reader<R> {
             if !ascii && text.chars().any(|c| u32::from(c) > 0xFF) {
                 wide.push(text.clone().into_owned());
             }
-            let checked = HeaderLine {
+            let mut checked = HeaderLine {
                 stringency,
                 file,
                 text: text.as_bytes(),
                 number: lines.number,
+                errors: None,
             };
             let Some(clean) = checked.clean()? else {
                 continue;

@@ -36,11 +36,10 @@ use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
-use noodles::sam;
-use noodles::sam::header::record::value::map::header::tag::SORT_ORDER;
-
+use super::header::{self, Decoded};
 use crate::bgzf_copy;
 use crate::create_sequence_dictionary::file_uri;
+use crate::interval_ops::{Sequence, SortOrder};
 use crate::{Error, Result};
 
 use bgzf::Bgzf;
@@ -84,10 +83,12 @@ impl Dictionary {
 /// What the header of an opened BAM holds.
 #[derive(Clone, Debug)]
 pub struct Opened {
-    pub header: sam::Header,
+    /// The header as `readHeader` keeps it, with the codec's errors: the
+    /// text `@SQ` lines, or the binary references when the text has none.
+    pub header: Decoded,
     pub dictionary: Dictionary,
-    /// The `@HD SO` value as written, `None` without one.
-    pub sort_order: Option<String>,
+    /// `getSortOrder`: a value the codec does not know is `unknown`.
+    pub sort_order: SortOrder,
 }
 
 /// How the file ends (`SamFileValidator.validateBamFileTermination`).
@@ -157,7 +158,7 @@ impl Crash {
         }
     }
 
-    fn other(message: impl Into<String>) -> Self {
+    pub(crate) fn other(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
             in_loop: false,
@@ -183,8 +184,8 @@ enum Thrown {
 /// Why [`Reader::open`] gave no reader.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenFailure {
-    /// An input W29 does not read (SAM text, CRAM, a header noodles refuses):
-    /// a usage error, exit 1.
+    /// An input the validator does not read (SAM text, CRAM): a usage
+    /// error, exit 1.
     Refused(String),
     /// What Picard throws before the first record: exit 255.
     Crash(Crash),
@@ -751,8 +752,8 @@ pub struct Reader {
 }
 
 impl Reader {
-    /// Open a BAM and read its header. SAM text, CRAM, a gzip file that is
-    /// not a BAM and a header noodles refuses are [`OpenFailure::Refused`];
+    /// Open a BAM and read its header. SAM text, CRAM and a gzip file that
+    /// is not a BAM are [`OpenFailure::Refused`];
     /// a missing file and a header htsjdk fails on are [`OpenFailure::Crash`].
     pub fn open(path: &Path) -> std::result::Result<(Reader, Opened), OpenFailure> {
         let crash = |message: String| OpenFailure::Crash(Crash::other(message));
@@ -933,20 +934,15 @@ impl Reader {
         let mut text = Vec::new();
         self.read_bytes(text_length as usize, &mut text)
             .map_err(|t| crash(self, t))?;
-        let header = parse_header(&text).map_err(|e| {
-            OpenFailure::Refused(format!("validate_sam reads this header from W30 on: {e}"))
-        })?;
+        // `readString`: one character per byte; `decode` reads its lines.
+        let mut header = header::decode(&latin1(&text)).map_err(OpenFailure::Crash)?;
         let count = self.read_i32().map_err(|t| crash(self, t))?;
         let source = self.file.clone();
         let listed: Vec<(String, i32)> = header
-            .reference_sequences()
+            .header
+            .sequences
             .iter()
-            .map(|(name, map)| {
-                (
-                    latin1(name.as_ref()),
-                    i32::try_from(usize::from(map.length())).unwrap_or(i32::MAX),
-                )
-            })
+            .map(|s| (s.name.clone(), s.length))
             .collect();
         if !listed.is_empty() && count as i64 != listed.len() as i64 {
             return Err(OpenFailure::Crash(Crash::other(format!(
@@ -983,10 +979,16 @@ impl Reader {
             dictionary.names.push(name);
             dictionary.lengths.push(length);
         }
-        let sort_order = header
-            .header()
-            .and_then(|h| h.other_fields().get(&SORT_ORDER))
-            .map(ToString::to_string);
+        if listed.is_empty() {
+            // Only binary references: `readHeader` copies them into the header.
+            header.header.sequences = dictionary
+                .names
+                .iter()
+                .zip(&dictionary.lengths)
+                .map(|(name, &length)| Sequence::new(name, length))
+                .collect();
+        }
+        let sort_order = header.header.sort_order();
         Ok(Opened {
             header,
             dictionary,
@@ -998,30 +1000,6 @@ impl Reader {
 /// One character per byte, as `StringUtil.bytesToString`.
 fn latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|&b| char::from(b)).collect()
-}
-
-/// The header text through noodles' parser, line by line (a line ends at a
-/// line feed, a carriage return before it dropped, as `cram::parse_header_lines`
-/// cuts them; a NUL ends the text, as noodles' header reader stops there).
-fn parse_header(text: &[u8]) -> std::result::Result<sam::Header, String> {
-    let text = match text.iter().position(|&b| b == 0) {
-        Some(end) => &text[..end],
-        None => text,
-    };
-    let mut parser = sam::header::Parser::default();
-    let mut rest = text;
-    while !rest.is_empty() {
-        let (line, after) = match rest.iter().position(|&b| b == b'\n') {
-            Some(i) => (
-                rest[..i].strip_suffix(b"\r").unwrap_or(&rest[..i]),
-                &rest[i + 1..],
-            ),
-            None => (rest, &[][..]),
-        };
-        rest = after;
-        parser.parse_partial(line).map_err(|e| e.to_string())?;
-    }
-    Ok(parser.finish())
 }
 
 #[cfg(test)]

@@ -1264,3 +1264,78 @@ mod format_general_tests {
         }
     }
 }
+
+/// `new File(input).getAbsolutePath()` on Unix: the path as given, its
+/// repeated `/` collapsed and a trailing `/` dropped (`UnixFileSystem.normalize`),
+/// behind the working directory and a `/` when it is relative. `.` and `..`
+/// stay and no link is followed. `ValidateSamFile` names a BAM by it in the
+/// `File <path>, ` slot of a header error.
+pub fn absolute_path(input: &std::path::Path) -> String {
+    let cwd = std::env::current_dir()
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    absolute_path_in(&cwd, &input.to_string_lossy())
+}
+
+/// [`absolute_path`] of `input` with `cwd` as `user.dir`.
+pub fn absolute_path_in(cwd: &str, input: &str) -> String {
+    let path = normalize_path(input);
+    if path.starts_with('/') {
+        return path;
+    }
+    if path.is_empty() {
+        return normalize_path(cwd);
+    }
+    let parent = normalize_path(cwd);
+    if parent.ends_with('/') {
+        format!("{parent}{path}")
+    } else {
+        format!("{parent}/{path}")
+    }
+}
+
+/// `UnixFileSystem.normalize`: runs of `/` as one, no trailing `/` but for
+/// the root.
+fn normalize_path(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for c in path.chars() {
+        if c == '/' && out.ends_with('/') {
+            continue;
+        }
+        out.push(c);
+    }
+    if out.len() > 1 && out.ends_with('/') {
+        out.pop();
+    }
+    out
+}
+
+#[cfg(test)]
+mod absolute_path_tests {
+    use super::absolute_path_in;
+
+    /// Picard 3.5.0's `File <path>, ` for `I=./cases/x.bam`,
+    /// `I=cases/../cases/x.bam` and `I=cases//x.bam` run from `CWD` (probe
+    /// files `out4/dot.txt`, `dotdot.txt`, `slash.txt` of wave W30).
+    const CWD: &str = "/private/tmp/claude-501/-Users-nuin-Projects-bammetrics/\
+                       5ed84873-b6ae-4fd8-9226-2b0c16eefc17/scratchpad/w30probe";
+
+    #[test]
+    fn absolute_path_forms() {
+        assert_eq!(
+            absolute_path_in(CWD, "./cases/h_go_bad.bam"),
+            format!("{CWD}/./cases/h_go_bad.bam")
+        );
+        assert_eq!(
+            absolute_path_in(CWD, "cases/../cases/h_go_bad.bam"),
+            format!("{CWD}/cases/../cases/h_go_bad.bam")
+        );
+        assert_eq!(
+            absolute_path_in(CWD, "cases//h_go_bad.bam"),
+            format!("{CWD}/cases/h_go_bad.bam")
+        );
+        assert_eq!(absolute_path_in(CWD, "/a//b/"), "/a/b");
+        assert_eq!(absolute_path_in("/", "x.bam"), "/x.bam");
+        assert_eq!(absolute_path_in(CWD, ""), CWD);
+    }
+}

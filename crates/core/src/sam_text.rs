@@ -49,8 +49,9 @@ mod read;
 mod write;
 
 pub use parse::{LineParser, parse_cigar};
+pub use read::{CodecError, CodecKind};
 pub use read::{Reader, RecordStream, Records, WideNames};
-pub(crate) use read::{clean_header_line, held_bytes};
+pub(crate) use read::{clean_header_line, decode_collecting, held_bytes};
 pub use write::{SamWriter, header_text, write_record};
 
 use std::io;
