@@ -1,7 +1,7 @@
 ## argv
 CalculateFingerprintMetrics
-I=tests/data/fingerprint/p0.bam
-I=tests/data/fingerprint/people.vcf
+I=/tmp/bammetrics-golden-crosscheck/p0.bam
+I=/tmp/bammetrics-golden-crosscheck/people.vcf
 H=tests/data/fingerprint/map.haplotype_map.txt
 CALCULATE_BY=SAMPLE
 O=OUT/m.txt

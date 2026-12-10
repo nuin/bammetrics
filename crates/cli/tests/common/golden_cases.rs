@@ -2193,7 +2193,7 @@ pub const CALCULATE_FINGERPRINT_CASES: &[Case] = &[
     case!("error_calculate_fingerprint_bad_by", "CalculateFingerprintMetrics", "I=FP_P0", "H=HM_MAP", "CALCULATE_BY=sample", "O=OUT/m.txt"),
     case!("error_calculate_fingerprint_bad_number", "CalculateFingerprintMetrics", "I=FP_P0", "H=HM_MAP", "NUMBER_OF_SAMPLING=abc", "O=OUT/m.txt"),
     case!("error_calculate_fingerprint_cram", "CalculateFingerprintMetrics", "I=FP_P0_CRAM", "H=HM_MAP", "R=HM_REF", "O=OUT/m.txt"),
-    case!("error_calculate_fingerprint_mixed_kinds", "CalculateFingerprintMetrics", "I=FP_P0", "I=FP_PEOPLE", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_mixed_kinds", "CalculateFingerprintMetrics", "I=CC_P0", "I=CC_PEOPLE", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
     case!("error_chain_calculate_fingerprint_further_input", "chain", "FP_P0", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP", "--input", "FP_P1"),
     case!("error_chain_calculate_fingerprint_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP"),
 ];
