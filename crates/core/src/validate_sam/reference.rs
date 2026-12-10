@@ -57,6 +57,9 @@ pub struct Walker {
     held: Option<(i32, Vec<u8>)>,
     /// Without a `.dict`: the `.fai` entry `nextSequence` reads next.
     next: usize,
+    /// The FASTA's size in bytes: the most bases a contig can hold, so a
+    /// forged `.fai` length reserves no more than the file backs.
+    bytes: u64,
 }
 
 impl Walker {
@@ -80,11 +83,18 @@ impl Walker {
                 )));
             }
         };
+        let bytes = std::fs::metadata(path)
+            .map_err(|source| Error::Input {
+                path: path.to_path_buf(),
+                source,
+            })?
+            .len();
         Ok(Walker {
             fasta,
             source: crate::java::absolute_path(path),
             held: None,
             next: 0,
+            bytes,
         })
     }
 
@@ -119,8 +129,11 @@ impl Walker {
                 }
             };
             if let Some(position) = target {
-                let length = usize::try_from(self.fasta.entries()[position].length).unwrap_or(0);
-                let mut bases = Vec::with_capacity(length);
+                // `walk` checks the length; the reserve stays within the file.
+                let length = u64::try_from(self.fasta.entries()[position].length)
+                    .unwrap_or(0)
+                    .min(self.bytes);
+                let mut bases = Vec::with_capacity(usize::try_from(length).unwrap_or(0));
                 self.fasta
                     .walk(position, |run| bases.extend_from_slice(run))
                     .map_err(|error| Crash::other(error.to_string()))?;

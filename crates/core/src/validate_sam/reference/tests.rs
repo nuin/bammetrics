@@ -219,3 +219,49 @@ fn reference_longer_mismatch() {
 fn r_all_steps_with_ref() {
     assert_corpus(&["r_all_steps@ref"]);
 }
+
+/// The `.fai` of `fasta(test)` rewritten with contig `a` at `length`, and
+/// no `.dict`, whose lengths would refuse the `.fai` at open.
+fn forged(test: &str, length: u64) -> (PathBuf, PathBuf) {
+    let (dir, path) = fasta(test);
+    let fai = crate::indexed_fasta::fai_path(&path);
+    let text = std::fs::read_to_string(&fai).expect(".fai");
+    let rest: Vec<&str> = text.lines().skip(1).collect();
+    std::fs::write(
+        &fai,
+        format!("a\t{length}\t15\t4\t5\n{}\n", rest.join("\n")),
+    )
+    .expect(".fai");
+    for entry in std::fs::read_dir(&dir).expect("dir").flatten() {
+        if entry.path().extension().is_some_and(|e| e == "dict") {
+            std::fs::remove_file(entry.path()).expect("no .dict");
+        }
+    }
+    (dir, path)
+}
+
+#[test]
+fn forged_fai_length_fails_without_a_reserve() {
+    // 10^15 bases: reserved whole, the allocation aborts the process.
+    let (dir, path) = forged("forged_huge", 1_000_000_000_000_000);
+    let mut walker = Walker::open(&path).expect("opened");
+    assert!(walker.dictionary().is_none());
+    let crash = walker.get(0).expect_err("refused");
+    assert!(
+        crash.message.contains("longer than a Java array holds"),
+        "{}",
+        crash.message
+    );
+    let _ = std::fs::remove_dir_all(dir);
+
+    // Under `i32::MAX` but past the file: the FASTA ends first.
+    let (dir, path) = forged("forged_long", 2_000_000_000);
+    let mut walker = Walker::open(&path).expect("opened");
+    let crash = walker.get(0).expect_err("refused");
+    assert!(
+        crash.message.contains("the FASTA ends before"),
+        "{}",
+        crash.message
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
