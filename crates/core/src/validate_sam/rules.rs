@@ -1,8 +1,9 @@
 //! The record rules of `ValidateSamFile` over one view of a record, so the
 //! BAM walk of [`super::validate`] and, from W30, a SAM text record share one
 //! copy of htsjdk's code. [`record::is_valid`] is `SAMRecord.isValid` whole;
-//! [`quality`] holds `QUALITY_NOT_STORED` and the quality detector's phred
-//! check. `sam_text::LineParser` calls [`record::is_valid`] for its own
+//! [`cigar`] is `Cigar.isValid` and `validateCigar`, [`mate_cigar`]
+//! `validateMateCigar`; [`quality`] holds `QUALITY_NOT_STORED` and the quality
+//! detector's phred check. `sam_text::LineParser` calls [`record::is_valid`] for its own
 //! stringency reports (ruling R26).
 //!
 //! A view touches the lazy fields of a `BAMRecord` where htsjdk touches them,
@@ -12,6 +13,8 @@
 //! tag is present), the CIGAR at its `MISMATCH_CIGAR_SEQ_LENGTH` check when
 //! the read has bases.
 
+pub mod cigar;
+pub mod mate_cigar;
 pub mod quality;
 pub mod record;
 

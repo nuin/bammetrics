@@ -382,7 +382,9 @@ pub fn replace_hard_with_soft_clips(record: &mut RawRecord) -> Result<()> {
 /// record's.
 fn is_valid_cigar(record: &RawRecord, cigar: &[(u32, u8)]) -> bool {
     !cigar.is_empty()
-        && crate::sam_text::cigar_errors(cigar).is_empty()
+        && !crate::validate_sam::rules::cigar::has_error(
+            &crate::validate_sam::rules::cigar::elements(cigar),
+        )
         && usize::try_from(read_length(cigar)).ok() == Some(record.sequence_length())
 }
 

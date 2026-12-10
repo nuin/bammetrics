@@ -5,9 +5,8 @@
 //! URI written as `<uri>` there) and the exit status Picard's `doWork` return
 //! (-1 as 255). `wave = 30` cases need rules of W30 and are skipped.
 //!
-//! The rules arrive task by task: [`ENABLED`] lists the cases the code
-//! reproduces now, and `every_wave_29_case` (ignored until the last rule
-//! lands) runs them all.
+//! [`ENABLED`] lists the cases task by task as their rules landed;
+//! `every_wave_29_case` runs every `wave = 29` case of the table.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -99,6 +98,53 @@ const ENABLED: &[&str] = &[
     "crash_quality_94_second",
     "crash_tag_type",
     "name_length_zero_tag_after",
+    // Task 5: the CIGAR, mate CIGAR and pair rules.
+    "mapped_mate_without_mate_ref",
+    "paired_not_first_or_second",
+    "mate_start_nonzero_mate_ref_star",
+    "mate_start_zero_mate_ref_set",
+    "mate_start_past_mate_ref_end",
+    "mapped_past_end",
+    "cigar_zero_length",
+    "cigar_hard_clip_middle",
+    "cigar_soft_clip_second",
+    "cigar_soft_clip_second_last",
+    "cigar_soft_clip_middle",
+    "cigar_pad_end",
+    "cigar_pad_not_between_real",
+    "cigar_no_real_operator",
+    "cigar_adjacent_insertions",
+    "cigar_adjacent_deletions",
+    "cigar_three_insertions",
+    "cigar_maps_off_reference",
+    "cigar_bad_op_code_empty_seq",
+    "cigar_two_errors",
+    "mismatch_mate_start",
+    "mismatch_mate_neg_strand",
+    "mismatch_mate_unmapped",
+    "mismatch_mate_cigar",
+    "mate_cigar_mate_unmapped",
+    "mate_cigar_invalid_ops",
+    "mate_cigar_off_reference",
+    "mate_cigar_unparsable",
+    "mates_both_first",
+    "mates_both_second",
+    "mate_not_found",
+    "mate_not_found_order",
+    "mate_three_records",
+    "mate_neg_and_start",
+    "mismatch_mate_ref_index",
+    "mismatch_mate_ref_index_coord",
+    "mate_not_found_coord",
+    "x_mate_cigar_off_reference",
+    "x_mate_cigar_off_reference_lone",
+    "x_mate_cigar_no_real_op",
+    "x_mate_cigar_star",
+    "x_max_output_with_mates",
+    "y_negative_mate_pos",
+    "crash_cspi_put_twice",
+    "mate_not_found_unmatched3",
+    "name_length_zero_cigar_after",
 ];
 
 /// The `wave = 30` cases: their Picard output holds a line of a W30 rule.
@@ -214,7 +260,6 @@ fn wave_30_cases_are_skipped() {
 }
 
 #[test]
-#[ignore = "the CIGAR and mate rules arrive in Task 5"]
 fn every_wave_29_case() {
     let names: Vec<String> = cases()
         .into_iter()

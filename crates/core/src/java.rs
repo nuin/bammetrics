@@ -12,9 +12,14 @@
 use std::collections::HashMap;
 
 mod chm;
+mod hash_map;
 mod number_format;
 
 pub use chm::concurrent_hash_map_order;
+pub use hash_map::{
+    JavaHash, JavaHashMap, StringHashMapOrder, TreeBin, hash_set_copy_capacity,
+    integer_hash_set_order,
+};
 pub use number_format::number_format_en_us;
 
 /// `String.hashCode`: `31 * h + c` over UTF-16 code units, wrapping.
@@ -130,6 +135,145 @@ mod tests {
         assert_eq!(string_hash_code("lib1"), 3_321_420);
         assert_eq!(string_hash_code("LibA"), 2_368_124);
         assert_eq!(string_hash_code("polygenelubricants"), i32::MIN);
+    }
+
+    /// `hash_map_order.tsv`: the orders OpenJDK 27 printed for
+    /// `tests/data/JavaHashMapOrder.java`'s put and remove sequences.
+    const HASH_MAP_ORDER: &str = include_str!("java/hash_map_order.tsv");
+
+    #[test]
+    fn string_hash_map_order_table() {
+        let mut strings: std::collections::BTreeMap<&str, StringHashMapOrder> = Default::default();
+        let mut ints: std::collections::BTreeMap<&str, JavaHashMap<i32, ()>> = Default::default();
+        let mut checked = 0;
+        for line in HASH_MAP_ORDER.lines() {
+            let f: Vec<&str> = line.split('\t').collect();
+            match (f[0], f[2]) {
+                ("S", "put") => strings
+                    .entry(f[1])
+                    .or_default()
+                    .put(f[3].as_bytes())
+                    .unwrap_or_else(|_| panic!("a tree at {line}")),
+                ("S", "remove") => {
+                    strings.entry(f[1]).or_default().remove(f[3].as_bytes());
+                }
+                ("S", "order") => {
+                    let order: Vec<String> = strings[f[1]]
+                        .order()
+                        .into_iter()
+                        .map(|k| String::from_utf8_lossy(k).into_owned())
+                        .collect();
+                    assert_eq!(order.join(" "), f[3], "{}", f[1]);
+                    checked += 1;
+                }
+                ("M", "put") => {
+                    let key = f[3].parse().expect("an int");
+                    ints.entry(f[1]).or_default().put(key, ()).expect("no tree");
+                }
+                ("M", "remove") => {
+                    let key: i32 = f[3].parse().expect("an int");
+                    ints.entry(f[1]).or_default().remove(&key);
+                }
+                ("M", "order") => {
+                    let order: Vec<String> = ints[f[1]]
+                        .order()
+                        .into_iter()
+                        .map(|(k, _)| k.to_string())
+                        .collect();
+                    assert_eq!(order.join(" "), f[3], "{}", f[1]);
+                    checked += 1;
+                }
+                ("I", "from") => {}
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(checked, 8);
+    }
+
+    #[test]
+    fn integer_set_order() {
+        let mut checked = 0;
+        for line in HASH_MAP_ORDER.lines().filter(|l| l.starts_with("I\t")) {
+            let f: Vec<&str> = line.split('\t').collect();
+            let mut values: Vec<i32> = f[3].split(',').map(|v| v.parse().expect("int")).collect();
+            let initial = hash_set_copy_capacity(values.len());
+            values.push(f[5].parse().expect("int"));
+            let order: Vec<String> = integer_hash_set_order(&values, initial)
+                .expect("no tree")
+                .into_iter()
+                .map(|v| v.to_string())
+                .collect();
+            assert_eq!(order.join(" "), f[7], "{}", f[1]);
+            checked += 1;
+        }
+        assert_eq!(checked, 8);
+        // `-1` spreads to bucket 0, after a `0` put before it.
+        assert_eq!(integer_hash_set_order(&[0, -1, 1], 16), Ok(vec![0, -1, 1]));
+        assert_eq!(hash_set_copy_capacity(3), 16);
+        assert_eq!(hash_set_copy_capacity(24), 32);
+    }
+
+    #[test]
+    fn peak_capacity_kept() {
+        let mut map = StringHashMapOrder::new();
+        let names: Vec<String> = (0..13).map(|i| format!("a{i}")).collect();
+        for name in &names {
+            map.put(name.as_bytes()).expect("no tree");
+        }
+        assert_eq!(map.capacity(), 32);
+        for name in &names[..12] {
+            assert!(map.remove(name.as_bytes()));
+        }
+        assert!(!map.remove(b"a0"));
+        assert!(map.remove(b"a12"));
+        assert_eq!(map.capacity(), 32);
+        // "a1" and "a11" share bucket 0 of 16 slots and part at 32: the
+        // emptied map keeps 32 and iterates "a11" first.
+        for name in ["a1", "a11"] {
+            map.put(name.as_bytes()).expect("no tree");
+        }
+        assert_eq!(map.order(), [&b"a11"[..], &b"a1"[..]]);
+        let mut fresh = StringHashMapOrder::new();
+        for name in ["a1", "a11"] {
+            fresh.put(name.as_bytes()).expect("no tree");
+        }
+        assert_eq!(fresh.capacity(), 16);
+        assert_eq!(fresh.order(), [&b"a1"[..], &b"a11"[..]]);
+        let mut cleared: JavaHashMap<Box<[u8]>, ()> = JavaHashMap::new();
+        for name in &names {
+            cleared.put(name.as_bytes().into(), ()).expect("no tree");
+        }
+        cleared.clear();
+        assert!(cleared.is_empty());
+        assert_eq!(cleared.capacity(), 32);
+    }
+
+    #[test]
+    fn tree_bin_refused() {
+        // Strings of "Aa" and "BB" pairs share one hash code: the ninth and
+        // tenth double 16 slots to 32 and 64, the eleventh would make a tree.
+        let same: Vec<String> = (0..11)
+            .map(|i: u32| {
+                (0..4)
+                    .map(|bit| if i >> bit & 1 == 1 { "BB" } else { "Aa" })
+                    .collect()
+            })
+            .collect();
+        let mut map = StringHashMapOrder::new();
+        for name in &same[..9] {
+            map.put(name.as_bytes()).expect("a list bin");
+        }
+        assert_eq!(map.capacity(), 32);
+        map.put(same[9].as_bytes()).expect("a list bin");
+        assert_eq!(map.capacity(), 64);
+        assert_eq!(map.put(same[10].as_bytes()), Err(TreeBin));
+        // A put into a bin of 8 makes a tree; into one of 7 it appends.
+        assert!(map.remove(same[0].as_bytes()));
+        assert_eq!(map.put(same[10].as_bytes()), Err(TreeBin));
+        assert!(map.remove(same[1].as_bytes()));
+        assert_eq!(map.put(same[10].as_bytes()), Err(TreeBin));
+        assert!(map.remove(same[2].as_bytes()));
+        assert_eq!(map.put(same[10].as_bytes()), Ok(()));
     }
 
     /// Each expectation is the `keySet()` order a JVM (OpenJDK 27) printed

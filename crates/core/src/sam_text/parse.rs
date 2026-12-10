@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -13,7 +14,8 @@ use super::{Stringency, invalid, java_bytes};
 use crate::bam_raw::{Fields, RawRecord, TagValue, Tags};
 use crate::java;
 use crate::validate_sam::reader::{CigarElement, CigarOp, Crash, Dictionary};
-use crate::validate_sam::rules::{ReadGroups, RecordView, RefIndex, record::is_valid};
+use crate::validate_sam::rules::{ReadGroups, RecordView, RefIndex, cigar, record::is_valid};
+use crate::validate_sam::types::Type;
 
 /// htsjdk's `mFields` array: a line is cut into at most this many fields.
 const MAX_FIELDS: usize = 10_000;
@@ -78,101 +80,6 @@ fn parse_cigar_into(text: &[u8], cigar: &mut Vec<(u32, u8)>) -> Result<(), Strin
 /// htsjdk reports one per pair of operators, a number that grows with the
 /// square of the CIGAR's length.
 const MAX_ADJACENT_INDEL_ERRORS: usize = 100;
-
-/// `Cigar.isValid`: each error as its `SAMValidationError` type (with the
-/// severity) and message.
-pub(crate) fn cigar_errors(cigar: &[(u32, u8)]) -> Vec<(&'static str, &'static str)> {
-    const INVALID: &str = "ERROR::INVALID_CIGAR";
-    let real = |op: u8| matches!(op, 0 | 1 | 2 | 3 | 7 | 8);
-    // htsjdk reports an `I` or `D` once for each later operator of the
-    // same kind before the next `M`, `N`, `=`, `X` or `P`. Counted from the
-    // right, so a long CIGAR is walked once.
-    let mut later_same = vec![0u32; cigar.len()];
-    let (mut insertions, mut deletions) = (0u32, 0u32);
-    for (i, &(_, op)) in cigar.iter().enumerate().rev() {
-        match op {
-            1 => {
-                later_same[i] = insertions;
-                insertions += 1;
-            }
-            2 => {
-                later_same[i] = deletions;
-                deletions += 1;
-            }
-            0 | 3 | 6 | 7 | 8 => (insertions, deletions) = (0, 0),
-            _ => {}
-        }
-    }
-    let mut adjacent = 0;
-    let mut errors = Vec::new();
-    let mut seen_real = false;
-    let last = cigar.len().wrapping_sub(1);
-    for (i, &(length, op)) in cigar.iter().enumerate() {
-        if length == 0 {
-            errors.push((INVALID, "CIGAR element with zero length"));
-        }
-        match op {
-            5 if i != 0 && i != last => {
-                errors.push((
-                    INVALID,
-                    "Hard clipping operator not at start or end of CIGAR",
-                ));
-            }
-            4 if i != 0 && i != last => {
-                let inside =
-                    "Soft clipping CIGAR operator can only be inside of hard clipping operator";
-                if i == 1 {
-                    let both_ends = cigar.len() == 3 && cigar[2].1 == 5;
-                    if !both_ends && cigar[0].1 != 5 {
-                        errors.push((INVALID, inside));
-                    }
-                } else if i == cigar.len() - 2 {
-                    if cigar[last].1 != 5 {
-                        errors.push((INVALID, inside));
-                    }
-                } else {
-                    errors.push((
-                        INVALID,
-                        "Soft clipping CIGAR operator can at start or end of read, or be inside of hard clipping operator",
-                    ));
-                }
-            }
-            _ if real(op) => {
-                seen_real = true;
-                // Zero for an operator that is no `I` and no `D`.
-                let message = if op == 1 {
-                    "No M or N operator between pair of I operators in CIGAR"
-                } else {
-                    "No M or N operator between pair of D operators in CIGAR"
-                };
-                let room = MAX_ADJACENT_INDEL_ERRORS.saturating_sub(adjacent);
-                let more = (later_same[i] as usize).min(room);
-                adjacent += more;
-                errors.extend(std::iter::repeat_n(
-                    ("WARNING::ADJACENT_INDEL_IN_CIGAR", message),
-                    more,
-                ));
-            }
-            6 => {
-                if i == 0 {
-                    errors.push((INVALID, "Padding operator not valid at start of CIGAR"));
-                } else if i == last {
-                    errors.push((INVALID, "Padding operator not valid at end of CIGAR"));
-                } else if !real(cigar[i - 1].1) || !real(cigar[i + 1].1) {
-                    errors.push((
-                        INVALID,
-                        "Padding operator not between real operators in CIGAR",
-                    ));
-                }
-            }
-            _ => {}
-        }
-    }
-    if !seen_real {
-        errors.push((INVALID, "No real operator (M|I|D|N) in CIGAR"));
-    }
-    errors
-}
 
 /// A reference field as `SAMRecord` holds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -613,7 +520,6 @@ pub struct LineParser {
     /// `File <path>; `, empty without a file.
     file_message: Arc<str>,
     references: HashMap<Vec<u8>, i32>,
-    lengths: Vec<i64>,
     /// The dictionary as `SAMRecord.isValid` reads it.
     dictionary: Dictionary,
     read_groups: ReadGroups,
@@ -631,11 +537,6 @@ impl LineParser {
             .keys()
             .enumerate()
             .map(|(index, name)| (java_bytes(name).into_owned(), index as i32))
-            .collect();
-        let lengths = header
-            .reference_sequences()
-            .values()
-            .map(|map| usize::from(map.length()) as i64)
             .collect();
         let read_groups = ReadGroups::from_ids(
             header
@@ -661,7 +562,6 @@ impl LineParser {
                 .map_or_else(String::new, |f| format!("File {}; ", f.display()))
                 .into(),
             references,
-            lengths,
             dictionary,
             read_groups,
             cigar: Vec::new(),
@@ -887,38 +787,41 @@ impl LineParser {
     }
 
     /// `SAMRecord.getCigar` of a mapped record under `STRICT` or
-    /// `LENIENT`: decode, then `validateCigar`, whose errors do not go
-    /// through the line parser's report.
+    /// `LENIENT`: decode, then `validateCigar` (`validate_sam::rules::cigar`,
+    /// the one copy), whose errors do not go through the line parser's
+    /// report. At most [`MAX_ADJACENT_INDEL_ERRORS`] adjacent-indel warnings
+    /// are reported.
     fn validate_cigar(&mut self, parsed: &Parsed<'_>, text: &[u8]) -> io::Result<()> {
         self.decode_cigar(text)?;
-        let mut errors: Vec<(&str, &str)> = cigar_errors(&self.cigar);
-        if self.cigar.is_empty() {
-            errors.clear();
-        }
-        if let Reference::Known(index) = parsed.reference {
-            let length = self.lengths[index as usize];
-            let mut position = i64::from(parsed.start);
-            for &(len, op) in &self.cigar {
-                let len = i64::from(len);
-                match op {
-                    0 | 7 | 8 => {
-                        if position + len - 1 > length {
-                            errors.push((
-                                "ERROR::CIGAR_MAPS_OFF_REFERENCE",
-                                "Read CIGAR M operator maps off end of reference",
-                            ));
-                            break;
-                        }
-                        position += len;
-                    }
-                    2 | 3 => position += len,
-                    _ => {}
+        let cigar = cigar::elements(&self.cigar);
+        let reference = match parsed.reference {
+            Reference::Known(index) => RefIndex::Known(index),
+            Reference::None => RefIndex::Star,
+            Reference::Unknown => RefIndex::Unknown(parsed.reference_name.to_vec()),
+        };
+        let mut adjacent = 0;
+        let mut errors: Vec<(Type, String)> = Vec::new();
+        let _: ControlFlow<()> = cigar::each_validate_error(
+            &cigar,
+            &reference,
+            parsed.start,
+            &self.dictionary,
+            cigar::READ_CIGAR,
+            &mut |kind, message, times| {
+                let mut times = times as usize;
+                if kind == Type::ADJACENT_INDEL_IN_CIGAR {
+                    times = times.min(MAX_ADJACENT_INDEL_ERRORS - adjacent);
+                    adjacent += times;
                 }
-            }
-        }
+                errors.extend((0..times).map(|_| (kind, message.to_owned())));
+                ControlFlow::Continue(())
+            },
+        );
         for (kind, message) in errors {
             let text = format!(
-                "{kind}:Read name {}, {message}",
+                "{}::{}:Read name {}, {message}",
+                kind.severity().name(),
+                kind.name(),
                 String::from_utf8_lossy(&parsed.name)
             );
             if self.stringency == Stringency::Strict {

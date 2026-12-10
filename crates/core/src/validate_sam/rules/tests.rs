@@ -719,3 +719,267 @@ fn detector_93_passes() {
     assert_eq!(checks.detector(Some(&[0, 93, 30])), Ok(()));
     assert_eq!(checks.detector(None), Ok(()));
 }
+
+// --- `Cigar.isValid` and `validateCigar` (spec-rules section 3.2).
+
+use super::cigar::{cigar_is_valid, cigar_text, validate_cigar};
+use super::mate_cigar::{decode_text_cigar, validate_mate_cigar};
+
+fn cigar(text: &str) -> Vec<CigarElement> {
+    decode_text_cigar(text.as_bytes()).expect("a CIGAR")
+}
+
+fn cigar_errors(text: &str) -> Vec<String> {
+    cigar_is_valid(&cigar(text))
+        .into_iter()
+        .map(|(kind, message)| format!("{}:{message}", kind.name()))
+        .collect()
+}
+
+const INSIDE: &str =
+    "INVALID_CIGAR:Soft clipping CIGAR operator can only be inside of hard clipping operator";
+
+#[test]
+fn cigar_sites_in_element_order() {
+    let cases: &[(&str, &[&str])] = &[
+        ("10M", &[]),
+        ("", &[]),
+        (
+            "0M5M0I",
+            &["INVALID_CIGAR:CIGAR element with zero length"; 2],
+        ),
+        (
+            "5M2H5M",
+            &["INVALID_CIGAR:Hard clipping operator not at start or end of CIGAR"],
+        ),
+        ("5M2S3M", &[INSIDE]),
+        ("5M3M2S5M", &[INSIDE]),
+        (
+            "5M5M2S5M5M",
+            &[
+                "INVALID_CIGAR:Soft clipping CIGAR operator can at start or end of read, or be inside of hard clipping operator",
+            ],
+        ),
+        ("2H3S7M", &[]),
+        ("3M3S2H", &[]),
+        ("7M3S2H", &[]),
+        ("2H5M3S1H", &[]),
+        (
+            "10M1P",
+            &["INVALID_CIGAR:Padding operator not valid at end of CIGAR"],
+        ),
+        ("1P10M", &[]),
+        ("5M1P5M", &[]),
+        (
+            "5M1P2S",
+            &["INVALID_CIGAR:Padding operator not between real operators in CIGAR"],
+        ),
+        (
+            "10S",
+            &["INVALID_CIGAR:No real operator (M|I|D|N) in CIGAR"],
+        ),
+        ("2H", &["INVALID_CIGAR:No real operator (M|I|D|N) in CIGAR"]),
+        (
+            "4M1I1I4M",
+            &["ADJACENT_INDEL_IN_CIGAR:No M or N operator between pair of I operators in CIGAR"],
+        ),
+        (
+            "3M1I1I1I4M",
+            &["ADJACENT_INDEL_IN_CIGAR:No M or N operator between pair of I operators in CIGAR"; 3],
+        ),
+        (
+            "3M2D1I2D4M",
+            &["ADJACENT_INDEL_IN_CIGAR:No M or N operator between pair of D operators in CIGAR"],
+        ),
+        ("5M1I1D4M", &[]),
+        ("2D1N2D4M", &[]),
+        ("2I1P2I4M", &[]),
+        ("0I5M", &["INVALID_CIGAR:CIGAR element with zero length"]),
+    ];
+    for (text, want) in cases {
+        assert_eq!(cigar_errors(text), *want, "{text}");
+    }
+    // One element's errors in place: the zero length, then the operator.
+    assert_eq!(
+        cigar_errors("5M0H5M2I2I"),
+        [
+            "INVALID_CIGAR:CIGAR element with zero length",
+            "INVALID_CIGAR:Hard clipping operator not at start or end of CIGAR",
+            "ADJACENT_INDEL_IN_CIGAR:No M or N operator between pair of I operators in CIGAR",
+        ]
+    );
+}
+
+#[test]
+fn cigar_text_is_htsjdk_encode() {
+    assert_eq!(cigar_text(&[]), b"*");
+    assert_eq!(cigar_text(&cigar("5M2I3=1X")), b"5M2I3=1X");
+}
+
+fn read_cigar(view: &View) -> Vec<(Type, String)> {
+    validate_cigar(view, &dict()).expect("no exception")
+}
+
+#[test]
+fn maps_off_reference_once() {
+    let off = (
+        Type::CIGAR_MAPS_OFF_REFERENCE,
+        "Read CIGAR M operator maps off end of reference".to_owned(),
+    );
+    let view = View {
+        pos: 995,
+        ..View::new()
+    };
+    assert_eq!(read_cigar(&view), std::slice::from_ref(&off));
+    let view = View {
+        pos: 985,
+        cigar: Ok(cigar("10M5D10M")),
+        ..View::new()
+    };
+    assert_eq!(read_cigar(&view), std::slice::from_ref(&off));
+    // A block ending on the last base is on the reference; `N` and `D`
+    // move the end, `I` and `S` do not.
+    let view = View {
+        pos: 991,
+        cigar: Ok(cigar("5S10M5I")),
+        ..View::new()
+    };
+    assert!(read_cigar(&view).is_empty());
+    let view = View {
+        pos: 980,
+        cigar: Ok(cigar("5M10N7M")),
+        ..View::new()
+    };
+    assert_eq!(read_cigar(&view), [off]);
+    // The CIGAR errors come first.
+    let view = View {
+        pos: 995,
+        cigar: Ok(cigar("5M2H5M")),
+        ..View::new()
+    };
+    assert_eq!(read_cigar(&view)[0].0, Type::INVALID_CIGAR);
+    assert_eq!(read_cigar(&view)[1].0, Type::CIGAR_MAPS_OFF_REFERENCE);
+}
+
+#[test]
+fn star_ref_no_maps_off() {
+    let view = View {
+        reference: RefIndex::Star,
+        pos: 995,
+        cigar: Ok(cigar("5M2H5M")),
+        ..View::new()
+    };
+    assert_eq!(
+        read_cigar(&view),
+        [(
+            Type::INVALID_CIGAR,
+            "Hard clipping operator not at start or end of CIGAR".to_owned()
+        )]
+    );
+}
+
+#[test]
+fn op_code_nine_is_invalid_cigar() {
+    let view = View {
+        cigar: Err(crash("Unrecognized CigarOperator: 9", false)),
+        read_len: 0,
+        ..View::new()
+    };
+    assert_eq!(
+        read_cigar(&view),
+        [(
+            Type::INVALID_CIGAR,
+            "Unrecognized CigarOperator: 9".to_owned()
+        )]
+    );
+    // Another failure to decode is the record's exception; so is the name.
+    let view = View {
+        cigar: Err(crash("Range [0, 0 + -1) out of bounds for length 0", false)),
+        ..View::new()
+    };
+    assert!(validate_cigar(&view, &dict()).is_err());
+    let view = View {
+        name: Err(crash("name", false)),
+        ..View::new()
+    };
+    assert_eq!(validate_cigar(&view, &dict()), Err(crash("name", false)));
+}
+
+#[test]
+fn mate_cigar_text_decode() {
+    assert_eq!(cigar("*"), Vec::new());
+    for bad in ["abc", "10", "5Q", "M"] {
+        let crash = decode_text_cigar(bad.as_bytes()).expect_err(bad);
+        assert!(!crash.in_loop, "{bad}");
+    }
+    // A length past `Integer.MAX_VALUE` wraps negative: the element throws.
+    let crash = decode_text_cigar(b"2147483648M").expect_err("negative");
+    assert_eq!(
+        crash.message,
+        "Cigar element being constructed with negative length: -2147483648 and operation: M"
+    );
+}
+
+#[test]
+fn mate_cigar_presence_sites() {
+    let first = View::first();
+    assert!(
+        validate_mate_cigar(&first, Some(b"10M"), &dict())
+            .expect("ok")
+            .is_empty()
+    );
+    assert!(
+        validate_mate_cigar(&first, None, &dict())
+            .expect("ok")
+            .is_empty()
+    );
+    assert_eq!(
+        validate_mate_cigar(&first, Some(b"5M2H5M"), &dict()).expect("ok"),
+        [(
+            Type::INVALID_CIGAR,
+            "Hard clipping operator not at start or end of CIGAR".to_owned()
+        )]
+    );
+    let off = View {
+        mate_pos: 995,
+        ..View::first()
+    };
+    assert_eq!(
+        validate_mate_cigar(&off, Some(b"10M"), &dict()).expect("ok"),
+        [(
+            Type::CIGAR_MAPS_OFF_REFERENCE,
+            "Mate CIGAR M operator maps off end of reference".to_owned()
+        )]
+    );
+    let mate_unmapped = View {
+        flag: 99 | 0x8,
+        ..View::first()
+    };
+    assert_eq!(
+        validate_mate_cigar(&mate_unmapped, Some(b"10M"), &dict()).expect("ok"),
+        [(
+            Type::MATE_CIGAR_STRING_INVALID_PRESENCE,
+            "Mate CIGAR String (MC Attribute) present for a read whose mate is unmapped".to_owned()
+        )]
+    );
+    assert_eq!(
+        validate_mate_cigar(&View::new(), Some(b"10M"), &dict()).expect("ok"),
+        [(
+            Type::MATE_CIGAR_STRING_INVALID_PRESENCE,
+            "Mate CIGAR String (MC Attribute) present for a read that is not paired".to_owned()
+        )]
+    );
+    // Decoded before anything is checked: unparsable text is the exception.
+    assert!(validate_mate_cigar(&first, Some(b"abc"), &dict()).is_err());
+    // The mate on `*`: `Cigar.isValid` only.
+    let star = View {
+        mate: RefIndex::Star,
+        mate_pos: 995,
+        ..View::first()
+    };
+    assert!(
+        validate_mate_cigar(&star, Some(b"10M"), &dict())
+            .expect("ok")
+            .is_empty()
+    );
+}

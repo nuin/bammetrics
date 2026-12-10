@@ -81,6 +81,30 @@ impl<'w> Report<'w> {
         Ok(None)
     }
 
+    /// [`Report::add`] of `times` copies of `error`, in one step in
+    /// `SUMMARY`, where no line is written and nothing stops.
+    pub fn add_times(&mut self, error: ValidationError, times: u64) -> io::Result<Option<Stop>> {
+        if let Mode::Verbose { .. } = self.mode {
+            for _ in 0..times {
+                if let Some(stop) = self.add(error.clone())? {
+                    return Ok(Some(stop));
+                }
+            }
+            return Ok(None);
+        }
+        if times == 0 || self.ignored[error.kind.ordinal()] {
+            return Ok(None);
+        }
+        match error.kind.severity() {
+            Severity::Warning if self.ignore_warnings => return Ok(None),
+            Severity::Warning => self.warnings += times,
+            Severity::Error => self.errors += times,
+        }
+        self.counts[error.kind.ordinal()] += times;
+        self.total += times;
+        Ok(None)
+    }
+
     /// The line `validateSamRecordsAndQualityFormat` prints before it rethrows
     /// a `SAMFormatException`: `"SAMFormatException on record " +
     /// progress.getCount() + 1`, Java string concatenation, so a count of 2
