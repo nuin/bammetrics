@@ -1,0 +1,2 @@
+ERROR::INVALID_PREDICTED_MEDIAN_INSERT_SIZE:File <path>, Error parsing SAM header. PI is not numeric: abc. Line:
+@RG	ID:rg1	SM:s	PL:ILLUMINA	PI:abc

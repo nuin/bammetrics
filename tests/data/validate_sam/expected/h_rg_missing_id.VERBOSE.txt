@@ -1,0 +1,3 @@
+ERROR::HEADER_RECORD_MISSING_REQUIRED_TAG:File <path>, Error parsing SAM header. @RG line missing ID tag. Line:
+@RG	SM:s	PL:ILLUMINA
+ERROR::MISSING_READ_GROUP:Read groups is empty

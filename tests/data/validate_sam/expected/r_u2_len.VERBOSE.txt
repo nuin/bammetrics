@@ -1,0 +1,1 @@
+ERROR::MISMATCH_READ_LENGTH_AND_U2_LENGTH:Record 1, Read name r1, U2 tag length (3) != read length (10)

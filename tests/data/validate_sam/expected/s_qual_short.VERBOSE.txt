@@ -1,0 +1,2 @@
+ERROR::MISMATCH_READ_LENGTH_AND_QUALS_LENGTH:Record 1, Read name r1, Read length does not match quals length
+ERROR::MISMATCH_SEQ_QUAL_LENGTH:Record 1, Read name r1, Read length is  10 bases but have 8 qualities 

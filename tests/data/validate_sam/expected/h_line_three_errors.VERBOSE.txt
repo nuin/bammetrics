@@ -1,0 +1,6 @@
+ERROR::POORLY_FORMATTED_HEADER_TAG:File <path>, Error parsing SAM header. Problem parsing @SQ key:value pair. Line:
+@SQ	SN:chr1	LN:1000	XY	XYZ:1	SN:chr2
+ERROR::HEADER_TAG_INVALID_KEY:File <path>, Error parsing SAM header. Problem parsing @SQ key:value pair XYZ:<value> key is not two characters. Line:
+@SQ	SN:chr1	LN:1000	XY	XYZ:1	SN:chr2
+ERROR::HEADER_TAG_MULTIPLY_DEFINED:File <path>, Error parsing SAM header. Problem parsing @SQ key:value pair SN:chr2 clashes with SN:chr1. Line:
+@SQ	SN:chr1	LN:1000	XY	XYZ:1	SN:chr2

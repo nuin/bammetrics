@@ -1,12 +1,17 @@
-//! The JVM-free gate of ValidateSamFile part 1 (wave W29, ruling R32): every
-//! `wave = 29` case of `tests/data/validate_sam/cases.tsv` with Picard 3.5.0's
-//! report in `expected/` runs through `validate_sam::run_cli` in both modes;
+//! The JVM-free gate of ValidateSamFile (waves W29 and W30): every case of
+//! `tests/data/validate_sam/cases.tsv` with Picard 3.5.0's report in
+//! `expected/` runs through `validate_sam::run_cli` in both modes, on its
+//! `input` under its `args` (a file name after `=` is a file of the corpus);
 //! standard output must equal Picard's `OUTPUT` file byte for byte (the file
-//! URI written as `<uri>` there) and the exit status Picard's `doWork` return
-//! (-1 as 255). `wave = 30` cases need rules of W30 and are skipped.
+//! URI written as `<uri>`, the file path as `<path>` and an array hash as
+//! `[I@<hash>` there) and the exit status Picard's `doWork` return (-1 as 255).
 //!
-//! [`ENABLED`] lists the cases task by task as their rules landed;
+//! [`ENABLED`] lists the wave 29 cases task by task as their rules landed;
 //! `every_wave_29_case` runs every `wave = 29` case of the table.
+//! `every_wave_30_case` runs every `wave = 30` case that has an expected
+//! report and is not in [`IGNORED_UNTIL`], which names the task of W30 that
+//! enables each case; a case with no expected report (the six cases added in
+//! W30 before their Picard run) is listed as skipped, not failed.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -147,13 +152,156 @@ const ENABLED: &[&str] = &[
     "name_length_zero_cigar_after",
 ];
 
-/// The `wave = 30` cases: their Picard output holds a line of a W30 rule.
-const WAVE_30: &[&str] = &[
-    "empty_dictionary_mapped",
-    "no_hd_no_rg",
-    "x_many_in_one_record",
-    "y_no_nm",
-    "y_no_nm_bad_cigar",
+/// The `wave = 30` cases and the task of wave W30 that enables each: the header,
+/// read-group and program-record rules (2), the sort-order and tag rules (3), SAM text
+/// input and the reference checks (4). A task removes its rows when its rules land.
+const IGNORED_UNTIL: &[(&str, u8)] = &[
+    ("empty_dictionary_mapped", 2),
+    ("no_hd_no_rg", 2),
+    ("x_many_in_one_record", 2),
+    ("y_no_nm", 3),
+    ("y_no_nm_bad_cigar", 3),
+    ("h_clean", 2),
+    ("h_unrecognized_type", 2),
+    ("h_unrecognized_lower", 2),
+    ("h_poorly_formatted", 2),
+    ("h_trailing_tab", 2),
+    ("h_multiply_defined", 2),
+    ("h_same_value_twice", 2),
+    ("h_invalid_key", 2),
+    ("h_one_char_key", 2),
+    ("h_colon_in_value", 2),
+    ("h_sq_missing_ln", 2),
+    ("h_sq_missing_sn", 2),
+    ("h_rg_missing_id", 2),
+    ("h_rg_missing_sm", 2),
+    ("h_pg_missing_id", 2),
+    ("h_hd_missing_vn", 2),
+    ("h_hd_vn_bad", 2),
+    ("h_hd_vn_empty", 2),
+    ("h_no_hd", 2),
+    ("h_so_bad", 2),
+    ("h_go_bad", 2),
+    ("h_pi_bad", 2),
+    ("h_dt_bad", 2),
+    ("h_dt_good", 2),
+    ("h_long_ref", 2),
+    ("h_long_ref_edge", 2),
+    ("h_long_ref_two", 2),
+    ("h_no_rg", 2),
+    ("h_dup_rg", 2),
+    ("h_dup_rg_three", 2),
+    ("h_rg_no_pl", 2),
+    ("h_rg_pl_empty", 2),
+    ("h_rg_pl_bad", 2),
+    ("h_rg_pl_lower", 2),
+    ("h_dup_pg", 2),
+    ("h_dup_pg_two_rgs", 2),
+    ("h_many", 2),
+    ("h_then_record", 2),
+    ("h_text_dict_empty_binary_one", 2),
+    ("h_line_three_errors", 2),
+    ("h_sq_ln_text", 2),
+    ("h_sq_ln_negative", 2),
+    ("h_text_binary_name_differs", 2),
+    ("h_no_eof_and_header", 2),
+    ("h_long_ref_alt_order", 2),
+    ("r_rg_not_found", 2),
+    ("r_rg_missing", 2),
+    ("r_rg_missing_unmapped", 2),
+    ("r_rg_int", 2),
+    ("r_order_coord", 3),
+    ("r_order_coord_unmapped_first", 3),
+    ("r_order_coord_three", 3),
+    ("r_order_qname", 3),
+    ("r_order_qname_natural", 3),
+    ("r_order_unknown", 3),
+    ("r_order_so_bogus", 3),
+    ("r_order_duplicate", 3),
+    ("r_order_duplicate_unscored", 3),
+    ("r_nm_wrong", 3),
+    ("r_nm_mismatch_base", 3),
+    ("r_nm_bisulfite", 3),
+    ("r_nm_bisulfite_rev", 3),
+    ("r_nm_type_z", 3),
+    ("r_nm_unmapped_none", 3),
+    ("r_nm_with_indel", 3),
+    ("r_e2_len", 3),
+    ("r_e2_equal", 3),
+    ("r_e2_no_call", 3),
+    ("r_e2_lower", 3),
+    ("r_e2_short_equal", 3),
+    ("r_u2_len", 3),
+    ("r_tag_too_large", 3),
+    ("r_tag_max_int", 3),
+    ("r_dup_tag", 3),
+    ("r_dup_tag_three", 3),
+    ("r_dup_rg_tag", 2),
+    ("r_cg_z", 3),
+    ("r_cg_b", 3),
+    ("r_all_steps", 3),
+    ("r_nm_type_z_out_of_order", 3),
+    ("r_nm_walker_back", 3),
+    ("r_nm_walker_back_coord", 3),
+    ("r_rg_no_header_rgs", 2),
+    ("r_nm_too_large", 3),
+    ("r_nm_float", 3),
+    ("r_nm_mapped_star@ref", 4),
+    ("s_clean", 4),
+    ("s_header_errors", 4),
+    ("s_header_line_numbers", 4),
+    ("s_mapq_300", 4),
+    ("s_unknown_rname", 4),
+    ("s_unknown_mate_rname", 4),
+    ("s_qual_short", 4),
+    ("s_not_enough_fields_first", 4),
+    ("s_not_enough_fields_third", 4),
+    ("s_bad_pos", 4),
+    ("s_bad_flag", 4),
+    ("s_dup_tag", 4),
+    ("s_tag_too_large", 4),
+    ("s_cg_z", 4),
+    ("s_cg_b", 4),
+    ("s_bad_tag", 4),
+    ("s_rg_not_found", 4),
+    ("s_unknown_rname_second", 4),
+    ("s_no_nm", 4),
+    ("s_crlf", 4),
+    ("s_header_only", 4),
+    ("s_dup_pg", 4),
+    ("s_order_coord2", 4),
+    ("s_empty_dict_mapped", 4),
+    ("s_tag_too_small", 4),
+    ("s_header_after_co_errors", 4),
+    ("s_order_coord", 4),
+    ("s_order_qname", 4),
+    ("s_e2_u2", 4),
+    ("s_nm_float", 4),
+    ("s_gz_header_errors", 4),
+    ("s_bgzf_header_errors", 4),
+    ("s_gz_truncated", 4),
+    ("h_clean@ref", 4),
+    ("h_clean@ref_long", 4),
+    ("r_nm_wrong@ref", 4),
+    ("r_nm_wrong@ref_long", 4),
+    ("r_nm_wrong@ref_nodict", 4),
+    ("r_nm_mismatch_base@ref", 4),
+    ("r_nm_mismatch_base@ref_bis", 4),
+    ("r_nm_bisulfite@ref", 4),
+    ("r_nm_bisulfite@ref_bis", 4),
+    ("r_nm_bisulfite_rev@ref", 4),
+    ("r_nm_bisulfite_rev@ref_bis", 4),
+    ("r_nm_type_z@ref", 4),
+    ("r_nm_with_indel@ref", 4),
+    ("r_all_steps@ref", 4),
+    ("s_clean@ref", 4),
+    ("s_no_nm@ref", 4),
+    ("s_nm_float@ref", 4),
+    ("r_nm_float@ref", 4),
+    ("h_many@mo2", 2),
+    ("r_nm_walker_back@ref", 4),
+    ("r_nm_walker_back_coord@ref", 4),
+    ("r_nm_type_z_out_of_order@ref", 4),
 ];
 
 fn corpus() -> PathBuf {
@@ -163,19 +311,70 @@ fn corpus() -> PathBuf {
 struct Case {
     name: String,
     wave: u32,
+    input: String,
+    args: Vec<String>,
 }
 
 fn cases() -> Vec<Case> {
     let text = std::fs::read_to_string(corpus().join("cases.tsv")).expect("cases.tsv");
-    text.lines()
-        .skip(1)
+    let mut lines = text.lines();
+    assert_eq!(
+        lines.next(),
+        Some("case\twave\tinput\targs\trules\tnote"),
+        "cases.tsv columns"
+    );
+    lines
         .map(|line| {
             let mut fields = line.split('\t');
             let name = fields.next().expect("case").to_owned();
             let wave = fields.next().expect("wave").parse().expect("a wave number");
-            Case { name, wave }
+            let input = fields.next().expect("input").to_owned();
+            let args = fields
+                .next()
+                .expect("args")
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect();
+            Case {
+                name,
+                wave,
+                input,
+                args,
+            }
         })
         .collect()
+}
+
+/// The argument as the example takes it: the value of `KEY=value` that names a
+/// file of the corpus becomes its absolute path.
+fn resolve(arg: &str) -> String {
+    match arg.split_once('=') {
+        Some((key, value)) if corpus().join(value).is_file() => {
+            let path = std::path::absolute(corpus().join(value)).expect("absolute path");
+            format!("{key}={}", path.display())
+        }
+        _ => arg.to_owned(),
+    }
+}
+
+/// `text` with the hexadecimal hash after each `[I@` written as `<hash>`: the
+/// identity hash of a Java `int[]` differs from run to run.
+fn mask_hash(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("[I@") {
+        out.push_str(&rest[..at + 3]);
+        rest = &rest[at + 3..];
+        let digits = rest
+            .find(|c: char| !c.is_ascii_hexdigit())
+            .unwrap_or(rest.len());
+        if digits > 0 {
+            out.push_str("<hash>");
+        }
+        rest = &rest[digits..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `expected/codes.tsv`: Picard's `doWork` return by `case.MODE`, -1 as 255.
@@ -193,21 +392,25 @@ fn codes() -> HashMap<String, i32> {
 
 /// The differences of one case in both modes, empty when it matches Picard.
 /// `None` when the case has no expected report.
-fn check(name: &str, codes: &HashMap<String, i32>) -> Option<Vec<String>> {
-    let bam = std::path::absolute(corpus().join(format!("{name}.bam"))).expect("absolute path");
-    let uri = file_uri(&bam).expect("URI");
+fn check(case: &Case, codes: &HashMap<String, i32>) -> Option<Vec<String>> {
+    let name = &case.name;
+    let input = std::path::absolute(corpus().join(&case.input)).expect("absolute path");
+    let uri = file_uri(&input).expect("URI");
     let mut problems = Vec::new();
     for mode in ["VERBOSE", "SUMMARY"] {
         let expected = corpus().join(format!("expected/{name}.{mode}.txt"));
         let expected = std::fs::read_to_string(&expected)
             .ok()?
-            .replace("<uri>", &uri);
+            .replace("<uri>", &uri)
+            .replace("<path>", &input.display().to_string());
         let code = *codes.get(&format!("{name}.{mode}"))?;
         let mut stdout = Vec::new();
         let mut stderr = Vec::new();
-        let args = [format!("I={}", bam.display()), format!("MODE={mode}")];
+        let mut args = vec![format!("I={}", input.display()), format!("MODE={mode}")];
+        args.extend(case.args.iter().map(|arg| resolve(arg)));
         let status = run_cli(&args, &mut stdout, &mut stderr);
-        let stdout = String::from_utf8_lossy(&stdout);
+        let stdout = mask_hash(&String::from_utf8_lossy(&stdout));
+        let expected = mask_hash(&expected);
         if stdout != expected || status != code {
             problems.push(format!(
                 "{name} {mode}: status {status} (Picard {code})\n--- bammetrics\n{stdout}--- Picard\n{expected}--- stderr\n{}",
@@ -219,10 +422,12 @@ fn check(name: &str, codes: &HashMap<String, i32>) -> Option<Vec<String>> {
 }
 
 fn run_cases(names: &[&str]) {
+    let all = cases();
     let codes = codes();
     let mut problems = Vec::new();
     for name in names {
-        match check(name, &codes) {
+        let case = all.iter().find(|c| c.name == *name);
+        match case.and_then(|case| check(case, &codes)) {
             Some(found) => problems.extend(found),
             None => problems.push(format!("{name}: no expected report")),
         }
@@ -243,43 +448,67 @@ fn enabled_cases_equal_picard() {
 }
 
 #[test]
-fn wave_30_cases_are_skipped() {
-    let mut wave_30: Vec<String> = cases()
-        .into_iter()
-        .filter(|c| c.wave == 30)
-        .map(|c| c.name)
-        .collect();
-    wave_30.sort();
-    assert_eq!(
-        wave_30, WAVE_30,
-        "skipped: their reports need the W30 rules"
-    );
-    for name in WAVE_30 {
-        assert!(!ENABLED.contains(name), "{name} needs W30");
-    }
-}
-
-#[test]
 fn every_wave_29_case() {
-    let names: Vec<String> = cases()
-        .into_iter()
-        .filter(|c| c.wave == 29)
-        .map(|c| c.name)
-        .collect();
+    let wave_29: Vec<Case> = cases().into_iter().filter(|c| c.wave == 29).collect();
     let codes = codes();
     let mut problems = Vec::new();
     let mut passed = 0;
-    for name in &names {
-        match check(name, &codes) {
+    for case in &wave_29 {
+        match check(case, &codes) {
             Some(found) if found.is_empty() => passed += 1,
-            Some(found) => problems.push(format!("{name}: {}", found.len())),
-            None => problems.push(format!("{name}: no expected report")),
+            Some(found) => problems.push(format!("{}: {}", case.name, found.len())),
+            None => problems.push(format!("{}: no expected report", case.name)),
         }
     }
     assert!(
         problems.is_empty(),
         "{passed} of {} cases equal Picard; differing:\n{}",
-        names.len(),
+        wave_29.len(),
+        problems.join("\n")
+    );
+}
+
+#[test]
+fn ignored_until_lists_every_wave_30_case() {
+    let wave_30: Vec<String> = cases()
+        .into_iter()
+        .filter(|c| c.wave == 30)
+        .map(|c| c.name)
+        .collect();
+    let mut listed: Vec<&str> = IGNORED_UNTIL.iter().map(|(name, _)| *name).collect();
+    for (name, task) in IGNORED_UNTIL {
+        assert!((2..=4).contains(task), "{name}: task {task}");
+        assert!(wave_30.iter().any(|w| w == name), "{name} is not wave 30");
+    }
+    listed.sort_unstable();
+    listed.dedup();
+    assert_eq!(listed.len(), IGNORED_UNTIL.len(), "a case twice");
+}
+
+#[test]
+fn every_wave_30_case() {
+    let wave_30: Vec<Case> = cases().into_iter().filter(|c| c.wave == 30).collect();
+    assert_eq!(wave_30.len(), 146, "the wave 30 rows");
+    let codes = codes();
+    let mut problems = Vec::new();
+    let (mut passed, mut ignored, mut skipped) = (0, 0, 0);
+    for case in &wave_30 {
+        if IGNORED_UNTIL.iter().any(|(name, _)| *name == case.name) {
+            ignored += 1;
+            continue;
+        }
+        match check(case, &codes) {
+            Some(found) if found.is_empty() => passed += 1,
+            Some(found) => problems.push(format!("{}: {}", case.name, found.join("\n"))),
+            None => {
+                eprintln!("{}: no expected report, skipped", case.name);
+                skipped += 1;
+            }
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "{passed} wave 30 cases equal Picard ({ignored} ignored until their task, {skipped} skipped); differing:\n{}",
         problems.join("\n")
     );
 }

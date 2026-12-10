@@ -1,4 +1,4 @@
-"""The ValidateSamFile corpus (wave W29): tests/data/validate_sam and its generator.
+"""The ValidateSamFile corpus (waves W29 and W30): tests/data/validate_sam and its generator.
 
 No Picard and no release build. The committed files must equal what the generator
 writes (a stable generator, not proof it writes the records Picard was probed with:
@@ -23,6 +23,18 @@ import raw_bam  # noqa: E402
 
 CORPUS = ROOT / "tests" / "data" / "validate_sam"
 PROBES = ROOT / ".superpowers" / "sdd" / "w29-validate-sam-1" / "probes" / "out"
+PROBES_30 = ROOT / ".superpowers" / "sdd" / "w30-validate-sam-2" / "probes"
+# The runs of the W30 probes that are not corpus cases: the three path spellings and the batch.
+PATH_PROBES = {"dot", "dotdot", "slash", "batch"}
+# The six cases W30 added before their Picard run: no expected file until Task 5.
+NEW_30 = {
+    "h_long_ref_alt_order",
+    "r_order_duplicate_unscored",
+    "r_nm_mapped_star@ref",
+    "s_gz_header_errors",
+    "s_bgzf_header_errors",
+    "s_gz_truncated",
+}
 NEW_CASES = {
     "crash_flag_then_bad_op",
     "crash_quality_94_second",
@@ -33,7 +45,7 @@ NEW_CASES = {
     "name_length_zero_tag_after",
     "name_length_zero_cigar_after",
 }
-WAVE_30 = {
+WAVE_30_OLD = {
     "empty_dictionary_mapped",
     "no_hd_no_rg",
     "y_no_nm",
@@ -77,9 +89,14 @@ def test_committed_equal_regenerated(regenerated):
         assert (CORPUS / name).read_bytes() == (regenerated / name).read_bytes(), name
 
 
+def wave_29_names():
+    return {n for n, c in gen.CASES.items() if c.wave == 29} | WAVE_30_OLD
+
+
 def test_probe_cases_all_present():
-    assert len(gen.CASES) == 129
-    assert len(set(gen.CASES) - NEW_CASES) == 121
+    assert len(gen.CASES) == 270
+    assert len(wave_29_names()) == 129
+    assert len(wave_29_names() - NEW_CASES) == 121
     assert NEW_CASES <= set(gen.CASES)
     if not PROBES.is_dir():
         pytest.skip("the probe outputs are not in this checkout")
@@ -87,12 +104,31 @@ def test_probe_cases_all_present():
         p.name.split(".")[0] for p in PROBES.iterdir() if p.name.endswith(".VERBOSE.txt")
     }
     bam_cases = {n for n in probed if not n.startswith("sam_")}
-    assert bam_cases == set(gen.CASES) - NEW_CASES
+    assert bam_cases == wave_29_names() - NEW_CASES
+
+
+def test_probe_runs_all_present():
+    """Every run of the W30 probes is a row, `s_order_coord` of the first batch renamed."""
+    if not PROBES_30.is_dir():
+        pytest.skip("the W30 probe outputs are not in this checkout")
+    runs = set()
+    for directory in ("out", "out2", "out3", "out4"):
+        codes = PROBES_30 / directory / "codes.txt"
+        if codes.exists():
+            for line in codes.read_text().splitlines():
+                name = line.split("\t")[0].rsplit(".", 1)[0]
+                if directory == "out" and name == "s_order_coord":
+                    name = "s_unknown_rname_second"
+                runs.add(name)
+    assert not runs & PATH_PROBES
+    assert len(runs) == 135
+    assert runs <= set(gen.CASES)
+    assert {n for n, c in gen.CASES.items() if c.wave == 30} - runs - WAVE_30_OLD == NEW_30
 
 
 def test_each_case_has_wave_and_rules():
     rows = [line.split("\t") for line in (CORPUS / "cases.tsv").read_text().splitlines()]
-    assert rows[0] == ["case", "wave", "rules", "note"]
+    assert rows[0] == ["case", "wave", "input", "args", "rules", "note"]
     assert [r[0] for r in rows[1:]] == list(gen.CASES)
     assert (CORPUS / "cases.tsv").read_text() == gen.tsv()
     for name, case in gen.CASES.items():
@@ -103,7 +139,63 @@ def test_each_case_has_wave_and_rules():
         assert all(t.isupper() or "_" in t for t in types), name
         if case.wave == 29:
             assert not types & WAVE_30_TYPES, f"{name} holds a wave 30 type"
-    assert {n for n, c in gen.CASES.items() if c.wave == 30} == WAVE_30
+    assert WAVE_30_OLD <= {n for n, c in gen.CASES.items() if c.wave == 30}
+
+
+def test_w30_rows_count():
+    waves = collections.Counter(c.wave for c in gen.CASES.values())
+    assert waves == {29: 124, 30: 146}
+    assert len(gen.CASES) == 270
+
+
+def test_new_cases_present():
+    for name in NEW_30:
+        assert name in gen.CASES and gen.CASES[name].wave == 30, name
+        assert not (CORPUS / "expected" / f"{name}.VERBOSE.txt").exists(), name
+        assert (CORPUS / gen.CASES[name].input).is_file(), name
+    assert gen.CASES["r_nm_mapped_star@ref"].args == ("R=ref.fa",)
+    assert gen.CASES["h_long_ref_alt_order"].rules == "REF_SEQ_TOO_LONG_FOR_BAI"
+    gz = (CORPUS / "s_gz_header_errors.sam.gz").read_bytes()
+    assert gz[:2] == b"\x1f\x8b" and gz[12:14] != b"BC"
+    bgzf = (CORPUS / "s_bgzf_header_errors.sam.gz").read_bytes()
+    assert bgzf[12:14] == b"BC" and bgzf.endswith(raw_bam.EOF)
+    cut = (CORPUS / "s_gz_truncated.sam.gz").read_bytes()
+    import gzip
+
+    with pytest.raises((EOFError, OSError)):
+        gzip.decompress(cut)
+
+
+def test_inputs_exist():
+    for name, case in gen.CASES.items():
+        assert (CORPUS / case.input).is_file(), (name, case.input)
+        for arg in case.args:
+            key, _, value = arg.partition("=")
+            if key == "R":
+                assert (CORPUS / value).is_file(), (name, arg)
+
+
+def test_references_indexed():
+    for name in ("ref", "ref_long", "ref_nodict", "ref2"):
+        assert (CORPUS / f"{name}.fa").is_file()
+        assert (CORPUS / f"{name}.fa.fai").is_file(), name
+        assert (CORPUS / f"{name}.dict").is_file() == (name != "ref_nodict"), name
+    assert (CORPUS / "ref2.fa.fai").read_text().count("\n") == 2
+
+
+def test_expected_path_placeholder():
+    expected = CORPUS / "expected"
+    for path in expected.glob("*.txt"):
+        data = path.read_bytes()
+        assert b"/private/" not in data and b"/Users/" not in data, path.name
+    for name, case in gen.CASES.items():
+        verbose = expected / f"{name}.VERBOSE.txt"
+        if not verbose.exists():
+            continue
+        for line in verbose.read_bytes().split(b"\n"):
+            if b"Error parsing SAM header" in line:
+                has_file = b"File <path>, " in line
+                assert has_file == case.input.endswith(".bam"), (name, line)
 
 
 def test_expected_copied():
@@ -111,8 +203,10 @@ def test_expected_copied():
     codes = dict(
         line.split("\t") for line in (expected / "codes.tsv").read_text().splitlines()
     )
-    assert len(codes) == 2 * len(gen.CASES)
+    assert len(codes) == 2 * (len(gen.CASES) - len(NEW_30))
     for name in gen.CASES:
+        if name in NEW_30:
+            continue
         for mode in ("VERBOSE", "SUMMARY"):
             assert (expected / f"{name}.{mode}.txt").is_file(), (name, mode)
             assert codes[f"{name}.{mode}"] in {"-1", "0", "1", "2", "3"}
@@ -127,6 +221,8 @@ def test_expected_rules_match_cases():
     import re
 
     for name, case in gen.CASES.items():
+        if name in NEW_30:
+            continue
         text = (CORPUS / "expected" / f"{name}.VERBOSE.txt").read_bytes().decode("latin1")
         found = ",".join(sorted(set(re.findall(r"^(?:ERROR|WARNING)::([A-Z_]+):", text, re.M))))
         assert found == case.rules, name
@@ -296,3 +392,14 @@ def test_many_coordinate_crosses_references(many):
     assert elsewhere >= 10_000
     keys = [(r["ref"] if r["ref"] >= 0 else n_ref) for r in records]
     assert keys == sorted(keys), "the coordinate file is sorted by reference"
+
+
+def test_many_sam_same_records(tmp_path):
+    pysam = pytest.importorskip("pysam")
+    unsorted_path, _ = gen.write_many(tmp_path, 2_000)
+    sam_path = tmp_path / "many_unsorted.sam"
+    with pysam.AlignmentFile(str(unsorted_path), "rb") as a, pysam.AlignmentFile(str(sam_path), "r") as b:
+        left, right = list(a.fetch(until_eof=True)), list(b.fetch(until_eof=True))
+    assert len(left) == len(right) == 2_000
+    for x, y in zip(left, right):
+        assert x.to_string() == y.to_string()

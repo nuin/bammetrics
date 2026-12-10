@@ -1,0 +1,1 @@
+ERROR::INVALID_TAG_NM:Record 1, Read name r1, NM tag (nucleotide differences) in file [1] does not match reality [0]

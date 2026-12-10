@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:HEADER_TAG_NON_CONFORMING_VALUE	1
+

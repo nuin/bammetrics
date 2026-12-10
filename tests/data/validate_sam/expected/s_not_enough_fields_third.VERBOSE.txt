@@ -1,0 +1,2 @@
+ERROR::INVALID_REFERENCE_INDEX:Record 2, Read name r2, Reference sequence not found in sequence dictionary.
+SAMFormatException on record 21

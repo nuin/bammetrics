@@ -11,6 +11,7 @@ standard error and are not compared.
 `SITES` lists the 61 message sites of the wave (38 types) with the fixture that reaches each;
 the 12 sites with no BAM fixture are in `UNREACHABLE` with the reason.
 """
+import collections
 import re
 import subprocess
 from collections import namedtuple
@@ -229,14 +230,31 @@ def template(message):
     return ".*".join(re.escape(part) for part in re.split(r"<[^>]*>", message))
 
 
+Row = collections.namedtuple("Row", "case wave input args rules note")
+
+
+def rows():
+    """The rows of cases.tsv (case, wave, input, args, rules, note); `args` is a list."""
+    lines = (DATA / "cases.tsv").read_text().splitlines()
+    assert lines[0] == "case\twave\tinput\targs\trules\tnote"
+    out = []
+    for line in lines[1:]:
+        case, wave, input, args, rules, note = line.split("\t")
+        out.append(Row(case, int(wave), input, args.split(), rules, note))
+    return out
+
+
 def cases(wave=None):
-    """(case, wave) rows of cases.tsv, optionally one wave."""
-    rows = [line.split("\t") for line in (DATA / "cases.tsv").read_text().splitlines()[1:]]
-    return [row[0] for row in rows if wave is None or int(row[1]) == wave]
+    """The names of the rows of cases.tsv, optionally one wave."""
+    return [row.case for row in rows() if wave is None or row.wave == wave]
 
 
+# The five wave 30 cases W29 wrote: their reports hold a rule of W30. The Picard runs
+# of this module cover them with the wave 29 cases until Task 5 of W30 rewires it.
+W29_BUILT_30 = ["empty_dictionary_mapped", "no_hd_no_rg", "x_many_in_one_record", "y_no_nm",
+                "y_no_nm_bad_cigar"]
 CASES_29 = cases(29)
-CASES_ALL = cases()
+CASES_ALL = CASES_29 + W29_BUILT_30
 
 
 def bam(case):

@@ -1,0 +1,5 @@
+ERROR::HEADER_TAG_NON_CONFORMING_VALUE:File <path>, Error parsing SAM header. @HD line has non-conforming GO tag value: bogus.. Line:
+@HD	VN:2.0	GO:bogus
+ERROR::UNRECOGNIZED_HEADER_TYPE:File <path>, Error parsing SAM header. Unrecognized header record type. Line:
+@XY	AB:cd
+Maximum output of [2] errors reached.
