@@ -6,6 +6,7 @@ target/
 !tests/data/bai/*.bai
 !tests/data/replicates/*.bai
 !tests/data/fingerprint/*.bai
+!tests/data/validate_sam/w31/*/*.bai
 test.bam
 __pycache__/
 tests/corpus/out/
