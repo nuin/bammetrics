@@ -1,0 +1,4 @@
+ERROR::HEADER_TAG_NON_CONFORMING_VALUE:Error parsing SAM header. @HD line has non-conforming GO tag value: bogus.. Line:
+@HD	VN:1.6	GO:bogus
+ERROR::INVALID_PREDICTED_MEDIAN_INSERT_SIZE:Error parsing SAM header. PI is not numeric: abc. Line:
+@RG	ID:rg1	SM:s	PL:ILLUMINA	PI:abc

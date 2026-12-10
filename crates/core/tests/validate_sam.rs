@@ -8,10 +8,10 @@
 //!
 //! [`ENABLED`] lists the wave 29 cases task by task as their rules landed;
 //! `every_wave_29_case` runs every `wave = 29` case of the table.
-//! `every_wave_30_case` runs every `wave = 30` case that has an expected
-//! report and is not in [`IGNORED_UNTIL`], which names the task of W30 that
-//! enables each case; a case with no expected report (the six cases added in
-//! W30 before their Picard run) is listed as skipped, not failed.
+//! `every_wave_30_case` runs every `wave = 30` case that is not in
+//! [`IGNORED_UNTIL`] (empty since W30 landed); each has an expected report,
+//! the six cases added in W30 included (their Picard outcomes are recorded in
+//! `tests/concordance/test_validate_sam_file.py`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -344,7 +344,7 @@ fn every_wave_30_case() {
     assert_eq!(wave_30.len(), 146, "the wave 30 rows");
     let codes = codes();
     let mut problems = Vec::new();
-    let (mut passed, mut ignored, mut skipped) = (0, 0, 0);
+    let (mut passed, mut ignored) = (0, 0);
     for case in &wave_30 {
         if IGNORED_UNTIL.iter().any(|(name, _)| *name == case.name) {
             ignored += 1;
@@ -353,15 +353,12 @@ fn every_wave_30_case() {
         match check(case, &codes) {
             Some(found) if found.is_empty() => passed += 1,
             Some(found) => problems.push(format!("{}: {}", case.name, found.join("\n"))),
-            None => {
-                eprintln!("{}: no expected report, skipped", case.name);
-                skipped += 1;
-            }
+            None => problems.push(format!("{}: no expected report", case.name)),
         }
     }
     assert!(
         problems.is_empty(),
-        "{passed} wave 30 cases equal Picard ({ignored} ignored until their task, {skipped} skipped); differing:\n{}",
+        "{passed} wave 30 cases equal Picard ({ignored} ignored); differing:\n{}",
         problems.join("\n")
     );
 }
