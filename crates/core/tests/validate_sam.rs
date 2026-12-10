@@ -350,14 +350,22 @@ struct Departure {
 fn departures() -> Vec<Departure> {
     let text = std::fs::read_to_string(corpus().join("departures.tsv")).expect("departures.tsv");
     let mut lines = text.lines();
-    assert_eq!(lines.next(), Some("case\tmode\texit\treason"), "departures.tsv columns");
+    assert_eq!(
+        lines.next(),
+        Some("case\tmode\texit\treason"),
+        "departures.tsv columns"
+    );
     lines
         .map(|line| {
             let mut fields = line.split('\t');
             Departure {
                 case: fields.next().expect("case").to_owned(),
                 mode: fields.next().expect("mode").to_owned(),
-                exit: fields.next().expect("exit").parse().expect("an exit status"),
+                exit: fields
+                    .next()
+                    .expect("exit")
+                    .parse()
+                    .expect("an exit status"),
                 reason: fields.next().expect("reason").to_owned(),
             }
         })
@@ -522,7 +530,10 @@ fn departures_name_wave_31_cases() {
     let departed = departures();
     assert_eq!(departed.len(), 2, "c_21 in both modes");
     for departure in &departed {
-        let case = all.iter().find(|c| c.name == departure.case).expect("a case");
+        let case = all
+            .iter()
+            .find(|c| c.name == departure.case)
+            .expect("a case");
         assert_eq!(case.wave, 31, "{}", departure.case);
         assert!(!departure.reason.is_empty());
     }
