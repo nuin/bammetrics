@@ -115,11 +115,14 @@ struct Reference {
 }
 
 impl Reference {
-    fn new(bins: Vec<(u32, Vec<Chunk>)>, intervals: Vec<u64>) -> Self {
+    /// `last_bin` is the last bin `regionToBins(1, -1)` sets: 37448 for a
+    /// `.bai`, none for a `.csi`, whose reader already drops the bins from
+    /// `getMaxBins()` on (a depth of 6 or more has leaf bins past 37448).
+    fn new(bins: Vec<(u32, Vec<Chunk>)>, intervals: Vec<u64>, last_bin: Option<u32>) -> Self {
         let numbers = bins.iter().map(|(bin, _)| *bin).collect();
         let sorted: BTreeMap<u32, Vec<Chunk>> = bins
             .into_iter()
-            .filter(|(bin, _)| *bin <= LAST_REGION_BIN)
+            .filter(|(bin, _)| last_bin.is_none_or(|last| *bin <= last))
             .collect();
         Self {
             numbers,
@@ -185,14 +188,14 @@ fn read_index(
             Ok(index) => index
                 .references
                 .into_iter()
-                .map(|r| Reference::new(r.bins, r.intervals))
+                .map(|r| Reference::new(r.bins, r.intervals, Some(LAST_REGION_BIN)))
                 .collect(),
             Err(_) => return null(),
         },
         IndexKind::Csi => match csi::read_csi_full(bytes.as_slice()) {
             Ok(references) => references
                 .into_iter()
-                .map(|r| Reference::new(r.bins, Vec::new()))
+                .map(|r| Reference::new(r.bins, Vec::new(), None))
                 .collect(),
             Err(_) => return null(),
         },

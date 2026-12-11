@@ -358,3 +358,52 @@ fn chunk_text_is_chunk_to_string() {
         "11792:58094-23444:58558"
     );
 }
+
+/// A `.csi` of `depth` with one reference holding one chunk in `bin`, as BGZF.
+fn one_chunk_csi(depth: i32, bin: u32, start: u64, end: u64) -> Vec<u8> {
+    let mut raw = b"CSI\x01".to_vec();
+    raw.extend_from_slice(&14i32.to_le_bytes()); // min_shift
+    raw.extend_from_slice(&depth.to_le_bytes());
+    raw.extend_from_slice(&0i32.to_le_bytes()); // l_aux
+    raw.extend_from_slice(&1i32.to_le_bytes()); // n_ref
+    raw.extend_from_slice(&1i32.to_le_bytes()); // n_bin
+    raw.extend_from_slice(&bin.to_le_bytes());
+    raw.extend_from_slice(&0u64.to_le_bytes()); // loffset
+    raw.extend_from_slice(&1i32.to_le_bytes()); // n_chunk
+    raw.extend_from_slice(&start.to_le_bytes());
+    raw.extend_from_slice(&end.to_le_bytes());
+    let mut out = Vec::new();
+    crate::bgzf_copy::write_blocks(&mut out, &raw, 6).expect("BGZF");
+    out
+}
+
+#[test]
+fn a_deep_csi_walks_its_leaf_bins_past_37448() {
+    let scratch = Scratch::new("deep_csi");
+    let (path, start) = forged(&scratch);
+    let index = scratch.0.join("x.csi");
+    // Depth 6: the leaf bins start at (8^6 - 1) / 7 = 37449.
+    for bin in [37449u32, 37449 + 4681] {
+        std::fs::write(&index, one_chunk_csi(6, bin, start, start + (1 << 16))).expect("index");
+        let message = check(&path, &index, IndexKind::Csi, &dictionary()).expect("no crash");
+        assert!(
+            message
+                .as_deref()
+                .is_some_and(|m| m.starts_with("Premature EOF. Expected 2147483360")),
+            "bin {bin}: {message:?}"
+        );
+    }
+    // A `.bai` never reads a chunk of a bin past 37448.
+    let bai = scratch.0.join("x.bai");
+    let mut bytes = one_chunk_bai(start, start + (1 << 16));
+    bytes[12..16].copy_from_slice(&37449u32.to_le_bytes());
+    std::fs::write(&bai, &bytes).expect("index");
+    let length = Dictionary {
+        names: vec!["chr1".to_owned()],
+        lengths: vec![i32::MAX],
+    };
+    assert_eq!(
+        check(&path, &bai, IndexKind::Bai, &length).expect("no crash"),
+        None
+    );
+}
