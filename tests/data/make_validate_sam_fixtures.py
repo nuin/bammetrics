@@ -1390,9 +1390,6 @@ def write_many(out, n):
     text = HD + f"@SQ\tSN:chr1\tLN:{MANY_LENGTH}\n" + RG
     (out / "many_unsorted.sam").write_text(sam_text(text, records))
     coordinate_path.write_bytes(many_coordinate(n))
-    import pysam  # the index the W31 memgate row reads beside many_coordinate.bam
-
-    pysam.index(str(coordinate_path))
     return unsorted_path, coordinate_path
 
 

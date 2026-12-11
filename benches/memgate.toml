@@ -2178,3 +2178,21 @@ argv = [
 needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
 max_rss_mib = 256
 max_seconds = 60
+
+# ValidateSamFile part 3 (wave W31, docs/07 D563): the index check. The row writes the same
+# many_coordinate.bam (200,000 records, mates on other references), indexes it with
+# `samtools index`, and runs the core example in SUMMARY mode, so the EXHAUSTIVE index
+# check seeks every chunk and linear entry of the .bai. Peak of the example alone under
+# /usr/bin/time -l, three runs: 38.1, 38.5 and 38.8 MiB in 0.36 s (the unindexed file: 38.0);
+# the limit is 8 times the largest, 310.4, rounded up to 320 MiB, which also covers the
+# Python generator in the same shell. Exit 2 (errors found), the report of the unindexed row.
+[[command]]
+name = "validate-sam example many coordinate indexed fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_validate_sam_fixtures.py --many 200000 {out} && samtools index {out}/many_coordinate.bam && mkdir -p {out}/tmp && \"$(dirname {bin})/examples/validate_sam\" I={out}/many_coordinate.bam MODE=SUMMARY TMP_DIR={out}/tmp > /dev/null; test $? -eq 2",
+]
+needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
+max_rss_mib = 320
+max_seconds = 60
+spill_dir = "{out}/tmp"
