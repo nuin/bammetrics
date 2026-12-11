@@ -1904,7 +1904,7 @@ Every registered tool that reads a BAM runs at any position of a chain: 53 of th
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
 tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
-VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41), 62 of the 107 at 0.43.0 (section 42), 64 of the 110 at 0.44.0 (section 43), 67 of the 113 at 0.45.0 (section 44), 67 of the 114 at 0.48.0 (`ValidateSamFile` is refused: it checks a whole file, and a chain writes a BAM with `write` first). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41), 62 of the 107 at 0.43.0 (section 42), 64 of the 110 at 0.44.0 (section 43), 67 of the 113 at 0.45.0 (section 44), 67 of the 114 at 0.48.0 (`ValidateSamFile` is refused: it checks a whole file, and a chain writes a BAM with `write` first), 68 of the 115 at 0.50.0 (`CollectSamErrorMetrics` is a materialized step, section 45). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2029,6 +2029,8 @@ copy as if all were held at once. The spill of a tool that sorts on its own
 (decision D198).
 
 ### 31.4 Every tool and its role
+
+The table is the state at 0.32.0. At 0.50.0 18 tools are materialized: `sam-error` (`CollectSamErrorMetrics`) is the 18th (section 45).
 
 | Count | Role |
 |---|---|
@@ -2862,3 +2864,16 @@ bammetrics chain sample.bam -o out/s + calculate-fingerprint -H map.txt --calcul
 | `tests/concordance/test_seeded_fingerprint_tier_c.py` | the draw fixture, 250 runs over 50 seeds, planted truth, the metrics branches (D501) |
 | `crates/cli/tests/golden.rs` (`EXTRACT_FINGERPRINT_CASES`, `CALCULATE_FINGERPRINT_CASES`) | the chain forms, the plans and the errors on `tests/data/fingerprint` (27 and 19 forms) |
 | `tests/python/test_seeded_fingerprint.py`, `tests/python/test_chain.py` | the Python functions equal the verbs, the step equals the staged run |
+
+## 45. W33: the `sam-error` materialized step
+
+`sam-error` (`CollectSamErrorMetrics`) walks loci, so it is neither a tap nor a transform. It runs through its own `run` on a file of the stream at its position, as `wgs` and `oxog` do (section 31).
+
+```bash
+bammetrics chain sample.bam -R ref.fa -o out/s + sam-error --error-metrics null --error-metrics ERROR:GC_CONTENT --vcf sites.vcf.gz
+```
+
+- The step takes the chain's `-R` as `REFERENCE_SEQUENCE`. The reference needs its `.fai` and `.dict`.
+- It writes one file per directive, `PREFIX.<head>_by_<stratifier><FILE_EXTENSION>`, 26 files without `--error-metrics`. `sam_error_metrics::planned_files` lists them before the first read, so a clash with another step's file exits 2 (D604).
+- A stream that is not coordinate sorted fails at run time with Picard's `Input BAM must be sorted by coordinate`.
+- `chain_positions.rs`: 68 steps, 47 refusals. The step equals the staged run at the first, a middle and the last position. 18 tools are materialized. Python's `_StepVerb` gains `sam_error`.
