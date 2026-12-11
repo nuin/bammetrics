@@ -1189,6 +1189,23 @@ index is clean); the mate map spills 1.6 to 2.6 MiB into `{out}/tmp`.
 |---|---|---|---:|---:|
 | `validate-sam example many coordinate indexed fixture` | fixture | 171.0 / 320 | 3.22 | 2.6 |
 
+Wave W33 rows (0.50.0, 2026-12-11, `CollectSamErrorMetrics` as tool 115, three runs
+through `benches/memgate.py`, the largest peak shown). The fixture row runs the Picard face
+with the 26 default directives on `tests/data/oxog.bam` (120 records) against
+`tests/data/validate_sam/w31/ref_100k.fa`, which has its `.dict`: 9.6 to 9.8 MiB in 0.04 s;
+the limit is 8 times the peak, rounded up to 80 MiB. The scale row runs the verb with the
+same 26 defaults on the exome slice of `tests/data/make_exome.py` (18,898 records on 500 kb),
+copied with its reference to `~/data/bammetrics-scale/waves/w33/exome`: a generated input,
+small for the tier, skipped when absent. 13.2 to 13.3 MiB in 3.6 s; the limit is 8 times the
+largest peak measured under `/usr/bin/time -l` (13.5 MiB), rounded up to 112 MiB, and 15 s.
+The locus walk holds one pileup window and the strata of each directive; the peak follows
+the number of distinct keys more than the input size (probably; one input measured).
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `sam-error defaults fixture` | fixture | 9.8 / 80 | 0.04 | |
+| `sam-error exome slice` | scale | 13.3 / 112 | 3.57 | |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing
