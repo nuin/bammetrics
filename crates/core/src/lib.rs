@@ -145,6 +145,7 @@ pub mod revert_original_base_qualities_and_add_mate_cigar;
 pub mod revert_sam;
 pub mod rna_seq_metrics;
 pub mod rrbs_metrics;
+pub mod sam_error_metrics;
 pub mod sam_format_converter;
 pub mod sam_order;
 pub mod sam_pair;

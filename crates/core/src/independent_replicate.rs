@@ -316,7 +316,7 @@ fn read_vcf(inv: &Invocation, opts: &Options, header: &sam::Header) -> Result<Ve
 /// A noodles record as the raw bytes of a BAM record, for the sort: the
 /// fixed fields, the name, the CIGAR, the packed bases, the qualities and
 /// the tags. The bin is left 0; nothing here reads it.
-fn raw_of(record: &bam::Record) -> Result<RawRecord> {
+pub(crate) fn raw_of(record: &bam::Record) -> Result<RawRecord> {
     let invalid = |e: std::io::Error| Error::Record(e);
     let reference = |id: Option<std::io::Result<usize>>| -> Result<i32> {
         id.transpose()

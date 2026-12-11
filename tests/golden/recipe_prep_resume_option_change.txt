@@ -242,7 +242,7 @@ insert_size	All_Reads.fr_count
 ## file p.manifest.json
 {
   "schema": "bammetrics.manifest/2",
-  "tool_version": "0.48.0",
+  "tool_version": "0.49.0",
   "verb": "chain",
   "sample": "S1",
   "directory": "<directory>",

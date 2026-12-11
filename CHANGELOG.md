@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.49.0
+
+Wave W32: CollectSamErrorMetrics part 1 (pileup sink, error core, five stratifiers, through a core example). Tool count stays 114. Decisions D566 to D593 in docs/07.
+
+### Added
+
+- `crates/core/src/sam_error_metrics/` (2,118 lines apart from `tests.rs`): the pileup walk (`walk.rs`: `Random(42)` draw per locus, VCF skip, deletion map, `MAX_LOCI`), the three calculators (`calculators.rs`: base error, overlapping error, indel error), the five stratifiers `ALL`, `READ_ORDINALITY`, `CYCLE`, `BASE_QUALITY`, `REFERENCE_BASE` and the left fold (`stratify.rs`), the directive parser with Picard's texts (`directive.rs`), the options and Picard's validation messages (`options.rs`) and the 18 files of the W32 directive set. `sam_error_metrics::TOOL` is outside `TOOLS`; registration as tool 115 is W33.
+- The core example `crates/core/examples/sam_error_metrics.rs` (`cargo run --release -p bammetrics-core --example sam_error_metrics -- I=in.bam R=ref.fa O=prefix`): Picard's `KEY=VALUE` arguments, files `OUTPUT.<suffix>`.
+- `locus.rs` `Setup::SamError { min_base_quality }`, `EntryKind` (`Match`, `Deletion`, `Insertion`), insertion and deletion entries, position 0 with reference `-` and `ReadDetail`. The change is additive: golden in both builds, `test_wgs_metrics.py` and `test_oxog_metrics.py` are unchanged.
+- Concordance against Picard 3.5.0: `tests/concordance/test_collect_sam_error_metrics.py` (48 tests): 24 cases with 18 files each (432 files equal after the `StringHeader` lines), 20 error cases (exit, no file and Picard's text), 3 W33 refusals, 44 Picard runs; inputs from `tests/concordance/sam_error_inputs.py` into `tests/corpus/out/sam_error/`.
+
+### Changed
+
+- Version 0.49.0 (114 tools); golden and report records change in their version lines only.
+- Differences from Picard, in KNOWN_DIFFERENCES.md: `PRIOR_Q` above 100 is refused before the read, an adjacent `D I D` CIGAR is counted where Picard fails at `STRICT`, `assertSameDictionary` compares names in place of `M5`, the reference needs its `.fai`, `INTERVAL_ITERATOR=true` caps its interval list, two candidate mates take the first in pileup order.
+
 ## 0.48.0
 
 Wave W31: ValidateSamFile part 3, CRAM input and its rules, the index check, the remaining options and registration as tool 114 (verb `validate-sam-file`, Python `validate_sam_file`, Picard exit codes 0 to 3 and 255). 114 tools. Decisions D549 to D565 in docs/07.

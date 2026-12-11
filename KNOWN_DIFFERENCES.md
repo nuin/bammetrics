@@ -2591,10 +2591,10 @@ options in the W29 section above are superseded by this section: SAM text, `R` a
   (`bai::MAX_INDEX_BYTES`, the cap of a BAM index). Past it the open exits 255 with nothing
   printed; Picard inflates on until its heap runs out.
 - CRAM 2.1 exits 1 with `ValidateSamFile reads CRAM 3.0 and 3.1: <path> is CRAM 2.1`; Picard
-  reads it (`c_21`, `departures.tsv`, D555). Owner question. Another CRAM version exits 255
+  reads it (`c_21`, `departures.tsv`, D555). Accepted by the owner on 2026-12-10. Another CRAM version exits 255
   at open, as Picard does.
 - A CRAM header that repeats an `@RG` ID exits 1 (`ValidateSamFile cannot decode a CRAM whose
-  header repeats @RG ID <id>`): the decoder's header cannot hold it (D555). Owner question.
+  header repeats @RG ID <id>`): the decoder's header cannot hold it (D555). Accepted by the owner on 2026-12-10.
 - A BAM index over 1 GiB exits 255 with nothing printed (`bai::MAX_INDEX_BYTES`); Picard reads
   it a reference at a time (D553).
 - An index chunk that points at a record claiming `block_size` bytes the file does not hold
@@ -2628,6 +2628,45 @@ options in the W29 section above are superseded by this section: SAM text, `R` a
   error with no `OUTPUT` file on the verb, an exception in Python, `Status` code 255 in the
   embed API; embed treats a code of 2 as the report of errors and warnings for this tool only
   (D565).
+
+## CollectSamErrorMetrics part 1 (wave W32)
+
+The tool is a core example in 0.49.0 (registration is W33); these hold for the example, the
+library and the Picard face once registered.
+
+- `PRIOR_Q` above 100 exits 1 before the read with `PRIOR_Q must be 100 or less. found value:
+  N`. Picard reads the whole file, fails at the end with an `ArrayIndexOutOfBoundsException`
+  and writes no file; both exit 1 with no file (D569, D593). Owner question 1.
+- `FILE_EXTENSION` with a non-empty value exits 1 naming W33. A stratifier outside the five of
+  W32 exits 1 before the read with `CollectSamErrorMetrics: stratifier <NAME> arrives in wave
+  W33` (D567, D568). The 27 names are listed in D567.
+- A CIGAR with two `D` operators and no `M` or `N` between them (`10M1D2I3D20M`) is counted.
+  Picard fails it at the default `VALIDATION_STRINGENCY=STRICT` with `ADJACENT_INDEL_IN_CIGAR`;
+  the tool runs no htsjdk CIGAR validation. The two concordance cases for the shape run at
+  `SILENT` (D590).
+- When two candidate mates match one read in the overlap set, the first in pileup order is
+  taken. This is a departure from Picard's order; no fixture holds two candidates
+  (D573).
+- `assertSameDictionary` compares names, lengths and `AN` of the reference dictionary, the BAM
+  and each interval list. htsjdk
+  compares `M5` in place of the names when both records carry one. No W32 input has a name
+  and `M5` that disagree (D584).
+- The reference needs its `.fai`; Picard's walker reads a FASTA without one. A missing `.dict`
+  fails with the JVM's helpful `NullPointerException` text for `this.sequenceDictionary`
+  (D584).
+- `INTERVAL_ITERATOR=true` merges the intervals of the unfiltered VCF records as it reads them
+  and holds at most 50,000,000 runs; more than 25,000,000 disjoint runs exit 1 naming
+  `INTERVAL_ITERATOR=false`. Picard holds every interval in a list (D583).
+- `ERROR_VALUE` and `STRATIFIER_VALUE` take any text other than `null`; Picard's parser
+  refuses a value outside its enum with its own usage text. `PROGRESS_STEP_INTERVAL` is parsed
+  and unused (D586).
+- Writability of the 18 real output names is checked before the read. Picard checks
+  `OUTPUT + suffix` without the dot, so it checks a name no file has. Same outcome on an
+  unwritable directory: exit 1, no file (D575).
+- A `.vcf.gz` with no `.tbi` gets the `.idx` index text (htsjdk's `isTabix` needs the `.tbi`
+  to exist), and under `INTERVAL_ITERATOR=true` with no index Picard prints a
+  `NullPointerException` from `VCFFileReader.close()`, which the example prints too (D578,
+  D592).
 
 ## Not in Picard
 
