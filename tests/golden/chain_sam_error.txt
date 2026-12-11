@@ -1,0 +1,141 @@
+## argv
+chain
+tests/data/oxog.bam
+-R
+tests/data/validate_sam/w31/ref_100k.fa
+-o
+OUT/s
++
+sam-error
+--error-metrics
+null
+--error-metrics
+ERROR:CYCLE
+--error-metrics
+INDEL_ERROR
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: 1 step finished, 2 files written
+## file s.error_by_cycle
+## htsjdk.samtools.metrics.StringHeader
+# CollectSamErrorMetrics INPUT=tests/data/oxog.bam OUTPUT=OUT/s REFERENCE_SEQUENCE=tests/data/validate_sam/w31/ref_100k.fa ERROR_METRICS=null ERROR_METRICS=ERROR:CYCLE ERROR_METRICS=INDEL_ERROR
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.SamErrorMetric.BaseErrorMetric
+ERROR_BASES	Q_SCORE	COVARIATE	TOTAL_BASES
+1	21	1	114
+1	20	2	110
+2	18	3	116
+0	51	4	113
+1	20	5	111
+1	21	6	117
+2	17	7	110
+1	21	8	117
+2	18	9	113
+2	18	10	114
+1	21	11	117
+2	18	12	114
+0	51	13	119
+0	50	14	111
+1	21	15	112
+2	18	16	117
+0	51	17	116
+1	21	18	118
+2	17	19	111
+2	18	20	114
+2	17	21	111
+1	20	22	110
+3	16	23	115
+3	16	24	117
+2	18	25	115
+0	51	26	115
+6	13	27	110
+1	21	28	114
+3	16	29	115
+3	16	30	114
+1	21	31	113
+3	16	32	112
+1	21	33	119
+1	21	34	118
+1	21	35	117
+0	51	36	114
+3	16	37	115
+1	21	38	113
+2	18	39	114
+2	17	40	110
+0	50	41	111
+3	16	42	113
+1	21	43	114
+4	15	44	114
+1	21	45	114
+4	15	46	114
+4	15	47	117
+3	16	48	115
+1	21	49	114
+3	16	50	112
+3	16	51	110
+0	51	52	115
+1	21	53	116
+3	16	54	113
+1	21	55	114
+1	21	56	116
+2	18	57	114
+3	16	58	107
+3	16	59	116
+2	18	60	114
+2	18	61	117
+1	21	62	115
+3	16	63	113
+3	16	64	118
+1	21	65	114
+1	21	66	116
+2	18	67	113
+3	16	68	112
+3	16	69	112
+2	18	70	116
+1	21	71	113
+2	17	72	111
+2	17	73	111
+2	18	74	112
+1	20	75	111
+1	21	76	113
+1	21	77	113
+4	15	78	116
+3	16	79	118
+3	16	80	115
+3	16	81	112
+1	20	82	110
+1	20	83	110
+1	21	84	116
+2	18	85	115
+2	18	86	112
+0	51	87	113
+3	16	88	112
+3	16	89	112
+3	16	90	114
+1	21	91	117
+0	51	92	115
+0	51	93	115
+0	51	94	113
+1	21	95	116
+2	18	96	116
+1	21	97	115
+5	14	98	115
+1	21	99	114
+2	18	100	112
+
+
+## file s.indel_error_by_all
+## htsjdk.samtools.metrics.StringHeader
+# CollectSamErrorMetrics INPUT=tests/data/oxog.bam OUTPUT=OUT/s REFERENCE_SEQUENCE=tests/data/validate_sam/w31/ref_100k.fa ERROR_METRICS=null ERROR_METRICS=ERROR:CYCLE ERROR_METRICS=INDEL_ERROR
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.SamErrorMetric.IndelErrorMetric
+NUM_INSERTIONS	NUM_INSERTED_BASES	INSERTIONS_Q	NUM_DELETIONS	NUM_DELETED_BASES	DELETIONS_Q	ERROR_BASES	Q_SCORE	COVARIATE	TOTAL_BASES
+0	0	71	0	0	71	0	0	all	11391
+
+

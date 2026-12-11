@@ -395,6 +395,11 @@ fn documented_compare_and_terminator_commands_on_the_fixtures() {
     check(VALIDATE_SAM_CASES);
 }
 
+#[test]
+fn documented_sam_error_commands_on_the_fixtures() {
+    check(SAM_ERROR_CASES);
+}
+
 /// `make golden` runs this with `--features pdf` and the test below without.
 #[cfg(feature = "pdf")]
 #[test]
@@ -526,6 +531,7 @@ fn case_names_are_unique() {
         .chain(SAM_FORMAT_CONVERTER_CASES)
         .chain(COMPARE_TERMINATOR_CASES)
         .chain(VALIDATE_SAM_CASES)
+        .chain(SAM_ERROR_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

@@ -1,0 +1,61 @@
+## argv
+sam-error
+tests/data/oxog.bam
+-R
+tests/data/validate_sam/w31/ref_100k.fa
+-o
+OUT/x
+--error-metrics
+null
+--error-metrics
+ERROR:MAPPING_QUALITY
+--format
+picard,json
+## exit
+0
+## stdout
+## stderr
+## file x.error_by_mapping_quality
+## htsjdk.samtools.metrics.StringHeader
+# CollectSamErrorMetrics INPUT=tests/data/oxog.bam REFERENCE_SEQUENCE=tests/data/validate_sam/w31/ref_100k.fa ERROR_METRICS=null ERROR_METRICS=ERROR:MAPPING_QUALITY OUTPUT=OUT/x
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.SamErrorMetric.BaseErrorMetric
+ERROR_BASES	Q_SCORE	COVARIATE	TOTAL_BASES
+179	18	60	11391
+
+
+## file x.error_by_mapping_quality.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "CollectSamErrorMetrics",
+  "sample": "S1",
+  "headers": [
+    "CollectSamErrorMetrics INPUT=tests/data/oxog.bam REFERENCE_SEQUENCE=tests/data/validate_sam/w31/ref_100k.fa ERROR_METRICS=null ERROR_METRICS=ERROR:MAPPING_QUALITY OUTPUT=OUT/x",
+    "Started on: <time>"
+  ],
+  "class": "picard.sam.SamErrorMetric.BaseErrorMetric",
+  "columns": [
+    "ERROR_BASES",
+    "Q_SCORE",
+    "COVARIATE",
+    "TOTAL_BASES"
+  ],
+  "types": [
+    "int",
+    "int",
+    "string",
+    "int"
+  ],
+  "metrics": [
+    {
+      "ERROR_BASES": 179,
+      "Q_SCORE": 18,
+      "COVARIATE": "60",
+      "TOTAL_BASES": 11391
+    }
+  ],
+  "non_finite": [],
+  "histogram": null
+}

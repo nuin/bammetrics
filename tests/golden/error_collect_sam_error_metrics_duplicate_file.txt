@@ -1,0 +1,11 @@
+## argv
+CollectSamErrorMetrics
+I=tests/data/oxog.bam
+R=tests/data/validate_sam/w31/ref_100k.fa
+O=OUT/x
+ERROR_METRICS=ERROR
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.IllegalArgumentException: Duplicated suffix (error_by_all) found in aggregator class picard.sam.SamErrorMetric.BaseErrorAggregation.

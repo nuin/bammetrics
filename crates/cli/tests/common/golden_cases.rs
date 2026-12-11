@@ -2374,6 +2374,26 @@ pub const VALIDATE_SAM_CASES: &[Case] = &[
     case!("error_chain_validate_sam_file", "chain", "IS", "validate-sam-file"),
 ];
 
+/// `CollectSamErrorMetrics` (waves W32 and W33, tool 115) on `oxog.bam`
+/// against the W31 copy of the reference, which has its `.dict`: the 26
+/// default files, a few W33 directives, `FILE_EXTENSION`, the verb with `-o`
+/// and with `--format picard,json`, a chain step, and four errors (no `@RG`
+/// for `ERROR:READ_GROUP`, a directive that repeats a default's file, a
+/// reference without `.dict`, `/ by zero` from `LOCATION_BIN_SIZE=0`).
+#[rustfmt::skip]
+pub const SAM_ERROR_CASES: &[Case] = &[
+    case!("picard_collect_sam_error_metrics", "CollectSamErrorMetrics", "I=OXOG", "R=tests/data/validate_sam/w31/ref_100k.fa", "O=OUT/x"),
+    case!("picard_collect_sam_error_metrics_directives", "CollectSamErrorMetrics", "I=OXOG", "R=tests/data/validate_sam/w31/ref_100k.fa", "O=OUT/x", "ERROR_METRICS=null", "ERROR_METRICS=ERROR:GC_CONTENT", "ERROR_METRICS=INDEL_ERROR:INDEL_LENGTH", "ERROR_METRICS=ERROR:READ_GROUP:GC_CONTENT:BINNED_CYCLE"),
+    case!("picard_collect_sam_error_metrics_extension", "CollectSamErrorMetrics", "I=OXOG", "R=tests/data/validate_sam/w31/ref_100k.fa", "O=OUT/x", "ERROR_METRICS=null", "ERROR_METRICS=ERROR", "ERROR_METRICS=ERROR:READ_DIRECTION", "FILE_EXTENSION=.txt"),
+    case!("verb_sam_error", "sam-error", "OXOG", "-R", "tests/data/validate_sam/w31/ref_100k.fa", "-o", "OUT/x", "--error-metrics", "null", "--error-metrics", "ERROR:PAIR_ORIENTATION", "--error-metrics", "OVERLAPPING_ERROR:READ_ORDINALITY"),
+    case!("verb_sam_error_format_json", "sam-error", "OXOG", "-R", "tests/data/validate_sam/w31/ref_100k.fa", "-o", "OUT/x", "--error-metrics", "null", "--error-metrics", "ERROR:MAPPING_QUALITY", "--format", "picard,json"),
+    case!("chain_sam_error", "chain", "OXOG", "-R", "tests/data/validate_sam/w31/ref_100k.fa", "-o", "OUT/s", "+", "sam-error", "--error-metrics", "null", "--error-metrics", "ERROR:CYCLE", "--error-metrics", "INDEL_ERROR"),
+    case!("error_collect_sam_error_metrics_no_read_group", "CollectSamErrorMetrics", "I=IS", "R=tests/data/validate_sam/w31/ref_100k.fa", "O=OUT/x"),
+    case!("error_collect_sam_error_metrics_duplicate_file", "CollectSamErrorMetrics", "I=OXOG", "R=tests/data/validate_sam/w31/ref_100k.fa", "O=OUT/x", "ERROR_METRICS=ERROR"),
+    case!("error_collect_sam_error_metrics_no_dict", "CollectSamErrorMetrics", "I=OXOG", "R=REF", "O=OUT/x"),
+    case!("error_collect_sam_error_metrics_location_bin_size_zero", "CollectSamErrorMetrics", "I=OXOG", "R=tests/data/validate_sam/w31/ref_100k.fa", "O=OUT/x", "ERROR_METRICS=null", "ERROR_METRICS=ERROR:FLOWCELL_X", "LOCATION_BIN_SIZE=0"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3297,6 +3317,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         SAM_FORMAT_CONVERTER_CASES,
         COMPARE_TERMINATOR_CASES,
         VALIDATE_SAM_CASES,
+        SAM_ERROR_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,
