@@ -143,7 +143,7 @@ fn read_index(
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let too_long = || {
         Crash::other(format!(
-            "validate_sam reads an index of at most {cap} bytes: {} is longer than that",
+            "ValidateSamFile reads an index of at most {cap} bytes: {} is longer than that",
             index.display()
         ))
     };

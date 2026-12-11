@@ -12,7 +12,7 @@ use super::{CramIndex, check_crai, find_index, open_index};
 fn run(args: &[String]) -> (i32, String, String) {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
-    let status = run_cli(args, &mut stdout, &mut stderr);
+    let status = run_cli(args, &mut stdout, &mut stderr, "validate_sam: ");
     (
         status,
         String::from_utf8(stdout).expect("UTF-8 output"),
@@ -140,7 +140,7 @@ fn cram_21_refused() {
     assert_eq!(
         err,
         format!(
-            "validate_sam: validate_sam reads CRAM 3.0 and 3.1: {} is CRAM 2.1\n",
+            "validate_sam: ValidateSamFile reads CRAM 3.0 and 3.1: {} is CRAM 2.1\n",
             input.display()
         )
     );
@@ -190,7 +190,7 @@ fn duplicate_rg_refused() {
     assert_eq!((status, out.as_str()), (1, ""), "{err}");
     assert_eq!(
         err,
-        "validate_sam: validate_sam cannot decode a CRAM whose header repeats @RG ID rg1\n"
+        "validate_sam: ValidateSamFile cannot decode a CRAM whose header repeats @RG ID rg1\n"
     );
 }
 

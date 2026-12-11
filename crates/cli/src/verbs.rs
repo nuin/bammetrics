@@ -1458,6 +1458,22 @@ pub const VERBS: &[Verb] = &[
         output_option: "ANALYSIS_DIR",
         ..verb("bam-to-bfq", "BamToBfq", Files::Bam)
     },
+    Verb {
+        input: "FILE",
+        about: Some(
+            "checks a SAM, BAM or CRAM as Picard's ValidateSamFile does: its header, read              groups, records, flags, CIGARs, mates, sort order, tags and, for a BAM, the index              beside it. --mode VERBOSE writes one line per error, SUMMARY a count per type;              the report goes to -o or standard output, with one row per type counted for              --format-free readers. Exit 0 clean, 1 warnings only, 2 errors and warnings, 3              errors only, 255 when Picard throws (no file is written). --reference names the              FASTA a CRAM is decoded against and the NM tags are checked against.",
+        ),
+        writes: "report",
+        reads: &["REFERENCE_SEQUENCE"],
+        ignores: &[
+            (
+                Key::Threads,
+                "the file is read by one thread, as Picard reads it",
+            ),
+            (Key::Sample, "a validation has no sample"),
+        ],
+        ..verb("validate-sam-file", "ValidateSamFile", Files::Single)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1942,6 +1958,20 @@ impl Verb {
             Some(given) => format::parse_list(self.name, &given.values[0], &given.spelled)?,
         };
         let format = formats[0];
+        if tool.name == bammetrics_core::validate_sam::TOOL.name
+            && formats != [Format::Picard]
+            && let Some(given) = parsed.last(Key::Format)
+        {
+            return Err(VerbError::usage(
+                self.name,
+                format!(
+                    "--format {} is not a form of a validation report",
+                    given.values[0]
+                ),
+            )
+            .from(given.spelled.clone())
+            .hint("the report is Picard's text: --format picard, or leave --format out"));
+        }
         if self.files == Files::Bam
             && !self.writes_metrics()
             && formats != [Format::Picard]
@@ -2148,7 +2178,8 @@ impl Verb {
         Ok(status)
     }
 
-    /// `compare-s-a-ms`, `check-terminator-block` and `lift-over-interval-list`:
+    /// `compare-s-a-ms`, `check-terminator-block`, `lift-over-interval-list` and
+    /// `validate-sam-file`:
     /// the tool's output and Picard's exit code (1 when the files differ, 100
     /// for `DEFECTIVE`, 1 when an interval was rejected).
     /// The lines Picard's CompareSAMs prints on standard output go to
@@ -2184,6 +2215,14 @@ impl Verb {
             Some(lift_over_interval_list::lift(inv, &mut say).map(|lift| {
                 let status = lift.status();
                 (lift.output, status)
+            }))
+        } else if tool.name == bammetrics_core::validate_sam::TOOL.name {
+            Some(bammetrics_core::validate_sam::check(inv).map(|checked| {
+                if let Some(message) = &checked.outcome.crash {
+                    eprintln!("bammetrics {}: {message}", self.name);
+                }
+                let status = checked.status();
+                (checked.output, status)
             }))
         } else if tool.name == check_terminator_block::TOOL.name {
             Some(check_terminator_block::check(inv).map(|check| {

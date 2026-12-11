@@ -49,7 +49,7 @@ fn clean_bam() -> RawBam {
 fn run(args: &[String]) -> (i32, String, String) {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
-    let status = run_cli(args, &mut stdout, &mut stderr);
+    let status = run_cli(args, &mut stdout, &mut stderr, "validate_sam: ");
     (
         status,
         String::from_utf8(stdout).expect("UTF-8 output"),
@@ -618,7 +618,7 @@ fn input_refused_or_missing() {
     assert_eq!(err, format!("validate_sam: {}\n", reader::KIND_REFUSAL));
     assert_eq!(
         reader::KIND_REFUSAL,
-        "validate_sam reads BAM, CRAM and SAM text, and the input is none of them"
+        "ValidateSamFile reads BAM, CRAM and SAM text, and the input is none of them"
     );
     // A CRAM cut inside its file definition: htsjdk's header read fails at
     // open, exit -1.

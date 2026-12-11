@@ -2584,6 +2584,26 @@ def calculate_fingerprint_metrics(
     p-values and cross entropies, the LOD of the fingerprint against itself and its
     DISCRIMINATORY_POWER against 100 permutations of itself."""
 
+def validate_sam_file(
+    input: _Path,
+    *,
+    mode: str | None = None,
+    max_output: int | None = None,
+    ignore: str | Sequence[str] | None = None,
+    ignore_warnings: bool | None = None,
+    skip_mate_validation: bool | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    reference_sequence: _Path | None = None,
+    is_bisulfite_sequenced: bool | None = None,
+    validate_index: bool | None = None,
+    index_validation_stringency: str | None = None,
+    output: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """ValidateSamFile: the header, record, flag, CIGAR, mate, sort-order, tag and quality
+    errors of a BAM, CRAM or SAM text as Picard's ValidateSamFile reports them: one line
+    per error (MODE=VERBOSE) or a count per type (MODE=SUMMARY), exit 0 clean, 1
+    warnings, 2 errors and warnings, 3 errors."""
+
 # END registry tools
 
 def alignment_summary(

@@ -295,7 +295,7 @@ fn check(case: &Case, codes: &HashMap<String, i32>) -> Option<Vec<String>> {
             let mut stderr = Vec::new();
             let mut args = vec![format!("I={}", input.display()), format!("MODE={mode}")];
             args.extend(case.args.iter().map(|arg| resolve(arg)));
-            let status = run_cli(&args, &mut stdout, &mut stderr);
+            let status = run_cli(&args, &mut stdout, &mut stderr, "validate_sam: ");
             if status != departure.exit || !stdout.is_empty() {
                 problems.push(format!(
                     "{name} {mode}: status {status} (departure {}: {}), {} bytes on standard output\n--- stderr\n{}",
@@ -317,7 +317,7 @@ fn check(case: &Case, codes: &HashMap<String, i32>) -> Option<Vec<String>> {
         let mut stderr = Vec::new();
         let mut args = vec![format!("I={}", input.display()), format!("MODE={mode}")];
         args.extend(case.args.iter().map(|arg| resolve(arg)));
-        let status = run_cli(&args, &mut stdout, &mut stderr);
+        let status = run_cli(&args, &mut stdout, &mut stderr, "validate_sam: ");
         let stdout = mask_hash(&String::from_utf8_lossy(&stdout));
         let expected = mask_hash(&expected);
         if stdout != expected || status != code {

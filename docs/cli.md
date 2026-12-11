@@ -233,6 +233,7 @@ One table for every verb, `EXIT_CODES` in `check.rs`:
 | 10 | a verdict reached `--fail-on`: fail, or warn with `--fail-on warn` (`check` defaults to `--fail-on fail`); for `doctor`, a check | `check`, `qc --fail-on`, `doctor` |
 | 11 | a verdict is incomplete (a rule's file, row or column is missing) and none reached `--fail-on` | `check`, `qc --fail-on` |
 | 100 | `CheckTerminatorBlock` found a `DEFECTIVE` file end (Picard's code) | `check-terminator-block`, `CheckTerminatorBlock` |
+| 255 | `ValidateSamFile` threw where Picard throws (Picard's -1); no `OUTPUT` file is written | `validate-sam-file`, `ValidateSamFile` |
 | 129 | interrupted by SIGHUP; partial outputs removed (128 + 1) | all |
 | 130 | interrupted by SIGINT; partial outputs removed (128 + 2) | all |
 | 143 | interrupted by SIGTERM; partial outputs removed (128 + 15) | all |
@@ -256,6 +257,9 @@ differs from the first record of its queryname.
 `check-terminator-block` and `CheckTerminatorBlock` exit 100 when the file's end is
 `DEFECTIVE`, Picard's code, and 0 for the other two outcomes; an error (a missing file)
 exits 1, or 2 for a usage error on the verb.
+`validate-sam-file` and `ValidateSamFile` exit 0 for a clean file, 1 for warnings only, 2 for
+errors and warnings and 3 for errors only, as Picard does, and 255 when Picard throws; a
+usage error exits 1 on the Picard face and 2 on the verb.
 
 ## Machine-readable listing
 
@@ -385,6 +389,7 @@ table.
 | `sam-format-converter` | SamFormatConverter (a SAM, BAM or CRAM; every record unchanged; not `convert`, which converts metrics files) | `-o` SAM text for a name ending in `.sam`, a CRAM for one ending in `.cram` (with `-R`), a BAM for any other name |
 | `compare-s-a-ms` | CompareSAMs (two SAM, BAM or CRAM files as positionals, the left then the right; `--lenient-header`, `--lenient-dup`, `--lenient-low-mq-alignment`, `--lenient-unknown-mq-alignment`, `--low-mq-threshold`, `--compare-mq`) | one SamComparisonMetric file; the header differences and the verdict on standard error; exit 1 when the files differ |
 | `check-terminator-block` | CheckTerminatorBlock (a BGZF file: a BAM, a bgzip VCF; its last 64 KiB are read) | `HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` on standard output; exit 100 on `DEFECTIVE` |
+| `validate-sam-file` | ValidateSamFile (a SAM, BAM or CRAM; `--mode`, `--max-output`, `--ignore`, `--ignore-warnings`, `--skip-mate-validation`, `--reference-sequence`, `--is-bisulfite-sequenced`, `--validate-index`, `--index-validation-stringency`) | Picard's report on standard output or to `-o` (`--format picard` only); exit 0 to 3, 255 when Picard throws |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -1455,7 +1460,7 @@ before. The rules of the form without `+` follow the list below.
   tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 67 of the 113 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 67 of the 114 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3832,6 +3837,36 @@ person under the map's allele frequencies?
   empty sample.
 - A chain tap on a BAM stream when the stream is its one input: a further input is refused
   before the first read; `SOURCE` names the chain source as typed. Refused on a VCF stream.
+
+### validate-sam-file
+
+```bash
+bammetrics validate-sam-file sample.bam
+bammetrics validate-sam-file sample.bam --mode SUMMARY -o report.txt
+bammetrics validate-sam-file sample.cram -R ref.fa
+bammetrics ValidateSamFile I=sample.bam MODE=VERBOSE MAX_OUTPUT=20
+```
+
+Picard 3.5.0's `ValidateSamFile` over htsjdk 5.0.0: the report and the exit code, byte for
+byte. `MODE=VERBOSE` (default) writes one line per error, warnings included, and stops after
+`MAX_OUTPUT` (default 100) with `Maximum output of [N] errors reached.`; `MODE=SUMMARY`
+writes the count of each type; a file with nothing to report prints `No errors found`.
+Exit 0 clean, 1 warnings only, 2 errors and warnings, 3 errors only, 255 when Picard throws
+(its message on standard error; no `-o` file is written).
+
+- The input is a BAM, a CRAM 3.0 or 3.1 (`-R` is the reference it is decoded against) or SAM
+  text (plain, gzip or bgzip). A BAM with an index beside it (`x.bai`, `x.csi`,
+  `x.bam.bai`, `x.bam.csi`) has its index checked after the records
+  (`INVALID_INDEX_FILE_POINTER`); `--validate-index false` needs
+  `--index-validation-stringency NONE` and the other way round, else exit 1 with Picard's
+  sentence. CRAM and SAM text never check an index.
+- `--ignore TYPE` (repeated) drops a type uncounted; `--ignore-warnings` drops every warning.
+- `--format` takes `picard` only: the report is Picard's text. Python
+  `validate_sam_file("sample.bam", mode="SUMMARY")` returns one row per type counted (`type`,
+  `severity`, `count`), whatever the mode, and raises `BammetricsError` where Picard
+  throws; the report is `Run.text` and the exit code `Run.exit_code`.
+- Not a chain step: it checks a whole file. Write the stream, then validate it:
+  `bammetrics chain BAM + ... + write out.bam; bammetrics validate-sam-file out.bam`.
 
 ### report
 

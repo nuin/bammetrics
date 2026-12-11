@@ -654,7 +654,7 @@ fn sam_and_cram_refused() {
     assert_eq!(refused(&bgzf_sam), KIND_REFUSAL);
     assert_eq!(
         KIND_REFUSAL,
-        "validate_sam reads BAM, CRAM and SAM text, and the input is none of them"
+        "ValidateSamFile reads BAM, CRAM and SAM text, and the input is none of them"
     );
     match Reader::open(&scratch.0.join("missing.bam")) {
         Err(OpenFailure::Crash(c)) => {

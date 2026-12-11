@@ -49,7 +49,7 @@ fn validate_bam(test: &str, bam: &RawBam, mode: &str, extra: &[&str]) -> (i32, S
     args.extend(extra.iter().map(|a| (*a).to_owned()));
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
-    let status = run_cli(&args, &mut stdout, &mut stderr);
+    let status = run_cli(&args, &mut stdout, &mut stderr, "validate_sam: ");
     let text = String::from_utf8(stdout).expect("UTF-8 report");
     (status, text.replace(&path.display().to_string(), "<path>"))
 }
@@ -576,6 +576,7 @@ fn termination_then_header() {
         &[format!("I={}", path.display())],
         &mut stdout,
         &mut Vec::new(),
+        "validate_sam: ",
     );
     assert_eq!(status, 2);
     assert_eq!(

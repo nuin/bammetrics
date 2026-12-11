@@ -696,6 +696,8 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
     );
     // No OUTPUT option; the name goes to standard error.
     args.insert("CheckTerminatorBlock", vec![bam.clone()]);
+    // The report is the main file's text; its rows are the SUMMARY counts.
+    args.insert("ValidateSamFile", vec![bam.clone()]);
     args
 }
 

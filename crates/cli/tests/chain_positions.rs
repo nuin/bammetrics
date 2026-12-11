@@ -576,7 +576,7 @@ const CASES: &[Case] = &[
 /// `BuildBamIndex` indexes a file, which `write --index` does in a chain,
 /// `SamFormatConverter` writes the format its file name gives, which
 /// `write` does, `CompareSAMs` compares two files and `CheckTerminatorBlock`
-/// reads the last bytes of one.
+/// reads the last bytes of one, `ValidateSamFile` checks a whole file.
 const REFUSED: &[(&str, &str, &str)] = &[
     (
         "AccumulateQualityYieldMetrics",
@@ -658,6 +658,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "CheckTerminatorBlock",
         "check-terminator-block",
         "reads the last bytes of a file",
+    ),
+    (
+        "ValidateSamFile",
+        "validate-sam-file",
+        "checks a whole file: its header, records, pairs and index",
     ),
     // Steps of a VCF stream (crates/cli/tests/vcf_chain.rs): refused on a BAM.
     ("SplitVcfs", "split-vcfs", "reads VCF records"),
@@ -1096,7 +1101,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (67, 46));
+    assert_eq!((CASES.len(), REFUSED.len()), (67, 47));
 }
 
 /// Every output a case names lands in the run's directory, where the

@@ -57,7 +57,7 @@ fn run(path: &Path, extra: &[&str]) -> (i32, String) {
     args.extend(extra.iter().map(|a| (*a).to_owned()));
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
-    let status = run_cli(&args, &mut stdout, &mut stderr);
+    let status = run_cli(&args, &mut stdout, &mut stderr, "validate_sam: ");
     (status, String::from_utf8(stdout).expect("UTF-8"))
 }
 

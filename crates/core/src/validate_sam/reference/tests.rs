@@ -123,7 +123,7 @@ fn unindexed_refused() {
         format!("R={}", path.display()),
     ];
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    assert_eq!(run_cli(&args, &mut out, &mut err), 1);
+    assert_eq!(run_cli(&args, &mut out, &mut err, "validate_sam: "), 1);
     assert_eq!(out, b"");
     assert_eq!(
         String::from_utf8(err).expect("UTF-8"),
@@ -154,7 +154,7 @@ fn output_may_not_be_the_reference() {
         ];
         let (mut out, mut err) = (Vec::new(), Vec::new());
         assert_eq!(
-            run_cli(&args, &mut out, &mut err),
+            run_cli(&args, &mut out, &mut err, "validate_sam: "),
             1,
             "{}",
             output.display()

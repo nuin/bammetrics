@@ -586,7 +586,7 @@ pub(super) fn open(path: &Path) -> Result<(CramInput, Opened), OpenFailure> {
         Some((Some(3), Some(0 | 1))) => {}
         Some((Some(2), Some(1))) => {
             return Err(OpenFailure::Refused(format!(
-                "validate_sam reads CRAM 3.0 and 3.1: {} is CRAM 2.1",
+                "ValidateSamFile reads CRAM 3.0 and 3.1: {} is CRAM 2.1",
                 path.display()
             )));
         }
@@ -648,7 +648,7 @@ fn decoder_header(decoded: &Decoded) -> Result<sam::Header, OpenFailure> {
     for group in &decoded.header.read_groups {
         if !seen.insert(group.id.as_str()) {
             return Err(OpenFailure::Refused(format!(
-                "validate_sam cannot decode a CRAM whose header repeats @RG ID {}",
+                "ValidateSamFile cannot decode a CRAM whose header repeats @RG ID {}",
                 group.id
             )));
         }

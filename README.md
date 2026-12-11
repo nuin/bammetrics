@@ -168,10 +168,10 @@ verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
 `split-sam-by-number-of-reads`), a materialized tool (17 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 67 of the 113 (`revert-sam` a
-transform, `sam-to-fastq` and `sam-to-fastq-with-tags` FASTQ sinks), but six with a
+Every tool that reads a BAM is a step at any position, 67 of the 114 (`revert-sam` a
+transform, `sam-to-fastq` and `sam-to-fastq-with-tags` FASTQ sinks), but seven with a
 reason of their own (`bam-to-bfq` writes chunk files from a file): `build-bam-index`, `sam-format-converter` (`write` does each),
-`compare-s-a-ms` and `check-terminator-block`, which read whole files, and
+`compare-s-a-ms`, `check-terminator-block` and `validate-sam-file`, which read whole files, and
 `merge-bam-alignment`, which reads an unmapped BAM and aligned BAMs together. A chain whose source
 is a VCF or a BCF carries its records to `write`, `variant-calling`, `genotype-concordance`,
 `make-sites-only-vcf`, `rename-sample-in-vcf`, `update-vcf-sequence-dictionary`,
@@ -334,6 +334,7 @@ the sizes and a Chrome recipe for a build without the feature.
 | SamFormatConverter (every record of a SAM, BAM or CRAM unchanged, as SAM text for an `OUTPUT` ending in `.sam`, a CRAM for `.cram` with `R=`, a BAM for any other name; the header as read, no `@PG` added; `CREATE_INDEX`, `CREATE_MD5_FILE`, `COMPRESSION_LEVEL`; not a chain step: `write` converts) | | `sam_format_converter()` |
 | CompareSAMs (two SAM, BAM or CRAM files as Picard's two positional arguments; `LENIENT_HEADER`, `LENIENT_DUP`, `LENIENT_LOW_MQ_ALIGNMENT`, `LENIENT_UNKNOWN_MQ_ALIGNMENT`, `LOW_MQ_THRESHOLD`, `COMPARE_MQ`; Picard's standard output and exit code, the `SamComparisonMetric` file) | | `compare_s_a_ms()` |
 | CheckTerminatorBlock (`HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` from the last 64 KiB of a BGZF file; exit 100 on `DEFECTIVE`) | | `check_terminator_block()` |
+| ValidateSamFile (a SAM, BAM or CRAM checked as Picard 3.5.0 checks it: header, read groups, records, flags, CIGARs, mates, sort order, tags, `REFERENCE_SEQUENCE` and the NM tags, and the `.bai` or `.csi` beside a BAM; `MODE` VERBOSE or SUMMARY, `MAX_OUTPUT`, `IGNORE`, `IGNORE_WARNINGS`, `SKIP_MATE_VALIDATION`, `VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY`, `IS_BISULFITE_SEQUENCED`; Picard's report and exit code 0 to 3, 255 when Picard throws; not a chain step) | | `validate_sam_file()` |
 | SplitVcfs (the SNP records of a VCF to `SNP_OUTPUT`, its indel records to `INDEL_OUTPUT`, both under the input header; `STRICT` fails on any other type, false drops it; `SEQUENCE_DICTIONARY`, `CREATE_INDEX` (a `.tbi` beside a `.vcf.gz`); a split step of a VCF chain) | | `split_vcfs()` |
 | MakeSitesOnlyVcf (every record of a VCF without its genotypes, or with those of `SAMPLE` only, the site columns and `INFO` as read; `CREATE_INDEX`; a transform of a VCF chain) | | `make_sites_only_vcf()` |
 | RenameSampleInVcf (a one-sample VCF written with a new sample column, the records as read; an input with no sample gets `GT ./.`; `OLD_SAMPLE_NAME`, `CREATE_INDEX` default false; a transform of a VCF chain) | | `rename_sample_in_vcf()` |

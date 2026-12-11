@@ -1339,7 +1339,7 @@ fn run_records(test: &str, order: &str, records: Vec<Fields>, extra: &[&str]) ->
     let mut args = vec![format!("I={}", path.display())];
     args.extend(extra.iter().map(|a| (*a).to_owned()));
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    let status = crate::validate_sam::run_cli(&args, &mut out, &mut err);
+    let status = crate::validate_sam::run_cli(&args, &mut out, &mut err, "validate_sam: ");
     let _ = std::fs::remove_dir_all(&dir);
     (status, String::from_utf8(out).expect("UTF-8"))
 }

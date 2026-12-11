@@ -1379,8 +1379,11 @@ fn every_registry_tool_is_in_the_matrix() {
     // CheckFingerprint needs a genotypes VCF and a haplotype map and writes
     // two files under a prefix: tests/check_fingerprint.rs compares its
     // spellings.
+    // ValidateSamFile exits 0 to 3 or 255 on both faces and takes no --format
+    // but picard: tests/validate_sam_file.rs compares its spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
+        "ValidateSamFile",
         "FifoBuffer",
         "BuildBamIndex",
         "IntervalListTools",
@@ -1398,7 +1401,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 113);
+    assert_eq!(classes.len(), 114);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

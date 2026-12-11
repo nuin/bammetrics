@@ -54,7 +54,7 @@ const BAM_MAGIC: [u8; 4] = *b"BAM\x01";
 /// and no SAM text either: BGZF or gzip data without the BAM magic, an
 /// empty file (R24; htsjdk reads such a file as SAM text).
 pub const KIND_REFUSAL: &str =
-    "validate_sam reads BAM, CRAM and SAM text, and the input is none of them";
+    "ValidateSamFile reads BAM, CRAM and SAM text, and the input is none of them";
 
 /// The reference dictionary of the binary header: names and lengths by index.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

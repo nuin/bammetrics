@@ -25,10 +25,11 @@
 //! exit 255 (Picard's -1) with the lines printed so far, and the `OUTPUT` file
 //! is dropped (R13). A usage error is exit 1.
 //!
-//! There is no registry tool until W31: [`TOOL`] is parsed as a registry tool
-//! is, outside `registry::TOOLS`, and the core example `validate_sam` calls
-//! [`run_cli`]; `tests/concordance/test_validate_sam_file.py` holds it to
-//! Picard's output byte for byte.
+//! [`TOOL`] is registry tool 114 (W31). The Picard face streams through
+//! [`run_cli`] and returns Picard's exit code; the verb, Python and the
+//! embedded API hold the report through [`check`]; the core example
+//! `validate_sam` calls [`run_cli`] too. `tests/concordance/test_validate_sam_file.py`
+//! holds it to Picard's output byte for byte.
 
 pub mod cram_input;
 pub mod header;
@@ -53,8 +54,8 @@ use std::path::{Path, PathBuf};
 use crate::cleanup::AtomicFile;
 use crate::cram::Kind;
 use crate::interval_ops::SortOrder;
-use crate::metric::ToolOutput;
-use crate::registry::{Invocation, Opt, Tool};
+use crate::metric::{MetricsOutput, ToolOutput, Value};
+use crate::registry::{Invocation, Opt, Status, Tool, write_files};
 use crate::sam_order;
 use crate::spill::TempDir;
 use crate::{Error, Result};
@@ -74,12 +75,10 @@ use rules::{ReadGroups, RecordView, ValidatorRecord};
 use sam_input::TextReader;
 use types::{Type, ValidationError};
 
-/// Why [`TOOL`]'s `run` returns no rows.
-pub const NO_ROWS: &str = "ValidateSamFile writes a report and an exit status, no rows: in \
-                           0.48.0 it runs as the core example validate_sam";
+/// The columns of the rows [`TOOL`] returns, the `SUMMARY` counts.
+pub const COLUMNS: [&str; 3] = ["type", "severity", "count"];
 
-/// `ValidateSamFile`, parsed as a registry tool. W31 adds it to
-/// `registry::TOOLS`.
+/// `ValidateSamFile`, registry tool 114 (W31).
 pub const TOOL: Tool = Tool {
     name: "ValidateSamFile",
     summary: "the header, record, flag, CIGAR, mate, sort-order, tag and quality errors of a \
@@ -137,11 +136,95 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
-    status: None,
+    status: Some(status),
 };
 
-fn run_tool(_: &Invocation) -> Result<ToolOutput> {
-    Err(Error::Usage(NO_ROWS.to_owned()))
+/// The registry `run`: the report as the main file's text and one row per
+/// type counted (`type`, `severity`, `count`), whatever the mode. A crash
+/// (Picard's -1) is an error and writes nothing (R13, R46).
+fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
+    let checked = check(inv)?;
+    match checked.outcome.crash {
+        Some(message) => Err(Error::Metric(message)),
+        None => Ok(checked.output),
+    }
+}
+
+/// A run of [`TOOL`] on an [`Invocation`]: how it ended and the output (the
+/// report text and the count rows; none after a crash).
+pub struct Checked {
+    pub outcome: Outcome,
+    pub output: ToolOutput,
+}
+
+impl Checked {
+    /// Picard's exit code: 0 to 3, or 255 for an exception.
+    pub fn status(&self) -> u8 {
+        u8::try_from(self.outcome.status).unwrap_or(u8::MAX)
+    }
+}
+
+/// Validate `inv`'s `INPUT` with the report held as text. A usage error is
+/// an `Err`; a crash is an [`Outcome`] with status 255, its message and no
+/// output. `OUTPUT` is not written here: the caller writes `output`.
+pub fn check(inv: &Invocation) -> Result<Checked> {
+    for note in &inv.notes {
+        crate::note!("bammetrics: {note}");
+    }
+    let opts = Options::from_invocation(inv)?;
+    let mut text = Vec::new();
+    let outcome = validate(&opts, &mut text)?;
+    if outcome.crash.is_some() {
+        return Ok(Checked {
+            outcome,
+            output: ToolOutput::NONE,
+        });
+    }
+    let rows = outcome
+        .counts
+        .iter()
+        .map(|(kind, count)| {
+            vec![
+                Value::Str(kind.name().to_owned()),
+                Value::Str(kind.severity().name().to_owned()),
+                Value::Int(i64::try_from(*count).unwrap_or(i64::MAX)),
+            ]
+        })
+        .collect();
+    let report = String::from_utf8_lossy(&text).into_owned();
+    Ok(Checked {
+        outcome,
+        output: MetricsOutput::text(&COLUMNS, rows, report).into(),
+    })
+}
+
+/// The Picard face without printing (`Tool::call`): the report is
+/// [`Status::stdout`] without `OUTPUT`, else it is written there; a crash
+/// writes no file and gives code 255.
+fn status(inv: &Invocation) -> Result<Status> {
+    let checked = check(inv)?;
+    if let Some(message) = &checked.outcome.crash {
+        crate::note!("bammetrics ValidateSamFile: {message}");
+    }
+    let code = checked.status();
+    if inv.output.is_some() {
+        write_files(inv, &checked.output)?;
+        return Ok(Status {
+            code,
+            output: checked.output,
+            stdout: None,
+        });
+    }
+    let stdout = checked
+        .output
+        .main
+        .as_ref()
+        .and_then(|main| main.text.clone());
+    Ok(Status {
+        code,
+        output: checked.output,
+        stdout,
+    })
 }
 
 /// How a run ended: `doWork`'s return (255 for -1) and, for 255, the message
@@ -150,6 +233,8 @@ fn run_tool(_: &Invocation) -> Result<ToolOutput> {
 pub struct Outcome {
     pub status: i32,
     pub crash: Option<String>,
+    /// The types counted, in the order of the `SUMMARY` table.
+    pub counts: Vec<(Type, u64)>,
 }
 
 impl Outcome {
@@ -157,23 +242,29 @@ impl Outcome {
         Self {
             status: 255,
             crash: Some(message.into()),
+            counts: Vec::new(),
         }
     }
 }
 
-/// The Picard face: parse `args`, write the report to `OUTPUT` or `stdout`,
-/// write `validate_sam: <message>` to `stderr` for a usage error (exit 1) or
-/// an exception (exit 255), and return the exit status.
-pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32 {
+/// The Picard face: parse `args`, write the report to `OUTPUT` or `stdout`
+/// as it is found, write `<prefix><message>` to `stderr` for a usage error
+/// (exit 1) or an exception (exit 255), and return the exit status.
+pub fn run_cli(
+    args: &[String],
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    prefix: &str,
+) -> i32 {
     match run(args, stdout) {
         Ok(outcome) => {
             if let Some(message) = &outcome.crash {
-                let _ = writeln!(stderr, "validate_sam: {message}");
+                let _ = writeln!(stderr, "{prefix}{message}");
             }
             outcome.status
         }
         Err(error) => {
-            let _ = writeln!(stderr, "validate_sam: {error}");
+            let _ = writeln!(stderr, "{prefix}{error}");
             1
         }
     }
@@ -313,9 +404,11 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
     match header::validate_header(&opened.header, source.as_deref(), dictionary, &mut report) {
         Ok(None) => {}
         Ok(Some(stop)) => {
+            let counts = report.counts();
             return Ok(Outcome {
                 status: report.finish(Some(stop)).map_err(unwritten)?,
                 crash: None,
+                counts,
             });
         }
         Err(Failure::Crash(crash)) => return Ok(Outcome::crashed(crash.message)),
@@ -368,9 +461,11 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
         },
         stopped => stopped,
     };
+    let counts = report.counts();
     Ok(Outcome {
         status: report.finish(stopped).map_err(unwritten)?,
         crash: None,
+        counts,
     })
 }
 
