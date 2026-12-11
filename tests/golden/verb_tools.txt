@@ -117,6 +117,7 @@ fastq-to-sam                                       FastqToSam
 sam-to-fastq                                       SamToFastq
 sam-to-fastq-with-tags                             SamToFastqWithTags
 bam-to-bfq                                         BamToBfq
+validate-sam-file                                  ValidateSamFile
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

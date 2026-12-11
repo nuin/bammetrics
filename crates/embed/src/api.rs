@@ -394,7 +394,9 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
         Ok(status) => status,
         Err(e) => return cli_failure(&CliError::Core(e)),
     };
-    if status.code == crate::reply::USAGE {
+    // `ValidateSamFile` exits 2 for a report with errors and warnings: a result.
+    let reports_two = tool.name == bammetrics_core::validate_sam::TOOL.name;
+    if status.code == crate::reply::USAGE && !reports_two {
         return Reply::usage(last_note().unwrap_or_else(|| format!("bammetrics: {name}: usage")));
     }
     // The run parsed these arguments already, so this parse succeeds.

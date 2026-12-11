@@ -233,7 +233,6 @@ One table for every verb, `EXIT_CODES` in `check.rs`:
 | 10 | a verdict reached `--fail-on`: fail, or warn with `--fail-on warn` (`check` defaults to `--fail-on fail`); for `doctor`, a check | `check`, `qc --fail-on`, `doctor` |
 | 11 | a verdict is incomplete (a rule's file, row or column is missing) and none reached `--fail-on` | `check`, `qc --fail-on` |
 | 100 | `CheckTerminatorBlock` found a `DEFECTIVE` file end (Picard's code) | `check-terminator-block`, `CheckTerminatorBlock` |
-| 255 | `ValidateSamFile` threw where Picard throws (Picard's -1); no `OUTPUT` file is written | `validate-sam-file`, `ValidateSamFile` |
 | 129 | interrupted by SIGHUP; partial outputs removed (128 + 1) | all |
 | 130 | interrupted by SIGINT; partial outputs removed (128 + 2) | all |
 | 143 | interrupted by SIGTERM; partial outputs removed (128 + 15) | all |
@@ -3863,8 +3862,8 @@ Exit 0 clean, 1 warnings only, 2 errors and warnings, 3 errors only, 255 when Pi
 - `--ignore TYPE` (repeated) drops a type uncounted; `--ignore-warnings` drops every warning.
 - `--format` takes `picard` only: the report is Picard's text. Python
   `validate_sam_file("sample.bam", mode="SUMMARY")` returns one row per type counted (`type`,
-  `severity`, `count`), whatever the mode, and raises `BammetricsError` where Picard
-  throws; the report is `Run.text` and the exit code `Run.exit_code`.
+  `severity`, `count`) with Picard's exit code as `.exit_code`, whatever the mode, and raises
+  `BammetricsError` where Picard throws; `output="report.txt"` writes the report.
 - Not a chain step: it checks a whole file. Write the stream, then validate it:
   `bammetrics chain BAM + ... + write out.bam; bammetrics validate-sam-file out.bam`.
 

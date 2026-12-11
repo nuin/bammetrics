@@ -1,0 +1,28 @@
+## argv
+ValidateSamFile
+I=tests/data/insert_size.bam
+## exit
+2
+## stdout
+ERROR::MISSING_READ_GROUP:Read groups is empty
+WARNING::RECORD_MISSING_READ_GROUP:Read name r0, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 1, Read name r0, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r0, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 2, Read name r0, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r1, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 3, Read name r1, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r1, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 4, Read name r1, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r2, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 5, Read name r2, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r2, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 6, Read name r2, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r3, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 7, Read name r3, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r3, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 8, Read name r3, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r4, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 9, Read name r4, NM tag (nucleotide differences) is missing
+WARNING::RECORD_MISSING_READ_GROUP:Read name r4, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 10, Read name r4, NM tag (nucleotide differences) is missing
+## stderr

@@ -531,6 +531,12 @@ out = ".terminator.txt"
 input_roles = { INPUT = "bam" }
 ok_codes = [0, 100]
 
+[verb.validate-sam-file]
+group = "checks"
+out = ".validate.txt"
+input_roles = { INPUT = "bam" }
+ok_codes = [0, 1, 2, 3]
+
 # The seven verbs of the listing's `verbs` table that wrap a run. Their flags come from
 # the listing, with no types: a flag that takes a value is text, unless input_roles names it a file.
 # input_kind and input_repeated describe the positional input; output_mode is file, prefix, dir or stdout.

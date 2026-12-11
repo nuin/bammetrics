@@ -35,7 +35,7 @@ def listing() -> dict:
 
 def test_every_listing_verb_has_one_group(listing):
     tools = {t["verb"] for t in listing["tools"]}
-    assert len(tools) == 113
+    assert len(tools) == 114
     table = common.tomllib.loads(TABLE.read_text(encoding="utf-8"))
     grouped = {name for name, cfg in table["verb"].items() if "group" in cfg} & tools
     excluded = set(table["excluded"])
@@ -50,7 +50,7 @@ def test_every_listing_verb_has_one_group(listing):
 def test_group_sizes(model):
     assert {g: len(v) for g, v in model.groups.items()} == {
         "metrics": 37, "duplicates": 6, "sort-and-edit": 21, "split-and-merge": 7,
-        "intervals": 11, "vcf": 23, "formats": 4, "checks": 4,
+        "intervals": 11, "vcf": 23, "formats": 4, "checks": 5,
         "chain": 1, "doctor": 1, "qc": 2, "report": 2,
     }
     assert list(model.groups) == [
@@ -114,7 +114,7 @@ def test_rule_flags(model, listing):
     tools = {t["verb"]: t for t in listing["tools"]}
     with_reference = {n for n, t in tools.items() if has_value(t, "REFERENCE_SEQUENCE")}
     with_tmp = {n for n, t in tools.items() if has_value(t, "TMP_DIR")}
-    assert len(with_reference) == 44 and len(with_tmp) == 21
+    assert len(with_reference) == 45 and len(with_tmp) == 22
     for name in tools:
         if name in model.verbs:
             assert model.verbs[name].reference == (name in with_reference), name
@@ -127,6 +127,7 @@ def test_rule_flags(model, listing):
                  "crosscheck-fingerprints", "crosscheck-read-group-fingerprints"):
         assert model.verbs[name].ok_codes == (0, 1)
     assert model.verbs["qc"].ok_codes == (0, 10, 11)
+    assert model.verbs["validate-sam-file"].ok_codes == (0, 1, 2, 3)
     assert model.verbs["chain"].tmp_dir and not model.verbs["qc"].tmp_dir
 
 
@@ -368,7 +369,7 @@ def test_galaxy_exit_codes_per_verb(model):
         "compare-metrics": "1", "compare-s-a-ms": "1", "check-duplicate-marking": "1",
         "lift-over-interval-list": "1",
         "crosscheck-fingerprints": "1", "crosscheck-read-group-fingerprints": "1",
-        "check-terminator-block": "100", "chain": "10|11",
+        "check-terminator-block": "100", "validate-sam-file": "1|2|3", "chain": "10|11",
     }
     for name, verb in model.verbs.items():
         block = galaxy_block(model, name)
@@ -479,7 +480,7 @@ def test_cwl_tools(model):
     from wrappers import cwl
 
     files = cwl.generate(model)
-    assert len(files) == len(model.verbs) == 119
+    assert len(files) == len(model.verbs) == 120
     for name, verb in model.verbs.items():
         text = files[f"cwl/{name}.cwl"]
         lines = text.splitlines()
