@@ -226,8 +226,8 @@ def indels_bam(out, ref):
     pl.read("lead_ins", "p1", 1, "5I45M")
     # ins_then_del: I directly followed by D.
     pl.read("ins_then_del", "p1", 200, "20M2I3D25M")
-    # did: D, I, D in a row; the second D is dropped by Picard's deletion map.
-    pl.read("did", "p1", 400, "10M1D2I3D20M")
+    # did: D, I, D with an M between (Picard refuses D I D with none: ADJACENT_INDEL_IN_CIGAR).
+    pl.read("did", "p1", 400, "10M1D2I2M3D20M")
     # del_site_3: a 3-base D at 1030-1032 over the site planted_sites.vcf.gz holds at 1031.
     pl.read("del_site_3", "p1", 1000, "30M3D30M")
     # ins_lowq: an insertion whose first base is under Q20.
@@ -268,8 +268,9 @@ def flags_bam(out, ref):
 
 def lead_del_bam(out, ref):
     pl = Planter(ref)
-    # 5S then D: the deletion's base before it is a soft-clipped base, offset -1 under BASE_QUALITY.
-    pl.read("lead_del", "p1", 100, "5S3D20M")
+    # A D before any read base: the deletion's offset is -1, which BASE_QUALITY cannot index
+    # (Picard: ArrayIndexOutOfBoundsException). With a clip in front the offset is the clip's.
+    pl.read("lead_del", "p1", 100, "3D20M")
     return pl.write(Path(out) / "lead_del.bam")
 
 

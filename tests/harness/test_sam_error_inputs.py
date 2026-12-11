@@ -208,7 +208,7 @@ def test_flags_bam_has_each_flag(written):
 def test_error_inputs(written):
     out, _ = written
     lead = records(out / "lead_del.bam")[0]
-    assert lead.cigartuples[0][0] == 4 and lead.cigartuples[1][0] == 2
+    assert lead.cigartuples[0][0] == 2
     assert records(out / "noqual.bam")[0].query_qualities is None
     assert len(records(out / "unsorted.bam")) >= 2
 

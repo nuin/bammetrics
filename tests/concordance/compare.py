@@ -74,7 +74,7 @@ from picard_metrics import parse_picard_metrics
 from run_picard import picard_env
 
 # Columns that name a row in failure messages when the file has them.
-KEY_COLUMNS = ("CATEGORY", "PAIR_ORIENTATION", "SAMPLE", "LIBRARY", "READ_GROUP")
+KEY_COLUMNS = ("CATEGORY", "PAIR_ORIENTATION", "SAMPLE", "LIBRARY", "READ_GROUP", "COVARIATE")
 
 
 def run_picard_tool(tool, bam, out, args, output_key="O"):
