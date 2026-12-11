@@ -2647,7 +2647,8 @@ library and the Picard face once registered.
 - When two candidate mates match one read in the overlap set, the first in pileup order is
   taken. This is a departure from Picard's order; no fixture holds two candidates
   (D573).
-- `assertSameDictionary` compares names, lengths and `AN` of the VCF and the BAM. htsjdk
+- `assertSameDictionary` compares names, lengths and `AN` of the reference dictionary, the BAM
+  and each interval list. htsjdk
   compares `M5` in place of the names when both records carry one. No W32 input has a name
   and `M5` that disagree (D584).
 - The reference needs its `.fai`; Picard's walker reads a FASTA without one. A missing `.dict`
