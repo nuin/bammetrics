@@ -763,9 +763,9 @@ def test_open_crashes(picard):
 
 
 def test_w31_outcomes(picard):
-    """The two cases added in Task 5. A CRAM with one container and no EOF container crashes
-    after its last record as c_no_eof does (c_no_eof_small; the infra probe `cram_cut` on another file printed a
-    clean report); a .crai samtools wrote for
+    """The two cases added in Task 5. A small CRAM with every EOF container cut (insert_size.cram ends in two,
+    both removed) crashes after its last record as c_no_eof does (c_no_eof_small; the infra
+    probe `cram_cut` cut one of the two and printed a clean report); a .crai samtools wrote for
     unmapped reads is never read (c_crai_unmapped: `No errors found`, R42)."""
     for case in ("c_no_eof_small", "c_crai_unmapped"):
         codes = [picard[mode][case][0] for mode in MODES]

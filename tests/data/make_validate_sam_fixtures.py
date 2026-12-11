@@ -1136,8 +1136,8 @@ W31_RUNS = [
     ("b_record_err_bad_bai@mo3", "w31/b_record_err_bad_bai/x.bam", "MAX_OUTPUT=3", "INVALID_INDEX_FILE_POINTER", ""),
     ("b_record_err_bad_bai@mo2", "w31/b_record_err_bad_bai/x.bam", "MAX_OUTPUT=2", "", "types with a digit are not listed in rules (as for wave 30)"),
     ("c_order@smv", "w31/c_order/x.cram", "R=w31/ref.fa SKIP_MATE_VALIDATION=true", "RECORD_OUT_OF_ORDER", "crash"),
-    ("c_no_eof_small", "w31/c_no_eof_small/x.cram", "R=w31/ref_100k.fa", "", "clean"),
-    ("c_crai_unmapped", "w31/c_crai_unmapped/x.cram", "R=w31/ref.fa", "", "Picard run in Task 5"),
+    ("c_no_eof_small", "w31/c_no_eof_small/x.cram", "R=w31/ref_100k.fa", "MISSING_READ_GROUP,RECORD_MISSING_READ_GROUP", "crash"),
+    ("c_crai_unmapped", "w31/c_crai_unmapped/x.cram", "R=w31/ref.fa", "", "clean"),
 ]
 
 
@@ -1152,7 +1152,7 @@ DEPARTURES = (
     ("c_21", "SUMMARY", 1, "CRAM 2.1 refused (R39)"),
 )
 
-# The two W31 cases with no Picard run yet (Task 5 adds their reports).
+# The two W31 cases added after the probe runs; W31 Task 5 ran Picard on them.
 NEW_31 = ("c_no_eof_small", "c_crai_unmapped")
 
 

@@ -28,7 +28,7 @@ PROBES_30 = ROOT / ".superpowers" / "sdd" / "w30-validate-sam-2" / "probes"
 PROBES_31 = ROOT / ".superpowers" / "sdd" / "w31-validate-sam-3" / "probes" / "work"
 # The probe directories of wave W31 in the order they were run; a later one wins (out7 over out).
 PROBE_DIRS_31 = ("out", "out3", "out4", "out5", "out6", "out7", "out_lg")
-# The two cases W31 added before their Picard run: no expected file until Task 5.
+# The two cases W31 added after its probe runs: not in the probe outputs, Picard ran them in Task 5.
 NEW_31 = {"c_no_eof_small", "c_crai_unmapped"}
 W31 = CORPUS / "w31"
 # The runs of the W30 probes that are not corpus cases: the three path spellings and the batch.
@@ -211,10 +211,8 @@ def test_expected_copied():
     codes = dict(
         line.split("\t") for line in (expected / "codes.tsv").read_text().splitlines()
     )
-    assert len(codes) == 2 * (len(gen.CASES) - len(NEW_31))
+    assert len(codes) == 2 * len(gen.CASES)
     for name in gen.CASES:
-        if name in NEW_31:
-            continue
         for mode in ("VERBOSE", "SUMMARY"):
             assert (expected / f"{name}.{mode}.txt").is_file(), (name, mode)
             assert codes[f"{name}.{mode}"] in {"-1", "0", "1", "2", "3"}
@@ -229,7 +227,7 @@ def test_expected_rules_match_cases():
     import re
 
     for name, case in gen.CASES.items():
-        if name in NEW_30 or name in NEW_31:
+        if name in NEW_30:
             continue
         text = (CORPUS / "expected" / f"{name}.VERBOSE.txt").read_bytes().decode("latin1")
         found = ",".join(sorted(set(re.findall(r"^(?:ERROR|WARNING)::([A-Z_]+):", text, re.M))))
@@ -316,8 +314,8 @@ def test_w31_new_cases_present():
     for name in NEW_31:
         assert name in gen.CASES and gen.CASES[name].wave == 31, name
         assert (CORPUS / gen.CASES[name].input).is_file(), name
-        assert not (CORPUS / "expected" / f"{name}.VERBOSE.txt").exists(), name
-        assert not (CORPUS / "expected" / f"{name}.SUMMARY.txt").exists(), name
+        assert (CORPUS / "expected" / f"{name}.VERBOSE.txt").is_file(), name
+        assert (CORPUS / "expected" / f"{name}.SUMMARY.txt").is_file(), name
     eof = bytes.fromhex("0f000000ffffffff0fe0454f4600000000010005bdd94f0001000606010001000100ee63014b")
     source = (ROOT / "tests" / "data" / "insert_size.cram").read_bytes()
     assert source.endswith(eof + eof)  # two EOF containers: cutting 38 bytes leaves one

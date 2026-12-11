@@ -14,7 +14,7 @@
 //! every `wave = 31` case that is not in [`IGNORED_UNTIL`] (empty since W31 task 3). Inputs sit in `w31/<case>/`; `departures.tsv` lists the runs where
 //! bammetrics differs from Picard on purpose: its exit status is the row's and
 //! its standard output empty. Every wave 31 case has an expected report: `c_no_eof_small`
-//! exits 255 after its last record (as `c_no_eof`) and `c_crai_unmapped` prints
+//! (every EOF container cut) exits 255 after its last record (as `c_no_eof`) and `c_crai_unmapped` prints
 //! `No errors found` (its `.crai` is never read).
 
 use std::collections::HashMap;
@@ -449,13 +449,10 @@ fn every_wave_31_case() {
             None => skipped.push(case.name.as_str()),
         }
     }
-    for name in &skipped {
-        panic!("{name}: no expected report");
-    }
+    assert!(skipped.is_empty(), "no expected report: {skipped:?}");
     assert!(
         problems.is_empty(),
-        "{passed} wave 31 cases equal Picard ({ignored} ignored, {} skipped); differing:\n{}",
-        skipped.len(),
+        "{passed} wave 31 cases equal Picard ({ignored} ignored); differing:\n{}",
         problems.join("\n")
     );
 }

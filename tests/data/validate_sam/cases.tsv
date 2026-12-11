@@ -367,5 +367,5 @@ c_nm_embed_ref@noref	31	w31/c_nm_embed_ref/x.cram			clean
 b_record_err_bad_bai@mo3	31	w31/b_record_err_bad_bai/x.bam	MAX_OUTPUT=3	INVALID_INDEX_FILE_POINTER	
 b_record_err_bad_bai@mo2	31	w31/b_record_err_bad_bai/x.bam	MAX_OUTPUT=2		types with a digit are not listed in rules (as for wave 30)
 c_order@smv	31	w31/c_order/x.cram	R=w31/ref.fa SKIP_MATE_VALIDATION=true	RECORD_OUT_OF_ORDER	crash
-c_no_eof_small	31	w31/c_no_eof_small/x.cram	R=w31/ref_100k.fa		clean
-c_crai_unmapped	31	w31/c_crai_unmapped/x.cram	R=w31/ref.fa		Picard run in Task 5
+c_no_eof_small	31	w31/c_no_eof_small/x.cram	R=w31/ref_100k.fa	MISSING_READ_GROUP,RECORD_MISSING_READ_GROUP	crash
+c_crai_unmapped	31	w31/c_crai_unmapped/x.cram	R=w31/ref.fa		clean

@@ -1173,11 +1173,11 @@ example's peak (231.5 MiB) rounded up to 256 MiB. The report is the BAM's: 100,0
 |---|---|---|---:|---:|
 | `validate-sam example many sam text fixture` | fixture | 181.2 / 256 | 3.18 | |
 
-Wave W31 rows (0.48.0, 2026-12-10, `ValidateSamFile` part 3, three runs through
+Wave W31 rows (0.48.0, 2026-12-10, `ValidateSamFile` part 3, two runs through
 `benches/memgate.py`, the largest peak shown; no scale row). The row writes
 `many_coordinate.bam` with `tests/data/make_validate_sam_fixtures.py --many 200000`, indexes
 it with `samtools index` and runs the core example `validate_sam` (`MODE=SUMMARY`) with the
-index beside it, in one shell, so the Python generator is in the peak (170.9 to 171.0 MiB).
+index beside it, in one shell, so the Python generator is in the peak (170.9 and 171.0 MiB).
 The example alone, three runs under `/usr/bin/time -l`: 38.1, 38.5 and 38.8 MiB in 0.36 s,
 against 38.0 MiB without the index: the `.bai` of 200,000 records is read whole (a few
 hundred KiB) and each chunk is decoded one record at a time, so the exhaustive check adds
