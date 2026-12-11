@@ -72,6 +72,9 @@ CASES = [
     Case("planted_indels_vcf", "{se}/indels.bam", PL_REF, ["VCF={se}/planted_sites.vcf.gz"]),
     Case("planted_indels_vcf_intervals", "{se}/indels.bam", PL_REF,
          ["VCF={se}/planted_sites.vcf.gz", "INTERVAL_ITERATOR=true"]),
+    Case("planted_adjacent_indels", "{se}/adjacent.bam", PL_REF, ["VALIDATION_STRINGENCY=SILENT"]),
+    Case("planted_adjacent_indels_vcf", "{se}/adjacent.bam", PL_REF,
+         ["VALIDATION_STRINGENCY=SILENT", "VCF={se}/planted_sites.vcf.gz"]),
     Case("planted_flags", "{se}/flags.bam", PL_REF),
     Case("planted_flags_min_q_0", "{se}/flags.bam", PL_REF, ["MIN_BASE_Q=0", "MIN_MAPPING_Q=0"]),
 ]
@@ -110,14 +113,22 @@ ERROR_CASES = [
               "argument."),
     ErrorCase("prior_q_101", FC_BAM, FC_REF, ["PRIOR_Q=101"], None),
     ErrorCase("unsorted_input", "{se}/unsorted.bam", PL_REF, [], "Input BAM must be sorted by coordinate"),
-    ErrorCase("reference_without_dict", "{se}/overlap.bam", "{se}/planted_nodict.fa", [], None),
-    ErrorCase("vcf_without_index", FC_BAM, FC_REF, ["VCF={se}/sites_plain.vcf"], None),
+    ErrorCase("reference_without_dict", "{se}/overlap.bam", "{se}/planted_nodict.fa", [],
+              "java.lang.NullPointerException: Cannot invoke "
+              "\"htsjdk.samtools.SAMSequenceDictionary.assertSameDictionary("
+              "htsjdk.samtools.SAMSequenceDictionary)\" because \"this.sequenceDictionary\" is null"),
+    ErrorCase("vcf_without_index", FC_BAM, FC_REF, ["VCF={se}/sites_plain.vcf"],
+              "An index is required, but none found with file ending .idx, "
+              "for input source: file://{se}/sites_plain.vcf"),
     ErrorCase("vcf_without_index_intervals", FC_BAM, FC_REF,
-              ["VCF={se}/sites_plain.vcf", "INTERVAL_ITERATOR=true"], None),
+              ["VCF={se}/sites_plain.vcf", "INTERVAL_ITERATOR=true"],
+              "java.lang.NullPointerException: Cannot invoke \"htsjdk.variant.vcf.VCFFileReader.close()\" "
+              "because \"this.vcfFileReader\" is null"),
     ErrorCase("leading_deletion_base_quality", "{se}/lead_del.bam", PL_REF, [], None),
     ErrorCase("no_qualities", "{se}/noqual.bam", PL_REF, [], None),
     ErrorCase("missing_vcf", FC_BAM, FC_REF, ["VCF={se}/absent.vcf.gz"], None),
-    ErrorCase("missing_intervals", FC_BAM, FC_REF, ["INTERVALS={se}/absent.interval_list"], None),
+    ErrorCase("missing_intervals", FC_BAM, FC_REF, ["INTERVALS={se}/absent.interval_list"],
+              "Cannot read non-existent file: file://{se}/absent.interval_list"),
 ]
 # `lead_del.bam` fails under BASE_QUALITY alone; every other input fails whatever the directives.
 LEADING_DELETION_ARGS = ["ERROR_METRICS=null", "ERROR_METRICS=ERROR:BASE_QUALITY"]
@@ -138,7 +149,7 @@ def example():
 @pytest.fixture(scope="session")
 def inputs(corpus, exome, tmp_path_factory):
     """The placeholder directories of the cases; writes `sam_error/` when it is absent."""
-    if not (SAM_ERROR / "sites_foundation.vcf.gz").exists():
+    if not (SAM_ERROR / "adjacent.bam").exists():
         sam_error_inputs.write_all(SAM_ERROR, corpus, CORPUS / "t1.bam", exome)
     calls = variant_vcfs.build_all(tmp_path_factory.mktemp("variants"))
     return {"se": str(SAM_ERROR), "fc": str(corpus), "ex": str(exome), "out": str(CORPUS),
@@ -214,8 +225,9 @@ def test_error_parity(case, example, inputs, tmp_path):
     assert ours.returncode != 0, f"the example accepted {case.name}: {ours.stdout[-300:]}"
     assert not list(tmp_path.glob("bammetrics*")), "the example left a file after a failure"
     if case.text:
-        assert case.text in picard.stderr, f"Picard text not found: {picard.stderr[-600:]}"
-        assert case.text in ours.stderr, f"Picard's text is missing from: {ours.stderr[-600:]}"
+        text = resolve(case.text, inputs)
+        assert text in picard.stderr, f"Picard text not found: {picard.stderr[-600:]}"
+        assert text in ours.stderr, f"Picard's text is missing from: {ours.stderr[-600:]}"
     RESULTS.append((f"sam_error_metrics/error/{case.name}", 1, 1, f"exit {ours.returncode}"))
 
 
@@ -251,6 +263,7 @@ def test_inputs_reach_every_counter():
         ("planted_overlap", ".overlapping_error_by_all", "NUM_THREE_WAYS_DISAGREEMENT"),
         ("planted_indels", ".indel_error_by_all", "NUM_INSERTIONS"),
         ("planted_indels", ".indel_error_by_all", "NUM_DELETIONS"),
+        ("planted_adjacent_indels", ".indel_error_by_all", "NUM_DELETIONS"),
         ("foundation", ".error_by_all", "ERROR_BASES"),
         ("foundation_ref_n", ".error_by_ref_base", "TOTAL_BASES"),
     ]

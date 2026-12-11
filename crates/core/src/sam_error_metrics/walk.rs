@@ -89,6 +89,15 @@ pub fn check_index(path: &Path) -> Result<()> {
     )))
 }
 
+/// What Picard 3.5.0 prints when the VCF of an `INTERVAL_ITERATOR` run has no index.
+fn query_refusal() -> Error {
+    Error::Metric(
+        "java.lang.NullPointerException: Cannot invoke \"htsjdk.variant.vcf.VCFFileReader.close()\" \
+         because \"this.vcfFileReader\" is null"
+            .to_string(),
+    )
+}
+
 /// The variant source of the walk.
 pub enum VcfSkip {
     None,
@@ -103,7 +112,11 @@ impl VcfSkip {
         let Some(path) = path else {
             return Ok(VcfSkip::None);
         };
-        check_index(path)?;
+        if let Err(error) = check_index(path) {
+            // With INTERVAL_ITERATOR the TribbleException is swallowed and the
+            // `finally` closes a reader that was never made.
+            return Err(if query { query_refusal() } else { error });
+        }
         let reader = SiteReader::open(path, MAX_LINE_BYTES, u64::MAX, u64::MAX)?;
         let index: HashMap<String, usize> = contigs
             .iter()

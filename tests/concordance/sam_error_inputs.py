@@ -226,7 +226,7 @@ def indels_bam(out, ref):
     pl.read("lead_ins", "p1", 1, "5I45M")
     # ins_then_del: I directly followed by D.
     pl.read("ins_then_del", "p1", 200, "20M2I3D25M")
-    # did: D, I, D with an M between (Picard refuses D I D with none: ADJACENT_INDEL_IN_CIGAR).
+    # did: D, I, D with 2M between, so the second D is over one base from the first.
     pl.read("did", "p1", 400, "10M1D2I2M3D20M")
     # del_site_3: a 3-base D at 1030-1032 over the site planted_sites.vcf.gz holds at 1031.
     pl.read("del_site_3", "p1", 1000, "30M3D30M")
@@ -248,6 +248,14 @@ def indels_bam(out, ref):
     pl.read("long_del", "p2", 3300, "20M12D20M")
     pl.read("ins_mismatch", "p2", 3600, "20M3I23M", edits={25: NEXT[p("p2", 3622)]})
     return pl.write(Path(out) / "indels.bam")
+
+
+def adjacent_bam(out, ref):
+    """D I D with no M between: Picard flags ADJACENT_INDEL_IN_CIGAR, so runs use SILENT."""
+    pl = Planter(ref)
+    pl.read("did_adjacent", "p1", 400, "10M1D2I3D20M")
+    pl.read("did_adjacent_rev", "p2", 800, "10M2D3I1D20M", flag=16)
+    return pl.write(Path(out) / "adjacent.bam")
 
 
 def flags_bam(out, ref):
@@ -292,7 +300,7 @@ def planted_bams(out, ref):
     """name -> path of the six planted BAMs, written into `out`."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    return {"overlap": overlap_bam(out, ref), "indels": indels_bam(out, ref),
+    return {"overlap": overlap_bam(out, ref), "indels": indels_bam(out, ref), "adjacent": adjacent_bam(out, ref),
             "flags": flags_bam(out, ref), "lead_del": lead_del_bam(out, ref),
             "noqual": noqual_bam(out, ref), "unsorted": unsorted_bam(out, ref)}
 
