@@ -32,6 +32,7 @@
 
 pub mod cram_input;
 pub mod header;
+pub mod index;
 pub mod mates;
 pub mod options;
 pub mod reader;
@@ -334,6 +335,8 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
         reference,
         bisulfite: opts.bisulfite,
     };
+    let bam = matches!(input, Input::Bam(_));
+    let dictionary = steps.dictionary.clone();
     let walked = match input {
         Input::Bam(mut reader) => walk(&mut steps, &mut reader, &mut report),
         Input::Sam(mut reader) => walk(&mut steps, &mut reader, &mut report),
@@ -341,14 +344,34 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
             cram_input::walk_cram(input, opts.reference.as_deref(), &mut steps, &mut report)
         }
     };
-    match walked.map_err(unwritten)? {
-        Walked::Crashed(message) => Ok(Outcome::crashed(message)),
-        Walked::TreeBin => Err(Error::Metric(mates::TREE_BIN.to_owned())),
-        Walked::Finished(stopped) => Ok(Outcome {
-            status: report.finish(stopped).map_err(unwritten)?,
-            crash: None,
-        }),
-    }
+    let stopped = match walked.map_err(unwritten)? {
+        Walked::Crashed(message) => return Ok(Outcome::crashed(message)),
+        Walked::TreeBin => return Err(Error::Metric(mates::TREE_BIN.to_owned())),
+        Walked::Finished(stopped) => stopped,
+    };
+    // `exhaustivelyTestIndex` (SamFileValidator 240 to 250, R35): after the
+    // pairs, only when nothing stopped the run; `doWork` sets `VALIDATE_INDEX`
+    // false for SAM text and CRAM. Its `addError` may raise the stop.
+    let stopped = match stopped {
+        None if bam && opts.validate_index => match index::find(&opts.input) {
+            Some((path, kind)) => match index::check(&opts.input, &path, kind, &dictionary) {
+                Ok(Some(message)) => report
+                    .add(ValidationError::new(
+                        Type::INVALID_INDEX_FILE_POINTER,
+                        message,
+                    ))
+                    .map_err(unwritten)?,
+                Ok(None) => None,
+                Err(crash) => return Ok(Outcome::crashed(crash.message)),
+            },
+            None => None,
+        },
+        stopped => stopped,
+    };
+    Ok(Outcome {
+        status: report.finish(stopped).map_err(unwritten)?,
+        crash: None,
+    })
 }
 
 /// How `validateSamFile` ended.

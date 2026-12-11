@@ -816,6 +816,54 @@ impl Reader {
         Ok((reader, opened))
     }
 
+    /// The BAM at `path` read again at virtual offsets, for the index check
+    /// (W31, R38): no header read, every block's CRC checked, as the stream
+    /// `BAMFileReader` hands `BamIndexValidator` after the walk. The file name
+    /// of the messages is `java::absolute_path`.
+    pub(crate) fn at_pointers(path: &Path, dictionary: Dictionary) -> std::io::Result<Reader> {
+        let file = File::open(path)?;
+        let absolute = crate::java::absolute_path(path);
+        let mut stream = Bgzf::new(BufReader::new(file), absolute.clone());
+        stream.check_crcs();
+        Ok(Reader {
+            stream,
+            file: absolute,
+            dictionary,
+            held: None,
+            started: true,
+            done: false,
+            count: 0,
+        })
+    }
+
+    /// `BlockCompressedInputStream.seek`: the exception's own message.
+    pub(crate) fn seek(&mut self, vfp: u64) -> std::result::Result<(), String> {
+        self.stream.seek(vfp).map_err(|thrown| match thrown {
+            Thrown::Eof(m)
+            | Thrown::Truncated(m)
+            | Thrown::Format(m)
+            | Thrown::Io(m)
+            | Thrown::Other(m) => m,
+        })
+    }
+
+    /// `getFilePointer`.
+    pub(crate) fn file_pointer(&self) -> u64 {
+        self.stream.file_pointer()
+    }
+
+    /// `BAMRecordCodec.decode` at the stream's position: true for a record,
+    /// false at the end of the records, else the message Picard prints. The
+    /// variable part of the record is read and dropped 1 MiB at a time, so a
+    /// `block_size` the file does not back costs no memory and still gives
+    /// `Premature EOF` with the bytes the file held.
+    pub(crate) fn decode_at(&mut self) -> std::result::Result<bool, String> {
+        match self.decode_with(false) {
+            Ok(record) => Ok(record.is_some()),
+            Err(thrown) => Err(self.message(thrown)),
+        }
+    }
+
     /// The records handed on so far: Picard's `progress.getCount()` when an
     /// [`Event::FormatError`] comes.
     pub fn count(&self) -> u64 {
@@ -903,8 +951,33 @@ impl Reader {
         Ok(i32::from_le_bytes(self.read_fixed::<4>()?))
     }
 
+    /// `BinaryCodec.readBytes` of `len` bytes that are dropped, read
+    /// [`READ_STEP`] at a time into one buffer.
+    fn skip_bytes(&mut self, len: usize) -> std::result::Result<(), Thrown> {
+        let mut buffer = vec![0; len.min(READ_STEP)];
+        let mut got = 0;
+        while got < len {
+            let step = (len - got).min(READ_STEP);
+            match self.stream.read(&mut buffer[..step])? {
+                Some(n) => got += n,
+                None => {
+                    return Err(Thrown::Eof(self.codec_message(&format!(
+                        "Premature EOF. Expected {len} but only received {got}"
+                    ))));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// `BAMRecordCodec.decode` and the `BAMRecord` constructor's reference checks.
     fn decode(&mut self) -> std::result::Result<Option<LenientRecord>, Thrown> {
+        self.decode_with(true)
+    }
+
+    /// [`Reader::decode`]; without `keep` the record holds its fixed fields
+    /// only and the rest is read past.
+    fn decode_with(&mut self, keep: bool) -> std::result::Result<Option<LenientRecord>, Thrown> {
         let block_size = match self.read_i32() {
             Ok(size) => size,
             Err(Thrown::Eof(_)) => return Ok(None),
@@ -922,9 +995,13 @@ impl Reader {
             self.read_bytes(width, &mut field)?;
             body.extend_from_slice(&field);
         }
-        let mut rest = Vec::new();
-        self.read_bytes(block_size as usize - FIXED_BYTES, &mut rest)?;
-        body.extend_from_slice(&rest);
+        if keep {
+            let mut rest = Vec::new();
+            self.read_bytes(block_size as usize - FIXED_BYTES, &mut rest)?;
+            body.extend_from_slice(&rest);
+        } else {
+            self.skip_bytes(block_size as usize - FIXED_BYTES)?;
+        }
         let record = LenientRecord { body };
         for index in [record.ref_id(), record.mate_ref_id()] {
             if index != -1 && self.dictionary.name(index).is_none() {
@@ -1028,4 +1105,4 @@ fn latin1(bytes: &[u8]) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

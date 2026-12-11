@@ -8,7 +8,7 @@ use crate::validate_sam::testing::{Breaker, Fields, RawBam, reg2bin, tag_z};
 #[global_allocator]
 static ALLOCATOR: Largest = Largest;
 
-struct Largest;
+pub(crate) struct Largest;
 
 std::thread_local! {
     static WATCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -23,7 +23,7 @@ impl Largest {
     }
 
     /// `run`'s result and the largest single allocation made on this thread during it.
-    fn watch<T>(run: impl FnOnce() -> T) -> (T, usize) {
+    pub(crate) fn watch<T>(run: impl FnOnce() -> T) -> (T, usize) {
         LARGEST.with(|largest| largest.set(0));
         WATCHING.with(|watching| watching.set(true));
         let out = run();

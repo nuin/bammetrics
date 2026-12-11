@@ -9,8 +9,12 @@
 //! the run. The CRC is checked only once [`Bgzf::check_crcs`] is called:
 //! `BAMFileReader` reads the header before `enableCrcChecking`, so the blocks
 //! the header read pulled are never checked (probes `badcrc`, `badcrc_hdr`).
+//!
+//! [`Bgzf::seek`] and [`Bgzf::file_pointer`] are `seek` and `getFilePointer`
+//! (W31, R38), for the index check: the block read last is kept with its
+//! address and compressed size, and reused when a seek names its address.
 
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 
 use zlib_rs::{Inflate, InflateFlush, Status};
 
@@ -37,6 +41,15 @@ pub(super) struct Bgzf<R> {
     compressed: Vec<u8>,
     inflate: Inflate,
     check_crcs: bool,
+    /// `mCurrentBlock != null`: a block was read (or failed to be).
+    has_block: bool,
+    /// `mBlockAddress` and `mBlockCompressedSize` of the block held.
+    address: u64,
+    compressed_size: u64,
+    /// `mStreamOffset`: the file offset of the next block read.
+    stream_offset: u64,
+    /// The file's length, read at the first `eof()`.
+    length: Option<u64>,
 }
 
 impl<R: Read> Bgzf<R> {
@@ -49,6 +62,11 @@ impl<R: Read> Bgzf<R> {
             compressed: vec![0; MAX_BLOCK_BYTES],
             inflate: Inflate::new(false, 15),
             check_crcs: false,
+            has_block: false,
+            address: 0,
+            compressed_size: 0,
+            stream_offset: 0,
+            length: None,
         }
     }
 
@@ -107,7 +125,12 @@ impl<R: Read> Bgzf<R> {
     fn read_block(&mut self) -> Result<(), Thrown> {
         self.block.clear();
         self.at = 0;
+        self.has_block = true;
+        self.address = self.stream_offset;
+        self.compressed_size = 0;
         let header = self.fill(0, HEADER_BYTES)?;
+        self.stream_offset += header as u64;
+        self.compressed_size = header as u64;
         if header == 0 {
             return Ok(());
         }
@@ -121,6 +144,7 @@ impl<R: Read> Bgzf<R> {
             self.compressed[16],
             self.compressed[17],
         ])) + 1;
+        self.compressed_size = length as u64;
         if length < HEADER_BYTES {
             return Err(Thrown::Io(format!(
                 "Unexpected compressed block length: {length} for {}",
@@ -128,7 +152,9 @@ impl<R: Read> Bgzf<R> {
             )));
         }
         let rest = length - HEADER_BYTES;
-        if self.fill(HEADER_BYTES, rest)? != rest {
+        let got = self.fill(HEADER_BYTES, rest)?;
+        self.stream_offset += got as u64;
+        if got != rest {
             return Err(Thrown::Truncated(format!(
                 "Premature end of file: {}",
                 self.source
@@ -199,6 +225,75 @@ impl<R: Read> Bgzf<R> {
             return Err(Thrown::Format("CRC mismatch".to_owned()));
         }
         Ok(())
+    }
+}
+
+impl<R: Read + Seek> Bgzf<R> {
+    /// `seek(pos)`: the block at the address of `vfp`, the one held when the
+    /// address is its own, else read anew. An `IOException` stored in the
+    /// block read (a cut header, a bad length, a block cut short, a read
+    /// error) is dropped, as `nextBlock` drops it, and `available()` reads
+    /// the block after; an exception out of the inflate leaves at once. An
+    /// offset past the block's bytes, or at their end when the file goes
+    /// on, is `Invalid file pointer`.
+    pub(super) fn seek(&mut self, vfp: u64) -> Result<(), Thrown> {
+        let address = vfp >> 16;
+        let offset = (vfp & 0xFFFF) as usize;
+        let available = if self.has_block && self.address == address {
+            self.block.len()
+        } else {
+            self.inner
+                .seek(SeekFrom::Start(address))
+                .map_err(|e| Thrown::Io(e.to_string()))?;
+            self.stream_offset = address;
+            match self.read_block() {
+                Ok(()) | Err(Thrown::Io(_) | Thrown::Truncated(_)) => {}
+                Err(thrown) => return Err(thrown),
+            }
+            self.at = 0;
+            self.available()?
+        };
+        if offset > available || (offset == available && !self.eof()?) {
+            return Err(Thrown::Io(format!(
+                "Invalid file pointer: {} for {}",
+                vfp as i64, self.source
+            )));
+        }
+        self.at = offset;
+        Ok(())
+    }
+
+    /// `eof()`: the file read to its end, or only the 28-byte end-of-file
+    /// block left after the block held.
+    fn eof(&mut self) -> Result<bool, Thrown> {
+        let length = match self.length {
+            Some(length) => length,
+            None => {
+                let io = |e: std::io::Error| Thrown::Io(e.to_string());
+                let length = self.inner.seek(SeekFrom::End(0)).map_err(io)?;
+                self.inner
+                    .seek(SeekFrom::Start(self.stream_offset))
+                    .map_err(io)?;
+                self.length = Some(length);
+                length
+            }
+        };
+        Ok(self.stream_offset == length
+            || length as i64 - (self.address + self.compressed_size) as i64 == 28)
+    }
+}
+
+impl<R> Bgzf<R> {
+    /// `getFilePointer()`: the start of the next block once the block held
+    /// is read to its end.
+    pub(super) fn file_pointer(&self) -> u64 {
+        if !self.has_block {
+            return 0;
+        }
+        if self.at > 0 && self.at == self.block.len() {
+            return (self.address + self.compressed_size) << 16;
+        }
+        (self.address << 16) | self.at as u64
     }
 }
 

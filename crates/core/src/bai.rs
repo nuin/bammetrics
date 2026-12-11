@@ -62,7 +62,7 @@
 
 use std::io::{self, Read, Write};
 
-mod csi;
+pub(crate) mod csi;
 mod header;
 mod indexer;
 #[cfg(test)]
