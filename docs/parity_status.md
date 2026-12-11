@@ -1,6 +1,6 @@
-# Picard parity status at 0.48.0
+# Picard parity status at 0.49.0
 
-This page is the state of the Picard port at 0.48.0 for a maintainer. It is a snapshot of branch w31/validate-sam-3. Recount with the commands in section 6 before quoting a number.
+This page is the state of the Picard port at 0.49.0 for a maintainer. It is a snapshot of branch w31/validate-sam-3. Recount with the commands in section 6 before quoting a number.
 
 ## 1. Summary
 
@@ -209,7 +209,7 @@ Each wave runs under the base gate: fmt, clippy, tests, golden, concordance, rou
 |---|---|---|---|---|---|---|
 | W30 | 0.47.0 (planned 0.48.0) | ValidateSamFile, part 2 | W29 | A | Each header, RG, PG, sort and tag message equal | Done: 146 broken files in `tests/data/validate_sam`, 270 cases equal Picard. |
 | W31 | 0.48.0 (planned 0.49.0) | ValidateSamFile, part 3 | W30 | A | About 70 rules covered; rules 3.5.0 cannot trigger listed | Done: 82 broken CRAM, BAM-index and SAM-text inputs in `tests/data/validate_sam/w31`, 100 cases, all 370 equal Picard; 60 of 68 types fixtured, 8 listed as unreachable. Tool 114. |
-| W32 | 0.50.0 | CollectSamErrorMetrics, part 1 | W17 | A | 5 stratifier files equal | Exists: corpus, `variant_vcfs.py`. Needs an indexed VCF. |
+| W32 | 0.49.0 (planned 0.50.0) | CollectSamErrorMetrics, part 1 | W17 | A | 5 stratifier files equal | Exists: corpus, `variant_vcfs.py`. Needs an indexed VCF. |
 | W33 | 0.51.0 | CollectSamErrorMetrics, part 2 | W32 | A | Every stratifier equal | As W32. docs/04 lists about 30 stratifiers. |
 | W34 | 0.52.0 | BaitDesigner, CollectQualityYieldMetricsFlow (2) | W12 | A for BaitDesigner, D for Flow | BaitDesigner equal; Flow labelled best effort | Missing: any public Ultima BAM; soft-masked reference (made). |
 | W35 | 0.53.0 | CheckIlluminaDirectory, CollectIlluminaLaneMetrics, CollectHiSeqXPfFailMetrics (3) | W11 | A on fetched fixtures, D otherwise | Tier A where fixtures exist; CBCL without a fixture best effort | Missing: any run folder, BCL, CBCL, filter, locs, RunInfo.xml, InterOp file. Spike on Picard 3.5.0 testdata and nf-core bcl data. |

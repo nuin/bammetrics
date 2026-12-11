@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.0
+
+Wave W32: CollectSamErrorMetrics part 1 (pileup sink, error core, five stratifiers, through a core example). Tool count stays 114.
+
 ## 0.48.0
 
 Wave W31: ValidateSamFile part 3, CRAM input and its rules, the index check, the remaining options and registration as tool 114 (verb `validate-sam-file`, Python `validate_sam_file`, Picard exit codes 0 to 3 and 255). 114 tools. Decisions D549 to D565 in docs/07.
