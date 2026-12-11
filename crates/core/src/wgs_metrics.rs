@@ -390,7 +390,7 @@ impl Sink<BaseEntry> for ClassicSink {
         self.names.reset(entries.len());
         let (mut pileup, mut unfiltered) = (0usize, 0usize);
         for (index, entry) in entries.iter().enumerate() {
-            let quality = entry.read.quality(entry.offset)?;
+            let quality = entry.read.quality(entry.index())?;
             if quality <= 2 {
                 self.counts.excluded_baseq += 1;
                 continue;
@@ -400,7 +400,7 @@ impl Sink<BaseEntry> for ClassicSink {
                 unfiltered += 1;
             }
             if i32::from(quality) < self.counts.minimum_base_quality
-                || is_no_call(entry.read.base(entry.offset)?)
+                || is_no_call(entry.read.base(entry.index())?)
             {
                 self.counts.excluded_baseq += 1;
                 continue;
@@ -1062,6 +1062,7 @@ mod tests {
             flags: Default::default(),
             read_group: None,
             original_qualities: None,
+            detail: None,
         });
         let event = EdgeEntry {
             read,

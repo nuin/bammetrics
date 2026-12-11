@@ -795,8 +795,13 @@ fn quality_above_100() {
         flags: Default::default(),
         read_group: Some(0),
         original_qualities: None,
+        detail: None,
     });
-    let entry = BaseEntry { read, offset: 0 };
+    let entry = BaseEntry {
+        read,
+        offset: 0,
+        kind: crate::locus::EntryKind::Match,
+    };
     let error = sink
         .locus(0, 100, &[entry], &[], false, 0)
         .unwrap_err()

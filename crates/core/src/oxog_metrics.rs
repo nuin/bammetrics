@@ -404,13 +404,13 @@ impl OxoGSink {
         for entry in entries {
             let read = &entry.read;
             let original = if self.use_oq {
-                read.original_quality(entry.offset)?
+                read.original_quality(entry.index())?
             } else {
                 None
             };
             let quality = match original {
                 Some(q) => q,
-                None => read.quality(entry.offset)?,
+                None => read.quality(entry.index())?,
             };
             if i32::from(quality) < self.minimum_quality_score {
                 continue;
@@ -423,7 +423,7 @@ impl OxoGSink {
                         "no read group in the header (Picard fails with a NullPointerException)",
                     )
                 })?;
-            let base = read.base(entry.offset)?;
+            let base = read.base(entry.index())?;
             let as_read = if read.flags.is_reverse_complemented() {
                 complement(base)
             } else {

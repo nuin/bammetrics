@@ -35,6 +35,29 @@
 //! supplementary and duplicate records and those under its MAPQ cutoff,
 //! keeps non-PF reads, emits uncovered loci, decodes each read's `RG` and
 //! needs no reference ([`Engine::with_reference`] with `None`).
+//!
+//! `CollectSamErrorMetrics` ([`Setup::SamError`], Picard 3.5.0
+//! `createSamLocusAndReferenceIterator`, lines 437 to 476) builds
+//! `SamLocusIterator` with `setIncludeIndels(true)`,
+//! `setEmitUncoveredLoci(false)`, the MAPQ cutoff and
+//! `setQualityScoreCutoff(MIN_BASE_Q)`, and the default filters
+//! `SecondaryOrSupplementaryFilter` and `DuplicateReadFilter`; non-PF reads
+//! stay. htsjdk 5.0.0 `SamLocusIterator.accumulateSamRecord` (lines 87 to
+//! 114) enters an aligned base only when the cutoff is 0, the read has no
+//! qualities, or its quality as a Java `byte` is at least the cutoff, so the
+//! cutoff lives in [`Classic`], where a dropped base is also absent from the
+//! locus a sink later reads. `accumulateIndels` (lines 122 to 156) adds
+//! insertion entries at the locus before the `I` (offset of the first
+//! inserted base, kept when that base passes the cutoff) and one deletion
+//! entry per deleted locus (offset of the base before, -1 for a `D` before
+//! the first read base, no quality test). `prepareAccumulatorForRecord`
+//! (lines 158 to 177) puts a locus at `start - 1` in front of a read whose
+//! CIGAR starts with `I` when no pending locus holds it; at position 1 that
+//! is position 0, whose reference base `SamLocusAndReferenceIterator.next`
+//! (lines 79 to 90) gives as `-`. One entry vector per locus holds the three
+//! kinds ([`EntryKind`]); `LocusInfo.isEmpty` counts all three, as the
+//! empty-locus drop here does, and a sink walks matches, then deletions,
+//! then insertions, as Picard's `addLocusBases` does.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -42,6 +65,7 @@ use std::sync::Arc;
 use noodles::bam;
 use noodles::sam;
 use noodles::sam::alignment::record::Flags;
+use noodles::sam::alignment::record::cigar::op::Kind;
 use noodles::sam::alignment::record::data::field::{Tag, Value};
 use noodles::sam::header::record::value::map::header::tag::SORT_ORDER;
 
@@ -80,6 +104,25 @@ pub struct Read {
     /// `OQ` as Java bytes, when the tag is present and not empty and the
     /// run decodes tags.
     pub original_qualities: Option<Box<[i8]>>,
+    /// What [`Setup::SamError`] needs beyond the pileup; `None` under every
+    /// other setup.
+    pub detail: Option<Box<ReadDetail>>,
+}
+
+/// The fields of a record `CollectSamErrorMetrics` reads beyond the
+/// pileup: the CIGAR (`getIndelElement`, the indel walk), the mate fields
+/// of `areReadsMates`, and the record's content as one byte string, which
+/// stands for `SAMRecord.equals` in the deletion map.
+#[derive(Debug)]
+pub struct ReadDetail {
+    pub cigar: Vec<(Kind, u32)>,
+    /// `getMateAlignmentStart`: 1-based, 0 when unset.
+    pub mate_start: i64,
+    /// `getMateReferenceIndex`: -1 for `*`.
+    pub mate_reference: i64,
+    /// The BAM record bytes with the bin field 0: equal for two records
+    /// `SAMRecord.equals` calls equal.
+    pub raw: Arc<[u8]>,
 }
 
 impl Read {
@@ -309,21 +352,149 @@ pub trait Piler {
         acc: &mut VecDeque<Locus<Self::Entry>>,
         contig: usize,
         read: &Arc<Read>,
+        setup: Setup,
     ) -> Result<()>;
 }
 
+/// `AbstractRecordAndOffset.AlignmentType`. Every entry of a setup other
+/// than [`Setup::SamError`] is a `Match`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryKind {
+    Match,
+    Deletion,
+    Insertion,
+}
+
 /// `SamLocusIterator.RecordAndOffset`: a read and the offset of its base
-/// at the locus.
+/// at the locus. A deletion's offset is that of the base before it, -1 for
+/// a deletion before the first read base; an insertion's that of its first
+/// inserted base.
 #[derive(Clone, Debug)]
 pub struct BaseEntry {
     pub read: Arc<Read>,
-    pub offset: usize,
+    pub offset: i32,
+    pub kind: EntryKind,
+}
+
+impl BaseEntry {
+    /// The offset as an index into the read; -1 becomes an index past any
+    /// read, so a lookup fails as Java's array access does.
+    pub fn index(&self) -> usize {
+        usize::try_from(self.offset).unwrap_or(usize::MAX)
+    }
 }
 
 /// `SamLocusIterator`: every aligned base of a record (M, = and X) goes to
-/// its locus.
+/// its locus. Under [`Setup::SamError`] the iterator also has
+/// `setQualityScoreCutoff`, `setIncludeIndels(true)` and the locus before
+/// a leading insertion (see [`Classic::accumulate_indels`]).
 #[derive(Debug, Default)]
 pub struct Classic;
+
+/// `AbstractLocusIterator.startWithInsertion`: the first CIGAR operation
+/// that is an `I` or consumes the reference is an `I`.
+fn starts_with_insertion(cigar: &[(Kind, u32)]) -> bool {
+    for &(kind, _) in cigar {
+        if kind == Kind::Insertion {
+            return true;
+        }
+        if kind.consumes_reference() {
+            break;
+        }
+    }
+    false
+}
+
+/// `qualityScoreCutoff` as `accumulateSamRecord` and `accumulateIndels`
+/// apply it: a cutoff of 0 or a read without qualities passes every base;
+/// otherwise the stored quality as a Java `byte` (128 and up negative)
+/// against the `int` cutoff. An offset past the qualities fails as Java's
+/// array access does.
+fn passes_cutoff(read: &Read, offset: usize, cutoff: i32) -> Result<bool> {
+    if cutoff == 0 || read.qualities.is_empty() {
+        return Ok(true);
+    }
+    Ok(i32::from(read.quality(offset)?) >= cutoff)
+}
+
+fn out_of_order(read: &Read) -> Error {
+    Error::Usage(format!(
+        "record {} is out of order: the input must be coordinate sorted",
+        String::from_utf8_lossy(&read.name)
+    ))
+}
+
+impl Classic {
+    /// `SamLocusIterator.accumulateIndels` (htsjdk 5.0.0 lines 122 to 156):
+    /// walk the CIGAR with `readBase` (read offset) and `baseAccIndex`
+    /// (accumulator index of the next reference base). An `I` adds one
+    /// insertion entry at the locus before it (`baseAccIndex - 1`), offset
+    /// `readBase`, when its first inserted base passes the cutoff; `readBase`
+    /// moves past it either way. A `D` adds one deletion entry at each
+    /// deleted locus, offset `readBase - 1`, with no quality test. Every
+    /// other operation moves by what it consumes.
+    fn accumulate_indels(
+        acc: &mut VecDeque<Locus<BaseEntry>>,
+        read: &Arc<Read>,
+        cigar: &[(Kind, u32)],
+        cutoff: i32,
+    ) -> Result<()> {
+        let front = acc.front().map_or(read.start, |f| f.position);
+        let mut read_base: i64 = 0;
+        let mut acc_index = read.start - front;
+        let slot = |acc: &mut VecDeque<Locus<BaseEntry>>, index: i64, entry: BaseEntry| {
+            let at = usize::try_from(index)
+                .ok()
+                .filter(|&i| i < acc.len())
+                .ok_or_else(|| out_of_order(read))?;
+            acc[at].entries.push(entry);
+            Ok::<(), Error>(())
+        };
+        for &(kind, len) in cigar {
+            let len = i64::from(len);
+            match kind {
+                Kind::Insertion => {
+                    let offset = usize::try_from(read_base).unwrap_or(usize::MAX);
+                    if passes_cutoff(read, offset, cutoff)? {
+                        slot(
+                            acc,
+                            acc_index - 1,
+                            BaseEntry {
+                                read: Arc::clone(read),
+                                offset: read_base as i32,
+                                kind: EntryKind::Insertion,
+                            },
+                        )?;
+                    }
+                    read_base += len;
+                }
+                Kind::Deletion => {
+                    for i in 0..len {
+                        slot(
+                            acc,
+                            acc_index + i,
+                            BaseEntry {
+                                read: Arc::clone(read),
+                                offset: (read_base - 1) as i32,
+                                kind: EntryKind::Deletion,
+                            },
+                        )?;
+                    }
+                    acc_index += len;
+                }
+                _ => {
+                    if kind.consumes_read() {
+                        read_base += len;
+                    }
+                    if kind.consumes_reference() {
+                        acc_index += len;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
 
 impl Piler for Classic {
     type Entry = BaseEntry;
@@ -333,7 +504,27 @@ impl Piler for Classic {
         acc: &mut VecDeque<Locus<BaseEntry>>,
         contig: usize,
         read: &Arc<Read>,
+        setup: Setup,
     ) -> Result<()> {
+        let sam_error = match (setup, read.detail.as_deref()) {
+            (Setup::SamError { min_base_quality }, Some(detail)) => {
+                Some((min_base_quality, detail))
+            }
+            _ => None,
+        };
+        // A CIGAR that starts with an insertion gets the locus before the
+        // alignment start, when no pending locus holds it
+        // (prepareAccumulatorForRecord, htsjdk lines 164 to 169).
+        if let Some((_, detail)) = sam_error
+            && starts_with_insertion(&detail.cigar)
+            && acc.front().is_none_or(|f| f.position == read.start)
+        {
+            acc.push_front(Locus {
+                contig,
+                position: read.start - 1,
+                entries: Vec::new(),
+            });
+        }
         // prepareAccumulatorForRecord: loci up to the alignment end.
         let alignment_length = read.end - read.start;
         let index_of_start = acc.front().map_or(0, |f| read.start - f.position);
@@ -346,23 +537,27 @@ impl Piler for Classic {
             });
         }
         let front = acc.front().map_or(read.start, |f| f.position);
+        let cutoff = sam_error.map_or(0, |(min, _)| min);
         for block in &read.blocks {
             let block_index = block.reference_start - front;
             for i in 0..block.length {
                 let index = usize::try_from(block_index + i as i64)
                     .ok()
                     .filter(|&i| i < acc.len())
-                    .ok_or_else(|| {
-                        Error::Usage(format!(
-                            "record {} is out of order: the input must be coordinate sorted",
-                            String::from_utf8_lossy(&read.name)
-                        ))
-                    })?;
+                    .ok_or_else(|| out_of_order(read))?;
+                let offset = block.read_start - 1 + i;
+                if !passes_cutoff(read, offset, cutoff)? {
+                    continue;
+                }
                 acc[index].entries.push(BaseEntry {
                     read: Arc::clone(read),
-                    offset: block.read_start - 1 + i,
+                    offset: offset as i32,
+                    kind: EntryKind::Match,
                 });
             }
+        }
+        if let Some((min, detail)) = sam_error {
+            Self::accumulate_indels(acc, read, &detail.cigar, min)?;
         }
         Ok(())
     }
@@ -485,6 +680,7 @@ impl Piler for Edge {
         acc: &mut VecDeque<Locus<EdgeEntry>>,
         contig: usize,
         read: &Arc<Read>,
+        _setup: Setup,
     ) -> Result<()> {
         let clip = match self.intervals.as_mut() {
             Some(intervals) => !Self::current_contains(intervals, contig, read),
@@ -611,6 +807,11 @@ pub enum Setup {
     /// the two filters give way to `SecondaryAlignmentFilter` alone, so
     /// duplicates and supplementary records count.
     Fingerprint { allow_duplicates: bool },
+    /// `CollectSamErrorMetrics`' `SamLocusIterator`: the filters of
+    /// `Fingerprint { allow_duplicates: false }`, covered loci only, the
+    /// base-quality cutoff `MIN_BASE_Q` applied while piling, insertion and
+    /// deletion entries, and a [`ReadDetail`] on each read.
+    SamError { min_base_quality: i32 },
 }
 
 /// The check of the `AbstractLocusIterator` constructor: a header sort
@@ -736,6 +937,10 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
                 drop_duplicates: !allow_duplicates,
                 ..Filters::new(settings.minimum_mapping_quality, true)
             },
+            Setup::SamError { .. } => Filters {
+                adapter_filter: false,
+                ..Filters::new(settings.minimum_mapping_quality, true)
+            },
         };
         let read_groups = matches!(
             settings.setup,
@@ -801,6 +1006,11 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
     /// Emit one locus (`processFile` body) and advance the `STOP_AFTER` count.
     fn emit(&mut self, contig: usize, pos: i64, entries: &[P::Entry]) -> Result<()> {
         let (bases, reference_n) = match &mut self.reference {
+            // `SamLocusAndReferenceIterator`: the locus before a read that
+            // starts with an insertion at position 1 has the reference base
+            // `-` (BASE_BEFORE_REFERENCE_START), which is no no-call. Only
+            // [`Setup::SamError`] makes such a locus.
+            Some(reference) if pos == 0 => (reference.contig(contig)?, false),
             Some(reference) => {
                 let bases = reference.contig(contig)?;
                 let base = usize::try_from(pos - 1)
@@ -974,6 +1184,10 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
         } else {
             None
         };
+        let detail = match self.settings.setup {
+            Setup::SamError { .. } => Some(Box::new(read_detail(record)?)),
+            _ => None,
+        };
         Ok(Read {
             name_hash: fnv1a(&name),
             name,
@@ -985,8 +1199,33 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
             flags: record.flags(),
             read_group,
             original_qualities: original,
+            detail,
         })
     }
+}
+
+/// The [`ReadDetail`] of a record.
+pub(crate) fn read_detail(record: &bam::Record) -> Result<ReadDetail> {
+    let cigar = record
+        .cigar()
+        .iter()
+        .map(|op| op.map(|op| (op.kind(), op.len() as u32)))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    let mate_start = record
+        .mate_alignment_start()
+        .transpose()?
+        .map_or(0, |p| usize::from(p) as i64);
+    let mate_reference = record
+        .mate_reference_sequence_id()
+        .transpose()?
+        .map_or(-1, |id| id as i64);
+    let raw = crate::independent_replicate::raw_of(record)?;
+    Ok(ReadDetail {
+        cigar,
+        mate_start,
+        mate_reference,
+        raw: raw.as_bytes().into(),
+    })
 }
 
 impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
@@ -1004,6 +1243,7 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
                 include_non_pf: true,
                 ..
             } | Setup::Fingerprint { .. }
+                | Setup::SamError { .. }
         );
         if flags.is_unmapped() || (flags.is_qc_fail() && !include_non_pf) {
             return Ok(());
@@ -1027,7 +1267,8 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
         }
         let blocks = alignment_blocks(record)?;
         let read = Arc::new(self.decode(record, start, blocks)?);
-        self.piler.accumulate(&mut self.acc, contig, &read)
+        self.piler
+            .accumulate(&mut self.acc, contig, &read, self.settings.setup)
     }
 
     /// The record held back until the next one passes the filters.
@@ -1065,7 +1306,7 @@ impl<P: Piler, S: Sink<P::Entry>> Accumulator for Engine<P, S> {
                 self.settings.setup,
                 Setup::Fingerprint {
                     allow_duplicates: false
-                }
+                } | Setup::SamError { .. }
             ) && record.flags().is_supplementary())
         {
             return Ok(());

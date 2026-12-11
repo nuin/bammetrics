@@ -296,7 +296,7 @@ impl Sink<BaseEntry> for ReadSink {
         let mut kept: Vec<usize> = Vec::with_capacity(entries.len());
         for (i, entry) in entries.iter().enumerate() {
             let read = &entry.read;
-            if read.qualities.is_empty() || read.quality(entry.offset)? >= MINIMUM_BASE_QUALITY {
+            if read.qualities.is_empty() || read.quality(entry.index())? >= MINIMUM_BASE_QUALITY {
                 kept.push(i);
             }
         }
@@ -320,14 +320,14 @@ impl Sink<BaseEntry> for ReadSink {
             if self.used.contains(&read.name) {
                 continue;
             }
-            let base = upper(read.base(entry.offset)?);
+            let base = upper(read.base(entry.index())?);
             if read.qualities.is_empty() {
                 return Err(Error::Metric(format!(
                     "Read {name} has no base qualities at {chrom}:{position}; Picard fails with \
                      an ArrayIndexOutOfBoundsException"
                 )));
             }
-            let qual = read.qualities[entry.offset];
+            let qual = read.qualities[entry.index()];
             let snp = self.map.blocks[block].snp(slot);
             let fingerprint = &mut self.fingerprints[owner];
             let probs = fingerprint
