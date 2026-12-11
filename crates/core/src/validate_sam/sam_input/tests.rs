@@ -1,6 +1,7 @@
 //! SAM text through the validator against Picard 3.5.0's reports of the
 //! corpus (`tests/data/validate_sam/expected`), and the input forms the corpus
-//! has no Picard run for: BGZF without its end-of-file block, CRAM.
+//! has no Picard run for: BGZF without its end-of-file block, an index beside
+//! gzip SAM text.
 
 use std::path::Path;
 
@@ -163,16 +164,40 @@ fn bgzf_sam_missing_eof() {
 }
 
 #[test]
-fn cram_refused_names_w31() {
-    let scratch = Scratch::new("cram");
-    let cram = scratch.0.join("in.cram");
-    std::fs::write(&cram, b"CRAM\x03\x00rest of a CRAM file").expect("CRAM");
-    let (status, out, err) = run(&[input(&cram)]);
-    assert_eq!((status, out.as_str()), (1, ""));
+fn sam_index_at_open() {
+    // R43: `x.sam.bai` or `x.sam.csi` beside plain SAM text is Picard's
+    // `Cannot use index file with textual SAM file` at open; `x.bai` is not
+    // looked up.
+    assert_corpus(&["s_sambai", "s_samcsi", "s_with_bai", "s_xbai"]);
+    let (_, _, err) = run(&[input(&corpus().join("w31/s_sambai/x.sam"))]);
     assert_eq!(
         err,
-        "validate_sam: validate_sam reads BAM and SAM text in 0.48.0: CRAM arrives in W31\n"
+        "validate_sam: Cannot use index file with textual SAM file\n"
     );
+}
+
+#[test]
+fn gzip_sam_no_lookup() {
+    // gzip and BGZF SAM text open before the index test: an index beside
+    // them changes nothing.
+    let scratch = Scratch::new("gzip_index");
+    let text = b"@HD\tVN:1.6\n@RG\tID:a\tSM:s\tPL:ILLUMINA\n";
+    let mut bgzf = Vec::new();
+    crate::bgzf_copy::write_blocks(&mut bgzf, text, 6).expect("blocks");
+    bgzf.extend_from_slice(&crate::bgzf_copy::EOF_BLOCK);
+    let sam = scratch.0.join("x.sam.gz");
+    std::fs::write(&sam, &bgzf).expect("BGZF SAM");
+    std::fs::write(scratch.0.join("x.sam.gz.bai"), b"garbage").expect("index");
+    std::fs::write(scratch.0.join("x.sam.gz.csi"), b"garbage").expect("index");
+    let (status, out, err) = run(&[input(&sam)]);
+    assert_eq!((status, out.as_str()), (0, "No errors found\n"), "{err}");
+    let plain = scratch.0.join("y.sam");
+    std::fs::write(&plain, text).expect("SAM");
+    let (status, out, _) = run(&[input(&plain)]);
+    assert_eq!((status, out.as_str()), (0, "No errors found\n"));
+    std::fs::write(scratch.0.join("y.sam.csi"), b"").expect("index");
+    let (status, out, _) = run(&[input(&plain)]);
+    assert_eq!((status, out.as_str()), (255, ""));
 }
 
 #[test]

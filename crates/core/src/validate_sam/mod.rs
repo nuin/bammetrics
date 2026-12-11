@@ -7,8 +7,8 @@
 //! `SAMValidationError.Type` values, their messages and severities, the counts
 //! and the output of `MODE=VERBOSE` and `MODE=SUMMARY`), the rules, and the pair
 //! maps. [`reader`] is the lenient BAM reader, [`sam_input`] the SAM text
-//! reader (W30), [`reference`] the `REFERENCE_SEQUENCE` walker of the NM check
-//! (W30); [`header`] decodes the header as
+//! reader (W30), [`cram_input`] the CRAM input (W31), [`reference`] the
+//! `REFERENCE_SEQUENCE` walker of the NM check (W30); [`header`] decodes the header as
 //! htsjdk's codec does and holds `validateHeader` (W30); [`types`] and [`report`] are the
 //! rule framework; [`rules`] holds `SAMRecord.isValid`, the CIGAR and mate
 //! CIGAR checks and the quality steps; [`mates`] the pair maps and the pair
@@ -30,6 +30,7 @@
 //! [`run_cli`]; `tests/concordance/test_validate_sam_file.py` holds it to
 //! Picard's output byte for byte.
 
+pub mod cram_input;
 pub mod header;
 pub mod mates;
 pub mod options;
@@ -81,7 +82,7 @@ pub const NO_ROWS: &str = "ValidateSamFile writes a report and an exit status, n
 pub const TOOL: Tool = Tool {
     name: "ValidateSamFile",
     summary: "the header, record, flag, CIGAR, mate, sort-order, tag and quality errors of a \
-              BAM or SAM text as Picard's \
+              BAM, CRAM or SAM text as Picard's \
               ValidateSamFile reports them: one line per error (MODE=VERBOSE) or a count per \
               type (MODE=SUMMARY), exit 0 clean, 1 warnings, 2 errors and warnings, 3 errors.",
     options: &[
@@ -113,17 +114,23 @@ pub const TOOL: Tool = Tool {
         Opt::path(
             &["REFERENCE_SEQUENCE", "R"],
             "An indexed FASTA (.fai beside it): each mapped record's NM tag is checked \
-             against it, and the header's dictionary against its .dict when it has one.",
+             against it, and the header's dictionary against its .dict when it has one; a \
+             CRAM is decoded against it.",
         ),
         Opt::bool(
             &["IS_BISULFITE_SEQUENCED", "BISULFITE"],
             "The NM check counts a read T on a reference C (an A on a G for a reverse-strand \
              read) as no mismatch (default false).",
         ),
-        Opt::bool(&["VALIDATE_INDEX"], "The index checks; refused until W31."),
+        Opt::bool(
+            &["VALIDATE_INDEX"],
+            "Check the index beside a BAM (default true; never for CRAM or SAM text); false \
+             needs INDEX_VALIDATION_STRINGENCY=NONE.",
+        ),
         Opt::text(
             &["INDEX_VALIDATION_STRINGENCY"],
-            "The index checks; refused until W31.",
+            "EXHAUSTIVE, LESS_EXHAUSTIVE (run as EXHAUSTIVE, as Picard runs it) or NONE \
+             (default EXHAUSTIVE); NONE needs VALIDATE_INDEX=false.",
         ),
         Opt::rejected(&["ASSUME_SORTED", "AS"]),
     ],
@@ -216,24 +223,35 @@ fn unwritten(source: io::Error) -> Error {
 }
 
 /// The input as `SamReaderFactory` opens it: a BAM through the lenient
-/// reader, SAM text (plain, gzip or BGZF) through the text reader.
+/// reader, SAM text (plain, gzip or BGZF) through the text reader, a CRAM
+/// through the CRAM decoder (W31).
 enum Input {
     Bam(Reader),
     Sam(TextReader),
+    Cram(cram_input::CramInput),
 }
 
-/// Open `path` by what its first bytes hold (`cram::sniff`, R24): a CRAM is
-/// refused (W31); a missing file, a pipe and anything that is no SAM text go
-/// to the BAM reader, which fails or refuses as in W29.
+/// Open `path` by what its first bytes hold: a CRAM by its magic
+/// (`SamStreams.isCRAMFile`, whatever its version and name), else
+/// `cram::sniff` (R24); a missing file, a pipe and anything that is no SAM
+/// text go to the BAM reader, which fails or refuses as in W29. Plain SAM
+/// text with an index beside it is an exception at open (R43).
 fn open_input(path: &Path) -> std::result::Result<(Input, Opened), OpenFailure> {
+    let regular = std::fs::metadata(path).is_ok_and(|m| m.is_file());
+    if regular && cram_input::version(path).is_some() {
+        return cram_input::open(path).map(|(c, o)| (Input::Cram(c), o));
+    }
     let kind = match std::fs::File::open(path) {
-        Ok(file) if file.metadata().is_ok_and(|m| m.is_file()) => {
-            crate::cram::sniff(file).ok().map(|sniffed| sniffed.kind)
-        }
+        Ok(file) if regular => crate::cram::sniff(file).ok().map(|sniffed| sniffed.kind),
         _ => None,
     };
+    if let Some(kind) = kind
+        && let Some(crash) = sam_input::text_index_crash(path, kind)
+    {
+        return Err(OpenFailure::Crash(crash));
+    }
     match kind {
-        Some(Kind::Cram) => Err(OpenFailure::Refused(reader::KIND_REFUSAL.to_owned())),
+        Some(Kind::Cram) => cram_input::open(path).map(|(c, o)| (Input::Cram(c), o)),
         Some(Kind::Sam) => TextReader::open(path, false).map(|(r, o)| (Input::Sam(r), o)),
         Some(Kind::GzipSam) => TextReader::open(path, true).map(|(r, o)| (Input::Sam(r), o)),
         Some(Kind::Bam) | None => Reader::open(path).map(|(r, o)| (Input::Bam(r), o)),
@@ -241,9 +259,9 @@ fn open_input(path: &Path) -> std::result::Result<(Input, Opened), OpenFailure> 
 }
 
 /// `doWork` from the header read on: the termination check, then
-/// `validateSamFile` and its report on `out`. A refused input (CRAM, a file
-/// that is neither BAM nor SAM text) and a `REFERENCE_SEQUENCE` without its
-/// index are usage errors.
+/// `validateSamFile` and its report on `out`. A refused input (a file that
+/// is no BAM, CRAM or SAM text, a CRAM 2.1, a CRAM header that repeats an
+/// `@RG` ID) and a `REFERENCE_SEQUENCE` without its index are usage errors.
 pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
     let reference = opts.reference.as_deref().map(Walker::open).transpose()?;
     let (input, opened) = match open_input(&opts.input) {
@@ -282,10 +300,10 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
     }
     // `validateHeader`, inside `validateSamFile`: a `MAX_OUTPUT` stop there
     // is caught, and neither the records nor the pairs are read (R16). Only
-    // a BAM's codec errors name the file (R14).
+    // a BAM's codec errors name the file (R14); a CRAM's do not (R39).
     let source = match input {
         Input::Bam(_) => Some(crate::java::absolute_path(&opts.input)),
-        Input::Sam(_) => None,
+        Input::Sam(_) | Input::Cram(_) => None,
     };
     let dictionary = reference
         .as_ref()
@@ -319,6 +337,9 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
     let walked = match input {
         Input::Bam(mut reader) => walk(&mut steps, &mut reader, &mut report),
         Input::Sam(mut reader) => walk(&mut steps, &mut reader, &mut report),
+        Input::Cram(input) => {
+            cram_input::walk_cram(input, opts.reference.as_deref(), &mut steps, &mut report)
+        }
     };
     match walked.map_err(unwritten)? {
         Walked::Crashed(message) => Ok(Outcome::crashed(message)),

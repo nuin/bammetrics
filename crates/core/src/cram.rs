@@ -178,6 +178,29 @@ pub(crate) fn read_header<R: Read>(reader: &mut cram::io::Reader<R>) -> io::Resu
 pub(crate) fn read_header_decoded<R: Read>(
     reader: &mut cram::io::Reader<R>,
 ) -> io::Result<(sam::Header, Option<sam::Header>)> {
+    let mut text = read_header_text(reader)?;
+    let mut decoded = None;
+    if !text.is_ascii() {
+        let utf8 = crate::java::decode_utf8(&text).into_owned();
+        // htsjdk splits the decoded text into lines and fields, so a
+        // character whose low byte is a line end, a tab or a NUL (U+010A,
+        // U+0109, U+0100) stays inside its field; `held_bytes` holds `?`
+        // for it, never a byte that would end the field or the line.
+        text = crate::sam_text::held_bytes(utf8.as_bytes());
+        // Only `CompareSAMs` reads it; a line noodles refuses here leaves
+        // that tool the held header, and no other tool fails on it.
+        decoded = parse_header_lines(utf8.as_bytes()).ok();
+    }
+    Ok((parse_header_lines(&text)?, decoded))
+}
+
+/// The bytes of the SAM header text of a CRAM, read from the start of the
+/// file definition through the header container, as stored: what
+/// [`read_header`] parses, for a caller that decodes the text itself
+/// (`ValidateSamFile`, as htsjdk's codec). At most
+/// [`crate::doctor::input::MAX_HEADER_BYTES`]; the reader is left at the
+/// first data container.
+pub(crate) fn read_header_text<R: Read>(reader: &mut cram::io::Reader<R>) -> io::Result<Vec<u8>> {
     let cap = crate::doctor::input::MAX_HEADER_BYTES;
     let mut definition = reader.header_reader();
     definition.read_magic_number()?;
@@ -197,19 +220,7 @@ pub(crate) fn read_header_decoded<R: Read>(
         raw.discard_to_end()?;
     }
     container.discard_to_end()?;
-    let mut decoded = None;
-    if !text.is_ascii() {
-        let utf8 = crate::java::decode_utf8(&text).into_owned();
-        // htsjdk splits the decoded text into lines and fields, so a
-        // character whose low byte is a line end, a tab or a NUL (U+010A,
-        // U+0109, U+0100) stays inside its field; `held_bytes` holds `?`
-        // for it, never a byte that would end the field or the line.
-        text = crate::sam_text::held_bytes(utf8.as_bytes());
-        // Only `CompareSAMs` reads it; a line noodles refuses here leaves
-        // that tool the held header, and no other tool fails on it.
-        decoded = parse_header_lines(utf8.as_bytes()).ok();
-    }
-    Ok((parse_header_lines(&text)?, decoded))
+    Ok(text)
 }
 
 /// The header of `text`, cut into lines as noodles' `read_sam_header` cuts
@@ -535,10 +546,47 @@ struct Job {
 /// on `workers` threads, at most two per worker queued ahead of `consume`.
 /// When `consume` returns early (`STOP_AFTER`), reading stops.
 pub(crate) fn decode<R, T>(
+    reader: cram::io::Reader<Peek<R>>,
+    header: &sam::Header,
+    reference: Option<&Path>,
+    workers: NonZero<usize>,
+    consume: impl FnOnce(&mut bam::io::Reader<Stream>) -> Result<T>,
+) -> Result<T>
+where
+    R: Read + Send,
+{
+    decode_with(reader, header, reference, workers, false, consume)
+}
+
+/// [`decode`], each record handed on as htsjdk 5.0.0's decoder hands it to
+/// `ValidateSamFile`: a `CG` field kept (noodles' BAM encoder drops it), and
+/// a mapped record given the `MD` and `NM` htsjdk's decoder adds
+/// (`CRAMCompressionRecord.restoreBasesAndTags`): when
+/// the record's slice holds reference bases (the `REFERENCE_SEQUENCE`
+/// contig, or the slice's embedded bases) and the record has bases, each tag
+/// it lacks is computed against those bases ([`restore_md_nm`]); a `cF` tag
+/// is dropped and its bits suppress the tags. A slice with no reference bases
+/// (`no_ref`) leaves the record as stored. For `ValidateSamFile`, which
+/// checks NM as Picard sees it; every other tool reads [`decode`].
+pub(crate) fn decode_restoring<R, T>(
+    reader: cram::io::Reader<Peek<R>>,
+    header: &sam::Header,
+    reference: Option<&Path>,
+    workers: NonZero<usize>,
+    consume: impl FnOnce(&mut bam::io::Reader<Stream>) -> Result<T>,
+) -> Result<T>
+where
+    R: Read + Send,
+{
+    decode_with(reader, header, reference, workers, true, consume)
+}
+
+fn decode_with<R, T>(
     mut reader: cram::io::Reader<Peek<R>>,
     header: &sam::Header,
     reference: Option<&Path>,
     workers: NonZero<usize>,
+    restore: bool,
     consume: impl FnOnce(&mut bam::io::Reader<Stream>) -> Result<T>,
 ) -> Result<T>
 where
@@ -567,7 +615,7 @@ where
                 .stack_size(DECODER_STACK)
                 .spawn_scoped(scope, move || {
                     let _notes = crate::log::enter(handed);
-                    decode_jobs(jobs, header)
+                    decode_jobs(jobs, header, restore)
                 })
                 .map_err(Error::Record)?;
         }
@@ -586,7 +634,7 @@ where
 /// A worker: decode queued containers until the queue closes. A panic in
 /// the decoder (a reference shorter than a slice) becomes that
 /// container's error.
-fn decode_jobs(jobs: &Mutex<Receiver<Job>>, header: &sam::Header) {
+fn decode_jobs(jobs: &Mutex<Receiver<Job>>, header: &sam::Header, restore: bool) {
     loop {
         let job = match jobs.lock() {
             Ok(queue) => queue.recv(),
@@ -594,7 +642,7 @@ fn decode_jobs(jobs: &Mutex<Receiver<Job>>, header: &sam::Header) {
         };
         let Ok(job) = job else { return };
         let decoded = panic::catch_unwind(AssertUnwindSafe(|| {
-            decode_container(&job.container, header, &job.repository)
+            decode_container(&job.container, header, &job.repository, restore)
         }))
         .unwrap_or_else(|panic| {
             Err(io::Error::other(format!(
@@ -733,6 +781,7 @@ fn decode_container(
     container: &Container,
     header: &sam::Header,
     repository: &fasta::Repository,
+    restore: bool,
 ) -> io::Result<Vec<u8>> {
     let compression_header = container.compression_header()?;
     let mut writer = bam::io::Writer::from(Vec::new());
@@ -784,9 +833,156 @@ fn decode_container(
                 writer.get_mut()[mate..mate + 8].copy_from_slice(&[0xFF; 8]);
             }
             crate::bam_raw::sign_unsigned_arrays(&mut writer.get_mut()[start + 4..])?;
+            if restore {
+                // noodles' BAM encoder drops a `CG` field; htsjdk keeps it
+                // as an attribute.
+                if let Some(cg) = cg_field(&*record)? {
+                    let buf = writer.get_mut();
+                    buf.extend_from_slice(&cg);
+                    let size = u32::try_from(buf.len() - start - 4).map_err(|_| {
+                        io::Error::new(io::ErrorKind::InvalidData, "a record over 4 GiB")
+                    })?;
+                    buf[start..start + 4].copy_from_slice(&size.to_le_bytes());
+                }
+                if !flags.is_unmapped() {
+                    restore_md_nm(writer.get_mut(), start, record.reference_bases())?;
+                }
+            }
         }
     }
     Ok(writer.into_inner())
+}
+
+/// The `CG` field of a decoded CRAM record as BAM bytes (tag, type, value),
+/// `None` without one.
+fn cg_field(record: &dyn sam::alignment::Record) -> io::Result<Option<Vec<u8>>> {
+    use sam::alignment::record::data::field::{Tag, Value, value::Array};
+    for result in record.data().iter() {
+        let (tag, value) = result?;
+        if tag != Tag::CIGAR {
+            continue;
+        }
+        let mut out = b"CG".to_vec();
+        match value {
+            Value::Character(c) => out.extend_from_slice(&[b'A', c]),
+            Value::Int8(v) => out.extend_from_slice(&[b'c', v as u8]),
+            Value::UInt8(v) => out.extend_from_slice(&[b'C', v]),
+            Value::Int16(v) => {
+                out.push(b's');
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            Value::UInt16(v) => {
+                out.push(b'S');
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            Value::Int32(v) => {
+                out.push(b'i');
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            Value::UInt32(v) => {
+                out.push(b'I');
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            Value::Float(v) => {
+                out.push(b'f');
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            Value::String(text) | Value::Hex(text) => {
+                out.push(if matches!(value, Value::Hex(_)) {
+                    b'H'
+                } else {
+                    b'Z'
+                });
+                out.extend_from_slice(text);
+                out.push(0);
+            }
+            Value::Array(array) => {
+                fn items<N, const W: usize>(
+                    out: &mut Vec<u8>,
+                    kind: u8,
+                    values: impl Iterator<Item = io::Result<N>>,
+                    bytes: fn(N) -> [u8; W],
+                ) -> io::Result<()> {
+                    let values = values.collect::<io::Result<Vec<N>>>()?;
+                    let count = u32::try_from(values.len())
+                        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "a CG array"))?;
+                    out.extend_from_slice(&[b'B', kind]);
+                    out.extend_from_slice(&count.to_le_bytes());
+                    for value in values {
+                        out.extend_from_slice(&bytes(value));
+                    }
+                    Ok(())
+                }
+                match array {
+                    Array::Int8(v) => items(&mut out, b'c', v.iter(), i8::to_le_bytes)?,
+                    Array::UInt8(v) => items(&mut out, b'C', v.iter(), u8::to_le_bytes)?,
+                    Array::Int16(v) => items(&mut out, b's', v.iter(), i16::to_le_bytes)?,
+                    Array::UInt16(v) => items(&mut out, b'S', v.iter(), u16::to_le_bytes)?,
+                    Array::Int32(v) => items(&mut out, b'i', v.iter(), i32::to_le_bytes)?,
+                    Array::UInt32(v) => items(&mut out, b'I', v.iter(), u32::to_le_bytes)?,
+                    Array::Float(v) => items(&mut out, b'f', v.iter(), f32::to_le_bytes)?,
+                }
+            }
+        }
+        return Ok(Some(out));
+    }
+    Ok(None)
+}
+
+/// The `cF` tag of htslib's `embed_ref=2`, which htsjdk's decoder reads and drops.
+const CF: [u8; 2] = *b"cF";
+
+/// `restoreBasesAndTags` on the mapped BAM record at `start` of `buf` (its
+/// `block_size` first): a `cF` tag dropped, its bits kept (1: no `MD`, 2: no
+/// `NM`); with `reference` (the bases and the 0-based contig position of the
+/// first), `MD` then `NM` appended where the record lacks them
+/// (`md_nm::restore_with`). The tags already there keep their bytes; a
+/// record that had a `cF` tag gets its tag block written again.
+fn restore_md_nm(
+    buf: &mut Vec<u8>,
+    start: usize,
+    reference: Option<(usize, &[u8])>,
+) -> io::Result<()> {
+    use crate::bam_raw::{RawRecord, TagValue};
+    let mut raw = RawRecord::from_bytes(buf[start + 4..].to_vec())?;
+    let mut tags = raw.tags()?;
+    let cf = tags.get(CF).cloned();
+    let suppress = match &cf {
+        Some(TagValue::Int(bits)) => (*bits & 3) as u8,
+        Some(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "the cF tag is not a number",
+            ));
+        }
+        None => 0,
+    };
+    tags.remove(CF);
+    let had = (tags.get(*b"MD").is_some(), tags.get(*b"NM").is_some());
+    if let Some((first, bases)) = reference {
+        crate::mark_duplicates::md_nm::restore_with(&raw, &mut tags, bases, first, suppress)
+            .map_err(|e| io::Error::other(e.to_string()))?;
+    }
+    if cf.is_some() {
+        raw.set_tags(&tags)?;
+        buf.truncate(start + 4);
+        buf.extend_from_slice(raw.as_bytes());
+    } else {
+        if let (false, Some(TagValue::String(md))) = (had.0, tags.get(*b"MD")) {
+            buf.extend_from_slice(b"MDZ");
+            buf.extend_from_slice(md);
+            buf.push(0);
+        }
+        if let (false, Some(TagValue::Int(nm))) = (had.1, tags.get(*b"NM")) {
+            let nm = i32::try_from(*nm).map_err(|_| io::Error::other("NM out of range"))?;
+            buf.extend_from_slice(b"NMi");
+            buf.extend_from_slice(&nm.to_le_bytes());
+        }
+    }
+    let size = u32::try_from(buf.len() - start - 4)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "a record over 4 GiB"))?;
+    buf[start..start + 4].copy_from_slice(&size.to_le_bytes());
+    Ok(())
 }
 
 /// The mapping quality byte of a BAM record, after `block_size`, `refID`,

@@ -11,9 +11,8 @@
 //! `every_wave_30_case` runs every `wave = 30` case; each has an expected report,
 //! the six cases added in W30 included (their Picard outcomes are recorded in
 //! `tests/concordance/test_validate_sam_file.py`). `every_wave_31_case` runs
-//! every `wave = 31` case that is not in [`IGNORED_UNTIL`] (the CRAM and SAM text
-//! rows until W31 task 2, the index and option rows until task 3; empty after
-//! task 3). Inputs sit in `w31/<case>/`; `departures.tsv` lists the runs where
+//! every `wave = 31` case that is not in [`IGNORED_UNTIL`] (the index and option
+//! rows until W31 task 3; empty after task 3). Inputs sit in `w31/<case>/`; `departures.tsv` lists the runs where
 //! bammetrics differs from Picard on purpose: its exit status is the row's and
 //! its standard output empty. A row with no expected report is skipped
 //! ([`NEW_31`], until the Picard run of W31 task 5).
@@ -157,9 +156,9 @@ const ENABLED: &[&str] = &[
     "name_length_zero_cigar_after",
 ];
 
-/// The `wave = 31` cases and the task of wave W31 that enables each: CRAM input and
-/// SAM text (2), the index check and the options (3). A task removes its rows when its
-/// rules land.
+/// The `wave = 31` cases and the task of wave W31 that enables each: the index check
+/// and the options (3). Task 2 removed the CRAM and SAM text rows; a task removes its
+/// rows when its rules land.
 const IGNORED_UNTIL: &[(&str, u8)] = &[
     ("b_bai_bad_csi_ok", 3),
     ("b_bai_chunk_at_eof", 3),
@@ -205,41 +204,6 @@ const IGNORED_UNTIL: &[(&str, u8)] = &[
     ("b_unmapped_mapq", 3),
     ("b_unpaired_mate", 3),
     ("b_unplaced_tail", 3),
-    ("c_21", 2),
-    ("c_31", 2),
-    ("c_bai_beside", 2),
-    ("c_cg", 2),
-    ("c_crai_cut", 2),
-    ("c_crai_gz_garbage", 2),
-    ("c_crai_ok", 2),
-    ("c_cut", 2),
-    ("c_e2_len", 2),
-    ("c_flip", 2),
-    ("c_header_err", 2),
-    ("c_mate_start", 2),
-    ("c_mate_start_detached", 2),
-    ("c_md5", 2),
-    ("c_named_bam", 2),
-    ("c_nm", 2),
-    ("c_nm_embed_ref", 2),
-    ("c_nm_no_ref", 2),
-    ("c_nm_store", 2),
-    ("c_no_eof", 2),
-    ("c_no_rg_header", 2),
-    ("c_ok", 2),
-    ("c_ok_crai_bad", 2),
-    ("c_order", 2),
-    ("c_qual_star", 2),
-    ("c_rg_missing", 2),
-    ("c_rg_notfound", 2),
-    ("c_tag_large", 2),
-    ("c_unmapped_mapq", 2),
-    ("c_unpaired_mate", 2),
-    ("c_xcrai_bad", 2),
-    ("s_sambai", 2),
-    ("s_samcsi", 2),
-    ("s_with_bai", 2),
-    ("s_xbai", 2),
     ("b_bai_chunk_mid@vi_false", 3),
     ("b_bai_chunk_mid@less", 3),
     ("b_bai_chunk_mid@vi_false_only", 3),
@@ -250,17 +214,9 @@ const IGNORED_UNTIL: &[(&str, u8)] = &[
     ("b_empty_ref@less", 3),
     ("b_record_err_bad_bai@mo1", 3),
     ("b_nm@ref", 3),
-    ("c_ok@noref", 2),
-    ("c_nm@bis", 2),
-    ("c_ok@vi_false", 2),
     ("b_bai_magic_vf@vi_false", 3),
-    ("c_nm_no_ref@noref", 2),
-    ("c_nm_embed_ref@noref", 2),
     ("b_record_err_bad_bai@mo3", 3),
     ("b_record_err_bad_bai@mo2", 3),
-    ("c_order@smv", 2),
-    ("c_no_eof_small", 2),
-    ("c_crai_unmapped", 2),
 ];
 
 /// The wave 31 cases added before their Picard run: no expected report until task 5.

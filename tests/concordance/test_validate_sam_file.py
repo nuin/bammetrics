@@ -609,19 +609,31 @@ def test_options(tmp_path, built):
             f"{label}: status picard {code} example {status}; {first_difference(want, out)}")
 
 
-@pytest.mark.parametrize("argument", ["VALIDATE_INDEX=true", "INDEX_VALIDATION_STRINGENCY=SILENT"])
-def test_refused_keys(argument, built):
-    """Keys that take effect in W31 are refused, naming the wave."""
+@pytest.mark.parametrize(
+    "argument, sentence",
+    [
+        ("INDEX_VALIDATION_STRINGENCY=SILENT",
+         b"'SILENT' is not a valid value for IndexValidationStringency."),
+        ("VALIDATE_INDEX=false",
+         b"VALIDATE_INDEX and INDEX_VALIDATION_STRINGENCY must be consistent: VALIDATE_INDEX "
+         b"is false and INDEX_VALIDATION_STRINGENCY is EXHAUSTIVE"),
+    ],
+)
+def test_refused_index_keys(argument, sentence, built):
+    """An index stringency Barclay does not parse and an inconsistent pair exit 1."""
     status, out, err = example("clean_pair", "VERBOSE", argument)
-    assert (status, out) == (1, b"") and b"W31" in err, err
+    assert (status, out) == (1, b"") and sentence in err, err
 
 
-def test_cram_is_refused(built, tmp_path):
-    """The example reads BAM and SAM text; a CRAM exits 1 naming W31."""
-    cram = tmp_path / "in.cram"
-    cram.write_bytes(b"CRAM\x03\x00" + bytes(20) + b"\x00" * 4096)
+def test_cram_21_refused(built, tmp_path):
+    """CRAM 2.1 exits 1 naming the version (R39); a CRAM cut in its header exits 255."""
+    cram = DATA / "w31" / "c_21" / "x.cram"
     status, out, err = example("clean_pair", "VERBOSE", input=cram)
-    assert (status, out) == (1, b"") and b"W31" in err, err
+    assert (status, out) == (1, b"") and b"is CRAM 2.1" in err, err
+    cut = tmp_path / "in.cram"
+    cut.write_bytes(b"CRAM\x03\x00" + bytes(20) + b"\x00" * 4096)
+    status, out, err = example("clean_pair", "VERBOSE", input=cut)
+    assert (status, out) == (255, b""), err
 
 
 def test_direct_exit_255(built):

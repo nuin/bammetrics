@@ -45,14 +45,16 @@ use crate::{Error, Result};
 use bgzf::Bgzf;
 
 /// `BAMFileConstants.FIXED_BLOCK_SIZE`.
-const FIXED_BYTES: usize = 32;
+pub(crate) const FIXED_BYTES: usize = 32;
 /// The bytes a record body grows by while it is read.
 const READ_STEP: usize = 1 << 20;
 /// `BAMFileConstants.BAM_MAGIC`.
 const BAM_MAGIC: [u8; 4] = *b"BAM\x01";
-/// The sentence of R24: the input kind W30 does not read (CRAM), also given
-/// for a file the BAM reader finds no BAM in.
-pub const KIND_REFUSAL: &str = "validate_sam reads BAM and SAM text in 0.48.0: CRAM arrives in W31";
+/// The sentence for a file the BAM reader finds no BAM in that is no CRAM
+/// and no SAM text either: BGZF or gzip data without the BAM magic, an
+/// empty file (R24; htsjdk reads such a file as SAM text).
+pub const KIND_REFUSAL: &str =
+    "validate_sam reads BAM, CRAM and SAM text, and the input is none of them";
 
 /// The reference dictionary of the binary header: names and lengths by index.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -192,8 +194,9 @@ enum Thrown {
 /// Why [`Reader::open`] gave no reader.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenFailure {
-    /// An input the validator does not read (SAM text, CRAM): a usage
-    /// error, exit 1.
+    /// An input the validator does not read (no BAM, CRAM or SAM text, a
+    /// CRAM 2.1, a CRAM header that repeats an `@RG` ID): a usage error,
+    /// exit 1.
     Refused(String),
     /// What Picard throws before the first record: exit 255.
     Crash(Crash),
@@ -297,6 +300,14 @@ fn range(from: i64, len: i64, n: usize) -> Crash {
 }
 
 impl LenientRecord {
+    /// The record whose bytes after `block_size` are `body`, as a CRAM
+    /// decode hands them on: at least the 32 fixed bytes, the variable
+    /// fields decoded on demand as for a BAM record.
+    pub(crate) fn from_body(body: Vec<u8>) -> Self {
+        debug_assert!(body.len() >= FIXED_BYTES);
+        Self { body }
+    }
+
     fn i32_at(&self, at: usize) -> i32 {
         i32::from_le_bytes(self.body[at..at + 4].try_into().expect("4 bytes"))
     }
@@ -766,8 +777,8 @@ pub struct Reader {
 }
 
 impl Reader {
-    /// Open a BAM and read its header. SAM text, CRAM and a gzip file that
-    /// is not a BAM are [`OpenFailure::Refused`];
+    /// Open a BAM and read its header. A file with no BAM in it (the caller
+    /// routes SAM text and CRAM before) is [`OpenFailure::Refused`];
     /// a missing file and a header htsjdk fails on are [`OpenFailure::Crash`].
     pub fn open(path: &Path) -> std::result::Result<(Reader, Opened), OpenFailure> {
         let crash = |message: String| OpenFailure::Crash(Crash::other(message));

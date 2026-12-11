@@ -1,5 +1,5 @@
-//! The options of `ValidateSamFile` that waves W29 and W30 read (rulings R16
-//! and R23), parsed from an [`Invocation`] of [`super::TOOL`] so W31's
+//! The options of `ValidateSamFile` (waves W29 to W31, rulings R16, R23 and
+//! R34), parsed from an [`Invocation`] of [`super::TOOL`] so W31's
 //! registry row reuses them.
 
 use std::path::PathBuf;
@@ -9,12 +9,32 @@ use super::types::Type;
 use crate::registry::Invocation;
 use crate::{Error, Result};
 
-/// The keys whose checks arrive in a later wave: given, the run stops with a
-/// usage error, so a report never looks checked for what was not checked.
-const LATER: &[(&str, &str)] = &[
-    ("VALIDATE_INDEX", "W31 (index checks)"),
-    ("INDEX_VALIDATION_STRINGENCY", "W31 (index checks)"),
-];
+/// `BAMIndexValidator.IndexValidationStringency`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IndexStringency {
+    Exhaustive,
+    LessExhaustive,
+    None,
+}
+
+impl IndexStringency {
+    fn parse(text: &str) -> Option<Self> {
+        Some(match text {
+            "EXHAUSTIVE" => Self::Exhaustive,
+            "LESS_EXHAUSTIVE" => Self::LessExhaustive,
+            "NONE" => Self::None,
+            _ => return None,
+        })
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Exhaustive => "EXHAUSTIVE",
+            Self::LessExhaustive => "LESS_EXHAUSTIVE",
+            Self::None => "NONE",
+        }
+    }
+}
 
 /// `MAX_OUTPUT`'s default.
 const MAX_OUTPUT: i32 = 100;
@@ -38,17 +58,43 @@ pub struct Options {
     pub reference: Option<PathBuf>,
     /// `IS_BISULFITE_SEQUENCED`: the NM check forgives bisulfite conversion.
     pub bisulfite: bool,
+    /// `VALIDATE_INDEX` (default true). `doWork` sets it false for SAM text
+    /// and CRAM, and passes `EXHAUSTIVE` whenever it is true.
+    pub validate_index: bool,
+    /// `INDEX_VALIDATION_STRINGENCY` (default `EXHAUSTIVE`): read only by
+    /// the consistency check.
+    pub index_stringency: IndexStringency,
 }
 
 impl Options {
-    /// The options of `inv`. A key of [`LATER`], a `MODE` or `IGNORE` value
-    /// Barclay does not parse, and a `MAX_OUTPUT` that is no Java `int` are
-    /// usage errors.
+    /// The options of `inv`. A `MODE`, `IGNORE` or
+    /// `INDEX_VALIDATION_STRINGENCY` value Barclay does not parse, a
+    /// `MAX_OUTPUT` that is no Java `int`, and an index pair
+    /// `customCommandLineValidation` refuses are usage errors.
     pub fn from_invocation(inv: &Invocation) -> Result<Self> {
-        for (key, wave) in LATER {
-            if inv.get(key).is_some() {
-                return Err(Error::Usage(format!("{key} takes effect in {wave}")));
-            }
+        let validate_index = inv.flag("VALIDATE_INDEX", true)?;
+        let index_stringency = match inv.get("INDEX_VALIDATION_STRINGENCY") {
+            None => IndexStringency::Exhaustive,
+            Some(text) => IndexStringency::parse(text).ok_or_else(|| {
+                Error::Usage(format!(
+                    "'{text}' is not a valid value for IndexValidationStringency."
+                ))
+            })?,
+        };
+        // `customCommandLineValidation` (ValidateSamFile 299 to 305).
+        let consistent = matches!(
+            (validate_index, index_stringency),
+            (
+                true,
+                IndexStringency::Exhaustive | IndexStringency::LessExhaustive
+            ) | (false, IndexStringency::None)
+        );
+        if !consistent {
+            return Err(Error::Usage(format!(
+                "VALIDATE_INDEX and INDEX_VALIDATION_STRINGENCY must be consistent: \
+                 VALIDATE_INDEX is {validate_index} and INDEX_VALIDATION_STRINGENCY is {}",
+                index_stringency.name()
+            )));
         }
         let max_output = match inv.get("MAX_OUTPUT") {
             None => MAX_OUTPUT,
@@ -81,6 +127,8 @@ impl Options {
             tmp_dirs,
             reference: inv.get("REFERENCE_SEQUENCE").map(PathBuf::from),
             bisulfite: inv.flag("IS_BISULFITE_SEQUENCED", false)?,
+            validate_index,
+            index_stringency,
         })
     }
 }
