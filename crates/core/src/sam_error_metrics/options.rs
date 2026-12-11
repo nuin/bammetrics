@@ -1,4 +1,4 @@
-//! The options of Picard 3.5.0 `CollectSamErrorMetrics` (lines 121 to 222)
+//! The options of Picard 3.5.0 `CollectSamErrorMetrics` (lines 121 to 218)
 //! and `customCommandLineValidation` (lines 257 to 300).
 //!
 //! Every validation message is collected, in Picard's order, and the run
