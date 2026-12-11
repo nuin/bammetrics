@@ -188,43 +188,89 @@ impl SiteWalk {
     }
 }
 
+/// At most this many intervals are held for `INTERVAL_ITERATOR=true`
+/// (8 bytes each, 400 MiB at the cap). Overlapping and adjacent records
+/// merge at each compaction; a VCF with more than half the cap of disjoint
+/// runs fails, since `INTERVAL_ITERATOR=false` walks it in constant memory.
+pub const MAX_QUERY_INTERVALS: usize = 50_000_000;
+
+/// The first compaction of the held intervals.
+const FIRST_COMPACTION: usize = 1 << 20;
+
 /// The unfiltered records of a VCF per dictionary contig, as an index
-/// query of one locus sees them: starts sorted, with the largest end so
-/// far.
+/// query of one locus sees them: disjoint runs of covered positions,
+/// sorted by start. A point lies in the union of the records exactly when
+/// it lies in one run, so the query answers as the record list does.
 pub struct SiteIntervals {
-    per_contig: Vec<Vec<(i64, i64)>>,
+    per_contig: Vec<Vec<(i32, i32)>>,
+}
+
+/// Sorts one contig's intervals and merges those that overlap or touch.
+fn compact(list: &mut Vec<(i32, i32)>) {
+    list.sort_unstable();
+    let mut kept = 0;
+    for i in 0..list.len() {
+        let (start, end) = list[i];
+        if kept > 0 && i64::from(start) <= i64::from(list[kept - 1].1) + 1 {
+            list[kept - 1].1 = list[kept - 1].1.max(end);
+        } else {
+            list[kept] = (start, end);
+            kept += 1;
+        }
+    }
+    list.truncate(kept);
 }
 
 impl SiteIntervals {
-    fn load(
+    fn load(reader: SiteReader, index: &HashMap<String, usize>, contigs: usize) -> Result<Self> {
+        Self::load_capped(reader, index, contigs, MAX_QUERY_INTERVALS)
+    }
+
+    /// `load` with the cap given, for tests.
+    pub(super) fn load_capped(
         mut reader: SiteReader,
         index: &HashMap<String, usize>,
         contigs: usize,
+        cap: usize,
     ) -> Result<Self> {
-        let mut per_contig: Vec<Vec<(i64, i64)>> = vec![Vec::new(); contigs];
+        let mut per_contig: Vec<Vec<(i32, i32)>> = vec![Vec::new(); contigs];
+        let mut held = 0usize;
+        let mut next = FIRST_COMPACTION.min(cap);
         while let Some(site) = reader.next_site()? {
-            if site.filtered {
+            // A record whose end is before its start covers no position.
+            if site.filtered || site.end < site.start {
                 continue;
             }
-            if let Some(&c) = index.get(&site.contig) {
-                per_contig[c].push((i64::from(site.start), i64::from(site.end)));
+            let Some(&c) = index.get(&site.contig) else {
+                continue;
+            };
+            per_contig[c].push((site.start, site.end));
+            held += 1;
+            if held >= next {
+                per_contig.iter_mut().for_each(compact);
+                held = per_contig.iter().map(Vec::len).sum();
+                if held > cap / 2 {
+                    return Err(Error::Metric(format!(
+                        "VCF has more than {} disjoint variant intervals for \
+                         INTERVAL_ITERATOR=true; use INTERVAL_ITERATOR=false, which walks the \
+                         VCF in constant memory",
+                        cap / 2
+                    )));
+                }
+                next = held.saturating_mul(2).max(FIRST_COMPACTION).min(cap);
             }
         }
         for list in &mut per_contig {
-            list.sort_unstable();
-            let mut max_end = i64::MIN;
-            for (_, end) in list.iter_mut() {
-                max_end = max_end.max(*end);
-                *end = max_end;
-            }
+            compact(list);
+            list.shrink_to_fit();
         }
         Ok(Self { per_contig })
     }
 
-    fn overlaps(&self, contig: usize, position: i64) -> bool {
+    pub(super) fn overlaps(&self, contig: usize, position: i64) -> bool {
         self.per_contig.get(contig).is_some_and(|list| {
-            let n = list.partition_point(|&(start, _)| start <= position);
-            n > 0 && list[n - 1].1 >= position
+            let n = list.partition_point(|&(start, _)| i64::from(start) <= position);
+            n > 0 && i64::from(list[n - 1].1) >= position
         })
     }
 }

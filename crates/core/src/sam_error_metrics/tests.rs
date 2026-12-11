@@ -7,7 +7,7 @@ use noodles::sam;
 use noodles::sam::alignment::io::Write as _;
 
 use super::calculators::{Calculator, ErrorType, Locus, MateSet, Metric, q_score};
-use super::walk::{Aggregate, ErrorSink, Total, VcfSkip, WalkSettings};
+use super::walk::{Aggregate, ErrorSink, SiteIntervals, Total, VcfSkip, WalkSettings};
 use crate::error::Result;
 use crate::indexed_fasta::testing::{scratch, write_fasta};
 use crate::java_random::JavaRandom;
@@ -771,4 +771,46 @@ fn filters_of_the_iterator() {
     let loci = pile("flags", &lines, 20);
     let names: Vec<&str> = loci[0].2.iter().map(|e| e.0.as_str()).collect();
     assert_eq!(names, ["qc", "q20"]);
+}
+
+fn query_intervals(name: &str, records: &str, cap: usize) -> Result<SiteIntervals> {
+    let dir = scratch(name);
+    let path = dir.join("sites.vcf");
+    std::fs::write(&path, format!("{VCF_HEAD}{records}")).expect("VCF");
+    let reader =
+        crate::vcf::SiteReader::open(&path, crate::vcf::MAX_LINE_BYTES, u64::MAX, u64::MAX)?;
+    let index = [("c1".to_owned(), 0), ("c2".to_owned(), 1)]
+        .into_iter()
+        .collect();
+    SiteIntervals::load_capped(reader, &index, 2, cap)
+}
+
+#[test]
+fn vcf_query_merges_overlapping_records_under_the_cap() {
+    // 40 records over c1 10..=50, out of order, a filtered one at 100 and
+    // two disjoint on c2: three runs, under half of a cap of 8 held.
+    let mut records = String::new();
+    for pos in (10..50).rev() {
+        records.push_str(&format!("c1\t{pos}\t.\tAC\tA\t50\tPASS\t.\n"));
+    }
+    records.push_str("c1\t100\t.\tA\tG\t50\tLowQual\t.\n");
+    records.push_str("c2\t5\t.\tA\tG\t50\tPASS\t.\nc2\t7\t.\tA\tG\t50\t.\t.\n");
+    let intervals = query_intervals("sam-error-merge", &records, 8).expect("load");
+    let covered: Vec<i64> = (0..120).filter(|&p| intervals.overlaps(0, p)).collect();
+    assert_eq!(covered, (10..=50).collect::<Vec<_>>());
+    let covered: Vec<i64> = (0..20).filter(|&p| intervals.overlaps(1, p)).collect();
+    assert_eq!(covered, vec![5, 7]);
+}
+
+#[test]
+fn vcf_query_refuses_more_disjoint_intervals_than_the_cap() {
+    let records: String = (0..10)
+        .map(|i| format!("c1\t{}\t.\tA\tG\t50\tPASS\t.\n", 10 + 3 * i))
+        .collect();
+    let error = query_intervals("sam-error-cap", &records, 8)
+        .err()
+        .expect("over the cap")
+        .to_string();
+    assert!(error.contains("more than 4 disjoint"), "{error}");
+    assert!(error.contains("INTERVAL_ITERATOR=false"), "{error}");
 }
