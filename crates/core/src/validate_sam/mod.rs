@@ -192,10 +192,10 @@ pub fn check(inv: &Invocation) -> Result<Checked> {
         })
         .collect();
     let report = String::from_utf8_lossy(&text).into_owned();
-    Ok(Checked {
-        outcome,
-        output: MetricsOutput::text(&COLUMNS, rows, report).into(),
-    })
+    let mut output: ToolOutput = MetricsOutput::text(&COLUMNS, rows, report).into();
+    // Python's `Rows.exit_code` and `Tool::run_cli` read the status here.
+    output.status = u8::try_from(outcome.status).unwrap_or(u8::MAX);
+    Ok(Checked { outcome, output })
 }
 
 /// The Picard face without printing (`Tool::call`): the report is
