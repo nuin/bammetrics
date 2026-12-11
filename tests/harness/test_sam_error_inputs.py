@@ -17,7 +17,7 @@ NAMES = [
     "ref_n.fa", "corpus.cram", "planted.fa", "planted_nodict.fa", "planted_sites.vcf.gz",
     "overlap.bam", "indels.bam", "flags.bam", "lead_del.bam", "noqual.bam", "unsorted.bam",
 ]
-PLANTED_BAMS = ["overlap", "indels", "flags", "lead_del", "noqual", "unsorted"]
+PLANTED_BAMS = ["overlap", "indels", "adjacent", "flags", "lead_del", "noqual", "unsorted"]
 
 
 def stand_in(directory, bam_name, fasta_name, seed):
