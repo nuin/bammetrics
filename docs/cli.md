@@ -3857,8 +3857,8 @@ Exit 0 clean, 1 warnings only, 2 errors and warnings, 3 errors only, 255 when Pi
   text (plain, gzip or bgzip). A BAM with an index beside it (`x.bai`, `x.csi`,
   `x.bam.bai`, `x.bam.csi`) has its index checked after the records
   (`INVALID_INDEX_FILE_POINTER`); `--validate-index false` needs
-  `--index-validation-stringency NONE` and the other way round, else exit 1 with Picard's
-  sentence. CRAM and SAM text never check an index.
+  `--index-validation-stringency NONE` and the other way round, else Picard's
+  sentence and exit 1 on the Picard face, exit 2 on the verb. CRAM and SAM text never check an index.
 - `--ignore TYPE` (repeated) drops a type uncounted; `--ignore-warnings` drops every warning.
 - `--format` takes `picard` only: the report is Picard's text. Python
   `validate_sam_file("sample.bam", mode="SUMMARY")` returns one row per type counted (`type`,

@@ -1,4 +1,4 @@
-"""ValidateSamFile parts 1 and 2 (waves W29 and W30) against Picard 3.5.0, tier A.
+"""ValidateSamFile parts 1 to 3 (waves W29 to W31) against Picard 3.5.0, tier A.
 
 The core example `validate_sam` (library `bammetrics_core::validate_sam`) runs the record,
 flag, CIGAR, mate, quality, header, read-group, sort-order and tag rules of ValidateSamFile
