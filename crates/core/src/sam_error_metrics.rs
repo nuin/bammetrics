@@ -45,7 +45,7 @@ use crate::variant_calling_metrics::output_path;
 
 use self::calculators::{ErrorType, Metric};
 use self::options::Options;
-use self::stratify::Stratified;
+use self::stratify::{Context, Stratified};
 use self::walk::{Aggregate, ErrorSink, VcfSkip, WalkSettings};
 
 /// `CollectSamErrorMetrics` part 1. Not in [`crate::registry::TOOLS`]
@@ -397,6 +397,10 @@ pub struct Settings {
     pub max_loci: i64,
     pub probability: f64,
     pub interval_iterator: bool,
+    /// `LONG_HOMOPOLYMER`.
+    pub long_homopolymer: i32,
+    /// `LOCATION_BIN_SIZE`.
+    pub location_bin_size: i32,
 }
 
 impl Default for Settings {
@@ -411,6 +415,8 @@ impl Default for Settings {
             max_loci: 0,
             probability: 1.0,
             interval_iterator: false,
+            long_homopolymer: 6,
+            location_bin_size: 2500,
         }
     }
 }
@@ -434,7 +440,8 @@ pub fn run<A: Aggregate>(
 }
 
 /// The walk of `input`: every check of `createSamLocusAndReferenceIterator`,
-/// then one read through the locus engine.
+/// then one read through the locus engine. A CRAM is decoded with the `NM`
+/// htsjdk rebuilds ([`Limits::restore_cram_tags`]).
 pub fn run_on<A: Aggregate>(
     input: &Path,
     threads: usize,
@@ -450,7 +457,10 @@ pub fn run_on<A: Aggregate>(
         input,
         Some(&settings.reference),
         threads,
-        limits,
+        Limits {
+            restore_cram_tags: true,
+            ..limits
+        },
         |header| {
             let contigs: Vec<String> = header
                 .reference_sequences()
@@ -482,6 +492,16 @@ pub fn run_on<A: Aggregate>(
                     max_loci: settings.max_loci,
                 },
                 vcf,
+                Context {
+                    long_homopolymer: settings.long_homopolymer,
+                    location_bin_size: settings.location_bin_size,
+                    read_groups: header
+                        .read_groups()
+                        .keys()
+                        .map(|id| id.to_vec().into_boxed_slice())
+                        .collect(),
+                    ..Context::default()
+                },
             );
             Ok(Engine::new(
                 Classic,

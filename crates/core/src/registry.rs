@@ -557,6 +557,7 @@ impl Invocation {
             stop_after: u64::try_from(stop_after).unwrap_or(0),
             assume_sorted: self.flag("ASSUME_SORTED", true)?,
             stringency: self.stringency()?,
+            restore_cram_tags: false,
         })
     }
 

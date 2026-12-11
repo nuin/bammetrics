@@ -61,8 +61,8 @@ pub const DEFAULTS: [&str; 26] = [
 /// `Stratifier.values().length + 1`.
 const MAX_DIRECTIVES: usize = 33;
 
-/// Picard's 32 stratifiers in declaration order: name, suffix, and the W32
-/// stratifier, `None` for the 27 of wave W33.
+/// Picard's 32 stratifiers in declaration order: name, suffix, and the
+/// stratifier, `None` for the 21 not yet ported.
 const STRATIFIERS: [(&str, &str, Option<Stratifier>); 32] = [
     ("ALL", "all", Some(Stratifier::All)),
     ("GC_CONTENT", "gc", None),
@@ -74,7 +74,11 @@ const STRATIFIERS: [(&str, &str, Option<Stratifier>); 32] = [
     ("READ_BASE", "read_base", None),
     ("READ_DIRECTION", "read_direction", None),
     ("PAIR_ORIENTATION", "pair_orientation", None),
-    ("PAIR_PROPERNESS", "pair_proper", None),
+    (
+        "PAIR_PROPERNESS",
+        "pair_proper",
+        Some(Stratifier::PairProperness),
+    ),
     (
         "REFERENCE_BASE",
         "ref_base",
@@ -92,21 +96,33 @@ const STRATIFIERS: [(&str, &str, Option<Stratifier>); 32] = [
     ("FLOWCELL_TILE", "tile", None),
     ("FLOWCELL_Y", "y", None),
     ("FLOWCELL_X", "x", None),
-    ("READ_GROUP", "read_group", None),
+    ("READ_GROUP", "read_group", Some(Stratifier::ReadGroup)),
     ("CYCLE", "cycle", Some(Stratifier::Cycle)),
     ("BINNED_CYCLE", "binned_cycle", None),
     ("SOFT_CLIPS", "softclipped_bases", None),
-    ("INSERT_LENGTH", "insert_length", None),
+    (
+        "INSERT_LENGTH",
+        "insert_length",
+        Some(Stratifier::InsertLength),
+    ),
     (
         "BASE_QUALITY",
         "base_quality",
         Some(Stratifier::BaseQuality),
     ),
-    ("MAPPING_QUALITY", "mapping_quality", None),
-    ("MISMATCHES_IN_READ", "mismatches_in_read", None),
+    (
+        "MAPPING_QUALITY",
+        "mapping_quality",
+        Some(Stratifier::MappingQuality),
+    ),
+    (
+        "MISMATCHES_IN_READ",
+        "mismatches_in_read",
+        Some(Stratifier::MismatchesInRead),
+    ),
     ("ONE_BASE_PADDED_CONTEXT", "one_base_padded_context", None),
     ("TWO_BASE_PADDED_CONTEXT", "two_base_padded_context", None),
-    ("CONSENSUS", "consensus", None),
+    ("CONSENSUS", "consensus", Some(Stratifier::Consensus)),
     ("NS_IN_READ", "ns_in_read", None),
     ("INSERTIONS_IN_READ", "cigar_elements_I_in_read", None),
     ("DELETIONS_IN_READ", "cigar_elements_D_in_read", None),

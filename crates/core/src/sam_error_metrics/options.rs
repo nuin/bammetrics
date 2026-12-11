@@ -20,7 +20,7 @@
 //! found value: N` (Picard walks the whole input, then fails writing the
 //! first file with `ArrayIndexOutOfBoundsException`) and a non-empty
 //! `FILE_EXTENSION` (wave W33). `LONG_HOMOPOLYMER` and `LOCATION_BIN_SIZE`
-//! are read for the stratifiers of wave W33. Then `getAggregatorList` parses
+//! go to the stratifiers ([`super::stratify::Context`]). Then `getAggregatorList` parses
 //! `ERROR_METRICS` ([`super::directive::parse_all`]).
 
 use std::path::{Path, PathBuf};
@@ -39,10 +39,6 @@ pub struct Options {
     pub prefix: PathBuf,
     pub settings: Settings,
     pub directives: Vec<Directive>,
-    /// `LONG_HOMOPOLYMER`, for wave W33.
-    pub long_homopolymer: i32,
-    /// `LOCATION_BIN_SIZE`, for wave W33.
-    pub location_bin_size: i32,
 }
 
 /// A Java `int` (`bits` 32) or `long` (64) option.
@@ -154,10 +150,10 @@ impl Options {
                 max_loci,
                 probability,
                 interval_iterator,
+                long_homopolymer: long_homopolymer as i32,
+                location_bin_size: location_bin_size as i32,
             },
             directives,
-            long_homopolymer: long_homopolymer as i32,
-            location_bin_size: location_bin_size as i32,
         })
     }
 

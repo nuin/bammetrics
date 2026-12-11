@@ -1,5 +1,5 @@
-//! The five stratifiers of wave W32 and the left fold of
-//! `CollectionStratifier`, from Picard 3.5.0 `ReadBaseStratification`.
+//! The stratifiers and the left fold of `CollectionStratifier`, from
+//! Picard 3.5.0 `ReadBaseStratification`.
 //!
 //! - `ALL` (`nonStratifier`, line 692): the String `all`, suffix `all`.
 //! - `READ_ORDINALITY` (`readOrdinalityStratifier`, line 726;
@@ -23,6 +23,39 @@
 //!   G, T in either case), then `SequenceUtil.upperCase` (32 off any byte
 //!   from `a` up, as a signed byte), as a Character. Position 0 has the
 //!   reference base `-`, which is a key.
+//!
+//! Six stratifiers of wave W33 read record values beyond the pileup
+//! ([`crate::locus::ReadDetail`]):
+//! - `MAPPING_QUALITY` (line 771): `getMappingQuality`, 255 kept.
+//! - `INSERT_LENGTH` (lines 756, 1183): `Math.min(readLength * 10,
+//!   Math.abs(TLEN))` in `int` arithmetic, so `abs(MIN_VALUE)` stays
+//!   negative.
+//! - `MISMATCHES_IN_READ` (line 458): `getIntegerAttribute("NM")`, `null`
+//!   without it; else less 1 when `getReadBase()` differs from the
+//!   reference base as bytes (case counts). A deletion entry at offset -1
+//!   then throws `ArrayIndexOutOfBoundsException`.
+//! - `PAIR_PROPERNESS` (lines 731, 908 to 935, `ProperPaired.of`): in
+//!   order `DISCORDANT` (paired, both mapped, the mate on another
+//!   reference), `CHIMERIC` (mapped, the CIGAR's first or last element S
+//!   or H, an `SA` tag), `UNKNOWN` (unmapped, or paired with the mate
+//!   unmapped), then `getProperPairFlag`, which throws `Inappropriate call
+//!   if not paired read` for an unpaired read, `IMPROPER` without the flag,
+//!   `PROPER` with it.
+//! - `CONSENSUS` (line 339): `aD` and `bD` read only when both are there
+//!   (else 0 and 0), `cD` when there (else 0); `cD == 1` is
+//!   `SIMPLEX_SINGLETON`, `bD == 0 && cD > 1` `SIMPLEX_CONSENSUS`, both
+//!   strands seen with one of them once `DUPLEX_SINGLETON`, both more than
+//!   once `DUPLEX_CONSENSUS`, else `UNKNOWN`.
+//! - `READ_GROUP` (lines 721, 1209): `getReadGroup().getReadGroupId()`; no
+//!   `RG`, or one the header lacks, is a `NullPointerException`. The key
+//!   is the ID's bytes as the engine holds them, one Java `char` each (a
+//!   BAM header one char per byte; SAM text and CRAM headers are already
+//!   held as the low byte of each UTF-16 unit).
+//!
+//! Each tag error is htsjdk's `getIntegerAttribute` text
+//! ([`crate::locus::TagInt`]), raised only when an entry reaches the
+//! stratifier.
+//!
 //! - `CollectionStratifier` (lines 218 to 250) folds a list left into
 //!   `PairStratifier`s (lines 186 to 211): `A:B:C` is `Pair(Pair(A, B), C)`,
 //!   suffix `a_and_b_and_c`. A pair evaluates both sides, then gives `null`
@@ -38,14 +71,18 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::error::Result;
-use crate::locus::BaseEntry;
+use noodles::sam::alignment::record::cigar::op::Kind;
+
+use crate::error::{Error, Result};
+use crate::java::double_to_string;
+use crate::locus::{BaseEntry, Read, ReadDetail};
+use crate::optical::ReadNameParser;
 use crate::sequence::{complement, is_no_call};
 
-use super::calculators::{Calculator, ErrorType, Locus, MateSet, Metric, java_index};
+use super::calculators::{Calculator, ErrorType, Locus, MateSet, Metric, java_index, read_base};
 use super::walk::Aggregate;
 
-/// A W32 stratifier.
+/// A stratifier of Picard 3.5.0 `ReadBaseStratification.Stratifier`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stratifier {
     All,
@@ -53,17 +90,56 @@ pub enum Stratifier {
     Cycle,
     BaseQuality,
     ReferenceBase,
+    MappingQuality,
+    InsertLength,
+    MismatchesInRead,
+    PairProperness,
+    Consensus,
+    ReadGroup,
+}
+
+/// What a stratifier reads beyond the entry and the locus: the options
+/// and the header's `@RG` IDs.
+#[derive(Clone, Debug)]
+pub struct Context {
+    /// `LONG_HOMOPOLYMER`.
+    pub long_homopolymer: i32,
+    /// `LOCATION_BIN_SIZE`.
+    pub location_bin_size: i32,
+    /// Picard's default `ReadNameParser`.
+    pub names: ReadNameParser,
+    /// The `@RG` IDs in header order, as the engine indexes them
+    /// ([`crate::locus::Read::read_group`]).
+    pub read_groups: Vec<Box<[u8]>>,
+}
+
+impl Default for Context {
+    fn default() -> Self {
+        Self {
+            long_homopolymer: 6,
+            location_bin_size: 2500,
+            names: ReadNameParser::Default,
+            read_groups: Vec::new(),
+        }
+    }
 }
 
 /// A stratum key. Within one file every key has the same shape, so the
-/// derived order is Java's natural order: a String by UTF-16 unit (`all`
-/// only), an enum by ordinal, an Integer numeric, a Byte signed, a
-/// Character by UTF-16 unit, a Pair by its left key, then its right.
+/// derived order is Java's natural order: a String by UTF-16 unit, an
+/// enum by ordinal, an Integer numeric, a Byte signed, a Character by
+/// UTF-16 unit, a Pair by its left key, then its right.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
     Str(&'static str),
-    /// `ReadOrdinality`: 0 for `FIRST`, 1 for `SECOND`.
-    Ordinality(u8),
+    /// A Java `String` as its UTF-16 units.
+    Text(Box<[u16]>),
+    /// `Math.round(100 * gc) / 100D` as the hundredths, 0 to 100.
+    Gc(u8),
+    /// A Java enum: its ordinal and its `toString`.
+    Enum {
+        ordinal: u8,
+        name: &'static str,
+    },
     Int(i32),
     Byte(i8),
     /// A Java `char`.
@@ -71,13 +147,20 @@ pub enum Key {
     Pair(Box<Key>, Box<Key>),
 }
 
+impl Key {
+    /// A Java `String` of one `char` per byte.
+    pub fn latin1(bytes: &[u8]) -> Key {
+        Key::Text(bytes.iter().map(|&b| u16::from(b)).collect())
+    }
+}
+
 impl fmt::Display for Key {
     /// `toString` of the Java key.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Key::Str(text) => f.write_str(text),
-            Key::Ordinality(0) => f.write_str("FIRST"),
-            Key::Ordinality(_) => f.write_str("SECOND"),
+            Key::Str(text) | Key::Enum { name: text, .. } => f.write_str(text),
+            Key::Text(units) => f.write_str(&String::from_utf16_lossy(units)),
+            Key::Gc(hundredths) => f.write_str(&double_to_string(f64::from(*hundredths) / 100.0)),
             Key::Int(value) => write!(f, "{value}"),
             Key::Byte(value) => write!(f, "{value}"),
             Key::Char(unit) => {
@@ -86,6 +169,26 @@ impl fmt::Display for Key {
             }
             Key::Pair(left, right) => write!(f, "{left},{right}"),
         }
+    }
+}
+
+/// `ReadOrdinality`.
+const ORDINALITY: [&str; 2] = ["FIRST", "SECOND"];
+/// `ProperPaired`.
+const PROPER_PAIRED: [&str; 5] = ["PROPER", "IMPROPER", "CHIMERIC", "DISCORDANT", "UNKNOWN"];
+/// `Consensus`.
+const CONSENSUS: [&str; 5] = [
+    "SIMPLEX_SINGLETON",
+    "SIMPLEX_CONSENSUS",
+    "DUPLEX_SINGLETON",
+    "DUPLEX_CONSENSUS",
+    "UNKNOWN",
+];
+
+fn enum_key(names: &[&'static str], ordinal: usize) -> Key {
+    Key::Enum {
+        ordinal: ordinal as u8,
+        name: names[ordinal],
     }
 }
 
@@ -101,6 +204,78 @@ fn java_char(base: u8) -> u16 {
     i16::from(upper) as u16
 }
 
+fn detail(read: &Read) -> Result<&ReadDetail> {
+    read.detail
+        .as_deref()
+        .ok_or_else(|| read.malformed("a stratified entry without the record's detail"))
+}
+
+/// `getReadLength`: the bases' length.
+fn read_length(read: &Read) -> i32 {
+    i32::try_from(read.bases.len()).unwrap_or(i32::MAX)
+}
+
+fn java_exception(class: &str, message: &str) -> Error {
+    Error::Metric(format!("java.lang.{class}: {message}"))
+}
+
+/// `ProperPaired.of`.
+fn proper_paired(read: &Read, locus: &Locus) -> Result<Key> {
+    let flags = read.flags;
+    let detail = detail(read)?;
+    if flags.is_segmented()
+        && !flags.is_mate_unmapped()
+        && !flags.is_unmapped()
+        && detail.mate_reference != locus.contig as i64
+    {
+        return Ok(enum_key(&PROPER_PAIRED, 3));
+    }
+    let clipping = |op: Option<&(Kind, u32)>| {
+        op.is_some_and(|(kind, _)| matches!(kind, Kind::SoftClip | Kind::HardClip))
+    };
+    let clipped = clipping(detail.cigar.first()) || clipping(detail.cigar.last());
+    if !flags.is_unmapped() && clipped && detail.has_sa {
+        return Ok(enum_key(&PROPER_PAIRED, 2));
+    }
+    if flags.is_unmapped() || (flags.is_segmented() && flags.is_mate_unmapped()) {
+        return Ok(enum_key(&PROPER_PAIRED, 4));
+    }
+    if !flags.is_segmented() {
+        return Err(java_exception(
+            "IllegalStateException",
+            "Inappropriate call if not paired read",
+        ));
+    }
+    Ok(enum_key(
+        &PROPER_PAIRED,
+        if flags.is_properly_segmented() { 0 } else { 1 },
+    ))
+}
+
+/// `ConsensusStratifier.stratify`.
+fn consensus(read: &Read) -> Result<Key> {
+    let [first, second, both] = &detail(read)?.consensus;
+    let present = |tag: &crate::locus::TagInt| *tag != crate::locus::TagInt::Absent;
+    let (a, b) = if present(first) && present(second) {
+        (first.get()?.unwrap_or(0), second.get()?.unwrap_or(0))
+    } else {
+        (0, 0)
+    };
+    let c = both.get()?.unwrap_or(0);
+    let ordinal = if c == 1 {
+        0
+    } else if b == 0 && c > 1 {
+        1
+    } else if a > 0 && b > 0 && (a == 1 || b == 1) {
+        2
+    } else if a > 1 && b > 1 {
+        3
+    } else {
+        4
+    };
+    Ok(enum_key(&CONSENSUS, ordinal))
+}
+
 impl Stratifier {
     /// `getSuffix`.
     pub fn suffix(self) -> &'static str {
@@ -110,20 +285,26 @@ impl Stratifier {
             Stratifier::Cycle => "cycle",
             Stratifier::BaseQuality => "base_quality",
             Stratifier::ReferenceBase => "ref_base",
+            Stratifier::MappingQuality => "mapping_quality",
+            Stratifier::InsertLength => "insert_length",
+            Stratifier::MismatchesInRead => "mismatches_in_read",
+            Stratifier::PairProperness => "pair_proper",
+            Stratifier::Consensus => "consensus",
+            Stratifier::ReadGroup => "read_group",
         }
     }
 
     /// `stratify`: the key of `entry` at `locus`, `None` for Java's `null`.
-    pub fn key(self, entry: &BaseEntry, locus: &Locus) -> Result<Option<Key>> {
+    pub fn key(self, entry: &BaseEntry, locus: &Locus, cx: &Context) -> Result<Option<Key>> {
         let read = &entry.read;
         Ok(match self {
             Stratifier::All => Some(Key::Str("all")),
             Stratifier::ReadOrdinality => read
                 .flags
                 .is_segmented()
-                .then(|| Key::Ordinality(u8::from(!read.flags.is_first_segment()))),
+                .then(|| enum_key(&ORDINALITY, usize::from(!read.flags.is_first_segment()))),
             Stratifier::Cycle => {
-                let length = i32::try_from(read.bases.len()).unwrap_or(i32::MAX);
+                let length = read_length(read);
                 let offset = entry.offset;
                 Some(Key::Int(if read.flags.is_reverse_complemented() {
                     length.wrapping_sub(offset)
@@ -143,6 +324,38 @@ impl Stratifier {
                 } else {
                     Some(Key::Char(java_char(base)))
                 }
+            }
+            Stratifier::MappingQuality => Some(Key::Int(i32::from(detail(read)?.mapping_quality))),
+            Stratifier::InsertLength => {
+                let tlen = detail(read)?.template_length.wrapping_abs();
+                Some(Key::Int(read_length(read).wrapping_mul(10).min(tlen)))
+            }
+            Stratifier::MismatchesInRead => match detail(read)?.nm.get()? {
+                None => None,
+                Some(nm) => {
+                    let base = read_base(read, entry.offset)?;
+                    Some(Key::Int(if base != locus.reference_base {
+                        nm.wrapping_sub(1)
+                    } else {
+                        nm
+                    }))
+                }
+            },
+            Stratifier::PairProperness => Some(proper_paired(read, locus)?),
+            Stratifier::Consensus => Some(consensus(read)?),
+            Stratifier::ReadGroup => {
+                let id = read
+                    .read_group
+                    .and_then(|i| cx.read_groups.get(i))
+                    .ok_or_else(|| {
+                        java_exception(
+                            "NullPointerException",
+                            "Cannot invoke \"htsjdk.samtools.SAMReadGroupRecord.getReadGroupId()\" \
+                             because the return value of \"htsjdk.samtools.SAMRecord.getReadGroup()\" \
+                             is null",
+                        )
+                    })?;
+                Some(Key::latin1(id))
             }
         })
     }
@@ -165,13 +378,13 @@ impl Fold {
 
     /// The folded key: every part is evaluated, in order, before a `null`
     /// part makes the whole `null`, as `PairStratifier.stratify` does.
-    pub fn key(&self, entry: &BaseEntry, locus: &Locus) -> Result<Option<Key>> {
+    pub fn key(&self, entry: &BaseEntry, locus: &Locus, cx: &Context) -> Result<Option<Key>> {
         if self.0.is_empty() {
-            return Stratifier::All.key(entry, locus);
+            return Stratifier::All.key(entry, locus, cx);
         }
         let mut parts = Vec::with_capacity(self.0.len());
         for stratifier in &self.0 {
-            parts.push(stratifier.key(entry, locus)?);
+            parts.push(stratifier.key(entry, locus, cx)?);
         }
         let mut parts = parts.into_iter();
         let Some(mut key) = parts.next().flatten() else {
@@ -220,8 +433,14 @@ impl Stratified {
 }
 
 impl Aggregate for Stratified {
-    fn add(&mut self, entry: &BaseEntry, locus: &Locus, mates: &mut MateSet) -> Result<()> {
-        let Some(key) = self.fold.key(entry, locus)? else {
+    fn add(
+        &mut self,
+        entry: &BaseEntry,
+        locus: &Locus,
+        mates: &mut MateSet,
+        cx: &Context,
+    ) -> Result<()> {
+        let Some(key) = self.fold.key(entry, locus, cx)? else {
             return Ok(());
         };
         let error = self.error;
