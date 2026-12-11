@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.50.0
+
+Wave W33: CollectSamErrorMetrics part 2 (every stratifier, FILE_EXTENSION, the 26 default directives, registry tool 115). Task 1 bumps the version with 114 tools.
+
 ## 0.49.0
 
 Wave W32: CollectSamErrorMetrics part 1 (pileup sink, error core, five stratifiers, through a core example). Tool count stays 114. Decisions D566 to D593 in docs/07.

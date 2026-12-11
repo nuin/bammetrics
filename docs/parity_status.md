@@ -1,6 +1,6 @@
-# Picard parity status at 0.49.0
+# Picard parity status at 0.50.0
 
-This page is the state of the Picard port at 0.49.0 for a maintainer. It is a snapshot of branch w32/sam-error-metrics-1. Recount with the commands in section 6 before quoting a number.
+This page is the state of the Picard port at 0.50.0 for a maintainer. It is a snapshot of branch w32/sam-error-metrics-1. Recount with the commands in section 6 before quoting a number.
 
 ## 1. Summary
 
