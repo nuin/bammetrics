@@ -15,6 +15,7 @@ fixture that reaches each; the sites with no fixture are in `UNREACHABLE` and `U
 with the reason.
 """
 import collections
+import os
 import re
 import subprocess
 from collections import namedtuple
@@ -27,6 +28,7 @@ from run_picard import picard_batch, picard_env
 DATA = ROOT / "tests" / "data" / "validate_sam"
 EXPECTED = DATA / "expected"
 EXAMPLE = ROOT / "target" / "release" / "examples" / "validate_sam"
+BINARY = ROOT / "target" / "release" / "bammetrics"
 MODES = ("VERBOSE", "SUMMARY")
 
 Site = namedtuple("Site", "type severity site message fixtures")
@@ -321,6 +323,115 @@ UNREACHABLE30 = {
 }
 
 
+# W31: the index check (INVALID_INDEX_FILE_POINTER, ValidateSamFile 249, ten message forms)
+# and the rules that CRAM input reaches. CRAM sites are keyed by the site "CRAM".
+BAI = "b_bai_chunk_"
+SITES31 = [
+    site("INVALID_INDEX_FILE_POINTER", E, "AbstractBAMFileIndex 393",
+         "Invalid file header in BAM index x.bai: XXXX", "b_bai_magic"),
+    site("INVALID_INDEX_FILE_POINTER", E, "CSIIndex 306",
+         "Invalid file header in BAM CSI index x.csi: XXXX", "b_csi_magic"),
+    site("INVALID_INDEX_FILE_POINTER", E, "index buffer read past the end", "null",
+         "b_bai_cut", "b_bai_empty"),
+    site("INVALID_INDEX_FILE_POINTER", E, "BAMRecordCodec 269", "Invalid record length: 0",
+         BAI + "u1", BAI + "u2", BAI + "u3", BAI + "u4", BAI + "u5", BAI + "u6", BAI + "u8",
+         BAI + "mid", BAI + "ref2", "b_csi_chunk_mid", "b_bai_bad_csi_ok",
+         "b_record_err_bad_bai"),
+    site("INVALID_INDEX_FILE_POINTER", E, "BinaryCodec readBytes",
+         "Premature EOF. Expected <n> but only received <m>; BinaryCodec in readmode; file: <path>",
+         BAI + "u12", BAI + "u33", BAI + "u50", BAI + "u100", BAI + "u151", BAI + "u300"),
+    site("INVALID_INDEX_FILE_POINTER", E, "BAMRecord 112",
+         "Reference name for '<n>' not found in sequence dictionary.", BAI + "u20"),
+    site("INVALID_INDEX_FILE_POINTER", E, "BlockCompressedInputStream 61",
+         "Invalid file pointer: <n> for <path>", BAI + "past_eof"),
+    site("INVALID_INDEX_FILE_POINTER", E, "BlockCompressedInputStream 553",
+         "<path> has invalid uncompressedLength: <n>", BAI + "not_block"),
+    site("INVALID_INDEX_FILE_POINTER", E, "BamIndexValidator 67",
+         "Exception in BamIndexValidator. Last good record null in chunk <c> chunkCount=<n>",
+         "b_bai_last_good"),
+    site("INVALID_INDEX_FILE_POINTER", E, "BamIndexValidator 90",
+         "Exception in BamIndexValidator. Linear index access failure <l> indexCount=<n>",
+         "b_bai_linear_mid", "b_bai_linear_past_eof", "b_bai_other"),
+    # CRAM input, CRAM 3.0 written by samtools, R=w31/ref.fa
+    site("READ_GROUP_NOT_FOUND", E, "CRAM", "RG ID on SAMRecord not found in header: <id>",
+         "c_rg_notfound"),
+    site("RECORD_MISSING_READ_GROUP", W, "CRAM", "A record is missing a read group",
+         "c_rg_notfound", "c_rg_missing"),
+    site("MISSING_READ_GROUP", E, "CRAM", "Read groups is empty", "c_no_rg_header"),
+    site("TAG_VALUE_TOO_LARGE", E, "CRAM", "Numeric value too large for tag <t>", "c_tag_large"),
+    site("CG_TAG_FOUND_IN_ATTRIBUTES", E, "CRAM",
+         "The CG Tag should only be used in BAM format to hold a large cigar. It was found "
+         "containing the value: <v>", "c_cg"),
+    site("MISMATCH_READ_LENGTH_AND_E2_LENGTH", E, "CRAM",
+         "E2 tag length (<a>) != read length (<b>)", "c_e2_len"),
+    site("E2_BASE_EQUALS_PRIMARY_BASE", W, "CRAM",
+         "Secondary base call  (<b>) == primary base call (<b>)", "c_e2_len"),
+    site("QUALITY_NOT_STORED", W, "CRAM",
+         "QUAL field is set to * (unspecified quality scores), this is allowed by the "
+         "SAM specification but many tools expect reads to include qualities ", "c_qual_star"),
+    site("MISMATCH_MATE_ALIGNMENT_START", E, "CRAM",
+         "Mate alignment does not match alignment start of mate", "c_mate_start",
+         "c_mate_start_detached"),
+    site("INVALID_TAG_NM", E, "CRAM",
+         "NM tag (nucleotide differences) in file [<a>] does not match reality [<b>]", "c_nm",
+         "c_nm_store", "c_nm@bis", "c_nm_embed_ref"),
+    site("MISSING_TAG_NM", W, "CRAM", "NM tag (nucleotide differences) is missing",
+         "c_nm_no_ref", "c_nm_no_ref@noref"),
+    site("INVALID_DATE_STRING", W, "CRAM codec, no File slot",
+         CODEC + "DT tag value '<v>' is not parseable as a date. Line:", "c_header_err"),
+    site("MISMATCH_FILE_SEQ_DICT", E, "CRAM", "Mismatch between file and sequence dictionary",
+         "c_md5", "c_no_rg_header"),
+    site("RECORD_OUT_OF_ORDER", E, "CRAM",
+         "The record is out of [<order>] order, prior read name [<name>], prior coodinates [<c>]",
+         "c_order", "c_order@smv"),
+    # no fixture: see UNREACHABLE31
+    site("INVALID_INDEX_FILE_POINTER", E, "BamIndexValidator 170 and 222",
+         "Exception querying chunk <n> from reference index <i>"),
+    site("INVALID_INDEX_FILE_POINTER", E, "CRAM or SAM text (ValidateSamFile 238)", "<index>"),
+    site("TAG_VALUE_TOO_LARGE", E, "ReadTag 435", "<value>"),
+    site("TRUNCATED_FILE", E, "CRAM", "<truncated>"),
+    site("BAM_FILE_MISSING_TERMINATOR_BLOCK", W, "CRAM", "<terminator>"),
+    site("INVALID_FLAG_MATE_UNMAPPED", E, "CRAM unpaired", UNPAIRED),
+    site("INVALID_FLAG_MATE_NEG_STRAND", E, "CRAM unpaired", "<flag>"),
+    site("INVALID_MATE_REF_INDEX", E, "CRAM unpaired", "<mrnm>"),
+    site("INVALID_UNPAIRED_MATE_REFERENCE", E, "CRAM unpaired", "<mate reference>"),
+    site("INVALID_CIGAR", E, "CRAM unmapped record", "<cigar>"),
+    site("MISMATCH_READ_LENGTH_AND_QUALS_LENGTH", E, "CRAM", "<length>"),
+    site("MISMATCH_SEQ_QUAL_LENGTH", E, "CRAM", "<length>"),
+    site("MISSING_TAG_NM", W, "CRAM with reference bases", "<nm>"),
+]
+
+UNREACHABLE31 = {
+    "INVALID_INDEX_FILE_POINTER BamIndexValidator 170 and 222":
+        "lessExhaustivelyTestIndex (BamIndexValidator 140 to 231) never runs: ValidateSamFile "
+        "255 passes EXHAUSTIVE whenever VALIDATE_INDEX is true",
+    "INVALID_INDEX_FILE_POINTER CRAM or SAM text (ValidateSamFile 238)":
+        "ValidateSamFile 238 sets VALIDATE_INDEX=false for CRAM and SAM text",
+    "TAG_VALUE_TOO_LARGE ReadTag 435":
+        "every 32-bit unsigned value passes isValidUnsignedIntegerAttribute",
+    "TRUNCATED_FILE CRAM": "isBlockCompressed is false for CRAM; damage crashes (c_cut)",
+    "BAM_FILE_MISSING_TERMINATOR_BLOCK CRAM":
+        "isBlockCompressed is false for CRAM; a missing EOF container crashes (c_no_eof)",
+    "INVALID_FLAG_MATE_UNMAPPED CRAM unpaired":
+        "toSAMRecord writes the mate fields of an unpaired read (c_unpaired_mate)",
+    "INVALID_FLAG_MATE_NEG_STRAND CRAM unpaired": "as above (c_unpaired_mate)",
+    "INVALID_MATE_REF_INDEX CRAM unpaired": "as above (c_unpaired_mate)",
+    "INVALID_UNPAIRED_MATE_REFERENCE CRAM unpaired": "as above (c_unpaired_mate)",
+    "INVALID_CIGAR CRAM unmapped record": "the CIGAR of an unmapped record decodes as * (c_unmapped_mapq)",
+    "MISMATCH_READ_LENGTH_AND_QUALS_LENGTH CRAM": "qualities are read length or * after decode",
+    "MISMATCH_SEQ_QUAL_LENGTH CRAM": "qualities are read length or * after decode",
+    "MISSING_TAG_NM CRAM with reference bases": "NM is rebuilt at decode (c_nm)",
+}
+
+# W31 runs that end in an exit 255 at open or in the loop, with no report line of their own.
+OPEN_CRASHES = ("c_ok@noref", "c_cut", "c_flip", "c_no_eof", "c_ok_crai_bad", "c_xcrai_bad",
+                "c_bai_beside", "c_crai_gz_garbage", "s_sambai", "s_samcsi", "s_with_bai")
+# The 8 types no input reaches in Picard 3.5.0 (W29 to W31).
+UNREACHABLE_TYPES = {
+    "INVALID_QUALITY_FORMAT", "MATE_FIELD_MISMATCH", "MISSING_HEADER", "INVALID_INDEXING_BIN",
+    "EMPTY_READ", "MISSING_VERSION_NUMBER", "DUPLICATE_PROGRAM_GROUP_ID", "DUPLICATE_SAM_TAG"}
+
+
 def key(row):
     return f"{row.type} {row.site}"
 
@@ -366,8 +477,10 @@ ROWS = {row.case: row for row in rows()}
 DEPARTURES = departures()
 CASES_29 = cases(29)
 CASES_30 = cases(30)
-CASES_31 = cases(31)  # inputs in w31/<case>/; Task 5 runs them against Picard
-CASES_ALL = CASES_29 + CASES_30
+CASES_31 = cases(31)  # inputs in w31/<case>/
+CASES_ALL = CASES_29 + CASES_30 + CASES_31
+# Picard's exit status (VERBOSE, SUMMARY) of the two cases W31 added after its probe runs.
+NEW_31_OUTCOMES = {"c_no_eof_small": [255, 255], "c_crai_unmapped": [0, 0]}
 # The six cases W30 added before their Picard run: `expected/` holds their reports.
 NEW_30 = ["h_long_ref_alt_order", "r_order_duplicate_unscored", "r_nm_mapped_star@ref",
           "s_gz_header_errors", "s_bgzf_header_errors", "s_gz_truncated"]
@@ -448,6 +561,8 @@ def test_fixture(case, mode, picard, built):
     code, want = picard[mode][case]
     status, out, _ = example(case, mode)
     want, out = normalized(want, case), normalized(out, case)
+    if (case, mode) in DEPARTURES:
+        code, want = DEPARTURES[(case, mode)][0], b""
     assert (status, out) == (code, want), (
         f"{case} {mode}: status picard {code} example {status}; {first_difference(want, out)}")
 
@@ -623,6 +738,55 @@ def test_refused_index_keys(argument, sentence, built):
     """An index stringency Barclay does not parse and an inconsistent pair exit 1."""
     status, out, err = example("clean_pair", "VERBOSE", argument)
     assert (status, out) == (1, b"") and sentence in err, err
+
+
+def test_w31_rules_are_covered(picard):
+    """Every site of W31 (one type, ten index forms, the CRAM rules) has a fixture that makes
+    Picard print it, or a reason; the 68 types split into 60 with a fixture and 8 without."""
+    assert len({key(row) for row in SITES31}) == len(SITES31) == 37
+    forms = [row for row in SITES31 if row.type == "INVALID_INDEX_FILE_POINTER" and row.fixtures]
+    assert len(forms) == 10
+    assert len(UNREACHABLE31) == 13
+    check_sites(SITES31, UNREACHABLE31, picard)
+    every = SITES + SITES30 + SITES31
+    types = {row.type for row in every}
+    fixtured = {row.type for row in every if row.fixtures}
+    assert len(types) == 68 and len(fixtured) == 60
+    assert types - fixtured == UNREACHABLE_TYPES
+
+
+def test_open_crashes(picard):
+    """The runs that end in exit 255 with no report line of their own: Picard exits 255 in
+    both modes (a crash after the lines of the run keeps them; the example holds the same)."""
+    for case in OPEN_CRASHES:
+        assert [picard[mode][case][0] for mode in MODES] == [255, 255], case
+
+
+def test_w31_outcomes(picard):
+    """The two cases added in Task 5. A CRAM with one container and no EOF container crashes
+    after its last record as c_no_eof does (c_no_eof_small; the infra probe `cram_cut` on another file printed a
+    clean report); a .crai samtools wrote for
+    unmapped reads is never read (c_crai_unmapped: `No errors found`, R42)."""
+    for case in ("c_no_eof_small", "c_crai_unmapped"):
+        codes = [picard[mode][case][0] for mode in MODES]
+        assert codes == NEW_31_OUTCOMES[case], (case, codes)
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("case", CASES_31)
+def test_picard_face(case, mode, picard):
+    """The release binary's Picard face (`bammetrics ValidateSamFile`) prints Picard's bytes
+    and exits with Picard's status on every W31 case (a departure: its own row)."""
+    assert BINARY.exists(), f"build it: cargo build --release -p bammetrics-cli ({BINARY})"
+    done = subprocess.run(
+        [str(BINARY), "ValidateSamFile", f"I={bam(case)}", f"MODE={mode}", *case_args(case)],
+        capture_output=True, env={**os.environ, "XDG_CONFIG_HOME": str(ROOT / "target")})
+    code, want = picard[mode][case]
+    if (case, mode) in DEPARTURES:
+        code, want = DEPARTURES[(case, mode)][0], b""
+    want, out = normalized(want, case), normalized(done.stdout, case)
+    assert (done.returncode, out) == (code, want), (
+        f"{case} {mode}: status picard {code} face {done.returncode}; {first_difference(want, out)}")
 
 
 def test_cram_21_refused(built, tmp_path):

@@ -734,3 +734,7 @@ b_bai_nref_more.VERBOSE	0
 b_bai_nref_more.SUMMARY	0
 b_bai_last_good.VERBOSE	3
 b_bai_last_good.SUMMARY	3
+c_no_eof_small.VERBOSE	-1
+c_crai_unmapped.VERBOSE	0
+c_no_eof_small.SUMMARY	-1
+c_crai_unmapped.SUMMARY	0

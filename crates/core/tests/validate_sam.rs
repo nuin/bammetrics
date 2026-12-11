@@ -13,8 +13,9 @@
 //! `tests/concordance/test_validate_sam_file.py`). `every_wave_31_case` runs
 //! every `wave = 31` case that is not in [`IGNORED_UNTIL`] (empty since W31 task 3). Inputs sit in `w31/<case>/`; `departures.tsv` lists the runs where
 //! bammetrics differs from Picard on purpose: its exit status is the row's and
-//! its standard output empty. A row with no expected report is skipped
-//! ([`NEW_31`], until the Picard run of W31 task 5).
+//! its standard output empty. Every wave 31 case has an expected report: `c_no_eof_small`
+//! exits 255 after its last record (as `c_no_eof`) and `c_crai_unmapped` prints
+//! `No errors found` (its `.crai` is never read).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -158,9 +159,6 @@ const ENABLED: &[&str] = &[
 /// The `wave = 31` cases and the task of wave W31 that enables each. Task 2 removed
 /// the CRAM and SAM text rows, task 3 the index and option rows: none is left.
 const IGNORED_UNTIL: &[(&str, u8)] = &[];
-
-/// The wave 31 cases added before their Picard run: no expected report until task 5.
-const NEW_31: &[&str] = &["c_no_eof_small", "c_crai_unmapped"];
 
 fn corpus() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/validate_sam")
@@ -415,9 +413,6 @@ fn ignored_until_lists_every_wave_31_case() {
     listed.sort_unstable();
     listed.dedup();
     assert_eq!(listed.len(), IGNORED_UNTIL.len(), "a case twice");
-    for name in NEW_31 {
-        assert!(wave_31.iter().any(|w| w == name), "{name} is not wave 31");
-    }
 }
 
 #[test]
@@ -455,7 +450,7 @@ fn every_wave_31_case() {
         }
     }
     for name in &skipped {
-        assert!(NEW_31.contains(name), "{name}: no expected report");
+        panic!("{name}: no expected report");
     }
     assert!(
         problems.is_empty(),
