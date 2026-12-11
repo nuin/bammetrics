@@ -148,8 +148,9 @@ def example():
 
 @pytest.fixture(scope="session")
 def inputs(corpus, exome, tmp_path_factory):
-    """The placeholder directories of the cases; writes `sam_error/` when it is absent."""
-    if not (SAM_ERROR / "adjacent.bam").exists():
+    """The placeholder directories of the cases; writes `sam_error/` when its stamp (the SHA-256
+    of sam_error_inputs.py) is absent or differs."""
+    if not sam_error_inputs.is_current(SAM_ERROR):
         sam_error_inputs.write_all(SAM_ERROR, corpus, CORPUS / "t1.bam", exome)
     calls = variant_vcfs.build_all(tmp_path_factory.mktemp("variants"))
     return {"se": str(SAM_ERROR), "fc": str(corpus), "ex": str(exome), "out": str(CORPUS),
