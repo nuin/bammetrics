@@ -194,3 +194,104 @@ fn foundation_probability_and_max_loci() {
         other => panic!("{other:?}"),
     }
 }
+
+/// The 18 directives of wave W32 and the rows each file holds on the
+/// foundation corpus: probe `w32` for 16, this run for the two
+/// `READ_ORDINALITY:CYCLE` files Picard was not asked for there.
+const W32_FILES: [(&str, &str, usize); 18] = [
+    ("ERROR", "error_by_all", 1),
+    ("ERROR:READ_ORDINALITY", "error_by_read_ordinality", 2),
+    ("ERROR:CYCLE", "error_by_cycle", 100),
+    ("ERROR:BASE_QUALITY", "error_by_base_quality", 17),
+    ("ERROR:REFERENCE_BASE", "error_by_ref_base", 4),
+    (
+        "ERROR:READ_ORDINALITY:CYCLE",
+        "error_by_read_ordinality_and_cycle",
+        200,
+    ),
+    ("OVERLAPPING_ERROR", "overlapping_error_by_all", 1),
+    (
+        "OVERLAPPING_ERROR:READ_ORDINALITY",
+        "overlapping_error_by_read_ordinality",
+        2,
+    ),
+    ("OVERLAPPING_ERROR:CYCLE", "overlapping_error_by_cycle", 100),
+    (
+        "OVERLAPPING_ERROR:BASE_QUALITY",
+        "overlapping_error_by_base_quality",
+        30,
+    ),
+    (
+        "OVERLAPPING_ERROR:REFERENCE_BASE",
+        "overlapping_error_by_ref_base",
+        4,
+    ),
+    (
+        "OVERLAPPING_ERROR:READ_ORDINALITY:CYCLE",
+        "overlapping_error_by_read_ordinality_and_cycle",
+        200,
+    ),
+    ("INDEL_ERROR", "indel_error_by_all", 1),
+    (
+        "INDEL_ERROR:READ_ORDINALITY",
+        "indel_error_by_read_ordinality",
+        2,
+    ),
+    ("INDEL_ERROR:CYCLE", "indel_error_by_cycle", 100),
+    (
+        "INDEL_ERROR:BASE_QUALITY",
+        "indel_error_by_base_quality",
+        30,
+    ),
+    ("INDEL_ERROR:REFERENCE_BASE", "indel_error_by_ref_base", 4),
+    (
+        "INDEL_ERROR:READ_ORDINALITY:CYCLE",
+        "indel_error_by_read_ordinality_and_cycle",
+        200,
+    ),
+];
+
+#[test]
+fn foundation_writes_the_eighteen_files() {
+    let Some(dir) = foundation() else {
+        eprintln!("skipped: no tests/corpus/out/foundation");
+        return;
+    };
+    let scratch =
+        std::env::temp_dir().join(format!("bammetrics-sam-error-files-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).expect("scratch");
+    let mut args = vec![
+        format!("I={}", dir.join("corpus.bam").display()),
+        format!("R={}", dir.join("ref.fa").display()),
+        format!("O={}", scratch.join("x").display()),
+        "ERROR_METRICS=null".to_owned(),
+    ];
+    args.extend(
+        W32_FILES
+            .iter()
+            .map(|(d, _, _)| format!("ERROR_METRICS={d}")),
+    );
+    let code = bammetrics_core::sam_error_metrics::TOOL
+        .run_cli(&args)
+        .expect("run");
+    assert_eq!(code, 0);
+    for (_, suffix, rows) in W32_FILES {
+        let text = std::fs::read_to_string(scratch.join(format!("x.{suffix}"))).expect(suffix);
+        let lines: Vec<&str> = text.lines().collect();
+        // Four header lines, an empty line, the class and column lines,
+        // the rows, two empty lines.
+        assert_eq!(lines.len(), 9 + rows, "{suffix}");
+        assert!(lines[5].starts_with("## METRICS CLASS\tpicard.sam.SamErrorMetric."));
+    }
+    let all = std::fs::read_to_string(scratch.join("x.error_by_all")).expect("all");
+    assert!(all.contains("\n8279\t20\tall\t825568\n"), "{all}");
+    let bases = std::fs::read_to_string(scratch.join("x.error_by_ref_base")).expect("ref");
+    let covariates: Vec<&str> = bases
+        .lines()
+        .skip(7)
+        .filter_map(|l| l.split('\t').nth(2))
+        .collect();
+    assert_eq!(covariates, ["A", "C", "G", "T"]);
+    let _ = std::fs::remove_dir_all(&scratch);
+}

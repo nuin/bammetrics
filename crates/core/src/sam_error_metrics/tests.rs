@@ -814,3 +814,661 @@ fn vcf_query_refuses_more_disjoint_intervals_than_the_cap() {
     assert!(error.contains("more than 4 disjoint"), "{error}");
     assert!(error.contains("INTERVAL_ITERATOR=false"), "{error}");
 }
+
+// Wave W32 task 3: stratifiers, directives, options and files.
+
+mod stratifiers {
+    use super::*;
+    use crate::metric::MetricRow;
+    use crate::registry::Invocation;
+    use crate::sam_error_metrics::calculators::ErrorType;
+    use crate::sam_error_metrics::directive::{DEFAULTS, parse, parse_all};
+    use crate::sam_error_metrics::options::Options;
+    use crate::sam_error_metrics::stratify::{Fold, Key, Stratified, Stratifier};
+    use crate::sam_error_metrics::{ErrorRow, IndelRow, OverlappingRow, TOOL, file};
+
+    /// The key text of every entry an aggregation sees: `null`, or the
+    /// error.
+    struct Keys {
+        fold: Fold,
+        seen: Vec<(i64, i32, EntryKind, String)>,
+    }
+
+    impl Aggregate for Keys {
+        fn add(&mut self, entry: &BaseEntry, locus: &Locus, _: &mut MateSet) -> Result<()> {
+            let text = match self.fold.key(entry, locus) {
+                Ok(Some(key)) => key.to_string(),
+                Ok(None) => "null".to_owned(),
+                Err(error) => error.to_string(),
+            };
+            self.seen
+                .push((locus.position, entry.offset, entry.kind, text));
+            Ok(())
+        }
+    }
+
+    fn keys(
+        name: &str,
+        c1: Option<&[u8]>,
+        lines: &[String],
+        stratifiers: &[Stratifier],
+    ) -> Vec<(i64, i32, EntryKind, String)> {
+        let (_dir, fasta) = reference(name, c1);
+        let aggregation = Keys {
+            fold: Fold(stratifiers.to_vec()),
+            seen: Vec::new(),
+        };
+        let mut sink = drive(
+            &fasta,
+            lines,
+            ErrorSink::new(vec![aggregation], walk_settings(), VcfSkip::None),
+            20,
+        )
+        .expect("walk");
+        sink.aggregations.remove(0).seen
+    }
+
+    fn texts(seen: &[(i64, i32, EntryKind, String)]) -> Vec<&str> {
+        seen.iter().map(|s| s.3.as_str()).collect()
+    }
+
+    fn read(name: &str, flag: u16, pos: usize, cigar: &str, qual: Option<&str>) -> String {
+        line(
+            name,
+            flag,
+            ("c1", pos),
+            cigar,
+            &seq_for(pos, cigar),
+            qual,
+            None,
+        )
+    }
+
+    #[test]
+    fn cycle_reverse_strand() {
+        let forward = keys(
+            "cyc-f",
+            None,
+            &[read("f", 0, 10, "10M", None)],
+            &[Stratifier::Cycle],
+        );
+        assert_eq!(
+            texts(&forward),
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+        );
+        let reverse = keys(
+            "cyc-r",
+            None,
+            &[read("r", 16, 10, "10M", None)],
+            &[Stratifier::Cycle],
+        );
+        assert_eq!(
+            texts(&reverse),
+            ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1"]
+        );
+    }
+
+    #[test]
+    fn cycle_of_deletion_offset() {
+        let forward = keys(
+            "cyc-df",
+            None,
+            &[read("f", 0, 50, "3D5M", None)],
+            &[Stratifier::Cycle],
+        );
+        // The walk counts a deletion once per record: the first deleted
+        // locus only.
+        assert_eq!(texts(&forward), ["0", "1", "2", "3", "4", "5"]);
+        assert_eq!(forward[0].2, EntryKind::Deletion);
+        let reverse = keys(
+            "cyc-dr",
+            None,
+            &[read("r", 16, 50, "3D5M", None)],
+            &[Stratifier::Cycle],
+        );
+        assert_eq!(texts(&reverse), ["6", "5", "4", "3", "2", "1"]);
+    }
+
+    #[test]
+    fn base_quality_of_deletion_is_base_before() {
+        // Qualities 32 to 41: the deletion after offset 4 reads 36.
+        let seen = keys(
+            "bq-del",
+            None,
+            &[read("r", 0, 10, "5M2D5M", Some("ABCDEFGHIJ"))],
+            &[Stratifier::BaseQuality],
+        );
+        let deletions: Vec<&str> = seen
+            .iter()
+            .filter(|s| s.2 == EntryKind::Deletion)
+            .map(|s| s.3.as_str())
+            .collect();
+        assert_eq!(deletions, ["36"]);
+        assert_eq!(texts(&seen)[..5], ["32", "33", "34", "35", "36"]);
+    }
+
+    #[test]
+    fn base_quality_leading_deletion_fails() {
+        let (_dir, fasta) = reference("bq-lead", None);
+        let aggregation = Stratified::new(ErrorType::Error, Fold(vec![Stratifier::BaseQuality]));
+        let error = drive(
+            &fasta,
+            &[read("r", 0, 50, "3D5M", None)],
+            ErrorSink::new(vec![aggregation], walk_settings(), VcfSkip::None),
+            20,
+        )
+        .map(|_| ())
+        .expect_err("a leading deletion fails BASE_QUALITY");
+        assert!(
+            error
+                .to_string()
+                .contains("ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 5"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn reference_base_upper_cased_and_complemented() {
+        let mut c1: Vec<u8> = contig_bases().to_ascii_lowercase();
+        c1[4] = b'r';
+        let forward = keys(
+            "ref-f",
+            Some(&c1),
+            &[read("f", 0, 1, "6M", None)],
+            &[Stratifier::ReferenceBase],
+        );
+        // acgttg: upper-cased.
+        assert_eq!(texts(&forward), ["A", "C", "G", "T", "R", "G"]);
+        let reverse = keys(
+            "ref-r",
+            Some(&c1),
+            &[read("r", 16, 1, "6M", None)],
+            &[Stratifier::ReferenceBase],
+        );
+        // Complemented, then upper-cased; `r` is no ACGT base.
+        assert_eq!(texts(&reverse), ["T", "G", "C", "A", "R", "C"]);
+    }
+
+    #[test]
+    fn reference_base_null_on_no_call() {
+        let mut c1 = contig_bases();
+        c1[19] = b'N';
+        c1[20] = b'n';
+        let seen = keys(
+            "ref-n",
+            Some(&c1),
+            &[read("r", 0, 19, "4M", None)],
+            &[Stratifier::ReferenceBase],
+        );
+        assert_eq!(texts(&seen), ["G", "null", "null", "G"]);
+    }
+
+    #[test]
+    fn reference_base_dash_at_zero() {
+        for flag in [0, 16] {
+            let seen = keys(
+                &format!("ref-dash-{flag}"),
+                None,
+                &[read("r", flag, 1, "2I5M", None)],
+                &[Stratifier::ReferenceBase],
+            );
+            assert_eq!(seen[0].0, 0);
+            assert_eq!(seen[0].2, EntryKind::Insertion);
+            assert_eq!(seen[0].3, "-");
+        }
+    }
+
+    #[test]
+    fn read_ordinality_null_unpaired() {
+        let seen = keys(
+            "ord",
+            None,
+            &[
+                read("u", 0, 10, "1M", None),
+                read("a", 73, 20, "1M", None),
+                read("b", 137, 30, "1M", None),
+            ],
+            &[Stratifier::ReadOrdinality],
+        );
+        assert_eq!(texts(&seen), ["null", "FIRST", "SECOND"]);
+    }
+
+    #[test]
+    fn fold_key_text_and_order() {
+        let fold = Fold(vec![Stratifier::ReadOrdinality, Stratifier::Cycle]);
+        assert_eq!(fold.suffix(), "read_ordinality_and_cycle");
+        assert_eq!(
+            Fold(vec![
+                Stratifier::ReadOrdinality,
+                Stratifier::Cycle,
+                Stratifier::BaseQuality
+            ])
+            .suffix(),
+            "read_ordinality_and_cycle_and_base_quality"
+        );
+        assert_eq!(Fold(Vec::new()).suffix(), "all");
+        let seen = keys(
+            "fold",
+            None,
+            &[
+                read("u", 0, 10, "2M", Some("AB")),
+                read("a", 73, 20, "2M", Some("AB")),
+                read("b", 153, 30, "2M", Some("AB")),
+            ],
+            &[
+                Stratifier::ReadOrdinality,
+                Stratifier::Cycle,
+                Stratifier::BaseQuality,
+            ],
+        );
+        assert_eq!(
+            texts(&seen),
+            [
+                "null",
+                "null",
+                "FIRST,1,32",
+                "FIRST,2,33",
+                "SECOND,2,32",
+                "SECOND,1,33"
+            ]
+        );
+        let pair = |o: u8, c: i32| Key::Pair(Box::new(Key::Ordinality(o)), Box::new(Key::Int(c)));
+        let mut keys = [pair(1, 1), pair(0, 10), pair(0, 2)];
+        keys.sort();
+        let printed: Vec<String> = keys.iter().map(ToString::to_string).collect();
+        assert_eq!(printed, ["FIRST,2", "FIRST,10", "SECOND,1"]);
+    }
+
+    fn sorted_texts(mut keys: Vec<Key>) -> Vec<String> {
+        keys.reverse();
+        keys.sort();
+        keys.iter().map(ToString::to_string).collect()
+    }
+
+    /// Orders Picard 3.5.0 printed in probe `w32` on the foundation corpus.
+    #[test]
+    fn key_order_pins_probe() {
+        let cycles = sorted_texts((1..=100).rev().map(Key::Int).collect());
+        let expected: Vec<String> = (1..=100).map(|c| c.to_string()).collect();
+        assert_eq!(cycles, expected);
+
+        let pairs = sorted_texts(
+            (1..=100)
+                .flat_map(|c| {
+                    [0u8, 1].map(|o| Key::Pair(Box::new(Key::Ordinality(o)), Box::new(Key::Int(c))))
+                })
+                .collect(),
+        );
+        assert_eq!(pairs[0], "FIRST,1");
+        assert_eq!(pairs[1], "FIRST,2");
+        assert_eq!(pairs[99], "FIRST,100");
+        assert_eq!(pairs[100], "SECOND,1");
+        assert_eq!(pairs[199], "SECOND,100");
+
+        let bases = sorted_texts(b"TNGCA-".iter().map(|&b| Key::Char(u16::from(b))).collect());
+        assert_eq!(bases, ["-", "A", "C", "G", "N", "T"]);
+
+        let qualities = [
+            41, 2, 40, 4, 39, 5, 38, 8, 37, 9, 36, 10, 35, 11, 34, 12, 33, 13, 32, 14, 31, 15, 30,
+            16, 29, 17, 28, 25, 27, 26,
+        ];
+        let printed = sorted_texts(qualities.iter().map(|&q| Key::Byte(q)).collect());
+        assert_eq!(
+            printed.join(" "),
+            "2 4 5 8 9 10 11 12 13 14 15 16 17 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41"
+        );
+        // A Byte is signed: a quality byte of 200 is -56, first.
+        let signed = sorted_texts(vec![Key::Byte(5), Key::Byte(200u8 as i8), Key::Byte(0)]);
+        assert_eq!(signed, ["-56", "0", "5"]);
+        assert_eq!(Key::Ordinality(0).to_string(), "FIRST");
+        assert_eq!(Key::Str("all").to_string(), "all");
+    }
+
+    #[test]
+    fn directive_errors() {
+        let message = |text: &str| parse(text).expect_err("error").to_string();
+        assert!(
+            message("ERROR:FOO").contains(
+                "java.lang.IllegalArgumentException: No enum constant \
+                 picard.sam.SamErrorMetric.ReadBaseStratification.Stratifier.FOO"
+            ),
+            "{}",
+            message("ERROR:FOO")
+        );
+        // Stratifiers are looked up before the head.
+        assert!(message("BAD:BAR").ends_with("Stratifier.BAR"));
+        assert!(
+            message("BAD").ends_with("No enum constant picard.sam.SamErrorMetric.ErrorType.BAD")
+        );
+        assert!(message(":").ends_with("Found no directives at all. Cannot process."));
+        let many = format!("ERROR{}", ":CYCLE".repeat(33));
+        assert!(message(&many).ends_with(
+            "Cannot parse more than the number of different stratifiers plus one (33) terms in \
+             a single directive. (What are you trying to do?)"
+        ));
+        let at_limit = format!("ERROR{}", ":CYCLE".repeat(32));
+        assert_eq!(parse(&at_limit).expect("33 terms").fold.0.len(), 32);
+        assert!(message("ERROR:GC_CONTENT").ends_with("stratifier GC_CONTENT arrives in wave W33"));
+        // Terms are trimmed; a leading separator is dropped.
+        let d = parse(" ERROR : READ_ORDINALITY :CYCLE").expect("trimmed");
+        assert_eq!(d.suffix(), "error_by_read_ordinality_and_cycle");
+        assert_eq!(
+            parse(":INDEL_ERROR").expect("leading").suffix(),
+            "indel_error_by_all"
+        );
+
+        // `ERROR_METRICS=ERROR` without `null`: the 26 defaults parse, so
+        // the 27th directive is the duplicated suffix.
+        let mut list: Vec<&str> = DEFAULTS.to_vec();
+        list.push("ERROR");
+        let error = parse_all(&list).expect_err("duplicate").to_string();
+        assert_eq!(
+            error,
+            "java.lang.IllegalArgumentException: Duplicated suffix (error_by_all) found in \
+             aggregator class picard.sam.SamErrorMetric.BaseErrorAggregation."
+        );
+        // The defaults alone parse and then fail on a W33 stratifier.
+        let error = parse_all(&DEFAULTS).expect_err("W33").to_string();
+        assert!(
+            error.ends_with("stratifier INSERT_LENGTH arrives in wave W33"),
+            "{error}"
+        );
+    }
+
+    fn invocation(extra: &[&str]) -> Result<Invocation> {
+        let mut args: Vec<String> = ["I=in.bam", "O=out/x", "R=ref.fa"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+        args.extend(extra.iter().map(|s| (*s).to_owned()));
+        TOOL.parse(&args)
+    }
+
+    fn option_error(extra: &[&str]) -> String {
+        Options::from_invocation(&invocation(extra).expect("parse"))
+            .expect_err("refused")
+            .to_string()
+    }
+
+    #[test]
+    fn validation_messages() {
+        let error = option_error(&[
+            "ERROR_VALUE=ERROR",
+            "STRATIFIER_VALUE=CYCLE",
+            "MIN_MAPPING_Q=-1",
+            "MIN_BASE_Q=-2",
+            "PRIOR_Q=-3",
+            "MAX_LOCI=-4",
+            "LONG_HOMOPOLYMER=-5",
+            "PROBABILITY=1.5",
+        ]);
+        let expected = [
+            "ERROR_VALUE is a fake argument that is only there to show what are the different \
+             Error aggregation options. Please use it within the ERROR_METRICS argument.",
+            "STRATIFIER_VALUE is a fake argument that is only there to show what are the \
+             different Stratification options. Please use it within the STRATIFIER_VALUE \
+             argument.",
+            "MIN_MAPPING_Q must be non-negative. found value: -1",
+            "MIN_BASE_Q must be non-negative. found value: -2",
+            "PRIOR_Q must be 2 or more. found value: -3",
+            "MAX_LOCI must be non-negative. found value: -4",
+            "LONG_HOMOPOLYMER must be non-negative. found value: -5",
+            "PROBABILITY must be between 0 and 1. found value: 1.5",
+        ];
+        for line in expected {
+            assert!(error.contains(line), "{line} missing from {error}");
+        }
+        let positions: Vec<usize> = expected
+            .iter()
+            .map(|l| error.find(l).expect("in"))
+            .collect();
+        assert!(positions.windows(2).all(|w| w[0] < w[1]), "Picard's order");
+        // Defaults pass; directive parsing comes after the messages.
+        let opts = Options::from_invocation(
+            &invocation(&["ERROR_METRICS=null", "ERROR_METRICS=ERROR:CYCLE"]).expect("parse"),
+        )
+        .expect("options");
+        assert_eq!(opts.settings.min_mapping_quality, 20);
+        assert_eq!(opts.settings.prior_q, 30);
+        assert_eq!(opts.directives.len(), 1);
+        let error = option_error(&["MIN_BASE_Q=-1", "ERROR_METRICS=ERROR:FOO"]);
+        assert!(error.contains("MIN_BASE_Q must be non-negative"), "{error}");
+        // `PROBABILITY=0` and `1` are allowed, `-0.25` is not.
+        assert!(option_error(&["PROBABILITY=-0.25"]).contains("found value: -0.25"));
+    }
+
+    #[test]
+    fn prior_q_over_100() {
+        assert!(
+            option_error(&["PRIOR_Q=101"])
+                .contains("PRIOR_Q must be 100 or less. found value: 101")
+        );
+        let opts = Options::from_invocation(
+            &invocation(&["PRIOR_Q=100", "ERROR_METRICS=null", "ERROR_METRICS=ERROR"])
+                .expect("parse"),
+        )
+        .expect("100 is allowed");
+        assert_eq!(opts.settings.prior_q, 100);
+    }
+
+    #[test]
+    fn file_extension_refused() {
+        assert!(
+            option_error(&["FILE_EXTENSION=txt"]).contains("FILE_EXTENSION arrives in wave W33")
+        );
+        assert!(option_error(&["EXT=.x"]).contains("FILE_EXTENSION arrives in wave W33"));
+        Options::from_invocation(
+            &invocation(&[
+                "FILE_EXTENSION=",
+                "ERROR_METRICS=null",
+                "ERROR_METRICS=ERROR",
+            ])
+            .expect("parse"),
+        )
+        .expect("empty extension");
+    }
+
+    fn written(output: &crate::metric::MetricsOutput) -> String {
+        let mut text = Vec::new();
+        output
+            .write(
+                vec!["cmd".to_owned(), "Started on: then".to_owned()],
+                &mut text,
+            )
+            .expect("write");
+        String::from_utf8(text).expect("UTF-8")
+    }
+
+    #[test]
+    fn empty_file_shape() {
+        for error in [
+            ErrorType::Error,
+            ErrorType::OverlappingError,
+            ErrorType::IndelError,
+        ] {
+            let aggregation = Stratified::new(error, Fold(Vec::new()));
+            assert_eq!(
+                written(&file(&aggregation, 30)),
+                "## htsjdk.samtools.metrics.StringHeader\n# cmd\n\
+                 ## htsjdk.samtools.metrics.StringHeader\n# Started on: then\n\n\n\n"
+            );
+        }
+    }
+
+    #[test]
+    fn zero_total_dropped_for_error_only() {
+        for error in [
+            ErrorType::Error,
+            ErrorType::OverlappingError,
+            ErrorType::IndelError,
+        ] {
+            let mut aggregation = Stratified::new(error, Fold(vec![Stratifier::BaseQuality]));
+            aggregation.strata.insert(Key::Byte(2), error.calculator());
+            let output = file(&aggregation, 30);
+            let expected = usize::from(error != ErrorType::Error);
+            assert_eq!(output.rows.len(), expected, "{error:?}");
+        }
+        // The kept rows: Q 30 over zero bases, COVARIATE the key.
+        let mut overlapping = Stratified::new(
+            ErrorType::OverlappingError,
+            Fold(vec![Stratifier::BaseQuality]),
+        );
+        overlapping
+            .strata
+            .insert(Key::Byte(2), ErrorType::OverlappingError.calculator());
+        assert!(written(&file(&overlapping, 30)).contains("\n0\t0\t30\t0\t30\t0\t30\t2\t0\n"));
+        let mut indel = Stratified::new(ErrorType::IndelError, Fold(Vec::new()));
+        indel
+            .strata
+            .insert(Key::Str("all"), ErrorType::IndelError.calculator());
+        assert!(written(&file(&indel, 30)).contains("\n0\t0\t30\t0\t0\t30\t0\t0\tall\t0\n"));
+        assert_eq!(ErrorRow::COLUMNS.len(), 4);
+        assert_eq!(OverlappingRow::COLUMNS.len(), 9);
+        assert_eq!(IndelRow::COLUMNS.len(), 10);
+    }
+
+    /// A coordinate-sorted BAM of SAM `lines` in a scratch directory with
+    /// the test reference.
+    fn bam_on_disk(name: &str, lines: &[String]) -> (PathBuf, PathBuf, PathBuf) {
+        let (dir, fasta) = reference(name, None);
+        let mut text = HEADER.to_owned();
+        for l in lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        let mut reader = sam::io::Reader::new(text.as_bytes());
+        let header = reader.read_header().expect("header");
+        let path = dir.join("in.bam");
+        let mut writer = bam::io::Writer::new(std::fs::File::create(&path).expect("BAM"));
+        writer.write_header(&header).expect("header");
+        for record in reader.record_bufs(&header) {
+            writer
+                .write_alignment_record(&header, &record.expect("record"))
+                .expect("encode");
+        }
+        writer.try_finish().expect("finish");
+        (dir, fasta, path)
+    }
+
+    fn run(dir: &Path, fasta: &Path, bam: &Path, directives: &[&str]) -> Result<u8> {
+        let mut args = vec![
+            format!("I={}", bam.display()),
+            format!("R={}", fasta.display()),
+            format!("O={}", dir.join("x").display()),
+            "ERROR_METRICS=null".to_owned(),
+        ];
+        args.extend(directives.iter().map(|d| format!("ERROR_METRICS={d}")));
+        TOOL.run_cli(&args)
+    }
+
+    #[test]
+    fn no_file_after_failure() {
+        let (dir, fasta, bam) = bam_on_disk(
+            "no-file",
+            &[
+                read("a", 0, 10, "10M", None),
+                read("r", 0, 50, "3D5M", None),
+            ],
+        );
+        let error = run(&dir, &fasta, &bam, &["ERROR", "ERROR:BASE_QUALITY"]).expect_err("fails");
+        assert!(
+            error.to_string().contains("Index -1 out of bounds"),
+            "{error}"
+        );
+        assert!(!dir.join("x.error_by_all").exists());
+        assert!(!dir.join("x.error_by_base_quality").exists());
+        // Readability fails before the read: a missing VCF.
+        let missing = dir.join("none.vcf");
+        let mut args = vec![
+            format!("I={}", bam.display()),
+            format!("R={}", fasta.display()),
+            format!("O={}", dir.join("y").display()),
+            format!("VCF={}", missing.display()),
+            "ERROR_METRICS=null".to_owned(),
+            "ERROR_METRICS=ERROR".to_owned(),
+        ];
+        let error = TOOL.run_cli(&args).expect_err("missing VCF").to_string();
+        assert!(
+            error.contains("Cannot read non-existent file: file://"),
+            "{error}"
+        );
+        args.truncate(3);
+        args.push("ERROR_METRICS=ERROR:READ_BASE".to_owned());
+        let error = TOOL.run_cli(&args).expect_err("W33").to_string();
+        assert!(error.contains("arrives in wave W33"), "{error}");
+        assert!(!dir.join("y.error_by_all").exists());
+    }
+
+    /// The 18 directives of wave W32.
+    const W32: [&str; 18] = [
+        "ERROR",
+        "ERROR:READ_ORDINALITY",
+        "ERROR:CYCLE",
+        "ERROR:BASE_QUALITY",
+        "ERROR:REFERENCE_BASE",
+        "ERROR:READ_ORDINALITY:CYCLE",
+        "OVERLAPPING_ERROR",
+        "OVERLAPPING_ERROR:READ_ORDINALITY",
+        "OVERLAPPING_ERROR:CYCLE",
+        "OVERLAPPING_ERROR:BASE_QUALITY",
+        "OVERLAPPING_ERROR:REFERENCE_BASE",
+        "OVERLAPPING_ERROR:READ_ORDINALITY:CYCLE",
+        "INDEL_ERROR",
+        "INDEL_ERROR:READ_ORDINALITY",
+        "INDEL_ERROR:CYCLE",
+        "INDEL_ERROR:BASE_QUALITY",
+        "INDEL_ERROR:REFERENCE_BASE",
+        "INDEL_ERROR:READ_ORDINALITY:CYCLE",
+    ];
+
+    #[test]
+    fn eighteen_file_names() {
+        let (dir, fasta, bam) = bam_on_disk(
+            "eighteen",
+            &[
+                read("a", 73, 10, "5M1I4M", None),
+                read("b", 0, 30, "3M2D5M", None),
+            ],
+        );
+        assert_eq!(run(&dir, &fasta, &bam, &W32).expect("run"), 0);
+        let suffixes = [
+            "error_by_all",
+            "error_by_read_ordinality",
+            "error_by_cycle",
+            "error_by_base_quality",
+            "error_by_ref_base",
+            "error_by_read_ordinality_and_cycle",
+            "overlapping_error_by_all",
+            "overlapping_error_by_read_ordinality",
+            "overlapping_error_by_cycle",
+            "overlapping_error_by_base_quality",
+            "overlapping_error_by_ref_base",
+            "overlapping_error_by_read_ordinality_and_cycle",
+            "indel_error_by_all",
+            "indel_error_by_read_ordinality",
+            "indel_error_by_cycle",
+            "indel_error_by_base_quality",
+            "indel_error_by_ref_base",
+            "indel_error_by_read_ordinality_and_cycle",
+        ];
+        for suffix in suffixes {
+            let path = dir.join(format!("x.{suffix}"));
+            let text = std::fs::read_to_string(&path).expect(suffix);
+            assert!(
+                text.starts_with(
+                    "## htsjdk.samtools.metrics.StringHeader\n# CollectSamErrorMetrics"
+                )
+            );
+        }
+        let all = std::fs::read_to_string(dir.join("x.indel_error_by_all")).expect("indel");
+        // One insertion of 1 base, one deletion of 2 bases, 19 bases.
+        assert!(all.contains("\n1\t1\t"), "{all}");
+        let read_ordinality =
+            std::fs::read_to_string(dir.join("x.error_by_read_ordinality")).expect("ordinality");
+        assert!(
+            read_ordinality.contains("\tFIRST\t10\n"),
+            "{read_ordinality}"
+        );
+        assert!(!read_ordinality.contains("SECOND"));
+    }
+}
