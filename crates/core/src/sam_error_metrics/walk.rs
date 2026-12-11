@@ -53,10 +53,17 @@ use crate::locus::{BaseEntry, EntryKind, Sink};
 use crate::vcf::{MAX_LINE_BYTES, Site, SiteReader};
 
 use super::calculators::{Calculator, Locus, MateSet, java_index};
+use super::stratify::Context;
 
 /// One aggregation of the walk: where each entry goes.
 pub trait Aggregate {
-    fn add(&mut self, entry: &BaseEntry, locus: &Locus, mates: &mut MateSet) -> Result<()>;
+    fn add(
+        &mut self,
+        entry: &BaseEntry,
+        locus: &Locus,
+        mates: &mut MateSet,
+        cx: &Context,
+    ) -> Result<()>;
 }
 
 /// The `ALL` stratifier: every entry into one calculator.
@@ -66,7 +73,13 @@ pub struct Total {
 }
 
 impl Aggregate for Total {
-    fn add(&mut self, entry: &BaseEntry, locus: &Locus, mates: &mut MateSet) -> Result<()> {
+    fn add(
+        &mut self,
+        entry: &BaseEntry,
+        locus: &Locus,
+        mates: &mut MateSet,
+        _: &Context,
+    ) -> Result<()> {
         self.calculator.add(entry, locus, mates)
     }
 }
@@ -330,6 +343,7 @@ pub struct ErrorSink<A> {
     vcf: VcfSkip,
     deletions: DeletionMap,
     mates: MateSet,
+    cx: Context,
     /// `nTotalLoci`, `nProcessedLoci`, `nSkippedLoci`.
     pub total_loci: u64,
     pub processed_loci: u64,
@@ -338,7 +352,7 @@ pub struct ErrorSink<A> {
 }
 
 impl<A: Aggregate> ErrorSink<A> {
-    pub fn new(aggregations: Vec<A>, settings: WalkSettings, vcf: VcfSkip) -> Self {
+    pub fn new(aggregations: Vec<A>, settings: WalkSettings, vcf: VcfSkip, cx: Context) -> Self {
         Self {
             aggregations,
             settings,
@@ -346,6 +360,7 @@ impl<A: Aggregate> ErrorSink<A> {
             vcf,
             deletions: DeletionMap::default(),
             mates: MateSet::default(),
+            cx,
             total_loci: 0,
             processed_loci: 0,
             skipped_loci: 0,
@@ -356,11 +371,16 @@ impl<A: Aggregate> ErrorSink<A> {
     /// `addRecordAndOffset`.
     fn add_entry(&mut self, entry: &BaseEntry, locus: &Locus) -> Result<()> {
         if entry.kind == EntryKind::Deletion {
-            let raw = entry.read.detail.as_ref().map(|d| &d.raw).ok_or_else(|| {
-                entry
-                    .read
-                    .malformed("a deletion entry without the record's detail")
-            })?;
+            let raw = entry
+                .read
+                .detail
+                .as_ref()
+                .and_then(|d| d.raw.as_ref())
+                .ok_or_else(|| {
+                    entry
+                        .read
+                        .malformed("a deletion entry without the record's detail")
+                })?;
             if self.deletions.seen(raw, locus.contig, locus.position) {
                 return Ok(());
             }
@@ -372,7 +392,7 @@ impl<A: Aggregate> ErrorSink<A> {
                     continue;
                 }
             }
-            aggregation.add(entry, locus, &mut self.mates)?;
+            aggregation.add(entry, locus, &mut self.mates, &self.cx)?;
         }
         Ok(())
     }

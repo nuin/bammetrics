@@ -7,6 +7,7 @@ use noodles::sam;
 use noodles::sam::alignment::io::Write as _;
 
 use super::calculators::{Calculator, ErrorType, Locus, MateSet, Metric, q_score};
+use super::stratify::Context;
 use super::walk::{Aggregate, ErrorSink, SiteIntervals, Total, VcfSkip, WalkSettings};
 use crate::error::Result;
 use crate::indexed_fasta::testing::{scratch, write_fasta};
@@ -253,7 +254,12 @@ fn walk(
         None => VcfSkip::None,
     };
     let min = walk.min_base_quality;
-    drive(&fasta, lines, ErrorSink::new(totals(), walk, skip), min)
+    drive(
+        &fasta,
+        lines,
+        ErrorSink::new(totals(), walk, skip, Context::default()),
+        min,
+    )
 }
 
 fn metrics(sink: &ErrorSink<Total>) -> Vec<Metric> {
@@ -295,7 +301,13 @@ fn leading_insertion_adds_position_zero() {
     /// The reference base each entry sees.
     struct Seen(Vec<(i64, u8)>);
     impl Aggregate for Seen {
-        fn add(&mut self, _: &BaseEntry, locus: &Locus, _: &mut MateSet) -> Result<()> {
+        fn add(
+            &mut self,
+            _: &BaseEntry,
+            locus: &Locus,
+            _: &mut MateSet,
+            _: &Context,
+        ) -> Result<()> {
             self.0.push((locus.position, locus.reference_base));
             Ok(())
         }
@@ -304,7 +316,12 @@ fn leading_insertion_adds_position_zero() {
     let sink = drive(
         &fasta,
         &[simple(1, "r1", "2I5M")],
-        ErrorSink::new(vec![Seen(Vec::new())], walk_settings(), VcfSkip::None),
+        ErrorSink::new(
+            vec![Seen(Vec::new())],
+            walk_settings(),
+            VcfSkip::None,
+            Context::default(),
+        ),
         20,
     )
     .expect("walk");
@@ -394,7 +411,13 @@ fn emission_order() {
     /// Each entry's read name and kind, in the order the walk hands them on.
     struct Order(Vec<(i64, String, EntryKind)>);
     impl Aggregate for Order {
-        fn add(&mut self, entry: &BaseEntry, locus: &Locus, _: &mut MateSet) -> Result<()> {
+        fn add(
+            &mut self,
+            entry: &BaseEntry,
+            locus: &Locus,
+            _: &mut MateSet,
+            _: &Context,
+        ) -> Result<()> {
             self.0.push((
                 locus.position,
                 String::from_utf8_lossy(&entry.read.name).into_owned(),
@@ -412,7 +435,12 @@ fn emission_order() {
     let sink = drive(
         &fasta,
         &lines,
-        ErrorSink::new(vec![Order(Vec::new())], walk_settings(), VcfSkip::None),
+        ErrorSink::new(
+            vec![Order(Vec::new())],
+            walk_settings(),
+            VcfSkip::None,
+            Context::default(),
+        ),
         20,
     )
     .expect("walk");
@@ -544,7 +572,7 @@ fn n_reference_is_error() {
     let sink = drive(
         &fasta,
         &lines,
-        ErrorSink::new(totals(), walk_settings(), VcfSkip::None),
+        ErrorSink::new(totals(), walk_settings(), VcfSkip::None, Context::default()),
         20,
     )
     .expect("walk");
@@ -835,8 +863,14 @@ mod stratifiers {
     }
 
     impl Aggregate for Keys {
-        fn add(&mut self, entry: &BaseEntry, locus: &Locus, _: &mut MateSet) -> Result<()> {
-            let text = match self.fold.key(entry, locus) {
+        fn add(
+            &mut self,
+            entry: &BaseEntry,
+            locus: &Locus,
+            _: &mut MateSet,
+            cx: &Context,
+        ) -> Result<()> {
+            let text = match self.fold.key(entry, locus, cx) {
                 Ok(Some(key)) => key.to_string(),
                 Ok(None) => "null".to_owned(),
                 Err(error) => error.to_string(),
@@ -861,7 +895,12 @@ mod stratifiers {
         let mut sink = drive(
             &fasta,
             lines,
-            ErrorSink::new(vec![aggregation], walk_settings(), VcfSkip::None),
+            ErrorSink::new(
+                vec![aggregation],
+                walk_settings(),
+                VcfSkip::None,
+                Context::default(),
+            ),
             20,
         )
         .expect("walk");
@@ -954,7 +993,12 @@ mod stratifiers {
         let error = drive(
             &fasta,
             &[read("r", 0, 50, "3D5M", None)],
-            ErrorSink::new(vec![aggregation], walk_settings(), VcfSkip::None),
+            ErrorSink::new(
+                vec![aggregation],
+                walk_settings(),
+                VcfSkip::None,
+                Context::default(),
+            ),
             20,
         )
         .map(|_| ())
@@ -1072,11 +1116,18 @@ mod stratifiers {
                 "SECOND,1,33"
             ]
         );
-        let pair = |o: u8, c: i32| Key::Pair(Box::new(Key::Ordinality(o)), Box::new(Key::Int(c)));
+        let pair = |o: u8, c: i32| Key::Pair(Box::new(ordinality(o)), Box::new(Key::Int(c)));
         let mut keys = [pair(1, 1), pair(0, 10), pair(0, 2)];
         keys.sort();
         let printed: Vec<String> = keys.iter().map(ToString::to_string).collect();
         assert_eq!(printed, ["FIRST,2", "FIRST,10", "SECOND,1"]);
+    }
+
+    fn ordinality(ordinal: u8) -> Key {
+        Key::Enum {
+            ordinal,
+            name: ["FIRST", "SECOND"][usize::from(ordinal)],
+        }
     }
 
     fn sorted_texts(mut keys: Vec<Key>) -> Vec<String> {
@@ -1095,7 +1146,7 @@ mod stratifiers {
         let pairs = sorted_texts(
             (1..=100)
                 .flat_map(|c| {
-                    [0u8, 1].map(|o| Key::Pair(Box::new(Key::Ordinality(o)), Box::new(Key::Int(c))))
+                    [0u8, 1].map(|o| Key::Pair(Box::new(ordinality(o)), Box::new(Key::Int(c))))
                 })
                 .collect(),
         );
@@ -1120,7 +1171,7 @@ mod stratifiers {
         // A Byte is signed: a quality byte of 200 is -56, first.
         let signed = sorted_texts(vec![Key::Byte(5), Key::Byte(200u8 as i8), Key::Byte(0)]);
         assert_eq!(signed, ["-56", "0", "5"]);
-        assert_eq!(Key::Ordinality(0).to_string(), "FIRST");
+        assert_eq!(ordinality(0).to_string(), "FIRST");
         assert_eq!(Key::Str("all").to_string(), "all");
     }
 
@@ -1148,7 +1199,6 @@ mod stratifiers {
         ));
         let at_limit = format!("ERROR{}", ":CYCLE".repeat(32));
         assert_eq!(parse(&at_limit).expect("33 terms").fold.0.len(), 32);
-        assert!(message("ERROR:GC_CONTENT").ends_with("stratifier GC_CONTENT arrives in wave W33"));
         // Terms are trimmed; a leading separator is dropped.
         let d = parse(" ERROR : READ_ORDINALITY :CYCLE").expect("trimmed");
         assert_eq!(d.suffix(), "error_by_read_ordinality_and_cycle");
@@ -1167,12 +1217,8 @@ mod stratifiers {
             "java.lang.IllegalArgumentException: Duplicated suffix (error_by_all) found in \
              aggregator class picard.sam.SamErrorMetric.BaseErrorAggregation."
         );
-        // The defaults alone parse and then fail on a W33 stratifier.
-        let error = parse_all(&DEFAULTS).expect_err("W33").to_string();
-        assert!(
-            error.ends_with("stratifier INSERT_LENGTH arrives in wave W33"),
-            "{error}"
-        );
+        // The defaults alone parse.
+        assert_eq!(parse_all(&DEFAULTS).expect("defaults").len(), 26);
     }
 
     fn invocation(extra: &[&str]) -> Result<Invocation> {
@@ -1249,23 +1295,6 @@ mod stratifiers {
         )
         .expect("100 is allowed");
         assert_eq!(opts.settings.prior_q, 100);
-    }
-
-    #[test]
-    fn file_extension_refused() {
-        assert!(
-            option_error(&["FILE_EXTENSION=txt"]).contains("FILE_EXTENSION arrives in wave W33")
-        );
-        assert!(option_error(&["EXT=.x"]).contains("FILE_EXTENSION arrives in wave W33"));
-        Options::from_invocation(
-            &invocation(&[
-                "FILE_EXTENSION=",
-                "ERROR_METRICS=null",
-                "ERROR_METRICS=ERROR",
-            ])
-            .expect("parse"),
-        )
-        .expect("empty extension");
     }
 
     fn written(output: &crate::metric::MetricsOutput) -> String {
@@ -1379,7 +1408,7 @@ mod stratifiers {
         assert!(!dir.join("x.error_by_base_quality").exists());
         // Readability fails before the read: a missing VCF.
         let missing = dir.join("none.vcf");
-        let mut args = vec![
+        let args = vec![
             format!("I={}", bam.display()),
             format!("R={}", fasta.display()),
             format!("O={}", dir.join("y").display()),
@@ -1392,10 +1421,6 @@ mod stratifiers {
             error.contains("Cannot read non-existent file: file://"),
             "{error}"
         );
-        args.truncate(3);
-        args.push("ERROR_METRICS=ERROR:READ_BASE".to_owned());
-        let error = TOOL.run_cli(&args).expect_err("W33").to_string();
-        assert!(error.contains("arrives in wave W33"), "{error}");
         assert!(!dir.join("y.error_by_all").exists());
     }
 
@@ -1471,4 +1496,610 @@ mod stratifiers {
         );
         assert!(!read_ordinality.contains("SECOND"));
     }
+}
+
+/// Wave W33: the record values `ReadDetail` keeps and the six stratifiers
+/// that read them.
+mod read_state {
+    use super::*;
+    use crate::locus::{ReadDetail, TagInt, read_detail};
+    use crate::sam_error_metrics::stratify::{Fold, Key, Stratified, Stratifier};
+
+    const HEADER_RG: &str = "@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:c1\tLN:300\n@SQ\tSN:c2\tLN:300\n\
+                             @RG\tID:rgA\n@RG\tID:rgB\n";
+
+    /// A SAM line with every field given: MAPQ, mate, TLEN and the tags
+    /// (tab-separated, may be empty). The bases match the reference.
+    #[allow(clippy::too_many_arguments)]
+    fn full(
+        name: &str,
+        flag: u16,
+        pos: usize,
+        mapq: u8,
+        cigar: &str,
+        mate: (&str, usize),
+        tlen: i64,
+        tags: &str,
+    ) -> String {
+        let seq = seq_for(pos, cigar);
+        let mut text = format!(
+            "{name}\t{flag}\tc1\t{pos}\t{mapq}\t{cigar}\t{}\t{}\t{tlen}\t{}\t{}",
+            mate.0,
+            mate.1,
+            String::from_utf8_lossy(&seq),
+            "?".repeat(seq.len())
+        );
+        if !tags.is_empty() {
+            text.push('\t');
+            text.push_str(tags);
+        }
+        text
+    }
+
+    fn tagged(name: &str, flag: u16, pos: usize, cigar: &str, tags: &str) -> String {
+        full(name, flag, pos, 60, cigar, ("*", 0), 0, tags)
+    }
+
+    /// The records of SAM text under `header`, through BAM bytes.
+    fn records_in(header: &str, lines: &[String]) -> (sam::Header, Vec<bam::Record>) {
+        let mut text = header.to_owned();
+        for l in lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        let mut reader = sam::io::Reader::new(text.as_bytes());
+        let header = reader.read_header().expect("header");
+        let bufs: Vec<_> = reader
+            .record_bufs(&header)
+            .collect::<std::io::Result<_>>()
+            .expect("records");
+        let mut writer = bam::io::Writer::new(Vec::new());
+        writer.write_header(&header).expect("header");
+        for buf in &bufs {
+            writer.write_alignment_record(&header, buf).expect("encode");
+        }
+        let bytes = writer.into_inner().finish().expect("finish");
+        let mut reader = bam::io::Reader::new(bytes.as_slice());
+        reader.read_header().expect("header");
+        let mut out = Vec::new();
+        loop {
+            let mut record = bam::Record::default();
+            if reader.read_record(&mut record).expect("decode") == 0 {
+                break;
+            }
+            out.push(record);
+        }
+        (header, out)
+    }
+
+    fn context(header: &sam::Header) -> Context {
+        Context {
+            read_groups: header
+                .read_groups()
+                .keys()
+                .map(|id| id.to_vec().into_boxed_slice())
+                .collect(),
+            ..Context::default()
+        }
+    }
+
+    /// A sink that keeps the key text (or the error) of every entry.
+    struct Keys {
+        fold: Fold,
+        seen: Vec<(i64, i32, EntryKind, String)>,
+    }
+
+    impl Aggregate for Keys {
+        fn add(
+            &mut self,
+            entry: &BaseEntry,
+            locus: &Locus,
+            _: &mut MateSet,
+            cx: &Context,
+        ) -> Result<()> {
+            let text = match self.fold.key(entry, locus, cx) {
+                Ok(Some(key)) => key.to_string(),
+                Ok(None) => "null".to_owned(),
+                Err(error) => error.to_string(),
+            };
+            self.seen
+                .push((locus.position, entry.offset, entry.kind, text));
+            Ok(())
+        }
+    }
+
+    fn walk_in<A: Aggregate>(name: &str, lines: &[String], aggregations: Vec<A>) -> Result<Vec<A>> {
+        let (_dir, fasta) = reference(name, None);
+        let (header, records) = records_in(HEADER_RG, lines);
+        let reference = Reference::open(&fasta, &header)?;
+        let sink = ErrorSink::new(
+            aggregations,
+            walk_settings(),
+            VcfSkip::None,
+            context(&header),
+        );
+        let mut engine = Engine::new(Classic, sink, reference, &header, None, settings(20));
+        for record in &records {
+            engine.accept(record)?;
+        }
+        Ok(engine.finish()?.sink.aggregations)
+    }
+
+    fn keys(
+        name: &str,
+        lines: &[String],
+        stratifiers: &[Stratifier],
+    ) -> Vec<(i64, i32, EntryKind, String)> {
+        let keys = Keys {
+            fold: Fold(stratifiers.to_vec()),
+            seen: Vec::new(),
+        };
+        walk_in(name, lines, vec![keys])
+            .expect("walk")
+            .remove(0)
+            .seen
+    }
+
+    fn texts(seen: &[(i64, i32, EntryKind, String)]) -> Vec<&str> {
+        seen.iter().map(|s| s.3.as_str()).collect()
+    }
+
+    /// The distinct key texts in first-seen order.
+    fn distinct(seen: &[(i64, i32, EntryKind, String)]) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for s in seen {
+            if !out.contains(&s.3) {
+                out.push(s.3.clone());
+            }
+        }
+        out
+    }
+
+    /// The error the walk fails with when an aggregation of `stratifiers`
+    /// stratifies `lines`.
+    fn failure(name: &str, lines: &[String], stratifiers: &[Stratifier]) -> String {
+        let aggregation = Stratified::new(ErrorType::Error, Fold(stratifiers.to_vec()));
+        walk_in(name, lines, vec![aggregation])
+            .map(|_| ())
+            .expect_err("the walk fails")
+            .to_string()
+    }
+
+    fn detail_of(line: &str) -> ReadDetail {
+        let (_, records) = records_in(HEADER_RG, &[line.to_owned()]);
+        read_detail(&records[0]).expect("detail")
+    }
+
+    #[test]
+    fn tag_int_texts() {
+        let nm = |tag: &str| detail_of(&tagged("r", 0, 10, "5M", tag)).nm;
+        let not_number =
+            |class: &str| TagInt::Error(format!("Value for tag NM is not Number: class {class}"));
+        let range = |value: &str| {
+            TagInt::Error(format!("Value for tag NM is not in Integer range: {value}"))
+        };
+        assert_eq!(nm(""), TagInt::Absent);
+        assert_eq!(nm("NM:i:3"), TagInt::Value(3));
+        assert_eq!(nm("NM:i:-5"), TagInt::Value(-5));
+        assert_eq!(nm("NM:i:300"), TagInt::Value(300));
+        assert_eq!(nm("NM:i:70000"), TagInt::Value(70000));
+        assert_eq!(nm("NM:i:2147483647"), TagInt::Value(i32::MAX));
+        assert_eq!(nm("NM:i:4000000000"), range("4000000000"));
+        assert_eq!(nm("NM:f:2.9"), TagInt::Value(2));
+        assert_eq!(nm("NM:f:-2.9"), TagInt::Value(-2));
+        assert_eq!(nm("NM:f:NaN"), TagInt::Value(0));
+        assert_eq!(nm("NM:f:inf"), range("9223372036854775807"));
+        assert_eq!(nm("NM:f:-inf"), range("-9223372036854775808"));
+        assert_eq!(nm("NM:f:3e9"), range("3000000000"));
+        assert_eq!(nm("NM:Z:3"), not_number("java.lang.String"));
+        assert_eq!(nm("NM:A:x"), not_number("java.lang.Character"));
+        assert_eq!(nm("NM:H:1AE3"), not_number("[B"));
+        assert_eq!(nm("NM:B:c,1"), not_number("[B"));
+        assert_eq!(nm("NM:B:C,1"), not_number("[B"));
+        assert_eq!(nm("NM:B:s,1"), not_number("[S"));
+        assert_eq!(nm("NM:B:S,1"), not_number("[S"));
+        assert_eq!(nm("NM:B:i,1"), not_number("[I"));
+        assert_eq!(nm("NM:B:I,1"), not_number("[I"));
+        assert_eq!(nm("NM:B:f,1.5"), not_number("[F"));
+        let error = nm("NM:Z:3").get().expect_err("raised").to_string();
+        assert!(
+            error.contains(
+                "java.lang.RuntimeException: Value for tag NM is not Number: class java.lang.String"
+            ),
+            "{error}"
+        );
+        let cd = detail_of(&tagged("r", 0, 10, "5M", "cD:Z:3")).consensus;
+        assert_eq!(
+            cd[2],
+            TagInt::Error("Value for tag cD is not Number: class java.lang.String".to_owned())
+        );
+    }
+
+    #[test]
+    fn bad_tag_unused_is_fine() {
+        let lines = [tagged(
+            "r",
+            0,
+            10,
+            "5M",
+            "NM:Z:3\taD:Z:x\tbD:Z:y\tcD:Z:z\tRG:Z:rgA",
+        )];
+        let aggregations =
+            walk_in("bad-unused", &lines, totals()).expect("no stratifier reads the tags");
+        assert_eq!(aggregations[0].calculator.metric(30).total_bases(), 5);
+    }
+
+    #[test]
+    fn raw_only_with_deletion() {
+        assert!(detail_of(&tagged("m", 0, 10, "10M", "")).raw.is_none());
+        assert!(detail_of(&tagged("i", 0, 10, "5M2I5M", "")).raw.is_none());
+        assert!(detail_of(&tagged("s", 0, 10, "2S8M", "")).raw.is_none());
+        assert!(detail_of(&tagged("d", 0, 10, "5M2D5M", "")).raw.is_some());
+        // A deletion is still counted once per record.
+        let lines = [
+            tagged("d", 0, 10, "5M2D5M", ""),
+            tagged("m", 0, 40, "10M", ""),
+        ];
+        let aggregations = walk_in("raw-del", &lines, totals()).expect("walk");
+        assert_eq!(indel_of(&aggregations[2]), (0, 0, 1, 2));
+    }
+
+    fn indel_of(total: &Total) -> (u64, u64, u64, u64) {
+        match &total.calculator {
+            Calculator::Indel(c) => (c.insertions, c.inserted_bases, c.deletions, c.deleted_bases),
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn read_groups_under_sam_error() {
+        struct Groups(Vec<Option<usize>>);
+        impl Aggregate for Groups {
+            fn add(
+                &mut self,
+                entry: &BaseEntry,
+                _: &Locus,
+                _: &mut MateSet,
+                _: &Context,
+            ) -> Result<()> {
+                self.0.push(entry.read.read_group);
+                Ok(())
+            }
+        }
+        let lines = [
+            tagged("a", 0, 10, "1M", "RG:Z:rgB"),
+            tagged("b", 0, 20, "1M", "RG:Z:rgA"),
+            tagged("c", 0, 30, "1M", ""),
+            tagged("d", 0, 40, "1M", "RG:Z:zzz"),
+        ];
+        let seen = walk_in("rg-index", &lines, vec![Groups(Vec::new())]).expect("walk");
+        assert_eq!(seen[0].0, [Some(1), Some(0), None, None]);
+    }
+
+    #[test]
+    fn mapping_quality_255_kept() {
+        let lines = [
+            full("a", 0, 10, 25, "1M", ("*", 0), 0, ""),
+            full("b", 0, 20, 255, "1M", ("*", 0), 0, ""),
+            full("c", 0, 30, 60, "1M", ("*", 0), 0, ""),
+        ];
+        let seen = keys("mapq", &lines, &[Stratifier::MappingQuality]);
+        assert_eq!(texts(&seen), ["25", "255", "60"]);
+    }
+
+    #[test]
+    fn insert_length_min_value() {
+        let lines = [
+            full("a", 0, 10, 60, "10M", ("*", 0), 400, ""),
+            full("b", 0, 30, 60, "10M", ("*", 0), -50, ""),
+            full("c", 0, 50, 60, "10M", ("*", 0), -2147483648, ""),
+            full("d", 0, 70, 60, "10M", ("*", 0), 0, ""),
+        ];
+        let seen = keys("tlen", &lines, &[Stratifier::InsertLength]);
+        let per_read: Vec<&str> = seen.iter().step_by(10).map(|s| s.3.as_str()).collect();
+        assert_eq!(per_read, ["100", "50", "-2147483648", "0"]);
+    }
+
+    #[test]
+    fn mismatches_minus_one_on_mismatch() {
+        // The third base (offset 2) differs from the reference.
+        let mut seq = seq_for(10, "5M");
+        seq[2] = other(seq[2]);
+        let text = line("r", 0, ("c1", 10), "5M", &seq, None, None) + "\tNM:i:2";
+        let seen = keys("mism", &[text], &[Stratifier::MismatchesInRead]);
+        assert_eq!(texts(&seen), ["2", "2", "1", "2", "2"]);
+        // Raw bytes: a lower-case reference base differs from the read's.
+        let insertion = tagged("i", 0, 30, "2M1I2M", "NM:i:1");
+        let seen = keys("mism-ins", &[insertion], &[Stratifier::MismatchesInRead]);
+        let inserted: Vec<&str> = seen
+            .iter()
+            .filter(|s| s.2 == EntryKind::Insertion)
+            .map(|s| s.3.as_str())
+            .collect();
+        // The inserted `T` against the reference base of its locus.
+        let reference = contig_bases();
+        let expected = if reference[30] == b'T' { "1" } else { "0" };
+        assert_eq!(inserted, [expected]);
+    }
+
+    #[test]
+    fn mismatches_null_without_nm() {
+        let seen = keys(
+            "mism-none",
+            &[tagged("r", 0, 10, "3M", "")],
+            &[Stratifier::MismatchesInRead],
+        );
+        assert_eq!(texts(&seen), ["null", "null", "null"]);
+        // A leading deletion without NM is null too: NM is read first.
+        let seen = keys(
+            "mism-lead",
+            &[tagged("r", 0, 50, "3D20M", "")],
+            &[Stratifier::MismatchesInRead],
+        );
+        assert_eq!(seen[0].2, EntryKind::Deletion);
+        assert_eq!(seen[0].3, "null");
+    }
+
+    #[test]
+    fn mismatches_leading_deletion_fails() {
+        let error = failure(
+            "mism-fail",
+            &[tagged("r", 0, 50, "3D20M", "NM:i:3")],
+            &[Stratifier::MismatchesInRead],
+        );
+        assert!(
+            error.contains(
+                "java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 20"
+            ),
+            "{error}"
+        );
+        let error = failure(
+            "mism-string",
+            &[tagged("r", 0, 50, "5M", "NM:Z:3")],
+            &[Stratifier::MismatchesInRead],
+        );
+        assert!(
+            error.contains(
+                "java.lang.RuntimeException: Value for tag NM is not Number: class java.lang.String"
+            ),
+            "{error}"
+        );
+    }
+
+    /// One record of each `ProperPaired` value, in that order: DISCORDANT,
+    /// CHIMERIC, UNKNOWN, IMPROPER, PROPER.
+    fn pair_shapes() -> Vec<String> {
+        vec![
+            // Paired, both mapped, the mate on c2.
+            full("disc", 65, 10, 60, "5M", ("c2", 10), 0, ""),
+            // Unpaired, soft-clipped, with SA: CHIMERIC before the pair test.
+            full(
+                "chim",
+                0,
+                20,
+                60,
+                "2S3M",
+                ("*", 0),
+                0,
+                "SA:Z:c2,5,+,3M2S,60,0;",
+            ),
+            // Paired, mate unmapped.
+            full("unkn", 73, 30, 60, "5M", ("=", 30), 0, ""),
+            // Paired, mate mapped on c1, no proper-pair flag.
+            full("impr", 65, 40, 60, "5M", ("=", 100), 65, ""),
+            // Properly paired.
+            full("prop", 67, 50, 60, "5M", ("=", 100), 55, ""),
+        ]
+    }
+
+    #[test]
+    fn pair_properness_order() {
+        let seen = keys("proper", &pair_shapes(), &[Stratifier::PairProperness]);
+        assert_eq!(
+            distinct(&seen),
+            ["DISCORDANT", "CHIMERIC", "UNKNOWN", "IMPROPER", "PROPER"]
+        );
+        // Row order is the enum's.
+        let aggregation = Stratified::new(ErrorType::Error, Fold(vec![Stratifier::PairProperness]));
+        let done = walk_in("proper-rows", &pair_shapes(), vec![aggregation]).expect("walk");
+        let rows: Vec<String> = done[0].strata.keys().map(ToString::to_string).collect();
+        assert_eq!(
+            rows,
+            ["PROPER", "IMPROPER", "CHIMERIC", "DISCORDANT", "UNKNOWN"]
+        );
+    }
+
+    #[test]
+    fn pair_properness_unpaired_fails() {
+        let error = failure(
+            "proper-unpaired",
+            &[tagged("u", 0, 10, "5M", "")],
+            &[Stratifier::PairProperness],
+        );
+        assert!(
+            error
+                .contains("java.lang.IllegalStateException: Inappropriate call if not paired read"),
+            "{error}"
+        );
+        // Clipped without SA is no CHIMERIC either.
+        let error = failure(
+            "proper-clip",
+            &[tagged("u", 0, 10, "2S3M", "")],
+            &[Stratifier::PairProperness],
+        );
+        assert!(
+            error.contains("Inappropriate call if not paired read"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn consensus_five_shapes() {
+        let lines = [
+            tagged("a", 0, 10, "1M", "cD:i:1"),
+            tagged("b", 0, 20, "1M", "cD:i:3"),
+            tagged("c", 0, 30, "1M", "aD:i:1\tbD:i:3"),
+            tagged("d", 0, 40, "1M", "aD:f:2.5\tbD:f:2.9"),
+            tagged("e", 0, 50, "1M", ""),
+            // aD without bD: neither read, so its error never shows.
+            tagged("f", 0, 60, "1M", "aD:Z:x"),
+            // aD and bD of 1 and 1, with cD of 2: DUPLEX_SINGLETON.
+            tagged("g", 0, 70, "1M", "aD:i:1\tbD:i:1\tcD:i:2"),
+        ];
+        let seen = keys("consensus", &lines, &[Stratifier::Consensus]);
+        assert_eq!(
+            texts(&seen),
+            [
+                "SIMPLEX_SINGLETON",
+                "SIMPLEX_CONSENSUS",
+                "DUPLEX_SINGLETON",
+                "DUPLEX_CONSENSUS",
+                "UNKNOWN",
+                "UNKNOWN",
+                "DUPLEX_SINGLETON"
+            ]
+        );
+        let error = failure(
+            "consensus-bad",
+            &[tagged("x", 0, 10, "1M", "aD:Z:x\tbD:Z:y\tcD:Z:z")],
+            &[Stratifier::Consensus],
+        );
+        assert!(error.contains("Value for tag aD is not Number"), "{error}");
+        let error = failure(
+            "consensus-cd",
+            &[tagged("x", 0, 10, "1M", "cD:Z:3")],
+            &[Stratifier::Consensus],
+        );
+        assert!(
+            error.contains(
+                "java.lang.RuntimeException: Value for tag cD is not Number: class java.lang.String"
+            ),
+            "{error}"
+        );
+    }
+
+    const NPE: &str = "java.lang.NullPointerException: Cannot invoke \
+                       \"htsjdk.samtools.SAMReadGroupRecord.getReadGroupId()\" because the return \
+                       value of \"htsjdk.samtools.SAMRecord.getReadGroup()\" is null";
+
+    #[test]
+    fn read_group_missing_fails() {
+        let seen = keys(
+            "rg-keys",
+            &[
+                tagged("a", 0, 10, "1M", "RG:Z:rgB"),
+                tagged("b", 0, 20, "1M", "RG:Z:rgA"),
+            ],
+            &[Stratifier::ReadGroup],
+        );
+        assert_eq!(texts(&seen), ["rgB", "rgA"]);
+        let error = failure(
+            "rg-missing",
+            &[tagged("a", 0, 10, "1M", "")],
+            &[Stratifier::ReadGroup],
+        );
+        assert!(error.contains(NPE), "{error}");
+    }
+
+    #[test]
+    fn read_group_unknown_fails() {
+        let error = failure(
+            "rg-unknown",
+            &[tagged("a", 0, 10, "1M", "RG:Z:zzz")],
+            &[Stratifier::ReadGroup],
+        );
+        assert!(error.contains(NPE), "{error}");
+    }
+
+    #[test]
+    fn read_group_latin1_text() {
+        // A BAM header holds `rgÄ` as the bytes c3 84: two Java chars,
+        // written back as UTF-8.
+        let key = Key::latin1(b"rg\xc3\x84");
+        assert_eq!(key.to_string().as_bytes(), b"rg\xc3\x83\xc2\x84");
+        let mut keys = [
+            Key::latin1(b"rg\xc3\x84"),
+            Key::latin1(b"rgB"),
+            Key::latin1(b"rgA"),
+        ];
+        keys.sort();
+        let printed: Vec<String> = keys.iter().map(ToString::to_string).collect();
+        assert_eq!(printed, ["rgA", "rgB", "rg\u{c3}\u{84}"]);
+    }
+
+    #[test]
+    fn fold_evaluates_all_parts() {
+        // READ_ORDINALITY is null on an unpaired read; PAIR_PROPERNESS
+        // still runs and throws.
+        let error = failure(
+            "fold-all",
+            &[tagged("u", 0, 10, "5M", "")],
+            &[Stratifier::ReadOrdinality, Stratifier::PairProperness],
+        );
+        assert!(
+            error.contains("Inappropriate call if not paired read"),
+            "{error}"
+        );
+        // A null right part after a valid left part gives null.
+        let seen = keys(
+            "fold-null",
+            &[tagged("u", 0, 10, "2M", "")],
+            &[Stratifier::MappingQuality, Stratifier::MismatchesInRead],
+        );
+        assert_eq!(texts(&seen), ["null", "null"]);
+        let seen = keys(
+            "fold-text",
+            &[full(
+                "p",
+                67,
+                10,
+                60,
+                "1M",
+                ("=", 100),
+                95,
+                "RG:Z:rgA\tNM:i:0",
+            )],
+            &[
+                Stratifier::ReadOrdinality,
+                Stratifier::ReadGroup,
+                Stratifier::MappingQuality,
+            ],
+        );
+        assert_eq!(texts(&seen), ["FIRST,rgA,60"]);
+    }
+
+    #[test]
+    fn cram_nm_rebuilt() {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data");
+        let reference = data.join("validate_sam/w31/ref_100k.fa");
+        let settings = crate::sam_error_metrics::Settings {
+            reference,
+            ..crate::sam_error_metrics::Settings::default()
+        };
+        let mismatches = |input: &Path| {
+            let aggregation =
+                Stratified::new(ErrorType::Error, Fold(vec![Stratifier::MismatchesInRead]));
+            crate::sam_error_metrics::run_on(
+                input,
+                1,
+                crate::pass::Limits::default(),
+                &settings,
+                vec![aggregation],
+            )
+            .expect("walk")
+            .aggregations
+            .remove(0)
+            .strata
+        };
+        // The BAM has no NM: every entry is null.
+        assert!(mismatches(&data.join("insert_size.bam")).is_empty());
+        // The CRAM gets htsjdk's rebuilt NM.
+        let cram = mismatches(&data.join("insert_size.cram"));
+        assert!(!cram.is_empty());
+        assert!(cram.keys().all(|k| matches!(k, Key::Int(n) if *n >= -1)));
+    }
+
+    /// Wave W33 part 2: the other 21 stratifiers, `FILE_EXTENSION` and
+    /// the defaults.
+    mod strata;
 }

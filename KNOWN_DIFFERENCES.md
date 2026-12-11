@@ -2631,15 +2631,11 @@ options in the W29 section above are superseded by this section: SAM text, `R` a
 
 ## CollectSamErrorMetrics part 1 (wave W32)
 
-The tool is a core example in 0.49.0 (registration is W33); these hold for the example, the
-library and the Picard face once registered.
+These hold for the tool, registered as tool 115 in 0.50.0 (wave W33).
 
 - `PRIOR_Q` above 100 exits 1 before the read with `PRIOR_Q must be 100 or less. found value:
   N`. Picard reads the whole file, fails at the end with an `ArrayIndexOutOfBoundsException`
   and writes no file; both exit 1 with no file (D569, D593). Owner question 1.
-- `FILE_EXTENSION` with a non-empty value exits 1 naming W33. A stratifier outside the five of
-  W32 exits 1 before the read with `CollectSamErrorMetrics: stratifier <NAME> arrives in wave
-  W33` (D567, D568). The 27 names are listed in D567.
 - A CIGAR with two `D` operators and no `M` or `N` between them (`10M1D2I3D20M`) is counted.
   Picard fails it at the default `VALIDATION_STRINGENCY=STRICT` with `ADJACENT_INDEL_IN_CIGAR`;
   the tool runs no htsjdk CIGAR validation. The two concordance cases for the shape run at
@@ -2660,7 +2656,7 @@ library and the Picard face once registered.
 - `ERROR_VALUE` and `STRATIFIER_VALUE` take any text other than `null`; Picard's parser
   refuses a value outside its enum with its own usage text. `PROGRESS_STEP_INTERVAL` is parsed
   and unused (D586).
-- Writability of the 18 real output names is checked before the read. Picard checks
+- Writability of the real output names is checked before the read. Picard checks
   `OUTPUT + suffix` without the dot, so it checks a name no file has. Same outcome on an
   unwritable directory: exit 1, no file (D575).
 - A `.vcf.gz` with no `.tbi` gets the `.idx` index text (htsjdk's `isTabix` needs the `.tbi`
@@ -2766,3 +2762,29 @@ lengths. Picard 3.5.0 exits with `Cannot figure out type of file ... from extens
 chain step `reorder-sam` gets the reference's `.fai` as its dictionary when no `.dict`
 is beside the reference (docs/chaining.md section 24). Every other file type is read as
 Picard reads it.
+
+## CollectSamErrorMetrics part 2 (wave W33)
+
+The tool is registry tool 115 in 0.50.0. All 32 stratifiers, `FILE_EXTENSION` and the 26
+default directives run; the W32 refusals of the 27 stratifiers and of `FILE_EXTENSION` are
+gone (D594 to D614). These hold on top of the part 1 section.
+
+- `FILE_EXTENSION` is appended as given (`.txt`, `txt` and `.` probed). Writability of each
+  written path is checked before the read. Picard checks `OUTPUT + suffix + FILE_EXTENSION`
+  without the dot, so with a `/` in the extension (`EXT=/x`) the message names `<O>.error_by_all/x`
+  where Picard names `<O>error_by_all/x`. Both exit 1 and write no file (D600). Owner
+  question 2.
+- `FILE_EXTENSION=null` was not probed; the registry's reading of `null` is used.
+- A run that fails while writing leaves no file. Picard leaves the files it wrote before the
+  failure. No test reaches it (D608).
+- `READ_GROUP` prints the `@RG` ID with one Java char per byte for every input kind. Only a BAM
+  header is probed. In SAM text an ID character above U+00FF keeps its low byte, and a
+  non-ASCII `RG` value in a CRAM may not match the one-byte-per-char header ID (D602).
+- A non-string `RG` tag gives the text of a missing read group. Picard's `(String)` cast would
+  throw `ClassCastException`; this was read in the source and not probed (D610).
+- `MISMATCHES_IN_READ` and `HOMOPOLYMER_LENGTH` compare raw bytes. SAM text with lower-case
+  bases was not probed (D601).
+- `fwd_lead_del.bam` (`0 3D20M`) runs 68 directives: Picard throws `Index -1 out of bounds for
+  length 20` under every `BASE_QUALITY` stratifier and under `OVERLAPPING_ERROR`, and so does
+  the tool (D614).
+- The Picard run with `EXT=/x` is compared by exit code and absent files only.

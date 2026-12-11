@@ -1,4 +1,4 @@
-//! `CollectSamErrorMetrics` of Picard 3.5.0, part 1 (wave W32): the locus
+//! `CollectSamErrorMetrics` of Picard 3.5.0 (waves W32 and W33): the locus
 //! walk, the three calculators and the aggregations they feed.
 //!
 //! `processData` and `createSamLocusAndReferenceIterator` (Picard lines 377
@@ -45,16 +45,17 @@ use crate::variant_calling_metrics::output_path;
 
 use self::calculators::{ErrorType, Metric};
 use self::options::Options;
-use self::stratify::Stratified;
+use self::stratify::{Context, Stratified};
 use self::walk::{Aggregate, ErrorSink, VcfSkip, WalkSettings};
 
-/// `CollectSamErrorMetrics` part 1. Not in [`crate::registry::TOOLS`]
-/// until wave W33; `crates/core/examples/sam_error_metrics.rs` runs it.
+/// `CollectSamErrorMetrics`, registry tool 115: every file is an extra of
+/// the [`ToolOutput`], so Python gets one row per file (file and rows).
 pub const TOOL: Tool = Tool {
     name: "CollectSamErrorMetrics",
     summary: "error rates of the bases of a coordinate-sorted BAM against the reference, one \
-              file per ERROR_METRICS directive at OUTPUT.<error>_by_<stratifiers>; wave W32 \
-              has the stratifiers ALL, READ_ORDINALITY, CYCLE, BASE_QUALITY and REFERENCE_BASE.",
+              file per ERROR_METRICS directive at OUTPUT.<error>_by_<stratifiers> plus \
+              FILE_EXTENSION (the 26 defaults without ERROR_METRICS); Python returns one row \
+              per file, its path and its rows.",
     options: &[
         Opt::output(&["OUTPUT", "O"])
             .with_help("The prefix of every file: OUTPUT.<suffix>.")
@@ -105,11 +106,11 @@ pub const TOOL: Tool = Tool {
         ),
         Opt::int(
             &["LONG_HOMOPOLYMER", "LH"],
-            "Shortest long homopolymer, for wave W33's stratifiers (default 6).",
+            "Shortest homopolymer BINNED_HOMOPOLYMER calls long (default 6).",
         ),
         Opt::int(
             &["LOCATION_BIN_SIZE", "LBS"],
-            "Flowcell location bin, for wave W33's stratifiers (default 2500).",
+            "The bin FLOWCELL_X and FLOWCELL_Y divide by (default 2500).",
         ),
         Opt::float(
             &["PROBABILITY", "P"],
@@ -125,7 +126,7 @@ pub const TOOL: Tool = Tool {
         ),
         Opt::text(
             &["FILE_EXTENSION", "EXT"],
-            "Appended to every file name; only empty in wave W32.",
+            "Appended to every file name as given, no dot added (default empty).",
         ),
         Opt::rejected(&["ASSUME_SORTED", "AS"]),
     ],
@@ -345,31 +346,48 @@ pub fn file(aggregation: &Stratified, prior_q: u32) -> MetricsOutput {
     }
 }
 
-/// Every file of a finished walk, `OUTPUT.<suffix>` in directive order.
-pub fn files(prefix: &Path, aggregations: &[Stratified], prior_q: u32) -> ToolOutput {
+/// Every file of a finished walk, `OUTPUT.<suffix><FILE_EXTENSION>` in
+/// directive order.
+pub fn files(
+    prefix: &Path,
+    extension: &str,
+    aggregations: &[Stratified],
+    prior_q: u32,
+) -> ToolOutput {
     ToolOutput {
         main: None,
         extra: aggregations
             .iter()
-            .map(|a| (output_path(prefix, &a.suffix()), file(a, prior_q)))
+            .map(|a| {
+                let name = format!("{}{extension}", a.suffix());
+                (output_path(prefix, &name), file(a, prior_q))
+            })
             .collect(),
         status: 0,
     }
 }
 
+/// The files a run of `inv` writes, for a chain's plan: one per directive.
+pub fn planned_files(inv: &Invocation) -> Result<Vec<PathBuf>> {
+    Ok(Options::from_invocation(inv)?.targets())
+}
+
 /// `doWork`: the options and directives, the readability checks, the
 /// writability of every file, the walk, then the files (written by the
 /// registry only when the walk has succeeded).
+///
+/// Picard checks `OUTPUT + suffix + FILE_EXTENSION`, with no dot after the
+/// prefix, through `IOUtil.assertFileIsWritable` (line 464); this port
+/// checks the path it writes, with htsjdk's messages.
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let opts = Options::from_invocation(inv)?;
     for path in opts.readable(&inv.input) {
         crate::merge_ped_into_vcf::assert_readable(path)?;
     }
-    let targets: Vec<PathBuf> = opts
-        .directives
-        .iter()
-        .map(|d| output_path(&opts.prefix, &d.suffix()))
-        .collect();
+    let targets = opts.targets();
+    for target in &targets {
+        crate::normalize_fasta::assert_writable(target)?;
+    }
     check_writable(targets.iter().map(PathBuf::as_path), &inv.inputs)?;
     let aggregations: Vec<Stratified> = opts
         .directives
@@ -379,6 +397,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let sink = run(inv, &opts.settings, aggregations)?;
     Ok(files(
         &opts.prefix,
+        &opts.file_extension,
         &sink.aggregations,
         opts.settings.prior_q,
     ))
@@ -397,6 +416,10 @@ pub struct Settings {
     pub max_loci: i64,
     pub probability: f64,
     pub interval_iterator: bool,
+    /// `LONG_HOMOPOLYMER`.
+    pub long_homopolymer: i32,
+    /// `LOCATION_BIN_SIZE`.
+    pub location_bin_size: i32,
 }
 
 impl Default for Settings {
@@ -411,6 +434,8 @@ impl Default for Settings {
             max_loci: 0,
             probability: 1.0,
             interval_iterator: false,
+            long_homopolymer: 6,
+            location_bin_size: 2500,
         }
     }
 }
@@ -434,7 +459,8 @@ pub fn run<A: Aggregate>(
 }
 
 /// The walk of `input`: every check of `createSamLocusAndReferenceIterator`,
-/// then one read through the locus engine.
+/// then one read through the locus engine. A CRAM is decoded with the `NM`
+/// htsjdk rebuilds ([`Limits::restore_cram_tags`]).
 pub fn run_on<A: Aggregate>(
     input: &Path,
     threads: usize,
@@ -450,7 +476,10 @@ pub fn run_on<A: Aggregate>(
         input,
         Some(&settings.reference),
         threads,
-        limits,
+        Limits {
+            restore_cram_tags: true,
+            ..limits
+        },
         |header| {
             let contigs: Vec<String> = header
                 .reference_sequences()
@@ -482,6 +511,16 @@ pub fn run_on<A: Aggregate>(
                     max_loci: settings.max_loci,
                 },
                 vcf,
+                Context {
+                    long_homopolymer: settings.long_homopolymer,
+                    location_bin_size: settings.location_bin_size,
+                    read_groups: header
+                        .read_groups()
+                        .keys()
+                        .map(|id| id.to_vec().into_boxed_slice())
+                        .collect(),
+                    ..Context::default()
+                },
             );
             Ok(Engine::new(
                 Classic,

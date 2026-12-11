@@ -2350,3 +2350,32 @@ calculate_fingerprint_metrics <- function(input, output = NULL, haplotype_map, c
 validate_sam_file <- function(input, mode = NULL, max_output = NULL, ignore = NULL, ignore_warnings = NULL, skip_mate_validation = NULL, tmp_dir = NULL, reference_sequence = NULL, is_bisulfite_sequenced = NULL, validate_index = NULL, index_validation_stringency = NULL, output = NULL) {
   .bm_tool("ValidateSamFile", list(INPUT = input, MODE = mode, MAX_OUTPUT = max_output, IGNORE = ignore, IGNORE_WARNINGS = ignore_warnings, SKIP_MATE_VALIDATION = skip_mate_validation, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, IS_BISULFITE_SEQUENCED = is_bisulfite_sequenced, VALIDATE_INDEX = validate_index, INDEX_VALIDATION_STRINGENCY = index_validation_stringency, OUTPUT = output))
 }
+
+#' CollectSamErrorMetrics: error rates of the bases of a coordinate-sorted BAM against the
+#' reference, one file per ERROR_METRICS directive at OUTPUT.<error>_by_<stratifiers> plus
+#' FILE_EXTENSION (the 26 defaults without ERROR_METRICS); Python returns one row per
+#' file, its path and its rows.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param error_metrics character vector (Picard ERROR_METRICS)
+#' @param error_value character (Picard ERROR_VALUE)
+#' @param stratifier_value character (Picard STRATIFIER_VALUE)
+#' @param vcf character (Picard VCF)
+#' @param intervals character vector (Picard INTERVALS)
+#' @param min_mapping_q integer (Picard MIN_MAPPING_Q)
+#' @param min_base_q integer (Picard MIN_BASE_Q)
+#' @param prior_q integer (Picard PRIOR_Q)
+#' @param max_loci integer (Picard MAX_LOCI)
+#' @param long_homopolymer integer (Picard LONG_HOMOPOLYMER)
+#' @param location_bin_size integer (Picard LOCATION_BIN_SIZE)
+#' @param probability numeric (Picard PROBABILITY)
+#' @param progress_step_interval integer (Picard PROGRESS_STEP_INTERVAL)
+#' @param interval_iterator logical (Picard INTERVAL_ITERATOR)
+#' @param file_extension character (Picard FILE_EXTENSION)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_sam_error_metrics <- function(input, output, reference_sequence, error_metrics = NULL, error_value = NULL, stratifier_value = NULL, vcf = NULL, intervals = NULL, min_mapping_q = NULL, min_base_q = NULL, prior_q = NULL, max_loci = NULL, long_homopolymer = NULL, location_bin_size = NULL, probability = NULL, progress_step_interval = NULL, interval_iterator = NULL, file_extension = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectSamErrorMetrics", list(INPUT = input, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, ERROR_METRICS = error_metrics, ERROR_VALUE = error_value, STRATIFIER_VALUE = stratifier_value, VCF = vcf, INTERVALS = intervals, MIN_MAPPING_Q = min_mapping_q, MIN_BASE_Q = min_base_q, PRIOR_Q = prior_q, MAX_LOCI = max_loci, LONG_HOMOPOLYMER = long_homopolymer, LOCATION_BIN_SIZE = location_bin_size, PROBABILITY = probability, PROGRESS_STEP_INTERVAL = progress_step_interval, INTERVAL_ITERATOR = interval_iterator, FILE_EXTENSION = file_extension, VALIDATION_STRINGENCY = validation_stringency))
+}

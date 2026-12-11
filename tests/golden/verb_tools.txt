@@ -118,6 +118,7 @@ sam-to-fastq                                       SamToFastq
 sam-to-fastq-with-tags                             SamToFastqWithTags
 bam-to-bfq                                         BamToBfq
 validate-sam-file                                  ValidateSamFile
+sam-error                                          CollectSamErrorMetrics
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

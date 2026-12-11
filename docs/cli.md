@@ -141,7 +141,7 @@ above where a verb has them.
   standard output.
 - A multi-file verb (`gc-bias`, `multiple-metrics`, `variant-calling`,
   `accumulate-variant-calling`, `genotype-concordance`, `sequencing-artifact`,
-  `convert-sequencing-artifact-to-oxo-g`, `collect`, `qc`) writes under `-o PREFIX`.
+  `convert-sequencing-artifact-to-oxo-g`, `sam-error`, `collect`, `qc`) writes under `-o PREFIX`.
   Without `-o` the prefix is `./` plus the input name without its extension, and stderr
   (the summary for `qc`) says so. An `-o` that ends in `/` or names an existing directory
   gets that name as the file part (`-o out/` writes `out/NA12878.*`). `-o -` is an error.
@@ -389,6 +389,7 @@ table.
 | `compare-s-a-ms` | CompareSAMs (two SAM, BAM or CRAM files as positionals, the left then the right; `--lenient-header`, `--lenient-dup`, `--lenient-low-mq-alignment`, `--lenient-unknown-mq-alignment`, `--low-mq-threshold`, `--compare-mq`) | one SamComparisonMetric file; the header differences and the verdict on standard error; exit 1 when the files differ |
 | `check-terminator-block` | CheckTerminatorBlock (a BGZF file: a BAM, a bgzip VCF; its last 64 KiB are read) | `HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` on standard output; exit 100 on `DEFECTIVE` |
 | `validate-sam-file` | ValidateSamFile (a SAM, BAM or CRAM; `--mode`, `--max-output`, `--ignore`, `--ignore-warnings`, `--skip-mate-validation`, `--reference-sequence`, `--is-bisulfite-sequenced`, `--validate-index`, `--index-validation-stringency`) | Picard's report on standard output or to `-o` (`--format picard` only); exit 0 to 3, 255 when Picard throws |
+| `sam-error` | CollectSamErrorMetrics (a coordinate-sorted SAM, BAM or CRAM; `-R` with its `.fai` and `.dict`; `--error-metrics` repeated, `--vcf`, `--intervals`, `--min-mapping-q`, `--min-base-q`, `--prior-q`, `--max-loci`, `--long-homopolymer`, `--location-bin-size`, `--probability`, `--interval-iterator`, `--file-extension`) | `PREFIX.<error>_by_<stratifiers>` plus `--file-extension`, one file per directive; the 26 defaults without `--error-metrics` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -1456,10 +1457,10 @@ before. The rules of the form without `+` follow the list below.
   records later steps see; any number may follow one another. A tap (the 20 one-pass tool verbs) reads the
   records of its position and changes nothing. A split (`split-sam-by-library`,
   `split-sam-by-number-of-reads`) writes them over BAMs in a directory. A materialized
-  tool (17 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
+  tool (18 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 67 of the 114 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 68 of the 115 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3866,6 +3867,41 @@ Exit 0 clean, 1 warnings only, 2 errors and warnings, 3 errors only, 255 when Pi
   `BammetricsError` where Picard throws; `output="report.txt"` writes the report.
 - Not a chain step: it checks a whole file. Write the stream, then validate it:
   `bammetrics chain BAM + ... + write out.bam; bammetrics validate-sam-file out.bam`.
+
+### sam-error
+
+```bash
+bammetrics sam-error sample.bam -R ref.fa -o out/sample
+bammetrics sam-error sample.bam -R ref.fa --error-metrics null --error-metrics ERROR:GC_CONTENT
+bammetrics sam-error sample.bam -R ref.fa --vcf known.vcf.gz --file-extension .txt
+bammetrics CollectSamErrorMetrics I=sample.bam R=ref.fa O=out/sample ERROR_METRICS=INDEL_ERROR:INDEL_LENGTH
+```
+
+Picard 3.5.0's `CollectSamErrorMetrics`: the base error rates of a coordinate-sorted file
+against the reference, one file per `ERROR_METRICS` directive, each equal to Picard's after
+the `StringHeader` lines.
+
+- A directive is an error type (`ERROR`, `OVERLAPPING_ERROR`, `INDEL_ERROR`), then `:` and
+  stratifiers, any number (`ERROR:READ_ORDINALITY:CYCLE`). Every one of Picard's 32
+  stratifiers is taken, upper case, as Picard names them. Each directive writes
+  `PREFIX.<error>_by_<stratifiers>` (`PREFIX.error_by_read_ordinality_and_cycle`) plus
+  `--file-extension` as given: `.txt` gives `PREFIX.error_by_all.txt`, `txt` gives
+  `PREFIX.error_by_alltxt`. Two directives that name one file are an error.
+- Without `--error-metrics` the 26 defaults run (`PREFIX.error_by_all` to
+  `PREFIX.indel_error_by_all`); a directive adds to them, `null` first clears them.
+- Rows come in the Java order of their key: numbers by value, text by UTF-16 unit, Picard's
+  enums by ordinal. An `error_by_*` file drops a row with no counted base.
+- `-R` needs its `.fai` and `.dict` beside it. The input must say `SO:coordinate`.
+  `ERROR:READ_GROUP` (a default) fails on a record without an `@RG` the header holds, with
+  Picard's `NullPointerException` text; `PAIR_PROPERNESS` fails on an unpaired read Picard does not call chimeric. A run
+  that fails writes no file.
+- `--vcf` (indexed) skips the loci its variants cover; `--intervals` (repeated) keeps the
+  loci inside every list; `--max-loci` stops after that many; `--probability` keeps a locus
+  with Picard's `Random(42)` draws.
+- Python `collect_sam_error_metrics("sample.bam", output="out/sample",
+  reference_sequence="ref.fa")` returns one row per file: its path and its rows.
+- A materialized chain step: `bammetrics chain sample.bam -R ref.fa + sam-error`, the files
+  under the chain's prefix.
 
 ### report
 

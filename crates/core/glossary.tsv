@@ -1013,3 +1013,26 @@ picard.fingerprint.FingerprintMetrics	LOG10_HOM_CHI_SQUARED_PVALUE	float	log10 o
 picard.fingerprint.FingerprintMetrics	HOM_CROSS_ENTROPY_LOD	float	The Kullback-Leibler divergence of the two homozygote counts from their expected counts.
 picard.fingerprint.FingerprintMetrics	LOD_SELF_CHECK	float	The LOD of the fingerprint matched against itself.
 picard.fingerprint.FingerprintMetrics	DISCRIMINATORY_POWER	float	LOD_SELF_CHECK less the mean LOD of the fingerprint against 100 random permutations of its own genotype likelihoods (MersenneTwister seeded 42).
+picard.sam.SamErrorMetric.BaseErrorMetric	ERROR_BASES	int	Match bases in this stratum whose read base is not a no-call and differs from the reference base.
+picard.sam.SamErrorMetric.BaseErrorMetric	Q_SCORE	int	The error rate ERROR_BASES of TOTAL_BASES as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.BaseErrorMetric	COVARIATE	string	The stratum this row counts: the key of the directive's stratifiers joined with commas (all for ERROR alone); rows come in the Java natural order of the key.
+picard.sam.SamErrorMetric.BaseErrorMetric	TOTAL_BASES	int	Bases in this stratum that passed the read and base filters: each match, each inserted base and each deleted base counted once per entry. A row with 0 is not written.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	NUM_BASES_WITH_OVERLAPPING_READS	int	Match bases whose mate covers the same locus in the same pileup, with neither base a no-call.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	NUM_DISAGREES_WITH_REFERENCE_ONLY	int	Overlapping bases that differ from the reference and equal the mate's base.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	DISAGREES_WITH_REFERENCE_ONLY_Q	int	NUM_DISAGREES_WITH_REFERENCE_ONLY of NUM_BASES_WITH_OVERLAPPING_READS as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	NUM_DISAGREES_WITH_REF_AND_MATE	int	Overlapping bases that differ from the reference and from the mate's base, where the mate's base equals the reference.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	DISAGREES_WITH_REF_AND_MATE_ONLY_Q	int	NUM_DISAGREES_WITH_REF_AND_MATE of NUM_BASES_WITH_OVERLAPPING_READS as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	NUM_THREE_WAYS_DISAGREEMENT	int	Overlapping bases where the read base, the mate's base and the reference base are three different bases.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	THREE_WAYS_DISAGREEMENT_ONLY_Q	int	NUM_THREE_WAYS_DISAGREEMENT of NUM_BASES_WITH_OVERLAPPING_READS as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	COVARIATE	string	The stratum this row counts: the key of the directive's stratifiers joined with commas (all for ERROR alone); rows come in the Java natural order of the key.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	TOTAL_BASES	int	Bases in this stratum that passed the read and base filters, overlapping or not.
+picard.sam.SamErrorMetric.IndelErrorMetric	NUM_INSERTIONS	int	Insertion elements in this stratum: one per insertion entry, at the base before the inserted bases.
+picard.sam.SamErrorMetric.IndelErrorMetric	NUM_INSERTED_BASES	int	Inserted bases in this stratum: the length of each counted insertion element.
+picard.sam.SamErrorMetric.IndelErrorMetric	INSERTIONS_Q	int	NUM_INSERTIONS of TOTAL_BASES as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.IndelErrorMetric	NUM_DELETIONS	int	Deletion elements in this stratum: one per deletion entry, at the base before the deleted bases.
+picard.sam.SamErrorMetric.IndelErrorMetric	NUM_DELETED_BASES	int	Deleted bases in this stratum: the length of each counted deletion element.
+picard.sam.SamErrorMetric.IndelErrorMetric	DELETIONS_Q	int	NUM_DELETIONS of TOTAL_BASES as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.IndelErrorMetric	ERROR_BASES	int	NUM_INSERTED_BASES plus NUM_DELETED_BASES.
+picard.sam.SamErrorMetric.IndelErrorMetric	Q_SCORE	int	Always 0: the indel row derives INSERTIONS_Q and DELETIONS_Q and leaves this field unset.
+picard.sam.SamErrorMetric.IndelErrorMetric	COVARIATE	string	The stratum this row counts: the key of the directive's stratifiers joined with commas (all for ERROR alone); rows come in the Java natural order of the key.
+picard.sam.SamErrorMetric.IndelErrorMetric	TOTAL_BASES	int	Bases in this stratum that passed the read and base filters, matches and indel entries alike. Rows with 0 are written.

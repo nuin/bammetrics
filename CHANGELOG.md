@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.50.0
+
+Wave W33: CollectSamErrorMetrics part 2 (all 32 stratifiers, `FILE_EXTENSION`, the 26 default directives) and registration as tool 115 (verb `sam-error`, Python `collect_sam_error_metrics`). 115 tools. Decisions D594 to D614 in docs/07.
+
+### Added
+
+- `CollectSamErrorMetrics` is registry tool 115. The Picard face (`bammetrics CollectSamErrorMetrics I=in.bam R=ref.fa O=prefix`) writes the files `PREFIX.<head>_by_<stratifier><FILE_EXTENSION>`: the 26 defaults when `ERROR_METRICS` is absent, else one file per directive. The verb `sam-error` takes `-o PREFIX`; the Python function returns one row per file (file, rows). It is a materialized chain step (`chain_positions.rs` 68 steps, 47 refusals).
+- The 27 stratifiers of part 2: `MAPPING_QUALITY`, `INSERT_LENGTH`, `MISMATCHES_IN_READ`, `PAIR_PROPERNESS`, `CONSENSUS`, `READ_GROUP`, `GC_CONTENT`, `READ_BASE`, `READ_DIRECTION`, `PAIR_ORIENTATION`, `PRE_DINUC`, `POST_DINUC`, `HOMOPOLYMER_LENGTH`, `HOMOPOLYMER`, `BINNED_HOMOPOLYMER`, `FLOWCELL_TILE`, `FLOWCELL_Y`, `FLOWCELL_X`, `BINNED_CYCLE`, `SOFT_CLIPS`, `ONE_BASE_PADDED_CONTEXT`, `TWO_BASE_PADDED_CONTEXT`, `NS_IN_READ`, `INSERTIONS_IN_READ`, `DELETIONS_IN_READ`, `INDELS_IN_READ` and `INDEL_LENGTH`, with Picard's error texts for the throwing ones (D599) and `LONG_HOMOPOLYMER` and `LOCATION_BIN_SIZE`.
+- `locus.rs`: `TagInt` (htsjdk's `getIntegerAttribute` texts, raised only when read), the `ReadDetail` fields for MAPQ, TLEN, `SA`, `NM`, `aD`, `bD`, `cD` and a per-read cache; `read_groups` is built under `Setup::SamError`; `raw` only when the CIGAR has a `D`. The change is 123 lines added and 8 removed and WGS, OxoG and fingerprint output is unchanged. A CRAM gets the `NM` htsjdk rebuilds under this tool.
+- Concordance against Picard 3.5.0: `test_collect_sam_error_metrics.py` (72 tests): 37 cases (82 directives each, 80 for a BAM with an unpaired read, 68 on `fwd_lead_del.bam`) and 34 error cases, 71 Picard runs, 2,722 files equal after the `StringHeader` lines. Inputs from `tests/concordance/sam_error_inputs.py`.
+- Golden `SAM_ERROR_CASES` (10 forms), memgate rows `sam-error defaults fixture` (9.8 MiB) and `sam-error exome slice` (13.5 MiB), wrappers for 115 tools (259 files, CWL 121), generated R bindings.
+
+### Changed
+
+- Version 0.50.0 (115 tools). `crates/core/src/sam_error_metrics.rs` and `sam_error_metrics/` are 2,676 lines apart from tests.
+- W32 parked findings fixed (R9a): `raw` only with a `D`, three error cases carry Picard's text, `test_inputs_reach_every_counter` asserts a check ran, the inputs fixture regenerates on a stamp.
+- Differences from Picard in KNOWN_DIFFERENCES.md: the `FILE_EXTENSION` writability check names the written path (Picard checks it without the dot), a failed write leaves no file, SAM text with lower-case bases, non-ASCII `@RG` on SAM and CRAM and `EXT=null` are not probed.
+
 ## 0.49.0
 
 Wave W32: CollectSamErrorMetrics part 1 (pileup sink, error core, five stratifiers, through a core example). Tool count stays 114. Decisions D566 to D593 in docs/07.

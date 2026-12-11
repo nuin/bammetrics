@@ -45,6 +45,9 @@ def forms(names: list[str]) -> None:
     assert_type(bm.check_terminator_block("x.bam")[0], dict[str, Any])
     assert_type(bm.validate_sam_file("x.bam", mode="SUMMARY", validate_index=False,
                                      index_validation_stringency="NONE").exit_code, int)
+    assert_type(bm.collect_sam_error_metrics("x.bam", output="x", reference_sequence="r.fa",
+                                             error_metrics=["null", "ERROR:GC_CONTENT"],
+                                             file_extension=".txt"), bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

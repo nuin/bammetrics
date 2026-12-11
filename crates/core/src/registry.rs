@@ -472,6 +472,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::extract_fingerprint::IDENTIFY,
     &crate::calculate_fingerprint_metrics::TOOL,
     &crate::validate_sam::TOOL,
+    &crate::sam_error_metrics::TOOL,
 ];
 
 /// The tool named `name`.
@@ -557,6 +558,7 @@ impl Invocation {
             stop_after: u64::try_from(stop_after).unwrap_or(0),
             assume_sorted: self.flag("ASSUME_SORTED", true)?,
             stringency: self.stringency()?,
+            restore_cram_tags: false,
         })
     }
 

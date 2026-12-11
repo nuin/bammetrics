@@ -150,6 +150,7 @@ fn lowered(plan: ChainPlan, progress: Option<OnProgress>) -> Result<Vec<Result<P
         stop_after: read_limit(taps.iter().map(|(limits, _)| limits.stop_after)),
         assume_sorted: true,
         stringency: plan.source.stringency(),
+        restore_cram_tags: false,
     };
     let results = pass::run_isolated(path, reference, plan.threads, limits, progress, |header| {
         taps.into_iter()

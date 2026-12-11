@@ -108,14 +108,14 @@ wave W27; docs/chaining.md section 43, docs/07 D461 to D487), and the seeded fin
 CIGAR, mate and quality rules of `ValidateSamFile` as the library `validate_sam` and a core
 example, with no registry tool until W31 (0.46.0, wave W29; docs/07 D513 to D531), and its
 header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE`
-with the NM check and `IS_BISULFITE_SEQUENCED` (0.47.0, wave W30; docs/07 D532 to D548), and its CRAM 3.0 and 3.1 input, the index check (`VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY`) and the registration as tool 114 with Picard's exit codes (0.48.0, wave W31; docs/07 D549 to D565), and the pileup sink, error core and five stratifiers of `CollectSamErrorMetrics` as a library and a core example, with no registry tool until W33 (0.49.0, wave W32; docs/07 D566 to D593).
+with the NM check and `IS_BISULFITE_SEQUENCED` (0.47.0, wave W30; docs/07 D532 to D548), and its CRAM 3.0 and 3.1 input, the index check (`VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY`) and the registration as tool 114 with Picard's exit codes (0.48.0, wave W31; docs/07 D549 to D565), and the pileup sink, error core and five stratifiers of `CollectSamErrorMetrics` as a library and a core example (0.49.0, wave W32; docs/07 D566 to D593), then its other 27 stratifiers, `FILE_EXTENSION`, the 26 default directives and the registration as tool 115 with a materialized chain step (0.50.0, wave W33; docs/07 D594 to D614).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
 
 - bioconda recipe and a PyPI release (first push of the branch runs the CI workflow).
 - The Picard tools still to build, further formats and DOCX reports: the program plan
-  `docs/07_full_parity_program.md` (waves W29 onward);
+  `docs/07_full_parity_program.md` (waves W34 onward);
   docs/04 section 4 holds the P9 queue.
 
 Exit criterion: a `pip install`-able library that produces correct, hand-verified numbers.

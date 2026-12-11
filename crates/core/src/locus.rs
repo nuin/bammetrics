@@ -60,7 +60,7 @@
 //! then insertions, as Picard's `addLocusBases` does.
 
 use std::collections::VecDeque;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use noodles::bam;
 use noodles::sam;
@@ -111,8 +111,9 @@ pub struct Read {
 
 /// The fields of a record `CollectSamErrorMetrics` reads beyond the
 /// pileup: the CIGAR (`getIndelElement`, the indel walk), the mate fields
-/// of `areReadsMates`, and the record's content as one byte string, which
-/// stands for `SAMRecord.equals` in the deletion map.
+/// of `areReadsMates`, the record values its stratifiers read, and the
+/// record's content as one byte string, which stands for `SAMRecord.equals`
+/// in the deletion map.
 #[derive(Debug)]
 pub struct ReadDetail {
     pub cigar: Vec<(Kind, u32)>,
@@ -120,9 +121,105 @@ pub struct ReadDetail {
     pub mate_start: i64,
     /// `getMateReferenceIndex`: -1 for `*`.
     pub mate_reference: i64,
+    /// `getMappingQuality`: 255 for none.
+    pub mapping_quality: u8,
+    /// `getInferredInsertSize`.
+    pub template_length: i32,
+    /// `hasAttribute("SA")`, whatever its type.
+    pub has_sa: bool,
+    /// `getIntegerAttribute("NM")`.
+    pub nm: TagInt,
+    /// `getIntegerAttribute` of `aD`, `bD` and `cD`.
+    pub consensus: [TagInt; 3],
     /// The BAM record bytes with the bin field 0: equal for two records
-    /// `SAMRecord.equals` calls equal.
-    pub raw: Arc<[u8]>,
+    /// `SAMRecord.equals` calls equal. Only a record whose CIGAR has a `D`
+    /// makes deletion entries, the one reader, so only it keeps them.
+    pub raw: Option<Arc<[u8]>>,
+    /// The values of the record-level stratifiers, computed once per read
+    /// on first use.
+    pub per_read: OnceLock<PerRead>,
+}
+
+/// The record-level values `CollectSamErrorMetrics` stratifies by, which
+/// Picard recomputes or caches per record; they depend on the record
+/// alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PerRead {
+    /// `Math.round(100 * calculateGc(bases))`, 0 to 100; 0 for no base.
+    pub gc_hundredths: u8,
+    /// Bases that are `N`, `n` or `.`.
+    pub no_calls: i32,
+    /// The lengths of the `S`, `I` and `D` elements, each summed as a Java
+    /// `int`.
+    pub soft_clipped: i32,
+    pub inserted: i32,
+    pub deleted: i32,
+    /// Tile (a Java `short`), x and y of the read name under Picard's
+    /// default `ReadNameParser`; -1 each when the name does not parse.
+    pub location: (i16, i32, i32),
+}
+
+/// htsjdk 5.0.0 `SAMRecord.getIntegerAttribute` of one tag, decoded once
+/// per read: the error is raised only by a reader of the value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TagInt {
+    Absent,
+    Value(i32),
+    /// The `RuntimeException` text, without its class.
+    Error(String),
+}
+
+impl TagInt {
+    /// The value of `tag` in `record`. An `Integer` (`c C s S i`, and `I`
+    /// up to 2^31 - 1) is the value; another `Number` (`I` above, `f`) is
+    /// its `longValue()` (a float truncated, NaN 0, saturated), refused
+    /// outside `int`; anything else is not a `Number`, named by its Java
+    /// class.
+    pub fn of(record: &bam::Record, tag: [u8; 2]) -> Result<Self> {
+        use noodles::sam::alignment::record::data::field::value::Array;
+        let Some(value) = record.data().get(&Tag::new(tag[0], tag[1])) else {
+            return Ok(TagInt::Absent);
+        };
+        let name = String::from_utf8_lossy(&tag);
+        let long = |long: i64| match i32::try_from(long) {
+            Ok(v) => TagInt::Value(v),
+            Err(_) => TagInt::Error(format!(
+                "Value for tag {name} is not in Integer range: {long}"
+            )),
+        };
+        let class = |class: &str| {
+            TagInt::Error(format!("Value for tag {name} is not Number: class {class}"))
+        };
+        Ok(match value? {
+            Value::Int8(v) => TagInt::Value(i32::from(v)),
+            Value::UInt8(v) => TagInt::Value(i32::from(v)),
+            Value::Int16(v) => TagInt::Value(i32::from(v)),
+            Value::UInt16(v) => TagInt::Value(i32::from(v)),
+            Value::Int32(v) => TagInt::Value(v),
+            Value::UInt32(v) => long(i64::from(v)),
+            // Rust's cast is Java's `(long)`: truncation, NaN 0, saturation.
+            Value::Float(v) => long(v as i64),
+            Value::Character(_) => class("java.lang.Character"),
+            Value::String(_) => class("java.lang.String"),
+            Value::Hex(_) => class("[B"),
+            Value::Array(Array::Int8(_) | Array::UInt8(_)) => class("[B"),
+            Value::Array(Array::Int16(_) | Array::UInt16(_)) => class("[S"),
+            Value::Array(Array::Int32(_) | Array::UInt32(_)) => class("[I"),
+            Value::Array(Array::Float(_)) => class("[F"),
+        })
+    }
+
+    /// The value, `None` for an absent tag, or the error as Picard prints
+    /// it.
+    pub fn get(&self) -> Result<Option<i32>> {
+        match self {
+            TagInt::Absent => Ok(None),
+            TagInt::Value(v) => Ok(Some(*v)),
+            TagInt::Error(text) => {
+                Err(Error::Metric(format!("java.lang.RuntimeException: {text}")))
+            }
+        }
+    }
 }
 
 impl Read {
@@ -944,7 +1041,7 @@ impl<P: Piler, S: Sink<P::Entry>> Engine<P, S> {
         };
         let read_groups = matches!(
             settings.setup,
-            Setup::OxoG { .. } | Setup::Fingerprint { .. }
+            Setup::OxoG { .. } | Setup::Fingerprint { .. } | Setup::SamError { .. }
         )
         .then(|| {
             header
@@ -1219,12 +1316,30 @@ pub(crate) fn read_detail(record: &bam::Record) -> Result<ReadDetail> {
         .mate_reference_sequence_id()
         .transpose()?
         .map_or(-1, |id| id as i64);
-    let raw = crate::independent_replicate::raw_of(record)?;
+    let raw = if cigar.iter().any(|(kind, _)| *kind == Kind::Deletion) {
+        Some(
+            crate::independent_replicate::raw_of(record)?
+                .as_bytes()
+                .into(),
+        )
+    } else {
+        None
+    };
     Ok(ReadDetail {
         cigar,
         mate_start,
         mate_reference,
-        raw: raw.as_bytes().into(),
+        mapping_quality: record.mapping_quality().map_or(255, u8::from),
+        template_length: record.template_length(),
+        has_sa: record.data().get(&Tag::OTHER_ALIGNMENTS).is_some(),
+        nm: TagInt::of(record, *b"NM")?,
+        consensus: [
+            TagInt::of(record, *b"aD")?,
+            TagInt::of(record, *b"bD")?,
+            TagInt::of(record, *b"cD")?,
+        ],
+        raw,
+        per_read: OnceLock::new(),
     })
 }
 

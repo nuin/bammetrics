@@ -1,0 +1,10 @@
+## argv
+CollectSamErrorMetrics
+I=tests/data/insert_size.bam
+R=tests/data/validate_sam/w31/ref_100k.fa
+O=OUT/x
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.NullPointerException: Cannot invoke "htsjdk.samtools.SAMReadGroupRecord.getReadGroupId()" because the return value of "htsjdk.samtools.SAMRecord.getReadGroup()" is null

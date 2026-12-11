@@ -161,6 +161,11 @@ pub struct Limits {
     /// `VALIDATION_STRINGENCY` for SAM text input ([`crate::sam_text`]). A
     /// BAM or a CRAM is read the same at every value.
     pub stringency: Stringency,
+    /// A CRAM is decoded as htsjdk 5.0.0 hands its records on
+    /// ([`cram::decode_restoring`]): each mapped record gets the `MD` and
+    /// `NM` htsjdk rebuilds where it lacks them. `CollectSamErrorMetrics`
+    /// reads that `NM`; every other tool reads the CRAM as stored.
+    pub restore_cram_tags: bool,
 }
 
 impl Default for Limits {
@@ -169,6 +174,7 @@ impl Default for Limits {
             stop_after: 0,
             assume_sorted: true,
             stringency: Stringency::Strict,
+            restore_cram_tags: false,
         }
     }
 }
@@ -515,9 +521,13 @@ where
                 noodles::cram::io::Reader::new(cram::Peek::new(BufReader::new(sniffed.reader)));
             let header =
                 cram::read_header(&mut reader).map_err(|e| input(cram::truncated(e, true)))?;
-            cram::decode(reader, &header, reference, workers, |records| {
-                pass.drive(records, &header, build)
-            })
+            let drive =
+                |records: &mut bam::io::Reader<cram::Stream>| pass.drive(records, &header, build);
+            if limits.restore_cram_tags {
+                cram::decode_restoring(reader, &header, reference, workers, drive)
+            } else {
+                cram::decode(reader, &header, reference, workers, drive)
+            }
         }
         Kind::Bam => {
             let mut reader =

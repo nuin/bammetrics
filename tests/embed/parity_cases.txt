@@ -1,4 +1,4 @@
-# 976 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 984 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -77,6 +77,7 @@ chain_result_sam
 chain_resume_first_run
 chain_revert_original_base_qualities
 chain_rrbs
+chain_sam_error
 chain_sam_source
 chain_sequencing_artifact
 chain_set_nm_md_and_uq_tags
@@ -333,6 +334,10 @@ error_cluster_other_class
 error_cluster_unknown_column
 error_collect_arrays_variant_calling_metrics_no_index
 error_collect_arrays_variant_calling_metrics_threshold
+error_collect_sam_error_metrics_duplicate_file
+error_collect_sam_error_metrics_location_bin_size_zero
+error_collect_sam_error_metrics_no_dict
+error_collect_sam_error_metrics_no_read_group
 error_combine_genotyping_array_vcfs_contigs
 error_combine_genotyping_array_vcfs_count
 error_combine_genotyping_array_vcfs_output
@@ -658,6 +663,9 @@ picard_cluster_crosscheck_other_empty
 picard_cluster_crosscheck_ties
 picard_cluster_crosscheck_wrap5
 picard_collect_independent_replicate_metrics
+picard_collect_sam_error_metrics
+picard_collect_sam_error_metrics_directives
+picard_collect_sam_error_metrics_extension
 picard_combine_genotyping_array_vcfs
 picard_combine_genotyping_array_vcfs_one
 picard_compare_metrics_allowance

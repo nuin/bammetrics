@@ -2196,3 +2196,35 @@ needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/va
 max_rss_mib = 320
 max_seconds = 60
 spill_dir = "{out}/tmp"
+
+# CollectSamErrorMetrics (waves W32 and W33, tool 115): the 26 default files on oxog.bam
+# (120 records) against the W31 copy of the reference, which has its .dict. Peak of three
+# runs under /usr/bin/time -l: 9.7, 9.8 and 9.8 MiB in 0.05 s; the limit is 8 times the
+# largest, 78.5, rounded up to 80 MiB.
+[[command]]
+name = "sam-error defaults fixture"
+argv = [
+    "{bin}", "CollectSamErrorMetrics", "I=tests/data/oxog.bam",
+    "R=tests/data/validate_sam/w31/ref_100k.fa", "O={out}/oxog",
+]
+needs = ["tests/data/oxog.bam", "tests/data/validate_sam/w31/ref_100k.fa"]
+max_rss_mib = 80
+max_seconds = 30
+
+# The 26 defaults on the exome slice of tests/data/make_exome.py (18,898 records on 500 kb),
+# copied with its reference to ~/data/bammetrics-scale/waves/w33/exome: a generated input,
+# small for this tier, which skips it when absent. Three runs: 13.2 to 13.5 MiB in 3.6 s;
+# the limit is 8 times the largest, 107.7, rounded up to 112 MiB, and 4 times the time.
+[[command]]
+name = "sam-error exome slice"
+tier = "scale"
+argv = [
+    "{bin}", "sam-error", "~/data/bammetrics-scale/waves/w33/exome/exome.bam",
+    "-R", "~/data/bammetrics-scale/waves/w33/exome/ref.fa", "-o", "{out}/exome",
+]
+needs = [
+    "~/data/bammetrics-scale/waves/w33/exome/exome.bam",
+    "~/data/bammetrics-scale/waves/w33/exome/ref.fa",
+]
+max_rss_mib = 112
+max_seconds = 15
