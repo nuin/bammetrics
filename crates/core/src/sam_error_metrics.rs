@@ -1,4 +1,4 @@
-//! `CollectSamErrorMetrics` of Picard 3.5.0, part 1 (wave W32): the locus
+//! `CollectSamErrorMetrics` of Picard 3.5.0 (waves W32 and W33): the locus
 //! walk, the three calculators and the aggregations they feed.
 //!
 //! `processData` and `createSamLocusAndReferenceIterator` (Picard lines 377
@@ -48,13 +48,14 @@ use self::options::Options;
 use self::stratify::{Context, Stratified};
 use self::walk::{Aggregate, ErrorSink, VcfSkip, WalkSettings};
 
-/// `CollectSamErrorMetrics` part 1. Not in [`crate::registry::TOOLS`]
-/// until wave W33; `crates/core/examples/sam_error_metrics.rs` runs it.
+/// `CollectSamErrorMetrics`, registry tool 115: every file is an extra of
+/// the [`ToolOutput`], so Python gets one row per file (file and rows).
 pub const TOOL: Tool = Tool {
     name: "CollectSamErrorMetrics",
     summary: "error rates of the bases of a coordinate-sorted BAM against the reference, one \
-              file per ERROR_METRICS directive at OUTPUT.<error>_by_<stratifiers>; wave W32 \
-              has the stratifiers ALL, READ_ORDINALITY, CYCLE, BASE_QUALITY and REFERENCE_BASE.",
+              file per ERROR_METRICS directive at OUTPUT.<error>_by_<stratifiers> plus \
+              FILE_EXTENSION (the 26 defaults without ERROR_METRICS); Python returns one row \
+              per file, its path and its rows.",
     options: &[
         Opt::output(&["OUTPUT", "O"])
             .with_help("The prefix of every file: OUTPUT.<suffix>.")

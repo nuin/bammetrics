@@ -2604,6 +2604,33 @@ def validate_sam_file(
     per error (MODE=VERBOSE) or a count per type (MODE=SUMMARY), exit 0 clean, 1
     warnings, 2 errors and warnings, 3 errors."""
 
+def collect_sam_error_metrics(
+    input: _Path,
+    *,
+    output: _Path,
+    reference_sequence: _Path,
+    error_metrics: str | Sequence[str] | None = None,
+    error_value: str | None = None,
+    stratifier_value: str | None = None,
+    vcf: _Path | None = None,
+    intervals: _Path | Sequence[_Path] | None = None,
+    min_mapping_q: int | None = None,
+    min_base_q: int | None = None,
+    prior_q: int | None = None,
+    max_loci: int | None = None,
+    long_homopolymer: int | None = None,
+    location_bin_size: int | None = None,
+    probability: float | None = None,
+    progress_step_interval: int | None = None,
+    interval_iterator: bool | None = None,
+    file_extension: str | None = None,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectSamErrorMetrics: error rates of the bases of a coordinate-sorted BAM against
+    the reference, one file per ERROR_METRICS directive at
+    OUTPUT.<error>_by_<stratifiers> plus FILE_EXTENSION (the 26 defaults without
+    ERROR_METRICS); Python returns one row per file, its path and its rows."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2895,6 +2922,7 @@ _StepVerb = Literal[
     "fastq_to_sam",
     "sam_to_fastq",
     "sam_to_fastq_with_tags",
+    "sam_error",
     "write",
     "qc",
 ]

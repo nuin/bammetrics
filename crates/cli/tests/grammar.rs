@@ -21,6 +21,8 @@ const UMI: &str = "tests/data/umi_aware.bam";
 const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
+/// The W31 copy of the reference: its .dict sits beside it.
+const SAM_ERROR_REF: &str = "tests/data/validate_sam/w31/ref_100k.fa";
 const GFF: &str = "tests/data/sort_gff/h.gff3";
 const HAPLOTYPE_MAP: &str = "tests/data/fingerprint/map.haplotype_map.txt";
 const HAPLOTYPE_REF: &str = "tests/data/fingerprint/ref.fa";
@@ -480,6 +482,15 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_args: strings(&[&format!("I={OXOG}"), &r]),
             option: Some(("CONTEXT_SIZE", "0")),
             picard_outputs: single,
+        },
+        // The reference needs its .dict, which REF lacks.
+        Case {
+            verb: "sam-error",
+            class: "CollectSamErrorMetrics",
+            verb_args: strings(&[OXOG, "-R", SAM_ERROR_REF]),
+            picard_args: strings(&[&format!("I={OXOG}"), &format!("R={SAM_ERROR_REF}")]),
+            option: Some(("MIN_BASE_Q", "10")),
+            picard_outputs: prefix,
         },
         // No OUTPUT option: the Picard face prints, so the Picard side goes to
         // the verb's own `-o` through `no_output`.
@@ -1401,7 +1412,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 114);
+    assert_eq!(classes.len(), 115);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

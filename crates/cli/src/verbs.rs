@@ -1474,6 +1474,18 @@ pub const VERBS: &[Verb] = &[
         ],
         ..verb("validate-sam-file", "ValidateSamFile", Files::Single)
     },
+    Verb {
+        about: Some(
+            "error rates of the bases of a coordinate-sorted BAM against --reference (its \
+             .fai and .dict beside it), as Picard's CollectSamErrorMetrics writes them: one \
+             file per --error-metrics directive, PREFIX.<error>_by_<stratifiers> plus \
+             --file-extension, rows in the order of their key. Without --error-metrics the 26 \
+             default files; null clears them. --vcf skips the loci its variants cover, \
+             --intervals keeps the loci inside every list.",
+        ),
+        reads: &["VCF", "INTERVALS"],
+        ..verb("sam-error", "CollectSamErrorMetrics", Files::Prefix)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1838,6 +1850,10 @@ impl Verb {
                 gc::CONTINGENCY_EXTENSION,
             ]),
             "CollectSequencingArtifactMetrics" => ARTIFACT.map(str::to_owned).to_vec(),
+            // The 26 default directives; ERROR_METRICS changes the set.
+            "CollectSamErrorMetrics" => {
+                bammetrics_core::sam_error_metrics::directive::default_suffixes()
+            }
             "ConvertSequencingArtifactToOxoG" => {
                 vec![artifact_to_oxog::OXOG_METRICS_EXT.to_owned()]
             }

@@ -472,6 +472,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::extract_fingerprint::IDENTIFY,
     &crate::calculate_fingerprint_metrics::TOOL,
     &crate::validate_sam::TOOL,
+    &crate::sam_error_metrics::TOOL,
 ];
 
 /// The tool named `name`.

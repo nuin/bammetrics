@@ -698,6 +698,16 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
     args.insert("CheckTerminatorBlock", vec![bam.clone()]);
     // The report is the main file's text; its rows are the SUMMARY counts.
     args.insert("ValidateSamFile", vec![bam.clone()]);
+    // Wave W33: the 26 default files, all three classes. The W31 copy of the
+    // reference has the .dict the tool needs; tests/data/ref_100k.fa has none.
+    args.insert(
+        "CollectSamErrorMetrics",
+        vec![
+            format!("I={DATA}/oxog.bam"),
+            format!("R={DATA}/validate_sam/w31/ref_100k.fa"),
+            out("sam_error"),
+        ],
+    );
     args
 }
 

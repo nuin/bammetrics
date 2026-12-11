@@ -505,6 +505,14 @@ const CASES: &[Case] = &[
         Out::File,
     ),
     case("CollectOxoGMetrics", "oxo-g", OXOG, &["-R", REF], Out::File),
+    // The W31 copy of the reference: its .dict sits beside it, REF has none.
+    case(
+        "CollectSamErrorMetrics",
+        "sam-error",
+        OXOG,
+        &["-R", "tests/data/validate_sam/w31/ref_100k.fa"],
+        Out::Prefix,
+    ),
     Case {
         index: true,
         ..case("BamIndexStats", "bam-index-stats", IS, &[], Out::File)
@@ -1101,7 +1109,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (67, 47));
+    assert_eq!((CASES.len(), REFUSED.len()), (68, 47));
 }
 
 /// Every output a case names lands in the run's directory, where the
