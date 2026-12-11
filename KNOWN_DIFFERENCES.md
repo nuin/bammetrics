@@ -2585,6 +2585,12 @@ options in the W29 section above are superseded by this section: SAM text, `R` a
   255 at its first comparison, as Picard does; a `CG` sentinel record under `SO:duplicate`
   compares the stored CIGAR where htsjdk compares the `CG` one (no fixture).
 
+## ValidateSamFile part 3 (wave W31)
+
+- A gzip CRAI beside a CRAM (`x.crai`, `x.cram.crai`) is inflated to at most 1 GiB
+  (`bai::MAX_INDEX_BYTES`, the cap of a BAM index). Past it the open exits 255 with nothing
+  printed; Picard inflates on until its heap runs out.
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

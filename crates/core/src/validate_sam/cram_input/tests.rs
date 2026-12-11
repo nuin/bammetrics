@@ -325,3 +325,31 @@ fn a_cut_crai_loses_the_read_that_throws() {
     let long = format!("{}\n{}", "x".repeat(3000), "y".repeat(5000));
     assert_eq!(super::scanner_read(&long).len(), 7097);
 }
+
+#[test]
+fn a_cut_crai_counts_characters_not_bytes() {
+    // Two-byte characters: the first read of 1024 characters ends at the
+    // byte offset of character 1024, a carriage return before a line feed
+    // ends one line.
+    let text = "1234567\u{e9}\r\n".repeat(150);
+    let cut = text.char_indices().nth(1024).expect("char").0;
+    assert_eq!(super::scanner_read(&text), &text[..cut]);
+}
+
+#[test]
+fn a_crai_past_the_cap_crashes_at_open() {
+    let mut gz = Vec::new();
+    crate::bgzf_copy::write_blocks(&mut gz, &[b'0'; 5000], 6).expect("gzip");
+    let read = |cap| super::read_crai_capped(gz.clone(), std::io::empty(), cap);
+    // A bomb past the cap: the open throws (exit 255), nothing more is held.
+    let err = read(4999).expect_err("past the cap");
+    assert_eq!(
+        err.message,
+        "the CRAI index is longer than 4999 bytes inflated"
+    );
+    assert!(!err.in_loop);
+    // At the cap: read whole.
+    assert_eq!(read(5000).expect("at the cap").len(), 5000);
+    // The real cap is the BAM index's.
+    assert_eq!(super::super::super::bai::MAX_INDEX_BYTES, 1 << 30);
+}

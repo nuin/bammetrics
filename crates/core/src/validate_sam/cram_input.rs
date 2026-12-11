@@ -90,6 +90,7 @@ use super::header::{self, Decoded};
 use super::reader::{Crash, Dictionary, Event, FIXED_BYTES, LenientRecord, OpenFailure, Opened};
 use super::report::Report;
 use super::{Records, Steps, Walked, walk};
+use crate::bai::MAX_INDEX_BYTES;
 use crate::cram;
 use crate::gzip::GzipReader;
 
@@ -226,8 +227,15 @@ pub fn open_index(cram: &Path, sequences: &[(String, i32)]) -> Result<CramIndex,
 
 /// `CRAMCRAIIndexer.readIndex` up to the lines: `new GZIPInputStream`, whose
 /// header read throws `Error reading CRAI index from output stream`, then
-/// the text a `Scanner` gets, an inflate error ending it.
-fn read_crai(head: Vec<u8>, rest: BufReader<File>) -> Result<String, Crash> {
+/// the text a `Scanner` gets, an inflate error ending it. At most
+/// [`MAX_INDEX_BYTES`] are inflated: past them the open throws (exit 255),
+/// where Picard reads on until its heap runs out (a departure).
+fn read_crai(head: Vec<u8>, rest: impl Read) -> Result<String, Crash> {
+    read_crai_capped(head, rest, MAX_INDEX_BYTES)
+}
+
+/// [`read_crai`] with the cap on the inflated bytes given.
+fn read_crai_capped(head: Vec<u8>, rest: impl Read, cap: u64) -> Result<String, Crash> {
     let mut source = std::io::Cursor::new(head).chain(rest);
     let mut header = Vec::new();
     if !gzip_header(&mut source, &mut header) {
@@ -240,7 +248,14 @@ fn read_crai(head: Vec<u8>, rest: BufReader<File>) -> Result<String, Crash> {
         match gzip.read(&mut buffer) {
             Ok(0) => break false,
             Err(_) => break true,
-            Ok(n) => inflated.extend_from_slice(&buffer[..n]),
+            Ok(n) => {
+                if (inflated.len() + n) as u64 > cap {
+                    return Err(Crash::other(format!(
+                        "the CRAI index is longer than {cap} bytes inflated"
+                    )));
+                }
+                inflated.extend_from_slice(&buffer[..n]);
+            }
         }
     };
     let text = crate::java::decode_utf8(&inflated);
@@ -254,6 +269,62 @@ fn read_crai(head: Vec<u8>, rest: BufReader<File>) -> Result<String, Crash> {
 /// `Scanner`'s first buffer, in characters.
 const SCANNER_BUFFER: usize = 1024;
 
+/// A place in a text: the count of characters before it and its byte offset.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Mark {
+    chars: usize,
+    byte: usize,
+}
+
+/// `from` moved on by `n` characters of `text`.
+fn advance(text: &str, from: Mark, n: usize) -> Mark {
+    let byte = text[from.byte..]
+        .char_indices()
+        .nth(n)
+        .map_or(text.len(), |(at, _)| from.byte + at);
+    Mark {
+        chars: from.chars + n,
+        byte,
+    }
+}
+
+/// The first line end after `from` inside the first `delivered` characters,
+/// when it is decided: a carriage return as the last delivered character
+/// waits for the character after it.
+fn line_end(text: &str, from: Mark, delivered: usize) -> Option<Mark> {
+    let mut rest = text[from.byte..].char_indices().peekable();
+    let mut chars = from.chars;
+    while chars < delivered {
+        let (at, c) = rest.next()?;
+        let byte = from.byte + at;
+        match c {
+            '\n' | '\u{2028}' | '\u{2029}' | '\u{85}' => {
+                return Some(Mark {
+                    chars: chars + 1,
+                    byte: byte + c.len_utf8(),
+                });
+            }
+            '\r' if chars + 1 < delivered => {
+                let crlf = rest.peek().is_some_and(|&(_, next)| next == '\n');
+                return Some(if crlf {
+                    Mark {
+                        chars: chars + 2,
+                        byte: byte + 2,
+                    }
+                } else {
+                    Mark {
+                        chars: chars + 1,
+                        byte: byte + 1,
+                    }
+                });
+            }
+            _ => {}
+        }
+        chars += 1;
+    }
+    None
+}
+
 /// The part of `text` a `Scanner` reads line by line when the stream throws
 /// after it. `Scanner.readInput` asks the `InputStreamReader` for the room
 /// left in its buffer, and `StreamDecoder` fills that room whole (an
@@ -262,36 +333,31 @@ const SCANNER_BUFFER: usize = 1024;
 /// the throw are lost, the `IOException` ends the input. The buffer is
 /// compacted once a line was consumed, else doubled, when it is full and a
 /// line runs to its end (a carriage return there waits for its line feed).
+/// The text is walked in place: no per-character table is built.
 fn scanner_read(text: &str) -> &str {
-    let chars: Vec<(usize, char)> = text.char_indices().collect();
-    let total = chars.len();
-    let (mut start, mut capacity, mut position, mut delivered) = (0, SCANNER_BUFFER, 0, 0);
+    let total = text.chars().count();
+    let origin = Mark { chars: 0, byte: 0 };
+    let (mut start, mut capacity, mut position, mut delivered) =
+        (0, SCANNER_BUFFER, origin, origin);
     loop {
-        // The next line end inside what was delivered, when it is decided.
-        let end = (position..delivered).find_map(|i| match chars[i].1 {
-            '\n' | '\u{2028}' | '\u{2029}' | '\u{85}' => Some(i + 1),
-            '\r' if i + 1 < delivered => Some(if chars[i + 1].1 == '\n' { i + 2 } else { i + 1 }),
-            _ => None,
-        });
-        if let Some(end) = end {
+        if let Some(end) = line_end(text, position, delivered.chars) {
             position = end;
             continue;
         }
-        if delivered - start == capacity {
-            if position > start {
-                start = position;
+        if delivered.chars - start == capacity {
+            if position.chars > start {
+                start = position.chars;
             } else {
                 capacity *= 2;
             }
         }
-        let room = capacity - (delivered - start);
-        if total - delivered < room {
+        let room = capacity - (delivered.chars - start);
+        if total - delivered.chars < room {
             break;
         }
-        delivered += room;
+        delivered = advance(text, delivered, room);
     }
-    let cut = chars.get(delivered).map_or(text.len(), |&(at, _)| at);
-    &text[..cut]
+    &text[..delivered.byte]
 }
 
 /// `GZIPInputStream.readHeader` of the first member: true when it reads.
