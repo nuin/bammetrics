@@ -15,6 +15,7 @@ fn main() {
         &args,
         &mut std::io::stdout().lock(),
         &mut std::io::stderr().lock(),
+        "validate_sam: ",
     );
     std::process::exit(status);
 }

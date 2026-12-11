@@ -49,7 +49,7 @@ fn clean_bam() -> RawBam {
 fn run(args: &[String]) -> (i32, String, String) {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
-    let status = run_cli(args, &mut stdout, &mut stderr);
+    let status = run_cli(args, &mut stdout, &mut stderr, "validate_sam: ");
     (
         status,
         String::from_utf8(stdout).expect("UTF-8 output"),
@@ -533,13 +533,20 @@ fn options_refused() {
         ("REFERENCE_SEQUENCE=ref.txt", "ref.txt"),
         ("IS_BISULFITE_SEQUENCED=maybe", "IS_BISULFITE_SEQUENCED"),
         (
-            "VALIDATE_INDEX=true",
-            "VALIDATE_INDEX takes effect in W31 (index checks)",
+            "VALIDATE_INDEX=false",
+            "VALIDATE_INDEX and INDEX_VALIDATION_STRINGENCY must be consistent: VALIDATE_INDEX \
+             is false and INDEX_VALIDATION_STRINGENCY is EXHAUSTIVE",
         ),
         (
             "INDEX_VALIDATION_STRINGENCY=NONE",
-            "INDEX_VALIDATION_STRINGENCY takes effect in W31 (index checks)",
+            "VALIDATE_INDEX and INDEX_VALIDATION_STRINGENCY must be consistent: VALIDATE_INDEX \
+             is true and INDEX_VALIDATION_STRINGENCY is NONE",
         ),
+        (
+            "INDEX_VALIDATION_STRINGENCY=SOME",
+            "'SOME' is not a valid value for IndexValidationStringency.",
+        ),
+        ("VALIDATE_INDEX=maybe", "VALIDATE_INDEX"),
         ("MODE=TERSE", "'TERSE' is not a valid value for Mode."),
         ("MODE=summary", "'summary' is not a valid value for Mode."),
         ("IGNORE=NOPE", "'NOPE' is not a valid value for Type."),
@@ -567,6 +574,9 @@ fn options_refused() {
         "MO=7",
         "IS_BISULFITE_SEQUENCED=true",
         "BISULFITE=false",
+        "VALIDATE_INDEX=true",
+        "INDEX_VALIDATION_STRINGENCY=LESS_EXHAUSTIVE",
+        "INDEX_VALIDATION_STRINGENCY=EXHAUSTIVE",
     ] {
         let (status, out, _) = run(&[arg("I", &bam), extra.to_owned()]);
         assert_eq!((status, out.as_str()), (0, "No errors found\n"), "{extra}");
@@ -598,15 +608,24 @@ fn options_refused() {
 #[test]
 fn input_refused_or_missing() {
     let scratch = Scratch::new("input_refused");
-    let cram = scratch.0.join("a.cram");
-    std::fs::write(&cram, b"CRAM\x03\x00rest of a CRAM file").expect("CRAM");
-    let (status, out, err) = run(&[arg("I", &cram)]);
+    // BGZF data that is neither a BAM nor SAM text.
+    let mut blocks = Vec::new();
+    crate::bgzf_copy::write_blocks(&mut blocks, b"\0\x01binary\0", 6).expect("blocks");
+    let other = scratch.0.join("a.bam");
+    std::fs::write(&other, &blocks).expect("BGZF");
+    let (status, out, err) = run(&[arg("I", &other)]);
     assert_eq!((status, out.as_str()), (1, ""));
     assert_eq!(err, format!("validate_sam: {}\n", reader::KIND_REFUSAL));
     assert_eq!(
         reader::KIND_REFUSAL,
-        "validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31"
+        "ValidateSamFile reads BAM, CRAM and SAM text, and the input is none of them"
     );
+    // A CRAM cut inside its file definition: htsjdk's header read fails at
+    // open, exit -1.
+    let cram = scratch.0.join("a.cram");
+    std::fs::write(&cram, b"CRAM\x03\x00rest of a CRAM file").expect("CRAM");
+    let (status, out, _) = run(&[arg("I", &cram)]);
+    assert_eq!((status, out.as_str()), (255, ""));
     // SAM text is read: a header alone with no read group.
     let sam = scratch.0.join("a.sam");
     std::fs::write(&sam, "@HD\tVN:1.6\n").expect("SAM");
@@ -644,12 +663,12 @@ fn output_file_equals_stdout() {
     // A missing directory: Picard's stream fails inside doWork, exit 255.
     let (status, out, _) = run(&[arg("I", &bam), arg("O", scratch.0.join("no/such/r.txt"))]);
     assert_eq!((status, out.as_str()), (255, ""));
-    // An input refused leaves no file.
+    // An input that crashes at open leaves no file.
     let cram = scratch.0.join("a.cram");
     std::fs::write(&cram, b"CRAM\x03\x00rest of a CRAM file").expect("CRAM");
     let report = scratch.0.join("refused.txt");
     let (status, _, _) = run(&[arg("I", &cram), arg("O", &report)]);
-    assert_eq!(status, 1);
+    assert_eq!(status, 255);
     assert!(!report.exists());
 }
 

@@ -74,7 +74,7 @@ fn tools_lists_110() {
         .and_then(|rows| rows.get("tools"))
         .and_then(Json::as_array)
         .expect("rows.tools");
-    assert_eq!(tools.len(), 113);
+    assert_eq!(tools.len(), 114);
 }
 
 #[test]
@@ -113,6 +113,17 @@ fn a_tool_status_of_2_is_usage() {
     assert_eq!(kind, "usage");
     assert!(message.contains("No individual libraries"), "{message}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `ValidateSamFile` exits 2 for a report with errors and warnings: that is
+/// its result, not a usage error (ER4 holds for every other tool).
+#[test]
+fn a_validate_sam_file_status_of_2_is_a_result() {
+    let options = format!("{{\"I\": {}}}", quoted(&data("markdup.bam")));
+    let reply = parse(&api::run_tool("ValidateSamFile", &options).to_json());
+    valid(&reply, "ValidateSamFile with errors and warnings");
+    assert!(ok(&reply), "{reply:?}");
+    assert_eq!(int(&reply, "exit_code"), 2);
 }
 
 #[test]

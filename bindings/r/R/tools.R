@@ -2328,3 +2328,25 @@ identify_contaminant <- function(input, output, haplotype_map, contamination = N
 calculate_fingerprint_metrics <- function(input, output = NULL, haplotype_map, calculate_by = NULL, genotype_lod_threshold = NULL, number_of_sampling = NULL, test_input_readability = NULL, validation_stringency = NULL, reference_sequence = NULL) {
   .bm_tool("CalculateFingerprintMetrics", list(INPUT = input, OUTPUT = output, HAPLOTYPE_MAP = haplotype_map, CALCULATE_BY = calculate_by, GENOTYPE_LOD_THRESHOLD = genotype_lod_threshold, NUMBER_OF_SAMPLING = number_of_sampling, TEST_INPUT_READABILITY = test_input_readability, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
 }
+
+#' ValidateSamFile: the header, record, flag, CIGAR, mate, sort-order, tag and quality
+#' errors of a BAM, CRAM or SAM text as Picard's ValidateSamFile reports them: one line
+#' per error (MODE=VERBOSE) or a count per type (MODE=SUMMARY), exit 0 clean, 1 warnings,
+#' 2 errors and warnings, 3 errors.
+#' @param input character (Picard INPUT)
+#' @param mode character (Picard MODE)
+#' @param max_output integer (Picard MAX_OUTPUT)
+#' @param ignore character vector (Picard IGNORE)
+#' @param ignore_warnings logical (Picard IGNORE_WARNINGS)
+#' @param skip_mate_validation logical (Picard SKIP_MATE_VALIDATION)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param is_bisulfite_sequenced logical (Picard IS_BISULFITE_SEQUENCED)
+#' @param validate_index logical (Picard VALIDATE_INDEX)
+#' @param index_validation_stringency character (Picard INDEX_VALIDATION_STRINGENCY)
+#' @param output character (Picard OUTPUT)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+validate_sam_file <- function(input, mode = NULL, max_output = NULL, ignore = NULL, ignore_warnings = NULL, skip_mate_validation = NULL, tmp_dir = NULL, reference_sequence = NULL, is_bisulfite_sequenced = NULL, validate_index = NULL, index_validation_stringency = NULL, output = NULL) {
+  .bm_tool("ValidateSamFile", list(INPUT = input, MODE = mode, MAX_OUTPUT = max_output, IGNORE = ignore, IGNORE_WARNINGS = ignore_warnings, SKIP_MATE_VALIDATION = skip_mate_validation, TMP_DIR = tmp_dir, REFERENCE_SEQUENCE = reference_sequence, IS_BISULFITE_SEQUENCED = is_bisulfite_sequenced, VALIDATE_INDEX = validate_index, INDEX_VALIDATION_STRINGENCY = index_validation_stringency, OUTPUT = output))
+}

@@ -1,0 +1,42 @@
+## argv
+ValidateSamFile
+I=tests/data/markdup.bam
+## exit
+2
+## stdout
+ERROR::MISSING_PLATFORM_VALUE:Read name rg1, A platform (PL) attribute was not found for read group 
+ERROR::MISSING_PLATFORM_VALUE:Read name rg2, A platform (PL) attribute was not found for read group 
+WARNING::MISSING_TAG_NM:Record 1, Read name M1:7:FC1:1:1101:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 2, Read name M1:7:FC1:1:1101:1040:2030, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 3, Read name M1:7:FC1:1:1101:1080:2060, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 4, Read name M1:7:FC1:1:1101:9000:9000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 5, Read name M1:7:FC1:1:1101:9001:9000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 6, Read name M1:7:FC1:1:1101:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 7, Read name M1:7:FC1:1:1101:1040:2030, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 8, Read name M1:7:FC1:1:1101:1080:2060, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 9, Read name M1:7:FC1:1:1102:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 10, Read name M1:7:FC1:1:1102:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 11, Read name M1:7:FC1:1:1101:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 12, Read name M1:7:FC1:1:1101:1040:2030, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 13, Read name M1:7:FC1:1:1101:1080:2060, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 14, Read name M1:7:FC1:1:1101:1120:2090, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 15, Read name M1:7:FC1:1:1101:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 16, Read name M1:7:FC1:1:1101:1040:2030, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 17, Read name M1:7:FC1:1:1101:1080:2060, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 18, Read name M1:7:FC1:1:1101:1120:2090, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 19, Read name M1:7:FC1:1:1102:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 20, Read name M1:7:FC1:1:1102:1040:2030, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 21, Read name M1:7:FC1:1:1102:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 22, Read name M1:7:FC1:1:1102:1040:2030, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 23, Read name M1:7:FC1:1:1101:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 24, Read name M1:7:FC1:1:1101:1040:2030, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 25, Read name M1:7:FC1:1:1101:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 26, Read name M1:7:FC1:1:1101:1040:2030, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 27, Read name M1:7:FC1:1:1102:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 28, Read name M1:7:FC1:1:1102:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 29, Read name single0, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 30, Read name single1, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 31, Read name mateless, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 33, Read name M1:7:FC1:1:1101:1000:2000, NM tag (nucleotide differences) is missing
+WARNING::MISSING_TAG_NM:Record 34, Read name M1:7:FC1:1:1102:1000:2000, NM tag (nucleotide differences) is missing
+## stderr

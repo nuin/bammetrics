@@ -1,0 +1,2 @@
+ERROR::MISMATCH_READ_LENGTH_AND_E2_LENGTH:Record 1, Read name r0, E2 tag length (3) != read length (100)
+Maximum output of [1] errors reached.

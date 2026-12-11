@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+## 0.48.0
+
+Wave W31: ValidateSamFile part 3, CRAM input and its rules, the index check, the remaining options and registration as tool 114 (verb `validate-sam-file`, Python `validate_sam_file`, Picard exit codes 0 to 3 and 255). 114 tools. Decisions D549 to D565 in docs/07.
+
+### Added
+
+- `ValidateSamFile` is registry tool 114: the Picard face (`bammetrics ValidateSamFile I=in.bam MODE=SUMMARY`) streams Picard's report and returns Picard's `doWork` status (0 nothing counted, 1 warnings only, 2 errors and warnings, 3 errors only, 255 for an exception, 1 for a usage error); the verb `validate-sam-file FILE` takes `-o` and `--format picard` only; Python `validate_sam_file` returns rows `type, severity, count`; the embed API returns the status. Not a chain step (a chain refuses it with a reason). `chain_positions.rs` counts 67 steps and 47 refusals.
+- CRAM 3.0 and 3.1 input (`validate_sam/cram_input.rs`, 744 lines): header via `cram::read_header_text` and `header::decode`, records via `cram::decode_restoring`, NM and MD restored under htsjdk's slice condition (`md_nm::restore_with`, vendor patch 12 `Record::reference_bases`), the CRAM index looked up at open (`x.crai`, `x.cram.crai`, `x.cram.bai`, `x.cram.csi`, never checked), the crashes at the places Picard crashes (no `R=` where a slice needs bases, a cut or flipped container, a missing EOF container, a slice MD5 mismatch, a record out of order). Plain SAM text with `<input>.bai` or `.csi` exits 255 at open.
+- The index check (`validate_sam/index.rs`, 318 lines): `VALIDATE_INDEX` (default true) and `INDEX_VALIDATION_STRINGENCY` (default EXHAUSTIVE; the pairs (true, EXHAUSTIVE), (true, LESS_EXHAUSTIVE), (false, NONE), any other exits 1); after the pair sweep, `exhaustivelyTestIndex` over the `.bai` or `.csi` (`Bgzf::seek` and `decode_at` with htsjdk's messages), one `INVALID_INDEX_FILE_POINTER` line in ten message forms; `bai/csi.rs` `read_csi_full`.
+- Corpus: `tests/data/validate_sam/w31/` holds 82 inputs (BAMs with a broken index, CRAMs, SAM texts) and 3 references, `cases.tsv` 370 rows (100 at wave 31), Picard 3.5.0's report per case and mode in `expected/` (741 files with `codes.tsv`), `make_validate_sam_w31.py`, `departures.tsv`.
+- Concordance against Picard 3.5.0: `test_validate_sam_file.py` (959 tests): on all 370 cases, in VERBOSE and SUMMARY, the example and the Picard face of the release binary print Picard's `OUTPUT` bytes and exit with Picard's status; `SITES31` 37 sites (24 fixtured, 13 in `UNREACHABLE31`); 68 types, 60 with a fixture and 8 no input reaches. Golden `VALIDATE_SAM_CASES` (19 forms), `crates/cli/tests/validate_sam_file.rs`.
+- Memgate row `validate-sam example many coordinate indexed fixture` (the example alone peaks at 38.8 MiB, limit 320).
+- Wrappers: `validate-sam-file.cwl` and the tool in every generated wrapper (258 files).
+
+### Changed
+
+- `validate_sam/` grows to 6,989 lines apart from tests (5,531 at 0.47.0). `cram.rs`, `md_nm.rs` and `bai/csi.rs` changes are additive: golden both builds is unchanged apart from the 19 new forms and `verb_tools*.txt`.
+- The embed API treats a `Status` code of 2 as usage for every tool except `ValidateSamFile`, where 2 is the report of errors and warnings. `crates/cli/tests/golden.rs` has `#![recursion_limit = "256"]`.
+- Measured by the last task: a small CRAM with both EOF containers of `insert_size.cram` cut (`c_no_eof_small`) exits 255 after its last record, as `c_no_eof` does; a samtools `.crai` over unmapped reads (`c_crai_unmapped`) is never read and the report is clean.
+- Differences from Picard, in KNOWN_DIFFERENCES.md: CRAM 2.1 exits 1, a CRAM header that repeats an `@RG` ID exits 1, an index over 1 GiB exits 255, `Premature EOF` is printed where a small Picard heap throws `OutOfMemoryError`, an index cut past its magic prints `null` before any chunk.
+
 ## 0.47.0
 
 Wave W30: ValidateSamFile part 2, the header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE` with the NM check and `IS_BISULFITE_SEQUENCED`, as the library `validate_sam` and a core example. No registry tool until W31 (R1): 113 tools, as at 0.46.0. Decisions D532 to D548 in docs/07.

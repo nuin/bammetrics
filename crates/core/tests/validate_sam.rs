@@ -8,10 +8,14 @@
 //!
 //! [`ENABLED`] lists the wave 29 cases task by task as their rules landed;
 //! `every_wave_29_case` runs every `wave = 29` case of the table.
-//! `every_wave_30_case` runs every `wave = 30` case that is not in
-//! [`IGNORED_UNTIL`] (empty since W30 landed); each has an expected report,
+//! `every_wave_30_case` runs every `wave = 30` case; each has an expected report,
 //! the six cases added in W30 included (their Picard outcomes are recorded in
-//! `tests/concordance/test_validate_sam_file.py`).
+//! `tests/concordance/test_validate_sam_file.py`). `every_wave_31_case` runs
+//! every `wave = 31` case that is not in [`IGNORED_UNTIL`] (empty since W31 task 3). Inputs sit in `w31/<case>/`; `departures.tsv` lists the runs where
+//! bammetrics differs from Picard on purpose: its exit status is the row's and
+//! its standard output empty. Every wave 31 case has an expected report: `c_no_eof_small`
+//! (every EOF container cut) exits 255 after its last record (as `c_no_eof`) and `c_crai_unmapped` prints
+//! `No errors found` (its `.crai` is never read).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -152,9 +156,8 @@ const ENABLED: &[&str] = &[
     "name_length_zero_cigar_after",
 ];
 
-/// The `wave = 30` cases and the task of wave W30 that enables each: the header,
-/// read-group and program-record rules (2), the sort-order and tag rules (3), SAM text
-/// input and the reference checks (4). A task removes its rows when its rules land.
+/// The `wave = 31` cases and the task of wave W31 that enables each. Task 2 removed
+/// the CRAM and SAM text rows, task 3 the index and option rows: none is left.
 const IGNORED_UNTIL: &[(&str, u8)] = &[];
 
 fn corpus() -> PathBuf {
@@ -230,6 +233,39 @@ fn mask_hash(text: &str) -> String {
     out
 }
 
+struct Departure {
+    case: String,
+    mode: String,
+    exit: i32,
+    reason: String,
+}
+
+/// `departures.tsv`: the runs where bammetrics differs from Picard on purpose.
+fn departures() -> Vec<Departure> {
+    let text = std::fs::read_to_string(corpus().join("departures.tsv")).expect("departures.tsv");
+    let mut lines = text.lines();
+    assert_eq!(
+        lines.next(),
+        Some("case\tmode\texit\treason"),
+        "departures.tsv columns"
+    );
+    lines
+        .map(|line| {
+            let mut fields = line.split('\t');
+            Departure {
+                case: fields.next().expect("case").to_owned(),
+                mode: fields.next().expect("mode").to_owned(),
+                exit: fields
+                    .next()
+                    .expect("exit")
+                    .parse()
+                    .expect("an exit status"),
+                reason: fields.next().expect("reason").to_owned(),
+            }
+        })
+        .collect()
+}
+
 /// `expected/codes.tsv`: Picard's `doWork` return by `case.MODE`, -1 as 255.
 fn codes() -> HashMap<String, i32> {
     let text =
@@ -250,7 +286,25 @@ fn check(case: &Case, codes: &HashMap<String, i32>) -> Option<Vec<String>> {
     let input = std::path::absolute(corpus().join(&case.input)).expect("absolute path");
     let uri = file_uri(&input).expect("URI");
     let mut problems = Vec::new();
+    let departed = departures();
     for mode in ["VERBOSE", "SUMMARY"] {
+        if let Some(departure) = departed.iter().find(|d| d.case == *name && d.mode == mode) {
+            let mut stdout = Vec::new();
+            let mut stderr = Vec::new();
+            let mut args = vec![format!("I={}", input.display()), format!("MODE={mode}")];
+            args.extend(case.args.iter().map(|arg| resolve(arg)));
+            let status = run_cli(&args, &mut stdout, &mut stderr, "validate_sam: ");
+            if status != departure.exit || !stdout.is_empty() {
+                problems.push(format!(
+                    "{name} {mode}: status {status} (departure {}: {}), {} bytes on standard output\n--- stderr\n{}",
+                    departure.exit,
+                    departure.reason,
+                    stdout.len(),
+                    String::from_utf8_lossy(&stderr)
+                ));
+            }
+            continue;
+        }
         let expected = corpus().join(format!("expected/{name}.{mode}.txt"));
         let expected = std::fs::read_to_string(&expected)
             .ok()?
@@ -261,7 +315,7 @@ fn check(case: &Case, codes: &HashMap<String, i32>) -> Option<Vec<String>> {
         let mut stderr = Vec::new();
         let mut args = vec![format!("I={}", input.display()), format!("MODE={mode}")];
         args.extend(case.args.iter().map(|arg| resolve(arg)));
-        let status = run_cli(&args, &mut stdout, &mut stderr);
+        let status = run_cli(&args, &mut stdout, &mut stderr, "validate_sam: ");
         let stdout = mask_hash(&String::from_utf8_lossy(&stdout));
         let expected = mask_hash(&expected);
         if stdout != expected || status != code {
@@ -322,34 +376,13 @@ fn every_wave_29_case() {
 }
 
 #[test]
-fn ignored_until_lists_every_wave_30_case() {
-    let wave_30: Vec<String> = cases()
-        .into_iter()
-        .filter(|c| c.wave == 30)
-        .map(|c| c.name)
-        .collect();
-    let mut listed: Vec<&str> = IGNORED_UNTIL.iter().map(|(name, _)| *name).collect();
-    for (name, task) in IGNORED_UNTIL {
-        assert!((2..=4).contains(task), "{name}: task {task}");
-        assert!(wave_30.iter().any(|w| w == name), "{name} is not wave 30");
-    }
-    listed.sort_unstable();
-    listed.dedup();
-    assert_eq!(listed.len(), IGNORED_UNTIL.len(), "a case twice");
-}
-
-#[test]
 fn every_wave_30_case() {
     let wave_30: Vec<Case> = cases().into_iter().filter(|c| c.wave == 30).collect();
     assert_eq!(wave_30.len(), 146, "the wave 30 rows");
     let codes = codes();
     let mut problems = Vec::new();
-    let (mut passed, mut ignored) = (0, 0);
+    let mut passed = 0;
     for case in &wave_30 {
-        if IGNORED_UNTIL.iter().any(|(name, _)| *name == case.name) {
-            ignored += 1;
-            continue;
-        }
         match check(case, &codes) {
             Some(found) if found.is_empty() => passed += 1,
             Some(found) => problems.push(format!("{}: {}", case.name, found.join("\n"))),
@@ -358,7 +391,68 @@ fn every_wave_30_case() {
     }
     assert!(
         problems.is_empty(),
-        "{passed} wave 30 cases equal Picard ({ignored} ignored); differing:\n{}",
+        "{passed} wave 30 cases equal Picard; differing:\n{}",
+        problems.join("\n")
+    );
+}
+
+#[test]
+fn ignored_until_lists_every_wave_31_case() {
+    let wave_31: Vec<String> = cases()
+        .into_iter()
+        .filter(|c| c.wave == 31)
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(wave_31.len(), 100, "the wave 31 rows");
+    let mut listed: Vec<&str> = IGNORED_UNTIL.iter().map(|(name, _)| *name).collect();
+    for (name, task) in IGNORED_UNTIL {
+        assert!((2..=3).contains(task), "{name}: task {task}");
+        assert!(wave_31.iter().any(|w| w == name), "{name} is not wave 31");
+        assert_eq!(*task == 3, name.starts_with("b_"), "{name}: task {task}");
+    }
+    listed.sort_unstable();
+    listed.dedup();
+    assert_eq!(listed.len(), IGNORED_UNTIL.len(), "a case twice");
+}
+
+#[test]
+fn departures_name_wave_31_cases() {
+    let all = cases();
+    let departed = departures();
+    assert_eq!(departed.len(), 2, "c_21 in both modes");
+    for departure in &departed {
+        let case = all
+            .iter()
+            .find(|c| c.name == departure.case)
+            .expect("a case");
+        assert_eq!(case.wave, 31, "{}", departure.case);
+        assert!(!departure.reason.is_empty());
+    }
+}
+
+#[test]
+fn every_wave_31_case() {
+    let wave_31: Vec<Case> = cases().into_iter().filter(|c| c.wave == 31).collect();
+    assert_eq!(wave_31.len(), 100, "the wave 31 rows");
+    let codes = codes();
+    let mut problems = Vec::new();
+    let (mut passed, mut ignored) = (0, 0);
+    let mut skipped = Vec::new();
+    for case in &wave_31 {
+        if IGNORED_UNTIL.iter().any(|(name, _)| *name == case.name) {
+            ignored += 1;
+            continue;
+        }
+        match check(case, &codes) {
+            Some(found) if found.is_empty() => passed += 1,
+            Some(found) => problems.push(format!("{}: {}", case.name, found.join("\n"))),
+            None => skipped.push(case.name.as_str()),
+        }
+    }
+    assert!(skipped.is_empty(), "no expected report: {skipped:?}");
+    assert!(
+        problems.is_empty(),
+        "{passed} wave 31 cases equal Picard ({ignored} ignored); differing:\n{}",
         problems.join("\n")
     );
 }

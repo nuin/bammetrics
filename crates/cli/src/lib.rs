@@ -200,6 +200,19 @@ pub fn run_tool(name: &str, picard_args: &[String]) -> error::Result<registry::S
     Ok(tool.call(&args)?)
 }
 
+/// `ValidateSamFile` on the Picard face: the report as it is found, the
+/// error line on standard error under `bammetrics ValidateSamFile: `, and
+/// Picard's exit code as one byte.
+fn validate_sam_face(args: &[String]) -> u8 {
+    let status = bammetrics_core::validate_sam::run_cli(
+        args,
+        &mut std::io::stdout().lock(),
+        &mut std::io::stderr().lock(),
+        "bammetrics ValidateSamFile: ",
+    );
+    u8::try_from(status).unwrap_or(u8::MAX)
+}
+
 /// Dispatch, in the order of docs/05 section 2.1: (1) a Picard class name
 /// runs the Picard face, untouched; (2) a grammar verb (a tool verb,
 /// `collect`, `chain`, `tools`, `presets`, `help`, `completions`, and
@@ -271,6 +284,11 @@ pub fn run() -> error::Result<u8> {
             // The log lines on standard error, exit 1 when an interval was rejected.
             if tool.name == bammetrics_core::lift_over_interval_list::TOOL.name {
                 return Ok(bammetrics_core::lift_over_interval_list::run_cli(rest)?);
+            }
+            // The report streams to standard output or OUTPUT; Picard's exit code
+            // (0 to 3, 1 for a usage error, 255 for an exception).
+            if tool.name == bammetrics_core::validate_sam::TOOL.name {
+                return Ok(validate_sam_face(rest));
             }
             // The outcome on standard error, exit 100 for DEFECTIVE.
             if tool.name == bammetrics_core::check_terminator_block::TOOL.name {

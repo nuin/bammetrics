@@ -108,7 +108,7 @@ wave W27; docs/chaining.md section 43, docs/07 D461 to D487), and the seeded fin
 CIGAR, mate and quality rules of `ValidateSamFile` as the library `validate_sam` and a core
 example, with no registry tool until W31 (0.46.0, wave W29; docs/07 D513 to D531), and its
 header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE`
-with the NM check and `IS_BISULFITE_SEQUENCED` (0.47.0, wave W30; docs/07 D532 to D548).
+with the NM check and `IS_BISULFITE_SEQUENCED` (0.47.0, wave W30; docs/07 D532 to D548), and its CRAM 3.0 and 3.1 input, the index check (`VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY`) and the registration as tool 114 with Picard's exit codes (0.48.0, wave W31; docs/07 D549 to D565).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:

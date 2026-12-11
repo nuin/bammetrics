@@ -1,6 +1,7 @@
 //! SAM text input of `ValidateSamFile` (wave W30, ruling R24): htsjdk 5.0.0's
 //! `SAMTextReader` at `SILENT`, as `ValidateSamFile` opens it, plain or in gzip
-//! members (gzip or BGZF; `pass.rs` decompresses the same way).
+//! members (gzip or BGZF; `pass.rs` decompresses the same way). Plain SAM text
+//! with an index beside it is an exception at open ([`text_index_crash`], W31).
 //!
 //! The header is every leading line that starts with `@`, decoded as UTF-8
 //! and handed to [`super::header::decode`]; its codec errors carry no `File`
@@ -154,6 +155,15 @@ impl TextReader {
             Err(LineError::Other(message)) => Event::Fatal(Crash::other(message)),
         }
     }
+}
+
+/// `SamReaderFactory.open` on SAM text with an index beside it (R43): plain
+/// SAM text with an index `SamFiles.findIndex` finds (`x.sam.bai`,
+/// `x.sam.csi`) throws `Cannot use index file with textual SAM file` at
+/// open; gzip and BGZF SAM text open before that test.
+pub(crate) fn text_index_crash(input: &Path, kind: crate::cram::Kind) -> Option<Crash> {
+    (kind == crate::cram::Kind::Sam && super::cram_input::find_index(input).is_some())
+        .then(|| Crash::other("Cannot use index file with textual SAM file"))
 }
 
 /// A SAM text tag value as the validator reads one: an `i` outside the Java

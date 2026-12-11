@@ -15,8 +15,8 @@
 use std::io::{self, Read};
 
 use super::{
-    Metadata, Summary, cut_short, invalid, read_count, read_metadata, read_no_coordinate, read_u32,
-    read_u64, skip,
+    Chunk, Metadata, Summary, cut_short, invalid, read_chunk, read_count, read_metadata,
+    read_no_coordinate, read_u32, read_u64, skip,
 };
 
 pub const MAGIC: [u8; 4] = *b"CSI\x01";
@@ -90,6 +90,62 @@ impl Summary {
     }
 }
 
+/// One reference of a `.csi` as a whole-reference query of htsjdk's
+/// `CSIIndex` returns it (`query(i, 1, -1)`): the bins of the binning scheme
+/// in file order with their chunks; the metadata pseudo-bin and any bin
+/// numbered past the scheme's last are left out.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CsiReference {
+    pub bins: Vec<(u32, Vec<Chunk>)>,
+}
+
+/// Every reference of the inflated bytes of a `.csi`, bins and chunks kept
+/// (W31, ValidateSamFile's index check). Nothing is allocated from a count
+/// before its items are read; the caller bounds the bytes.
+pub fn read_csi_full<R: Read>(mut reader: R) -> io::Result<Vec<CsiReference>> {
+    read_full(&mut reader).map_err(cut_short("CSI"))
+}
+
+fn read_full(reader: &mut impl Read) -> io::Result<Vec<CsiReference>> {
+    let mut magic = [0u8; 4];
+    reader.read_exact(&mut magic)?;
+    if magic != MAGIC {
+        return Err(invalid(
+            "not a CSI index: the file does not start with CSI\\1",
+        ));
+    }
+    read_count(reader, "min_shift")?;
+    let depth = read_count(reader, "depth")?;
+    let depth = u32::try_from(depth)
+        .ok()
+        .filter(|d| *d <= MAX_DEPTH)
+        .ok_or_else(|| invalid(format!("CSI: depth {depth} is over {MAX_DEPTH}")))?;
+    let aux = read_count(reader, "auxiliary byte")?;
+    skip(reader, aux)?;
+    let pseudo = metadata_bin(depth);
+    let mut references = Vec::new();
+    for _ in 0..read_count(reader, "reference")? {
+        let mut reference = CsiReference::default();
+        for _ in 0..read_count(reader, "bin")? {
+            let bin = u64::from(read_u32(reader)?);
+            read_u64(reader)?; // loffset
+            let count = read_count(reader, "chunk")?;
+            // `regionToBins(1, -1)` holds the bins below `getMaxBins()`, one
+            // under the pseudo-bin.
+            if bin + 1 >= pseudo {
+                skip(reader, count.saturating_mul(16))?;
+                continue;
+            }
+            let chunks = (0..count)
+                .map(|_| read_chunk(reader))
+                .collect::<io::Result<_>>()?;
+            reference.bins.push((bin as u32, chunks));
+        }
+        references.push(reference);
+    }
+    Ok(references)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,6 +199,24 @@ mod tests {
         assert_eq!(summary.metadata[1], None);
         let one = Summary::read_csi(&mut body().as_slice(), 1).unwrap();
         assert_eq!(one.metadata.len(), 1);
+    }
+
+    #[test]
+    fn full_read_keeps_bins_and_chunks() {
+        let references = read_csi_full(body().as_slice()).unwrap();
+        assert_eq!(
+            references,
+            [
+                CsiReference {
+                    bins: vec![(4681, vec![Chunk { start: 0, end: 0 }])],
+                },
+                CsiReference::default(),
+            ]
+        );
+        let cut = body();
+        for len in 0..cut.len() - 8 {
+            assert!(read_csi_full(&cut[..len]).is_err(), "{len}");
+        }
     }
 
     #[test]

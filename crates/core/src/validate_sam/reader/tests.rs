@@ -8,7 +8,7 @@ use crate::validate_sam::testing::{Breaker, Fields, RawBam, reg2bin, tag_z};
 #[global_allocator]
 static ALLOCATOR: Largest = Largest;
 
-struct Largest;
+pub(crate) struct Largest;
 
 std::thread_local! {
     static WATCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -23,7 +23,7 @@ impl Largest {
     }
 
     /// `run`'s result and the largest single allocation made on this thread during it.
-    fn watch<T>(run: impl FnOnce() -> T) -> (T, usize) {
+    pub(crate) fn watch<T>(run: impl FnOnce() -> T) -> (T, usize) {
         LARGEST.with(|largest| largest.set(0));
         WATCHING.with(|watching| watching.set(true));
         let out = run();
@@ -654,7 +654,7 @@ fn sam_and_cram_refused() {
     assert_eq!(refused(&bgzf_sam), KIND_REFUSAL);
     assert_eq!(
         KIND_REFUSAL,
-        "validate_sam reads BAM and SAM text in 0.47.0: CRAM arrives in W31"
+        "ValidateSamFile reads BAM, CRAM and SAM text, and the input is none of them"
     );
     match Reader::open(&scratch.0.join("missing.bam")) {
         Err(OpenFailure::Crash(c)) => {

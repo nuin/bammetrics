@@ -7,8 +7,8 @@
 //! `SAMValidationError.Type` values, their messages and severities, the counts
 //! and the output of `MODE=VERBOSE` and `MODE=SUMMARY`), the rules, and the pair
 //! maps. [`reader`] is the lenient BAM reader, [`sam_input`] the SAM text
-//! reader (W30), [`reference`] the `REFERENCE_SEQUENCE` walker of the NM check
-//! (W30); [`header`] decodes the header as
+//! reader (W30), [`cram_input`] the CRAM input (W31), [`reference`] the
+//! `REFERENCE_SEQUENCE` walker of the NM check (W30); [`header`] decodes the header as
 //! htsjdk's codec does and holds `validateHeader` (W30); [`types`] and [`report`] are the
 //! rule framework; [`rules`] holds `SAMRecord.isValid`, the CIGAR and mate
 //! CIGAR checks and the quality steps; [`mates`] the pair maps and the pair
@@ -25,12 +25,15 @@
 //! exit 255 (Picard's -1) with the lines printed so far, and the `OUTPUT` file
 //! is dropped (R13). A usage error is exit 1.
 //!
-//! There is no registry tool until W31: [`TOOL`] is parsed as a registry tool
-//! is, outside `registry::TOOLS`, and the core example `validate_sam` calls
-//! [`run_cli`]; `tests/concordance/test_validate_sam_file.py` holds it to
-//! Picard's output byte for byte.
+//! [`TOOL`] is registry tool 114 (W31). The Picard face streams through
+//! [`run_cli`] and returns Picard's exit code; the verb, Python and the
+//! embedded API hold the report through [`check`]; the core example
+//! `validate_sam` calls [`run_cli`] too. `tests/concordance/test_validate_sam_file.py`
+//! holds it to Picard's output byte for byte.
 
+pub mod cram_input;
 pub mod header;
+pub mod index;
 pub mod mates;
 pub mod options;
 pub mod reader;
@@ -51,8 +54,8 @@ use std::path::{Path, PathBuf};
 use crate::cleanup::AtomicFile;
 use crate::cram::Kind;
 use crate::interval_ops::SortOrder;
-use crate::metric::ToolOutput;
-use crate::registry::{Invocation, Opt, Tool};
+use crate::metric::{MetricsOutput, ToolOutput, Value};
+use crate::registry::{Invocation, Opt, Status, Tool, write_files};
 use crate::sam_order;
 use crate::spill::TempDir;
 use crate::{Error, Result};
@@ -72,16 +75,14 @@ use rules::{ReadGroups, RecordView, ValidatorRecord};
 use sam_input::TextReader;
 use types::{Type, ValidationError};
 
-/// Why [`TOOL`]'s `run` returns no rows.
-pub const NO_ROWS: &str = "ValidateSamFile writes a report and an exit status, no rows: in \
-                           0.47.0 it runs as the core example validate_sam";
+/// The columns of the rows [`TOOL`] returns, the `SUMMARY` counts.
+pub const COLUMNS: [&str; 3] = ["type", "severity", "count"];
 
-/// `ValidateSamFile`, parsed as a registry tool. W31 adds it to
-/// `registry::TOOLS`.
+/// `ValidateSamFile`, registry tool 114 (W31).
 pub const TOOL: Tool = Tool {
     name: "ValidateSamFile",
     summary: "the header, record, flag, CIGAR, mate, sort-order, tag and quality errors of a \
-              BAM or SAM text as Picard's \
+              BAM, CRAM or SAM text as Picard's \
               ValidateSamFile reports them: one line per error (MODE=VERBOSE) or a count per \
               type (MODE=SUMMARY), exit 0 clean, 1 warnings, 2 errors and warnings, 3 errors.",
     options: &[
@@ -113,27 +114,117 @@ pub const TOOL: Tool = Tool {
         Opt::path(
             &["REFERENCE_SEQUENCE", "R"],
             "An indexed FASTA (.fai beside it): each mapped record's NM tag is checked \
-             against it, and the header's dictionary against its .dict when it has one.",
+             against it, and the header's dictionary against its .dict when it has one; a \
+             CRAM is decoded against it.",
         ),
         Opt::bool(
             &["IS_BISULFITE_SEQUENCED", "BISULFITE"],
             "The NM check counts a read T on a reference C (an A on a G for a reverse-strand \
              read) as no mismatch (default false).",
         ),
-        Opt::bool(&["VALIDATE_INDEX"], "The index checks; refused until W31."),
+        Opt::bool(
+            &["VALIDATE_INDEX"],
+            "Check the index beside a BAM (default true; never for CRAM or SAM text); false \
+             needs INDEX_VALIDATION_STRINGENCY=NONE.",
+        ),
         Opt::text(
             &["INDEX_VALIDATION_STRINGENCY"],
-            "The index checks; refused until W31.",
+            "EXHAUSTIVE, LESS_EXHAUSTIVE (run as EXHAUSTIVE, as Picard runs it) or NONE \
+             (default EXHAUSTIVE); NONE needs VALIDATE_INDEX=false.",
         ),
         Opt::rejected(&["ASSUME_SORTED", "AS"]),
     ],
     run: run_tool,
     collector: None,
-    status: None,
+    status: Some(status),
 };
 
-fn run_tool(_: &Invocation) -> Result<ToolOutput> {
-    Err(Error::Usage(NO_ROWS.to_owned()))
+/// The registry `run`: the report as the main file's text and one row per
+/// type counted (`type`, `severity`, `count`), whatever the mode. A crash
+/// (Picard's -1) is an error and writes nothing (R13, R46).
+fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
+    let checked = check(inv)?;
+    match checked.outcome.crash {
+        Some(message) => Err(Error::Metric(message)),
+        None => Ok(checked.output),
+    }
+}
+
+/// A run of [`TOOL`] on an [`Invocation`]: how it ended and the output (the
+/// report text and the count rows; none after a crash).
+pub struct Checked {
+    pub outcome: Outcome,
+    pub output: ToolOutput,
+}
+
+impl Checked {
+    /// Picard's exit code: 0 to 3, or 255 for an exception.
+    pub fn status(&self) -> u8 {
+        u8::try_from(self.outcome.status).unwrap_or(u8::MAX)
+    }
+}
+
+/// Validate `inv`'s `INPUT` with the report held as text. A usage error is
+/// an `Err`; a crash is an [`Outcome`] with status 255, its message and no
+/// output. `OUTPUT` is not written here: the caller writes `output`.
+pub fn check(inv: &Invocation) -> Result<Checked> {
+    for note in &inv.notes {
+        crate::note!("bammetrics: {note}");
+    }
+    let opts = Options::from_invocation(inv)?;
+    let mut text = Vec::new();
+    let outcome = validate(&opts, &mut text)?;
+    if outcome.crash.is_some() {
+        return Ok(Checked {
+            outcome,
+            output: ToolOutput::NONE,
+        });
+    }
+    let rows = outcome
+        .counts
+        .iter()
+        .map(|(kind, count)| {
+            vec![
+                Value::Str(kind.name().to_owned()),
+                Value::Str(kind.severity().name().to_owned()),
+                Value::Int(i64::try_from(*count).unwrap_or(i64::MAX)),
+            ]
+        })
+        .collect();
+    let report = String::from_utf8_lossy(&text).into_owned();
+    let mut output: ToolOutput = MetricsOutput::text(&COLUMNS, rows, report).into();
+    // Python's `Rows.exit_code` and `Tool::run_cli` read the status here.
+    output.status = u8::try_from(outcome.status).unwrap_or(u8::MAX);
+    Ok(Checked { outcome, output })
+}
+
+/// The Picard face without printing (`Tool::call`): the report is
+/// [`Status::stdout`] without `OUTPUT`, else it is written there; a crash
+/// writes no file and gives code 255.
+fn status(inv: &Invocation) -> Result<Status> {
+    let checked = check(inv)?;
+    if let Some(message) = &checked.outcome.crash {
+        crate::note!("bammetrics ValidateSamFile: {message}");
+    }
+    let code = checked.status();
+    if inv.output.is_some() {
+        write_files(inv, &checked.output)?;
+        return Ok(Status {
+            code,
+            output: checked.output,
+            stdout: None,
+        });
+    }
+    let stdout = checked
+        .output
+        .main
+        .as_ref()
+        .and_then(|main| main.text.clone());
+    Ok(Status {
+        code,
+        output: checked.output,
+        stdout,
+    })
 }
 
 /// How a run ended: `doWork`'s return (255 for -1) and, for 255, the message
@@ -142,6 +233,8 @@ fn run_tool(_: &Invocation) -> Result<ToolOutput> {
 pub struct Outcome {
     pub status: i32,
     pub crash: Option<String>,
+    /// The types counted, in the order of the `SUMMARY` table.
+    pub counts: Vec<(Type, u64)>,
 }
 
 impl Outcome {
@@ -149,23 +242,29 @@ impl Outcome {
         Self {
             status: 255,
             crash: Some(message.into()),
+            counts: Vec::new(),
         }
     }
 }
 
-/// The Picard face: parse `args`, write the report to `OUTPUT` or `stdout`,
-/// write `validate_sam: <message>` to `stderr` for a usage error (exit 1) or
-/// an exception (exit 255), and return the exit status.
-pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32 {
+/// The Picard face: parse `args`, write the report to `OUTPUT` or `stdout`
+/// as it is found, write `<prefix><message>` to `stderr` for a usage error
+/// (exit 1) or an exception (exit 255), and return the exit status.
+pub fn run_cli(
+    args: &[String],
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    prefix: &str,
+) -> i32 {
     match run(args, stdout) {
         Ok(outcome) => {
             if let Some(message) = &outcome.crash {
-                let _ = writeln!(stderr, "validate_sam: {message}");
+                let _ = writeln!(stderr, "{prefix}{message}");
             }
             outcome.status
         }
         Err(error) => {
-            let _ = writeln!(stderr, "validate_sam: {error}");
+            let _ = writeln!(stderr, "{prefix}{error}");
             1
         }
     }
@@ -216,24 +315,35 @@ fn unwritten(source: io::Error) -> Error {
 }
 
 /// The input as `SamReaderFactory` opens it: a BAM through the lenient
-/// reader, SAM text (plain, gzip or BGZF) through the text reader.
+/// reader, SAM text (plain, gzip or BGZF) through the text reader, a CRAM
+/// through the CRAM decoder (W31).
 enum Input {
     Bam(Reader),
     Sam(TextReader),
+    Cram(cram_input::CramInput),
 }
 
-/// Open `path` by what its first bytes hold (`cram::sniff`, R24): a CRAM is
-/// refused (W31); a missing file, a pipe and anything that is no SAM text go
-/// to the BAM reader, which fails or refuses as in W29.
+/// Open `path` by what its first bytes hold: a CRAM by its magic
+/// (`SamStreams.isCRAMFile`, whatever its version and name), else
+/// `cram::sniff` (R24); a missing file, a pipe and anything that is no SAM
+/// text go to the BAM reader, which fails or refuses as in W29. Plain SAM
+/// text with an index beside it is an exception at open (R43).
 fn open_input(path: &Path) -> std::result::Result<(Input, Opened), OpenFailure> {
+    let regular = std::fs::metadata(path).is_ok_and(|m| m.is_file());
+    if regular && cram_input::version(path).is_some() {
+        return cram_input::open(path).map(|(c, o)| (Input::Cram(c), o));
+    }
     let kind = match std::fs::File::open(path) {
-        Ok(file) if file.metadata().is_ok_and(|m| m.is_file()) => {
-            crate::cram::sniff(file).ok().map(|sniffed| sniffed.kind)
-        }
+        Ok(file) if regular => crate::cram::sniff(file).ok().map(|sniffed| sniffed.kind),
         _ => None,
     };
+    if let Some(kind) = kind
+        && let Some(crash) = sam_input::text_index_crash(path, kind)
+    {
+        return Err(OpenFailure::Crash(crash));
+    }
     match kind {
-        Some(Kind::Cram) => Err(OpenFailure::Refused(reader::KIND_REFUSAL.to_owned())),
+        Some(Kind::Cram) => cram_input::open(path).map(|(c, o)| (Input::Cram(c), o)),
         Some(Kind::Sam) => TextReader::open(path, false).map(|(r, o)| (Input::Sam(r), o)),
         Some(Kind::GzipSam) => TextReader::open(path, true).map(|(r, o)| (Input::Sam(r), o)),
         Some(Kind::Bam) | None => Reader::open(path).map(|(r, o)| (Input::Bam(r), o)),
@@ -241,9 +351,9 @@ fn open_input(path: &Path) -> std::result::Result<(Input, Opened), OpenFailure> 
 }
 
 /// `doWork` from the header read on: the termination check, then
-/// `validateSamFile` and its report on `out`. A refused input (CRAM, a file
-/// that is neither BAM nor SAM text) and a `REFERENCE_SEQUENCE` without its
-/// index are usage errors.
+/// `validateSamFile` and its report on `out`. A refused input (a file that
+/// is no BAM, CRAM or SAM text, a CRAM 2.1, a CRAM header that repeats an
+/// `@RG` ID) and a `REFERENCE_SEQUENCE` without its index are usage errors.
 pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
     let reference = opts.reference.as_deref().map(Walker::open).transpose()?;
     let (input, opened) = match open_input(&opts.input) {
@@ -282,10 +392,10 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
     }
     // `validateHeader`, inside `validateSamFile`: a `MAX_OUTPUT` stop there
     // is caught, and neither the records nor the pairs are read (R16). Only
-    // a BAM's codec errors name the file (R14).
+    // a BAM's codec errors name the file (R14); a CRAM's do not (R39).
     let source = match input {
         Input::Bam(_) => Some(crate::java::absolute_path(&opts.input)),
-        Input::Sam(_) => None,
+        Input::Sam(_) | Input::Cram(_) => None,
     };
     let dictionary = reference
         .as_ref()
@@ -294,9 +404,11 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
     match header::validate_header(&opened.header, source.as_deref(), dictionary, &mut report) {
         Ok(None) => {}
         Ok(Some(stop)) => {
+            let counts = report.counts();
             return Ok(Outcome {
                 status: report.finish(Some(stop)).map_err(unwritten)?,
                 crash: None,
+                counts,
             });
         }
         Err(Failure::Crash(crash)) => return Ok(Outcome::crashed(crash.message)),
@@ -316,18 +428,45 @@ pub fn validate(opts: &Options, out: &mut dyn Write) -> Result<Outcome> {
         reference,
         bisulfite: opts.bisulfite,
     };
+    let bam = matches!(input, Input::Bam(_));
+    let dictionary = steps.dictionary.clone();
     let walked = match input {
         Input::Bam(mut reader) => walk(&mut steps, &mut reader, &mut report),
         Input::Sam(mut reader) => walk(&mut steps, &mut reader, &mut report),
+        Input::Cram(input) => {
+            cram_input::walk_cram(input, opts.reference.as_deref(), &mut steps, &mut report)
+        }
     };
-    match walked.map_err(unwritten)? {
-        Walked::Crashed(message) => Ok(Outcome::crashed(message)),
-        Walked::TreeBin => Err(Error::Metric(mates::TREE_BIN.to_owned())),
-        Walked::Finished(stopped) => Ok(Outcome {
-            status: report.finish(stopped).map_err(unwritten)?,
-            crash: None,
-        }),
-    }
+    let stopped = match walked.map_err(unwritten)? {
+        Walked::Crashed(message) => return Ok(Outcome::crashed(message)),
+        Walked::TreeBin => return Err(Error::Metric(mates::TREE_BIN.to_owned())),
+        Walked::Finished(stopped) => stopped,
+    };
+    // `exhaustivelyTestIndex` (SamFileValidator 240 to 250, R35): after the
+    // pairs, only when nothing stopped the run; `doWork` sets `VALIDATE_INDEX`
+    // false for SAM text and CRAM. Its `addError` may raise the stop.
+    let stopped = match stopped {
+        None if bam && opts.validate_index => match index::find(&opts.input) {
+            Some((path, kind)) => match index::check(&opts.input, &path, kind, &dictionary) {
+                Ok(Some(message)) => report
+                    .add(ValidationError::new(
+                        Type::INVALID_INDEX_FILE_POINTER,
+                        message,
+                    ))
+                    .map_err(unwritten)?,
+                Ok(None) => None,
+                Err(crash) => return Ok(Outcome::crashed(crash.message)),
+            },
+            None => None,
+        },
+        stopped => stopped,
+    };
+    let counts = report.counts();
+    Ok(Outcome {
+        status: report.finish(stopped).map_err(unwritten)?,
+        crash: None,
+        counts,
+    })
 }
 
 /// How `validateSamFile` ended.

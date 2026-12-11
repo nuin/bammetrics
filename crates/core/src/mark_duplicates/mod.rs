@@ -25,7 +25,7 @@ pub mod build;
 pub(crate) mod inputs;
 mod mark;
 mod mates;
-mod md_nm;
+pub(crate) mod md_nm;
 pub mod optical_sets;
 pub mod read_ends;
 pub mod write;

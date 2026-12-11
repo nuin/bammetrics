@@ -134,6 +134,22 @@ impl<'w> Report<'w> {
         self.out.flush()
     }
 
+    /// The types counted and their counts, in the order of the `SUMMARY`
+    /// table (`SEVERITY:TYPE` in byte order).
+    pub fn counts(&self) -> Vec<(Type, u64)> {
+        let mut rows: Vec<(Type, u64)> = Type::ALL
+            .into_iter()
+            .filter(|kind| self.counts[kind.ordinal()] > 0)
+            .map(|kind| (kind, self.counts[kind.ordinal()]))
+            .collect();
+        rows.sort_by(|a, b| {
+            a.0.histogram_string()
+                .as_bytes()
+                .cmp(b.0.histogram_string().as_bytes())
+        });
+        rows
+    }
+
     /// Errors counted so far.
     pub fn errors(&self) -> u64 {
         self.errors

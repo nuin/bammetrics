@@ -2585,6 +2585,50 @@ options in the W29 section above are superseded by this section: SAM text, `R` a
   255 at its first comparison, as Picard does; a `CG` sentinel record under `SO:duplicate`
   compares the stored CIGAR where htsjdk compares the `CG` one (no fixture).
 
+## ValidateSamFile part 3 (wave W31)
+
+- A gzip CRAI beside a CRAM (`x.crai`, `x.cram.crai`) is inflated to at most 1 GiB
+  (`bai::MAX_INDEX_BYTES`, the cap of a BAM index). Past it the open exits 255 with nothing
+  printed; Picard inflates on until its heap runs out.
+- CRAM 2.1 exits 1 with `ValidateSamFile reads CRAM 3.0 and 3.1: <path> is CRAM 2.1`; Picard
+  reads it (`c_21`, `departures.tsv`, D555). Owner question. Another CRAM version exits 255
+  at open, as Picard does.
+- A CRAM header that repeats an `@RG` ID exits 1 (`ValidateSamFile cannot decode a CRAM whose
+  header repeats @RG ID <id>`): the decoder's header cannot hold it (D555). Owner question.
+- A BAM index over 1 GiB exits 255 with nothing printed (`bai::MAX_INDEX_BYTES`); Picard reads
+  it a reference at a time (D553).
+- An index chunk that points at a record claiming `block_size` bytes the file does not hold
+  prints `Premature EOF. Expected <n> but only received <m>` with the bytes the stream gives;
+  Picard allocates `block_size - 32` bytes first and a small heap ends in
+  `OutOfMemoryError`. The record's variable part is read and dropped 1 MiB at a time
+  (D554).
+- The `.bai` or `.csi` is read whole before the walk. A failure past the magic (a cut file, a
+  negative count, two metadata bins, a metadata bin without 2 chunks) prints `null` before any
+  chunk is checked; htsjdk reads one reference at a time and checks the earlier references
+  first. samtools writes none of those shapes (D553).
+- A CSI index is walked for the bins below `getMaxBins()` only; the `ArrayIndexOutOfBounds`
+  of a `.bai` bin past the array is ported, the CSI form is not.
+- CRAM bases: htsjdk's `CRAMReferenceRegion` outlives a slice, so a `no_ref` slice after a
+  slice that held bases would restore NM and MD from the stale region. Here a `no_ref` slice
+  has no bases (D556). No fixture reaches it.
+- A CRAM header `@SQ` with `LN` of 0 or below is given length 1 for the decoder
+  (noodles needs `NonZero`); htsjdk validates it as written (D556).
+- `LESS_EXHAUSTIVE` runs the exhaustive check, as Picard 3.5.0 does (ValidateSamFile passes
+  EXHAUSTIVE whenever `VALIDATE_INDEX` is true); the two messages of
+  `lessExhaustivelyTestIndex` cannot print (`UNREACHABLE31`).
+- Measured in the last task of W31, equal to Picard and so no difference: a small CRAM with
+  every EOF container cut (`c_no_eof_small`: `insert_size.cram` ends in two, both removed)
+  ends with exit 255 after its last record, as `c_no_eof` does, and prints no
+  `TRUNCATED_FILE`; a samtools `.crai` for a CRAM whose last
+  slice holds unmapped reads (`c_crai_unmapped`) is never read and the report is
+  `No errors found` (D564). The infra probe `cram_cut` cut one of the two containers and
+  printed a clean report.
+- The verb `validate-sam-file`, Python `validate_sam_file` and the embed API hold the report as
+  text (at most `MAX_OUTPUT` lines); the Picard face streams it. A crash (exit 255) is an
+  error with no `OUTPUT` file on the verb, an exception in Python, `Status` code 255 in the
+  embed API; embed treats a code of 2 as the report of errors and warnings for this tool only
+  (D565).
+
 ## Not in Picard
 
 `CollectCoverageGaps` and `CollectSexCheckMetrics` ([docs/06](docs/06_clinical_checks.md))

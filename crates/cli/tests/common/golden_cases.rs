@@ -2193,7 +2193,7 @@ pub const CALCULATE_FINGERPRINT_CASES: &[Case] = &[
     case!("error_calculate_fingerprint_bad_by", "CalculateFingerprintMetrics", "I=FP_P0", "H=HM_MAP", "CALCULATE_BY=sample", "O=OUT/m.txt"),
     case!("error_calculate_fingerprint_bad_number", "CalculateFingerprintMetrics", "I=FP_P0", "H=HM_MAP", "NUMBER_OF_SAMPLING=abc", "O=OUT/m.txt"),
     case!("error_calculate_fingerprint_cram", "CalculateFingerprintMetrics", "I=FP_P0_CRAM", "H=HM_MAP", "R=HM_REF", "O=OUT/m.txt"),
-    case!("error_calculate_fingerprint_mixed_kinds", "CalculateFingerprintMetrics", "I=FP_P0", "I=FP_PEOPLE", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
+    case!("error_calculate_fingerprint_mixed_kinds", "CalculateFingerprintMetrics", "I=CC_P0", "I=CC_PEOPLE", "H=HM_MAP", "CALCULATE_BY=SAMPLE", "O=OUT/m.txt"),
     case!("error_chain_calculate_fingerprint_further_input", "chain", "FP_P0", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP", "--input", "FP_P1"),
     case!("error_chain_calculate_fingerprint_vcf_stream", "chain", "FP_PEOPLE", "-o", "OUT/c", "+", "calculate-fingerprint", "-H", "HM_MAP"),
 ];
@@ -2344,6 +2344,34 @@ pub const COMPARE_TERMINATOR_CASES: &[Case] = &[
     case!("error_check_terminator_block_output", "CheckTerminatorBlock", "I=IS", "O=OUT/end.txt"),
     case!("error_verb_check_terminator_block_directory", "check-terminator-block", "tests/data"),
     case!("error_verb_check_terminator_block_stdin", "check-terminator-block", "-"),
+];
+
+/// `ValidateSamFile` (wave W31, tool 114) on tests/data/validate_sam: the
+/// Picard face in both modes and with `O=`, the index check of a BAM with a
+/// `.bai` beside it (`insert_size.bam`), a CRAM against its reference, the
+/// stop at `MAX_OUTPUT`, the options that must agree, an exception (exit 255,
+/// no file), the verb and its refusals.
+#[rustfmt::skip]
+pub const VALIDATE_SAM_CASES: &[Case] = &[
+    case!("picard_validate_sam_file", "ValidateSamFile", "I=MD"),
+    case!("picard_validate_sam_file_summary", "ValidateSamFile", "I=tests/data/validate_sam/flag_all_unpaired_bits.bam", "MODE=SUMMARY"),
+    case!("picard_validate_sam_file_output", "ValidateSamFile", "I=tests/data/validate_sam/flag_all_unpaired_bits.bam", "O=OUT/validate.txt"),
+    case!("picard_validate_sam_file_max_output", "ValidateSamFile", "I=tests/data/validate_sam/flag_all_unpaired_bits.bam", "MAX_OUTPUT=2"),
+    case!("picard_validate_sam_file_indexed", "ValidateSamFile", "I=IS"),
+    case!("picard_validate_sam_file_index_off", "ValidateSamFile", "I=IS", "VALIDATE_INDEX=false", "INDEX_VALIDATION_STRINGENCY=NONE"),
+    case!("picard_validate_sam_file_cram", "ValidateSamFile", "I=IS_CRAM", "R=REF"),
+    case!("picard_validate_sam_file_ignore", "ValidateSamFile", "I=tests/data/validate_sam/flag_all_unpaired_bits.bam", "IGNORE=INVALID_FLAG_MATE_NEG_STRAND", "IGNORE=INVALID_FLAG_MATE_UNMAPPED", "IGNORE_WARNINGS=true", "MODE=SUMMARY"),
+    case!("picard_validate_sam_file_crash", "ValidateSamFile", "I=tests/data/validate_sam/cigar_bad_op_code_with_seq.bam", "O=OUT/validate.txt"),
+    case!("error_validate_sam_file_index_options", "ValidateSamFile", "I=IS", "VALIDATE_INDEX=false"),
+    case!("error_validate_sam_file_index_options_none", "ValidateSamFile", "I=IS", "INDEX_VALIDATION_STRINGENCY=NONE"),
+    case!("error_validate_sam_file_mode", "ValidateSamFile", "I=IS", "MODE=LOUD"),
+    case!("verb_validate_sam_file", "validate-sam-file", "tests/data/validate_sam/flag_all_unpaired_bits.bam", "-o", "OUT/validate.txt"),
+    case!("verb_validate_sam_file_summary", "validate-sam-file", "tests/data/validate_sam/flag_all_unpaired_bits.bam", "--mode", "SUMMARY"),
+    case!("verb_validate_sam_file_cram", "validate-sam-file", "IS_CRAM", "-R", "REF"),
+    case!("verb_validate_sam_file_crash", "validate-sam-file", "tests/data/validate_sam/cigar_bad_op_code_with_seq.bam", "-o", "OUT/validate.txt"),
+    case!("error_verb_validate_sam_file_format_json", "validate-sam-file", "IS", "--format", "json"),
+    case!("error_verb_validate_sam_file_index_options", "validate-sam-file", "IS", "--validate-index", "false"),
+    case!("error_chain_validate_sam_file", "chain", "IS", "validate-sam-file"),
 ];
 
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
@@ -3268,6 +3296,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         CRAM_WRITER_CASES,
         SAM_FORMAT_CONVERTER_CASES,
         COMPARE_TERMINATOR_CASES,
+        VALIDATE_SAM_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

@@ -422,6 +422,18 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
         ))
         .hint("run it on the file: bammetrics check-terminator-block FILE");
     }
+    if verb.class == bammetrics_core::validate_sam::TOOL.name {
+        return usage(format!(
+            "{place}: {} checks a whole file: its header, records, pairs and index, and a chain \
+             hands on records: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "write the stream, then validate it: bammetrics chain BAM + ... + write out.bam; \
+             bammetrics {} out.bam",
+            verb.name
+        ));
+    }
     if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name {
         return usage(format!(
             "{place}: {} reads the headers of several VCF files and writes a sample map, and a \

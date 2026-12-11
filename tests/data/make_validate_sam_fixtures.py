@@ -1,4 +1,4 @@
-"""Write tests/data/validate_sam: the broken BAMs and SAM texts of ValidateSamFile (waves W29, W30).
+"""Write tests/data/validate_sam: the broken BAMs and SAM texts of ValidateSamFile (waves W29 to W31).
 
 Wave W29: one file per rule of the record, flag, CIGAR, mate and quality rules, each the
 smallest BAM that makes Picard 3.5.0 print that rule's line and no other; then the files
@@ -16,13 +16,16 @@ rules, note; `input` is the file, `args` the further Picard arguments).
 
   tests/data/validate_sam/<file>       the fixtures: 215 BAMs, 30 SAM texts, 3 gzip SAM texts
   tests/data/validate_sam/ref*.fa      four references with `.fai` and `.dict` (not ref_nodict)
-  tests/data/validate_sam/cases.tsv    270 rows (124 at wave 29, 146 at wave 30)
+  tests/data/validate_sam/cases.tsv    370 rows (124 at wave 29, 146 at wave 30, 100 at wave 31)
+  tests/data/validate_sam/w31/         the wave 31 inputs, one directory per case (not written
+                                       by this module: make_validate_sam_w31.py, w31/SHA256SUMS)
+  tests/data/validate_sam/departures.tsv  runs where bammetrics differs from Picard on purpose
   tests/data/validate_sam/expected/    Picard's report per case and mode, and codes.tsv
                                        (`--import-expected OUT DIR...`: the file path is
                                        `<path>`, the file URI `<uri>`, an array hash `[I@<hash>`)
 
 `--many N OUT` writes `many_unsorted.bam`, `many_unsorted.sam` (the same records) and
-`many_coordinate.bam` (N records each) for the memory gate: errors of several kinds, half
+`many_coordinate.bam` with its `many_coordinate.bam.bai` (N records each) for the memory gate: errors of several kinds, half
 the records paired reads whose mates never come, so the pending-mate map grows; the
 coordinate file puts the mates on other references, so the spill path runs. Names are
 `u<h>` (pending), `e<h>` (error, unpaired) and `m<h>` (matched pair), <h> eight hex digits
@@ -1029,10 +1032,140 @@ for _base in ("r_nm_walker_back", "r_nm_walker_back_coord", "r_nm_type_z_out_of_
     variant(f"{_base}@ref", _base, args=REF2)
 
 
+# --- wave 31: CRAM input, the index check, the remaining options (ValidateSamFile part 3).
+# The inputs are tests/data/validate_sam/w31/<case>/x.* , the bytes of the Picard probe runs
+# (see make_validate_sam_w31.py: never regenerated, listed in w31/SHA256SUMS). One row per
+# Picard run: (name, input, args, rules, note); `x@v` is the file `x` under the options `v`.
+# Rules with a digit in the type (E2, U2) are not listed, as for wave 30.
+W31_RUNS = [
+    ("b_bai_bad_csi_ok", "w31/b_bai_bad_csi_ok/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_at_eof", "w31/b_bai_chunk_at_eof/x.bam", "", "", "clean"),
+    ("b_bai_chunk_end_zero", "w31/b_bai_chunk_end_zero/x.bam", "", "", "clean"),
+    ("b_bai_chunk_later_record", "w31/b_bai_chunk_later_record/x.bam", "", "", "clean"),
+    ("b_bai_chunk_mid", "w31/b_bai_chunk_mid/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_not_block", "w31/b_bai_chunk_not_block/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_past_eof", "w31/b_bai_chunk_past_eof/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_ref2", "w31/b_bai_chunk_ref2/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u1", "w31/b_bai_chunk_u1/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u100", "w31/b_bai_chunk_u100/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u12", "w31/b_bai_chunk_u12/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u151", "w31/b_bai_chunk_u151/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u2", "w31/b_bai_chunk_u2/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u20", "w31/b_bai_chunk_u20/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u3", "w31/b_bai_chunk_u3/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u300", "w31/b_bai_chunk_u300/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u33", "w31/b_bai_chunk_u33/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u4", "w31/b_bai_chunk_u4/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u5", "w31/b_bai_chunk_u5/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u50", "w31/b_bai_chunk_u50/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u6", "w31/b_bai_chunk_u6/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_u8", "w31/b_bai_chunk_u8/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_cut", "w31/b_bai_cut/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_empty", "w31/b_bai_empty/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_last_good", "w31/b_bai_last_good/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_linear_mid", "w31/b_bai_linear_mid/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_linear_past_eof", "w31/b_bai_linear_past_eof/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_magic", "w31/b_bai_magic/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_nref_fewer", "w31/b_bai_nref_fewer/x.bam", "", "", "clean"),
+    ("b_bai_nref_more", "w31/b_bai_nref_more/x.bam", "", "", "clean"),
+    ("b_bai_other", "w31/b_bai_other/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bambai_ok", "w31/b_bambai_ok/x.bam", "", "", "clean"),
+    ("b_csi_chunk_mid", "w31/b_csi_chunk_mid/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_csi_magic", "w31/b_csi_magic/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_csi_ok", "w31/b_csi_ok/x.bam", "", "", "clean"),
+    ("b_empty_ref", "w31/b_empty_ref/x.bam", "", "", "clean"),
+    ("b_mate_start", "w31/b_mate_start/x.bam", "", "MISMATCH_MATE_ALIGNMENT_START", ""),
+    ("b_nm", "w31/b_nm/x.bam", "", "MISSING_TAG_NM", ""),
+    ("b_noindex", "w31/b_noindex/x.bam", "", "", "clean"),
+    ("b_ok", "w31/b_ok/x.bam", "", "", "clean"),
+    ("b_record_err_bad_bai", "w31/b_record_err_bad_bai/x.bam", "", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_unmapped_mapq", "w31/b_unmapped_mapq/x.bam", "", "INVALID_MAPPING_QUALITY", ""),
+    ("b_unpaired_mate", "w31/b_unpaired_mate/x.bam", "", "INVALID_FLAG_MATE_NEG_STRAND,INVALID_FLAG_MATE_UNMAPPED,INVALID_MATE_REF_INDEX,INVALID_UNPAIRED_MATE_REFERENCE", ""),
+    ("b_unplaced_tail", "w31/b_unplaced_tail/x.bam", "", "", "clean"),
+    ("c_21", "w31/c_21/x.cram", "R=w31/ref.fa", "", "clean"),
+    ("c_31", "w31/c_31/x.cram", "R=w31/ref.fa", "", "clean"),
+    ("c_bai_beside", "w31/c_bai_beside/x.cram", "R=w31/ref.fa", "", "crash"),
+    ("c_cg", "w31/c_cg/x.cram", "R=w31/ref.fa", "CG_TAG_FOUND_IN_ATTRIBUTES", ""),
+    ("c_crai_cut", "w31/c_crai_cut/x.cram", "R=w31/ref.fa", "", "clean"),
+    ("c_crai_gz_garbage", "w31/c_crai_gz_garbage/x.cram", "R=w31/ref.fa", "", "crash"),
+    ("c_crai_ok", "w31/c_crai_ok/x.cram", "R=w31/ref.fa", "", "clean"),
+    ("c_cut", "w31/c_cut/x.cram", "R=w31/ref.fa", "", "crash"),
+    ("c_e2_len", "w31/c_e2_len/x.cram", "R=w31/ref.fa", "", "types with a digit are not listed in rules (as for wave 30)"),
+    ("c_flip", "w31/c_flip/x.cram", "R=w31/ref.fa", "", "crash"),
+    ("c_header_err", "w31/c_header_err/x.cram", "R=w31/ref.fa", "INVALID_DATE_STRING,INVALID_PLATFORM_VALUE,MISMATCH_FILE_SEQ_DICT", ""),
+    ("c_mate_start", "w31/c_mate_start/x.cram", "R=w31/ref.fa", "MISMATCH_MATE_ALIGNMENT_START", ""),
+    ("c_mate_start_detached", "w31/c_mate_start_detached/x.cram", "R=w31/ref.fa", "MISMATCH_MATE_ALIGNMENT_START", ""),
+    ("c_md5", "w31/c_md5/x.cram", "R=w31/ref_other.fa", "MISMATCH_FILE_SEQ_DICT", "crash"),
+    ("c_named_bam", "w31/c_named_bam/x.bam", "R=w31/ref.fa", "", "clean"),
+    ("c_nm", "w31/c_nm/x.cram", "R=w31/ref.fa", "INVALID_TAG_NM", ""),
+    ("c_nm_embed_ref", "w31/c_nm_embed_ref/x.cram", "R=w31/ref.fa", "INVALID_TAG_NM", ""),
+    ("c_nm_no_ref", "w31/c_nm_no_ref/x.cram", "R=w31/ref.fa", "INVALID_TAG_NM,MISSING_TAG_NM", ""),
+    ("c_nm_store", "w31/c_nm_store/x.cram", "R=w31/ref.fa", "INVALID_TAG_NM", ""),
+    ("c_no_eof", "w31/c_no_eof/x.cram", "R=w31/ref.fa", "", "crash"),
+    ("c_no_rg_header", "w31/c_no_rg_header/x.cram", "R=w31/ref.fa", "MISMATCH_FILE_SEQ_DICT,MISSING_READ_GROUP,RECORD_MISSING_READ_GROUP", ""),
+    ("c_ok", "w31/c_ok/x.cram", "R=w31/ref.fa", "", "clean"),
+    ("c_ok_crai_bad", "w31/c_ok_crai_bad/x.cram", "R=w31/ref.fa", "", "crash"),
+    ("c_order", "w31/c_order/x.cram", "R=w31/ref.fa", "RECORD_OUT_OF_ORDER", "crash"),
+    ("c_qual_star", "w31/c_qual_star/x.cram", "R=w31/ref.fa", "QUALITY_NOT_STORED", ""),
+    ("c_rg_missing", "w31/c_rg_missing/x.cram", "R=w31/ref.fa", "RECORD_MISSING_READ_GROUP", ""),
+    ("c_rg_notfound", "w31/c_rg_notfound/x.cram", "R=w31/ref.fa", "READ_GROUP_NOT_FOUND,RECORD_MISSING_READ_GROUP", ""),
+    ("c_tag_large", "w31/c_tag_large/x.cram", "R=w31/ref.fa", "TAG_VALUE_TOO_LARGE", ""),
+    ("c_unmapped_mapq", "w31/c_unmapped_mapq/x.cram", "R=w31/ref.fa", "", "clean"),
+    ("c_unpaired_mate", "w31/c_unpaired_mate/x.cram", "R=w31/ref.fa", "", "clean"),
+    ("c_xcrai_bad", "w31/c_xcrai_bad/x.cram", "R=w31/ref.fa", "", "crash"),
+    ("s_sambai", "w31/s_sambai/x.sam", "", "", "crash"),
+    ("s_samcsi", "w31/s_samcsi/x.sam", "", "", "crash"),
+    ("s_with_bai", "w31/s_with_bai/x.sam", "", "", "crash"),
+    ("s_xbai", "w31/s_xbai/x.sam", "", "", "clean"),
+    ("b_bai_chunk_mid@vi_false", "w31/b_bai_chunk_mid/x.bam", "VALIDATE_INDEX=false INDEX_VALIDATION_STRINGENCY=NONE", "", "clean"),
+    ("b_bai_chunk_mid@less", "w31/b_bai_chunk_mid/x.bam", "INDEX_VALIDATION_STRINGENCY=LESS_EXHAUSTIVE", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_mid@vi_false_only", "w31/b_bai_chunk_mid/x.bam", "VALIDATE_INDEX=false", "", "usage error"),
+    ("b_bai_chunk_mid@ivs_none_only", "w31/b_bai_chunk_mid/x.bam", "INDEX_VALIDATION_STRINGENCY=NONE", "", "usage error"),
+    ("b_bai_chunk_mid@ignore", "w31/b_bai_chunk_mid/x.bam", "IGNORE=INVALID_INDEX_FILE_POINTER", "", "clean"),
+    ("b_bai_chunk_mid@ignore_warnings", "w31/b_bai_chunk_mid/x.bam", "IGNORE_WARNINGS=true", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_bai_chunk_mid@vi_true_exh", "w31/b_bai_chunk_mid/x.bam", "VALIDATE_INDEX=true INDEX_VALIDATION_STRINGENCY=EXHAUSTIVE", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_empty_ref@less", "w31/b_empty_ref/x.bam", "INDEX_VALIDATION_STRINGENCY=LESS_EXHAUSTIVE", "", "clean"),
+    ("b_record_err_bad_bai@mo1", "w31/b_record_err_bad_bai/x.bam", "MAX_OUTPUT=1", "", "types with a digit are not listed in rules (as for wave 30)"),
+    ("b_nm@ref", "w31/b_nm/x.bam", "R=w31/ref.fa", "INVALID_TAG_NM,MISSING_TAG_NM", ""),
+    ("c_ok@noref", "w31/c_ok/x.cram", "", "", "crash"),
+    ("c_nm@bis", "w31/c_nm/x.cram", "R=w31/ref.fa IS_BISULFITE_SEQUENCED=true", "INVALID_TAG_NM", ""),
+    ("c_ok@vi_false", "w31/c_ok/x.cram", "R=w31/ref.fa VALIDATE_INDEX=false INDEX_VALIDATION_STRINGENCY=NONE", "", "clean"),
+    ("b_bai_magic_vf@vi_false", "w31/b_bai_magic_vf/x.bam", "VALIDATE_INDEX=false INDEX_VALIDATION_STRINGENCY=NONE", "", "clean"),
+    ("c_nm_no_ref@noref", "w31/c_nm_no_ref/x.cram", "", "MISSING_TAG_NM", ""),
+    ("c_nm_embed_ref@noref", "w31/c_nm_embed_ref/x.cram", "", "", "clean"),
+    ("b_record_err_bad_bai@mo3", "w31/b_record_err_bad_bai/x.bam", "MAX_OUTPUT=3", "INVALID_INDEX_FILE_POINTER", ""),
+    ("b_record_err_bad_bai@mo2", "w31/b_record_err_bad_bai/x.bam", "MAX_OUTPUT=2", "", "types with a digit are not listed in rules (as for wave 30)"),
+    ("c_order@smv", "w31/c_order/x.cram", "R=w31/ref.fa SKIP_MATE_VALIDATION=true", "RECORD_OUT_OF_ORDER", "crash"),
+    ("c_no_eof_small", "w31/c_no_eof_small/x.cram", "R=w31/ref_100k.fa", "MISSING_READ_GROUP,RECORD_MISSING_READ_GROUP", "crash"),
+    ("c_crai_unmapped", "w31/c_crai_unmapped/x.cram", "R=w31/ref.fa", "", "clean"),
+]
+
+
+for _name, _input, _args, _rules, _note in W31_RUNS:
+    assert _name not in CASES, _name
+    CASES[_name] = Case(31, _rules, _note, _input, tuple(_args.split()))
+
+# Where bammetrics prints something other than Picard on purpose: (case, mode, exit, reason).
+# The Rust gate and the Python module expect this exit status and an empty standard output.
+DEPARTURES = (
+    ("c_21", "VERBOSE", 1, "CRAM 2.1 refused (R39)"),
+    ("c_21", "SUMMARY", 1, "CRAM 2.1 refused (R39)"),
+)
+
+# The two W31 cases added after the probe runs; W31 Task 5 ran Picard on them.
+NEW_31 = ("c_no_eof_small", "c_crai_unmapped")
+
+
 def tsv():
     lines = ["case\twave\tinput\targs\trules\tnote"]
     for name, case in CASES.items():
         lines.append(f"{name}\t{case.wave}\t{case.input}\t{' '.join(case.args)}\t{case.rules}\t{case.note}")
+    return "\n".join(lines) + "\n"
+
+
+def departures_tsv():
+    lines = ["case\tmode\texit\treason"]
+    lines += [f"{case}\t{mode}\t{code}\t{reason}" for case, mode, code, reason in DEPARTURES]
     return "\n".join(lines) + "\n"
 
 
@@ -1070,6 +1203,7 @@ def write_all(out):
         (out / name).write_bytes(build())
     references(out)
     (out / "cases.tsv").write_text(tsv())
+    (out / "departures.tsv").write_text(departures_tsv())
 
 
 # The run `s_order_coord` of the first probe batch is the file the corpus calls
@@ -1081,7 +1215,8 @@ SKIPPED_RUNS = {"dot", "dotdot", "slash", "batch"}
 def mask(text):
     """Picard's report with the paths of the probe machine as placeholders."""
     text = re.sub(rb"File [^,\n]*, ", b"File <path>, ", text)
-    text = re.sub(rb"file://[^,\n]*\.(?:bam|sam\.gz|sam)", b"<uri>", text)
+    text = re.sub(rb"/[^\s,;]*/cases/[^/\s]+/x\.(?:bam|cram|sam)", b"<path>", text)  # W31 index and decode lines
+    text = re.sub(rb"file://[^,\n]*\.(?:bam|cram|sam\.gz|sam)", b"<uri>", text)
     return re.sub(rb"\[I@[0-9a-f]+", b"[I@<hash>", text)
 
 
@@ -1089,14 +1224,18 @@ def import_expected(probe_dirs, out):
     """Copy Picard's reports of the probe runs of `probe_dirs` to `out/expected`.
 
     Each directory holds NAME.MODE.txt and codes.txt. The file path becomes `<path>`, the
-    file URI `<uri>`, an array hash `[I@<hash>`; the codes join `codes.tsv`.
+    file URI `<uri>`, an array hash `[I@<hash>`; the codes join `codes.tsv`. A directory
+    named later wins over an earlier one for the same run (W31: out7 over out). A run Picard
+    wrote no report for (a usage error, exit 1) gets an empty file.
     """
     expected = Path(out) / "expected"
     expected.mkdir(parents=True, exist_ok=True)
-    rows = [line for line in (expected / "codes.tsv").read_text().splitlines() if line] if (
-        expected / "codes.tsv"
-    ).exists() else []
-    seen = {line.split("\t")[0] for line in rows}
+    rows = {}
+    if (expected / "codes.tsv").exists():
+        for line in (expected / "codes.tsv").read_text().splitlines():
+            if line:
+                key, code = line.split("\t")
+                rows[key] = code
     for probe in map(Path, probe_dirs):
         codes = dict(
             line.split("\t") for line in (probe / "codes.txt").read_text().splitlines() if line
@@ -1107,11 +1246,11 @@ def import_expected(probe_dirs, out):
                 continue
             name = RENAMED.get((probe.name, name), name)
             source = probe / f"{key.rsplit('.', 1)[0]}.{mode}.txt"
-            (expected / f"{name}.{mode}.txt").write_bytes(mask(source.read_bytes()))
-            if f"{name}.{mode}" not in seen:
-                rows.append(f"{name}.{mode}\t{code}")
-                seen.add(f"{name}.{mode}")
-    (expected / "codes.tsv").write_text("\n".join(rows) + "\n")
+            data = source.read_bytes() if source.exists() else b""
+            (expected / f"{name}.{mode}.txt").write_bytes(mask(data))
+            if f"{name}.{mode}" not in rows or probe.name == "out7":
+                rows[f"{name}.{mode}"] = code
+    (expected / "codes.tsv").write_text("".join(f"{k}\t{v}\n" for k, v in rows.items()))
 
 
 # --- the memory-gate files
@@ -1168,7 +1307,7 @@ def many_coordinate(n):
 
     Half the records are first reads of pairs whose mates never come, their mate on
     another reference; one in 20 starts a matched pair across two references; the rest
-    are errors. Sorted by reference and position, unplaced reads last.
+    are errors. Sorted by reference and position, unplaced reads last; samtools indexes it.
     """
     refs = [("chr1", MANY_LENGTH), ("chr2", MANY_LENGTH), ("chr3", MANY_LENGTH)]
     keyed = []
@@ -1196,7 +1335,9 @@ def many_coordinate(n):
                 keyed.append((a + 1, pos, second))
             elif j < 19:
                 key, record = error_record(k, ref, pos)
-                keyed.append((key, pos, record))
+                # sorted by the record's own start (kind 2 sits 5 bases from the end), so the
+                # file can be indexed (samtools index refuses a position out of order)
+                keyed.append((key, MANY_LENGTH - 5 if k % ERROR_KINDS == 2 else pos, record))
     keyed.sort(key=lambda item: (item[0], item[1]))
     return bam(head(refs, hd=HD_COORD), [item[2] for item in keyed[:n]])
 

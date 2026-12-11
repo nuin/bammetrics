@@ -10,6 +10,9 @@
 //! back as `OUT` in the record. The `Started on` header line is replaced by
 //! a fixed text, because it carries the clock.
 
+// One iterator chain over every case table nests one `Chain` type per table.
+#![recursion_limit = "256"]
+
 use std::fs;
 
 #[path = "common/golden_cases.rs"]
@@ -389,6 +392,7 @@ fn documented_sam_format_converter_commands_on_the_fixtures() {
 #[test]
 fn documented_compare_and_terminator_commands_on_the_fixtures() {
     check(COMPARE_TERMINATOR_CASES);
+    check(VALIDATE_SAM_CASES);
 }
 
 /// `make golden` runs this with `--features pdf` and the test below without.
@@ -521,6 +525,7 @@ fn case_names_are_unique() {
         .chain(CRAM_WRITER_CASES)
         .chain(SAM_FORMAT_CONVERTER_CASES)
         .chain(COMPARE_TERMINATOR_CASES)
+        .chain(VALIDATE_SAM_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

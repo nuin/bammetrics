@@ -34,6 +34,17 @@ fn bammetrics(args: &[&str]) -> Output {
         .expect("run bammetrics")
 }
 
+/// The sorted labels of a matrix's header line, after its first cell `corner`.
+/// Picard's order is a `HashMap` order over a hash that includes each input's
+/// absolute path, so a test that must hold in any checkout compares the set.
+fn header_labels(matrix: &str, corner: &str) -> Vec<String> {
+    let mut cells = matrix.lines().next().expect("header line").split('\t');
+    assert_eq!(cells.next(), Some(corner), "{matrix}");
+    let mut labels: Vec<String> = cells.map(str::to_owned).collect();
+    labels.sort();
+    labels
+}
+
 fn fresh_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "bammetrics-crosscheck-cli-{}-{name}",
@@ -742,7 +753,9 @@ fn rg_samples_matrix_to_output() {
     ]);
     assert_eq!(parent.status.code(), Some(0), "{}", stderr(&parent));
     let matrix = fs::read_to_string(dir.join("alias.txt")).expect("matrix");
-    assert!(matrix.starts_with("SAMPLE\tP0\tP1\n"), "{matrix}");
+    // The label order follows Java's HashMap over a hash of each file's
+    // absolute URI, so it changes with the checkout path.
+    assert_eq!(header_labels(&matrix, "SAMPLE"), ["P0", "P1"], "{matrix}");
     assert_eq!(
         matrix,
         fs::read_to_string(dir.join("parent.matrix")).expect("matrix")
@@ -765,8 +778,9 @@ fn rg_libraries_wins() {
     // P0::libmix against P0::lib0 is a mismatch where a match is expected.
     assert_eq!(alias.status.code(), Some(1), "{}", stderr(&alias));
     let matrix = fs::read_to_string(dir.join("alias.txt")).expect("matrix");
-    assert!(
-        matrix.starts_with("LIBRARY\tP0::lib0\tP0::libmix\tP1::lib1\n"),
+    assert_eq!(
+        header_labels(&matrix, "LIBRARY"),
+        ["P0::lib0", "P0::libmix", "P1::lib1"],
         "{matrix}"
     );
     assert_eq!(files(&dir), ["alias.txt"]);

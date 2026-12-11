@@ -1173,6 +1173,22 @@ example's peak (231.5 MiB) rounded up to 256 MiB. The report is the BAM's: 100,0
 |---|---|---|---:|---:|
 | `validate-sam example many sam text fixture` | fixture | 181.2 / 256 | 3.18 | |
 
+Wave W31 rows (0.48.0, 2026-12-10, `ValidateSamFile` part 3, two runs through
+`benches/memgate.py`, the largest peak shown; no scale row). The row writes
+`many_coordinate.bam` with `tests/data/make_validate_sam_fixtures.py --many 200000`, indexes
+it with `samtools index` and runs the core example `validate_sam` (`MODE=SUMMARY`) with the
+index beside it, in one shell, so the Python generator is in the peak (170.9 and 171.0 MiB).
+The example alone, three runs under `/usr/bin/time -l`: 38.1, 38.5 and 38.8 MiB in 0.36 s,
+against 38.0 MiB without the index: the `.bai` of 200,000 records is read whole (a few
+hundred KiB) and each chunk is decoded one record at a time, so the exhaustive check adds
+under 1 MiB. The limit is 8 times the example's peak (310.4 MiB) rounded up to 320 MiB. The
+report is the unindexed row's: 100,000 `MATE_NOT_FOUND`, exit 2, with no index line (the
+index is clean); the mate map spills 1.6 to 2.6 MiB into `{out}/tmp`.
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `validate-sam example many coordinate indexed fixture` | fixture | 171.0 / 320 | 3.22 | 2.6 |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing

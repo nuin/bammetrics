@@ -130,6 +130,23 @@ impl Record<'_> {
         masked
     }
 
+    /// bammetrics patch: the reference bases this record's bases were read
+    /// against, and the 0-based contig position of the first of them: a
+    /// whole contig of the reference at 0, a slice's embedded bases at the
+    /// slice's alignment start. `None` when the slice holds no reference
+    /// bases (`no_ref`), and for an unmapped record or one whose sequence is
+    /// missing. htsjdk 5.0.0 rebuilds `MD` and `NM` at decode only when it has
+    /// such bases (`CRAMCompressionRecord.restoreBasesAndTags`).
+    pub fn reference_bases(&self) -> Option<(usize, &[u8])> {
+        match self.reference_sequence.as_ref()? {
+            ReferenceSequence::Embedded {
+                reference_start,
+                sequence,
+            } => Some((usize::from(*reference_start) - 1, sequence)),
+            ReferenceSequence::External { sequence } => Some((0, sequence.as_ref().as_ref())),
+        }
+    }
+
     fn alignment_span(&self) -> usize {
         calculate_alignment_span(self.read_length, &self.features)
     }
