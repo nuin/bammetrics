@@ -1,5 +1,6 @@
 //! `CollectSamErrorMetrics` walk totals on the foundation corpus against
-//! Picard 3.5.0's probe runs `w32`, `w32_vcf` and `w32_prob` (ALL only).
+//! Picard 3.5.0's probe runs `w32`, `w32_vcf` and `w32_prob` (ALL only), and
+//! the 26 default files against probe `fc_default`.
 //! Skipped without `tests/corpus/out/foundation`.
 
 use std::path::{Path, PathBuf};
@@ -293,5 +294,90 @@ fn foundation_writes_the_eighteen_files() {
         .filter_map(|l| l.split('\t').nth(2))
         .collect();
     assert_eq!(covariates, ["A", "C", "G", "T"]);
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// The 26 default files and their row counts in Picard 3.5.0's probe
+/// `fc_default` (wave W33).
+const DEFAULT_ROWS: [(&str, usize); 26] = [
+    ("error_by_all", 1),
+    ("error_by_base_quality", 17),
+    ("error_by_insert_length", 367),
+    ("error_by_gc", 37),
+    ("error_by_read_direction", 2),
+    ("error_by_pair_orientation", 4),
+    ("error_by_homopolymer_and_following_ref_base", 131),
+    (
+        "error_by_binned_length_homopolymer_and_following_ref_base",
+        36,
+    ),
+    ("error_by_cycle", 100),
+    ("error_by_read_ordinality", 2),
+    ("error_by_read_ordinality_and_cycle", 200),
+    (
+        "error_by_read_ordinality_and_homopolymer_and_following_ref_base",
+        256,
+    ),
+    ("error_by_read_ordinality_and_gc", 72),
+    ("error_by_read_ordinality_and_pre_dinuc", 40),
+    ("error_by_mapping_quality", 3),
+    ("error_by_read_group", 12),
+    ("error_by_mismatches_in_read", 9),
+    ("error_by_one_base_padded_context", 100),
+    ("overlapping_error_by_all", 1),
+    ("overlapping_error_by_base_quality", 30),
+    ("overlapping_error_by_insert_length", 367),
+    ("overlapping_error_by_read_ordinality", 2),
+    ("overlapping_error_by_read_ordinality_and_cycle", 200),
+    (
+        "overlapping_error_by_read_ordinality_and_homopolymer_and_following_ref_base",
+        256,
+    ),
+    ("overlapping_error_by_read_ordinality_and_gc", 72),
+    ("indel_error_by_all", 1),
+];
+
+#[test]
+fn foundation_writes_the_26_default_files() {
+    let Some(dir) = foundation() else {
+        eprintln!("skipped: no tests/corpus/out/foundation");
+        return;
+    };
+    let suffixes = bammetrics_core::sam_error_metrics::directive::default_suffixes();
+    let listed: Vec<String> = DEFAULT_ROWS.iter().map(|(s, _)| format!(".{s}")).collect();
+    assert_eq!(suffixes, listed);
+    let scratch = std::env::temp_dir().join(format!(
+        "bammetrics-sam-error-defaults-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).expect("scratch");
+    let args = vec![
+        format!("I={}", dir.join("corpus.bam").display()),
+        format!("R={}", dir.join("ref.fa").display()),
+        format!("O={}", scratch.join("x").display()),
+    ];
+    let code = bammetrics_core::sam_error_metrics::TOOL
+        .run_cli(&args)
+        .expect("run");
+    assert_eq!(code, 0);
+    assert_eq!(
+        std::fs::read_dir(&scratch).expect("scratch").count(),
+        26,
+        "26 files"
+    );
+    for (suffix, rows) in DEFAULT_ROWS {
+        let text = std::fs::read_to_string(scratch.join(format!("x.{suffix}"))).expect(suffix);
+        assert_eq!(text.lines().count(), 9 + rows, "{suffix}");
+    }
+    let gc = std::fs::read_to_string(scratch.join("x.error_by_gc")).expect("gc");
+    let covariates: Vec<&str> = gc
+        .lines()
+        .skip(7)
+        .filter_map(|l| l.split('\t').nth(2))
+        .collect();
+    assert_eq!(covariates.first(), Some(&"0.32"));
+    assert!(covariates.contains(&"0.4"), "{gc}");
+    assert_eq!(covariates.last(), Some(&"0.68"));
     let _ = std::fs::remove_dir_all(&scratch);
 }

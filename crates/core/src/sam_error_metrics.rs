@@ -105,11 +105,11 @@ pub const TOOL: Tool = Tool {
         ),
         Opt::int(
             &["LONG_HOMOPOLYMER", "LH"],
-            "Shortest long homopolymer, for wave W33's stratifiers (default 6).",
+            "Shortest homopolymer BINNED_HOMOPOLYMER calls long (default 6).",
         ),
         Opt::int(
             &["LOCATION_BIN_SIZE", "LBS"],
-            "Flowcell location bin, for wave W33's stratifiers (default 2500).",
+            "The bin FLOWCELL_X and FLOWCELL_Y divide by (default 2500).",
         ),
         Opt::float(
             &["PROBABILITY", "P"],
@@ -125,7 +125,7 @@ pub const TOOL: Tool = Tool {
         ),
         Opt::text(
             &["FILE_EXTENSION", "EXT"],
-            "Appended to every file name; only empty in wave W32.",
+            "Appended to every file name as given, no dot added (default empty).",
         ),
         Opt::rejected(&["ASSUME_SORTED", "AS"]),
     ],
@@ -345,31 +345,48 @@ pub fn file(aggregation: &Stratified, prior_q: u32) -> MetricsOutput {
     }
 }
 
-/// Every file of a finished walk, `OUTPUT.<suffix>` in directive order.
-pub fn files(prefix: &Path, aggregations: &[Stratified], prior_q: u32) -> ToolOutput {
+/// Every file of a finished walk, `OUTPUT.<suffix><FILE_EXTENSION>` in
+/// directive order.
+pub fn files(
+    prefix: &Path,
+    extension: &str,
+    aggregations: &[Stratified],
+    prior_q: u32,
+) -> ToolOutput {
     ToolOutput {
         main: None,
         extra: aggregations
             .iter()
-            .map(|a| (output_path(prefix, &a.suffix()), file(a, prior_q)))
+            .map(|a| {
+                let name = format!("{}{extension}", a.suffix());
+                (output_path(prefix, &name), file(a, prior_q))
+            })
             .collect(),
         status: 0,
     }
 }
 
+/// The files a run of `inv` writes, for a chain's plan: one per directive.
+pub fn planned_files(inv: &Invocation) -> Result<Vec<PathBuf>> {
+    Ok(Options::from_invocation(inv)?.targets())
+}
+
 /// `doWork`: the options and directives, the readability checks, the
 /// writability of every file, the walk, then the files (written by the
 /// registry only when the walk has succeeded).
+///
+/// Picard checks `OUTPUT + suffix + FILE_EXTENSION`, with no dot after the
+/// prefix, through `IOUtil.assertFileIsWritable` (line 464); this port
+/// checks the path it writes, with htsjdk's messages.
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let opts = Options::from_invocation(inv)?;
     for path in opts.readable(&inv.input) {
         crate::merge_ped_into_vcf::assert_readable(path)?;
     }
-    let targets: Vec<PathBuf> = opts
-        .directives
-        .iter()
-        .map(|d| output_path(&opts.prefix, &d.suffix()))
-        .collect();
+    let targets = opts.targets();
+    for target in &targets {
+        crate::normalize_fasta::assert_writable(target)?;
+    }
     check_writable(targets.iter().map(PathBuf::as_path), &inv.inputs)?;
     let aggregations: Vec<Stratified> = opts
         .directives
@@ -379,6 +396,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let sink = run(inv, &opts.settings, aggregations)?;
     Ok(files(
         &opts.prefix,
+        &opts.file_extension,
         &sink.aggregations,
         opts.settings.prior_q,
     ))

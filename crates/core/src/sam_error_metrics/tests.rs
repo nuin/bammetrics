@@ -1199,7 +1199,6 @@ mod stratifiers {
         ));
         let at_limit = format!("ERROR{}", ":CYCLE".repeat(32));
         assert_eq!(parse(&at_limit).expect("33 terms").fold.0.len(), 32);
-        assert!(message("ERROR:GC_CONTENT").ends_with("stratifier GC_CONTENT arrives in wave W33"));
         // Terms are trimmed; a leading separator is dropped.
         let d = parse(" ERROR : READ_ORDINALITY :CYCLE").expect("trimmed");
         assert_eq!(d.suffix(), "error_by_read_ordinality_and_cycle");
@@ -1218,12 +1217,8 @@ mod stratifiers {
             "java.lang.IllegalArgumentException: Duplicated suffix (error_by_all) found in \
              aggregator class picard.sam.SamErrorMetric.BaseErrorAggregation."
         );
-        // The defaults alone parse and then fail on a W33 stratifier.
-        let error = parse_all(&DEFAULTS).expect_err("W33").to_string();
-        assert!(
-            error.ends_with("stratifier GC_CONTENT arrives in wave W33"),
-            "{error}"
-        );
+        // The defaults alone parse.
+        assert_eq!(parse_all(&DEFAULTS).expect("defaults").len(), 26);
     }
 
     fn invocation(extra: &[&str]) -> Result<Invocation> {
@@ -1300,23 +1295,6 @@ mod stratifiers {
         )
         .expect("100 is allowed");
         assert_eq!(opts.settings.prior_q, 100);
-    }
-
-    #[test]
-    fn file_extension_refused() {
-        assert!(
-            option_error(&["FILE_EXTENSION=txt"]).contains("FILE_EXTENSION arrives in wave W33")
-        );
-        assert!(option_error(&["EXT=.x"]).contains("FILE_EXTENSION arrives in wave W33"));
-        Options::from_invocation(
-            &invocation(&[
-                "FILE_EXTENSION=",
-                "ERROR_METRICS=null",
-                "ERROR_METRICS=ERROR",
-            ])
-            .expect("parse"),
-        )
-        .expect("empty extension");
     }
 
     fn written(output: &crate::metric::MetricsOutput) -> String {
@@ -1430,7 +1408,7 @@ mod stratifiers {
         assert!(!dir.join("x.error_by_base_quality").exists());
         // Readability fails before the read: a missing VCF.
         let missing = dir.join("none.vcf");
-        let mut args = vec![
+        let args = vec![
             format!("I={}", bam.display()),
             format!("R={}", fasta.display()),
             format!("O={}", dir.join("y").display()),
@@ -1443,10 +1421,6 @@ mod stratifiers {
             error.contains("Cannot read non-existent file: file://"),
             "{error}"
         );
-        args.truncate(3);
-        args.push("ERROR_METRICS=ERROR:READ_BASE".to_owned());
-        let error = TOOL.run_cli(&args).expect_err("W33").to_string();
-        assert!(error.contains("arrives in wave W33"), "{error}");
         assert!(!dir.join("y.error_by_all").exists());
     }
 
@@ -2124,4 +2098,8 @@ mod read_state {
         assert!(!cram.is_empty());
         assert!(cram.keys().all(|k| matches!(k, Key::Int(n) if *n >= -1)));
     }
+
+    /// Wave W33 part 2: the other 21 stratifiers, `FILE_EXTENSION` and
+    /// the defaults.
+    mod strata;
 }

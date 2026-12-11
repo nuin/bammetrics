@@ -232,23 +232,6 @@ def test_error_parity(case, example, inputs, tmp_path):
     RESULTS.append((f"sam_error_metrics/error/{case.name}", 1, 1, f"exit {ours.returncode}"))
 
 
-# Refused by bammetrics alone: stratifiers of W33 and a file extension.
-REFUSED = [
-    ("w33_stratifier", ["ERROR_METRICS=null", "ERROR_METRICS=ERROR:READ_BASE"]),
-    ("w33_stratifier_in_fold", ["ERROR_METRICS=null", "ERROR_METRICS=ERROR:CYCLE:GC_CONTENT"]),
-    ("file_extension", ["ERROR_METRICS=null", "ERROR_METRICS=ERROR", "FILE_EXTENSION=txt"]),
-]
-
-
-@pytest.mark.parametrize("name,args", REFUSED, ids=[r[0] for r in REFUSED])
-def test_refused_before_the_read(name, args, example, inputs, tmp_path):
-    shared = command(resolve(FC_BAM, inputs), resolve(FC_REF, inputs), args, [], with_directives=False)
-    ours = run_example(shared, tmp_path / "bammetrics")
-    assert ours.returncode != 0
-    assert not list(tmp_path.glob("bammetrics*"))
-    assert "W33" in ours.stderr, ours.stderr[-400:]
-
-
 def test_inputs_reach_every_counter():
     """The planted inputs make the rare counters nonzero, so equal files mean something."""
     if not REACHED:

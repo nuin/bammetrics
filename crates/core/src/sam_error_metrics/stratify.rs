@@ -52,6 +52,40 @@
 //!   BAM header one char per byte; SAM text and CRAM headers are already
 //!   held as the low byte of each UTF-16 unit).
 //!
+//! The other 21 (wave W33) read the pileup entry, the read and the
+//! options ([`Context`]). "Read direction" is `offset + k` forward and
+//! `offset - k` on the reverse strand, the base complemented there and
+//! upper-cased (`stratifyReadBase`); outside the read is `null`.
+//! - `GC_CONTENT` (line 283): `Math.round(100 * gc) / 100D`, `gc` the C and
+//!   G bases (either case) over the read length in `double`; no base is 0.
+//! - `READ_BASE` (line 621): the read base at the entry.
+//! - `READ_DIRECTION` (line 736): `+`, `-`.
+//! - `PAIR_ORIENTATION` (lines 741, 991): `null` unless paired with both
+//!   mapped; `ofExplicit(first-of-pair positive, second positive)` gives
+//!   `R1R2` for two positives, `F1F2` for two negatives, else `F1R2` or
+//!   `F2R1` by the first.
+//! - `PRE_DINUC`, `POST_DINUC` (lines 643, 650): the pair of the read base
+//!   one cycle before (after) and the reference base.
+//! - `HOMOPOLYMER_LENGTH` (lines 657, 1126): the run of bytes equal to the
+//!   one before the entry in the read direction; `null` on a no-call
+//!   reference base, then outside the read. `HOMOPOLYMER` and
+//!   `BINNED_HOMOPOLYMER` pair it (or `length < LONG_HOMOPOLYMER` as
+//!   `SHORT_HOMOPOLYMER`, else `LONG_HOMOPOLYMER`) with `PRE_DINUC`.
+//! - `FLOWCELL_TILE`, `_Y`, `_X` (lines 486 to 531): the default
+//!   `ReadNameParser`'s tile (a `short`), y and x, -1 for a name that does
+//!   not parse; y and x divided by `LOCATION_BIN_SIZE` (`/ by zero` at 0).
+//! - `BINNED_CYCLE` (line 438): `CYCLE / readLength` in the first quintile
+//!   whose literal bounds hold it; above 1 is `IllegalArgumentException`
+//!   with the value as `%g`.
+//! - `SOFT_CLIPS`, `INSERTIONS_IN_READ`, `DELETIONS_IN_READ`,
+//!   `INDELS_IN_READ`, `NS_IN_READ`: sums over the CIGAR or the bases.
+//! - `ONE_BASE_PADDED_CONTEXT`, `TWO_BASE_PADDED_CONTEXT` (lines 680, 686,
+//!   1090): the read bases around the entry and the reference base in the
+//!   middle, the text `null` for a no-call.
+//! - `INDEL_LENGTH` (lines 602, 1213): 0 for a match, else the length of
+//!   `getIndelElement`; an element of the other operator is
+//!   `IllegalStateException`.
+//!
 //! Each tag error is htsjdk's `getIntegerAttribute` text
 //! ([`crate::locus::TagInt`]), raised only when an entry reaches the
 //! stratifier.
@@ -74,12 +108,14 @@ use std::fmt;
 use noodles::sam::alignment::record::cigar::op::Kind;
 
 use crate::error::{Error, Result};
-use crate::java::double_to_string;
-use crate::locus::{BaseEntry, Read, ReadDetail};
+use crate::java::{double_to_string, format_general};
+use crate::locus::{BaseEntry, EntryKind, PerRead, Read, ReadDetail};
 use crate::optical::ReadNameParser;
 use crate::sequence::{complement, is_no_call};
 
-use super::calculators::{Calculator, ErrorType, Locus, MateSet, Metric, java_index, read_base};
+use super::calculators::{
+    Calculator, ErrorType, Locus, MateSet, Metric, indel_element, java_index, read_base,
+};
 use super::walk::Aggregate;
 
 /// A stratifier of Picard 3.5.0 `ReadBaseStratification.Stratifier`.
@@ -96,6 +132,27 @@ pub enum Stratifier {
     PairProperness,
     Consensus,
     ReadGroup,
+    GcContent,
+    ReadBase,
+    ReadDirection,
+    PairOrientation,
+    PreDinuc,
+    PostDinuc,
+    HomopolymerLength,
+    Homopolymer,
+    BinnedHomopolymer,
+    FlowcellTile,
+    FlowcellY,
+    FlowcellX,
+    BinnedCycle,
+    SoftClips,
+    OneBasePaddedContext,
+    TwoBasePaddedContext,
+    NsInRead,
+    InsertionsInRead,
+    DeletionsInRead,
+    IndelsInRead,
+    IndelLength,
 }
 
 /// What a stratifier reads beyond the entry and the locus: the options
@@ -185,6 +242,21 @@ const CONSENSUS: [&str; 5] = [
     "UNKNOWN",
 ];
 
+/// `ReadDirection`, printed by its `toString`.
+const DIRECTION: [&str; 2] = ["+", "-"];
+/// `PairOrientation`.
+const ORIENTATION: [&str; 4] = ["F1R2", "F2R1", "F1F2", "R1R2"];
+/// `CycleBin` with its literal bounds.
+const CYCLE_BINS: [(&str, f64, f64); 5] = [
+    ("QUINTILE_1", 0.0, 0.2),
+    ("QUINTILE_2", 0.2, 0.4),
+    ("QUINTILE_3", 0.4, 0.6),
+    ("QUINTILE_4", 0.6, 0.8),
+    ("QUINTILE_5", 0.8, 1.0),
+];
+/// `LongShortHomopolymer`.
+const LONG_SHORT: [&str; 2] = ["SHORT_HOMOPOLYMER", "LONG_HOMOPOLYMER"];
+
 fn enum_key(names: &[&'static str], ordinal: usize) -> Key {
     Key::Enum {
         ordinal: ordinal as u8,
@@ -202,6 +274,214 @@ fn java_char(base: u8) -> u16 {
         signed
     };
     i16::from(upper) as u16
+}
+
+fn reverse(read: &Read) -> bool {
+    read.flags.is_reverse_complemented()
+}
+
+/// `stratifySequenceBase`: complemented on the reverse strand, then upper
+/// case, as a Java `char`.
+fn sequence_char(base: u8, reverse: bool) -> u16 {
+    java_char(if reverse { complement(base) } else { base })
+}
+
+/// `stratifyReadBase(rao, k)`: the read base `k` cycles after the entry's
+/// in the read direction (`offset + k` forward, `offset - k` reverse);
+/// `null` outside the read.
+fn read_base_at(read: &Read, offset: i32, k: i32) -> Option<u16> {
+    let reverse = reverse(read);
+    let at = i64::from(offset) + i64::from(if reverse { -k } else { k });
+    usize::try_from(at)
+        .ok()
+        .and_then(|i| read.bases.get(i))
+        .map(|&base| sequence_char(base, reverse))
+}
+
+/// `stratifyReferenceBase`: `null` for a no-call reference base.
+fn reference_char(read: &Read, locus: &Locus) -> Option<u16> {
+    let base = locus.reference_base;
+    (!is_no_call(base)).then(|| sequence_char(base, reverse(read)))
+}
+
+/// `stratifyCycle`: 1-based, from the read's far end on the reverse strand.
+fn cycle(read: &Read, offset: i32) -> i32 {
+    if reverse(read) {
+        read_length(read).wrapping_sub(offset)
+    } else {
+        offset.wrapping_add(1)
+    }
+}
+
+/// `stratifyHomopolymerLength`: the run of equal bases (raw bytes) before
+/// the entry's base in the read direction; `null` on a no-call reference
+/// base, then for an offset outside the read.
+fn homopolymer_length(read: &Read, offset: i32, locus: &Locus) -> Option<i32> {
+    if is_no_call(locus.reference_base) {
+        return None;
+    }
+    let bases = &read.bases;
+    let at = usize::try_from(offset).ok().filter(|&i| i < bases.len())?;
+    let run = if reverse(read) {
+        let Some(&base) = bases.get(at + 1) else {
+            return Some(0);
+        };
+        bases[at + 1..].iter().take_while(|&&b| b == base).count()
+    } else {
+        let Some(previous) = at.checked_sub(1) else {
+            return Some(0);
+        };
+        let base = bases[previous];
+        bases[..at].iter().rev().take_while(|&&b| b == base).count()
+    };
+    Some(i32::try_from(run).unwrap_or(i32::MAX))
+}
+
+/// `PairStratifier.stratify` for two keys already computed.
+fn pair(left: Option<Key>, right: Option<Key>) -> Option<Key> {
+    Some(Key::Pair(Box::new(left?), Box::new(right?)))
+}
+
+/// `preDiNucleotideStratifier`.
+fn pre_dinuc(read: &Read, offset: i32, locus: &Locus) -> Option<Key> {
+    pair(
+        read_base_at(read, offset, -1).map(Key::Char),
+        reference_char(read, locus).map(Key::Char),
+    )
+}
+
+/// `stratifySurroundingContext`: the read bases around the entry with the
+/// reference base (or the text `null`) in the middle; `null` when a read
+/// base falls outside the read.
+fn context(read: &Read, offset: i32, locus: &Locus, pad: i32) -> Option<Key> {
+    let mut units: Vec<u16> = Vec::with_capacity(2 * pad as usize + 4);
+    for k in -pad..=pad {
+        if k == 0 {
+            match reference_char(read, locus) {
+                Some(unit) => units.push(unit),
+                None => units.extend("null".encode_utf16()),
+            }
+        } else {
+            units.push(read_base_at(read, offset, k)?);
+        }
+    }
+    Some(Key::Text(units.into_boxed_slice()))
+}
+
+/// A Java `int` sum of the lengths of the CIGAR elements of `kind`.
+fn cigar_sum(detail: &ReadDetail, kind: Kind) -> i32 {
+    detail
+        .cigar
+        .iter()
+        .filter(|(k, _)| *k == kind)
+        .fold(0i32, |sum, &(_, len)| sum.wrapping_add(len as i32))
+}
+
+/// `Math.round(100 * SequenceUtil.calculateGc(bases))`: the C and G bases
+/// (either case) over all, in `double`; NaN (no base) rounds to 0.
+pub(crate) fn gc_hundredths(bases: &[u8]) -> u8 {
+    let gcs = bases
+        .iter()
+        .filter(|&&b| matches!(b, b'C' | b'G' | b'c' | b'g'))
+        .count();
+    let percent = 100.0 * (gcs as f64 / bases.len() as f64);
+    if percent.is_nan() {
+        0
+    } else {
+        percent.round() as u8
+    }
+}
+
+/// The record-level values of a read, computed on first use.
+fn per_read<'a>(read: &'a Read, cx: &Context) -> Result<&'a PerRead> {
+    let detail = detail(read)?;
+    if let Some(values) = detail.per_read.get() {
+        return Ok(values);
+    }
+    let location = cx
+        .names
+        .location(&String::from_utf8_lossy(&read.name))?
+        .unwrap_or((-1, -1, -1));
+    let values = PerRead {
+        gc_hundredths: gc_hundredths(&read.bases),
+        no_calls: read.bases.iter().filter(|&&b| is_no_call(b)).count() as i32,
+        soft_clipped: cigar_sum(detail, Kind::SoftClip),
+        inserted: cigar_sum(detail, Kind::Insertion),
+        deleted: cigar_sum(detail, Kind::Deletion),
+        location,
+    };
+    Ok(detail.per_read.get_or_init(|| values))
+}
+
+/// `location / LOCATION_BIN_SIZE` in Java `int` arithmetic.
+fn location_bin(value: i32, cx: &Context) -> Result<Key> {
+    if cx.location_bin_size == 0 {
+        return Err(java_exception("ArithmeticException", "/ by zero"));
+    }
+    Ok(Key::Int(value.wrapping_div(cx.location_bin_size)))
+}
+
+/// `PairOrientation.of`.
+fn pair_orientation(read: &Read) -> Option<Key> {
+    let flags = read.flags;
+    if !flags.is_segmented() || flags.is_unmapped() || flags.is_mate_unmapped() {
+        return None;
+    }
+    let positive = !flags.is_reverse_complemented();
+    let mate_positive = !flags.is_mate_reverse_complemented();
+    let (first, second) = if flags.is_first_segment() {
+        (positive, mate_positive)
+    } else {
+        (mate_positive, positive)
+    };
+    // `ofExplicit`, as written.
+    let ordinal = match (first == second, first) {
+        (true, true) => 3,
+        (true, false) => 2,
+        (false, true) => 0,
+        (false, false) => 1,
+    };
+    Some(enum_key(&ORIENTATION, ordinal))
+}
+
+/// `CycleBin.valueOf((double) cycle / readLength)`.
+fn cycle_bin(read: &Read, offset: i32) -> Result<Key> {
+    let value = f64::from(cycle(read, offset)) / f64::from(read_length(read));
+    CYCLE_BINS
+        .iter()
+        .position(|&(_, lower, upper)| value >= lower && value <= upper)
+        .map(|i| Key::Enum {
+            ordinal: i as u8,
+            name: CYCLE_BINS[i].0,
+        })
+        .ok_or_else(|| {
+            java_exception(
+                "IllegalArgumentException",
+                &format!(
+                    "Value for CycleBin must be between 0 and 1 (inclusive), found: {}",
+                    format_general(value, 6)
+                ),
+            )
+        })
+}
+
+/// `stratifyIndelLength`.
+fn indel_length(entry: &BaseEntry) -> Result<Option<Key>> {
+    let wanted = match entry.kind {
+        EntryKind::Match => return Ok(Some(Key::Int(0))),
+        EntryKind::Insertion => Kind::Insertion,
+        EntryKind::Deletion => Kind::Deletion,
+    };
+    let Some((kind, len)) = indel_element(entry)? else {
+        return Ok(None);
+    };
+    if kind != wanted {
+        return Err(java_exception(
+            "IllegalStateException",
+            "Wrong CIGAR operator for the given position.",
+        ));
+    }
+    Ok(Some(Key::Int(len as i32)))
 }
 
 fn detail(read: &Read) -> Result<&ReadDetail> {
@@ -291,6 +571,27 @@ impl Stratifier {
             Stratifier::PairProperness => "pair_proper",
             Stratifier::Consensus => "consensus",
             Stratifier::ReadGroup => "read_group",
+            Stratifier::GcContent => "gc",
+            Stratifier::ReadBase => "read_base",
+            Stratifier::ReadDirection => "read_direction",
+            Stratifier::PairOrientation => "pair_orientation",
+            Stratifier::PreDinuc => "pre_dinuc",
+            Stratifier::PostDinuc => "post_dinuc",
+            Stratifier::HomopolymerLength => "homopolymer_length",
+            Stratifier::Homopolymer => "homopolymer_and_following_ref_base",
+            Stratifier::BinnedHomopolymer => "binned_length_homopolymer_and_following_ref_base",
+            Stratifier::FlowcellTile => "tile",
+            Stratifier::FlowcellY => "y",
+            Stratifier::FlowcellX => "x",
+            Stratifier::BinnedCycle => "binned_cycle",
+            Stratifier::SoftClips => "softclipped_bases",
+            Stratifier::OneBasePaddedContext => "one_base_padded_context",
+            Stratifier::TwoBasePaddedContext => "two_base_padded_context",
+            Stratifier::NsInRead => "ns_in_read",
+            Stratifier::InsertionsInRead => "cigar_elements_I_in_read",
+            Stratifier::DeletionsInRead => "cigar_elements_D_in_read",
+            Stratifier::IndelsInRead => "indels_in_read",
+            Stratifier::IndelLength => "indel_length",
         }
     }
 
@@ -303,28 +604,11 @@ impl Stratifier {
                 .flags
                 .is_segmented()
                 .then(|| enum_key(&ORDINALITY, usize::from(!read.flags.is_first_segment()))),
-            Stratifier::Cycle => {
-                let length = read_length(read);
-                let offset = entry.offset;
-                Some(Key::Int(if read.flags.is_reverse_complemented() {
-                    length.wrapping_sub(offset)
-                } else {
-                    offset.wrapping_add(1)
-                }))
-            }
+            Stratifier::Cycle => Some(Key::Int(cycle(read, entry.offset))),
             Stratifier::BaseQuality => {
                 Some(Key::Byte(java_index(&read.qualities, entry.offset)? as i8))
             }
-            Stratifier::ReferenceBase => {
-                let base = locus.reference_base;
-                if is_no_call(base) {
-                    None
-                } else if read.flags.is_reverse_complemented() {
-                    Some(Key::Char(java_char(complement(base))))
-                } else {
-                    Some(Key::Char(java_char(base)))
-                }
-            }
+            Stratifier::ReferenceBase => reference_char(read, locus).map(Key::Char),
             Stratifier::MappingQuality => Some(Key::Int(i32::from(detail(read)?.mapping_quality))),
             Stratifier::InsertLength => {
                 let tlen = detail(read)?.template_length.wrapping_abs();
@@ -357,6 +641,43 @@ impl Stratifier {
                     })?;
                 Some(Key::latin1(id))
             }
+            Stratifier::GcContent => Some(Key::Gc(per_read(read, cx)?.gc_hundredths)),
+            Stratifier::ReadBase => read_base_at(read, entry.offset, 0).map(Key::Char),
+            Stratifier::ReadDirection => Some(enum_key(&DIRECTION, usize::from(reverse(read)))),
+            Stratifier::PairOrientation => pair_orientation(read),
+            Stratifier::PreDinuc => pre_dinuc(read, entry.offset, locus),
+            Stratifier::PostDinuc => pair(
+                reference_char(read, locus).map(Key::Char),
+                read_base_at(read, entry.offset, 1).map(Key::Char),
+            ),
+            Stratifier::HomopolymerLength => {
+                homopolymer_length(read, entry.offset, locus).map(Key::Int)
+            }
+            Stratifier::Homopolymer => pair(
+                homopolymer_length(read, entry.offset, locus).map(Key::Int),
+                pre_dinuc(read, entry.offset, locus),
+            ),
+            Stratifier::BinnedHomopolymer => pair(
+                homopolymer_length(read, entry.offset, locus).map(|length| {
+                    enum_key(&LONG_SHORT, usize::from(length >= cx.long_homopolymer))
+                }),
+                pre_dinuc(read, entry.offset, locus),
+            ),
+            Stratifier::FlowcellTile => Some(Key::Int(i32::from(per_read(read, cx)?.location.0))),
+            Stratifier::FlowcellY => Some(location_bin(per_read(read, cx)?.location.2, cx)?),
+            Stratifier::FlowcellX => Some(location_bin(per_read(read, cx)?.location.1, cx)?),
+            Stratifier::BinnedCycle => Some(cycle_bin(read, entry.offset)?),
+            Stratifier::SoftClips => Some(Key::Int(per_read(read, cx)?.soft_clipped)),
+            Stratifier::OneBasePaddedContext => context(read, entry.offset, locus, 1),
+            Stratifier::TwoBasePaddedContext => context(read, entry.offset, locus, 2),
+            Stratifier::NsInRead => Some(Key::Int(per_read(read, cx)?.no_calls)),
+            Stratifier::InsertionsInRead => Some(Key::Int(per_read(read, cx)?.inserted)),
+            Stratifier::DeletionsInRead => Some(Key::Int(per_read(read, cx)?.deleted)),
+            Stratifier::IndelsInRead => {
+                let values = per_read(read, cx)?;
+                Some(Key::Int(values.inserted.wrapping_add(values.deleted)))
+            }
+            Stratifier::IndelLength => indel_length(entry)?,
         })
     }
 }

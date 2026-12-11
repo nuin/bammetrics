@@ -60,7 +60,7 @@
 //! then insertions, as Picard's `addLocusBases` does.
 
 use std::collections::VecDeque;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use noodles::bam;
 use noodles::sam;
@@ -135,6 +135,28 @@ pub struct ReadDetail {
     /// `SAMRecord.equals` calls equal. Only a record whose CIGAR has a `D`
     /// makes deletion entries, the one reader, so only it keeps them.
     pub raw: Option<Arc<[u8]>>,
+    /// The values of the record-level stratifiers, computed once per read
+    /// on first use.
+    pub per_read: OnceLock<PerRead>,
+}
+
+/// The record-level values `CollectSamErrorMetrics` stratifies by, which
+/// Picard recomputes or caches per record; they depend on the record
+/// alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PerRead {
+    /// `Math.round(100 * calculateGc(bases))`, 0 to 100; 0 for no base.
+    pub gc_hundredths: u8,
+    /// Bases that are `N`, `n` or `.`.
+    pub no_calls: i32,
+    /// The lengths of the `S`, `I` and `D` elements, each summed as a Java
+    /// `int`.
+    pub soft_clipped: i32,
+    pub inserted: i32,
+    pub deleted: i32,
+    /// Tile (a Java `short`), x and y of the read name under Picard's
+    /// default `ReadNameParser`; -1 each when the name does not parse.
+    pub location: (i16, i32, i32),
 }
 
 /// htsjdk 5.0.0 `SAMRecord.getIntegerAttribute` of one tag, decoded once
@@ -1317,6 +1339,7 @@ pub(crate) fn read_detail(record: &bam::Record) -> Result<ReadDetail> {
             TagInt::of(record, *b"cD")?,
         ],
         raw,
+        per_read: OnceLock::new(),
     })
 }
 

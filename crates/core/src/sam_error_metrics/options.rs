@@ -16,12 +16,13 @@
 //! - `PROBABILITY must be between 0 and 1. found value: X`, `X` as
 //!   `Double.toString` prints it.
 //!
-//! Two refusals of this port follow them: `PRIOR_Q must be 100 or less.
+//! One refusal of this port follows them: `PRIOR_Q must be 100 or less.
 //! found value: N` (Picard walks the whole input, then fails writing the
-//! first file with `ArrayIndexOutOfBoundsException`) and a non-empty
-//! `FILE_EXTENSION` (wave W33). `LONG_HOMOPOLYMER` and `LOCATION_BIN_SIZE`
-//! go to the stratifiers ([`super::stratify::Context`]). Then `getAggregatorList` parses
-//! `ERROR_METRICS` ([`super::directive::parse_all`]).
+//! first file with `ArrayIndexOutOfBoundsException`). `LONG_HOMOPOLYMER`
+//! and `LOCATION_BIN_SIZE` go to the stratifiers
+//! ([`super::stratify::Context`]); `FILE_EXTENSION` is appended to every
+//! file name as given. Then `getAggregatorList` parses `ERROR_METRICS`
+//! ([`super::directive::parse_all`]).
 
 use std::path::{Path, PathBuf};
 
@@ -31,12 +32,15 @@ use crate::registry::Invocation;
 
 use super::Settings;
 use super::directive::{DEFAULTS, Directive, parse_all};
+use crate::variant_calling_metrics::output_path;
 
 /// The parsed options of one run.
 #[derive(Clone, Debug)]
 pub struct Options {
     /// `OUTPUT`: the prefix of every file.
     pub prefix: PathBuf,
+    /// `FILE_EXTENSION`: appended to every file name as given.
+    pub file_extension: String,
     pub settings: Settings,
     pub directives: Vec<Directive>,
 }
@@ -125,9 +129,6 @@ impl Options {
                 "PRIOR_Q must be 100 or less. found value: {prior_q}"
             ));
         }
-        if inv.get("FILE_EXTENSION").is_some_and(|v| !v.is_empty()) {
-            errors.push("FILE_EXTENSION arrives in wave W33".to_owned());
-        }
         if !errors.is_empty() {
             return Err(Error::Usage(errors.join("\n")));
         }
@@ -140,6 +141,7 @@ impl Options {
         let directives = parse_all(&texts)?;
         Ok(Self {
             prefix,
+            file_extension: inv.get("FILE_EXTENSION").unwrap_or_default().to_owned(),
             settings: Settings {
                 reference,
                 vcf: inv.get("VCF").map(PathBuf::from),
@@ -155,6 +157,20 @@ impl Options {
             },
             directives,
         })
+    }
+
+    /// `OUTPUT.<suffix><FILE_EXTENSION>`: the file of each directive, in
+    /// directive order.
+    pub fn targets(&self) -> Vec<PathBuf> {
+        self.directives
+            .iter()
+            .map(|d| {
+                output_path(
+                    &self.prefix,
+                    &format!("{}{}", d.suffix(), self.file_extension),
+                )
+            })
+            .collect()
     }
 
     /// The files `doWork` checks with `IOUtil.assertFileIsReadable` before

@@ -17,10 +17,7 @@
 //! - then the head trimmed and `ErrorType.valueOf`: `No enum constant
 //!   picard.sam.SamErrorMetric.ErrorType.<NAME>`.
 //!
-//! Every one of Picard's 32 stratifier names parses here with its suffix,
-//! so the duplicate check runs over Picard's whole list (the 26 defaults
-//! included). Only once the list has passed is a directive that names one
-//! of the 27 stratifiers of wave W33 refused.
+//! [`default_suffixes`] gives the file name endings of the 26 defaults.
 
 use crate::error::{Error, Result};
 use crate::java::trim;
@@ -61,73 +58,40 @@ pub const DEFAULTS: [&str; 26] = [
 /// `Stratifier.values().length + 1`.
 const MAX_DIRECTIVES: usize = 33;
 
-/// Picard's 32 stratifiers in declaration order: name, suffix, and the
-/// stratifier, `None` for the 21 not yet ported.
-const STRATIFIERS: [(&str, &str, Option<Stratifier>); 32] = [
-    ("ALL", "all", Some(Stratifier::All)),
-    ("GC_CONTENT", "gc", None),
-    (
-        "READ_ORDINALITY",
-        "read_ordinality",
-        Some(Stratifier::ReadOrdinality),
-    ),
-    ("READ_BASE", "read_base", None),
-    ("READ_DIRECTION", "read_direction", None),
-    ("PAIR_ORIENTATION", "pair_orientation", None),
-    (
-        "PAIR_PROPERNESS",
-        "pair_proper",
-        Some(Stratifier::PairProperness),
-    ),
-    (
-        "REFERENCE_BASE",
-        "ref_base",
-        Some(Stratifier::ReferenceBase),
-    ),
-    ("PRE_DINUC", "pre_dinuc", None),
-    ("POST_DINUC", "post_dinuc", None),
-    ("HOMOPOLYMER_LENGTH", "homopolymer_length", None),
-    ("HOMOPOLYMER", "homopolymer_and_following_ref_base", None),
-    (
-        "BINNED_HOMOPOLYMER",
-        "binned_length_homopolymer_and_following_ref_base",
-        None,
-    ),
-    ("FLOWCELL_TILE", "tile", None),
-    ("FLOWCELL_Y", "y", None),
-    ("FLOWCELL_X", "x", None),
-    ("READ_GROUP", "read_group", Some(Stratifier::ReadGroup)),
-    ("CYCLE", "cycle", Some(Stratifier::Cycle)),
-    ("BINNED_CYCLE", "binned_cycle", None),
-    ("SOFT_CLIPS", "softclipped_bases", None),
-    (
-        "INSERT_LENGTH",
-        "insert_length",
-        Some(Stratifier::InsertLength),
-    ),
-    (
-        "BASE_QUALITY",
-        "base_quality",
-        Some(Stratifier::BaseQuality),
-    ),
-    (
-        "MAPPING_QUALITY",
-        "mapping_quality",
-        Some(Stratifier::MappingQuality),
-    ),
-    (
-        "MISMATCHES_IN_READ",
-        "mismatches_in_read",
-        Some(Stratifier::MismatchesInRead),
-    ),
-    ("ONE_BASE_PADDED_CONTEXT", "one_base_padded_context", None),
-    ("TWO_BASE_PADDED_CONTEXT", "two_base_padded_context", None),
-    ("CONSENSUS", "consensus", Some(Stratifier::Consensus)),
-    ("NS_IN_READ", "ns_in_read", None),
-    ("INSERTIONS_IN_READ", "cigar_elements_I_in_read", None),
-    ("DELETIONS_IN_READ", "cigar_elements_D_in_read", None),
-    ("INDELS_IN_READ", "indels_in_read", None),
-    ("INDEL_LENGTH", "indel_length", None),
+/// Picard's 32 stratifiers in declaration order, by name.
+const STRATIFIERS: [(&str, Stratifier); 32] = [
+    ("ALL", Stratifier::All),
+    ("GC_CONTENT", Stratifier::GcContent),
+    ("READ_ORDINALITY", Stratifier::ReadOrdinality),
+    ("READ_BASE", Stratifier::ReadBase),
+    ("READ_DIRECTION", Stratifier::ReadDirection),
+    ("PAIR_ORIENTATION", Stratifier::PairOrientation),
+    ("PAIR_PROPERNESS", Stratifier::PairProperness),
+    ("REFERENCE_BASE", Stratifier::ReferenceBase),
+    ("PRE_DINUC", Stratifier::PreDinuc),
+    ("POST_DINUC", Stratifier::PostDinuc),
+    ("HOMOPOLYMER_LENGTH", Stratifier::HomopolymerLength),
+    ("HOMOPOLYMER", Stratifier::Homopolymer),
+    ("BINNED_HOMOPOLYMER", Stratifier::BinnedHomopolymer),
+    ("FLOWCELL_TILE", Stratifier::FlowcellTile),
+    ("FLOWCELL_Y", Stratifier::FlowcellY),
+    ("FLOWCELL_X", Stratifier::FlowcellX),
+    ("READ_GROUP", Stratifier::ReadGroup),
+    ("CYCLE", Stratifier::Cycle),
+    ("BINNED_CYCLE", Stratifier::BinnedCycle),
+    ("SOFT_CLIPS", Stratifier::SoftClips),
+    ("INSERT_LENGTH", Stratifier::InsertLength),
+    ("BASE_QUALITY", Stratifier::BaseQuality),
+    ("MAPPING_QUALITY", Stratifier::MappingQuality),
+    ("MISMATCHES_IN_READ", Stratifier::MismatchesInRead),
+    ("ONE_BASE_PADDED_CONTEXT", Stratifier::OneBasePaddedContext),
+    ("TWO_BASE_PADDED_CONTEXT", Stratifier::TwoBasePaddedContext),
+    ("CONSENSUS", Stratifier::Consensus),
+    ("NS_IN_READ", Stratifier::NsInRead),
+    ("INSERTIONS_IN_READ", Stratifier::InsertionsInRead),
+    ("DELETIONS_IN_READ", Stratifier::DeletionsInRead),
+    ("INDELS_IN_READ", Stratifier::IndelsInRead),
+    ("INDEL_LENGTH", Stratifier::IndelLength),
 ];
 
 /// One parsed directive: the calculator and the stratifiers.
@@ -141,44 +105,6 @@ impl Directive {
     /// `BaseErrorAggregation.getSuffix`: `<error>_by_<stratifier>`.
     pub fn suffix(&self) -> String {
         format!("{}_by_{}", self.error.suffix(), self.fold.suffix())
-    }
-}
-
-/// A directive as Picard parses it: every stratifier named, W33 ones by
-/// name only.
-struct Parsed {
-    error: ErrorType,
-    /// Each term: its name and suffix, and the W32 stratifier when there is
-    /// one.
-    terms: Vec<(&'static str, &'static str, Option<Stratifier>)>,
-}
-
-impl Parsed {
-    fn suffix(&self) -> String {
-        let stratifier = if self.terms.is_empty() {
-            "all".to_owned()
-        } else {
-            let parts: Vec<&str> = self.terms.iter().map(|t| t.1).collect();
-            parts.join("_and_")
-        };
-        format!("{}_by_{stratifier}", self.error.suffix())
-    }
-
-    /// The W32 directive, or the refusal of the first W33 name.
-    fn ready(self) -> Result<Directive> {
-        let mut fold = Vec::with_capacity(self.terms.len());
-        for (name, _, stratifier) in self.terms {
-            let Some(stratifier) = stratifier else {
-                return Err(Error::Metric(format!(
-                    "CollectSamErrorMetrics: stratifier {name} arrives in wave W33"
-                )));
-            };
-            fold.push(stratifier);
-        }
-        Ok(Directive {
-            error: self.error,
-            fold: Fold(fold),
-        })
     }
 }
 
@@ -223,8 +149,8 @@ fn error_type(name: &str) -> Result<ErrorType> {
     }
 }
 
-/// `parseDirective` without the W33 refusal.
-fn parse_terms(text: &str) -> Result<Parsed> {
+/// `parseDirective`.
+pub fn parse(text: &str) -> Result<Directive> {
     let units = split(text, MAX_DIRECTIVES + 1, ':');
     if units.len() > MAX_DIRECTIVES {
         return Err(illegal(format!(
@@ -237,37 +163,32 @@ fn parse_terms(text: &str) -> Result<Parsed> {
             "Found no directives at all. Cannot process.".to_owned(),
         ));
     }
-    let mut terms = Vec::with_capacity(units.len() - 1);
+    let mut fold = Vec::with_capacity(units.len() - 1);
     for unit in &units[1..] {
         let name = trim(unit);
-        let term = STRATIFIERS
+        let (_, stratifier) = STRATIFIERS
             .iter()
-            .find(|(n, _, _)| *n == name)
+            .find(|(n, _)| *n == name)
             .ok_or_else(|| {
                 illegal(format!(
                     "No enum constant picard.sam.SamErrorMetric.ReadBaseStratification.Stratifier.{name}"
                 ))
             })?;
-        terms.push(*term);
+        fold.push(*stratifier);
     }
-    Ok(Parsed {
+    Ok(Directive {
         error: error_type(trim(units[0]))?,
-        terms,
+        fold: Fold(fold),
     })
 }
 
-/// One directive: Picard's parse, then the W33 refusal.
-pub fn parse(text: &str) -> Result<Directive> {
-    parse_terms(text)?.ready()
-}
-
 /// `getAggregatorList`: every directive parsed and its suffix checked in
-/// order, then the first W33 stratifier refused.
+/// order.
 pub fn parse_all<S: AsRef<str>>(texts: &[S]) -> Result<Vec<Directive>> {
-    let mut parsed: Vec<Parsed> = Vec::with_capacity(texts.len());
+    let mut directives: Vec<Directive> = Vec::with_capacity(texts.len());
     let mut suffixes: Vec<String> = Vec::with_capacity(texts.len());
     for text in texts {
-        let directive = parse_terms(text.as_ref())?;
+        let directive = parse(text.as_ref())?;
         let suffix = directive.suffix();
         if suffixes.contains(&suffix) {
             return Err(illegal(format!(
@@ -276,7 +197,17 @@ pub fn parse_all<S: AsRef<str>>(texts: &[S]) -> Result<Vec<Directive>> {
             )));
         }
         suffixes.push(suffix);
-        parsed.push(directive);
+        directives.push(directive);
     }
-    parsed.into_iter().map(Parsed::ready).collect()
+    Ok(directives)
+}
+
+/// The file name endings of the 26 defaults after `OUTPUT`, dotted as
+/// `Verb::extensions` lists them: `.error_by_all` first.
+pub fn default_suffixes() -> Vec<String> {
+    DEFAULTS
+        .iter()
+        .filter_map(|d| parse(d).ok())
+        .map(|d| format!(".{}", d.suffix()))
+        .collect()
 }

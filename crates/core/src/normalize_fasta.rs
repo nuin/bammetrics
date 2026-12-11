@@ -143,7 +143,7 @@ fn assert_readable(path: &Path) -> Result<()> {
 }
 
 /// `IOUtil.assertFileIsWritable`, with htsjdk's messages.
-fn assert_writable(path: &Path) -> Result<()> {
+pub(crate) fn assert_writable(path: &Path) -> Result<()> {
     let file = JavaFile::new(&path.to_string_lossy());
     let target = Path::new(&file.absolute);
     let fail = |message: String| Err(Error::Metric(message));
