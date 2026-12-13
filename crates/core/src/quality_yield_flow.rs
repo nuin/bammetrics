@@ -261,6 +261,28 @@ impl QualityYieldFlow {
     }
 }
 
+/// `(int) Math.ceil((float) length / CYCLE_LENGTH)`: Picard's cycle count
+/// in `float`, which rounds a length above 2^24 down, so the last cycles of
+/// such a read have no slot.
+pub(crate) fn cycle_count(flows: usize) -> usize {
+    ((flows as f32) / CYCLE_LENGTH as f32).ceil() as usize
+}
+
+/// The cycle of `flow` in arrays of `cycle_count` slots, or the
+/// `ArrayIndexOutOfBoundsException` Picard throws where the `float` count
+/// fell short.
+pub(crate) fn cycle_index(flow: usize, cycle_count: usize) -> Result<usize> {
+    let cycle = flow / CYCLE_LENGTH;
+    if cycle < cycle_count {
+        Ok(cycle)
+    } else {
+        Err(Error::Metric(format!(
+            "java.lang.ArrayIndexOutOfBoundsException: Index {cycle} out of bounds for length \
+             {cycle_count}"
+        )))
+    }
+}
+
 impl Accumulator for QualityYieldFlow {
     type Output = Report;
 
@@ -292,7 +314,7 @@ impl Accumulator for QualityYieldFlow {
         let row = &mut self.report.row;
         row.pf_reads += 1;
         row.pf_flows += read.key().len() as i64;
-        let cycle_count = ((qualities.len() as f32) / CYCLE_LENGTH as f32).ceil() as usize;
+        let cycle_count = cycle_count(qualities.len());
         let mut cycle_counts = vec![
             0i32;
             if self.report.cycles.is_some() {
@@ -312,7 +334,7 @@ impl Accumulator for QualityYieldFlow {
             }
             if let Some(cycles) = self.report.cycles.as_mut() {
                 cycles.qualities.increment(i64::from(q));
-                let cycle = flow / CYCLE_LENGTH;
+                let cycle = cycle_index(flow, cycle_count)?;
                 cycle_counts[cycle] += 1;
                 cycle_sums[cycle] += q;
             }

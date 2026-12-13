@@ -5,7 +5,9 @@ use super::*;
 use crate::bam_raw::HtsjdkTags;
 use crate::java_math::pow;
 use crate::pass::Accumulator;
-use crate::quality_yield_flow::{Options, QualityYieldFlow, Report, TOOL};
+use crate::quality_yield_flow::{
+    Options, QualityYieldFlow, Report, TOOL, cycle_count, cycle_index,
+};
 use noodles::bam;
 use noodles::core::Position;
 use noodles::sam::alignment::io::Write as _;
@@ -509,6 +511,24 @@ fn reverse_cycle_id() {
     assert_eq!(f.len(), 2);
     assert_ne!(f[0].mean(), f[1].mean());
     assert_eq!((f[0].mean(), f[1].mean()), (r[1].mean(), r[0].mean()));
+}
+
+#[test]
+fn float_cycle_count_falls_short_above_2_pow_24() {
+    // 16,777,217 flows: the float rounds to 2^24, so 4,194,304 cycles hold
+    // flows 0 to 16,777,215 and flow 16,777,216 has no slot.
+    assert_eq!(cycle_count(8), 2);
+    assert_eq!(cycle_count(9), 3);
+    assert_eq!(cycle_count(16_777_217), 4_194_304);
+    let count = cycle_count(16_777_217);
+    assert_eq!(
+        cycle_index(16_777_215, count).expect("last slot"),
+        4_194_303
+    );
+    assert_eq!(
+        message(cycle_index(16_777_216, count)),
+        "java.lang.ArrayIndexOutOfBoundsException: Index 4194304 out of bounds for length 4194304"
+    );
 }
 
 fn text(report: Report) -> String {
