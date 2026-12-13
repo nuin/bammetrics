@@ -358,12 +358,19 @@ pub const TOOL: Tool = Tool {
             &["INCLUDE_SUPPLEMENTAL_ALIGNMENTS"],
             "Count supplementary alignments (default false).",
         ),
+        // The legacy key is Picard's field name; Picard 3's own syntax takes the
+        // kebab full name, `--flow-ignore-t0-tag`, which a dash-led word looks up
+        // as written.
         Opt::bool(
-            &["FLOW_IGNORE_T0_TAG", "IGNORET0TAG"],
+            &["FLOW_IGNORE_T0_TAG", "IGNORET0TAG", "flow-ignore-t0-tag"],
             "Ignore the t0 tag when the flow matrix is built (default false).",
         ),
         Opt::float(
-            &["FLOW_FILL_EMPTY_BINS_VALUE", "FILLINGVALUE"],
+            &[
+                "FLOW_FILL_EMPTY_BINS_VALUE",
+                "FILLINGVALUE",
+                "flow-fill-empty-bins-value",
+            ],
             "The error probability of an empty matrix cell; 0 takes it from the read's \
              highest base quality (default 0).",
         ),

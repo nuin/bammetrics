@@ -39233,7 +39233,8 @@ json
         {
           "names": [
             "FLOW_IGNORE_T0_TAG",
-            "IGNORET0TAG"
+            "IGNORET0TAG",
+            "flow-ignore-t0-tag"
           ],
           "flag": "--flow-ignore-t0-tag",
           "short": null,
@@ -39247,7 +39248,8 @@ json
         {
           "names": [
             "FLOW_FILL_EMPTY_BINS_VALUE",
-            "FILLINGVALUE"
+            "FILLINGVALUE",
+            "flow-fill-empty-bins-value"
           ],
           "flag": "--flow-fill-empty-bins-value",
           "short": null,
