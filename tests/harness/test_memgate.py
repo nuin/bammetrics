@@ -133,7 +133,8 @@ def test_the_committed_table_parses_and_names_both_tiers():
                            "validate-sam example many coordinate fixture",
                            "validate-sam example many sam text fixture",
                            "validate-sam example many coordinate indexed fixture",
-                           "sam-error defaults fixture"]
+                           "sam-error defaults fixture",
+                           "bait-designer fixture", "quality-yield-flow fixture"]
     for r in rows:
         # A row whose input a script writes first runs both in one `sh -c`.
         shell = r.argv[0] in ("sh", "/bin/sh") and r.argv[1:2] == ["-c"] and "{bin}" in r.argv[2]

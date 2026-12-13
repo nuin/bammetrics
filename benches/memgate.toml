@@ -2228,3 +2228,29 @@ needs = [
 ]
 max_rss_mib = 112
 max_seconds = 15
+
+# Wave W34: BaitDesigner on tests/data/bait_designer (the soft-masked fixture reference and
+# its targets, the default pool size) and CollectQualityYieldMetricsFlow on tests/data/flow/
+# flow.bam with the quality histogram. No scale row (R29). Peak of three runs under
+# /usr/bin/time -l: BaitDesigner 8.30, 8.38 and 8.30 MiB in 0.07 s; the limit is 8 times the
+# largest, 67.0, rounded up to 68 MiB. Flow 9.27, 9.25 and 9.20 MiB in 0.02 s; 8 times the
+# largest is 74.2, rounded up to 76 MiB.
+[[command]]
+name = "bait-designer fixture"
+argv = [
+    "{bin}", "BaitDesigner", "T=tests/data/bait_designer/targets.interval_list",
+    "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O={out}/d",
+]
+needs = ["tests/data/bait_designer/targets.interval_list", "tests/data/bait_designer/ref.fa"]
+max_rss_mib = 68
+max_seconds = 30
+
+[[command]]
+name = "quality-yield-flow fixture"
+argv = [
+    "{bin}", "quality-yield-flow", "tests/data/flow/flow.bam", "--include-bq-histogram",
+    "-o", "{out}/q.txt",
+]
+needs = ["tests/data/flow/flow.bam"]
+max_rss_mib = 76
+max_seconds = 30

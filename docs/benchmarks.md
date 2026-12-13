@@ -1206,6 +1206,17 @@ the number of distinct keys more than the input size (probably; one input measur
 | `sam-error defaults fixture` | fixture | 9.8 / 80 | 0.04 | |
 | `sam-error exome slice` | scale | 13.3 / 112 | 3.57 | |
 
+Wave W34 adds two fixture rows, no scale row. `bait-designer fixture` runs the Picard face on
+`tests/data/bait_designer` (the soft-masked reference, its targets, the default pool size):
+8.30, 8.38 and 8.30 MiB in 0.07 s over three runs. `quality-yield-flow fixture` runs the verb
+on `tests/data/flow/flow.bam` with `--include-bq-histogram`: 9.27, 9.25 and 9.20 MiB in
+0.02 s. The limit is 8 times the largest peak, rounded up (67.0 to 68 MiB, 74.2 to 76 MiB).
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `bait-designer fixture` | fixture | 8.4 / 68 | 0.07 | |
+| `quality-yield-flow fixture` | fixture | 9.3 / 76 | 0.02 | |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing

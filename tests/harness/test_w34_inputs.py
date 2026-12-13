@@ -103,7 +103,7 @@ def test_bait_fixtures_stay_under_100_kb():
 def test_flow_fixtures_regenerate_to_the_same_bytes_once_inflated(tmp_path):
     written = mff.write(tmp_path)
     assert sorted(written) == sorted(mff.STEMS)
-    assert {p.name for p in FLOW_DATA.iterdir()} == {f"{s}.bam" for s in mff.STEMS}
+    assert {p.name for p in FLOW_DATA.iterdir() if p.is_file()} == {f"{s}.bam" for s in mff.STEMS}
     for stem, path in written.items():
         assert inflated(path) == inflated(FLOW_DATA / f"{stem}.bam"), stem
 
