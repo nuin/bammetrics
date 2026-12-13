@@ -676,3 +676,57 @@ fn probe_files_equal() {
     eprintln!("{compared} probe cases compared");
     assert!(compared > 0 || !root.exists(), "no probe case compared");
 }
+
+#[test]
+fn child_path_keeps_the_directory_for_an_absolute_name() {
+    assert_eq!(
+        child_path(Path::new("out"), "/x/abs/name.design.fasta"),
+        PathBuf::from("out//x/abs/name.design.fasta")
+    );
+    assert_eq!(
+        child_path(Path::new("out"), "d.design.fasta"),
+        PathBuf::from("out/d.design.fasta")
+    );
+}
+
+#[test]
+fn absolute_design_name_stays_under_the_directory() {
+    let dir = scratch("bait-absolute");
+    let (fasta, list) = fixture(&dir, "c1\t100\t300\t+\tt\n");
+    let outside = dir.join("abs");
+    std::fs::create_dir(&outside).expect("dir");
+    let name = format!("DESIGN_NAME={}/name", outside.display());
+    let out = dir.join("out");
+    let opts = options(&fasta, &list, &out, &[&name, "POOL_SIZE=0"]);
+    let error = run(&opts).expect_err("no such directory").to_string();
+    assert!(
+        error.starts_with("htsjdk.samtools.SAMException: Error opening file for writing: file:///"),
+        "{error}"
+    );
+    assert!(
+        error.contains(&format!("/out{}/name.targets.interval_list", outside.display())),
+        "{error}"
+    );
+    assert!(files_in(&outside).is_empty(), "nothing written outside O");
+    assert!(!out.exists(), "the made directory is removed");
+}
+
+#[test]
+fn bait_offset_below_one_is_refused() {
+    let argv = |offset: &str| {
+        let argv = vec![
+            "TARGETS=t".to_owned(),
+            "R=r.fa".to_owned(),
+            "DESIGN_NAME=d".to_owned(),
+            format!("BAIT_OFFSET={offset}"),
+        ];
+        Options::from_invocation(&TOOL.parse(&argv).expect("parses"))
+    };
+    for offset in ["0", "-1", "-80"] {
+        assert_eq!(
+            argv(offset).expect_err("refused").to_string(),
+            format!("BAIT_OFFSET must be at least 1, got {offset}")
+        );
+    }
+    assert!(argv("1").is_ok());
+}

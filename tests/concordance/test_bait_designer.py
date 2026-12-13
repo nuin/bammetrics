@@ -23,7 +23,8 @@ directory replaced, is in bammetrics' standard error): bad primers (each, both),
 the wrong case, targets on an earlier contig, CenteredConstrained before a contig start and past
 a contig end, an empty list
 with the merge, two dictionaries, a missing list, a missing reference, DESIGN_NAME=rel/sub
-without `O`.
+without `O`, an absolute DESIGN_NAME with and without `O` (a file under the directory, as
+`new File(dir, name)` names it).
 
 Where bammetrics differs on purpose (KNOWN_DIFFERENCES.md), checked here: Picard leaves the
 directory it made on a failure, bammetrics none."""
@@ -218,6 +219,17 @@ def test_error(inputs, tmp_path, label, where, extra):
     if not any(a.startswith("DESIGN_NAME=") for a in extra):
         args.append("DESIGN_NAME=d")
     assert_both_fail(tmp_path, label, [*args, *extra])
+
+
+@pytest.mark.parametrize("output", [["O=out"], []], ids=["with_o", "without_o"])
+def test_error_absolute_design_name(tmp_path, output):
+    """An absolute DESIGN_NAME names a file under the directory, as `new File(dir, name)` does,
+    where no directory exists: both fail opening the first file."""
+    name = tmp_path / "abs" / "name"
+    args = [f"T={FIXTURE / 'targets.interval_list'}", f"R={FIXTURE / 'ref.fa'}",
+            f"DESIGN_NAME={name}", "POOL_SIZE=0", *output]
+    assert_both_fail(tmp_path, f"absolute design name {'with' if output else 'without'} O", args)
+    assert not list((tmp_path / "abs").glob("name.*")), "a file outside the directory"
 
 
 def test_values_are_distinct():

@@ -261,6 +261,13 @@ impl Options {
         if !errors.is_empty() {
             return Err(Error::Usage(errors.join("\n")));
         }
+        if layout.bait_offset < 1 {
+            // Picard lays baits at one place forever and runs out of memory.
+            return Err(Error::Usage(format!(
+                "BAIT_OFFSET must be at least 1, got {}",
+                layout.bait_offset
+            )));
+        }
         let directory_given = match inv.get("OUTPUT_DIRECTORY") {
             None | Some("null") => design_name.clone(),
             Some(text) => text.to_owned(),
@@ -583,10 +590,20 @@ impl Staged {
     }
 }
 
+/// `new File(dir, child)`: the child appended after a `/` even when it is
+/// absolute, so `DESIGN_NAME=/x/name` names `dir/x/name`. `Path::join`
+/// would replace `dir` by an absolute child.
+pub fn child_path(dir: &Path, child: &str) -> PathBuf {
+    let mut path = dir.as_os_str().to_owned();
+    path.push("/");
+    path.push(child);
+    PathBuf::from(path)
+}
+
 /// Write the files of `design` into `dir` as one set.
 pub fn write_files(opts: &Options, design: &Design, dir: &Path, inputs: &[PathBuf]) -> Result<()> {
     let name = &opts.design_name;
-    let path = |suffix: &str| dir.join(format!("{name}{suffix}"));
+    let path = |suffix: &str| child_path(dir, &format!("{name}{suffix}"));
     let mut done = Vec::new();
     let mut add = |path: PathBuf,
                    first: bool,

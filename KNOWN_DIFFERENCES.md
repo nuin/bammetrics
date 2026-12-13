@@ -2788,3 +2788,10 @@ gone (D594 to D614). These hold on top of the part 1 section.
   length 20` under every `BASE_QUALITY` stratifier and under `OVERLAPPING_ERROR`, and so does
   the tool (D614).
 - The Picard run with `EXT=/x` is compared by exit code and absent files only.
+
+## BaitDesigner and CollectQualityYieldMetricsFlow (wave W34)
+
+- `BAIT_OFFSET` below 1 is refused before the read. Picard lays baits at one place forever
+  under `Simple`, `FixedOffset` and `CenteredConstrained` (0), and under `CenteredConstrained`
+  (negative), until the JVM runs out of memory. A negative offset under `FixedOffset` or
+  `Simple`, which Picard may complete, is refused too.
