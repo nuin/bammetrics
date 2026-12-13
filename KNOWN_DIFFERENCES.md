@@ -2788,6 +2788,9 @@ gone (D594 to D614). These hold on top of the part 1 section.
   length 20` under every `BASE_QUALITY` stratifier and under `OVERLAPPING_ERROR`, and so does
   the tool (D614).
 - The Picard run with `EXT=/x` is compared by exit code and absent files only.
+- A repeated `NM`, `aD`, `bD`, `cD` or `SA` tag in one record: the tool takes the first. htsjdk
+  5.0.0 may keep another occurrence, so a record with a repeated tag can count differently. No
+  input of the corpus repeats one (D636).
 
 ## BaitDesigner and CollectQualityYieldMetricsFlow (wave W34)
 
@@ -2795,3 +2798,55 @@ gone (D594 to D614). These hold on top of the part 1 section.
   under `Simple`, `FixedOffset` and `CenteredConstrained` (0), and under `CenteredConstrained`
   (negative), until the JVM runs out of memory. A negative offset under `FixedOffset` or
   `Simple`, which Picard may complete, is refused too.
+
+`BaitDesigner` is registry tool 116 and `CollectQualityYieldMetricsFlow` tool 117 in 0.51.0
+(D615 to D647). These hold on top of the line above.
+
+### BaitDesigner (tier A)
+
+- A failed run writes no file and removes the directory it made: the files are one set renamed
+  into place at the end. Picard makes the directory before it reads the targets and leaves it,
+  with the files it wrote before the failure (D623, D637). Owner question 5.
+- No log lines. Picard prints `Starting with N targets.`, `After uniquing`, `Designed and kept`
+  and a `WARN` for a bait with non-synthesizable bases; none is part of a file (D638).
+- Bait numbers in names are grouped as en_US (`#1,000`), and the harness runs Picard under
+  `-Duser.language=en -Duser.country=US`. Picard under another JVM locale groups by that locale
+  (D621, D639).
+- A path that cannot be opened for the first file gives htsjdk's `Error opening file for
+  writing: <uri>`. A later file gives bammetrics' output error where Picard wraps it in its own
+  text. Once the first file opened, the later ones are not reached in practice (D640).
+- `BAIT_OFFSET` below 1 is refused before the read (see above; D642).
+- No bait kept, or `POOL_SIZE=0`: no pool file and no loop. Picard with zero baits spins 2^31
+  empty iterations before it ends, and writes no pool file either (D622).
+- The verb's `-O` is `-o`: the `O` short belongs to the output flag. `OUTPUT_DIRECTORY` keeps
+  `--output-directory` and `OUTPUT_DIRECTORY=`; the Picard face keeps `O=` (D641).
+- `BaitDesigner` is refused in a chain (it reads an interval list and a FASTA, no BAM, D625).
+
+### CollectQualityYieldMetricsFlow (tier D, best effort)
+
+- Picard marks the tool experimental and no public Ultima BAM exists. The tool is held to
+  Picard 3.5.0 on hand-built flow BAMs (13 in `tests/concordance/flow_bams.py`, the fixture
+  `tests/data/flow/flow.bam`), not to a real instrument run. README and
+  `docs/parity_status.md` say "best effort (tier D)" (D632, D643). Owner question 4.
+- A CRAM flow input reaches the tool with `tp` signed, as htsjdk decodes it. No CRAM flow
+  input was probed (D628).
+- Picard's own `insert_size_metrics_test_flow.sam` is compared only when it is present at
+  `tests/corpus/out/flow/picard_test_flow.sam`; the harness never downloads it, and none is
+  committed (D632). Owner question 3.
+- `FLOW_IGNORE_T0_TAG=` and `FLOW_FILL_EMPTY_BINS_VALUE=` are accepted on the Picard face, with
+  the undashed `flow-ignore-t0-tag=` and `flow-fill-empty-bins-value=`; Picard takes the field
+  names `IGNORET0TAG=` and `FILLINGVALUE=` and its kebab flags. The `StringHeader` line prints
+  the first spelling where Picard prints its field name (D627, D644). Header lines are not
+  compared.
+- `mc` below 0 is refused with a bammetrics sentence at the first PF read of that group, and a
+  flow matrix over 2^27 cells (`(mc + 1) x flows`) is refused naming the record and while the
+  key is built. Picard fails deep in the matrix with a `NegativeArraySizeException` or an index
+  error, or allocates until its heap runs out (D645).
+- Flow read groups are decided once per run from the header. Picard keeps them in a static map,
+  so in one JVM a later file reuses the `FO` of an earlier file's read group of the same ID
+  (D646).
+- A non-string `RG` tag gives `java.lang.ClassCastException: the RG tag is not a String`;
+  Picard prints the JVM's longer cast text (D647).
+- `ASSUME_SORTED=false` on an unsorted header: both fail, and the sentences differ (the generic
+  one-pass refusal). The concordance checks the exit code only.
+- No `WARN` lines (D629).

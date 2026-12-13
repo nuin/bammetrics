@@ -4,7 +4,21 @@
 
 ## 0.51.0
 
-Wave W34: BaitDesigner and CollectQualityYieldMetricsFlow (registry tools 116 and 117). Task 1 bumps the version with 115 tools.
+Wave W34: `BaitDesigner` and `CollectQualityYieldMetricsFlow`, registry tools 116 and 117. 117 tools. Decisions D615 to D647 in docs/07.
+
+### Added
+
+- `BaitDesigner` is registry tool 116 (tier A). The Picard face (`bammetrics BaitDesigner T=targets.interval_list DESIGN_NAME=d R=ref.fa O=dir`) writes `D.targets.interval_list`, `D.baits.interval_list`, `D.design_parameters.txt` (25 lines), `D.design.fasta` and, while `POOL_SIZE` is above 0 and a bait was kept, `D.poolN.design.fasta` and `.txt` into `OUTPUT_DIRECTORY` (default `DESIGN_NAME` in the current directory). The three strategies (`CenteredConstrained`, `FixedOffset`, `Simple`) run in Java `int` arithmetic with Picard's end-of-contig behaviour and exception texts; the reference is read forward from a soft-masked FASTA with no `.fai`. The verb is `bait-designer` (`-o DIR`), the Python function `bait_designer` returns one classless row of the 7 statistics. A chain refuses it (it reads no BAM; `chain_positions.rs` 68 steps, 48 refusals).
+- `CollectQualityYieldMetricsFlow` is registry tool 117 (tier D, best effort). One `QualityYieldMetricsFlow` row of 9 columns and, with `INCLUDE_BQ_HISTOGRAM=true`, the `KEY`-keyed histogram of flow qualities and per-cycle mean, median, 25th and 75th percentile. Options `FLOW_IGNORE_T0_TAG` (`IGNORET0TAG`, `--flow-ignore-t0-tag`), `FLOW_FILL_EMPTY_BINS_VALUE` (`FILLINGVALUE`, `--flow-fill-empty-bins-value`), `INCLUDE_SECONDARY_ALIGNMENTS`, `INCLUDE_SUPPLEMENTAL_ALIGNMENTS`, `STOP_AFTER`. The verb is `quality-yield-flow`, the Python function `collect_quality_yield_metrics_flow`. It is a chain tap (`chain_positions.rs` 69 steps, 48 refusals; `.quality_yield_flow_metrics` in `qc`'s file table).
+- `flow/` (`FlowBasedRead`, `baseArrayToKey`, `SeriesStats`, the read group `FO` and `mc`), `java::java_round` (Java 8+ `Math.round`), `fasta_reader` and `extract_sequences::check_dictionary_pair` reused by BaitDesigner.
+- Concordance against Picard 3.5.0 (queue, `-Duser.language=en -Duser.country=US`): `test_bait_designer.py` (36 tests: 21 cases, 14 error cases, 35 Picard runs, 210 files equal whole, no normalization) and `test_collect_quality_yield_metrics_flow.py` (63 passed, 1 skipped: Picard's own test SAM is optional and never downloaded; about 60 Picard JVMs, one per case, exceptions equal on 12 error cases). Inputs from `tests/concordance/bait_inputs.py` and `flow_bams.py` into `tests/corpus/out/{bait,flow}/`, regenerated when a stamp (the script and each corpus file it reads) differs; fixtures `tests/data/bait_designer/` and `tests/data/flow/`.
+- Golden `BAIT_DESIGNER_CASES` (10) and `FLOW_CASES` (9), memgate rows `bait-designer fixture` (8.4 MiB) and `quality-yield-flow fixture` (9.3 MiB), wrappers for 117 tools (261 files, CWL 123), generated R bindings.
+
+### Changed
+
+- Version 0.51.0 (117 tools). `bait_designer.rs` and `bait_designer/` are 1,221 lines apart from tests (735), `quality_yield_flow.rs` and `flow/` 1,149 lines apart from tests (737).
+- W33 parked finding (R9a): the difference for a repeated `NM`, `aD`, `bD`, `cD` or `SA` tag is in KNOWN_DIFFERENCES.md.
+- Differences from Picard in KNOWN_DIFFERENCES.md: a failed BaitDesigner run leaves no file and no made directory, no log lines, `BAIT_OFFSET` below 1 is refused, the en_US locale, `FLOW_IGNORE_T0_TAG=` accepted, Flow is best effort, CRAM flow input unprobed, no static read group cache.
 
 ## 0.50.0
 

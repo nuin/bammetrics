@@ -35,7 +35,7 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | CollectInsertSizeMetrics | Metrics | core | In v0.1 for ALL_READS. Needs levels, widths, options. M | samtools stats IS (partial) |
 | CollectQualityYieldMetrics | Metrics | core | Single-pass counters, no reference. S | fastp, seqkit stats (partial) |
 | CollectQualityYieldMetricsSNVQ | Metrics | core | Shipped in 0.29.0 (wave W11 of docs/07): the Ultima qa/qc/qg/qt tags with the Q20, Q30 and Q40 cascades, the `INCLUDE_BQ_HISTOGRAM` section, a missing tag an error naming the record; a chain tap. S | none |
-| CollectQualityYieldMetricsFlow | Metrics | out | Experimental, Ultima only, needs FlowBasedRead port and flow fixtures. L | none |
+| CollectQualityYieldMetricsFlow | Metrics | core | Experimental, Ultima only. Shipped in wave W34 of docs/07 (0.51.0) as tool 117, best effort (tier D): the `FlowBasedRead` port (`flow/`) equals Picard 3.5.0 on hand-built flow BAMs (49 success cases, 12 error cases); no real Ultima BAM was compared. S | none |
 | QualityScoreDistribution | Metrics | core | About 100 lines of integer counts. S | none |
 | MeanQualityByCycle | Metrics | core | Under 200 lines, one cycle-offset trap. S | FastQC (partial) |
 | CollectBaseDistributionByCycle | Metrics | core | About 150 lines of integer counts. S | FastQC (partial) |
@@ -91,7 +91,7 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | NonNFastaSize | Reference | core | Shipped in 0.30.0 (wave W12 of docs/07): the bases that are not `N` or `n`, read through the `.fai` 1 MiB at a time, `INTERVALS` matched by `@SQ` index as Picard matches them. S | seqkit stats |
 | NormalizeFasta | Reference | core | Shipped in wave W19 of docs/07 (0.37.0): the FASTA rewritten in lines of `LINE_LENGTH`, `TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE` through the `.fai`, `.dict` lengths as Picard reads them, streamed (D296); not a chain step. S | seqkit seq -w |
 | ScatterIntervalsByNs | Reference | core | Shipped in 0.30.0 (wave W12 of docs/07): `ACGTmer` and `Nmer` runs with Picard's merge of short N runs, `OUTPUT_TYPE`, the `.dict` header; the interval list written as it is walked. S | bedtools |
-| BaitDesigner | Reference | out | Legacy bait design. | none |
+| BaitDesigner | Reference | core | Legacy bait design. Shipped in wave W34 of docs/07 (0.51.0) as tool 116: every file equal to Picard 3.5.0's on a soft-masked reference (21 cases, 14 error cases, 35 Picard runs, 210 files equal whole). M | none |
 | FixMateInformation | Read data | core | Shipped in 0.31.0 (wave W13 of docs/07; the record-editing shape `record_edit.rs`; a chain barrier): the mate fields, `MQ`, `MC` and `TLEN` from each mate after a name sort, then `SORT_ORDER`; several inputs merged; the input rewritten in place without `OUTPUT`. S | samtools fixmate -m |
 | SetNmMdAndUqTags | Read data | core | Shipped in 0.27.0 (wave W09 of docs/07, the record-editing shape `record_edit.rs`; a chain transform): `MD`, `NM` and `UQ` from the reference as htsjdk's `SequenceUtil` computes them, `SET_ONLY_UQ`, `IS_BISULFITE_SEQUENCE`. M | samtools calmd |
 | SetNmAndUqTags | Read data | core | Shipped in 0.27.0 (wave W09 of docs/07, the record-editing shape `record_edit.rs`; a chain transform): Picard's deprecated name of SetNmMdAndUqTags, the same options and output. S | samtools calmd |
