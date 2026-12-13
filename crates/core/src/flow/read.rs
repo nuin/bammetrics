@@ -197,13 +197,13 @@ impl FlowRead {
         let tp = signed_bytes(tp_value)?;
         let t0 = t0_phred(field(tags, record, T0)?)?;
         let t0 = t0.filter(|_| !args.ignore_t0_tag);
-        if let Some(t0) = &t0 {
-            if t0.len() != tp.len() {
-                return Err(Error::Metric(format!(
-                    "picard.PicardException: Illegal read len(t0)!=len(qual): {}",
-                    record_name(record)
-                )));
-            }
+        if let Some(t0) = &t0
+            && t0.len() != tp.len()
+        {
+            return Err(Error::Metric(format!(
+                "picard.PicardException: Illegal read len(t0)!=len(qual): {}",
+                record_name(record)
+            )));
         }
         let mut probs = Vec::with_capacity(qualities.len());
         let mut t0_probs = vec![0.0; if t0.is_some() { qualities.len() } else { 0 }];
@@ -229,7 +229,7 @@ impl FlowRead {
             match op {
                 Some(op) => {
                     let op = op?;
-                    Ok(op.kind() == Kind::HardClip && op.len() > 0)
+                    Ok(op.kind() == Kind::HardClip && !op.is_empty())
                 }
                 None => Err(Error::Metric(format!(
                     "java.lang.NullPointerException: Cannot invoke \
@@ -293,10 +293,10 @@ impl FlowRead {
                     }
                 }
             }
-            if run == 0 {
-                if let Some(t0) = t0 {
-                    self.zero_quals(t0, flow, offset, total_min)?;
-                }
+            if run == 0
+                && let Some(t0) = t0
+            {
+                self.zero_quals(t0, flow, offset, total_min)?;
             }
             let mut total_error = 0.0;
             for k in 0..max_hmer {
