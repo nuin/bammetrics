@@ -625,8 +625,16 @@ fn probe_files_equal() {
 fn picard_face_takes_the_legacy_and_the_new_names() {
     let forms: [&[&str]; 3] = [
         &["IGNORET0TAG=true", "FILLINGVALUE=0.001"],
-        &["--flow-ignore-t0-tag", "true", "--flow-fill-empty-bins-value", "0.001"],
-        &["FLOW_IGNORE_T0_TAG=true", "FLOW_FILL_EMPTY_BINS_VALUE=0.001"],
+        &[
+            "--flow-ignore-t0-tag",
+            "true",
+            "--flow-fill-empty-bins-value",
+            "0.001",
+        ],
+        &[
+            "FLOW_IGNORE_T0_TAG=true",
+            "FLOW_FILL_EMPTY_BINS_VALUE=0.001",
+        ],
     ];
     for form in forms {
         let mut all = vec!["I=x.bam".to_owned()];
