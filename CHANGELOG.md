@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.51.0
+
+Wave W34: BaitDesigner and CollectQualityYieldMetricsFlow (registry tools 116 and 117). Task 1 bumps the version with 115 tools.
+
 ## 0.50.0
 
 Wave W33: CollectSamErrorMetrics part 2 (all 32 stratifiers, `FILE_EXTENSION`, the 26 default directives) and registration as tool 115 (verb `sam-error`, Python `collect_sam_error_metrics`). 115 tools. Decisions D594 to D614 in docs/07.
