@@ -704,7 +704,10 @@ fn absolute_design_name_stays_under_the_directory() {
         "{error}"
     );
     assert!(
-        error.contains(&format!("/out{}/name.targets.interval_list", outside.display())),
+        error.contains(&format!(
+            "/out{}/name.targets.interval_list",
+            outside.display()
+        )),
         "{error}"
     );
     assert!(files_in(&outside).is_empty(), "nothing written outside O");
