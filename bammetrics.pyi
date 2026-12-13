@@ -2631,6 +2631,33 @@ def collect_sam_error_metrics(
     OUTPUT.<error>_by_<stratifiers> plus FILE_EXTENSION (the 26 defaults without
     ERROR_METRICS); Python returns one row per file, its path and its rows."""
 
+def bait_designer(
+    targets: _Path,
+    design_name: str,
+    reference_sequence: _Path,
+    *,
+    output_directory: _Path | None = None,
+    left_primer: str | None = None,
+    right_primer: str | None = None,
+    design_strategy: str | None = None,
+    bait_size: int | None = None,
+    minimum_baits_per_target: int | None = None,
+    bait_offset: int | None = None,
+    padding: int | None = None,
+    repeat_tolerance: int | None = None,
+    pool_size: int | None = None,
+    fill_pools: bool | None = None,
+    design_on_target_strand: bool | None = None,
+    merge_nearby_targets: bool | None = None,
+    output_agilent_files: bool | None = None,
+) -> Rows[dict[str, Any]]:
+    """BaitDesigner: designs baits for hybrid selection over the targets of an interval
+    list against the reference and writes DESIGN_NAME.targets.interval_list,
+    .baits.interval_list, .design_parameters.txt, .design.fasta and the pool files into
+    OUTPUT_DIRECTORY (default DESIGN_NAME). Returns one row: TARGET_TERRITORY,
+    TARGET_COUNT, BAIT_TERRITORY, BAIT_COUNT, BAIT_TARGET_TERRITORY_INTERSECTION,
+    ZERO_BAIT_TARGETS and DESIGN_EFFICIENCY."""
+
 # END registry tools
 
 def alignment_summary(

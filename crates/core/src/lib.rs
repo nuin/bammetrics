@@ -11,6 +11,7 @@ pub mod alignment_summary;
 pub mod arrays;
 pub mod artifact_to_oxog;
 pub mod bai;
+pub mod bait_designer;
 pub mod bam_index_stats;
 pub mod bam_raw;
 pub mod bam_to_bfq;

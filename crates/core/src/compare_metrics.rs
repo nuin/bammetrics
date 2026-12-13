@@ -335,6 +335,12 @@ impl JavaFile {
         Self { given, absolute }
     }
 
+    /// `File.toString`: the path as given, repeated `/` collapsed and a
+    /// trailing `/` dropped.
+    pub(crate) fn given(&self) -> &str {
+        &self.given
+    }
+
     /// `Path.toUri`: `file://`, the absolute path percent-encoded, `/` after
     /// a directory.
     pub(crate) fn uri(&self) -> String {

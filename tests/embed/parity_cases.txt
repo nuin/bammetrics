@@ -1,4 +1,4 @@
-# 984 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 993 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -145,6 +145,12 @@ error_add_or_replace_read_groups_input_output
 error_add_or_replace_read_groups_no_rgsm
 error_add_or_replace_read_groups_unknown_order
 error_add_or_replace_read_groups_values
+error_bait_designer_centered_contig_start
+error_bait_designer_empty
+error_bait_designer_missing_targets
+error_bait_designer_primers
+error_bait_designer_reversed
+error_bait_designer_strategy
 error_bam_index_stats_no_index
 error_bam_index_stats_output
 error_bam_to_bfq_missing_directory
@@ -609,6 +615,9 @@ picard_add_or_replace_read_groups_null_id
 picard_alignment_summary
 picard_alignment_summary_reference
 picard_alignment_summary_stdout
+picard_bait_designer
+picard_bait_designer_null_primer
+picard_bait_designer_simple
 picard_bam_index_stats
 picard_bam_index_stats_cram
 picard_bam_to_bfq

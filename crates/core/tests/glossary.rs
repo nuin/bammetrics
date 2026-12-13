@@ -577,6 +577,18 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             out("padded.interval_list"),
         ],
     );
+    // Wave W34: a directory of bait files and no metrics file: the one row
+    // of statistics has no class.
+    args.insert(
+        "BaitDesigner",
+        vec![
+            format!("T={DATA}/bait_designer/targets.interval_list"),
+            format!("R={DATA}/bait_designer/ref.fa"),
+            "DESIGN_NAME=d".to_owned(),
+            "POOL_SIZE=0".to_owned(),
+            out("bait_designer"),
+        ],
+    );
     // Wave W12: tests/data/n_runs.fa of tests/concordance/n_run_refs.py. Both
     // write a file that is no metrics file and return rows without a class.
     args.insert(

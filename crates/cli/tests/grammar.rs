@@ -99,9 +99,14 @@ fn bodies(dir: &Path) -> BTreeMap<String, String> {
         let text =
             String::from_utf8(bytes).unwrap_or_else(|binary| format!("{:?}", binary.into_bytes()));
         // A fingerprint VCF's `##fileDate` is the time it was written.
+        // A BaitDesigner parameters file prints OUTPUT_DIRECTORY as given.
         let body: Vec<&str> = text
             .lines()
-            .filter(|l| !l.starts_with("# ") && !l.starts_with("##fileDate="))
+            .filter(|l| {
+                !l.starts_with("# ")
+                    && !l.starts_with("##fileDate=")
+                    && !l.starts_with("OUTPUT_DIRECTORY=")
+            })
             .collect();
         let name = path
             .file_name()
@@ -927,6 +932,29 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("LINE_LENGTH", "30")),
             picard_outputs: single,
         },
+        // A directory of text files, named by OUTPUT_DIRECTORY (O) on the
+        // Picard face.
+        Case {
+            verb: "bait-designer",
+            class: "BaitDesigner",
+            verb_args: strings(&[
+                "tests/data/bait_designer/targets.interval_list",
+                "--design-name",
+                "d",
+                "-R",
+                "tests/data/bait_designer/ref.fa",
+                "--pool-size",
+                "7",
+            ]),
+            picard_args: strings(&[
+                "T=tests/data/bait_designer/targets.interval_list",
+                "DESIGN_NAME=d",
+                "R=tests/data/bait_designer/ref.fa",
+                "POOL_SIZE=7",
+            ]),
+            option: Some(("BAIT_OFFSET", "60")),
+            picard_outputs: single,
+        },
         Case {
             verb: "extract-sequences",
             class: "ExtractSequences",
@@ -1412,7 +1440,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 115);
+    assert_eq!(classes.len(), 116);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

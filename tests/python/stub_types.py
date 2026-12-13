@@ -48,6 +48,8 @@ def forms(names: list[str]) -> None:
     assert_type(bm.collect_sam_error_metrics("x.bam", output="x", reference_sequence="r.fa",
                                              error_metrics=["null", "ERROR:GC_CONTENT"],
                                              file_extension=".txt"), bm.Rows[dict[str, Any]])
+    assert_type(bm.bait_designer("t.interval_list", "panel", "r.fa", output_directory="out",
+                                 pool_size=0), bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

@@ -390,6 +390,7 @@ table.
 | `check-terminator-block` | CheckTerminatorBlock (a BGZF file: a BAM, a bgzip VCF; its last 64 KiB are read) | `HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` on standard output; exit 100 on `DEFECTIVE` |
 | `validate-sam-file` | ValidateSamFile (a SAM, BAM or CRAM; `--mode`, `--max-output`, `--ignore`, `--ignore-warnings`, `--skip-mate-validation`, `--reference-sequence`, `--is-bisulfite-sequenced`, `--validate-index`, `--index-validation-stringency`) | Picard's report on standard output or to `-o` (`--format picard` only); exit 0 to 3, 255 when Picard throws |
 | `sam-error` | CollectSamErrorMetrics (a coordinate-sorted SAM, BAM or CRAM; `-R` with its `.fai` and `.dict`; `--error-metrics` repeated, `--vcf`, `--intervals`, `--min-mapping-q`, `--min-base-q`, `--prior-q`, `--max-loci`, `--long-homopolymer`, `--location-bin-size`, `--probability`, `--interval-iterator`, `--file-extension`) | `PREFIX.<error>_by_<stratifiers>` plus `--file-extension`, one file per directive; the 26 defaults without `--error-metrics` |
+| `bait-designer` | BaitDesigner (an interval list as the positional or `--targets`; `-R` a FASTA read start to end, a `.dict` beside it must equal the list's; `--design-name` required, `--design-strategy`, `--bait-size`, `--bait-offset`, `--minimum-baits-per-target`, `--padding`, `--repeat-tolerance`, `--pool-size`, `--fill-pools`, `--design-on-target-strand`, `--merge-nearby-targets`, `--output-agilent-files`, `--left-primer`, `--right-primer`) | `-o DIR` (default `NAME` in the current directory): `NAME.targets.interval_list`, `.baits.interval_list`, `.design_parameters.txt`, `.design.fasta`, `.poolN.design.fasta` and `.txt` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -1460,7 +1461,7 @@ before. The rules of the form without `+` follow the list below.
   tool (18 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 68 of the 115 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 68 of the 116 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3902,6 +3903,45 @@ the `StringHeader` lines.
   reference_sequence="ref.fa")` returns one row per file: its path and its rows.
 - A materialized chain step: `bammetrics chain sample.bam -R ref.fa + sam-error`, the files
   under the chain's prefix.
+
+### bait-designer
+
+```bash
+bammetrics bait-designer targets.interval_list -R ref.fa --design-name panel -o out/panel
+bammetrics bait-designer targets.interval_list -R ref.fa --design-name panel --pool-size 0
+bammetrics BaitDesigner T=targets.interval_list R=ref.fa DESIGN_NAME=panel O=out/panel DESIGN_STRATEGY=Simple
+```
+
+Picard 3.5.0's `BaitDesigner`: baits for hybrid selection over the targets of an interval
+list, every file equal to Picard's byte for byte.
+
+- The targets are padded by `--padding`, kept in file order (no sort, duplicates designed
+  twice) and, with `--merge-nearby-targets` (default true), joined to the target before
+  them on the same contig when one design over both needs no more baits; the joined target
+  keeps the first one's name and strand.
+- `--design-strategy` `FixedOffset` (default: at least `--minimum-baits-per-target` baits
+  `--bait-offset` apart, a bait with too many masked bases moved up to 3/4 of the offset),
+  `CenteredConstrained` (baits spread inside the target; one past either contig end fails
+  with Picard's `ArrayIndexOutOfBoundsException` text) or `Simple` (from the target start
+  while a bait fits). A bait with more than `--repeat-tolerance` bases that are not upper
+  case `ACGT` is dropped.
+- `-R` is read start to end and needs no `.fai`; targets on an earlier contig than the one
+  before fail as Picard does. A `.dict` beside it must equal the list's dictionary.
+- Files: `NAME.targets.interval_list` (the list as read), `NAME.baits.interval_list`,
+  `NAME.design_parameters.txt` (Picard's 25 `NAME=value` lines), `NAME.design.fasta`
+  (`--left-primer`, the bases, `--right-primer`; `null` drops a primer), and per
+  `--pool-size` baits (default 55000, 0 for none) `NAME.poolN.design.fasta` and, with
+  `--output-agilent-files`, `NAME.poolN.design.txt`; `--fill-pools` repeats every bait,
+  alternate copies reverse complemented, to fill the first pool. Bait numbers are grouped
+  as en_US groups them (`#1,000`).
+- Without `-o` the directory is `NAME` in the current directory, and the parameters file
+  says so. Every file is renamed into place after the last; a run that fails leaves no
+  file and removes the directory it made (Picard leaves it).
+- Python `bait_designer("targets.interval_list", "panel", "ref.fa",
+  output_directory="out/panel")` returns one row: `TARGET_TERRITORY`, `TARGET_COUNT`,
+  `BAIT_TERRITORY`, `BAIT_COUNT`, `BAIT_TARGET_TERRITORY_INTERSECTION`, `ZERO_BAIT_TARGETS`,
+  `DESIGN_EFFICIENCY`.
+- Not a chain step: it reads no BAM.
 
 ### report
 
