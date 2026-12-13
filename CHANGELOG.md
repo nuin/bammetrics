@@ -4,7 +4,7 @@
 
 ## 0.51.0
 
-Wave W34: `BaitDesigner` and `CollectQualityYieldMetricsFlow`, registry tools 116 and 117. 117 tools. Decisions D615 to D647 in docs/07.
+Wave W34: `BaitDesigner` and `CollectQualityYieldMetricsFlow`, registry tools 116 and 117. 117 tools. Decisions D615 to D653 in docs/07.
 
 ### Added
 

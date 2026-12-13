@@ -2794,13 +2794,8 @@ gone (D594 to D614). These hold on top of the part 1 section.
 
 ## BaitDesigner and CollectQualityYieldMetricsFlow (wave W34)
 
-- `BAIT_OFFSET` below 1 is refused before the read. Picard lays baits at one place forever
-  under `Simple`, `FixedOffset` and `CenteredConstrained` (0), and under `CenteredConstrained`
-  (negative), until the JVM runs out of memory. A negative offset under `FixedOffset` or
-  `Simple`, which Picard may complete, is refused too.
-
 `BaitDesigner` is registry tool 116 and `CollectQualityYieldMetricsFlow` tool 117 in 0.51.0
-(D615 to D647). These hold on top of the line above.
+(D615 to D653). These hold on top of the line above.
 
 ### BaitDesigner (tier A)
 
@@ -2815,7 +2810,10 @@ gone (D594 to D614). These hold on top of the part 1 section.
 - A path that cannot be opened for the first file gives htsjdk's `Error opening file for
   writing: <uri>`. A later file gives bammetrics' output error where Picard wraps it in its own
   text. Once the first file opened, the later ones are not reached in practice (D640).
-- `BAIT_OFFSET` below 1 is refused before the read (see above; D642).
+- `BAIT_OFFSET` below 1 is refused before the read. Picard lays baits at one place forever
+  under `Simple`, `FixedOffset` and `CenteredConstrained` (0), and under `CenteredConstrained`
+  (negative), until the JVM runs out of memory. A negative offset under `FixedOffset` or
+  `Simple`, which Picard may complete, is refused too (D642).
 - No bait kept, or `POOL_SIZE=0`: no pool file and no loop. Picard with zero baits spins 2^31
   empty iterations before it ends, and writes no pool file either (D622).
 - The verb's `-O` is `-o`: the `O` short belongs to the output flag. `OUTPUT_DIRECTORY` keeps
