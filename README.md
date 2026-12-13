@@ -168,7 +168,7 @@ verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
 `split-sam-by-number-of-reads`), a materialized tool (18 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 68 of the 116 (`revert-sam` a
+Every tool that reads a BAM is a step at any position, 69 of the 117 (`revert-sam` a
 transform, `sam-to-fastq` and `sam-to-fastq-with-tags` FASTQ sinks), but seven with a
 reason of their own (`bam-to-bfq` writes chunk files from a file): `build-bam-index`, `sam-format-converter` (`write` does each),
 `compare-s-a-ms`, `check-terminator-block` and `validate-sam-file`, which read whole files, and
@@ -313,6 +313,7 @@ the sizes and a Chrome recipe for a build without the feature.
 | GatherBamFiles (the records of every `INPUT` in order under the first header; BAM inputs block copied as Picard copies them, byte for byte at `COMPRESSION_LEVEL=0`; lists of paths; SAM or CRAM read record by record) | | `gather_bam_files()` |
 | CalculateReadGroupChecksum (the MD5 of the `@RG` records as htsjdk computes it, in `OUTPUT` or `INPUT.read_group_md5`; the header alone is read) | | `calculate_read_group_checksum()` |
 | CollectQualityYieldMetricsSNVQ (read, base and Q20/Q30/Q40 totals, and the same for the SNV qualities of the Ultima `qa`, `qc`, `qg` and `qt` tags, three per called base and four per `N`; `ALTERNATE_QUALITY_ATTRIBUTE`, `INCLUDE_BQ_HISTOGRAM`; a chain tap) | | `collect_quality_yield_metrics_s_n_v_q()` |
+| CollectQualityYieldMetricsFlow (best effort (tier D): read and flow totals of a flow-based BAM (`PL` `ULTIMA` or `LS454` with `FO`, a signed `tp` on every PF record), `PF_FLOWS`, flows at flow quality 20 and 30 and the yield, from Picard's flow matrix (`t0`, `mc`); `IGNORET0TAG`, `FILLINGVALUE`, `INCLUDE_BQ_HISTOGRAM` with the per-cycle quality statistics; held to Picard on hand-built flow BAMs only; a chain tap) | | `collect_quality_yield_metrics_flow()` |
 | CollectUmiPrevalenceMetrics (duplicate sets by their number of distinct `RX` UMIs; Picard's inverted `BQ` filter, `MINIMUM_MQ`, `FILTER_UNPAIRED_READS`; records sorted in duplicate order, spilled to `TMP_DIR`) | | `collect_umi_prevalence_metrics()` |
 | CollectRrbsMetrics (bisulfite conversion at CpG and non-CpG Cs against `REFERENCE`: a summary row per unit and a detail row per CpG site under `METRICS_FILE_PREFIX`; `C_QUALITY_THRESHOLD`, `NEXT_BASE_QUALITY_THRESHOLD`, `MINIMUM_READ_LENGTH`, `MAX_MISMATCH_RATE`, `SEQUENCE_NAMES`; a chain tap) | all four | `collect_rrbs_metrics()` |
 | CreateBafRegressMetricsFile (the text bafRegress prints, one `BafRegressMetrics` row per sample, in `OUTPUT.bafregress_metrics`) | | `create_baf_regress_metrics_file()` |

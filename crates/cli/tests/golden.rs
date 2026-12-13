@@ -405,6 +405,11 @@ fn documented_bait_designer_commands_on_the_fixtures() {
     check(BAIT_DESIGNER_CASES);
 }
 
+#[test]
+fn documented_quality_yield_flow_commands_on_the_fixtures() {
+    check(FLOW_CASES);
+}
+
 /// `make golden` runs this with `--features pdf` and the test below without.
 #[cfg(feature = "pdf")]
 #[test]
@@ -538,6 +543,7 @@ fn case_names_are_unique() {
         .chain(VALIDATE_SAM_CASES)
         .chain(SAM_ERROR_CASES)
         .chain(BAIT_DESIGNER_CASES)
+        .chain(FLOW_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

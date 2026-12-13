@@ -1,0 +1,21 @@
+## argv
+CollectQualityYieldMetricsFlow
+I=tests/data/flow/flow.bam
+O=OUT/flow.txt
+IGNORET0TAG=true
+FILLINGVALUE=0.001
+## exit
+0
+## stdout
+## stderr
+## file flow.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectQualityYieldMetricsFlow INPUT=tests/data/flow/flow.bam OUTPUT=OUT/flow.txt FLOW_IGNORE_T0_TAG=true FLOW_FILL_EMPTY_BINS_VALUE=0.001
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow
+TOTAL_READS	PF_READS	MEAN_PF_READ_NUMBER_OF_FLOWS	PF_FLOWS	PF_Q20_FLOWS	PCT_PF_Q20_FLOWS	PF_Q30_FLOWS	PCT_PF_Q30_FLOWS	PF_Q20_EQUIVALENT_YIELD
+18	17	26	449	364	0.81069	307	0.683742	552
+
+

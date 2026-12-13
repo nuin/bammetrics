@@ -756,6 +756,16 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("ALTERNATE_QUALITY_ATTRIBUTE", "XQ")),
             picard_outputs: single,
         },
+        // The legacy key IGNORET0TAG on the Picard face, the new-syntax
+        // flag on the verb.
+        Case {
+            verb: "quality-yield-flow",
+            class: "CollectQualityYieldMetricsFlow",
+            verb_args: strings(&["tests/data/flow/flow.bam", "--flow-ignore-t0-tag", "true"]),
+            picard_args: strings(&["I=tests/data/flow/flow.bam", "IGNORET0TAG=true"]),
+            option: Some(("FLOW_FILL_EMPTY_BINS_VALUE", "0.001")),
+            picard_outputs: single,
+        },
         Case {
             verb: "umi-prevalence",
             class: "CollectUmiPrevalenceMetrics",
@@ -1440,7 +1450,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 116);
+    assert_eq!(classes.len(), 117);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

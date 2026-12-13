@@ -1508,6 +1508,11 @@ pub const VERBS: &[Verb] = &[
         ignores: &[(Key::Threads, "no record is read")],
         ..verb("bait-designer", "BaitDesigner", Files::Bam)
     },
+    verb(
+        "quality-yield-flow",
+        "CollectQualityYieldMetricsFlow",
+        Files::Single,
+    ),
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

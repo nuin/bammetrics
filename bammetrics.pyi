@@ -2658,6 +2658,25 @@ def bait_designer(
     TARGET_COUNT, BAIT_TERRITORY, BAIT_COUNT, BAIT_TARGET_TERRITORY_INTERSECTION,
     ZERO_BAIT_TARGETS and DESIGN_EFFICIENCY."""
 
+def collect_quality_yield_metrics_flow(
+    input: _Path,
+    *,
+    include_bq_histogram: bool | None = None,
+    include_secondary_alignments: bool | None = None,
+    include_supplemental_alignments: bool | None = None,
+    flow_ignore_t0_tag: bool | None = None,
+    flow_fill_empty_bins_value: float | None = None,
+    stop_after: int | None = None,
+    output: _Path | None = None,
+    validation_stringency: str | None = None,
+    assume_sorted: bool | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectQualityYieldMetricsFlow: one row of read and flow totals of a flow-based
+    (Ultima, LS454) BAM: PF flows, flows at flow quality 20 and 30, and the yield;
+    INCLUDE_BQ_HISTOGRAM adds the flow quality histogram and the per-cycle quality
+    statistics. Best effort (tier D)."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2950,6 +2969,7 @@ _StepVerb = Literal[
     "sam_to_fastq",
     "sam_to_fastq_with_tags",
     "sam_error",
+    "quality_yield_flow",
     "write",
     "qc",
 ]

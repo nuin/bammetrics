@@ -2415,6 +2415,23 @@ pub const BAIT_DESIGNER_CASES: &[Case] = &[
     case!("error_bait_designer_missing_targets", "BaitDesigner", "T=tests/data/bait_designer/nope.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d"),
 ];
 
+/// Wave W34: `CollectQualityYieldMetricsFlow` on the flow fixtures of
+/// tests/data/make_flow_fixtures.py: the Picard face with its options and the
+/// legacy keys, the verb, a chain tap, and three errors (a record without
+/// `RG`, a read group that is not a flow platform, `tp` as `B:C`).
+#[rustfmt::skip]
+pub const FLOW_CASES: &[Case] = &[
+    case!("picard_quality_yield_flow", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/flow.bam", "O=OUT/flow.txt"),
+    case!("picard_quality_yield_flow_histogram", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/flow.bam", "O=OUT/flow.txt", "INCLUDE_BQ_HISTOGRAM=true"),
+    case!("picard_quality_yield_flow_legacy_keys", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/flow.bam", "O=OUT/flow.txt", "IGNORET0TAG=true", "FILLINGVALUE=0.001"),
+    case!("picard_quality_yield_flow_stop_after", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/flow.bam", "O=OUT/flow.txt", "STOP_AFTER=3"),
+    case!("verb_quality_yield_flow", "quality-yield-flow", "tests/data/flow/flow.bam", "-o", "OUT/f.txt", "--include-bq-histogram", "--format", "picard,json"),
+    case!("chain_quality_yield_flow", "chain", "tests/data/flow/flow.bam", "-o", "OUT/c", "+", "quality-yield-flow"),
+    case!("error_quality_yield_flow_no_read_group", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/norg.bam", "O=OUT/flow.txt"),
+    case!("error_quality_yield_flow_not_flow", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/illumina.bam", "O=OUT/flow.txt"),
+    case!("error_quality_yield_flow_tp_unsigned", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/tpunsigned.bam", "O=OUT/flow.txt"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3340,6 +3357,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         VALIDATE_SAM_CASES,
         SAM_ERROR_CASES,
         BAIT_DESIGNER_CASES,
+        FLOW_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

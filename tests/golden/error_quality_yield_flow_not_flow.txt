@@ -1,0 +1,9 @@
+## argv
+CollectQualityYieldMetricsFlow
+I=tests/data/flow/illumina.bam
+O=OUT/flow.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: picard.PicardException: Reads should originate from a flow based platform

@@ -528,6 +528,16 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             "INCLUDE_BQ_HISTOGRAM=true".to_owned(),
         ],
     );
+    // The flow fixture: two flow read groups, every record kind; the
+    // histogram adds its labels.
+    args.insert(
+        "CollectQualityYieldMetricsFlow",
+        vec![
+            format!("I={DATA}/flow/flow.bam"),
+            out("quality_yield_flow"),
+            "INCLUDE_BQ_HISTOGRAM=true".to_owned(),
+        ],
+    );
     // The UMI fixture carries RX, BQ and MC on its pairs.
     args.insert(
         "CollectUmiPrevalenceMetrics",
