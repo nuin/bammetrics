@@ -9,7 +9,15 @@ use crate::error::{Error, Result};
 /// with Picard's `periodGuard` text. The key ends at the flow that reads the
 /// last base, so its last entry is never 0. An empty flow order fails as
 /// Java's `%` by zero does.
-pub fn base_array_to_key(bases: &[u8], flow_order: &[u8]) -> Result<Vec<i32>> {
+///
+/// The key stops at `max_len + 1` entries and returns `Ok(None)` past
+/// `max_len`: a key may reach bases times the period, so a long flow order
+/// and a long read would otherwise allocate without a cap.
+pub fn base_array_to_key(
+    bases: &[u8],
+    flow_order: &[u8],
+    max_len: usize,
+) -> Result<Option<Vec<i32>>> {
     let period = flow_order.len();
     let mut key = Vec::new();
     let mut loc = 0;
@@ -43,7 +51,10 @@ pub fn base_array_to_key(bases: &[u8], flow_order: &[u8]) -> Result<Vec<i32>> {
             key.push(count);
             guard = 0;
         }
+        if key.len() > max_len {
+            return Ok(None);
+        }
         flow += 1;
     }
-    Ok(key)
+    Ok(Some(key))
 }

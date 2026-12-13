@@ -176,18 +176,17 @@ impl FlowRead {
             ));
         };
         let bases: Vec<u8> = record.sequence().iter().collect();
-        let key = base_array_to_key(&bases, flow_order)?;
         let rows = max_hmer + 1;
-        if rows.saturating_mul(key.len()) > MAX_MATRIX_CELLS {
+        let max_flows = MAX_MATRIX_CELLS / rows;
+        let Some(key) = base_array_to_key(&bases, flow_order, max_flows)? else {
             return Err(Error::Metric(format!(
-                "record {}: a flow matrix of {rows} x {} cells is over the limit of {} \
-                 (read group mc:{})",
+                "record {}: a flow matrix of {rows} x more than {max_flows} cells is over the \
+                 limit of {} (read group mc:{})",
                 record_name(record),
-                key.len(),
                 MAX_MATRIX_CELLS,
                 group.max_class
             )));
-        }
+        };
         let mut read = FlowRead {
             matrix: vec![per_hmer_min; rows * key.len()],
             key,

@@ -142,32 +142,97 @@ fn run(opts: &Options, records: &[bam::Record]) -> Result<Report> {
 fn key_n_extends_run() {
     // TGCA: the N joins the T run; G reads nothing, then C and A.
     assert_eq!(
-        base_array_to_key(b"TTNCA", b"TGCA").expect("key"),
+        base_array_to_key(b"TTNCA", b"TGCA", usize::MAX)
+            .expect("key")
+            .expect("under cap"),
         [3, 0, 1, 1]
     );
     // A leading N is read by the first flow.
-    assert_eq!(base_array_to_key(b"NG", b"TGCA").expect("key"), [1, 1]);
     assert_eq!(
-        base_array_to_key(b"GGAAT", b"TGCA").expect("key"),
+        base_array_to_key(b"NG", b"TGCA", usize::MAX)
+            .expect("key")
+            .expect("under cap"),
+        [1, 1]
+    );
+    assert_eq!(
+        base_array_to_key(b"GGAAT", b"TGCA", usize::MAX)
+            .expect("key")
+            .expect("under cap"),
         [0, 2, 0, 2, 1]
     );
 }
 
 #[test]
 fn key_ends_at_nonzero_flow() {
-    let key = base_array_to_key(b"AC", b"TGCA").expect("key");
+    let key = base_array_to_key(b"AC", b"TGCA", usize::MAX)
+        .expect("key")
+        .expect("under cap");
     assert_eq!(key, [0, 0, 0, 1, 0, 0, 1]);
     assert_ne!(*key.last().expect("last"), 0);
-    assert!(base_array_to_key(b"", b"TGCA").expect("key").is_empty());
+    assert!(
+        base_array_to_key(b"", b"TGCA", usize::MAX)
+            .expect("key")
+            .expect("under cap")
+            .is_empty()
+    );
 }
 
 #[test]
 fn key_period_guard_text() {
     assert_eq!(
-        message(base_array_to_key(b"TTGACC", b"TGC")),
+        message(base_array_to_key(b"TTGACC", b"TGC", usize::MAX)),
         "picard.PicardException: baseArrayToKey periodGuard tripped, on TTGACC, flowOrder: TGC \
          This probably indicates the presence of a base (value) in the sequence that is not \
          included in the provided flow order"
+    );
+}
+
+#[test]
+fn key_stops_past_its_cap() {
+    // A flow order of 100,000 bases with A and T at its two ends: each
+    // alternating base adds about 100,000 entries, so 1,000 bases would
+    // ask for about 1e8. The key gives up after 1,001.
+    let mut order = vec![b'C'; 100_000];
+    order[0] = b'A';
+    order[99_999] = b'T';
+    let bases: Vec<u8> = b"AT".iter().copied().cycle().take(1_000).collect();
+    assert!(
+        base_array_to_key(&bases, &order, 1_000)
+            .expect("key")
+            .is_none()
+    );
+    // At the exact length the key is returned whole.
+    let key = base_array_to_key(b"AC", b"TGCA", 7)
+        .expect("key")
+        .expect("under cap");
+    assert_eq!(key.len(), 7);
+    assert!(base_array_to_key(b"AC", b"TGCA", 6).expect("key").is_none());
+}
+
+#[test]
+fn hostile_flow_order_refused_before_the_key_grows() {
+    // FO of 100,000 flows with A first and T last, mc 12 (13 rows): a read
+    // of 2,000 alternating A and T bases would need about 2e8 key entries
+    // and 2.6e9 matrix cells. The key stops past 2^27 / 13 entries.
+    let mut order = vec![b'C'; 100_000];
+    order[0] = b'A';
+    order[99_999] = b'T';
+    let bases: Vec<u8> = b"AT".iter().copied().cycle().take(2_000).collect();
+    let r = record(&bases, &Spec::new(bases.len()));
+    let text = message(FlowRead::new(
+        &r,
+        &tags_of(&r),
+        &group(&order, 12),
+        &FlowArgs::default(),
+    ));
+    assert_eq!(
+        text,
+        format!(
+            "record r1: a flow matrix of 13 x more than {} cells is over the limit of {} \
+             (read group mc:12)",
+            MAX_MATRIX_CELLS / 13,
+            MAX_MATRIX_CELLS
+        )
     );
 }
 
