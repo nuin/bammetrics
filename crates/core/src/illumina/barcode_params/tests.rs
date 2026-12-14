@@ -234,6 +234,37 @@ fn params_caps() {
     assert!(message(parse_input_file(&many, 1)).contains("more than 100000 barcodes"));
 }
 
+/// A forged list whose rows repeat one null barcode line of 1 KiB, or one
+/// barcode, stops at MAX_MESSAGE_BYTES of messages: the gzip form holds
+/// 20 MiB of text in a few kilobytes.
+#[test]
+fn params_message_cap() {
+    let dir = scratch("message_cap");
+    let line = format!("\t{}\n", "x".repeat(1 << 10));
+    let rows = (MAX_MESSAGE_BYTES >> 10) + (4 << 10);
+    let mut text = String::from("barcode\tbarcode_name\n");
+    text.push_str(&line.repeat(rows));
+    let gz = dir.join("null.txt.gz");
+    gzip(&gz, &text);
+    assert!(fs::metadata(&gz).expect("size").len() < (1 << 20));
+    assert!(
+        message(parse_input_file(&gz, 1))
+            .contains("more than 16777216 bytes of barcode validation messages")
+    );
+    let repeats = MAX_MESSAGE_BYTES / 40 + 1;
+    let mut text = String::from("barcode\n");
+    text.push_str(&"ACGT\n".repeat(repeats));
+    let plain = file(&dir, "repeats.txt", &text);
+    assert!(
+        message(parse_input_file(&plain, 1))
+            .contains("more than 16777216 bytes of barcode validation messages")
+    );
+    let small = file(&dir, "small.txt", "barcode\nACGT\nACGT\n");
+    let (kept, messages) = parse_input_file(&small, 1).expect("two rows");
+    assert_eq!(kept.len(), 1);
+    assert_eq!(messages.len(), 1);
+}
+
 /// `BarcodeFileReader`: space and tab split, an empty field, `#` and empty
 /// lines skipped, gzip by name.
 #[test]

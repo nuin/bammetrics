@@ -16,8 +16,8 @@
 //! that is no comment, so an empty line after a row stands in for it.
 //!
 //! Caps (R30): a line of at most [`MAX_LINE_BYTES`], at most
-//! [`MAX_COLUMNS`] fields, at most [`MAX_BARCODES`] barcodes kept. A file
-//! is never read whole.
+//! [`MAX_COLUMNS`] fields, at most [`MAX_BARCODES`] barcodes kept, at most
+//! [`MAX_MESSAGE_BYTES`] of validation messages. A file is never read whole.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -33,6 +33,10 @@ pub const MAX_LINE_BYTES: usize = 1 << 20;
 pub const MAX_COLUMNS: usize = 1_000;
 /// The most barcodes kept from one barcode list.
 pub const MAX_BARCODES: usize = 100_000;
+/// The most bytes of validation messages kept from one barcode list: a
+/// null barcode message holds its whole line, and repeated rows add one
+/// message each, so a compressed list could otherwise hold gigabytes.
+pub const MAX_MESSAGE_BYTES: usize = 16 << 20;
 
 /// `ExtractBarcodesProgram` column names.
 const BARCODE_NAME_COLUMN: &str = "barcode_name";
@@ -446,7 +450,7 @@ pub fn parse_input_file(
 ) -> Result<(Vec<BarcodeRow>, Vec<String>)> {
     let mut file = TabbedFile::open(path)?;
     let shown = java_path(path);
-    let mut messages = Vec::new();
+    let mut messages = Messages::default();
     let mut valid = Vec::new();
     for label in file.column_labels()? {
         let label = label.ok_or_else(|| {
@@ -462,10 +466,13 @@ pub fn parse_input_file(
         }
     }
     if barcode_reads != valid.len() {
-        messages.push(format!(
-            "Expected {barcode_reads} valid barcode columns, but found {}",
-            valid.join(",")
-        ));
+        messages.push(
+            format!(
+                "Expected {barcode_reads} valid barcode columns, but found {}",
+                valid.join(",")
+            ),
+            &file,
+        )?;
     }
     valid.sort_by(|s, t| {
         let a = s.encode_utf16().count();
@@ -494,10 +501,13 @@ pub fn parse_input_file(
             };
             match file.field(&row, &header)? {
                 None => {
-                    messages.push(format!(
-                        "Null barcode in column {header} of row: {}",
-                        row.line.as_deref().unwrap_or("null")
-                    ));
+                    messages.push(
+                        format!(
+                            "Null barcode in column {header} of row: {}",
+                            row.line.as_deref().unwrap_or("null")
+                        ),
+                        &file,
+                    )?;
                     parts.push(String::new());
                 }
                 Some(field) => {
@@ -516,9 +526,10 @@ pub fn parse_input_file(
             continue;
         }
         if !seen.insert(display.clone()) {
-            messages.push(format!(
-                "Barcode {display} specified more than once in {shown}"
-            ));
+            messages.push(
+                format!("Barcode {display} specified more than once in {shown}"),
+                &file,
+            )?;
         }
         let name = if has_name {
             file.field(&row, BARCODE_NAME_COLUMN)?.map(str::to_owned)
@@ -551,7 +562,29 @@ pub fn parse_input_file(
             }
         }
     }
-    Ok((rows, messages))
+    Ok((rows, messages.list))
+}
+
+/// The validation messages of one barcode list, at most
+/// [`MAX_MESSAGE_BYTES`] of text.
+#[derive(Default)]
+struct Messages {
+    list: Vec<String>,
+    bytes: usize,
+}
+
+impl Messages {
+    fn push(&mut self, message: String, file: &TabbedFile) -> Result<()> {
+        self.bytes += message.len();
+        if self.bytes > MAX_MESSAGE_BYTES {
+            return Err(named(format!(
+                "{} holds more than {MAX_MESSAGE_BYTES} bytes of barcode validation messages",
+                file.file_name()
+            )));
+        }
+        self.list.push(message);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
