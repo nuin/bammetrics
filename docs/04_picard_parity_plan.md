@@ -119,13 +119,13 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | SplitSamByLibrary | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, the fan-out writer `split_sam.rs`; a chain split): one BAM or SAM text per library, `unknown` for the rest, Picard's safe names and exit 2 without a library; a CRAM input exits 2 (docs/07 D58, D213). S | samtools split |
 | SplitSamByNumberOfReads | Read data | core | Shipped in 0.28.0 (wave W10 of docs/07, the fan-out writer `split_sam.rs`; a chain split with `TOTAL_READS_IN_INPUT`): files of about one size, a run of one name never cut, `shard_0001` names. S | samtools split |
 | ViewSam | Diagnostics | core | Prints the header and the records as htsjdk writes SAM text. Shipped in 0.23.0 (wave W05 of docs/07) with the SAM text reader and writer. S | samtools view |
-| CollectHiSeqXPfFailMetrics | Diagnostics | out | Needs basecall directory. | none |
+| CollectHiSeqXPfFailMetrics | Diagnostics | core | Shipped in wave W35 of docs/07 (0.52.0) as tool 120: read 0 of `24T` from BCL (EAMSS), gzip BCL or CBCL classified per tile, both files equal to Picard 3.5.0's (39 tests, 40 Picard runs, the nf-core NovaSeq and MiSeq runs included); `PROB_EXPLICIT_READS` between 0 and 1 is best effort (a seeded sample); exit 4 when a tile fails; no chain step. | none |
 | CrosscheckReadGroupFingerprints | Diagnostics | core | Shipped in wave W27 of docs/07 (0.44.0) as the deprecated alias of CrosscheckFingerprints with its three own options; `CROSSCHECK_SAMPLES` and `CROSSCHECK_LIBRARIES` write the LOD matrix as `OUTPUT` (D470). | CrosscheckFingerprints |
 | ConvertHaplotypeDatabaseToVcf | Diagnostics | core | Shipped in wave W26 of docs/07 (0.43.0) over `haplotype_map.rs`: the text or VCF map written as Picard's VCF form, whole files equal; no chain step. S | none |
 | LiftOverHaplotypeMap | Diagnostics | core | Shipped in wave W26 of docs/07 (0.43.0): a map lifted through a UCSC chain onto a dictionary, exit 101 when a SNP does not lift, whole files equal; no chain step. S | none |
-| CheckIlluminaDirectory | Base calling | out | Reads BCL folders. | none |
+| CheckIlluminaDirectory | Base calling | core | Shipped in wave W35 of docs/07 (0.52.0) as tool 119: Picard's log lines, exit code and `./errors.count` equal on BCL, gzip BCL and CBCL folders (43 tests, 44 Picard runs); `FAKE_FILES` and `LINK_LOCS` true refused; no chain step. | none |
 | CollectIlluminaBasecallingMetrics | Base calling | out | Reads BCL. | bcl-convert reports |
-| CollectIlluminaLaneMetrics | Base calling | out | Reads InterOp. | Illumina InterOp |
+| CollectIlluminaLaneMetrics | Base calling | core | Shipped in wave W35 of docs/07 (0.52.0) as tool 118: both files equal to Picard 3.5.0's from TileMetricsOut v2 and v3 and EmpiricalPhasing (27 tests, 25 Picard runs); no chain step. | Illumina InterOp |
 | ExtractIlluminaBarcodes | Base calling | out | Demultiplexing. | bcl-convert |
 | IlluminaBasecallsToFastq | Base calling | out | BCL conversion. | bcl-convert |
 | IlluminaBasecallsToSam | Base calling | out | BCL conversion. | bcl-convert |

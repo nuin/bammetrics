@@ -2848,3 +2848,91 @@ gone (D594 to D614). These hold on top of the part 1 section.
 - `ASSUME_SORTED=false` on an unsorted header: both fail, and the sentences differ (the generic
   one-pass refusal). The concordance checks the exit code only.
 - No `WARN` lines (D629).
+
+## Illumina run-folder tools (wave W35)
+
+`CollectIlluminaLaneMetrics` is registry tool 118, `CheckIlluminaDirectory` tool 119 and
+`CollectHiSeqXPfFailMetrics` tool 120 in 0.52.0 (D654 to D691). These hold on top of the lines
+above. The tools are tier A on the fetched Picard 3.5.0 and nf-core run folders and on synthetic
+folders, except where a line says best effort.
+
+### Best effort
+
+- Multi-tile (NextSeq, iSeq `.bcl.bgzf`, `.bci`) layouts are detected as Picard detects them and
+  verified with Picard's texts, and a lane whose chosen format is multi-tile fails with
+  `bammetrics: multi-tile (NextSeq) run folders are not supported: <lane dir>`. No fixture
+  exists and no record is decoded (D656, D677). Owner question 5.
+- `PROB_EXPLICIT_READS` strictly between 0 and 1 draws from a `java.util.Random` seeded with the
+  tile number, one draw per PF-fail read. Picard's generator is unseeded, so the detailed file
+  holds a different subset of the same rows. The summary file, and the detailed file at 0 and 1,
+  equal Picard's (D665). Owner question 4.
+
+### All three tools
+
+- Directory listings are sorted by file name bytes before use; Picard takes the order the file
+  system gives. The unmatched-types set and the parser map that names a failing parser take enum
+  order; Picard's follow identity hashes. A message that lists two or more missing data types, or
+  names the failing parser of a folder with two faults, can differ in order (D667).
+- Where Picard throws a `NullPointerException`, `BufferUnderflowException`,
+  `NegativeArraySizeException`, `ArrayIndexOutOfBoundsException` or `NoSuchElementException` on a
+  hostile or odd input (a TileMetricsOut version other than 2 or 3, a short CBCL header, a filter
+  or position file shorter than the BCL clusters, a v3 tile with no phasing entry), bammetrics
+  fails with a `bammetrics: ` sentence and the same exit code. The JDK's own texts are kept only
+  for the RunInfo attribute and `B=BaseCalls`, which a probe read (D664, D679).
+- `RunInfo.xml` is read by a hand reader under 16 MiB and 1,000 `Read` elements. A `<!DOCTYPE`
+  is refused, where Picard's parser would load an external DTD, and malformed XML gets one
+  sentence with its line number (D662).
+- Every count in a header is checked against the file or a constant before it allocates: 22
+  caps (D671), each a `bammetrics: ` error. A forged header that Picard would try to allocate for
+  fails here at once.
+- `.bz2` position files are refused. `_pos.txt` is a whitespace split with blank lines skipped;
+  htsjdk's comment handling and the file name in its messages were not read from source (D678).
+- The CBCL readers keep the order of Picard's faults except where two meet: the headers, then
+  the filter and `s.locs`, then each cycle. A gzip BCL that inflates past its header count fails;
+  Picard reads that first cycle whole (D680).
+
+### CollectIlluminaLaneMetrics
+
+- Both files are computed before either is written; a failure while the phasing file is made
+  leaves no lane file. Picard writes the lane file first and leaves it (D660).
+- No log lines: not `Writing N lane metrics to ...`, not the LENIENT warning, not the
+  version-mismatch error (D663). Owner question 6.
+- A bad `READ_STRUCTURE` prints the `ReadStructure` message; Picard's argument parser prints
+  `Problem constructing ReadStructure from the string`. Both exit 1 (D684).
+- Three template reads, a v3 tile in no phasing file and a TileMetricsOut version 4 are
+  bammetrics sentences where Picard throws (`Expected a single element in [TilePhasingValue@...]`
+  with identity hashes, two null-pointer exceptions); exit 1 in both (D664).
+- The verb spells `OUTPUT_PREFIX` as `--output-prefix`; its `-O` is the output directory. The
+  Picard face keeps `O=` as the prefix (D682).
+
+### CheckIlluminaDirectory
+
+- `FAKE_FILES=true` and `LINK_LOCS=true` write into the run folder and are refused before any
+  read. `L=0` and an unknown `DT` are usage errors. The exit code is 1 on the Picard face, as in
+  Picard, and 2 on the verb (D659, D683). Owner question 2.
+- `./errors.count` is written in the working directory by the verb and Python faces too, through
+  a temporary file and a rename. A write failure logs Picard's ERROR line and keeps exit 1
+  (D658). Owner question 3.
+- A CBCL lane's headers are read once and reused for every tile; Picard reads them per tile. The
+  log lines repeat per tile as Picard prints them (D685).
+- The verb prints `bammetrics check-illumina-directory: <message>` lines; the Picard face prints
+  Picard's lines without the timestamp.
+- Picard's size check of a CBCL lane uses the size of the last header it read for every file, so a
+  valid folder whose surfaces hold unequal tile counts fails with `is not the expected size`.
+  The check copies this (D675).
+
+### CollectHiSeqXPfFailMetrics
+
+- No `Processing with`, `Extracting` or `Processed` lines. When a tile fails, the output is
+  Picard's `Error processing tile N` line, one `bammetrics: tile N: <cause>` line in place of
+  the stack trace, and Picard's `Abandoning metrics calculation` line, then exit 4 and no file.
+  Python raises with the causes (D688).
+- Exit 2 (a pool failure) is unreachable here.
+- A gzip BCL cycle shorter than the first fails the tile with `<file> holds N clusters, the first
+  cycle holds M`. Picard reuses the stale bytes and exits 0 (D666).
+- `N_CYCLES` is validated (`< 0` fails) and otherwise ignored: the read structure is always
+  `24T`, as in Picard. `NUM_PROCESSORS` runs at most one thread per tile, and a pool of 0 or less
+  is a named error where Picard throws with no message. The verb's `--threads` is ignored with a
+  note (D689).
+- A CBCL lane's `s.locs` is read once for the lane; Picard reads it per tile (D687).
+- `MISALIGNED` is unreachable, as in Picard: the decoder writes `N` and the tool counts `.`.

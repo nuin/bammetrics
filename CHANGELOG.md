@@ -4,7 +4,23 @@
 
 ## 0.52.0
 
-Wave W35: the Illumina run-folder readers (BCL, CBCL, filter, locs, clocs, RunInfo.xml, InterOp) and CheckIlluminaDirectory, CollectIlluminaLaneMetrics and CollectHiSeqXPfFailMetrics (registry tools 118 to 120). Task 1 bumps the version with 117 tools.
+Wave W35: the Illumina run-folder readers (`crates/core/src/illumina/`) and `CollectIlluminaLaneMetrics`, `CheckIlluminaDirectory` and `CollectHiSeqXPfFailMetrics`, registry tools 118 to 120. 120 tools. Decisions D654 to D691 in docs/07.
+
+### Added
+
+- `CollectIlluminaLaneMetrics` is registry tool 118 (tier A). `OUTPUT_DIRECTORY/<OUTPUT_PREFIX>.illumina_lane_metrics<FILE_EXTENSION>` (one `CLUSTER_DENSITY`, `LANE` row per lane) and `.illumina_phasing_metrics` (per lane `FIRST` and `SECOND` with `PHASING_APPLIED` and `PREPHASING_APPLIED`) from `InterOp/TileMetricsOut.bin` (version 2 or 3) and, for version 3, the `EmpiricalPhasingMetricsOut.bin` files; `READ_STRUCTURE` or `RunInfo.xml`. Lanes and tiles come out in Java `HashMap` order, the arithmetic is Java `float` with `Math.ulp`, and the two files are written as one set. The verb is `illumina-lane` (`-o DIR`, `--output-prefix`), the Python function `collect_illumina_lane_metrics`.
+- `CheckIlluminaDirectory` is registry tool 119 (tier A). Picard's log lines (no timestamp), exit 0 or 1, and `./errors.count` after a failed BCL-path check; a CBCL lane is checked against the sizes in its headers. One classless `LANE`, `ERRORS` row per lane for Python. `FAKE_FILES=true` and `LINK_LOCS=true` are refused. The verb is `check-illumina-directory`, the Python function `check_illumina_directory`.
+- `CollectHiSeqXPfFailMetrics` is registry tool 120 (tier A for `PROB_EXPLICIT_READS` 0 and 1, best effort between). `OUTPUT.pffail_summary_metrics` (the `All` row, then each tile) and, with `PROB_EXPLICIT_READS` above 0, `OUTPUT.pffail_detailed_metrics`; read 0 of `24T` decoded from BCL (with EAMSS), gzip BCL or CBCL (every cluster PF), positions from `s.locs`, per-tile `.locs`, `.clocs` or `_pos.txt`; exit 4 with Picard's ERROR line when a tile fails. The verb is `hi-seq-x-pf-fail`, the Python function `collect_hi_seq_x_pf_fail_metrics`.
+- The readers: `illumina.rs` and `illumina/` (BCL, gzip BCL, CBCL, `.filter`, `.locs`, `.clocs`, `_pos.txt`, RunInfo.xml by a hand XML reader, TileMetricsOut and EmpiricalPhasing, the file-name utilities that choose a format as `IlluminaFileUtil` does, multi-tile layouts detected and refused), each count checked against the file or a constant before it allocates (22 caps; 21 have a forged-header test, the directory listing cap needs a million files).
+- None of the three is a chain step (`chain_positions.rs` 69 steps, 51 refusals, `reads no BAM`). Wrappers: the three verbs are in `[excluded]` of `tools/wrappers/verbs.toml` (116 of the 120 tools are wrapped); R bindings regenerated.
+- Concordance against Picard 3.5.0 (queue, `-Duser.language=en -Duser.country=US`): `test_collect_illumina_lane_metrics.py` (27 tests, 25 Picard runs, 9 error runs), `test_check_illumina_directory.py` (43 tests, 44 Picard runs) and `test_collect_hi_seq_x_pf_fail_metrics.py` (39 tests, 40 Picard runs, 16 error runs); every file whole, the check's log lines and both `errors.count` files. Inputs: the Picard 3.5.0 and nf-core run folders (`tests/data/illumina`, 743 files, 251,192 bytes, pinned by SHA-256 in `tests/data/make_illumina_fixtures.py`; the real NovaSeq CBCL run and the nf-core MiSeq run from `~/.cache/bammetrics/`, skipped when absent) and synthetic folders from `tests/concordance/run_folder.py` written by `tests/concordance/illumina_inputs.py`.
+- Golden `ILLUMINA_LANE_CASES` (9), `CHECK_ILLUMINA_CASES` (11) and `HISEQX_PF_FAIL_CASES` (10), 1,526 record files; memgate rows `illumina-lane fixture` (8.75 MiB), `check-illumina-directory fixture` (9.61 MiB), `hi-seq-x-pf-fail fixture` (10.53 MiB), `check-illumina-directory cbcl scale` (104.20 MiB) and `hi-seq-x-pf-fail novaseq scale` (235.25 MiB, 3,405,706 clusters).
+
+### Changed
+
+- Version 0.52.0 (120 tools). `illumina.rs` and `illumina/` are 3,155 lines apart from tests (1,576), `illumina_lane_metrics.rs` 591 (370), `check_illumina_directory.rs` 550 (300), `hiseqx_pf_fail_metrics.rs` 843 (362).
+- The verb short `-O` is dropped from any row `-o` already spells whenever the verb's `-o` fills an option other than `OUTPUT` (`illumina-lane`, `bam-to-bfq`, `bait-designer`, the split tools): the golden listings did not change for the others.
+- Differences from Picard in KNOWN_DIFFERENCES.md: multi-tile (NextSeq) layouts refused, `./errors.count` on every face, `FAKE_FILES` and `LINK_LOCS` refused, no log lines from the lane and HiSeqX tools, named errors for Java runtime exceptions, DOCTYPE and XML error texts, seeded sampling between 0 and 1, exit 2 unreachable, sorted directory listings and enum-ordered identity-hash sets.
 
 ## 0.51.0
 
