@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.53.0
+
+Wave W36: the barcode matcher, ExtractIlluminaBarcodes and CollectIlluminaBasecallingMetrics (registry tools 121 and 122). Task 1 bumps the version with 120 tools.
+
 ## 0.52.0
 
 Wave W35: the Illumina run-folder readers (`crates/core/src/illumina/`) and `CollectIlluminaLaneMetrics`, `CheckIlluminaDirectory` and `CollectHiSeqXPfFailMetrics`, registry tools 118 to 120. 120 tools. Decisions D654 to D691 in docs/07.
