@@ -40172,7 +40172,10 @@ json
       "reads_stdin": false,
       "files": "prefix",
       "writes": "metrics file",
-      "extensions": [],
+      "extensions": [
+        ".pffail_summary_metrics",
+        ".pffail_detailed_metrics"
+      ],
       "chain_role": "none",
       "options": [
         {

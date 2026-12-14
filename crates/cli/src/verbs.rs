@@ -1970,6 +1970,10 @@ impl Verb {
                 rrbs_metrics::SUMMARY_EXTENSION,
                 rrbs_metrics::DETAIL_EXTENSION,
             ]),
+            "CollectHiSeqXPfFailMetrics" => vec![
+                hiseqx_pf_fail_metrics::SUMMARY_EXTENSION.to_owned(),
+                hiseqx_pf_fail_metrics::DETAIL_EXTENSION.to_owned(),
+            ],
             "CreateBafRegressMetricsFile" => dotted(&[arrays::baf_regress::EXTENSION]),
             "CreateVerifyIDIntensityContaminationMetricsFile" => {
                 dotted(&[arrays::verify_id_intensity::EXTENSION])

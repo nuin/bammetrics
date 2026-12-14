@@ -575,6 +575,7 @@ fn prefix_verbs_write_the_listed_suffixes() {
         "create-verify-i-d-intensity-contamination-file",
         "arrays-variant-calling",
         "split-vcfs",
+        "hi-seq-x-pf-fail",
     ] {
         assert!(checked.contains(verb), "no golden record checks {verb}");
     }
