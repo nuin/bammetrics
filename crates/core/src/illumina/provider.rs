@@ -669,6 +669,10 @@ fn per_tile_file(files: &mut LaneFiles, format: Format, tile: i32) -> Result<Pat
 }
 
 /// `f` on every tile, `pool` tiles at once; the results in tile order.
+/// The pool is cut to `pass::MAX_THREADS`: Picard's `NUM_PROCESSORS` has no
+/// bound, and the results do not depend on the thread count. The calling
+/// thread is one worker; a thread the system refuses leaves its tiles to
+/// the others.
 pub fn run_tiles<T: Send>(
     tiles: &[i32],
     pool: usize,
@@ -676,7 +680,7 @@ pub fn run_tiles<T: Send>(
 ) -> Vec<Result<T>> {
     let slots: Vec<Mutex<Option<Result<T>>>> = tiles.iter().map(|_| Mutex::new(None)).collect();
     let next = AtomicUsize::new(0);
-    let threads = pool.min(tiles.len()).max(1);
+    let threads = pool.min(crate::pass::MAX_THREADS).min(tiles.len()).max(1);
     let work = || {
         loop {
             let i = next.fetch_add(1, Ordering::Relaxed);
@@ -687,15 +691,17 @@ pub fn run_tiles<T: Send>(
             *slots[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(result);
         }
     };
-    if threads == 1 {
-        work();
-    } else {
-        std::thread::scope(|scope| {
-            for _ in 0..threads {
-                scope.spawn(work);
+    std::thread::scope(|scope| {
+        for _ in 1..threads {
+            if std::thread::Builder::new()
+                .spawn_scoped(scope, work)
+                .is_err()
+            {
+                break;
             }
-        });
-    }
+        }
+        work();
+    });
     slots
         .into_iter()
         .map(|slot| {

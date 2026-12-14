@@ -423,6 +423,7 @@ fn eib_num_processors_rows_equal() {
     );
     assert_eq!(run("NUM_PROCESSORS=4"), one);
     assert_eq!(run("NUM_PROCESSORS=0"), one);
+    assert_eq!(run("NUM_PROCESSORS=100000"), one);
 }
 
 #[test]

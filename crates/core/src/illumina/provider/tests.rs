@@ -345,6 +345,25 @@ fn run_tiles_in_tile_order() {
     }
 }
 
+/// A pool past `pass::MAX_THREADS` runs on at most that many threads and
+/// keeps tile order.
+#[test]
+fn run_tiles_caps_the_pool() {
+    let tiles: Vec<i32> = (0..2000).collect();
+    let seen = std::sync::Mutex::new(std::collections::HashSet::new());
+    let got: Vec<i32> = run_tiles(&tiles, 100_000, |_, tile| {
+        seen.lock().unwrap().insert(std::thread::current().id());
+        std::thread::yield_now();
+        Ok(tile + 1)
+    })
+    .into_iter()
+    .map(|r| r.unwrap_or(-1))
+    .collect();
+    assert_eq!(got, (1..2001).collect::<Vec<i32>>());
+    let threads = seen.into_inner().unwrap().len();
+    assert!(threads <= crate::pass::MAX_THREADS, "{threads} threads");
+}
+
 /// The factory's own refusals.
 #[test]
 fn factory_messages() {

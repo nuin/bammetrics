@@ -297,6 +297,8 @@ fn np_does_not_change_rows() {
     let one = done(&invocation(&b, &out, &["L=1", "P=1"]));
     let four = done(&invocation(&b, &out, &["L=1", "P=1", "NP=4"]));
     let cores = done(&invocation(&b, &out, &["L=1", "P=1", "NP=0"]));
+    let many = done(&invocation(&b, &out, &["L=1", "P=1", "NP=100000"]));
+    assert_eq!(summary(&one), summary(&many));
     assert_eq!(summary(&one), summary(&four));
     assert_eq!(details(&one), details(&four));
     assert_eq!(summary(&one), summary(&cores));
