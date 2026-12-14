@@ -162,10 +162,12 @@ def run_both(tmp_path, label, run, args, expect=None):
             elif error is not None:
                 assert error in o.stderr, f"{label}: {error!r} not in {o.stderr[-800:]!r}"
             else:
-                # Validation messages: the last lines of Picard's usage output.
+                # Barclay's and the validation messages: consecutive lines of Picard's
+                # usage output (the first before it, the second after it).
                 ours = [l.removeprefix("bammetrics: ") for l in o.stderr.strip().splitlines()]
                 theirs = p.stderr.strip().splitlines()
-                assert ours and ours == theirs[-len(ours):], f"{label}: {ours} against {theirs[-5:]}"
+                runs = [theirs[i:i + len(ours)] for i in range(len(theirs))]
+                assert ours and ours in runs, f"{label}: {ours} against {theirs[-5:]}"
         RESULTS.append((f"{TOOL} {label}", 0, 0, f"Picard exit {p.returncode}, ours {o.returncode}, no file"))
         return p, o, dirs
     if p.returncode != 0:
