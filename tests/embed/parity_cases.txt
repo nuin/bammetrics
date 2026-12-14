@@ -1,4 +1,4 @@
-# 1026 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 1039 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -385,6 +385,11 @@ error_duplicate_by_tile_level
 error_exon_coverage_feature
 error_exon_coverage_no_annotation
 error_extract_bad_extension
+error_extract_barcodes_low_quality
+error_extract_barcodes_mutex
+error_extract_barcodes_no_metrics_file
+error_extract_barcodes_short_barcode
+error_extract_barcodes_tile
 error_extract_bcf
 error_extract_contamination_range
 error_extract_dup_snp_name
@@ -740,6 +745,14 @@ picard_duplicate_metrics_rejects_output
 picard_duplicate_metrics_stdout
 picard_exon_coverage
 picard_exon_coverage_bed12_stdout
+picard_extract_barcodes
+picard_extract_barcodes_cbcl
+picard_extract_barcodes_free
+picard_extract_barcodes_gzip
+picard_extract_barcodes_hiseqx
+picard_extract_barcodes_lenient
+picard_extract_barcodes_two_lanes
+picard_extract_barcodes_values
 picard_extract_fingerprint
 picard_extract_fingerprint_3rg
 picard_extract_fingerprint_alias

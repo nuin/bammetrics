@@ -395,6 +395,7 @@ table.
 | `illumina-lane` | CollectIlluminaLaneMetrics (an Illumina run folder as the positional or `--run-directory`: its `InterOp/TileMetricsOut.bin`, version 2 or 3, and for version 3 the `EmpiricalPhasingMetricsOut.bin` files; `--output-prefix` required, `--read-structure` (default the `Read` elements of `RunInfo.xml`), `--file-extension`, `--validation-stringency`) | `-o DIR`: `PREFIX.illumina_lane_metrics` and `PREFIX.illumina_phasing_metrics`, each with `--file-extension` added with no dot |
 | `check-illumina-directory` | CheckIlluminaDirectory (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--read-structure` and `--lanes` required, `--tile-numbers`, `--data-types`, `--verbosity`; `--fake-files` and `--link-locs` true refused) | Picard's log lines on standard error; on a failed check `./errors.count` in the working directory and exit 1 |
 | `hi-seq-x-pf-fail` | CollectHiSeqXPfFailMetrics (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` required, `--prob-explicit-reads`, `--num-processors`, `--n-cycles`) | `PREFIX.pffail_summary_metrics`, and with `--prob-explicit-reads` above 0 `PREFIX.pffail_detailed_metrics`; exit 4 and no file when a tile fails while it is read |
+| `extract-illumina-barcodes` | ExtractIlluminaBarcodes (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` (repeatable) and `--read-structure` required; `--barcode` (repeatable) or `--barcode-file`; `--output-dir`, `--max-mismatches`, `--min-mismatch-delta`, `--max-no-calls`, `--minimum-base-quality`, `--compress-outputs`, `--num-processors`, `--distance-mode`) | the `BarcodeMetric` file and one `s_<lane>_<tile>_barcode.txt[.gz]` per tile in `--output-dir`; exit 4 and no file when a tile fails while it is read |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -1494,7 +1495,7 @@ before. The rules of the form without `+` follow the list below.
   tool (18 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 69 of the 120 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 69 of the 121 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -4076,6 +4077,42 @@ Picard 3.5.0's `CollectHiSeqXPfFailMetrics`: why the clusters of one lane failed
 - No other log lines.
 - Python `collect_hi_seq_x_pf_fail_metrics("run/Data/Intensities/BaseCalls", 1, output="out/run")`
   returns one row per file: its path and its rows; a tile that fails raises.
+- Not a chain step: it reads no BAM.
+
+### extract-illumina-barcodes
+
+```bash
+bammetrics extract-illumina-barcodes run/Data/Intensities/BaseCalls -o out/m --lane 1 --read-structure 25T8B25T --barcode-file barcodes.txt --output-dir out
+bammetrics extract-illumina-barcodes run/Data/Intensities/BaseCalls -o out/m --lane 1 --read-structure 25T8B25T --barcode CAACTCTC --barcode ACAGGTAT --output-dir out
+bammetrics ExtractIlluminaBarcodes B=run/Data/Intensities/BaseCalls L=1 RS=25T8B25T BARCODE_FILE=barcodes.txt OUTPUT_DIR=out M=out/m
+```
+
+Picard 3.5.0's `ExtractIlluminaBarcodes`: which barcode each cluster's barcode reads match.
+
+- Every T, B and M cycle of `--read-structure` is read (BCL or gzip BCL with the `.filter`
+  files, or CBCL with `s.locs`), as Picard reads them; the B reads are matched. No existing
+  `_barcode.txt` file is opened.
+- `--barcode-file` is Picard's tab-separated list with a header (`barcode_sequence_1` or
+  `barcode`, `barcode_sequence_2`, `barcode_name`, `library_name`); `--barcode` gives the B
+  reads' bases one after another. Exactly one of the two.
+- The matcher is Picard's: HAMMING, LENIENT_HAMMING or FREE (`--distance-mode`), the barcodes
+  compared in the order of Picard's `HashSet`, its early exits, so the printed distances are
+  Picard's.
+- One `s_<lane>_<tile>_barcode.txt` per tile in `--output-dir` (default the BaseCalls
+  directory; `.txt.gz` with `--compress-outputs`): per cluster the B bases, `Y` or `N`, the
+  barcode (lower case for a near miss), the mismatches and the mismatches to the second best.
+- `-o` (`METRICS_FILE`, required) holds one `BarcodeMetric` row per barcode in the order given,
+  then the no-match row (`N` per B base). A lane given before another is counted once more for
+  each later lane, as in Picard; its tile files are written once.
+- Exit 1 for a BCL quality of 0 or 1 (Picard's threshold is always 2), a `--barcode` longer
+  than its B cycles or a `-` inside a barcode cell (Picard fails on both after writing the
+  files); exit 4 when a tile fails while it is read, with Picard's ERROR lines. On 1 and 4 no
+  file is written: the tile files are renamed into place as one set after every tile and the
+  quality check pass. Picard's validation errors exit 2.
+- `--num-processors` sets the tiles read at once; the files do not depend on it. No other log
+  lines.
+- Python `extract_illumina_barcodes("run/Data/Intensities/BaseCalls", [1], "25T8B25T",
+  barcode_file="barcodes.txt", output="out/m", output_dir="out")` returns the rows.
 - Not a chain step: it reads no BAM.
 
 ### report

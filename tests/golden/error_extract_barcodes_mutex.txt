@@ -1,0 +1,14 @@
+## argv
+ExtractIlluminaBarcodes
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+L=1
+RS=25T8B25T
+BARCODE_FILE=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1
+BARCODE=CAACTCTC
+OUTPUT_DIR=OUT
+M=OUT/m
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Option 'BARCODE_FILE' cannot be used in conjunction with option(s) BARCODE

@@ -425,6 +425,11 @@ fn documented_hiseqx_pf_fail_commands_on_the_fixtures() {
     check(HISEQX_PF_FAIL_CASES);
 }
 
+#[test]
+fn documented_extract_barcodes_commands_on_the_fixtures() {
+    check(EXTRACT_BARCODES_CASES);
+}
+
 /// `make golden` runs this with `--features pdf` and the test below without.
 #[cfg(feature = "pdf")]
 #[test]
@@ -562,6 +567,7 @@ fn case_names_are_unique() {
         .chain(ILLUMINA_LANE_CASES)
         .chain(CHECK_ILLUMINA_CASES)
         .chain(HISEQX_PF_FAIL_CASES)
+        .chain(EXTRACT_BARCODES_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

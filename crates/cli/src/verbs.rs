@@ -26,8 +26,8 @@ use bammetrics_core::registry::{self, Invocation, Kind, Tool, Ty, normalize};
 use bammetrics_core::view_sam;
 use bammetrics_core::{
     bam_index_stats, build_bam_index, check_duplicate_marking, check_illumina_directory,
-    check_terminator_block, compare_metrics, compare_sams, cram, hiseqx_pf_fail_metrics,
-    index_depth, lift_over_interval_list, pass, split_sam,
+    check_terminator_block, compare_metrics, compare_sams, cram, extract_illumina_barcodes,
+    hiseqx_pf_fail_metrics, index_depth, lift_over_interval_list, pass, split_sam,
 };
 
 use crate::error::VerbError;
@@ -1584,6 +1584,27 @@ pub const VERBS: &[Verb] = &[
             Files::Prefix,
         )
     },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "matches the barcode reads of every cluster of the given lanes of an Illumina \
+             BaseCalls directory against --barcode or --barcode-file, as Picard's \
+             ExtractIlluminaBarcodes does: one s_<lane>_<tile>_barcode.txt per tile in \
+             --output-dir (default the BaseCalls directory) and the BarcodeMetric rows in -o. A \
+             tile that fails while it is read exits 4 with no file.",
+        ),
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (Key::Threads, "--num-processors sets the tiles read at once"),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb(
+            "extract-illumina-barcodes",
+            "ExtractIlluminaBarcodes",
+            Files::Single,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -2381,6 +2402,23 @@ impl Verb {
                         if !quiet {
                             for (picard_line, line) in
                                 hiseqx_pf_fail_metrics::failure_lines(&failed)
+                            {
+                                let level = if picard_line { "ERROR: " } else { "" };
+                                eprintln!("bammetrics {}: {level}{line}", self.name);
+                            }
+                        }
+                        (bammetrics_core::metric::ToolOutput::NONE, 4)
+                    }
+                }),
+            )
+        } else if tool.name == extract_illumina_barcodes::TOOL.name {
+            Some(
+                extract_illumina_barcodes::collect(inv).map(|outcome| match outcome {
+                    hiseqx_pf_fail_metrics::Outcome::Done(output) => (output, 0),
+                    hiseqx_pf_fail_metrics::Outcome::Failed(failed) => {
+                        if !quiet {
+                            for (picard_line, line) in
+                                extract_illumina_barcodes::failure_lines(&failed)
                             {
                                 let level = if picard_line { "ERROR: " } else { "" };
                                 eprintln!("bammetrics {}: {level}{line}", self.name);

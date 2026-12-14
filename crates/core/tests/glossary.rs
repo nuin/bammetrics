@@ -747,6 +747,21 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             "P=1".to_owned(),
         ],
     );
+    // Wave W36: the tile files go to the temporary directory, never into
+    // tests/data (OUTPUT_DIR defaults to BASECALLS_DIR).
+    args.insert(
+        "ExtractIlluminaBarcodes",
+        vec![
+            format!("B={DATA}/illumina/25T8B25T/Data/Intensities/BaseCalls"),
+            "RS=25T8B25T".to_owned(),
+            "L=1".to_owned(),
+            format!(
+                "BARCODE_FILE={DATA}/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1"
+            ),
+            format!("OUTPUT_DIR={}", dir.display()),
+            format!("M={}", dir.join("barcode_metrics").display()),
+        ],
+    );
     // The report is the main file's text; its rows are the SUMMARY counts.
     args.insert("ValidateSamFile", vec![bam.clone()]);
     // Wave W33: the 26 default files, all three classes. The W31 copy of the

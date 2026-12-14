@@ -1,0 +1,368 @@
+## argv
+extract-illumina-barcodes
+tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+-o
+OUT/m
+--lane
+1
+--read-structure
+25T8B25T
+--barcode-file
+tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1
+--output-dir
+OUT
+--format
+picard,json
+## exit
+0
+## stdout
+## stderr
+## file m
+## htsjdk.samtools.metrics.StringHeader
+# ExtractIlluminaBarcodes BASECALLS_DIR=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls LANE=1 READ_STRUCTURE=25T8B25T BARCODE_FILE=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1 OUTPUT_DIR=OUT METRICS_FILE=OUT/m
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.BarcodeMetric
+BARCODE	BARCODE_WITHOUT_DELIMITER	BARCODE_NAME	LIBRARY_NAME	READS	PF_READS	PERFECT_MATCHES	PF_PERFECT_MATCHES	ONE_MISMATCH_MATCHES	PF_ONE_MISMATCH_MATCHES	PCT_MATCHES	RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	PF_PCT_MATCHES	PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	PF_NORMALIZED_MATCHES
+AGCATGGA	AGCATGGA	tagged_908	Xiaolan	3	3	3	3	0	0	0.016667	0.428571	0.02027	0.6	0.833333
+AACGCATT	AACGCATT	tagged_741	Xiaolan	7	5	7	5	0	0	0.038889	1	0.033784	1	1.388889
+AACAATGG	AACAATGG	tagged_117	Xiaolan	4	4	4	4	0	0	0.022222	0.571429	0.027027	0.8	1.111111
+ACTAAGAC	ACTAAGAC	tagged_630	Xiaolan	4	2	4	2	0	0	0.022222	0.571429	0.013514	0.4	0.555556
+ACAGGTAT	ACAGGTAT	tagged_375	Xiaolan	4	4	4	4	0	0	0.022222	0.571429	0.027027	0.8	1.111111
+NNNNNNNN	NNNNNNNN			158	130	0	0	0	0	0.877778	22.571429	0.878378	26	0
+
+
+## file m.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "ExtractIlluminaBarcodes",
+  "headers": [
+    "ExtractIlluminaBarcodes BASECALLS_DIR=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls LANE=1 READ_STRUCTURE=25T8B25T BARCODE_FILE=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1 OUTPUT_DIR=OUT METRICS_FILE=OUT/m",
+    "Started on: <time>"
+  ],
+  "class": "picard.illumina.BarcodeMetric",
+  "columns": [
+    "BARCODE",
+    "BARCODE_WITHOUT_DELIMITER",
+    "BARCODE_NAME",
+    "LIBRARY_NAME",
+    "READS",
+    "PF_READS",
+    "PERFECT_MATCHES",
+    "PF_PERFECT_MATCHES",
+    "ONE_MISMATCH_MATCHES",
+    "PF_ONE_MISMATCH_MATCHES",
+    "PCT_MATCHES",
+    "RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT",
+    "PF_PCT_MATCHES",
+    "PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT",
+    "PF_NORMALIZED_MATCHES"
+  ],
+  "types": [
+    "string",
+    "string",
+    "string",
+    "string",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "float",
+    "float",
+    "float",
+    "float",
+    "float"
+  ],
+  "metrics": [
+    {
+      "BARCODE": "AGCATGGA",
+      "BARCODE_WITHOUT_DELIMITER": "AGCATGGA",
+      "BARCODE_NAME": "tagged_908",
+      "LIBRARY_NAME": "Xiaolan",
+      "READS": 3,
+      "PF_READS": 3,
+      "PERFECT_MATCHES": 3,
+      "PF_PERFECT_MATCHES": 3,
+      "ONE_MISMATCH_MATCHES": 0,
+      "PF_ONE_MISMATCH_MATCHES": 0,
+      "PCT_MATCHES": 0.016666666666666666,
+      "RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 0.42857142857142855,
+      "PF_PCT_MATCHES": 0.02027027027027027,
+      "PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 0.6,
+      "PF_NORMALIZED_MATCHES": 0.8333333333333333
+    },
+    {
+      "BARCODE": "AACGCATT",
+      "BARCODE_WITHOUT_DELIMITER": "AACGCATT",
+      "BARCODE_NAME": "tagged_741",
+      "LIBRARY_NAME": "Xiaolan",
+      "READS": 7,
+      "PF_READS": 5,
+      "PERFECT_MATCHES": 7,
+      "PF_PERFECT_MATCHES": 5,
+      "ONE_MISMATCH_MATCHES": 0,
+      "PF_ONE_MISMATCH_MATCHES": 0,
+      "PCT_MATCHES": 0.03888888888888889,
+      "RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 1,
+      "PF_PCT_MATCHES": 0.033783783783783786,
+      "PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 1,
+      "PF_NORMALIZED_MATCHES": 1.3888888888888888
+    },
+    {
+      "BARCODE": "AACAATGG",
+      "BARCODE_WITHOUT_DELIMITER": "AACAATGG",
+      "BARCODE_NAME": "tagged_117",
+      "LIBRARY_NAME": "Xiaolan",
+      "READS": 4,
+      "PF_READS": 4,
+      "PERFECT_MATCHES": 4,
+      "PF_PERFECT_MATCHES": 4,
+      "ONE_MISMATCH_MATCHES": 0,
+      "PF_ONE_MISMATCH_MATCHES": 0,
+      "PCT_MATCHES": 0.022222222222222223,
+      "RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 0.5714285714285714,
+      "PF_PCT_MATCHES": 0.02702702702702703,
+      "PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 0.8,
+      "PF_NORMALIZED_MATCHES": 1.1111111111111112
+    },
+    {
+      "BARCODE": "ACTAAGAC",
+      "BARCODE_WITHOUT_DELIMITER": "ACTAAGAC",
+      "BARCODE_NAME": "tagged_630",
+      "LIBRARY_NAME": "Xiaolan",
+      "READS": 4,
+      "PF_READS": 2,
+      "PERFECT_MATCHES": 4,
+      "PF_PERFECT_MATCHES": 2,
+      "ONE_MISMATCH_MATCHES": 0,
+      "PF_ONE_MISMATCH_MATCHES": 0,
+      "PCT_MATCHES": 0.022222222222222223,
+      "RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 0.5714285714285714,
+      "PF_PCT_MATCHES": 0.013513513513513514,
+      "PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 0.4,
+      "PF_NORMALIZED_MATCHES": 0.5555555555555556
+    },
+    {
+      "BARCODE": "ACAGGTAT",
+      "BARCODE_WITHOUT_DELIMITER": "ACAGGTAT",
+      "BARCODE_NAME": "tagged_375",
+      "LIBRARY_NAME": "Xiaolan",
+      "READS": 4,
+      "PF_READS": 4,
+      "PERFECT_MATCHES": 4,
+      "PF_PERFECT_MATCHES": 4,
+      "ONE_MISMATCH_MATCHES": 0,
+      "PF_ONE_MISMATCH_MATCHES": 0,
+      "PCT_MATCHES": 0.022222222222222223,
+      "RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 0.5714285714285714,
+      "PF_PCT_MATCHES": 0.02702702702702703,
+      "PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 0.8,
+      "PF_NORMALIZED_MATCHES": 1.1111111111111112
+    },
+    {
+      "BARCODE": "NNNNNNNN",
+      "BARCODE_WITHOUT_DELIMITER": "NNNNNNNN",
+      "BARCODE_NAME": null,
+      "LIBRARY_NAME": null,
+      "READS": 158,
+      "PF_READS": 130,
+      "PERFECT_MATCHES": 0,
+      "PF_PERFECT_MATCHES": 0,
+      "ONE_MISMATCH_MATCHES": 0,
+      "PF_ONE_MISMATCH_MATCHES": 0,
+      "PCT_MATCHES": 0.8777777777777778,
+      "RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 22.57142857142857,
+      "PF_PCT_MATCHES": 0.8783783783783784,
+      "PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT": 26,
+      "PF_NORMALIZED_MATCHES": 0
+    }
+  ],
+  "non_finite": [],
+  "histogram": null
+}
+## file s_1_1101_barcode.txt
+CAACTCTC	N	actaagac	3	3
+ACAGGTAT	Y	ACAGGTAT	0	2
+NNNANNNN	N	actaagac	0	0
+AACAATGG	Y	AACAATGG	0	2
+ATTATCAA	N	actaagac	3	3
+TGCTGCTG	N	actaagac	3	3
+AACAATGG	Y	AACAATGG	0	2
+GCCGTCGA	N	actaagac	3	3
+NNNNNNNN	N		8	0
+GCCGTCGA	N	actaagac	3	3
+GTCCACAG	N	actaagac	3	3
+TTGTCTAT	N	actaagac	3	3
+TGCAAGTA	N	actaagac	3	3
+GACCAGGA	N	actaagac	3	3
+NNNNNNNN	N		8	0
+TCGCTAGA	N	actaagac	3	3
+GAACGATN	N	actaagac	3	3
+CCAACATT	N	actaagac	3	3
+CCAACATT	N	actaagac	3	3
+NNNCNNNN	N		8	1
+AACGCATT	Y	AACGCATT	0	2
+GACCGTTG	N	actaagac	3	3
+ACAAAATT	N	actaagac	3	3
+ATTATCAA	N	actaagac	3	3
+NNNNNNNN	N		8	0
+AGGTCGCA	N	actaagac	3	3
+CCAGCACC	N	actaagac	3	3
+TATCCAGG	N	actaagac	3	3
+GTAACATC	N	actaagac	3	3
+GCCTAGCC	N	actaagac	3	3
+TGTAATCA	N	actaagac	3	3
+AGGTCGCA	N	actaagac	3	3
+CAATAGAC	N	actaagac	3	3
+ACTAAGAC	Y	ACTAAGAC	0	2
+CAATAGTC	N	actaagac	3	3
+AACGCATT	Y	AACGCATT	0	2
+CTAACTCG	N	actaagac	3	3
+CGCTATGT	N	actaagac	3	3
+GACCAGGA	N	actaagac	3	3
+CGCTATGT	N	actaagac	3	3
+ACTAAGAC	Y	ACTAAGAC	0	2
+AACGCATT	Y	AACGCATT	0	2
+ATTATCAA	N	actaagac	3	3
+GAAGGAAG	N	actaagac	3	3
+GATATCCA	N	actaagac	3	3
+CTGTAATC	N	actaagac	3	3
+TATCTGCC	N	actaagac	3	3
+GCCGTCGA	N	actaagac	3	3
+TATCAGCC	N	actaagac	3	3
+ATTCCTCT	N	actaagac	3	3
+CAGCGGTA	N	actaagac	3	3
+TCGCTAGA	N	actaagac	3	3
+AGCATGGA	Y	AGCATGGA	0	3
+GACCGTTG	N	actaagac	3	3
+CAACTCTC	N	actaagac	3	3
+GCCTAGCC	N	actaagac	3	3
+TATCTGCC	N	actaagac	3	3
+CGCTATGT	N	actaagac	3	3
+AGGTAAGG	N	actaagac	3	3
+GACCTAAC	N	actaagac	3	3
+## file s_1_1201_barcode.txt
+TATCTGCC	N	actaagac	3	3
+CTGTAATC	N	actaagac	3	3
+CGCCTTCC	N	actaagac	3	3
+TTGTCTAT	N	actaagac	3	3
+CAACTCTC	N	actaagac	3	3
+CCATGCGT	N	actaagac	3	3
+GACCGTTG	N	actaagac	3	3
+CTATGCGT	N	actaagac	3	3
+TATCCAGG	N	actaagac	3	3
+TGTAATCA	N	actaagac	3	3
+ATTCCTCT	N	actaagac	3	3
+CTATGCGT	N	actaagac	3	3
+CGCTATGT	N	actaagac	3	3
+GACCAGGA	N	actaagac	3	3
+CAATAGTC	N	actaagac	3	3
+AACGCATT	Y	AACGCATT	0	2
+GACCAGGA	N	actaagac	3	3
+TCTGCAAG	N	actaagac	3	3
+AAAAAAAA	N	actaagac	3	3
+TTGTCTAT	N	actaagac	3	3
+TATCCAGG	N	actaagac	3	3
+AGGTCGCA	N	actaagac	3	3
+ATTATCAA	N	actaagac	3	3
+GAAGGAAG	N	actaagac	3	3
+TATCTGCC	N	actaagac	3	3
+ATTCCTCT	N	actaagac	3	3
+ATTATCAA	N	actaagac	3	3
+ATTCCTCT	N	actaagac	3	3
+CGCCTTCC	N	actaagac	3	3
+CCAACATT	N	actaagac	3	3
+CCAGCACC	N	actaagac	3	3
+TAAGCACA	N	actaagac	3	3
+TATCTGCC	N	actaagac	3	3
+CGCTATGT	N	actaagac	3	3
+TGCTGCTG	N	actaagac	3	3
+GTCCACAG	N	actaagac	3	3
+TATCTGCC	N	actaagac	3	3
+ACTGTATC	N	actaagac	3	3
+TCGCTAGA	N	actaagac	3	3
+CAGCGGTA	N	actaagac	3	3
+ACAGGTAT	Y	ACAGGTAT	0	2
+CTATGCGC	N	actaagac	3	3
+CTGTAATC	N	actaagac	3	3
+TCGCTAGA	N	actaagac	3	3
+CCAACATT	N	actaagac	3	3
+GCCTAGCC	N	actaagac	3	3
+TTGTCTAT	N	actaagac	3	3
+CTAACTCG	N	actaagac	3	3
+CAACTCTC	N	actaagac	3	3
+CAACTCTC	N	actaagac	3	3
+TGTAATCA	N	actaagac	3	3
+TGTAACTC	N	actaagac	3	3
+GACCAGGC	N	actaagac	3	3
+AGCATGGA	Y	AGCATGGA	0	3
+CCAACATT	N	actaagac	3	3
+CCAACATT	N	actaagac	3	3
+AGAAAAGA	N	actaagac	3	3
+GCCTAGCC	N	actaagac	3	3
+CAATAGTC	N	actaagac	3	3
+CAATAGTC	N	actaagac	3	3
+## file s_1_2101_barcode.txt
+CTGCGGAT	N	actaagac	3	3
+TACCGTCT	N	actaagac	3	3
+GACCAGGA	N	actaagac	3	3
+CCAGCACC	N	actaagac	3	3
+GACCGTTG	N	actaagac	3	3
+GATATCCA	N	actaagac	3	3
+CCAACATT	N	actaagac	3	3
+CAGCGGTA	N	actaagac	3	3
+CTGTAATC	N	actaagac	3	3
+AAAAGAAG	N	actaagac	3	3
+ACTGTATC	N	actaagac	3	3
+CTATGCGT	N	actaagac	3	3
+GCCGTCGA	N	actaagac	3	3
+TCCGTCTA	N	actaagac	3	3
+AACAATGG	Y	AACAATGG	0	2
+TGCTGCTG	N	actaagac	3	3
+CTATGCGT	N	actaagac	3	3
+TGCTGCTG	N	actaagac	3	3
+CAATAGTC	N	actaagac	3	3
+CTGTAATC	N	actaagac	3	3
+AGGTAAGG	N	actaagac	3	3
+GATATCCA	N	actaagac	3	3
+CAGCGGTA	N	actaagac	3	3
+CAGCGGAT	N	actaagac	3	3
+GAAAAAAA	N	actaagac	3	3
+GAAGGAAG	N	actaagac	3	3
+ACAGTTGA	N	actaagac	3	3
+AGGTCGCA	N	actaagac	3	3
+AACGCATT	Y	AACGCATT	0	2
+AGGTAAGG	N	actaagac	3	3
+ACAGGTAT	Y	ACAGGTAT	0	2
+ACGAAATC	N	actaagac	3	3
+CTATGCGT	N	actaagac	3	3
+ACTAAGAC	Y	ACTAAGAC	0	2
+CTGCGGAT	N	actaagac	3	3
+TGCAAGTA	N	actaagac	3	3
+AGGTAAGG	N	actaagac	3	3
+GTAACATC	N	actaagac	3	3
+TAGCGGTA	N	actaagac	3	3
+GCCTAGCC	N	actaagac	3	3
+ACAGTTGA	N	actaagac	3	3
+TATCCATG	N	actaagac	3	3
+TCGCTAGA	N	actaagac	3	3
+AACAATGG	Y	AACAATGG	0	2
+AACGCATT	Y	AACGCATT	0	2
+ACAGGTAT	Y	ACAGGTAT	0	2
+GCCGTCGA	N	actaagac	3	3
+ACTGTATC	N	actaagac	3	3
+TAAGCACA	N	actaagac	3	3
+CAATAGTC	N	actaagac	3	3
+ACTGTACC	N	actaagac	3	3
+CTAACTCG	N	actaagac	3	3
+CTGTAATC	N	actaagac	3	3
+TATCTCGG	N	actaagac	3	3
+GACCAGGA	N	actaagac	3	3
+AACGCATT	Y	AACGCATT	0	2
+AGCATGGA	Y	AGCATGGA	0	3
+CTAACTCG	N	actaagac	3	3
+ACTAAGAC	Y	ACTAAGAC	0	2
+ACCAGTTG	N	actaagac	3	3

@@ -1,0 +1,13 @@
+## argv
+ExtractIlluminaBarcodes
+B=tests/data/illumina/synthetic/bcl_low_quality/Data/Intensities/BaseCalls
+L=1
+RS=4T4B4T
+BARCODE=ACGT
+OUTPUT_DIR=OUT
+M=OUT/m
+## exit
+1
+## stdout
+## stderr
+bammetrics: Found BCL qualities that fell beneath minimum threshold of 2: quality 0 observed 2 times; quality 1 observed 1 times.

@@ -1,0 +1,13 @@
+## argv
+ExtractIlluminaBarcodes
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+L=1
+RS=25T8B25T
+BARCODE=ACGT
+OUTPUT_DIR=OUT
+M=OUT/m
+## exit
+1
+## stdout
+## stderr
+bammetrics: StringIndexOutOfBoundsException: Range [0, 8) out of bounds for length 4

@@ -302,6 +302,11 @@ pub fn run() -> error::Result<u8> {
             if tool.name == bammetrics_core::hiseqx_pf_fail_metrics::TOOL.name {
                 return Ok(bammetrics_core::hiseqx_pf_fail_metrics::run_cli(rest)?);
             }
+            // Picard's ERROR lines and exit 4 when a tile fails; the tile files
+            // and METRICS_FILE only when every tile and the quality check pass.
+            if tool.name == bammetrics_core::extract_illumina_barcodes::TOOL.name {
+                return Ok(bammetrics_core::extract_illumina_barcodes::run_cli(rest)?);
+            }
             // Picard's CreateSequenceDictionary names its .dict when O= is absent;
             // the verb and Python write standard output and rows instead.
             if tool.name == create_sequence_dictionary::TOOL.name {

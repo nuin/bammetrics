@@ -2483,3 +2483,29 @@ check_illumina_directory <- function(basecalls_dir, read_structure, lanes, tile_
 collect_hi_seq_x_pf_fail_metrics <- function(basecalls_dir, lane, output, prob_explicit_reads = NULL, num_processors = NULL, n_cycles = NULL, validation_stringency = NULL) {
   .bm_tool("CollectHiSeqXPfFailMetrics", list(BASECALLS_DIR = basecalls_dir, LANE = lane, OUTPUT = output, PROB_EXPLICIT_READS = prob_explicit_reads, NUM_PROCESSORS = num_processors, N_CYCLES = n_cycles, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' ExtractIlluminaBarcodes: matches the barcode reads of every cluster of the given lanes
+#' of an Illumina BaseCalls directory against BARCODE or BARCODE_FILE, writes one
+#' s_<lane>_<tile>_barcode.txt per tile into OUTPUT_DIR and METRICS_FILE (one
+#' BarcodeMetric row per barcode, then the no-match row); returns the rows. A tile that
+#' fails while it is read gives exit 4 and no file.
+#' @param basecalls_dir character (Picard BASECALLS_DIR)
+#' @param lane integer vector (Picard LANE)
+#' @param read_structure character (Picard READ_STRUCTURE)
+#' @param barcode_file character (Picard BARCODE_FILE)
+#' @param barcode character vector (Picard BARCODE)
+#' @param output character (Picard METRICS_FILE)
+#' @param output_dir character (Picard OUTPUT_DIR)
+#' @param max_mismatches integer (Picard MAX_MISMATCHES)
+#' @param min_mismatch_delta integer (Picard MIN_MISMATCH_DELTA)
+#' @param max_no_calls integer (Picard MAX_NO_CALLS)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param compress_outputs logical (Picard COMPRESS_OUTPUTS)
+#' @param num_processors integer (Picard NUM_PROCESSORS)
+#' @param distance_mode character (Picard DISTANCE_MODE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+extract_illumina_barcodes <- function(basecalls_dir, lane, read_structure, barcode_file = NULL, barcode = NULL, output = NULL, output_dir = NULL, max_mismatches = NULL, min_mismatch_delta = NULL, max_no_calls = NULL, minimum_base_quality = NULL, compress_outputs = NULL, num_processors = NULL, distance_mode = NULL, validation_stringency = NULL) {
+  .bm_tool("ExtractIlluminaBarcodes", list(BASECALLS_DIR = basecalls_dir, LANE = lane, READ_STRUCTURE = read_structure, BARCODE_FILE = barcode_file, BARCODE = barcode, METRICS_FILE = output, OUTPUT_DIR = output_dir, MAX_MISMATCHES = max_mismatches, MIN_MISMATCH_DELTA = min_mismatch_delta, MAX_NO_CALLS = max_no_calls, MINIMUM_BASE_QUALITY = minimum_base_quality, COMPRESS_OUTPUTS = compress_outputs, NUM_PROCESSORS = num_processors, DISTANCE_MODE = distance_mode, VALIDATION_STRINGENCY = validation_stringency))
+}

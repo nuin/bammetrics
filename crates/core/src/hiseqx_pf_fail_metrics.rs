@@ -504,11 +504,16 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
 
 /// The error of a run whose tiles failed: the first tile's, named.
 pub fn tile_failure(failed: &[(i32, Error)]) -> Error {
+    tile_failure_with(failed, ABANDONING)
+}
+
+/// [`tile_failure`] with a tool's own `Abandoning` line.
+pub(crate) fn tile_failure_with(failed: &[(i32, Error)], abandoning: &str) -> Error {
     let lines: Vec<String> = failed
         .iter()
         .map(|(tile, e)| format!("tile {tile}: {}", unprefixed(e)))
         .collect();
-    named(format!("{ABANDONING} {}", lines.join("; ")))
+    named(format!("{abandoning} {}", lines.join("; ")))
 }
 
 fn unprefixed(e: &Error) -> String {
@@ -520,12 +525,17 @@ fn unprefixed(e: &Error) -> String {
 /// The lines of a failed run: per tile Picard's `Error processing tile`
 /// line and the cause, then the `Abandoning` line.
 pub fn failure_lines(failed: &[(i32, Error)]) -> Vec<(bool, String)> {
+    failure_lines_with(failed, ABANDONING)
+}
+
+/// [`failure_lines`] with a tool's own `Abandoning` line.
+pub(crate) fn failure_lines_with(failed: &[(i32, Error)], abandoning: &str) -> Vec<(bool, String)> {
     let mut out = Vec::new();
     for (tile, e) in failed {
         out.push((true, format!("Error processing tile {tile}")));
         out.push((false, format!("tile {tile}: {}", unprefixed(e))));
     }
-    out.push((true, ABANDONING.to_owned()));
+    out.push((true, abandoning.to_owned()));
     out
 }
 

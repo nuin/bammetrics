@@ -2725,6 +2725,30 @@ def collect_hi_seq_x_pf_fail_metrics(
     (one row per sampled cluster); returns each file with its rows. A tile that fails
     while it is read gives exit 4 and no file."""
 
+def extract_illumina_barcodes(
+    basecalls_dir: _Path,
+    lane: int | Sequence[int],
+    read_structure: str,
+    *,
+    barcode_file: _Path | None = None,
+    barcode: str | Sequence[str] | None = None,
+    output: _Path | None = None,
+    output_dir: _Path | None = None,
+    max_mismatches: int | None = None,
+    min_mismatch_delta: int | None = None,
+    max_no_calls: int | None = None,
+    minimum_base_quality: int | None = None,
+    compress_outputs: bool | None = None,
+    num_processors: int | None = None,
+    distance_mode: str | None = None,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """ExtractIlluminaBarcodes: matches the barcode reads of every cluster of the given
+    lanes of an Illumina BaseCalls directory against BARCODE or BARCODE_FILE, writes one
+    s_<lane>_<tile>_barcode.txt per tile into OUTPUT_DIR and METRICS_FILE (one
+    BarcodeMetric row per barcode, then the no-match row); returns the rows. A tile that
+    fails while it is read gives exit 4 and no file."""
+
 # END registry tools
 
 def alignment_summary(

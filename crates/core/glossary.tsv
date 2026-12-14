@@ -1075,3 +1075,18 @@ picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	Y	int	Th
 picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	NUM_N	int	Calls of '.' in the first 24 cycles; the decoders write N, so always 0, as in Picard.
 picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	NUM_Q_GT_TWO	int	Qualities above 2 in the first 24 cycles, after the BCL quality floor and EAMSS.
 picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	CLASSIFICATION	string	EMPTY, POLYCLONAL, MISALIGNED or UNKNOWN, as the summary counts it.
+picard.illumina.BarcodeMetric	BARCODE	string	The barcode as given, its B-read parts joined by -; the no-match row is N repeated per B read.
+picard.illumina.BarcodeMetric	BARCODE_WITHOUT_DELIMITER	string	BARCODE with every - removed: the bases a read must show.
+picard.illumina.BarcodeMetric	BARCODE_NAME	string	The barcode_name cell of BARCODE_FILE; empty for a BARCODE value and the no-match row.
+picard.illumina.BarcodeMetric	LIBRARY_NAME	string	The library_name cell of BARCODE_FILE; empty for a BARCODE value and the no-match row.
+picard.illumina.BarcodeMetric	READS	int	Clusters matched to the barcode (the no-match row: clusters matched to none). A lane given before another is counted once more for each later lane, as in Picard.
+picard.illumina.BarcodeMetric	PF_READS	int	READS that passed the filter.
+picard.illumina.BarcodeMetric	PERFECT_MATCHES	int	READS matched with 0 mismatches.
+picard.illumina.BarcodeMetric	PF_PERFECT_MATCHES	int	PERFECT_MATCHES that passed the filter.
+picard.illumina.BarcodeMetric	ONE_MISMATCH_MATCHES	int	READS matched with 1 mismatch.
+picard.illumina.BarcodeMetric	PF_ONE_MISMATCH_MATCHES	int	ONE_MISMATCH_MATCHES that passed the filter.
+picard.illumina.BarcodeMetric	PCT_MATCHES	float	READS over all clusters of every row, the no-match row included.
+picard.illumina.BarcodeMetric	RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	float	PCT_MATCHES over the largest PCT_MATCHES of a barcode row; 0 when no barcode matched.
+picard.illumina.BarcodeMetric	PF_PCT_MATCHES	float	PF_READS over the PF clusters of every row.
+picard.illumina.BarcodeMetric	PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	float	PF_PCT_MATCHES over the largest PF_PCT_MATCHES of a barcode row; 0 when no barcode matched.
+picard.illumina.BarcodeMetric	PF_NORMALIZED_MATCHES	float	PF_READS over the mean PF_READS of the barcode rows; 0 on the no-match row.

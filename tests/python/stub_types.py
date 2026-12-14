@@ -60,6 +60,9 @@ def forms(names: list[str]) -> None:
     assert_type(bm.collect_hi_seq_x_pf_fail_metrics("run/Data/Intensities/BaseCalls", 1, output="out/run",
                                                     prob_explicit_reads=1.0, num_processors=2),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.extract_illumina_barcodes("run/Data/Intensities/BaseCalls", [1, 2], "25T8B25T",
+                                             barcode=["CAACTCTC"], output="out/m", output_dir="out"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

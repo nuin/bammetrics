@@ -478,6 +478,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::illumina_lane_metrics::TOOL,
     &crate::check_illumina_directory::TOOL,
     &crate::hiseqx_pf_fail_metrics::TOOL,
+    &crate::extract_illumina_barcodes::TOOL,
 ];
 
 /// The tool named `name`.
