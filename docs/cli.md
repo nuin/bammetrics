@@ -4144,7 +4144,8 @@ barcode and for the lane.
   clusters are rounded half up; the PF percentages per tile are rounded half even to 2
   decimals, as `DecimalFormat("#.##")`.
 - The Picard face without `O=` writes `BASECALLS_DIR/LANE<lane>_basecalling_metrics`, as
-  Picard does; the verb without `-o` prints the file on standard output.
+  Picard does; the verb requires `-o` (ruling R26), and `-o -` prints the file on standard
+  output.
 - Barcode text outside ASCII, more than 100,000 barcodes and a barcode over 4,096 bytes are
   refused. Exit 0 or 1.
 - Python `collect_illumina_basecalling_metrics("run/Data/Intensities/BaseCalls", 1,

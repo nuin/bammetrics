@@ -2534,6 +2534,7 @@ pub const BASECALLING_CASES: &[Case] = &[
     case!("verb_illumina_basecalling", "illumina-basecalling", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "-o", "OUT/m", "--lane", "1", "--read-structure", "25T8B25T", "--input", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1", "--format", "picard,json"),
     case!("error_basecalling_no_barcode_name", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/25T8B8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B8B25T", "INPUT=tests/data/illumina/barcode_params/25T8B8B25T.library.params", "O=OUT/m"),
     case!("error_basecalling_no_barcode_files", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/125T125T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "INPUT=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1", "O=OUT/m"),
+    case!("error_verb_basecalling_no_output", "illumina-basecalling", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "--lane", "1", "--read-structure", "25T8B25T"),
     case!("error_basecalling_lane", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "L=3", "RS=25T8B25T", "O=OUT/m"),
 ];
 

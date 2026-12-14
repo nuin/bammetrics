@@ -1,0 +1,13 @@
+## argv
+illumina-basecalling
+tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls
+--lane
+1
+--read-structure
+25T8B25T
+## exit
+2
+## stdout
+## stderr
+bammetrics illumina-basecalling: missing -o FILE (Picard: OUTPUT), the metrics file
+  -o - writes the metrics file to standard output

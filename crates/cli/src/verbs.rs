@@ -96,6 +96,9 @@ pub struct Verb {
     /// A [`Files::Bam`] verb whose `-o` may be left out with nothing
     /// written in its place (`interval-list-tools` then prints a count).
     pub optional_output: bool,
+    /// A [`Files::Single`] verb that refuses to run without `-o`
+    /// (`illumina-basecalling`, ruling R26): `-o -` still prints.
+    pub requires_output: bool,
     /// The Picard option `-o` fills for a [`Files::Bam`] verb whose output
     /// is not `OUTPUT` (`bam-to-bfq`: `ANALYSIS_DIR`).
     pub output_option: &'static str,
@@ -127,6 +130,7 @@ const fn verb(name: &'static str, class: &'static str, files: Files) -> Verb {
         default_output: None,
         directory: false,
         optional_output: false,
+        requires_output: false,
         output_option: "OUTPUT",
         usage: None,
         positional: &[],
@@ -1623,6 +1627,7 @@ pub const VERBS: &[Verb] = &[
             ),
             (Key::Sample, "a run folder has no sample"),
         ],
+        requires_output: true,
         ..verb(
             "illumina-basecalling",
             "CollectIlluminaBasecallingMetrics",
@@ -1829,6 +1834,10 @@ impl Verb {
                 ),
             ),
             Files::Bam => ("BAM", self.bam_output_help().to_owned()),
+            Files::Single if self.requires_output => (
+                "FILE",
+                format!("The {}; - writes standard output. Required.", self.writes),
+            ),
             Files::Single => (
                 "FILE",
                 format!(
@@ -2635,6 +2644,14 @@ impl Verb {
     ) -> Result<Option<PathBuf>, VerbError> {
         let given = parsed.last(Key::Output);
         match self.files {
+            Files::Single if self.requires_output && given.is_none() => Err(VerbError::usage(
+                self.name,
+                format!("missing -o FILE (Picard: OUTPUT), the {}", self.writes),
+            )
+            .hint(format!(
+                "-o - writes the {} to standard output",
+                self.writes
+            ))),
             Files::Single => Ok(given
                 .map(|g| PathBuf::from(&g.values[0]))
                 .filter(|p| p != Path::new("-"))),
@@ -3463,6 +3480,34 @@ mod tests {
                 assert_eq!(same, 1, "{}: --{}", verb.name, flag.long);
             }
         }
+    }
+
+    /// Ruling R26: `illumina-basecalling` refuses to run without `-o`;
+    /// `-o -` names standard output.
+    #[test]
+    fn illumina_basecalling_requires_output() {
+        let verb = find("illumina-basecalling").expect("registered");
+        let flags = verb.flags();
+        let parse = |extra: &[&str]| {
+            let mut args: Vec<String> = ["dir", "--lane", "1", "--read-structure", "8B"]
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect();
+            args.extend(extra.iter().map(|s| (*s).to_owned()));
+            grammar::parse(verb.name, &flags, &args).expect("parses")
+        };
+        let error = verb
+            .output_path(&parse(&[]), &[])
+            .expect_err("no -o is a usage error");
+        let text = error.to_string();
+        assert!(text.contains("missing -o FILE"), "{text}");
+        assert_eq!(verb.output_path(&parse(&["-o", "-"]), &[]).ok(), Some(None));
+        assert_eq!(
+            verb.output_path(&parse(&["-o", "m"]), &[]).ok(),
+            Some(Some(PathBuf::from("m")))
+        );
+        let extract = find("extract-illumina-barcodes").expect("registered");
+        assert!(!extract.requires_output);
     }
 
     /// The barcode list of `illumina-basecalling` is `--input`, a value
