@@ -296,7 +296,8 @@ def test_output_parent_missing(tmp_path):
                                       f"O={d / 'none' / 'm'}"], d)
     p, o = procs["picard"], procs["ours"]
     assert (p.returncode, o.returncode) == (1, 1), o.stderr
-    assert picard_exception(p.stderr) in o.stderr, (p.stderr[-600:], o.stderr)
+    want = picard_exception(p.stderr).replace(str(tmp_path / "picard"), str(tmp_path / "ours"))
+    assert want in o.stderr, (p.stderr[-600:], o.stderr)
     RESULTS.append((f"{TOOL} output_parent_missing", 0, 0, "Picard exit 1, ours 1, no file"))
 
 
@@ -329,9 +330,12 @@ def test_tier_d_bz2(tmp_path, tier_d):
 
 
 def test_tier_d_cbcl_tile_without_file(tmp_path, tier_d):
-    """bc_cbcl_tile: tile 1101 has a barcode file, tile 1102 none (every cluster unmatched)."""
+    """bc_cbcl_tile: tile 1101 has a barcode file, tile 1102 none. With INPUT the factory
+    refuses the lane (the formats hold different tiles); without it the CBCL provider still
+    reads the file of 1101 and counts every cluster of 1102 unmatched."""
     path = single_list(tmp_path)
     run_both(tmp_path / "cmp", "bc_cbcl_tile", tier_d / "bc_cbcl_tile", ["L=1", "RS=4T8B4T", f"INPUT={path}"])
+    run_both(tmp_path / "plain", "bc_cbcl_tile_no_input", tier_d / "bc_cbcl_tile", ["L=1", "RS=4T8B4T"])
 
 
 TIER_D = [
