@@ -2476,6 +2476,25 @@ pub const CHECK_ILLUMINA_CASES: &[Case] = &[
     case!("error_check_illumina_fake_files", "CheckIlluminaDirectory", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "RS=25T8B25T", "L=1", "FAKE_FILES=true"),
 ];
 
+/// Wave W35: `CollectHiSeqXPfFailMetrics` on the BaseCalls directories of
+/// tests/data/illumina: BCL (plain and gzip, run-level and per-tile
+/// positions), two lanes, EAMSS, a CBCL lane (every cluster passed the
+/// filter), the thread option, the verb with JSON, and the two validation
+/// errors.
+#[rustfmt::skip]
+pub const HISEQX_PF_FAIL_CASES: &[Case] = &[
+    case!("picard_hiseqx_pf_fail", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls", "L=1", "O=OUT/x"),
+    case!("picard_hiseqx_pf_fail_detailed", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls", "L=1", "O=OUT/x", "P=1"),
+    case!("picard_hiseqx_pf_fail_25t8b25t", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "O=OUT/x", "P=1"),
+    case!("picard_hiseqx_pf_fail_lane_2", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/25T8B8B25T/Data/Intensities/BaseCalls", "L=2", "O=OUT/x", "P=1"),
+    case!("picard_hiseqx_pf_fail_cbcl", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/synthetic/cbcl_ok/Data/Intensities/BaseCalls", "L=1", "O=OUT/x", "P=1"),
+    case!("picard_hiseqx_pf_fail_eamss", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/synthetic/bcl_eamss/Data/Intensities/BaseCalls", "L=1", "O=OUT/x", "P=1"),
+    case!("picard_hiseqx_pf_fail_num_processors", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "O=OUT/x", "P=1", "NP=2"),
+    case!("verb_hi_seq_x_pf_fail", "hi-seq-x-pf-fail", "tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls", "-o", "OUT/x", "--lane", "1", "--prob-explicit-reads", "1", "--format", "picard,json"),
+    case!("error_hiseqx_pf_fail_prob", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls", "L=1", "O=OUT/x", "P=2"),
+    case!("error_hiseqx_pf_fail_n_cycles", "CollectHiSeqXPfFailMetrics", "B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls", "L=1", "O=OUT/x", "N_CYCLES=-1"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3404,6 +3423,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         FLOW_CASES,
         ILLUMINA_LANE_CASES,
         CHECK_ILLUMINA_CASES,
+        HISEQX_PF_FAIL_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

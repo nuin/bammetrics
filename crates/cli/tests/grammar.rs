@@ -1457,6 +1457,8 @@ fn every_registry_tool_is_in_the_matrix() {
     // CheckIlluminaDirectory writes no file, logs on standard error and
     // exits 1 with ./errors.count on a failed check: the golden
     // CHECK_ILLUMINA_CASES and tests/concordance compare its faces.
+    // CollectHiSeqXPfFailMetrics exits 4 when a tile fails while it is read:
+    // the golden HISEQX_PF_FAIL_CASES and tests/concordance compare its faces.
     // ValidateSamFile exits 0 to 3 or 255 on both faces and takes no --format
     // but picard: tests/validate_sam_file.rs compares its spellings.
     let elsewhere = [
@@ -1474,13 +1476,14 @@ fn every_registry_tool_is_in_the_matrix() {
         "LiftOverHaplotypeMap",
         "CheckFingerprint",
         "CheckIlluminaDirectory",
+        "CollectHiSeqXPfFailMetrics",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 119);
+    assert_eq!(classes.len(), 120);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

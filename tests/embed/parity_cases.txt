@@ -1,4 +1,4 @@
-# 1017 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 1026 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -419,6 +419,8 @@ error_gather_bam_files_missing
 error_gather_bam_files_sam_name
 error_gather_vcfs_order
 error_gather_vcfs_output
+error_hiseqx_pf_fail_n_cycles
+error_hiseqx_pf_fail_prob
 error_hs_no_targets
 error_identify_cram
 error_identify_non_representatives
@@ -774,6 +776,13 @@ picard_gather_vcfs
 picard_gather_vcfs_reorder
 picard_gc_bias_no_reference
 picard_gc_bias_stdout
+picard_hiseqx_pf_fail
+picard_hiseqx_pf_fail_25t8b25t
+picard_hiseqx_pf_fail_cbcl
+picard_hiseqx_pf_fail_detailed
+picard_hiseqx_pf_fail_eamss
+picard_hiseqx_pf_fail_lane_2
+picard_hiseqx_pf_fail_num_processors
 picard_hs_metrics
 picard_hs_metrics_per_base
 picard_hs_metrics_stdout

@@ -1,0 +1,31 @@
+## argv
+CollectHiSeqXPfFailMetrics
+B=tests/data/illumina/synthetic/cbcl_ok/Data/Intensities/BaseCalls
+L=1
+O=OUT/x
+P=1
+## exit
+0
+## stdout
+## stderr
+## file x.pffail_detailed_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectHiSeqXPfFailMetrics BASECALLS_DIR=tests/data/illumina/synthetic/cbcl_ok/Data/Intensities/BaseCalls LANE=1 OUTPUT=OUT/x PROB_EXPLICIT_READS=1
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+
+## file x.pffail_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectHiSeqXPfFailMetrics BASECALLS_DIR=tests/data/illumina/synthetic/cbcl_ok/Data/Intensities/BaseCalls LANE=1 OUTPUT=OUT/x PROB_EXPLICIT_READS=1
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric
+TILE	READS	PF_FAIL_READS	PCT_PF_FAIL_READS	PF_FAIL_EMPTY	PCT_PF_FAIL_EMPTY	PF_FAIL_POLYCLONAL	PCT_PF_FAIL_POLYCLONAL	PF_FAIL_MISALIGNED	PCT_PF_FAIL_MISALIGNED	PF_FAIL_UNKNOWN	PCT_PF_FAIL_UNKNOWN
+All	29	0	0	0	0	0	0	0	0	0	0
+1101	13	0	0	0	0	0	0	0	0	0	0
+2101	16	0	0	0	0	0	0	0	0	0	0
+
+

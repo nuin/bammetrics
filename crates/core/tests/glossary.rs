@@ -737,6 +737,16 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             "L=1".to_owned(),
         ],
     );
+    // Two metrics files under a basename; P=1 writes the detailed rows.
+    args.insert(
+        "CollectHiSeqXPfFailMetrics",
+        vec![
+            format!("B={DATA}/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls"),
+            format!("O={}", dir.join("hiseqx").display()),
+            "L=1".to_owned(),
+            "P=1".to_owned(),
+        ],
+    );
     // The report is the main file's text; its rows are the SUMMARY counts.
     args.insert("ValidateSamFile", vec![bam.clone()]);
     // Wave W33: the 26 default files, all three classes. The W31 copy of the

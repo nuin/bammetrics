@@ -420,6 +420,11 @@ fn documented_check_illumina_commands_on_the_fixtures() {
     check(CHECK_ILLUMINA_CASES);
 }
 
+#[test]
+fn documented_hiseqx_pf_fail_commands_on_the_fixtures() {
+    check(HISEQX_PF_FAIL_CASES);
+}
+
 /// `make golden` runs this with `--features pdf` and the test below without.
 #[cfg(feature = "pdf")]
 #[test]
@@ -556,6 +561,7 @@ fn case_names_are_unique() {
         .chain(FLOW_CASES)
         .chain(ILLUMINA_LANE_CASES)
         .chain(CHECK_ILLUMINA_CASES)
+        .chain(HISEQX_PF_FAIL_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

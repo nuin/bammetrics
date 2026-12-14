@@ -1,0 +1,11 @@
+## argv
+CollectHiSeqXPfFailMetrics
+B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls
+L=1
+O=OUT/x
+P=2
+## exit
+1
+## stdout
+## stderr
+bammetrics: PROB_EXPLICIT_READS must be a probability, i.e., 0 <= PROB_EXPLICIT_READS <= 1

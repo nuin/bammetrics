@@ -2464,3 +2464,22 @@ collect_illumina_lane_metrics <- function(run_directory, output_directory, outpu
 check_illumina_directory <- function(basecalls_dir, read_structure, lanes, tile_numbers = NULL, data_types = NULL, fake_files = NULL, link_locs = NULL, verbosity = NULL) {
   .bm_tool("CheckIlluminaDirectory", list(BASECALLS_DIR = basecalls_dir, READ_STRUCTURE = read_structure, LANES = lanes, TILE_NUMBERS = tile_numbers, DATA_TYPES = data_types, FAKE_FILES = fake_files, LINK_LOCS = link_locs, VERBOSITY = verbosity))
 }
+
+#' CollectHiSeqXPfFailMetrics: classifies the clusters of one lane of an Illumina
+#' BaseCalls directory that failed the filter (read 0 of 24T: EMPTY, POLYCLONAL,
+#' MISALIGNED, UNKNOWN) and writes OUTPUT.pffail_summary_metrics (the All row, then one
+#' row per tile) and, with PROB_EXPLICIT_READS above 0, OUTPUT.pffail_detailed_metrics
+#' (one row per sampled cluster); returns each file with its rows. A tile that fails while
+#' it is read gives exit 4 and no file.
+#' @param basecalls_dir character (Picard BASECALLS_DIR)
+#' @param lane integer (Picard LANE)
+#' @param output character (Picard OUTPUT)
+#' @param prob_explicit_reads numeric (Picard PROB_EXPLICIT_READS)
+#' @param num_processors integer (Picard NUM_PROCESSORS)
+#' @param n_cycles integer (Picard N_CYCLES)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_hi_seq_x_pf_fail_metrics <- function(basecalls_dir, lane, output, prob_explicit_reads = NULL, num_processors = NULL, n_cycles = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectHiSeqXPfFailMetrics", list(BASECALLS_DIR = basecalls_dir, LANE = lane, OUTPUT = output, PROB_EXPLICIT_READS = prob_explicit_reads, NUM_PROCESSORS = num_processors, N_CYCLES = n_cycles, VALIDATION_STRINGENCY = validation_stringency))
+}

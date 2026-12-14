@@ -1057,3 +1057,21 @@ picard.illumina.IlluminaPhasingMetrics	LANE	int	The lane number from InterOp/Til
 picard.illumina.IlluminaPhasingMetrics	TYPE_NAME	string	FIRST for the first template read of the read structure, SECOND for the next one.
 picard.illumina.IlluminaPhasingMetrics	PHASING_APPLIED	float	The median over the lane's tiles of this template read's phasing (a version 2 file's phasing code value; for a version 3 run the slope of a line fit through the EmpiricalPhasingMetricsOut.bin values over the read's cycles), times 100 for version 2.
 picard.illumina.IlluminaPhasingMetrics	PREPHASING_APPLIED	float	The median over the lane's tiles of the prephasing of this template read, taken as PHASING_APPLIED is.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	TILE	string	The tile number, or All for the sum over the lane's tiles; All comes first, then the tiles in Picard's tile-number order.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	READS	int	Clusters read from the tile (CBCL folders hold only clusters that passed the filter).
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_READS	int	Clusters that did not pass the filter.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_READS	float	PF_FAIL_READS over READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_EMPTY	int	PF-failing clusters whose first 24 calls hold at most 1 N and at most 8 qualities above 2 (after the BCL quality floor and EAMSS).
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_EMPTY	float	PF_FAIL_EMPTY over READS, not over PF_FAIL_READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_POLYCLONAL	int	PF-failing clusters whose first 24 calls hold at most 1 N and at least 12 qualities above 2.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_POLYCLONAL	float	PF_FAIL_POLYCLONAL over READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_MISALIGNED	int	PF-failing clusters with at least 23 N calls counted as '.'; the decoders write N, so always 0, as in Picard.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_MISALIGNED	float	PF_FAIL_MISALIGNED over READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_UNKNOWN	int	PF-failing clusters in no other class: 9 to 11 qualities above 2, or 2 to 22 N calls.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_UNKNOWN	float	PF_FAIL_UNKNOWN over READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	TILE	int	The tile of the cluster.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	X	int	The cluster's x position as a qseq coordinate: round(x * 10 + 1000) in float arithmetic.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	Y	int	The cluster's y position as a qseq coordinate, as X.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	NUM_N	int	Calls of '.' in the first 24 cycles; the decoders write N, so always 0, as in Picard.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	NUM_Q_GT_TWO	int	Qualities above 2 in the first 24 cycles, after the BCL quality floor and EAMSS.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	CLASSIFICATION	string	EMPTY, POLYCLONAL, MISALIGNED or UNKNOWN, as the summary counts it.

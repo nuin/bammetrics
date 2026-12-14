@@ -605,6 +605,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "no BAM",
     ),
     ("CollectIlluminaLaneMetrics", "illumina-lane", "no BAM"),
+    ("CollectHiSeqXPfFailMetrics", "hi-seq-x-pf-fail", "no BAM"),
     ("BedToIntervalList", "bed-to-interval-list", "no BAM"),
     (
         "CollectVariantCallingMetrics",
@@ -1123,7 +1124,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (69, 50));
+    assert_eq!((CASES.len(), REFUSED.len()), (69, 51));
 }
 
 /// Every output a case names lands in the run's directory, where the

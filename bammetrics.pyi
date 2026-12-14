@@ -2708,6 +2708,23 @@ def check_illumina_directory(
     the log lines on standard error, ./errors.count and exit 1 on a failed check;
     returns one row per lane (LANE, ERRORS)."""
 
+def collect_hi_seq_x_pf_fail_metrics(
+    basecalls_dir: _Path,
+    lane: int,
+    *,
+    output: _Path,
+    prob_explicit_reads: float | None = None,
+    num_processors: int | None = None,
+    n_cycles: int | None = None,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectHiSeqXPfFailMetrics: classifies the clusters of one lane of an Illumina
+    BaseCalls directory that failed the filter (read 0 of 24T: EMPTY, POLYCLONAL,
+    MISALIGNED, UNKNOWN) and writes OUTPUT.pffail_summary_metrics (the All row, then one
+    row per tile) and, with PROB_EXPLICIT_READS above 0, OUTPUT.pffail_detailed_metrics
+    (one row per sampled cluster); returns each file with its rows. A tile that fails
+    while it is read gives exit 4 and no file."""
+
 # END registry tools
 
 def alignment_summary(

@@ -477,6 +477,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::quality_yield_flow::TOOL,
     &crate::illumina_lane_metrics::TOOL,
     &crate::check_illumina_directory::TOOL,
+    &crate::hiseqx_pf_fail_metrics::TOOL,
 ];
 
 /// The tool named `name`.

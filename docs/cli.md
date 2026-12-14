@@ -394,6 +394,7 @@ table.
 | `bait-designer` | BaitDesigner (an interval list as the positional or `--targets`; `-R` a FASTA read start to end, a `.dict` beside it must equal the list's; `--design-name` required, `--design-strategy`, `--bait-size`, `--bait-offset`, `--minimum-baits-per-target`, `--padding`, `--repeat-tolerance`, `--pool-size`, `--fill-pools`, `--design-on-target-strand`, `--merge-nearby-targets`, `--output-agilent-files`, `--left-primer`, `--right-primer`) | `-o DIR` (default `NAME` in the current directory): `NAME.targets.interval_list`, `.baits.interval_list`, `.design_parameters.txt`, `.design.fasta`, `.poolN.design.fasta` and `.txt` |
 | `illumina-lane` | CollectIlluminaLaneMetrics (an Illumina run folder as the positional or `--run-directory`: its `InterOp/TileMetricsOut.bin`, version 2 or 3, and for version 3 the `EmpiricalPhasingMetricsOut.bin` files; `--output-prefix` required, `--read-structure` (default the `Read` elements of `RunInfo.xml`), `--file-extension`, `--validation-stringency`) | `-o DIR`: `PREFIX.illumina_lane_metrics` and `PREFIX.illumina_phasing_metrics`, each with `--file-extension` added with no dot |
 | `check-illumina-directory` | CheckIlluminaDirectory (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--read-structure` and `--lanes` required, `--tile-numbers`, `--data-types`, `--verbosity`; `--fake-files` and `--link-locs` true refused) | Picard's log lines on standard error; on a failed check `./errors.count` in the working directory and exit 1 |
+| `hi-seq-x-pf-fail` | CollectHiSeqXPfFailMetrics (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` required, `--prob-explicit-reads`, `--num-processors`, `--n-cycles`) | `PREFIX.pffail_summary_metrics`, and with `--prob-explicit-reads` above 0 `PREFIX.pffail_detailed_metrics`; exit 4 and no file when a tile fails while it is read |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -1493,7 +1494,7 @@ before. The rules of the form without `+` follow the list below.
   tool (18 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 69 of the 119 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 69 of the 120 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -4039,6 +4040,42 @@ present and non-empty, with Picard's log lines and exit code.
   refused (exit 2).
 - Python `check_illumina_directory("run/Data/Intensities/BaseCalls", "25T8B25T", [1])`
   returns one row per lane checked: `LANE`, `ERRORS`.
+- Not a chain step: it reads no BAM.
+
+### hi-seq-x-pf-fail
+
+```bash
+bammetrics hi-seq-x-pf-fail run/Data/Intensities/BaseCalls -o out/run --lane 1
+bammetrics hi-seq-x-pf-fail run/Data/Intensities/BaseCalls -o out/run --lane 1 --prob-explicit-reads 1
+bammetrics CollectHiSeqXPfFailMetrics B=run/Data/Intensities/BaseCalls O=out/run L=1 P=1
+```
+
+Picard 3.5.0's `CollectHiSeqXPfFailMetrics`: why the clusters of one lane failed the filter.
+
+- The clusters are read as Picard reads them for the read structure `24T`, whatever
+  `--n-cycles` says (Picard builds the read structure before it parses its options, so
+  `N_CYCLES` is only checked to be 0 or more): BCL or gzip BCL with the `.filter` file and
+  the positions (`.locs`, a run-level `s.locs`, `.clocs` or `_pos.txt`), or CBCL. A CBCL
+  folder holds only clusters that passed the filter, so its `PF_FAIL_*` columns are 0.
+- Read 0 of each PF-failing cluster: `NUM_Q_GT_TWO` counts the qualities above 2 after the
+  BCL quality floor and EAMSS (BCL only). At most 1 N and at most 8 such qualities is
+  `EMPTY`, at least 12 `POLYCLONAL`, else `UNKNOWN`. `NUM_N` counts `.` calls and the
+  decoders write `N`, so `MISALIGNED` is never counted, as in Picard.
+- `PREFIX.pffail_summary_metrics`: the `All` row, then one row per tile in Picard's tile
+  order; each `PCT_` column is the count over `READS`.
+- `--prob-explicit-reads P` above 0 writes `PREFIX.pffail_detailed_metrics`: one row per
+  PF-failing cluster kept by a draw below P, its tile, qseq `X` and `Y`, `NUM_N`,
+  `NUM_Q_GT_TWO` and `CLASSIFICATION`. Each tile draws from a `java.util.Random` seeded with
+  the tile number (Picard's is unseeded): P 0 and 1 give Picard's files, a value between
+  gives the same rows on every run, a subset of the rows of 1.
+- `--num-processors` sets the tiles read at once; the files do not depend on it.
+- A failure while the tiles' files are opened (a missing or short BCL cycle, no `s.locs`
+  for CBCL) exits 1. A tile that fails while it is read prints Picard's ERROR lines,
+  `Error processing tile N` with the cause and `Abandoning metrics calculation ...`, writes
+  no file and exits 4. Multi-tile (NextSeq) folders are refused.
+- No other log lines.
+- Python `collect_hi_seq_x_pf_fail_metrics("run/Data/Intensities/BaseCalls", "out/run", 1)`
+  returns one row per file: its path and its rows.
 - Not a chain step: it reads no BAM.
 
 ### report

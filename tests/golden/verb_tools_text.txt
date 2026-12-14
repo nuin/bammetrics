@@ -125,6 +125,7 @@ bait-designer                                      BaitDesigner
 quality-yield-flow                                 CollectQualityYieldMetricsFlow
 illumina-lane                                      CollectIlluminaLaneMetrics
 check-illumina-directory                           CheckIlluminaDirectory
+hi-seq-x-pf-fail                                   CollectHiSeqXPfFailMetrics
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.
