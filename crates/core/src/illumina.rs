@@ -20,11 +20,17 @@
 //! their `.bci` tile index; nothing here decodes their records
 //! ([`multi_tile_refusal`]).
 //!
+//! Wave W36 adds the shared tile [`provider`], the barcode [`matcher`], the
+//! barcode list parser [`barcode_params`] and the `_barcode.txt` reader
+//! [`barcode_file`].
+//!
 //! Directory listings are sorted by file name, where Picard takes the order
 //! `readdir` gives. `ParameterizedFileUtil.escapePeriods` changes nothing
 //! (its replacement `\.` is a literal `.`), so a `.` in a file-name pattern
 //! matches any character here too.
 
+pub mod barcode_file;
+pub mod barcode_params;
 pub mod bcl;
 pub mod bytes;
 pub mod cbcl;
@@ -32,6 +38,8 @@ pub mod eamss;
 pub mod file_util;
 pub mod filter;
 pub mod locs;
+pub mod matcher;
+pub mod provider;
 pub mod read_structure;
 pub mod run_info;
 pub mod tile_metrics;

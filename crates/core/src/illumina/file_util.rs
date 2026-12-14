@@ -123,6 +123,9 @@ pub struct RunPaths {
     pub intensity_dir: PathBuf,
     pub basecall_lane_dir: PathBuf,
     pub intensity_lane_dir: PathBuf,
+    /// Where `_barcode.txt` files are listed: `barcodeDirectory`, which
+    /// defaults to `basecall_dir`.
+    pub barcode_dir: PathBuf,
     /// `InterOp/TileMetricsOut.bin` beside `Data`; relative to the working
     /// directory when `Data` has no parent in the path as given.
     pub tile_metrics_out: PathBuf,
@@ -150,6 +153,7 @@ impl RunPaths {
             intensity_dir: PathBuf::from(&intensity),
             basecall_lane_dir: Path::new(&given).join(&lane_name),
             intensity_lane_dir: Path::new(&intensity).join(&lane_name),
+            barcode_dir: PathBuf::from(&given),
             tile_metrics_out: interop.join("TileMetricsOut.bin"),
         })
     }
@@ -708,8 +712,22 @@ pub struct LaneFiles {
 impl LaneFiles {
     /// `new IlluminaFileUtil(basecallDir, lane)`.
     pub fn scan(basecall_dir: &Path, lane: i32) -> Result<Self> {
+        Self::scan_with_barcodes(basecall_dir, None, lane)
+    }
+
+    /// `new IlluminaFileUtil(basecallDir, barcodeDir, lane)`: barcode files
+    /// listed in `barcode_dir` when given.
+    pub fn scan_with_barcodes(
+        basecall_dir: &Path,
+        barcode_dir: Option<&Path>,
+        lane: i32,
+    ) -> Result<Self> {
+        let mut paths = RunPaths::new(basecall_dir, lane)?;
+        if let Some(dir) = barcode_dir {
+            paths.barcode_dir = PathBuf::from(java_path(dir));
+        }
         Ok(Self {
-            paths: RunPaths::new(basecall_dir, lane)?,
+            paths,
             utils: BTreeMap::new(),
         })
     }
@@ -757,7 +775,7 @@ impl LaneFiles {
                 Util::PerTile(PerTile::new(".filter", &p.basecall_lane_dir, lane, true)?)
             }
             Format::Barcode => {
-                Util::PerTile(PerTile::new("_barcode.txt", &p.basecall_dir, lane, false)?)
+                Util::PerTile(PerTile::new("_barcode.txt", &p.barcode_dir, lane, false)?)
             }
             Format::MultiTileFilter => Util::MultiTile(MultiTile::new(
                 ".filter",

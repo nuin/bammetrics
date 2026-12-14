@@ -1,6 +1,7 @@
 //! `NumberFormat.getInstance(Locale.US)` with `setMaximumFractionDigits(4)`,
 //! the format of CrosscheckFingerprints' `MATRIX_OUTPUT` cells (OpenJDK 27,
-//! `DecimalFormat` `#,##0.####`).
+//! `DecimalFormat` `#,##0.####`), and `new DecimalFormat("#.##")` in the
+//! en-US locale, CollectIlluminaBasecallingMetrics' percentages.
 
 use std::cmp::Ordering;
 
@@ -11,6 +12,33 @@ use std::cmp::Ordering;
 /// zeros, a `,` every 3 integer digits, `-` for any negative value or
 /// `-0.0` (so a tiny negative prints `-0`), `NaN`, `∞` and `-∞`.
 pub fn number_format_en_us(value: f64) -> String {
+    decimal_format(value, 4, true)
+}
+
+/// `new DecimalFormat("#.##").format(value)` (en-US symbols): as
+/// [`number_format_en_us`] with at most 2 fraction digits and no grouping.
+pub fn decimal_format_two(value: f64) -> String {
+    decimal_format(value, 2, false)
+}
+
+/// `Double.valueOf(new DecimalFormat("#.##").format(value))`: the value
+/// rounded `HALF_EVEN` to 2 fraction digits as the text reads back; NaN
+/// stays NaN and `-0` reads as `-0.0`. An infinite value has no number
+/// text (Java's `∞` fails `Double.valueOf`), so it is `None`.
+pub fn decimal_format_two_value(value: f64) -> Option<f64> {
+    if value.is_nan() {
+        return Some(f64::NAN);
+    }
+    if value.is_infinite() {
+        return None;
+    }
+    decimal_format_two(value).parse().ok()
+}
+
+/// The digits of `value` rounded `HALF_EVEN` to `places` fraction digits as
+/// `DecimalFormat` rounds them, with a `,` every 3 integer digits when
+/// `grouping`.
+fn decimal_format(value: f64, places: i64, grouping: bool) -> String {
     if value.is_nan() {
         return "NaN".to_owned();
     }
@@ -24,7 +52,7 @@ pub fn number_format_en_us(value: f64) -> String {
     } else {
         shortest(a)
     };
-    let keep = point + 4;
+    let keep = point + places;
     if keep < 0 {
         digits.clear();
     } else if (keep as usize) < digits.len() {
@@ -72,7 +100,7 @@ pub fn number_format_en_us(value: f64) -> String {
     } else {
         (0..point).map(|i| char::from(b'0' + digit(i))).collect()
     };
-    let mut fraction: String = (point..point + 4)
+    let mut fraction: String = (point..point + places)
         .map(|i| char::from(b'0' + digit(i)))
         .collect();
     while fraction.ends_with('0') {
@@ -80,7 +108,7 @@ pub fn number_format_en_us(value: f64) -> String {
     }
     let mut grouped = String::new();
     for (i, c) in whole.chars().enumerate() {
-        if i > 0 && (whole.len() - i).is_multiple_of(3) {
+        if grouping && i > 0 && (whole.len() - i).is_multiple_of(3) {
             grouped.push(',');
         }
         grouped.push(c);
@@ -191,7 +219,39 @@ fn exact_vs_repr(a: f64, digits: &[u8], point: i64) -> Ordering {
 
 #[cfg(test)]
 mod tests {
-    use super::number_format_en_us;
+    use super::{decimal_format_two, decimal_format_two_value, number_format_en_us};
+
+    /// `crates/core/src/java/decimal_format_two.tsv` (`tests/data/JavaCrosscheck.java
+    /// decimal2 3636 3000` on OpenJDK 27, en-US): every string equal.
+    #[test]
+    fn decimal_format_two_jvm() {
+        let mut rows = 0;
+        for line in include_str!("decimal_format_two.tsv").lines().skip(1) {
+            let (bits, text) = line.split_once('\t').expect("two columns");
+            let value = f64::from_bits(u64::from_str_radix(bits, 16).expect("hex bits"));
+            assert_eq!(decimal_format_two(value), text, "{bits} ({value:e})");
+            rows += 1;
+        }
+        assert_eq!(rows, 3000);
+    }
+
+    /// The probe percentages of CollectIlluminaBasecallingMetrics, ties and
+    /// the texts `Double.valueOf` reads back.
+    #[test]
+    fn decimal_format_two_values() {
+        assert_eq!(decimal_format_two(200.0 / 3.0), "66.67");
+        assert_eq!(decimal_format_two(250.0 / 3.0), "83.33");
+        assert_eq!(decimal_format_two(0.125), "0.12");
+        assert_eq!(decimal_format_two(0.375), "0.38");
+        assert_eq!(decimal_format_two(1234.5), "1234.5");
+        assert_eq!(decimal_format_two_value(200.0 / 3.0), Some(66.67));
+        assert_eq!(
+            decimal_format_two_value(-0.001).map(f64::to_bits),
+            Some((-0.0f64).to_bits())
+        );
+        assert!(decimal_format_two_value(f64::NAN).is_some_and(f64::is_nan));
+        assert_eq!(decimal_format_two_value(f64::INFINITY), None);
+    }
 
     /// `crates/core/src/java/number_format.tsv` (`tests/data/JavaCrosscheck.java
     /// number 2727 5000` on OpenJDK 27): every string equal.

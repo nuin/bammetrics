@@ -51,7 +51,8 @@ impl Position {
     }
 }
 
-fn qseq(pos: f32) -> i32 {
+/// `PositionInfo`'s qseq coordinate of `pos`.
+pub fn qseq(pos: f32) -> i32 {
     let value = pos * 10.0_f32 + 1000.0_f32;
     crate::java::java_round(f64::from(value)) as i32
 }

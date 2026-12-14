@@ -13,11 +13,16 @@
 //! tile ends at the shorter of a cycle's calls and its header count.
 //! Positions come from the run-level `s.locs`, one per filter value, kept
 //! where the cluster passed. Every CBCL cluster passed filter.
+//!
+//! [`HeaderCache`] holds each file's header once per lane, so a lane of many
+//! tiles reads each `(surface, cycle)` header once instead of once per tile
+//! (Picard reads them per tile).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use super::bcl::{Cluster, NO_CALL_QUALITY};
 use super::bytes::{Cursor, file_len};
@@ -195,7 +200,7 @@ fn read_full(file: &mut impl Read, out: &mut [u8]) -> std::io::Result<usize> {
 /// One output cycle of a tile: the file, its header and the tile's entry.
 struct CycleBlock {
     path: PathBuf,
-    header: CbclHeader,
+    header: Arc<CbclHeader>,
     tile: CbclTile,
 }
 
@@ -226,9 +231,53 @@ pub struct CbclInputs<'a> {
     pub output_cycles: &'a [u32],
 }
 
+/// The headers of a lane's CBCL files, each read the first time a tile
+/// needs it. A header that fails to read is not kept: the next tile reads
+/// it again and fails the same way.
+#[derive(Debug, Default)]
+pub struct HeaderCache {
+    headers: Mutex<HashMap<PathBuf, Arc<CbclHeader>>>,
+}
+
+impl HeaderCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The header of `path`, read once.
+    pub fn get(&self, path: &Path) -> Result<Arc<CbclHeader>> {
+        let mut headers = self.headers.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(header) = headers.get(path) {
+            return Ok(Arc::clone(header));
+        }
+        let header = Arc::new(read_cbcl_header(path)?);
+        headers.insert(path.to_path_buf(), Arc::clone(&header));
+        Ok(header)
+    }
+
+    /// The headers read so far.
+    pub fn len(&self) -> usize {
+        self.headers.lock().unwrap_or_else(|e| e.into_inner()).len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 impl CbclTileData {
     pub fn read(tile: i32, inputs: &CbclInputs<'_>) -> Result<Self> {
-        let cycles = tile_blocks(tile, inputs)?;
+        let cycles = tile_blocks(tile, inputs, None)?;
+        Self::from_blocks(tile, inputs, cycles)
+    }
+
+    /// [`CbclTileData::read`] with the headers from `cache`.
+    pub fn read_cached(tile: i32, inputs: &CbclInputs<'_>, cache: &HeaderCache) -> Result<Self> {
+        let cycles = tile_blocks(tile, inputs, Some(cache))?;
+        Self::from_blocks(tile, inputs, cycles)
+    }
+
+    fn from_blocks(tile: i32, inputs: &CbclInputs<'_>, cycles: Vec<CycleBlock>) -> Result<Self> {
         let filter = super::filter::read_filter(inputs.filter)?;
         let positions = pf_positions(&filter, inputs.locs)?;
         let mut out = Self {
@@ -359,7 +408,11 @@ fn decode_nibble(nibble: u8, bins: &[u8]) -> Option<(u8, u8)> {
 
 /// `readHeader(tile)`: every surface's file of every output cycle, the
 /// tile's entry taken from the last surface that holds it.
-fn tile_blocks(tile: i32, inputs: &CbclInputs<'_>) -> Result<Vec<CycleBlock>> {
+fn tile_blocks(
+    tile: i32,
+    inputs: &CbclInputs<'_>,
+    cache: Option<&HeaderCache>,
+) -> Result<Vec<CycleBlock>> {
     let mut found: Vec<Option<CycleBlock>> =
         (0..inputs.output_cycles.len()).map(|_| None).collect();
     for (surface, by_cycle) in inputs.surfaces {
@@ -370,7 +423,10 @@ fn tile_blocks(tile: i32, inputs: &CbclInputs<'_>) -> Result<Vec<CycleBlock>> {
                     i + 1
                 ))
             })?;
-            let header = read_cbcl_header(path)?;
+            let header = match cache {
+                Some(cache) => cache.get(path)?,
+                None => Arc::new(read_cbcl_header(path)?),
+            };
             if let Some(entry) = header.tiles.iter().rev().find(|t| t.tile == tile).copied() {
                 found[i] = Some(CycleBlock {
                     path: path.clone(),

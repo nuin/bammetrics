@@ -37,25 +37,14 @@
 //! the parser of `Unequal length Illumina files`. Multi-tile (NextSeq)
 //! folders are refused.
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::error::{Error, Result};
-use crate::illumina::bcl::BclTile;
-use crate::illumina::cbcl::{CbclInputs, CbclTileData, sort_cbcls};
-use crate::illumina::eamss::eamss_in_place;
-use crate::illumina::file_util::{
-    DataType, Format, LaneFiles, Util, cbcl_files, file_to_tile, has_cbcls, lane_tile_pattern,
-};
-use crate::illumina::filter::read_filter;
-use crate::illumina::locs::{Position, read_locs, read_positions};
+use crate::illumina::file_util::DataType;
+use crate::illumina::provider::{Factory, TileSource, run_tiles};
 use crate::illumina::read_structure::ReadStructure;
-use crate::illumina::tile_order::sort_tiles;
-use crate::illumina::{
-    absolute, assert_readable, java_path, list_matching, multi_tile_refusal, named, picard,
-};
+use crate::illumina::{java_path, named};
 use crate::java_random::JavaRandom;
 use crate::metric::{MetricRow, MetricsOutput, RowSource, ToolOutput, Value};
 use crate::registry::{self, Invocation, Opt, Status, Tool};
@@ -399,36 +388,6 @@ impl Options {
     }
 }
 
-/// What a tile's provider reads, made before any tile is read.
-enum Provider {
-    /// The BCL files of cycles 1 to 24, the positions file and the filter.
-    Bcl {
-        tile: i32,
-        bcls: Vec<PathBuf>,
-        positions: PathBuf,
-        filter: PathBuf,
-    },
-    /// The tile's filter file; the CBCLs and `s.locs` are the lane's.
-    Cbcl { tile: i32, filter: PathBuf },
-}
-
-/// The lane's shared CBCL inputs.
-struct CbclLane {
-    surfaces: BTreeMap<i32, std::collections::HashMap<i32, PathBuf>>,
-    locs: Vec<Position>,
-}
-
-/// What every tile of the lane reads alike.
-struct Lane<'a> {
-    /// `BASECALLS_DIR` as `File.toString` prints it.
-    basecalls: String,
-    lane: i32,
-    cbcl: Option<CbclLane>,
-    lengths: &'a [u32],
-    cycles: &'a [u32],
-    prob: f64,
-}
-
 /// The run up to the files: the rows, or the tiles that failed.
 #[derive(Debug)]
 pub enum Outcome {
@@ -448,30 +407,8 @@ struct TileResult {
 pub fn collect(inv: &Invocation) -> Result<Outcome> {
     let opts = Options::from_invocation(inv)?;
     let rs = ReadStructure::parse(READ_STRUCTURE)?;
-    let cycles = rs.output_cycles();
-    let lengths = rs.output_lengths();
-    let mut files = LaneFiles::scan(&opts.basecalls, opts.lane)?;
-    let (formats, unmatched) = files.determine_formats(&TYPES)?;
-    if !unmatched.is_empty() {
-        let names: Vec<&str> = unmatched.iter().map(|t| t.name()).collect();
-        return Err(picard(format!(
-            "Could not find a format with available files for the following data types: {}",
-            names.join(", ")
-        )));
-    }
-    let chosen: Vec<Format> = formats.iter().map(|(f, _)| *f).collect();
-    let mut tiles = files.actual_tiles(&chosen)?;
-    if tiles.is_empty() {
-        return Err(picard(format!(
-            "No available tiles were found, make sure that {} has a lane {}",
-            absolute(&opts.basecalls),
-            opts.lane
-        )));
-    }
-    sort_tiles(&mut tiles)?;
-    for &format in &chosen {
-        files.set_tiles_for_per_run_file(format, &tiles)?;
-    }
+    let factory = Factory::new(&opts.basecalls, None, opts.lane, &rs, &TYPES)?;
+    let tiles = factory.tiles().to_vec();
     let summary = opts.path(SUMMARY_EXTENSION);
     let detail = opts.path(DETAIL_EXTENSION);
     let mut targets = vec![summary.as_path()];
@@ -480,16 +417,13 @@ pub fn collect(inv: &Invocation) -> Result<Outcome> {
     }
     registry::check_writable(targets, &inv.inputs)?;
     let pool = opts.pool_size()?;
-    let (providers, cbcl) = providers(&opts, &mut files, &chosen, &tiles, &cycles, &lengths)?;
-    let lane = Lane {
-        basecalls: java_path(&opts.basecalls),
-        lane: opts.lane,
-        cbcl,
-        lengths: &lengths,
-        cycles: &cycles,
-        prob: opts.prob,
-    };
-    let results = run_tiles(&providers, &lane, pool);
+    let sources = tiles
+        .iter()
+        .map(|&tile| factory.prepare(tile))
+        .collect::<Result<Vec<_>>>()?;
+    let results = run_tiles(&tiles, pool, |i, _| {
+        read_tile(&factory, &sources[i], opts.prob)
+    });
     let mut failed = Vec::new();
     let mut per_tile = Vec::with_capacity(results.len());
     for (&tile, result) in tiles.iter().zip(results) {
@@ -533,243 +467,32 @@ pub fn collect(inv: &Invocation) -> Result<Outcome> {
     }))
 }
 
-/// `factory.makeDataProvider(tile)` for every tile, in tile order, on the
-/// calling thread: the checks Picard's constructors make. A BCL tile's
-/// files are opened, their headers read and closed again, so the open
-/// files never number tiles times cycles.
-fn providers(
-    opts: &Options,
-    files: &mut LaneFiles,
-    chosen: &[Format],
-    tiles: &[i32],
-    cycles: &[u32],
-    lengths: &[u32],
-) -> Result<(Vec<Provider>, Option<CbclLane>)> {
-    let paths = files.paths.clone();
-    if has_cbcls(&paths.basecall_dir, opts.lane)? {
-        let cbcls = cbcl_files(&paths.basecall_dir, opts.lane)?;
-        if cbcls.is_empty() {
-            return Err(picard("No CBCL files found."));
-        }
-        for file in &cbcls {
-            assert_readable(file)?;
-        }
-        let locs_file = paths.intensity_dir.join("s.locs");
-        assert_readable(&locs_file)?;
-        let locs = read_locs(&locs_file)?;
-        let pattern = lane_tile_pattern(".filter", opts.lane)?;
-        let listed = list_matching(&paths.basecall_lane_dir, &pattern)?.unwrap_or_default();
-        for file in &listed {
-            assert_readable(file)?;
-        }
-        let mut filters = BTreeMap::new();
-        for file in listed {
-            let name = file.file_name().map(|n| n.to_string_lossy().into_owned());
-            if let Some(tile) = name.as_deref().and_then(file_to_tile) {
-                filters.insert(tile, file);
-            }
-        }
-        let mut out = Vec::with_capacity(tiles.len());
-        let mut surfaces = None;
-        for &tile in tiles {
-            let filter = filters
-                .get(&tile)
-                .cloned()
-                .ok_or_else(|| picard(format!("Filter file for tile {tile} does not exist.")))?;
-            if surfaces.is_none() {
-                surfaces = Some(sort_cbcls(&cbcls)?);
-            }
-            out.push(Provider::Cbcl { tile, filter });
-        }
-        let lane = CbclLane {
-            surfaces: surfaces.unwrap_or_default(),
-            locs,
-        };
-        return Ok((out, Some(lane)));
-    }
-    if chosen.iter().any(|f| f.is_multi_tile()) {
-        return Err(multi_tile_refusal(&paths.basecall_lane_dir));
-    }
-    let position_format = chosen
-        .iter()
-        .copied()
-        .find(|f| matches!(f, Format::Locs | Format::Clocs | Format::Pos))
-        .ok_or_else(|| named("no position format was chosen"))?;
-    let mut out = Vec::with_capacity(tiles.len());
-    for &tile in tiles {
-        let bcls = match files.util(Format::Bcl)? {
-            Util::PerTileCycle(util) => util.tile_files(tile, cycles)?,
-            _ => return Err(named("the BaseCalls format is not per tile and cycle")),
-        };
-        drop(BclTile::open(&bcls, lengths)?);
-        let positions = per_tile_file(files, position_format, tile)?;
-        let filter = per_tile_file(files, Format::Filter, tile)?;
-        out.push(Provider::Bcl {
-            tile,
-            bcls,
-            positions,
-            filter,
-        });
-    }
-    Ok((out, None))
-}
-
-/// The tile's file of a per-tile format (`PerTileParser`'s constructor).
-fn per_tile_file(files: &mut LaneFiles, format: Format, tile: i32) -> Result<PathBuf> {
-    match files.util(format)? {
-        Util::PerTile(util) => util.files().get(&tile).cloned().ok_or_else(|| {
-            let held: Vec<String> = util.files().keys().map(i32::to_string).collect();
-            named(format!(
-                "NextTile ({tile}) is not contained by tilesToFiles ({})",
-                held.join(",")
-            ))
-        }),
-        _ => Err(named(format!("the {format:?} format is not per tile"))),
-    }
-}
-
-/// Every tile on `pool` threads; the results in tile order.
-fn run_tiles(providers: &[Provider], lane: &Lane<'_>, pool: usize) -> Vec<Result<TileResult>> {
-    let slots: Vec<Mutex<Option<Result<TileResult>>>> =
-        providers.iter().map(|_| Mutex::new(None)).collect();
-    let next = AtomicUsize::new(0);
-    let threads = pool.min(providers.len()).max(1);
-    let work = || {
-        loop {
-            let i = next.fetch_add(1, Ordering::Relaxed);
-            let Some(provider) = providers.get(i) else {
-                break;
-            };
-            let result = read_tile(provider, lane);
-            *slots[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(result);
-        }
-    };
-    if threads == 1 {
-        work();
-    } else {
-        std::thread::scope(|scope| {
-            for _ in 0..threads {
-                scope.spawn(work);
-            }
-        });
-    }
-    slots
-        .into_iter()
-        .map(|slot| {
-            slot.into_inner()
-                .unwrap_or_else(|e| e.into_inner())
-                .unwrap_or_else(|| Err(named("a tile was not read")))
-        })
-        .collect()
-}
-
-/// `PerTilePFMetricsExtractor.run` on one tile.
-fn read_tile(provider: &Provider, lane: &Lane<'_>) -> Result<TileResult> {
-    match provider {
-        Provider::Bcl {
-            tile,
-            bcls,
-            positions,
-            filter,
-        } => read_bcl_tile(*tile, bcls, positions, filter, lane),
-        Provider::Cbcl { tile, filter } => {
-            let cbcl = lane
-                .cbcl
-                .as_ref()
-                .ok_or_else(|| named("a CBCL tile without its lane"))?;
-            read_cbcl_tile(*tile, filter, cbcl, lane.cycles)
-        }
-    }
-}
-
-/// A BCL tile as `IlluminaDataProvider` pairs its parsers: the BCL files
-/// (EAMSS on each read), then the positions, then the filter.
-fn read_bcl_tile(
-    tile: i32,
-    bcls: &[PathBuf],
-    positions: &Path,
-    filter: &Path,
-    lane: &Lane<'_>,
-) -> Result<TileResult> {
-    let lengths = lane.lengths;
-    let first = lengths.first().copied().unwrap_or(0) as usize;
+/// `PerTilePFMetricsExtractor.run` on one tile: every cluster that failed
+/// the filter classified from read 0 (CBCL clusters all passed).
+fn read_tile(factory: &Factory, source: &TileSource, prob: f64) -> Result<TileResult> {
+    let tile = source.tile();
     let mut random = JavaRandom::new(i64::from(tile));
-    let mut reader = BclTile::open(bcls, lengths)?;
-    let mut chunk = reader.next_chunk()?;
-    let xy = read_positions(positions)?;
-    let pf = read_filter(filter)?;
-    let short = |path: &Path, held: usize| {
-        named(format!(
-            "tile {tile}: {} holds {held} clusters, the BCL files more",
-            absolute(path)
-        ))
-    };
+    let mut reader = source.open(factory, None)?;
     let mut counts = Counts::default();
     let mut details = Vec::new();
-    let mut k = 0usize;
-    while !chunk.is_empty() {
-        for mut cluster in chunk {
-            let mut start = 0;
-            for &length in lengths {
-                let end = start + length as usize;
-                eamss_in_place(&cluster.bases[start..end], &mut cluster.quals[start..end]);
-                start = end;
-            }
-            let position = xy.get(k).ok_or_else(|| short(positions, xy.len()))?;
-            let passed = *pf.get(k).ok_or_else(|| short(filter, pf.len()))?;
-            k += 1;
-            counts.reads = counts.reads.wrapping_add(1);
-            if passed {
-                continue;
-            }
-            counts.pf_fail = counts.pf_fail.wrapping_add(1);
-            let class = read_class(&cluster.bases[..first], &cluster.quals[..first]);
-            if random.next_double() < lane.prob {
-                details.push(DetailRow {
-                    tile,
-                    x: position.qseq_x(),
-                    y: position.qseq_y(),
-                    class,
-                });
-            }
-            counts.add(class.reason);
+    while let Some(cluster) = reader.next_cluster()? {
+        counts.reads = counts.reads.wrapping_add(1);
+        if cluster.pf {
+            continue;
         }
-        chunk = reader.next_chunk()?;
-    }
-    let longer = if xy.len() > k {
-        Some("PosParser")
-    } else if pf.len() > k {
-        Some("FilterParser")
-    } else {
-        None
-    };
-    if let Some(parser) = longer {
-        return Err(picard(format!(
-            "Unequal length Illumina files in {}, lane {}. Failing parser: \
-             picard.illumina.parser.{parser}",
-            lane.basecalls, lane.lane
-        )));
+        counts.pf_fail = counts.pf_fail.wrapping_add(1);
+        let class = read_class(cluster.read(0), cluster.read_quals(0));
+        if random.next_double() < prob {
+            details.push(DetailRow {
+                tile,
+                x: cluster.qseq_x(),
+                y: cluster.qseq_y(),
+                class,
+            });
+        }
+        counts.add(class.reason);
     }
     Ok(TileResult { counts, details })
-}
-
-/// A CBCL tile: every cluster it yields passed the filter.
-fn read_cbcl_tile(tile: i32, filter: &Path, lane: &CbclLane, cycles: &[u32]) -> Result<TileResult> {
-    let inputs = CbclInputs {
-        surfaces: &lane.surfaces,
-        filter,
-        locs: &lane.locs,
-        output_cycles: cycles,
-    };
-    let mut data = CbclTileData::read(tile, &inputs)?;
-    let mut counts = Counts::default();
-    while data.next_cluster()?.is_some() {
-        counts.reads = counts.reads.wrapping_add(1);
-    }
-    Ok(TileResult {
-        counts,
-        details: Vec::new(),
-    })
 }
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {

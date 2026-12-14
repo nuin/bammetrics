@@ -20,7 +20,7 @@ pub use hash_map::{
     JavaHash, JavaHashMap, StringHashMapOrder, TreeBin, hash_set_copy_capacity,
     integer_hash_set_order,
 };
-pub use number_format::number_format_en_us;
+pub use number_format::{decimal_format_two, decimal_format_two_value, number_format_en_us};
 
 /// `String.hashCode`: `31 * h + c` over UTF-16 code units, wrapping.
 pub fn string_hash_code(text: &str) -> i32 {

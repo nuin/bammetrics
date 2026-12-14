@@ -3,7 +3,8 @@
 //! and 1 hold the base (A, C, G, T) and bits 2 to 7 the quality; byte 0 is
 //! a no-call, `N` at quality 2. Qualities go through
 //! `BclQualityEvaluationStrategy.reviseAndConditionallyLogQuality`, which
-//! raises 0 to 1.
+//! raises 0 to 1 and, when a [`LowQualityTally`] is given, counts each raw
+//! quality below 2 (`BclQualityEvaluationStrategy`).
 //!
 //! The clusters of a tile are whatever the first cycle's file holds after
 //! its header; every cycle is read in step with it, 128 clusters at a time.
@@ -14,6 +15,7 @@
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::bytes::file_len;
 use super::{MAX_CLUSTERS, absolute, named, picard};
@@ -33,6 +35,77 @@ pub fn decode_byte(byte: u8) -> (u8, u8) {
     }
     let base = b"ACGT"[usize::from(byte & 3)];
     (base, (byte >> 2).max(1))
+}
+
+/// `BclQualityEvaluationStrategy`'s count of raw BCL qualities below
+/// `ILLUMINA_ALLEGED_MINIMUM_QUALITY` (2), shared by the tile threads: a
+/// raw byte 1 to 3 holds quality 0, 4 to 7 quality 1. Byte 0 (a no-call,
+/// quality 2) and CBCL calls are never counted. Picard builds the strategy
+/// in a field initializer before the options are parsed, so its threshold
+/// is always 2.
+#[derive(Debug, Default)]
+pub struct LowQualityTally {
+    q0: AtomicU64,
+    q1: AtomicU64,
+}
+
+impl LowQualityTally {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The counts of quality 0 and quality 1.
+    pub fn counts(&self) -> [u64; 2] {
+        [
+            self.q0.load(Ordering::Relaxed),
+            self.q1.load(Ordering::Relaxed),
+        ]
+    }
+
+    /// Adds counts of quality 0 and 1.
+    pub fn add(&self, counts: [u64; 2]) {
+        if counts[0] > 0 {
+            self.q0.fetch_add(counts[0], Ordering::Relaxed);
+        }
+        if counts[1] > 0 {
+            self.q1.fetch_add(counts[1], Ordering::Relaxed);
+        }
+    }
+
+    /// `assertMinimumQualities` over the counts times `multiplier`:
+    /// Picard's sentence naming the qualities seen, 0 before 1 (the keys of
+    /// its `HashMap<Byte>`), or nothing when none was seen.
+    pub fn check(&self, multiplier: u64) -> Result<()> {
+        let counts = self.counts().map(|n| n.saturating_mul(multiplier));
+        low_quality_check(counts)
+    }
+}
+
+/// The exit-1 sentence of `assertMinimumQualities` for counts of quality 0
+/// and 1.
+pub fn low_quality_check(counts: [u64; 2]) -> Result<()> {
+    let tokens: Vec<String> = counts
+        .iter()
+        .enumerate()
+        .filter(|&(_, &n)| n > 0)
+        .map(|(quality, n)| format!("quality {quality} observed {n} times"))
+        .collect();
+    if tokens.is_empty() {
+        return Ok(());
+    }
+    Err(picard(format!(
+        "Found BCL qualities that fell beneath minimum threshold of {NO_CALL_QUALITY}: {}.",
+        tokens.join("; ")
+    )))
+}
+
+/// The tally slot of a raw BCL byte: 0 or 1 for a quality below 2.
+fn low_quality(byte: u8) -> Option<usize> {
+    match byte {
+        1..=3 => Some(0),
+        4..=7 => Some(1),
+        _ => None,
+    }
 }
 
 /// One cluster's calls over every output cycle, reads one after another.
@@ -186,8 +259,28 @@ impl BclTile {
         &self.lengths
     }
 
+    /// The cluster count of the first cycle's header.
+    pub fn header_clusters(&self) -> u64 {
+        self.cycles.first().map_or(0, |c| c.header_count)
+    }
+
     /// The next clusters, at most [`CHUNK`]; empty at the end of the tile.
     pub fn next_chunk(&mut self) -> Result<Vec<Cluster>> {
+        self.next_chunk_tallied(None)
+    }
+
+    /// [`BclTile::next_chunk`], counting the low raw qualities of every
+    /// cycle read into `tally`.
+    pub fn next_chunk_tallied(&mut self, tally: Option<&LowQualityTally>) -> Result<Vec<Cluster>> {
+        let mut low = [0u64; 2];
+        let chunk = self.read_chunk(tally.map(|_| &mut low));
+        if let Some(tally) = tally {
+            tally.add(low);
+        }
+        chunk
+    }
+
+    fn read_chunk(&mut self, mut low: Option<&mut [u64; 2]>) -> Result<Vec<Cluster>> {
         let Some((first, rest)) = self.cycles.split_first_mut() else {
             return Ok(Vec::new());
         };
@@ -206,7 +299,7 @@ impl BclTile {
                 y: 0.0,
             })
             .collect();
-        push_cycle(&mut clusters, &buffer[..n]);
+        push_cycle(&mut clusters, &buffer[..n], low.as_deref_mut());
         for (i, cycle) in rest.iter_mut().enumerate() {
             let got = cycle.next(&mut buffer[..n], i + 2)?;
             if got < n {
@@ -217,13 +310,20 @@ impl BclTile {
                     cycle.total()
                 )));
             }
-            push_cycle(&mut clusters, &buffer[..n]);
+            push_cycle(&mut clusters, &buffer[..n], low.as_deref_mut());
         }
         Ok(clusters)
     }
 }
 
-fn push_cycle(clusters: &mut [Cluster], bytes: &[u8]) {
+fn push_cycle(clusters: &mut [Cluster], bytes: &[u8], low: Option<&mut [u64; 2]>) {
+    if let Some(low) = low {
+        for &byte in bytes {
+            if let Some(slot) = low_quality(byte) {
+                low[slot] += 1;
+            }
+        }
+    }
     for (cluster, &byte) in clusters.iter_mut().zip(bytes) {
         let (base, quality) = decode_byte(byte);
         cluster.bases.push(base);
