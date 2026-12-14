@@ -109,3 +109,86 @@ def test_no_run_info(tmp_path):
     p, o, _ = run_both(tmp_path, "no_run_info", DATA / "25T8B25T")
     want = picard_error(p.stderr)
     assert want and want in o.stderr, f"{want!r} not in {o.stderr!r}"
+
+
+# Cache folders (Picard's lane-metrics test data and the nf-core runs), skipped when absent.
+CACHE = Path.home() / ".cache" / "bammetrics" / "picard-testdata" / "testdata" / "picard" / "illumina"
+LANE_CACHE = CACHE / "IlluminaLaneMetricsCollectorTest"
+NFCORE_MISEQ = Path.home() / ".cache" / "bammetrics" / "nfcore-bcl" / "testdata" / "MiSeq" / "220422_M11111_0222_000000000-K9H97"
+NFCORE_NOVASEQ = Path.home() / ".cache" / "bammetrics" / "nfcore-bcl-extract" / "novaseq" / "200624_A00834_0183_BHMTFYDRXX"
+
+CACHED = [
+    ("cache_130318", LANE_CACHE / "130318_SL-HBB_0226_BFCC1WYMACXX", []),
+    ("cache_c2mfaacxx", LANE_CACHE / "tileRuns" / "C2MFAACXX", ["RS=99T101T"]),
+    ("cache_novaseq_v3", LANE_CACHE / "tileRuns" / "NovaSeq", []),
+    ("cache_metrics_mismatch", LANE_CACHE / "metrics-mismatch", ["RS=151T8B8B151T"]),
+    ("nfcore_miseq", NFCORE_MISEQ, []),
+    ("nfcore_novaseq", NFCORE_NOVASEQ, []),
+]
+
+
+@pytest.mark.parametrize("label,run,extra", CACHED, ids=[c[0] for c in CACHED])
+def test_cached_folders(tmp_path, label, run, extra):
+    if not run.is_dir():
+        pytest.skip(f"{run} is absent")
+    p, o, _ = run_both(tmp_path, label, run, extra)
+    if p.returncode != 0:
+        want = picard_error(p.stderr)
+        assert want and want in o.stderr, f"{want!r} not in {o.stderr!r}"
+
+
+# Tier D: folders of tests/concordance/illumina_inputs.py (run_folder.py, public sources only).
+@pytest.fixture(scope="module")
+def tier_d():
+    import illumina_inputs
+    out = illumina_inputs.OUT
+    if not illumina_inputs.is_current(out):
+        illumina_inputs.write_all(out)
+    return out
+
+
+def test_lanes_4_and_20(tmp_path, tier_d):
+    _, _, bodies = run_both(tmp_path, "lanes_4_20", tier_d / "lanes_4_20")
+    lanes = [l.split("\t")[1] for l in bodies["p.illumina_lane_metrics"].split("\n")[3:] if "\t" in l]
+    assert lanes == ["4", "20"]
+
+
+# Picard's Java runtime exceptions (R20): the same exit code, a named bammetrics sentence.
+NAMED = [
+    ("three_reads", "more than one SECOND template read"),
+    ("v3_tile_no_phasing", "has no EmpiricalPhasingMetricsOut.bin record"),
+    ("tile_metrics_v4", "tile metrics version 4 is not supported"),
+]
+
+
+@pytest.mark.parametrize("name,text", NAMED, ids=[n for n, _ in NAMED])
+def test_named_errors(tmp_path, tier_d, name, text):
+    p, o, _ = run_both(tmp_path, name, tier_d / name)
+    assert p.returncode == 1
+    assert "bammetrics: " in o.stderr and text in o.stderr, o.stderr
+
+
+def test_v3_phasing_gap(tmp_path, tier_d):
+    p, o, _ = run_both(tmp_path, "v3_phasing_gap", tier_d / "v3_phasing_gap")
+    assert picard_error(p.stderr) == "Can not compute linear fit."
+    assert "Can not compute linear fit." in o.stderr
+
+
+def test_bad_read_structure(tmp_path):
+    p, o, _ = run_both(tmp_path, "bad_rs", DATA / "missing_phasing", ["RS=12X"])
+    assert "Problem constructing ReadStructure from the string '12X'" in p.stderr
+    assert "12X cannot be parsed as a ReadStructure!" in o.stderr
+
+
+def test_run_info_is_a_directory(tmp_path):
+    run = tmp_path / "run"
+    (run / "RunInfo.xml").mkdir(parents=True)
+    (tmp_path / "cases").mkdir()
+    p, o, _ = run_both(tmp_path / "cases", "run_info_directory", run)
+    want = picard_error(p.stderr)
+    assert want and want in o.stderr, f"{want!r} not in {o.stderr!r}"
+
+
+def test_values_are_distinct():
+    assert len(SEEN["density"]) >= 3, SEEN["density"]
+    assert len(SEEN["phasing"]) >= 3, SEEN["phasing"]

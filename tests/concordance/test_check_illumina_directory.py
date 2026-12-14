@@ -7,6 +7,7 @@ Inputs: the committed BaseCalls directories of tests/data/illumina (BCL and gzip
 a synthetic InterOp/TileMetricsOut.bin; the synthetic CBCL and failing folders).
 """
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -133,3 +134,90 @@ def test_verb_face_writes_errors_count(tmp_path):
     assert o.returncode == 1, o.stderr
     assert (tmp_path / "errors.count").read_text() == "61"
     RESULTS.append((f"{TOOL} verb face", 1, 1, "errors.count 61, exit 1"))
+
+
+# Cache folders, skipped when absent: Picard's CBCL test folder and the nf-core runs.
+CACHE = Path.home() / ".cache" / "bammetrics" / "picard-testdata" / "testdata" / "picard" / "illumina"
+NFCORE_MISEQ = Path.home() / ".cache" / "bammetrics" / "nfcore-bcl" / "testdata" / "MiSeq" / "220422_M11111_0222_000000000-K9H97"
+NFCORE_NOVASEQ = Path.home() / ".cache" / "bammetrics" / "nfcore-bcl-extract" / "novaseq" / "200624_A00834_0183_BHMTFYDRXX"
+
+CACHED = [
+    ("cache_cbcl_1s1t", CACHE / "151T8B8B151T_cbcl", ["RS=1S1T", "L=1"]),
+    ("cache_cbcl_3t", CACHE / "151T8B8B151T_cbcl", ["RS=3T", "L=1"]),
+    ("cache_125t125t", CACHE / "125T125T", ["RS=125T125T", "L=1"]),
+    ("nfcore_novaseq", NFCORE_NOVASEQ, ["RS=36T10B10B", "L=1"]),
+    ("nfcore_miseq", NFCORE_MISEQ, ["RS=110T", "L=1"]),
+    ("nfcore_miseq_tile", NFCORE_MISEQ, ["RS=110T", "L=1", "T=1101"]),
+]
+
+
+@pytest.mark.parametrize("label,run,args", CACHED, ids=[c[0] for c in CACHED])
+def test_cached_folders(tmp_path, label, run, args):
+    if not (run / BASECALLS).is_dir():
+        pytest.skip(f"{run} is absent")
+    run_both(tmp_path, label, [f"B={run / BASECALLS}", *args])
+
+
+# Tier D: folders of tests/concordance/illumina_inputs.py (run_folder.py, public sources only).
+@pytest.fixture(scope="module")
+def tier_d():
+    import illumina_inputs
+    out = illumina_inputs.OUT
+    if not illumina_inputs.is_current(out):
+        illumina_inputs.write_all(out)
+    return out
+
+
+TIER_D = [
+    ("cbcl_multilane", ["RS=12T2B10T", "L=1", "L=2"]),
+    ("cbcl_empty_block", ["RS=12T2B10T", "L=1"]),
+    ("cbcl_tiles", ["RS=12T2B10T", "L=1"]),
+    ("cbcl_asymmetric", ["RS=12T2B10T", "L=1"]),
+    ("cbcl_short_header", ["RS=12T2B10T", "L=1"]),
+    ("cbcl_debug", ["RS=12T2B10T", "L=1", "VERBOSITY=DEBUG"]),
+    ("filter_0x80", ["RS=4T2B4T", "L=1"]),
+    ("locs_version2", ["RS=4T2B4T", "L=1"]),
+    ("bcl_mixed", ["RS=4T2B4T", "L=1"]),
+    ("gz_short_cycle", ["RS=24T", "L=1"]),
+    ("hiseqx_clocs", ["RS=24T", "L=1", "L=2"]),
+    ("hiseqx_locs", ["RS=24T", "L=1", "L=2"]),
+    ("hiseqx_locs_lane_three", ["RS=24T", "L=3"]),
+]
+
+
+@pytest.mark.parametrize("name,args", TIER_D, ids=[n for n, _ in TIER_D])
+def test_tier_d_folders(tmp_path, tier_d, name, args):
+    folder = {"cbcl_debug": "cbcl_empty_block", "hiseqx_locs_lane_three": "hiseqx_locs"}.get(name, name)
+    run_both(tmp_path, name, [f"B={tier_d / folder / BASECALLS}", *args])
+
+
+def test_htsjdk_texts(tmp_path):
+    """BASECALLS_DIR missing or a file, a lane directory that is a file, an unreadable CBCL."""
+    (tmp_path / "a").mkdir()
+    run_both(tmp_path / "a", "basecalls_missing", [f"B={tmp_path / 'nope'}", "RS=4T", "L=1"])
+    (tmp_path / "b").mkdir()
+    afile = tmp_path / "afile"
+    afile.write_text("x")
+    run_both(tmp_path / "b", "basecalls_a_file", [f"B={afile}", "RS=4T", "L=1"])
+    lane_file = tmp_path / "run" / BASECALLS
+    lane_file.mkdir(parents=True)
+    (lane_file / "L001").write_text("x")
+    (tmp_path / "c").mkdir()
+    run_both(tmp_path / "c", "lane_a_file", [f"B={lane_file}", "RS=4T", "L=1"])
+    copy = tmp_path / "cbcl_copy"
+    shutil.copytree(DATA / "synthetic" / "cbcl_ok", copy)
+    locked = copy / BASECALLS / "L001" / "C3.1" / "L001_1.cbcl"
+    locked.chmod(0)
+    try:
+        (tmp_path / "d").mkdir()
+        run_both(tmp_path / "d", "cbcl_unreadable", [f"B={copy / BASECALLS}", "RS=12T2B10T", "L=1"])
+    finally:
+        locked.chmod(0o644)
+    (tmp_path / "e").mkdir()
+    run_both(tmp_path / "e", "no_tile_metrics", [f"B={DATA / 'synthetic' / 'cbcl_ok' / BASECALLS}", "RS=12T2B10T",
+                                                  "L=2"])
+
+
+def test_values_are_distinct():
+    assert SEEN["runs"] >= 30, SEEN
+    assert len(SEEN["failures"]) >= 3, SEEN["failures"]
