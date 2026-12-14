@@ -50,6 +50,7 @@ RIBOSOMAL_INTERVALS = "interval"
 SECOND_INPUT = "interval"
 SEQUENCE_DICTIONARY = "text"
 TARGET_INTERVALS = "interval"
+TARGETS = "interval"
 TRIOS = "text"
 TRUTH_VCF = "vcf"
 ZCALL_THRESHOLDS_FILE = "text"
@@ -652,3 +653,10 @@ id = "converted"
 suffix = ".converted"
 kind = "text"
 optional = false
+
+[verb.bait-designer]
+group = "intervals"
+out = ".d"
+
+[verb.quality-yield-flow]
+group = "metrics"

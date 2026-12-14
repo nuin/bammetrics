@@ -473,6 +473,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::calculate_fingerprint_metrics::TOOL,
     &crate::validate_sam::TOOL,
     &crate::sam_error_metrics::TOOL,
+    &crate::bait_designer::TOOL,
+    &crate::quality_yield_flow::TOOL,
 ];
 
 /// The tool named `name`.

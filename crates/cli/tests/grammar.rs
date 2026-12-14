@@ -99,9 +99,14 @@ fn bodies(dir: &Path) -> BTreeMap<String, String> {
         let text =
             String::from_utf8(bytes).unwrap_or_else(|binary| format!("{:?}", binary.into_bytes()));
         // A fingerprint VCF's `##fileDate` is the time it was written.
+        // A BaitDesigner parameters file prints OUTPUT_DIRECTORY as given.
         let body: Vec<&str> = text
             .lines()
-            .filter(|l| !l.starts_with("# ") && !l.starts_with("##fileDate="))
+            .filter(|l| {
+                !l.starts_with("# ")
+                    && !l.starts_with("##fileDate=")
+                    && !l.starts_with("OUTPUT_DIRECTORY=")
+            })
             .collect();
         let name = path
             .file_name()
@@ -751,6 +756,16 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("ALTERNATE_QUALITY_ATTRIBUTE", "XQ")),
             picard_outputs: single,
         },
+        // The legacy key IGNORET0TAG on the Picard face, the new-syntax
+        // flag on the verb.
+        Case {
+            verb: "quality-yield-flow",
+            class: "CollectQualityYieldMetricsFlow",
+            verb_args: strings(&["tests/data/flow/flow.bam", "--flow-ignore-t0-tag", "true"]),
+            picard_args: strings(&["I=tests/data/flow/flow.bam", "IGNORET0TAG=true"]),
+            option: Some(("FLOW_FILL_EMPTY_BINS_VALUE", "0.001")),
+            picard_outputs: single,
+        },
         Case {
             verb: "umi-prevalence",
             class: "CollectUmiPrevalenceMetrics",
@@ -925,6 +940,29 @@ fn cases(built: &Built) -> Vec<Case> {
             verb_args: strings(&["tests/data/n_runs.fa"]),
             picard_args: strings(&["I=tests/data/n_runs.fa"]),
             option: Some(("LINE_LENGTH", "30")),
+            picard_outputs: single,
+        },
+        // A directory of text files, named by OUTPUT_DIRECTORY (O) on the
+        // Picard face.
+        Case {
+            verb: "bait-designer",
+            class: "BaitDesigner",
+            verb_args: strings(&[
+                "tests/data/bait_designer/targets.interval_list",
+                "--design-name",
+                "d",
+                "-R",
+                "tests/data/bait_designer/ref.fa",
+                "--pool-size",
+                "7",
+            ]),
+            picard_args: strings(&[
+                "T=tests/data/bait_designer/targets.interval_list",
+                "DESIGN_NAME=d",
+                "R=tests/data/bait_designer/ref.fa",
+                "POOL_SIZE=7",
+            ]),
+            option: Some(("BAIT_OFFSET", "60")),
             picard_outputs: single,
         },
         Case {
@@ -1412,7 +1450,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 115);
+    assert_eq!(classes.len(), 117);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

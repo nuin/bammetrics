@@ -528,6 +528,16 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             "INCLUDE_BQ_HISTOGRAM=true".to_owned(),
         ],
     );
+    // The flow fixture: two flow read groups, every record kind; the
+    // histogram adds its labels.
+    args.insert(
+        "CollectQualityYieldMetricsFlow",
+        vec![
+            format!("I={DATA}/flow/flow.bam"),
+            out("quality_yield_flow"),
+            "INCLUDE_BQ_HISTOGRAM=true".to_owned(),
+        ],
+    );
     // The UMI fixture carries RX, BQ and MC on its pairs.
     args.insert(
         "CollectUmiPrevalenceMetrics",
@@ -575,6 +585,18 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             format!("I={DATA}/targets.interval_list"),
             "PADDING=50".to_owned(),
             out("padded.interval_list"),
+        ],
+    );
+    // Wave W34: a directory of bait files and no metrics file: the one row
+    // of statistics has no class.
+    args.insert(
+        "BaitDesigner",
+        vec![
+            format!("T={DATA}/bait_designer/targets.interval_list"),
+            format!("R={DATA}/bait_designer/ref.fa"),
+            "DESIGN_NAME=d".to_owned(),
+            "POOL_SIZE=0".to_owned(),
+            out("bait_designer"),
         ],
     );
     // Wave W12: tests/data/n_runs.fa of tests/concordance/n_run_refs.py. Both

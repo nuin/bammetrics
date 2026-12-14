@@ -1486,6 +1486,33 @@ pub const VERBS: &[Verb] = &[
         reads: &["VCF", "INTERVALS"],
         ..verb("sam-error", "CollectSamErrorMetrics", Files::Prefix)
     },
+    Verb {
+        input: "LIST",
+        about: Some(
+            "designs hybrid-selection baits over the targets of an interval list as Picard's \
+             BaitDesigner does: --design-name names every file, -R is read start to end (a \
+             .dict beside it must equal the list's), --design-strategy FixedOffset (default), \
+             CenteredConstrained or Simple. -o DIR gets NAME.targets.interval_list, \
+             .baits.interval_list, .design_parameters.txt, .design.fasta and \
+             .poolN.design.fasta and .txt per --pool-size baits (0 writes none); without -o the \
+             directory is NAME in the current directory. Every file is renamed into place \
+             after the last; a run that fails leaves none.",
+        ),
+        writes: "bait files",
+        reads: &["TARGETS", "REFERENCE_SEQUENCE"],
+        reads_stdin: false,
+        directory: true,
+        optional_output: true,
+        output_option: "OUTPUT_DIRECTORY",
+        positional: &["TARGETS"],
+        ignores: &[(Key::Threads, "no record is read")],
+        ..verb("bait-designer", "BaitDesigner", Files::Bam)
+    },
+    verb(
+        "quality-yield-flow",
+        "CollectQualityYieldMetricsFlow",
+        Files::Single,
+    ),
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1640,15 +1667,19 @@ impl Verb {
             Files::Bam if self.directory => (
                 "DIR",
                 if self.output_option != "OUTPUT" {
-                    "The directory the files go to, made when missing (Picard: ANALYSIS_DIR; \
-                     --analysis-dir spells it too)."
+                    format!(
+                        "The directory the files go to, made when missing (Picard: {}; --{} \
+                         spells it too).",
+                        self.output_option,
+                        self.output_option.to_lowercase().replace('_', "-")
+                    )
                 } else if self.default_output.is_some() {
                     "The directory the files go to, made when missing; the current directory \
                      without -o."
+                        .to_owned()
                 } else {
-                    "The directory the files go to, made when missing. Required."
-                }
-                .to_owned(),
+                    "The directory the files go to, made when missing. Required.".to_owned()
+                },
             ),
             Files::Bam if self.default_output.is_some() => (
                 "FILE",
@@ -1766,6 +1797,11 @@ impl Verb {
                 continue;
             }
             let mut names: Vec<&'static str> = opt.names.to_vec();
+            // The row `-o` fills (`bait-designer`: `OUTPUT_DIRECTORY`, short
+            // `O`) leaves the names `-o` spells to it.
+            if opt.picard() == self.output_option && self.output_option != "OUTPUT" {
+                names.retain(|n| *n == opt.picard() || !output_names.contains(n));
+            }
             names.extend(
                 self.aliases
                     .iter()

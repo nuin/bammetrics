@@ -1,0 +1,9 @@
+## argv
+CollectQualityYieldMetricsFlow
+I=tests/data/flow/tpunsigned.bam
+O=OUT/flow.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: htsjdk.samtools.SAMException: Value for tag tp is not signed

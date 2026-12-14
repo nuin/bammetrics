@@ -1,0 +1,14 @@
+## argv
+BaitDesigner
+T=tests/data/bait_designer/targets.interval_list
+R=tests/data/bait_designer/ref.fa
+DESIGN_NAME=d
+O=OUT/d
+LEFT_PRIMER=ACGN
+RIGHT_PRIMER=xx
+## exit
+1
+## stdout
+## stderr
+bammetrics: Left primer ACGN is not a valid primer sequence.
+Right primer xx is not a valid primer sequence.

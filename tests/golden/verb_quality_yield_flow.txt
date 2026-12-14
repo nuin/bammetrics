@@ -1,0 +1,346 @@
+## argv
+quality-yield-flow
+tests/data/flow/flow.bam
+-o
+OUT/f.txt
+--include-bq-histogram
+--format
+picard,json
+## exit
+0
+## stdout
+## stderr
+## file f.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectQualityYieldMetricsFlow INPUT=tests/data/flow/flow.bam INCLUDE_BQ_HISTOGRAM=true OUTPUT=OUT/f.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow
+TOTAL_READS	PF_READS	MEAN_PF_READ_NUMBER_OF_FLOWS	PF_FLOWS	PF_Q20_FLOWS	PCT_PF_Q20_FLOWS	PF_Q30_FLOWS	PCT_PF_Q30_FLOWS	PF_Q20_EQUIVALENT_YIELD
+18	17	26	449	323	0.719376	210	0.467706	571
+
+## HISTOGRAM	java.lang.Integer
+KEY	QUAL_COUNT	MEAN_CYCLE_QUAL	MEDIAN_CYCLE_QUAL	Q25_CYCLE_QUAL	Q75_CYCLE_QUAL
+0	26	24.294118	26.25	20.25	30
+1	9	29.941176	30.75	28	32
+2	17	25.132353	27.25	20.75	30.75
+3	1	22.65	20	16.5	25
+4	0	23.955556	23.5	19.25	30
+5	11	25.979167	27.5	24.5	29.5
+6	0	24.658333	24.666667	22.5	36.25
+7	0	21.625	27	19.5	28.5
+8	0	23.3125	24.75	21.75	28.75
+9	1	13	17.5	0	21.5
+10	23	32.5	32.5	32.5	32.5
+11	0	2.5	2.5	2.5	2.5
+15	33	0	0	0	0
+17	3	0	0	0	0
+18	2	0	0	0	0
+20	11	0	0	0	0
+23	2	0	0	0	0
+24	9	0	0	0	0
+25	84	0	0	0	0
+27	2	0	0	0	0
+28	1	0	0	0	0
+29	4	0	0	0	0
+30	8	0	0	0	0
+33	4	0	0	0	0
+34	86	0	0	0	0
+35	3	0	0	0	0
+37	12	0	0	0	0
+40	97	0	0	0	0
+
+## file f.txt.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "CollectQualityYieldMetricsFlow",
+  "sample": "s",
+  "headers": [
+    "CollectQualityYieldMetricsFlow INPUT=tests/data/flow/flow.bam INCLUDE_BQ_HISTOGRAM=true OUTPUT=OUT/f.txt",
+    "Started on: <time>"
+  ],
+  "class": "picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow",
+  "columns": [
+    "TOTAL_READS",
+    "PF_READS",
+    "MEAN_PF_READ_NUMBER_OF_FLOWS",
+    "PF_FLOWS",
+    "PF_Q20_FLOWS",
+    "PCT_PF_Q20_FLOWS",
+    "PF_Q30_FLOWS",
+    "PCT_PF_Q30_FLOWS",
+    "PF_Q20_EQUIVALENT_YIELD"
+  ],
+  "types": [
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "float",
+    "int",
+    "float",
+    "int"
+  ],
+  "metrics": [
+    {
+      "TOTAL_READS": 18,
+      "PF_READS": 17,
+      "MEAN_PF_READ_NUMBER_OF_FLOWS": 26,
+      "PF_FLOWS": 449,
+      "PF_Q20_FLOWS": 323,
+      "PCT_PF_Q20_FLOWS": 0.7193763919821826,
+      "PF_Q30_FLOWS": 210,
+      "PCT_PF_Q30_FLOWS": 0.46770601336302897,
+      "PF_Q20_EQUIVALENT_YIELD": 571
+    }
+  ],
+  "non_finite": [],
+  "histogram": {
+    "key_class": "java.lang.Integer",
+    "columns": [
+      "KEY",
+      "QUAL_COUNT",
+      "MEAN_CYCLE_QUAL",
+      "MEDIAN_CYCLE_QUAL",
+      "Q25_CYCLE_QUAL",
+      "Q75_CYCLE_QUAL"
+    ],
+    "types": [
+      "int",
+      "float",
+      "float",
+      "float",
+      "float",
+      "float"
+    ],
+    "rows": [
+      {
+        "KEY": 0,
+        "QUAL_COUNT": 26,
+        "MEAN_CYCLE_QUAL": 24.294117647058822,
+        "MEDIAN_CYCLE_QUAL": 26.25,
+        "Q25_CYCLE_QUAL": 20.25,
+        "Q75_CYCLE_QUAL": 30
+      },
+      {
+        "KEY": 1,
+        "QUAL_COUNT": 9,
+        "MEAN_CYCLE_QUAL": 29.941176470588236,
+        "MEDIAN_CYCLE_QUAL": 30.75,
+        "Q25_CYCLE_QUAL": 28,
+        "Q75_CYCLE_QUAL": 32
+      },
+      {
+        "KEY": 2,
+        "QUAL_COUNT": 17,
+        "MEAN_CYCLE_QUAL": 25.13235294117647,
+        "MEDIAN_CYCLE_QUAL": 27.25,
+        "Q25_CYCLE_QUAL": 20.75,
+        "Q75_CYCLE_QUAL": 30.75
+      },
+      {
+        "KEY": 3,
+        "QUAL_COUNT": 1,
+        "MEAN_CYCLE_QUAL": 22.65,
+        "MEDIAN_CYCLE_QUAL": 20,
+        "Q25_CYCLE_QUAL": 16.5,
+        "Q75_CYCLE_QUAL": 25
+      },
+      {
+        "KEY": 4,
+        "QUAL_COUNT": 0,
+        "MEAN_CYCLE_QUAL": 23.95555555555556,
+        "MEDIAN_CYCLE_QUAL": 23.5,
+        "Q25_CYCLE_QUAL": 19.25,
+        "Q75_CYCLE_QUAL": 30
+      },
+      {
+        "KEY": 5,
+        "QUAL_COUNT": 11,
+        "MEAN_CYCLE_QUAL": 25.979166666666668,
+        "MEDIAN_CYCLE_QUAL": 27.5,
+        "Q25_CYCLE_QUAL": 24.5,
+        "Q75_CYCLE_QUAL": 29.5
+      },
+      {
+        "KEY": 6,
+        "QUAL_COUNT": 0,
+        "MEAN_CYCLE_QUAL": 24.658333333333335,
+        "MEDIAN_CYCLE_QUAL": 24.666666666666668,
+        "Q25_CYCLE_QUAL": 22.5,
+        "Q75_CYCLE_QUAL": 36.25
+      },
+      {
+        "KEY": 7,
+        "QUAL_COUNT": 0,
+        "MEAN_CYCLE_QUAL": 21.625,
+        "MEDIAN_CYCLE_QUAL": 27,
+        "Q25_CYCLE_QUAL": 19.5,
+        "Q75_CYCLE_QUAL": 28.5
+      },
+      {
+        "KEY": 8,
+        "QUAL_COUNT": 0,
+        "MEAN_CYCLE_QUAL": 23.3125,
+        "MEDIAN_CYCLE_QUAL": 24.75,
+        "Q25_CYCLE_QUAL": 21.75,
+        "Q75_CYCLE_QUAL": 28.75
+      },
+      {
+        "KEY": 9,
+        "QUAL_COUNT": 1,
+        "MEAN_CYCLE_QUAL": 13,
+        "MEDIAN_CYCLE_QUAL": 17.5,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 21.5
+      },
+      {
+        "KEY": 10,
+        "QUAL_COUNT": 23,
+        "MEAN_CYCLE_QUAL": 32.5,
+        "MEDIAN_CYCLE_QUAL": 32.5,
+        "Q25_CYCLE_QUAL": 32.5,
+        "Q75_CYCLE_QUAL": 32.5
+      },
+      {
+        "KEY": 11,
+        "QUAL_COUNT": 0,
+        "MEAN_CYCLE_QUAL": 2.5,
+        "MEDIAN_CYCLE_QUAL": 2.5,
+        "Q25_CYCLE_QUAL": 2.5,
+        "Q75_CYCLE_QUAL": 2.5
+      },
+      {
+        "KEY": 15,
+        "QUAL_COUNT": 33,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 17,
+        "QUAL_COUNT": 3,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 18,
+        "QUAL_COUNT": 2,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 20,
+        "QUAL_COUNT": 11,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 23,
+        "QUAL_COUNT": 2,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 24,
+        "QUAL_COUNT": 9,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 25,
+        "QUAL_COUNT": 84,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 27,
+        "QUAL_COUNT": 2,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 28,
+        "QUAL_COUNT": 1,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 29,
+        "QUAL_COUNT": 4,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 30,
+        "QUAL_COUNT": 8,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 33,
+        "QUAL_COUNT": 4,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 34,
+        "QUAL_COUNT": 86,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 35,
+        "QUAL_COUNT": 3,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 37,
+        "QUAL_COUNT": 12,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      },
+      {
+        "KEY": 40,
+        "QUAL_COUNT": 97,
+        "MEAN_CYCLE_QUAL": 0,
+        "MEDIAN_CYCLE_QUAL": 0,
+        "Q25_CYCLE_QUAL": 0,
+        "Q75_CYCLE_QUAL": 0
+      }
+    ],
+    "non_finite": []
+  }
+}

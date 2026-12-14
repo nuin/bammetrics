@@ -2379,3 +2379,53 @@ validate_sam_file <- function(input, mode = NULL, max_output = NULL, ignore = NU
 collect_sam_error_metrics <- function(input, output, reference_sequence, error_metrics = NULL, error_value = NULL, stratifier_value = NULL, vcf = NULL, intervals = NULL, min_mapping_q = NULL, min_base_q = NULL, prior_q = NULL, max_loci = NULL, long_homopolymer = NULL, location_bin_size = NULL, probability = NULL, progress_step_interval = NULL, interval_iterator = NULL, file_extension = NULL, validation_stringency = NULL) {
   .bm_tool("CollectSamErrorMetrics", list(INPUT = input, OUTPUT = output, REFERENCE_SEQUENCE = reference_sequence, ERROR_METRICS = error_metrics, ERROR_VALUE = error_value, STRATIFIER_VALUE = stratifier_value, VCF = vcf, INTERVALS = intervals, MIN_MAPPING_Q = min_mapping_q, MIN_BASE_Q = min_base_q, PRIOR_Q = prior_q, MAX_LOCI = max_loci, LONG_HOMOPOLYMER = long_homopolymer, LOCATION_BIN_SIZE = location_bin_size, PROBABILITY = probability, PROGRESS_STEP_INTERVAL = progress_step_interval, INTERVAL_ITERATOR = interval_iterator, FILE_EXTENSION = file_extension, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' BaitDesigner: designs baits for hybrid selection over the targets of an interval list
+#' against the reference and writes DESIGN_NAME.targets.interval_list,
+#' .baits.interval_list, .design_parameters.txt, .design.fasta and the pool files into
+#' OUTPUT_DIRECTORY (default DESIGN_NAME). Returns one row: TARGET_TERRITORY,
+#' TARGET_COUNT, BAIT_TERRITORY, BAIT_COUNT, BAIT_TARGET_TERRITORY_INTERSECTION,
+#' ZERO_BAIT_TARGETS and DESIGN_EFFICIENCY.
+#' @param targets character (Picard TARGETS)
+#' @param design_name character (Picard DESIGN_NAME)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param output_directory character (Picard OUTPUT_DIRECTORY)
+#' @param left_primer character (Picard LEFT_PRIMER)
+#' @param right_primer character (Picard RIGHT_PRIMER)
+#' @param design_strategy character (Picard DESIGN_STRATEGY)
+#' @param bait_size integer (Picard BAIT_SIZE)
+#' @param minimum_baits_per_target integer (Picard MINIMUM_BAITS_PER_TARGET)
+#' @param bait_offset integer (Picard BAIT_OFFSET)
+#' @param padding integer (Picard PADDING)
+#' @param repeat_tolerance integer (Picard REPEAT_TOLERANCE)
+#' @param pool_size integer (Picard POOL_SIZE)
+#' @param fill_pools logical (Picard FILL_POOLS)
+#' @param design_on_target_strand logical (Picard DESIGN_ON_TARGET_STRAND)
+#' @param merge_nearby_targets logical (Picard MERGE_NEARBY_TARGETS)
+#' @param output_agilent_files logical (Picard OUTPUT_AGILENT_FILES)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+bait_designer <- function(targets, design_name, reference_sequence, output_directory = NULL, left_primer = NULL, right_primer = NULL, design_strategy = NULL, bait_size = NULL, minimum_baits_per_target = NULL, bait_offset = NULL, padding = NULL, repeat_tolerance = NULL, pool_size = NULL, fill_pools = NULL, design_on_target_strand = NULL, merge_nearby_targets = NULL, output_agilent_files = NULL) {
+  .bm_tool("BaitDesigner", list(TARGETS = targets, DESIGN_NAME = design_name, REFERENCE_SEQUENCE = reference_sequence, OUTPUT_DIRECTORY = output_directory, LEFT_PRIMER = left_primer, RIGHT_PRIMER = right_primer, DESIGN_STRATEGY = design_strategy, BAIT_SIZE = bait_size, MINIMUM_BAITS_PER_TARGET = minimum_baits_per_target, BAIT_OFFSET = bait_offset, PADDING = padding, REPEAT_TOLERANCE = repeat_tolerance, POOL_SIZE = pool_size, FILL_POOLS = fill_pools, DESIGN_ON_TARGET_STRAND = design_on_target_strand, MERGE_NEARBY_TARGETS = merge_nearby_targets, OUTPUT_AGILENT_FILES = output_agilent_files))
+}
+
+#' CollectQualityYieldMetricsFlow: one row of read and flow totals of a flow-based
+#' (Ultima, LS454) BAM: PF flows, flows at flow quality 20 and 30, and the yield;
+#' INCLUDE_BQ_HISTOGRAM adds the flow quality histogram and the per-cycle quality
+#' statistics. Best effort (tier D).
+#' @param input character (Picard INPUT)
+#' @param include_bq_histogram logical (Picard INCLUDE_BQ_HISTOGRAM)
+#' @param include_secondary_alignments logical (Picard INCLUDE_SECONDARY_ALIGNMENTS)
+#' @param include_supplemental_alignments logical (Picard INCLUDE_SUPPLEMENTAL_ALIGNMENTS)
+#' @param flow_ignore_t0_tag logical (Picard FLOW_IGNORE_T0_TAG)
+#' @param flow_fill_empty_bins_value numeric (Picard FLOW_FILL_EMPTY_BINS_VALUE)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_quality_yield_metrics_flow <- function(input, include_bq_histogram = NULL, include_secondary_alignments = NULL, include_supplemental_alignments = NULL, flow_ignore_t0_tag = NULL, flow_fill_empty_bins_value = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectQualityYieldMetricsFlow", list(INPUT = input, INCLUDE_BQ_HISTOGRAM = include_bq_histogram, INCLUDE_SECONDARY_ALIGNMENTS = include_secondary_alignments, INCLUDE_SUPPLEMENTAL_ALIGNMENTS = include_supplemental_alignments, FLOW_IGNORE_T0_TAG = flow_ignore_t0_tag, FLOW_FILL_EMPTY_BINS_VALUE = flow_fill_empty_bins_value, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}

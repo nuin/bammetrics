@@ -2394,6 +2394,44 @@ pub const SAM_ERROR_CASES: &[Case] = &[
     case!("error_collect_sam_error_metrics_location_bin_size_zero", "CollectSamErrorMetrics", "I=OXOG", "R=tests/data/validate_sam/w31/ref_100k.fa", "O=OUT/x", "ERROR_METRICS=null", "ERROR_METRICS=ERROR:FLOWCELL_X", "LOCATION_BIN_SIZE=0"),
 ];
 
+/// `BaitDesigner` (wave W34, tool 116) on tests/data/bait_designer
+/// (tests/data/make_bait_designer_fixtures.py): the Picard face with a small
+/// pool, Simple, a null primer without Agilent files, the verb, and six
+/// errors (CenteredConstrained before the start of c2, as Picard fails on
+/// the target at c2:50-60; bad primers, a strategy in the wrong case, targets
+/// on an earlier contig, an empty list with the merge, a missing list). No
+/// case uses the default directory, which is under the current directory.
+#[rustfmt::skip]
+pub const BAIT_DESIGNER_CASES: &[Case] = &[
+    case!("picard_bait_designer", "BaitDesigner", "T=tests/data/bait_designer/targets.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d", "POOL_SIZE=7"),
+    case!("error_bait_designer_centered_contig_start", "BaitDesigner", "T=tests/data/bait_designer/targets.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d", "DESIGN_STRATEGY=CenteredConstrained", "DESIGN_ON_TARGET_STRAND=true", "POOL_SIZE=0"),
+    case!("picard_bait_designer_simple", "BaitDesigner", "T=tests/data/bait_designer/targets.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d", "DESIGN_STRATEGY=Simple", "PADDING=30", "MERGE_NEARBY_TARGETS=false", "POOL_SIZE=0"),
+    case!("picard_bait_designer_null_primer", "BaitDesigner", "T=tests/data/bait_designer/targets.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d", "LEFT_PRIMER=null", "OUTPUT_AGILENT_FILES=false", "POOL_SIZE=7"),
+    case!("verb_bait_designer", "bait-designer", "tests/data/bait_designer/targets.interval_list", "-R", "tests/data/bait_designer/ref.fa", "--design-name", "d", "-o", "OUT/d", "--pool-size", "0"),
+    case!("error_bait_designer_primers", "BaitDesigner", "T=tests/data/bait_designer/targets.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d", "LEFT_PRIMER=ACGN", "RIGHT_PRIMER=xx"),
+    case!("error_bait_designer_strategy", "BaitDesigner", "T=tests/data/bait_designer/targets.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d", "DESIGN_STRATEGY=fixedoffset"),
+    case!("error_bait_designer_reversed", "BaitDesigner", "T=tests/data/bait_designer/reversed.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d"),
+    case!("error_bait_designer_empty", "BaitDesigner", "T=tests/data/bait_designer/empty.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d"),
+    case!("error_bait_designer_missing_targets", "BaitDesigner", "T=tests/data/bait_designer/nope.interval_list", "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O=OUT/d"),
+];
+
+/// Wave W34: `CollectQualityYieldMetricsFlow` on the flow fixtures of
+/// tests/data/make_flow_fixtures.py: the Picard face with its options and the
+/// legacy keys, the verb, a chain tap, and three errors (a record without
+/// `RG`, a read group that is not a flow platform, `tp` as `B:C`).
+#[rustfmt::skip]
+pub const FLOW_CASES: &[Case] = &[
+    case!("picard_quality_yield_flow", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/flow.bam", "O=OUT/flow.txt"),
+    case!("picard_quality_yield_flow_histogram", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/flow.bam", "O=OUT/flow.txt", "INCLUDE_BQ_HISTOGRAM=true"),
+    case!("picard_quality_yield_flow_legacy_keys", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/flow.bam", "O=OUT/flow.txt", "IGNORET0TAG=true", "FILLINGVALUE=0.001"),
+    case!("picard_quality_yield_flow_stop_after", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/flow.bam", "O=OUT/flow.txt", "STOP_AFTER=3"),
+    case!("verb_quality_yield_flow", "quality-yield-flow", "tests/data/flow/flow.bam", "-o", "OUT/f.txt", "--include-bq-histogram", "--format", "picard,json"),
+    case!("chain_quality_yield_flow", "chain", "tests/data/flow/flow.bam", "-o", "OUT/c", "+", "quality-yield-flow"),
+    case!("error_quality_yield_flow_no_read_group", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/norg.bam", "O=OUT/flow.txt"),
+    case!("error_quality_yield_flow_not_flow", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/illumina.bam", "O=OUT/flow.txt"),
+    case!("error_quality_yield_flow_tp_unsigned", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/tpunsigned.bam", "O=OUT/flow.txt"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3318,6 +3356,8 @@ pub fn all_cases() -> Vec<&'static Case> {
         COMPARE_TERMINATOR_CASES,
         VALIDATE_SAM_CASES,
         SAM_ERROR_CASES,
+        BAIT_DESIGNER_CASES,
+        FLOW_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

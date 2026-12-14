@@ -114,6 +114,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn java_round_matches_math_round() {
+        assert_eq!(java_round(0.49999999999999994), 0);
+        assert_eq!(java_round(0.5), 1);
+        assert_eq!(java_round(-0.5), 0);
+        assert_eq!(java_round(-1.5), -1);
+        assert_eq!(java_round(2.5), 3);
+        assert_eq!(java_round(-2.5), -2);
+        assert_eq!(java_round(f64::NAN), 0);
+        assert_eq!(java_round(1e300), i64::MAX);
+        assert_eq!(java_round(-1e300), i64::MIN);
+        assert_eq!(java_round(4503599627370497.0), 4503599627370497);
+    }
+
+    #[test]
     fn checked_order_finds_tree_bins() {
         let keys: Vec<String> = (0..200).map(|i| format!("k{i}")).collect();
         let hashes: Vec<i32> = keys.iter().map(|k| string_hash_code(k)).collect();
@@ -637,6 +651,28 @@ pub fn parse_short(text: &str) -> Result<i64, String> {
         return Err(format!("Value out of range. Value:\"{text}\" Radix:10"));
     }
     Ok(value)
+}
+
+/// `Math.round(double)` (Java 8 and later): the closest `long`, ties up,
+/// computed on the bits so `0.49999999999999994` rounds to 0 where
+/// `floor(x + 0.5)` gives 1. NaN is 0; beyond the `long` range saturates.
+pub fn java_round(value: f64) -> i64 {
+    const SIGNIFICAND_WIDTH: i64 = 53;
+    const EXP_BIAS: i64 = 1023;
+    const EXP_BIT_MASK: i64 = 0x7FF0_0000_0000_0000;
+    const SIGNIF_BIT_MASK: i64 = 0x000F_FFFF_FFFF_FFFF;
+    let bits = value.to_bits().cast_signed();
+    let biased_exp = (bits & EXP_BIT_MASK) >> (SIGNIFICAND_WIDTH - 1);
+    let shift = (SIGNIFICAND_WIDTH - 2 + EXP_BIAS) - biased_exp;
+    if shift & -64 == 0 {
+        let mut r = (bits & SIGNIF_BIT_MASK) | (SIGNIF_BIT_MASK + 1);
+        if bits < 0 {
+            r = -r;
+        }
+        ((r >> shift) + 1) >> 1
+    } else {
+        value as i64
+    }
 }
 
 /// `Double.toString` (JDK 19 and later, the form string concatenation

@@ -197,6 +197,10 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
         "CollectQualityYieldMetricsSNVQ",
         &[("OUTPUT", ".quality_yield_snvq_metrics")],
     ),
+    (
+        "CollectQualityYieldMetricsFlow",
+        &[("OUTPUT", ".quality_yield_flow_metrics")],
+    ),
     // METRICS_FILE_PREFIX is a prefix: the tool names its two files.
     ("CollectRrbsMetrics", &[("METRICS_FILE_PREFIX", "")]),
     // The name of Picard's usage example.

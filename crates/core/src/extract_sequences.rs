@@ -100,13 +100,31 @@ fn check_dictionaries(
     let Some(reference) = reference else {
         return Ok(());
     };
-    match list.header.assert_same_dictionary(reference) {
+    check_dictionary_pair(
+        &list.header,
+        reference,
+        [
+            &absolute(names[0]).display().to_string(),
+            &absolute(names[1]).display().to_string(),
+        ],
+    )
+}
+
+/// `SequenceDictionaryUtils.assertSequenceDictionariesEqual(first,
+/// names[0], second, names[1])`: the `PicardException` naming both
+/// sources, caused by htsjdk's first difference. `BaitDesigner` passes the
+/// reference first, `ExtractSequences` the list.
+pub(crate) fn check_dictionary_pair(
+    first: &Header,
+    second: &Header,
+    names: [&str; 2],
+) -> Result<()> {
+    match first.assert_same_dictionary(second) {
         Ok(()) => Ok(()),
         Err(cause) if cause.starts_with("Sequence") => Err(Error::Metric(format!(
             "picard.PicardException: Sequence dictionary for ({}) does not match sequence \
              dictionary for ({})\nCaused by: {cause}",
-            absolute(names[0]).display(),
-            absolute(names[1]).display()
+            names[0], names[1]
         ))),
         Err(exception) => Err(Error::Metric(format!(
             "java.lang.NumberFormatException: {exception}"

@@ -1,4 +1,4 @@
-# 984 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 1001 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -69,6 +69,7 @@ chain_qc_step_help
 chain_qc_step_transform
 chain_qc_step_wgs
 chain_qc_step_wgs_kept
+chain_quality_yield_flow
 chain_quality_yield_snvq
 chain_recipe_plan
 chain_record_edit
@@ -145,6 +146,12 @@ error_add_or_replace_read_groups_input_output
 error_add_or_replace_read_groups_no_rgsm
 error_add_or_replace_read_groups_unknown_order
 error_add_or_replace_read_groups_values
+error_bait_designer_centered_contig_start
+error_bait_designer_empty
+error_bait_designer_missing_targets
+error_bait_designer_primers
+error_bait_designer_reversed
+error_bait_designer_strategy
 error_bam_index_stats_no_index
 error_bam_index_stats_output
 error_bam_to_bfq_missing_directory
@@ -498,6 +505,9 @@ error_qc_panel_vcf
 error_qc_report_form
 error_qc_sex_without_rule
 error_qc_threads_maximum
+error_quality_yield_flow_no_read_group
+error_quality_yield_flow_not_flow
+error_quality_yield_flow_tp_unsigned
 error_quality_yield_snvq_secondary
 error_recipe_and_steps
 error_recipe_twice
@@ -609,6 +619,9 @@ picard_add_or_replace_read_groups_null_id
 picard_alignment_summary
 picard_alignment_summary_reference
 picard_alignment_summary_stdout
+picard_bait_designer
+picard_bait_designer_null_primer
+picard_bait_designer_simple
 picard_bam_index_stats
 picard_bam_index_stats_cram
 picard_bam_to_bfq
@@ -852,6 +865,10 @@ picard_position_based_downsample_sam_options
 picard_quality_score_distribution_stdout
 picard_quality_yield
 picard_quality_yield_cram
+picard_quality_yield_flow
+picard_quality_yield_flow_histogram
+picard_quality_yield_flow_legacy_keys
+picard_quality_yield_flow_stop_after
 picard_quality_yield_no_oq
 picard_quality_yield_snvq
 picard_quality_yield_snvq_histogram_stdout

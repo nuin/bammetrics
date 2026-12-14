@@ -2631,6 +2631,52 @@ def collect_sam_error_metrics(
     OUTPUT.<error>_by_<stratifiers> plus FILE_EXTENSION (the 26 defaults without
     ERROR_METRICS); Python returns one row per file, its path and its rows."""
 
+def bait_designer(
+    targets: _Path,
+    design_name: str,
+    reference_sequence: _Path,
+    *,
+    output_directory: _Path | None = None,
+    left_primer: str | None = None,
+    right_primer: str | None = None,
+    design_strategy: str | None = None,
+    bait_size: int | None = None,
+    minimum_baits_per_target: int | None = None,
+    bait_offset: int | None = None,
+    padding: int | None = None,
+    repeat_tolerance: int | None = None,
+    pool_size: int | None = None,
+    fill_pools: bool | None = None,
+    design_on_target_strand: bool | None = None,
+    merge_nearby_targets: bool | None = None,
+    output_agilent_files: bool | None = None,
+) -> Rows[dict[str, Any]]:
+    """BaitDesigner: designs baits for hybrid selection over the targets of an interval
+    list against the reference and writes DESIGN_NAME.targets.interval_list,
+    .baits.interval_list, .design_parameters.txt, .design.fasta and the pool files into
+    OUTPUT_DIRECTORY (default DESIGN_NAME). Returns one row: TARGET_TERRITORY,
+    TARGET_COUNT, BAIT_TERRITORY, BAIT_COUNT, BAIT_TARGET_TERRITORY_INTERSECTION,
+    ZERO_BAIT_TARGETS and DESIGN_EFFICIENCY."""
+
+def collect_quality_yield_metrics_flow(
+    input: _Path,
+    *,
+    include_bq_histogram: bool | None = None,
+    include_secondary_alignments: bool | None = None,
+    include_supplemental_alignments: bool | None = None,
+    flow_ignore_t0_tag: bool | None = None,
+    flow_fill_empty_bins_value: float | None = None,
+    stop_after: int | None = None,
+    output: _Path | None = None,
+    validation_stringency: str | None = None,
+    assume_sorted: bool | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectQualityYieldMetricsFlow: one row of read and flow totals of a flow-based
+    (Ultima, LS454) BAM: PF flows, flows at flow quality 20 and 30, and the yield;
+    INCLUDE_BQ_HISTOGRAM adds the flow quality histogram and the per-cycle quality
+    statistics. Best effort (tier D)."""
+
 # END registry tools
 
 def alignment_summary(
@@ -2923,6 +2969,7 @@ _StepVerb = Literal[
     "sam_to_fastq",
     "sam_to_fastq_with_tags",
     "sam_error",
+    "quality_yield_flow",
     "write",
     "qc",
 ]

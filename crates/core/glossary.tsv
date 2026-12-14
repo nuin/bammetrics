@@ -763,6 +763,21 @@ CollectQualityYieldMetricsSNVQ	BQ_COUNT	float	Counted bases with this base quali
 CollectQualityYieldMetricsSNVQ	SNVQ_COUNT	float	SNV quality observations with this value.
 CollectQualityYieldMetricsSNVQ	READ_INDEX_MEAN_BQ	float	Mean base quality at this read index, in stored order (a reverse-strand read is not reversed), over every counted record long enough.
 CollectQualityYieldMetricsSNVQ	READ_INDEX_MEAN_SNVQ	float	Mean SNV quality of the observations at this read index.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	TOTAL_READS	int	Records counted: every record with bases, mapped or not; secondary and supplementary records only when their INCLUDE option is set.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_READS	int	Counted records without the QC-fail flag (0x200); each needs a flow platform read group and a tp tag.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	MEAN_PF_READ_NUMBER_OF_FLOWS	int	PF_FLOWS / PF_READS, integer division; 0 without PF reads.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_FLOWS	int	Flows of the PF reads: the length of each read's key under its read group's flow order (FO), to the flow that reads the last base.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_Q20_FLOWS	int	PF flows whose flow quality is 20 or more.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PCT_PF_Q20_FLOWS	float	PF_Q20_FLOWS / PF_FLOWS; 0 without flows.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_Q30_FLOWS	int	PF flows whose flow quality is 30 or more.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PCT_PF_Q30_FLOWS	float	PF_Q30_FLOWS / PF_FLOWS; 0 without flows.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_Q20_EQUIVALENT_YIELD	int	The sum of the flow qualities of the PF flows divided by 20, integer division.
+CollectQualityYieldMetricsFlow	KEY	int	Histogram key (INCLUDE_BQ_HISTOGRAM): a flow quality for QUAL_COUNT, a 0-based cycle of 4 flows for the four cycle columns; one column of keys holds both.
+CollectQualityYieldMetricsFlow	QUAL_COUNT	float	PF flows with this flow quality.
+CollectQualityYieldMetricsFlow	MEAN_CYCLE_QUAL	float	Mean over the PF reads of each read's mean flow quality in this cycle (counted from the last cycle on a reverse-strand read).
+CollectQualityYieldMetricsFlow	MEDIAN_CYCLE_QUAL	float	Median of the per-read mean flow qualities of this cycle (SeriesStats).
+CollectQualityYieldMetricsFlow	Q25_CYCLE_QUAL	float	25th percentile of the per-read mean flow qualities of this cycle (SeriesStats).
+CollectQualityYieldMetricsFlow	Q75_CYCLE_QUAL	float	75th percentile of the per-read mean flow qualities of this cycle (SeriesStats).
 CollectUmiPrevalenceMetrics	numUmis	int	Histogram key: the number of distinct BARCODE_TAG strings in one duplicate set (records equal under htsjdk's duplicateSetCompare: library, reference, unclipped 5' end, orientation, mate).
 CollectUmiPrevalenceMetrics	duplicateSets	float	Duplicate sets holding numUmis distinct UMIs, over mapped primary records at or above MINIMUM_MQ with a UMI that pass Picard's inverted BARCODE_BQ filter; each read of a pair is in its own set.
 picard.analysis.RrbsSummaryMetrics	READS_ALIGNED	int	Records not flagged unmapped on a contig SEQUENCE_NAMES allows: secondary, supplementary, duplicate and QC-failed records count, and each end of a pair.

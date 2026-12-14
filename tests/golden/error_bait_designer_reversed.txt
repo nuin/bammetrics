@@ -1,0 +1,11 @@
+## argv
+BaitDesigner
+T=tests/data/bait_designer/reversed.interval_list
+R=tests/data/bait_designer/ref.fa
+DESIGN_NAME=d
+O=OUT/d
+## exit
+1
+## stdout
+## stderr
+bammetrics: htsjdk.samtools.SAMException: Requesting earlier reference sequence: 0 < 1

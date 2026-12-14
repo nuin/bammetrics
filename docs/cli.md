@@ -369,6 +369,7 @@ table.
 | `gather-bam-files` | GatherBamFiles (BAMs as positionals or `-i`, in the order to gather; a text file of paths, one per line; SAM or CRAM read record by record) | `-o` BAM, no metrics file |
 | `calculate-read-group-checksum` | CalculateReadGroupChecksum (a SAM, BAM or CRAM; only its header is read) | the 32 hex digits of the checksum in `-o`, default beside the input |
 | `quality-yield-s-n-v-q` | CollectQualityYieldMetricsSNVQ (`qa`, `qc`, `qg` and `qt` on every counted record; `--alternate-quality-attribute`, `--include-bq-histogram`) | one |
+| `quality-yield-flow` | CollectQualityYieldMetricsFlow (a flow-based BAM: `PL` `ULTIMA` or `LS454` with `FO`, a signed `tp` on every PF record; `--include-bq-histogram`, `--flow-ignore-t0-tag`, `--flow-fill-empty-bins-value`, `--include-secondary-alignments`, `--include-supplemental-alignments`) | one |
 | `umi-prevalence` | CollectUmiPrevalenceMetrics (`--barcode-tag`, `--barcode-bq`, `--minimum-mq`, `--minimum-barcode-bq`, `--filter-unpaired-reads`) | one histogram, no metrics row |
 | `rrbs` | CollectRrbsMetrics (a coordinate-sorted SAM, BAM or CRAM; `-R` required) | `PREFIX.rrbs_summary_metrics`, `PREFIX.rrbs_detail_metrics` |
 | `create-baf-regress-file` | CreateBafRegressMetricsFile (the text bafRegress prints) | `PREFIX.bafregress_metrics` |
@@ -390,6 +391,7 @@ table.
 | `check-terminator-block` | CheckTerminatorBlock (a BGZF file: a BAM, a bgzip VCF; its last 64 KiB are read) | `HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` on standard output; exit 100 on `DEFECTIVE` |
 | `validate-sam-file` | ValidateSamFile (a SAM, BAM or CRAM; `--mode`, `--max-output`, `--ignore`, `--ignore-warnings`, `--skip-mate-validation`, `--reference-sequence`, `--is-bisulfite-sequenced`, `--validate-index`, `--index-validation-stringency`) | Picard's report on standard output or to `-o` (`--format picard` only); exit 0 to 3, 255 when Picard throws |
 | `sam-error` | CollectSamErrorMetrics (a coordinate-sorted SAM, BAM or CRAM; `-R` with its `.fai` and `.dict`; `--error-metrics` repeated, `--vcf`, `--intervals`, `--min-mapping-q`, `--min-base-q`, `--prior-q`, `--max-loci`, `--long-homopolymer`, `--location-bin-size`, `--probability`, `--interval-iterator`, `--file-extension`) | `PREFIX.<error>_by_<stratifiers>` plus `--file-extension`, one file per directive; the 26 defaults without `--error-metrics` |
+| `bait-designer` | BaitDesigner (an interval list as the positional or `--targets`; `-R` a FASTA read start to end, a `.dict` beside it must equal the list's; `--design-name` required, `--design-strategy`, `--bait-size`, `--bait-offset`, `--minimum-baits-per-target`, `--padding`, `--repeat-tolerance`, `--pool-size`, `--fill-pools`, `--design-on-target-strand`, `--merge-nearby-targets`, `--output-agilent-files`, `--left-primer`, `--right-primer`) | `-o DIR` (default `NAME` in the current directory): `NAME.targets.interval_list`, `.baits.interval_list`, `.design_parameters.txt`, `.design.fasta`, `.poolN.design.fasta` and `.txt` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -1099,6 +1101,35 @@ totals, and the same counts for the SNV qualities of the Ultima tags `qa`, `qc`,
 - A chain tap: `bammetrics chain in.bam -o s + quality-yield-s-n-v-q` writes
   `s.quality_yield_snvq_metrics`. Not a `CollectMultipleMetrics` program in Picard 3.5.0.
 
+### quality-yield-flow
+
+```bash
+bammetrics quality-yield-flow sample.bam -o sample.quality_yield_flow_metrics
+bammetrics quality-yield-flow sample.bam --include-bq-histogram --flow-ignore-t0-tag
+bammetrics CollectQualityYieldMetricsFlow I=sample.bam O=out.txt IGNORET0TAG=true FILLINGVALUE=0.001
+```
+
+Picard's `CollectQualityYieldMetricsFlow` (experimental in Picard 3.5.0): one row of read
+and flow totals of a flow-based BAM. Best effort (tier D): held to Picard on hand-built flow
+BAMs (`tests/concordance/test_collect_quality_yield_metrics_flow.py`), not on a real Ultima
+run.
+
+- A record without bases is skipped, then a secondary or supplementary record unless its
+  `--include-*` flag is set; the rest count in `TOTAL_READS`. A QC-failed record stops
+  there. A PF record needs a read group with `PL` `ULTIMA` or `LS454` and `FO`, and a
+  signed `tp` array (`B:c`); each fails with Picard's exception text otherwise.
+- Each PF read's bases, as stored, give its key under `FO` (an `N` joins any run), and its
+  qualities, `tp` and `t0` the flow matrix of Picard's `FlowBasedRead` (`mc` the largest
+  run length, default 12). A flow's quality is `-10 log10` of its error, rounded, 0 to 100.
+- `--flow-ignore-t0-tag` (`IGNORET0TAG=` on the Picard face) leaves `t0` out;
+  `--flow-fill-empty-bins-value` (`FILLINGVALUE=`) sets the error of an empty cell, which
+  by default comes from the read's highest base quality.
+- `--include-bq-histogram` adds one `KEY` histogram: `QUAL_COUNT` by flow quality and the
+  mean, median, 25th and 75th percentile, per cycle of 4 flows, of each read's mean quality
+  in that cycle (a reverse-strand read counts its cycles from the last).
+- A chain tap: `bammetrics chain in.bam -o s + quality-yield-flow` writes
+  `s.quality_yield_flow_metrics`. Not a `CollectMultipleMetrics` program in Picard 3.5.0.
+
 ### umi-prevalence
 
 ```bash
@@ -1460,7 +1491,7 @@ before. The rules of the form without `+` follow the list below.
   tool (18 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 68 of the 115 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 69 of the 117 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3902,6 +3933,45 @@ the `StringHeader` lines.
   reference_sequence="ref.fa")` returns one row per file: its path and its rows.
 - A materialized chain step: `bammetrics chain sample.bam -R ref.fa + sam-error`, the files
   under the chain's prefix.
+
+### bait-designer
+
+```bash
+bammetrics bait-designer targets.interval_list -R ref.fa --design-name panel -o out/panel
+bammetrics bait-designer targets.interval_list -R ref.fa --design-name panel --pool-size 0
+bammetrics BaitDesigner T=targets.interval_list R=ref.fa DESIGN_NAME=panel O=out/panel DESIGN_STRATEGY=Simple
+```
+
+Picard 3.5.0's `BaitDesigner`: baits for hybrid selection over the targets of an interval
+list, every file equal to Picard's byte for byte.
+
+- The targets are padded by `--padding`, kept in file order (no sort, duplicates designed
+  twice) and, with `--merge-nearby-targets` (default true), joined to the target before
+  them on the same contig when one design over both needs no more baits; the joined target
+  keeps the first one's name and strand.
+- `--design-strategy` `FixedOffset` (default: at least `--minimum-baits-per-target` baits
+  `--bait-offset` apart, a bait with too many masked bases moved up to 3/4 of the offset),
+  `CenteredConstrained` (baits spread inside the target; one past either contig end fails
+  with Picard's `ArrayIndexOutOfBoundsException` text) or `Simple` (from the target start
+  while a bait fits). A bait with more than `--repeat-tolerance` bases that are not upper
+  case `ACGT` is dropped.
+- `-R` is read start to end and needs no `.fai`; targets on an earlier contig than the one
+  before fail as Picard does. A `.dict` beside it must equal the list's dictionary.
+- Files: `NAME.targets.interval_list` (the list as read), `NAME.baits.interval_list`,
+  `NAME.design_parameters.txt` (Picard's 25 `NAME=value` lines), `NAME.design.fasta`
+  (`--left-primer`, the bases, `--right-primer`; `null` drops a primer), and per
+  `--pool-size` baits (default 55000, 0 for none) `NAME.poolN.design.fasta` and, with
+  `--output-agilent-files`, `NAME.poolN.design.txt`; `--fill-pools` repeats every bait,
+  alternate copies reverse complemented, to fill the first pool. Bait numbers are grouped
+  as en_US groups them (`#1,000`).
+- Without `-o` the directory is `NAME` in the current directory, and the parameters file
+  says so. Every file is renamed into place after the last; a run that fails leaves no
+  file and removes the directory it made (Picard leaves it).
+- Python `bait_designer("targets.interval_list", "panel", "ref.fa",
+  output_directory="out/panel")` returns one row: `TARGET_TERRITORY`, `TARGET_COUNT`,
+  `BAIT_TERRITORY`, `BAIT_COUNT`, `BAIT_TARGET_TERRITORY_INTERSECTION`, `ZERO_BAIT_TARGETS`,
+  `DESIGN_EFFICIENCY`.
+- Not a chain step: it reads no BAM.
 
 ### report
 
