@@ -2317,3 +2317,59 @@ argv = [
 needs = ["~/data/bammetrics-scale/waves/w35/novaseq/200624_A00834_0183_BHMTFYDRXX/Data/Intensities/s.locs"]
 max_rss_mib = 1884
 max_seconds = 10
+
+# Wave W36: the barcode tools (R32). Peak of three runs under /usr/bin/time -l, limit 8 times the
+# largest rounded up to a multiple of 4 MiB: ExtractIlluminaBarcodes on 25T8B25T with Picard's
+# barcodeData.1 10.55, 10.48 and 10.50 MiB in 0.04 s (84.4, 88); CollectIlluminaBasecallingMetrics
+# on CollectIlluminaBasecallingMetrics/25T8B25T with --input 9.88, 9.83 and 9.84 MiB in 0.01 s
+# (79.0, 80). The scale rows read the 151T8B8B151T_cbcl copy under
+# ~/data/bammetrics-scale/waves/w35/cbcl (s.locs 32.7 MB, every CBCL cycle of 151T8B8B151T):
+# ExtractIlluminaBarcodes 105.38, 105.52 and 105.19 MiB in 0.25 s (844.2, 848);
+# CollectIlluminaBasecallingMetrics 105.12, 105.39 and 104.95 MiB in 0.21 s (843.1, 844).
+[[command]]
+name = "extract-illumina-barcodes fixture"
+argv = [
+    "{bin}", "extract-illumina-barcodes", "tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls",
+    "-o", "{out}/m", "--lane", "1", "--read-structure", "25T8B25T",
+    "--barcode-file", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1",
+    "--output-dir", "{out}",
+]
+needs = ["tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1"]
+max_rss_mib = 88
+max_seconds = 30
+
+[[command]]
+name = "illumina-basecalling fixture"
+argv = [
+    "{bin}", "illumina-basecalling", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls",
+    "-o", "{out}/m", "--lane", "1", "--read-structure", "25T8B25T",
+    "--input", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1",
+]
+needs = ["tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1"]
+max_rss_mib = 80
+max_seconds = 30
+
+[[command]]
+name = "extract-illumina-barcodes cbcl scale"
+tier = "scale"
+argv = [
+    "{bin}", "extract-illumina-barcodes", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls",
+    "-o", "{out}/m", "--lane", "1", "--read-structure", "151T8B8B151T",
+    "--barcode-file", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls/barcodeData.1",
+    "--output-dir", "{out}",
+]
+needs = ["~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls/barcodeData.1"]
+max_rss_mib = 848
+max_seconds = 10
+
+[[command]]
+name = "illumina-basecalling cbcl scale"
+tier = "scale"
+argv = [
+    "{bin}", "illumina-basecalling", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls",
+    "-o", "{out}/m", "--lane", "1", "--read-structure", "151T8B8B151T",
+    "--input", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls/barcodeData.1",
+]
+needs = ["~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls/barcodeData.1"]
+max_rss_mib = 844
+max_seconds = 10

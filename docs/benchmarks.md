@@ -1238,6 +1238,24 @@ rounded up to a multiple of 4 MiB; a scale row gets 10 s.
 | `check-illumina-directory cbcl scale` | scale | 104.2 / 836 | 0.15 | |
 | `hi-seq-x-pf-fail novaseq scale` | scale | 235.3 / 1884 | 0.62 | |
 
+Wave W36 adds two fixture rows and two scale rows for the barcode tools.
+`extract-illumina-barcodes fixture` matches `25T8B25T` against Picard's `barcodeData.1` and
+writes its three tile files into `{out}` (10.55, 10.48 and 10.50 MiB in 0.04 s);
+`illumina-basecalling fixture` reads `CollectIlluminaBasecallingMetrics/25T8B25T` with that list
+as `--input` (9.88, 9.83 and 9.84 MiB in 0.01 s). The scale rows read the `151T8B8B151T_cbcl`
+copy under `~/data/bammetrics-scale/waves/w35/cbcl` with its `barcodeData.1`:
+`extract-illumina-barcodes` (105.38, 105.52 and 105.19 MiB in 0.25 s) and
+`illumina-basecalling`, which decodes every CBCL cycle (105.12, 105.39 and 104.95 MiB in
+0.21 s). Both scale peaks follow `s.locs`, read whole. Each limit is 8 times the largest peak,
+rounded up to a multiple of 4 MiB; a scale row gets 10 s.
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `extract-illumina-barcodes fixture` | fixture | 10.6 / 88 | 0.04 | |
+| `illumina-basecalling fixture` | fixture | 9.9 / 80 | 0.01 | |
+| `extract-illumina-barcodes cbcl scale` | scale | 105.5 / 848 | 0.25 | |
+| `illumina-basecalling cbcl scale` | scale | 105.4 / 844 | 0.21 | |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing
