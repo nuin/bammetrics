@@ -81,6 +81,7 @@ pub mod haplotype_map;
 pub mod header_merge;
 pub mod histogram;
 pub mod hs_metrics;
+pub mod illumina;
 pub mod independent_replicate;
 pub mod index_depth;
 pub mod indexed_fasta;

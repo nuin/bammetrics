@@ -1332,7 +1332,7 @@ pub fn absolute_path_in(cwd: &str, input: &str) -> String {
 
 /// `UnixFileSystem.normalize`: runs of `/` as one, no trailing `/` but for
 /// the root.
-fn normalize_path(path: &str) -> String {
+pub(crate) fn normalize_path(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for c in path.chars() {
         if c == '/' && out.ends_with('/') {
