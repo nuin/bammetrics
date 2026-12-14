@@ -13,8 +13,8 @@ defmodule BammetricsTest do
     %{dir: dir}
   end
 
-  test "version is ABI 1 at 0.51.0" do
-    assert {:ok, %{"abi" => 1, "exit_code" => 0, "rows" => %{"version" => "0.51.0"}}} =
+  test "version is ABI 1 at 0.52.0" do
+    assert {:ok, %{"abi" => 1, "exit_code" => 0, "rows" => %{"version" => "0.52.0"}}} =
              Bammetrics.version()
   end
 

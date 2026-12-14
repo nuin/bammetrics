@@ -1,6 +1,6 @@
-# Picard parity status at 0.51.0
+# Picard parity status at 0.52.0
 
-This page is the state of the Picard port at 0.51.0 for a maintainer. It is a snapshot of branch w34/bait-designer-flow. Recount with the commands in section 6 before quoting a number.
+This page is the state of the Picard port at 0.52.0 for a maintainer. It is a snapshot of branch w35/bcl-run-folder. Recount with the commands in section 6 before quoting a number.
 
 ## 1. Summary
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.52.0
+
+Wave W35: the Illumina run-folder readers (BCL, CBCL, filter, locs, clocs, RunInfo.xml, InterOp) and CheckIlluminaDirectory, CollectIlluminaLaneMetrics and CollectHiSeqXPfFailMetrics (registry tools 118 to 120). Task 1 bumps the version with 117 tools.
+
 ## 0.51.0
 
 Wave W34: `BaitDesigner` and `CollectQualityYieldMetricsFlow`, registry tools 116 and 117. 117 tools. Decisions D615 to D653 in docs/07.
