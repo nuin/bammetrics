@@ -468,3 +468,39 @@ fn eib_output_dir_texts() {
         format!("Directory does not exist: file://{}", missing.display())
     );
 }
+
+#[test]
+fn eib_list_texts() {
+    let out = scratch("listtexts");
+    let bc = basecalls("25T8B25T");
+    let long = out.join("long.txt");
+    fs::write(&long, "barcode_sequence_1\tbarcode_name\nCAACTCTCA\tx\n").unwrap();
+    let text = error_text(&invocation(
+        &bc,
+        &out,
+        &[
+            "L=1",
+            "RS=25T8B25T",
+            &format!("BARCODE_FILE={}", long.display()),
+        ],
+    ));
+    assert!(
+        text.starts_with("ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8"),
+        "{text}"
+    );
+    let missing = out.join("none.txt");
+    let text = error_text(&invocation(
+        &bc,
+        &out,
+        &[
+            "L=1",
+            "RS=25T8B25T",
+            &format!("BARCODE_FILE={}", missing.display()),
+        ],
+    ));
+    assert!(
+        text.starts_with(&format!("Error opening file: {}", missing.display())),
+        "{text}"
+    );
+    assert_eq!(files(&out), ["long.txt"]);
+}

@@ -443,6 +443,13 @@ fn barcodes_from_file(
     lengths: &[usize],
     messages: &mut Vec<String>,
 ) -> Result<Vec<Barcode>> {
+    // IOUtil.openFileForReading: the file as given.
+    if let Err(e) = std::fs::File::open(path) {
+        return Err(picard(format!(
+            "Error opening file: {} ({e})",
+            crate::illumina::java_path(path)
+        )));
+    }
     let (rows, found) = barcode_params::parse_input_file(path, lengths.len())?;
     messages.extend(found);
     Ok(rows
@@ -615,6 +622,23 @@ fn refuse_unmerged(barcodes: &[Barcode], lengths: &[usize]) -> Result<()> {
     Ok(())
 }
 
+/// A file barcode longer than its B read: Picard's lookup prefill throws
+/// `ArrayIndexOutOfBoundsException` at startup (under HAMMING; refused here
+/// in every mode).
+fn refuse_long_segments(barcodes: &[Barcode], lengths: &[usize]) -> Result<()> {
+    for barcode in barcodes {
+        for (part, &length) in barcode.parts.iter().zip(lengths) {
+            if part.len() > length {
+                return Err(named(format!(
+                    "ArrayIndexOutOfBoundsException: Index {length} out of bounds for length \
+                     {length}: barcode {part} is longer than its {length} barcode cycles"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// One lane as given: its factory and how many times Picard counts it.
 struct Lane {
     factory: Factory,
@@ -673,6 +697,7 @@ fn run(inv: &Invocation) -> Result<Outcome> {
         .iter()
         .map(|b| b.parts.iter().map(|p| p.as_bytes().to_vec()).collect())
         .collect();
+    refuse_long_segments(&opts.barcodes, &lengths)?;
     let matcher = Matcher::new(&segments, &lengths, opts.matching)?;
     let types: &[DataType] = if opts.matching.min_base_quality > 0 {
         &[DataType::BaseCalls, DataType::PF, DataType::QualityScores]
