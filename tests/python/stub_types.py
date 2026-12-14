@@ -53,6 +53,10 @@ def forms(names: list[str]) -> None:
     assert_type(bm.collect_quality_yield_metrics_flow("x.bam", flow_ignore_t0_tag=True,
                                                       flow_fill_empty_bins_value=0.001),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_illumina_lane_metrics("run", "out", "x", read_structure="76T8B76T",
+                                                 file_extension="txt"), bm.Rows[dict[str, Any]])
+    assert_type(bm.check_illumina_directory("run/Data/Intensities/BaseCalls", "25T8B25T", [1, 2],
+                                            tile_numbers=1101), bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

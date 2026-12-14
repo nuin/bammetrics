@@ -475,6 +475,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::sam_error_metrics::TOOL,
     &crate::bait_designer::TOOL,
     &crate::quality_yield_flow::TOOL,
+    &crate::illumina_lane_metrics::TOOL,
+    &crate::check_illumina_directory::TOOL,
 ];
 
 /// The tool named `name`.

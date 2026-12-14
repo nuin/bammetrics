@@ -718,6 +718,25 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
     );
     // No OUTPUT option; the name goes to standard error.
     args.insert("CheckTerminatorBlock", vec![bam.clone()]);
+    // Wave W35: two metrics files under a prefix in OUTPUT_DIRECTORY.
+    args.insert(
+        "CollectIlluminaLaneMetrics",
+        vec![
+            format!("RUN_DIRECTORY={DATA}/illumina/tileRuns/H7BATADXX"),
+            format!("OUTPUT_DIRECTORY={}", dir.display()),
+            "O=illumina".to_owned(),
+            "RS=76T8B76T".to_owned(),
+        ],
+    );
+    // No file and no class: one row per lane checked.
+    args.insert(
+        "CheckIlluminaDirectory",
+        vec![
+            format!("B={DATA}/illumina/25T8B25T/Data/Intensities/BaseCalls"),
+            "RS=25T8B25T".to_owned(),
+            "L=1".to_owned(),
+        ],
+    );
     // The report is the main file's text; its rows are the SUMMARY counts.
     args.insert("ValidateSamFile", vec![bam.clone()]);
     // Wave W33: the 26 default files, all three classes. The W31 copy of the

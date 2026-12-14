@@ -1051,3 +1051,9 @@ picard.sam.SamErrorMetric.IndelErrorMetric	ERROR_BASES	int	NUM_INSERTED_BASES pl
 picard.sam.SamErrorMetric.IndelErrorMetric	Q_SCORE	int	Always 0: the indel row derives INSERTIONS_Q and DELETIONS_Q and leaves this field unset.
 picard.sam.SamErrorMetric.IndelErrorMetric	COVARIATE	string	The stratum this row counts: the key of the directive's stratifiers joined with commas (all for ERROR alone); rows come in the Java natural order of the key.
 picard.sam.SamErrorMetric.IndelErrorMetric	TOTAL_BASES	int	Bases in this stratum that passed the read and base filters, matches and indel entries alike. Rows with 0 are written.
+picard.illumina.IlluminaLaneMetrics	CLUSTER_DENSITY	float	Clusters per unit of tile area in the lane: the tiles' cluster counts summed over the sum of each tile's count divided by its density (tiles of density 0 add no area); 0 when the lane has no area. A version 3 tile metrics file gives every tile the header density.
+picard.illumina.IlluminaLaneMetrics	LANE	int	The lane number from InterOp/TileMetricsOut.bin; lanes of 0 are left out.
+picard.illumina.IlluminaPhasingMetrics	LANE	int	The lane number from InterOp/TileMetricsOut.bin; lanes of 0 are left out.
+picard.illumina.IlluminaPhasingMetrics	TYPE_NAME	string	FIRST for the first template read of the read structure, SECOND for the next one.
+picard.illumina.IlluminaPhasingMetrics	PHASING_APPLIED	float	The median over the lane's tiles of this template read's phasing (a version 2 file's phasing code value; for a version 3 run the slope of a line fit through the EmpiricalPhasingMetricsOut.bin values over the read's cycles), times 100 for version 2.
+picard.illumina.IlluminaPhasingMetrics	PREPHASING_APPLIED	float	The median over the lane's tiles of the prephasing of this template read, taken as PHASING_APPLIED is.

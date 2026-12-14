@@ -2677,6 +2677,37 @@ def collect_quality_yield_metrics_flow(
     INCLUDE_BQ_HISTOGRAM adds the flow quality histogram and the per-cycle quality
     statistics. Best effort (tier D)."""
 
+def collect_illumina_lane_metrics(
+    run_directory: _Path,
+    output_directory: _Path,
+    output_prefix: str,
+    *,
+    read_structure: str | None = None,
+    file_extension: str | None = None,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectIlluminaLaneMetrics: reads the InterOp tile metrics of an Illumina run folder
+    and writes OUTPUT_PREFIX.illumina_lane_metrics (one row per lane: CLUSTER_DENSITY,
+    LANE) and OUTPUT_PREFIX.illumina_phasing_metrics (per lane and template read: LANE,
+    TYPE_NAME, PHASING_APPLIED, PREPHASING_APPLIED) into OUTPUT_DIRECTORY; returns each
+    file with its rows."""
+
+def check_illumina_directory(
+    basecalls_dir: _Path,
+    read_structure: str,
+    lanes: int | Sequence[int],
+    *,
+    tile_numbers: int | Sequence[int] | None = None,
+    data_types: str | Sequence[str] | None = None,
+    fake_files: bool | None = None,
+    link_locs: bool | None = None,
+    verbosity: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """CheckIlluminaDirectory: checks that the files of an Illumina BaseCalls directory are
+    present and non-empty for each of LANES, as Picard's CheckIlluminaDirectory does:
+    the log lines on standard error, ./errors.count and exit 1 on a failed check;
+    returns one row per lane (LANE, ERRORS)."""
+
 # END registry tools
 
 def alignment_summary(

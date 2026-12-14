@@ -332,6 +332,16 @@ pub const FIXTURES: &[(&str, &str)] = &[
     ("MBA_DICT", "tests/data/merge_alignment/dict_mismatch.sam"),
     ("MBA_MAPPED", "tests/data/merge_alignment/ubam_mapped.sam"),
     ("MBA_XB", "tests/data/merge_alignment/ubam_xb.sam"),
+    // Wave W35: BaseCalls directories of tests/data/illumina, for the
+    // failed checks that run in OUT (./errors.count lands there).
+    (
+        "ILLUMINA_GAP",
+        "tests/data/illumina/synthetic/bcl_gap/Data/Intensities/BaseCalls",
+    ),
+    (
+        "ILLUMINA_25T8B25T",
+        "tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls",
+    ),
 ];
 
 /// Corpus files (`make corpus`), present only after the harness built them.
@@ -2432,6 +2442,40 @@ pub const FLOW_CASES: &[Case] = &[
     case!("error_quality_yield_flow_tp_unsigned", "CollectQualityYieldMetricsFlow", "I=tests/data/flow/tpunsigned.bam", "O=OUT/flow.txt"),
 ];
 
+/// Wave W35: `CollectIlluminaLaneMetrics` on the run folders of
+/// tests/data/illumina (Picard's tile metrics of version 2, a synthetic
+/// version 3 folder), the verb, and two errors.
+#[rustfmt::skip]
+pub const ILLUMINA_LANE_CASES: &[Case] = &[
+    case!("picard_illumina_lane", "CollectIlluminaLaneMetrics", "RUN_DIRECTORY=tests/data/illumina/130321_SL-MAK_0035_FC000000000-A306B", "OUTPUT_DIRECTORY=OUT", "O=x"),
+    case!("picard_illumina_lane_tile_run", "CollectIlluminaLaneMetrics", "RUN_DIRECTORY=tests/data/illumina/tileRuns/H7BATADXX", "OUTPUT_DIRECTORY=OUT", "O=x", "RS=76T8B76T"),
+    case!("picard_illumina_lane_no_rows", "CollectIlluminaLaneMetrics", "RUN_DIRECTORY=tests/data/illumina/tileRuns/A67HY", "OUTPUT_DIRECTORY=OUT", "O=x", "RS=8B8B"),
+    case!("picard_illumina_lane_extension", "CollectIlluminaLaneMetrics", "RUN_DIRECTORY=tests/data/illumina/tileRuns/H7BATADXX", "OUTPUT_DIRECTORY=OUT", "O=x", "RS=76T8B76T", "EXT=txt"),
+    case!("picard_illumina_lane_v3", "CollectIlluminaLaneMetrics", "RUN_DIRECTORY=tests/data/illumina/synthetic/lane_v3", "OUTPUT_DIRECTORY=OUT", "O=x"),
+    case!("picard_illumina_lane_silent", "CollectIlluminaLaneMetrics", "RUN_DIRECTORY=tests/data/illumina/missing_phasing", "OUTPUT_DIRECTORY=OUT", "O=x", "VALIDATION_STRINGENCY=SILENT"),
+    case!("verb_illumina_lane", "illumina-lane", "tests/data/illumina/tileRuns/H7BATADXX", "-o", "OUT", "--output-prefix", "x"),
+    case!("error_illumina_lane_missing_phasing", "CollectIlluminaLaneMetrics", "RUN_DIRECTORY=tests/data/illumina/missing_phasing", "OUTPUT_DIRECTORY=OUT", "O=x"),
+    case!("error_illumina_lane_no_run_info", "CollectIlluminaLaneMetrics", "RUN_DIRECTORY=tests/data/illumina/25T8B25T", "OUTPUT_DIRECTORY=OUT", "O=x"),
+];
+
+/// Wave W35: `CheckIlluminaDirectory` on the BaseCalls directories of
+/// tests/data/illumina: BCL lanes, a CBCL lane, the verb, two failed checks
+/// run in OUT (their ./errors.count is recorded), and three errors.
+#[rustfmt::skip]
+pub const CHECK_ILLUMINA_CASES: &[Case] = &[
+    case!("picard_check_illumina", "CheckIlluminaDirectory", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "RS=25T8B25T", "L=1"),
+    case!("picard_check_illumina_two_lanes", "CheckIlluminaDirectory", "B=tests/data/illumina/25T8B8B25T/Data/Intensities/BaseCalls", "RS=25T8B8B25T", "L=1", "L=2"),
+    case!("picard_check_illumina_hiseqx", "CheckIlluminaDirectory", "B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls", "RS=25T8B8B25T", "L=1"),
+    case!("picard_check_illumina_tiles", "CheckIlluminaDirectory", "B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls", "RS=25T8B8B25T", "L=1", "T=1101"),
+    case!("picard_check_illumina_cbcl", "CheckIlluminaDirectory", "B=tests/data/illumina/synthetic/cbcl_ok/Data/Intensities/BaseCalls", "RS=12T2B10T", "L=1"),
+    case!("verb_check_illumina_directory", "check-illumina-directory", "tests/data/illumina/25T8B8B25T/Data/Intensities/BaseCalls", "--read-structure", "25T8B8B25T", "--lanes", "1"),
+    case_in_out!("picard_check_illumina_failed", "CheckIlluminaDirectory", "B=ILLUMINA_GAP", "RS=25T8B25T", "L=1"),
+    case_in_out!("picard_check_illumina_failed_data_type", "CheckIlluminaDirectory", "B=ILLUMINA_25T8B25T", "RS=25T8B25T", "L=1", "DT=Barcodes"),
+    case!("error_check_illumina_cbcl_size", "CheckIlluminaDirectory", "B=tests/data/illumina/synthetic/cbcl_bad_size/Data/Intensities/BaseCalls", "RS=12T2B10T", "L=1"),
+    case!("error_check_illumina_lane_zero", "CheckIlluminaDirectory", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "RS=25T8B25T", "L=0"),
+    case!("error_check_illumina_fake_files", "CheckIlluminaDirectory", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "RS=25T8B25T", "L=1", "FAKE_FILES=true"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3358,6 +3402,8 @@ pub fn all_cases() -> Vec<&'static Case> {
         SAM_ERROR_CASES,
         BAIT_DESIGNER_CASES,
         FLOW_CASES,
+        ILLUMINA_LANE_CASES,
+        CHECK_ILLUMINA_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

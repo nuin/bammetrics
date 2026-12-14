@@ -392,6 +392,8 @@ table.
 | `validate-sam-file` | ValidateSamFile (a SAM, BAM or CRAM; `--mode`, `--max-output`, `--ignore`, `--ignore-warnings`, `--skip-mate-validation`, `--reference-sequence`, `--is-bisulfite-sequenced`, `--validate-index`, `--index-validation-stringency`) | Picard's report on standard output or to `-o` (`--format picard` only); exit 0 to 3, 255 when Picard throws |
 | `sam-error` | CollectSamErrorMetrics (a coordinate-sorted SAM, BAM or CRAM; `-R` with its `.fai` and `.dict`; `--error-metrics` repeated, `--vcf`, `--intervals`, `--min-mapping-q`, `--min-base-q`, `--prior-q`, `--max-loci`, `--long-homopolymer`, `--location-bin-size`, `--probability`, `--interval-iterator`, `--file-extension`) | `PREFIX.<error>_by_<stratifiers>` plus `--file-extension`, one file per directive; the 26 defaults without `--error-metrics` |
 | `bait-designer` | BaitDesigner (an interval list as the positional or `--targets`; `-R` a FASTA read start to end, a `.dict` beside it must equal the list's; `--design-name` required, `--design-strategy`, `--bait-size`, `--bait-offset`, `--minimum-baits-per-target`, `--padding`, `--repeat-tolerance`, `--pool-size`, `--fill-pools`, `--design-on-target-strand`, `--merge-nearby-targets`, `--output-agilent-files`, `--left-primer`, `--right-primer`) | `-o DIR` (default `NAME` in the current directory): `NAME.targets.interval_list`, `.baits.interval_list`, `.design_parameters.txt`, `.design.fasta`, `.poolN.design.fasta` and `.txt` |
+| `illumina-lane` | CollectIlluminaLaneMetrics (an Illumina run folder as the positional or `--run-directory`: its `InterOp/TileMetricsOut.bin`, version 2 or 3, and for version 3 the `EmpiricalPhasingMetricsOut.bin` files; `--output-prefix` required, `--read-structure` (default the `Read` elements of `RunInfo.xml`), `--file-extension`, `--validation-stringency`) | `-o DIR`: `PREFIX.illumina_lane_metrics` and `PREFIX.illumina_phasing_metrics`, each with `--file-extension` added with no dot |
+| `check-illumina-directory` | CheckIlluminaDirectory (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--read-structure` and `--lanes` required, `--tile-numbers`, `--data-types`, `--verbosity`; `--fake-files` and `--link-locs` true refused) | Picard's log lines on standard error; on a failed check `./errors.count` in the working directory and exit 1 |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -1491,7 +1493,7 @@ before. The rules of the form without `+` follow the list below.
   tool (18 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 69 of the 117 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 69 of the 119 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -3971,6 +3973,72 @@ list, every file equal to Picard's byte for byte.
   output_directory="out/panel")` returns one row: `TARGET_TERRITORY`, `TARGET_COUNT`,
   `BAIT_TERRITORY`, `BAIT_COUNT`, `BAIT_TARGET_TERRITORY_INTERSECTION`, `ZERO_BAIT_TARGETS`,
   `DESIGN_EFFICIENCY`.
+- Not a chain step: it reads no BAM.
+
+
+### illumina-lane
+
+```bash
+bammetrics illumina-lane run_folder -o out --output-prefix run
+bammetrics illumina-lane run_folder -o out --output-prefix run --read-structure 76T8B76T --file-extension .txt
+bammetrics CollectIlluminaLaneMetrics RUN_DIRECTORY=run_folder OUTPUT_DIRECTORY=out O=run
+```
+
+Picard 3.5.0's `CollectIlluminaLaneMetrics`: the cluster density and the phasing of each
+lane of an Illumina run, from the InterOp files, every cell equal to Picard's.
+
+- The tile metrics are `InterOp/TileMetricsOut.bin`, then `InterOp/C<c>.1/TileMetricsOut.bin`
+  from the last cycle down, those that exist; every file must have the first one's version
+  (2 or 3). The last record of a lane, tile and metric code wins.
+- Version 2: each tile's density (code 100), cluster count (code 102), and per template read
+  the phasing and prephasing codes `200 + 2i` and `201 + 2i` (`i` the descriptor's index,
+  barcode and skip descriptors counted). A tile without either code fails under `STRICT`
+  (the default); `LENIENT` and `SILENT` take 0 for both. Picard reads two template reads,
+  `FIRST` and `SECOND`; a third fails.
+- Version 3: each tile's cluster record (type `t`), the header's density, and per template
+  read the slope of a float line fit through the `EmpiricalPhasingMetricsOut.bin` values of
+  its cycles; a tile missing from one of those files fails, as in Picard.
+- `PREFIX.illumina_lane_metrics`: one row per lane above 0, `CLUSTER_DENSITY` (the clusters
+  over the summed tile areas) and `LANE`. `PREFIX.illumina_phasing_metrics`: per lane the
+  median `PHASING_APPLIED` and `PREPHASING_APPLIED` of each template read, times 100 for a
+  version 2 file. Lanes in the order of Picard's `HashMap`; a run with no template read
+  writes the phasing file with no row.
+- `--file-extension txt` names `PREFIX.illumina_lane_metricstxt`: Picard adds no dot.
+- No log lines. Both files are made before either is written, so a failure leaves neither.
+- Python `collect_illumina_lane_metrics("run_folder", "out", "run")` returns one row per file:
+  its path and its rows.
+- Not a chain step: it reads no BAM.
+
+### check-illumina-directory
+
+```bash
+bammetrics check-illumina-directory run/Data/Intensities/BaseCalls --read-structure 25T8B25T --lanes 1
+bammetrics check-illumina-directory run/Data/Intensities/BaseCalls --read-structure 25T8B25T --lanes 1 --lanes 2 --tile-numbers 1101
+bammetrics CheckIlluminaDirectory B=run/Data/Intensities/BaseCalls RS=25T8B25T L=1
+```
+
+Picard 3.5.0's `CheckIlluminaDirectory`: that the files a basecalls conversion would read are
+present and non-empty, with Picard's log lines and exit code.
+
+- A lane with CBCL files is checked by their headers: for each tile with a `.filter` file,
+  `Processing tile N`, a `WARNING` pair naming the tiles of a cycle with no data, and the
+  data bytes of each cycle's files against the block sizes the headers give; a difference
+  fails the run (`File [...] is not the expected size of N instead it is M`, exit 1).
+  `--tile-numbers` does not apply to such a lane, and its row says 0 errors.
+- Any other lane: the expected tiles of `InterOp/TileMetricsOut.bin` beside `Data` (cut to
+  `--tile-numbers`), the formats chosen for `--data-types` (default `Position`, `BaseCalls`,
+  `QualityScores`, `PF`), and one `INFO` line per missing or odd file. The lane ends with
+  `Lane N SUCCEEDED ` or `Lane N FAILED  Total Errors: K`.
+- A failed check writes the error count, no line end, to `./errors.count` in the working
+  directory (on every face), logs `FAILED! There were K in the following lanes: ...` and
+  exits 1.
+- The Picard face prints `LEVEL<TAB>Class<TAB>message` on standard error without Picard's
+  timestamp; the verb prints `bammetrics check-illumina-directory: message` (`-q` drops
+  them). `--verbosity` filters them.
+- `--fake-files true` and `--link-locs true` write into the run folder in Picard and are
+  refused (exit 2).
+- Python `check_illumina_directory("run/Data/Intensities/BaseCalls", "25T8B25T", [1])`
+  returns one row per lane checked: `LANE`, `ERRORS`.
 - Not a chain step: it reads no BAM.
 
 ### report

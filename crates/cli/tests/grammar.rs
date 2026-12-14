@@ -177,6 +177,12 @@ fn prefix(out: &str) -> Vec<String> {
     vec![format!("O={out}")]
 }
 
+/// `OUTPUT_DIRECTORY`, made first: Picard writes into it and makes none.
+fn output_directory(out: &str) -> Vec<String> {
+    fs::create_dir_all(out).expect("the output directory");
+    vec![format!("OUTPUT_DIRECTORY={out}")]
+}
+
 /// A tool without an `OUTPUT` option: the Picard face prints, and the
 /// runner saves its standard output as the file.
 fn no_output(_out: &str) -> Vec<String> {
@@ -965,6 +971,26 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("BAIT_OFFSET", "60")),
             picard_outputs: single,
         },
+        // Two metrics files in OUTPUT_DIRECTORY, named by OUTPUT_PREFIX (O)
+        // on the Picard face.
+        Case {
+            verb: "illumina-lane",
+            class: "CollectIlluminaLaneMetrics",
+            verb_args: strings(&[
+                "tests/data/illumina/tileRuns/H7BATADXX",
+                "--output-prefix",
+                "x",
+                "--read-structure",
+                "76T8B76T",
+            ]),
+            picard_args: strings(&[
+                "RUN_DIRECTORY=tests/data/illumina/tileRuns/H7BATADXX",
+                "O=x",
+                "RS=76T8B76T",
+            ]),
+            option: Some(("FILE_EXTENSION", "txt")),
+            picard_outputs: output_directory,
+        },
         Case {
             verb: "extract-sequences",
             class: "ExtractSequences",
@@ -1428,6 +1454,9 @@ fn every_registry_tool_is_in_the_matrix() {
     // CheckFingerprint needs a genotypes VCF and a haplotype map and writes
     // two files under a prefix: tests/check_fingerprint.rs compares its
     // spellings.
+    // CheckIlluminaDirectory writes no file, logs on standard error and
+    // exits 1 with ./errors.count on a failed check: the golden
+    // CHECK_ILLUMINA_CASES and tests/concordance compare its faces.
     // ValidateSamFile exits 0 to 3 or 255 on both faces and takes no --format
     // but picard: tests/validate_sam_file.rs compares its spellings.
     let elsewhere = [
@@ -1444,13 +1473,14 @@ fn every_registry_tool_is_in_the_matrix() {
         "MergeBamAlignment",
         "LiftOverHaplotypeMap",
         "CheckFingerprint",
+        "CheckIlluminaDirectory",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 117);
+    assert_eq!(classes.len(), 119);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

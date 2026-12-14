@@ -1,0 +1,29 @@
+## argv
+CollectIlluminaLaneMetrics
+RUN_DIRECTORY=tests/data/illumina/tileRuns/A67HY
+OUTPUT_DIRECTORY=OUT
+O=x
+RS=8B8B
+## exit
+0
+## stdout
+## stderr
+## file x.illumina_lane_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIlluminaLaneMetrics RUN_DIRECTORY=tests/data/illumina/tileRuns/A67HY OUTPUT_DIRECTORY=OUT OUTPUT_PREFIX=x READ_STRUCTURE=8B8B
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.IlluminaLaneMetrics
+CLUSTER_DENSITY	LANE
+471143.26055	1
+
+
+## file x.illumina_phasing_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIlluminaLaneMetrics RUN_DIRECTORY=tests/data/illumina/tileRuns/A67HY OUTPUT_DIRECTORY=OUT OUTPUT_PREFIX=x READ_STRUCTURE=8B8B
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+

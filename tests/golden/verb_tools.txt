@@ -121,6 +121,8 @@ validate-sam-file                                  ValidateSamFile
 sam-error                                          CollectSamErrorMetrics
 bait-designer                                      BaitDesigner
 quality-yield-flow                                 CollectQualityYieldMetricsFlow
+illumina-lane                                      CollectIlluminaLaneMetrics
+check-illumina-directory                           CheckIlluminaDirectory
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

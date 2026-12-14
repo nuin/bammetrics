@@ -1,0 +1,11 @@
+## argv
+CheckIlluminaDirectory
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+RS=25T8B25T
+L=1
+FAKE_FILES=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: FAKE_FILES=true writes into the run folder and is not supported

@@ -25,8 +25,9 @@ use bammetrics_core::multiple_metrics::file_extensions;
 use bammetrics_core::registry::{self, Invocation, Kind, Tool, Ty, normalize};
 use bammetrics_core::view_sam;
 use bammetrics_core::{
-    bam_index_stats, build_bam_index, check_duplicate_marking, check_terminator_block,
-    compare_metrics, compare_sams, cram, index_depth, lift_over_interval_list, pass, split_sam,
+    bam_index_stats, build_bam_index, check_duplicate_marking, check_illumina_directory,
+    check_terminator_block, compare_metrics, compare_sams, cram, index_depth,
+    lift_over_interval_list, pass, split_sam,
 };
 
 use crate::error::VerbError;
@@ -1513,6 +1514,55 @@ pub const VERBS: &[Verb] = &[
         "CollectQualityYieldMetricsFlow",
         Files::Single,
     ),
+    Verb {
+        input: "DIR",
+        about: Some(
+            "writes the lane and phasing metrics of an Illumina run folder as Picard's \
+             CollectIlluminaLaneMetrics does: PREFIX.illumina_lane_metrics (the cluster \
+             density per lane) and PREFIX.illumina_phasing_metrics (the median phasing and \
+             prephasing of the first and second template read per lane) into the directory -o, \
+             from InterOp/TileMetricsOut.bin (versions 2 and 3) and, for version 3, the \
+             EmpiricalPhasingMetricsOut.bin files. --output-prefix is required; \
+             --read-structure defaults to the Read elements of RunInfo.xml; \
+             --file-extension is added to both names with no dot.",
+        ),
+        writes: "metrics files",
+        reads_stdin: false,
+        directory: true,
+        output_option: "OUTPUT_DIRECTORY",
+        positional: &["RUN_DIRECTORY"],
+        ignores: &[
+            (Key::Threads, "the InterOp files are read by one thread"),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb("illumina-lane", "CollectIlluminaLaneMetrics", Files::Bam)
+    },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "checks the BaseCalls directory of an Illumina run folder as Picard's \
+             CheckIlluminaDirectory does: for each --lanes, the BCL, filter and position files \
+             of every expected tile and cycle (or the CBCL headers against their sizes), each \
+             missing or odd file a log line on standard error. A failed check writes the count \
+             to ./errors.count in the working directory and exits 1. --fake-files and \
+             --link-locs true are refused: they write into the run folder.",
+        ),
+        writes: "rows",
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (
+                Key::Threads,
+                "the files are listed and their headers read by one thread",
+            ),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb(
+            "check-illumina-directory",
+            "CheckIlluminaDirectory",
+            Files::Single,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1798,8 +1848,10 @@ impl Verb {
             }
             let mut names: Vec<&'static str> = opt.names.to_vec();
             // The row `-o` fills (`bait-designer`: `OUTPUT_DIRECTORY`, short
-            // `O`) leaves the names `-o` spells to it.
-            if opt.picard() == self.output_option && self.output_option != "OUTPUT" {
+            // `O`) leaves the names `-o` spells to it, and so does a row whose
+            // Picard short is `O` though `-o` fills another (`illumina-lane`:
+            // `OUTPUT_PREFIX`, which the verb spells `--output-prefix`).
+            if self.output_option != "OUTPUT" {
                 names.retain(|n| *n == opt.picard() || !output_names.contains(n));
             }
             names.extend(
@@ -2278,6 +2330,21 @@ impl Verb {
             }))
         } else if tool.name == check_terminator_block::TOOL.name {
             Some(check_terminator_block::check(inv).map(|check| {
+                let status = check.status();
+                (check.output, status)
+            }))
+        } else if tool.name == check_illumina_directory::TOOL.name {
+            let mut say = |level: check_illumina_directory::Level, _: &str, line: &str| {
+                if !quiet {
+                    match level {
+                        check_illumina_directory::Level::Info => {
+                            eprintln!("bammetrics {}: {line}", self.name);
+                        }
+                        other => eprintln!("bammetrics {}: {}: {line}", self.name, other.name()),
+                    }
+                }
+            };
+            Some(check_illumina_directory::check(inv, &mut say).map(|check| {
                 let status = check.status();
                 (check.output, status)
             }))

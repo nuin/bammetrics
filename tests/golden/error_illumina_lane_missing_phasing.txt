@@ -1,0 +1,10 @@
+## argv
+CollectIlluminaLaneMetrics
+RUN_DIRECTORY=tests/data/illumina/missing_phasing
+OUTPUT_DIRECTORY=OUT
+O=x
+## exit
+1
+## stdout
+## stderr
+bammetrics: Don't have both phasing and prephasing values for FIRST read cycle 1.  Phasing code was 200 and prephasing code was 201.

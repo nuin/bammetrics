@@ -2429,3 +2429,38 @@ bait_designer <- function(targets, design_name, reference_sequence, output_direc
 collect_quality_yield_metrics_flow <- function(input, include_bq_histogram = NULL, include_secondary_alignments = NULL, include_supplemental_alignments = NULL, flow_ignore_t0_tag = NULL, flow_fill_empty_bins_value = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
   .bm_tool("CollectQualityYieldMetricsFlow", list(INPUT = input, INCLUDE_BQ_HISTOGRAM = include_bq_histogram, INCLUDE_SECONDARY_ALIGNMENTS = include_secondary_alignments, INCLUDE_SUPPLEMENTAL_ALIGNMENTS = include_supplemental_alignments, FLOW_IGNORE_T0_TAG = flow_ignore_t0_tag, FLOW_FILL_EMPTY_BINS_VALUE = flow_fill_empty_bins_value, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
 }
+
+#' CollectIlluminaLaneMetrics: reads the InterOp tile metrics of an Illumina run folder
+#' and writes OUTPUT_PREFIX.illumina_lane_metrics (one row per lane: CLUSTER_DENSITY,
+#' LANE) and OUTPUT_PREFIX.illumina_phasing_metrics (per lane and template read: LANE,
+#' TYPE_NAME, PHASING_APPLIED, PREPHASING_APPLIED) into OUTPUT_DIRECTORY; returns each
+#' file with its rows.
+#' @param run_directory character (Picard RUN_DIRECTORY)
+#' @param output_directory character (Picard OUTPUT_DIRECTORY)
+#' @param output_prefix character (Picard OUTPUT_PREFIX)
+#' @param read_structure character (Picard READ_STRUCTURE)
+#' @param file_extension character (Picard FILE_EXTENSION)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_illumina_lane_metrics <- function(run_directory, output_directory, output_prefix, read_structure = NULL, file_extension = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectIlluminaLaneMetrics", list(RUN_DIRECTORY = run_directory, OUTPUT_DIRECTORY = output_directory, OUTPUT_PREFIX = output_prefix, READ_STRUCTURE = read_structure, FILE_EXTENSION = file_extension, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CheckIlluminaDirectory: checks that the files of an Illumina BaseCalls directory are
+#' present and non-empty for each of LANES, as Picard's CheckIlluminaDirectory does: the
+#' log lines on standard error, ./errors.count and exit 1 on a failed check; returns one
+#' row per lane (LANE, ERRORS).
+#' @param basecalls_dir character (Picard BASECALLS_DIR)
+#' @param read_structure character (Picard READ_STRUCTURE)
+#' @param lanes integer vector (Picard LANES)
+#' @param tile_numbers integer vector (Picard TILE_NUMBERS)
+#' @param data_types character vector (Picard DATA_TYPES)
+#' @param fake_files logical (Picard FAKE_FILES)
+#' @param link_locs logical (Picard LINK_LOCS)
+#' @param verbosity character (Picard VERBOSITY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+check_illumina_directory <- function(basecalls_dir, read_structure, lanes, tile_numbers = NULL, data_types = NULL, fake_files = NULL, link_locs = NULL, verbosity = NULL) {
+  .bm_tool("CheckIlluminaDirectory", list(BASECALLS_DIR = basecalls_dir, READ_STRUCTURE = read_structure, LANES = lanes, TILE_NUMBERS = tile_numbers, DATA_TYPES = data_types, FAKE_FILES = fake_files, LINK_LOCS = link_locs, VERBOSITY = verbosity))
+}
