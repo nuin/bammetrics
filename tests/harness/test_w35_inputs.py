@@ -217,11 +217,16 @@ def test_committed_tree_is_under_one_mebibyte():
     assert sum(p.stat().st_size for p in committed_files()) < 1 << 20
 
 
+W36_BARCODE_FOLDERS = ("151T8B8B151T_cbcl", "CollectIlluminaBasecallingMetrics", "barcode_params", "synthetic")
+
+
 def test_committed_tree_holds_no_dropped_kind():
     for path in committed_files():
         name = path.name
         assert not name.startswith("._"), path
-        assert not name.endswith((".bak", ".sam", ".fastq", ".fq", ".fastq.gz", "_barcode.txt.gz")), path
+        assert not name.endswith((".bak", ".sam", ".fastq", ".fq", ".fastq.gz")), path
+        if not path.relative_to(TREE).parts[0] in W36_BARCODE_FOLDERS:  # wave W36 commits barcode files
+            assert not name.endswith("_barcode.txt.gz"), path
     assert committed_files()
 
 

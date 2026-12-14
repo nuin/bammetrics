@@ -12,10 +12,14 @@ module reads no bammetrics reader. Each writer function names its source in a co
             oracle, so its reader cannot tailor a folder to a bammetrics bug; there is no CBCL
             faker, so the CBCL writer follows CbclReader.java).
   fixture   the bytes of the Picard 3.5.0 test data, which the harness test compares.
+  barcode   Picard 3.5.0 ExtractIlluminaBarcodesTest.java and CollectIlluminaBasecallingMetricsTest.java
+            (what a run folder for the two barcode tools holds) and the barcode file text of
+            ExtractIlluminaBarcodes (spec-rules.md "Barcode file"); no bammetrics reader (wave W36).
 
 All integers are little endian. Every writer is deterministic: the same arguments and seed give
 the same bytes (gzip members carry no time stamp).
 """
+import bz2
 import random
 import re
 import struct
@@ -95,12 +99,18 @@ def run_info(path, reads, **attrs):
 
 
 # faker: BclFileFaker (u32 count, one byte per cluster); reader: BaseBclReader.BCL_*_LOOKUP
-# (byte 0 is a no call, else base = byte & 3 and quality = byte >> 2).
+# (byte 0 is a no call, else base = byte & 3 and quality = byte >> 2). Quality 0 is a byte of 1 to 3
+# (base C, G or T), quality 1 a byte of 4 to 7: ExtractIlluminaBarcodesTest plants those to reach the
+# "fell beneath minimum threshold" failure. An `A` of quality 0 would be byte 0, the no call.
 def bcl_byte(base, quality):
-    """The BCL byte of one call: 0 for `N`, else `quality << 2 | index of the base`."""
+    """The BCL byte of one call: 0 for `N`, else `quality << 2 | index of the base`. A base `A`
+    with quality 0 is refused: its byte is the no-call byte."""
     if base == "N":
         return 0
-    assert 1 <= quality <= 63, "a called base needs a quality of 1 to 63"
+    if not 0 <= quality <= 63:
+        raise ValueError(f"a quality of 0 to 63 is needed, not {quality}")
+    if quality == 0 and base == "A":
+        raise ValueError("an A of quality 0 is the byte 0, which reads as a no call")
     return quality << 2 | BASES.index(base)
 
 
@@ -217,8 +227,9 @@ def cbcl(path, tiles, bins=None, pf_excluded=False):
 
 
 def read_structure(rs):
-    """`25T8B25T` as [(25, 'T'), (8, 'B'), (25, 'T')]; the total is the cycle count."""
-    parts = re.findall(r"(\d+)([TBS])", rs)
+    """`25T8B25T` as [(25, 'T'), (8, 'B'), (25, 'T')]; the total is the cycle count. `M` (a molecular
+    barcode segment, read as skipped by ExtractIlluminaBarcodes) and `S` are segments too."""
+    parts = re.findall(r"(\d+)([TBMS])", rs)
     assert "".join(f"{n}{k}" for n, k in parts) == rs, f"not a read structure: {rs}"
     return [(int(n), k) for n, k in parts]
 
@@ -269,9 +280,10 @@ def hiseq_folder(root, rs, lanes, clusters, *, gz=False, positions="clocs", seed
     cycle of `rs` and a position file; returns `root/Data/Intensities/BaseCalls`.
 
     `lanes` is {lane: [tile, ...]}. `positions` is `clocs` or `locs` (one file per tile under
-    `Data/Intensities/L00N`), `pos` (`s_N_T_pos.txt`) or `run_locs` (one `Data/Intensities/s.locs`
-    for the run, as a HiSeq X writes). `calls(rng, cluster_count, cycle)` replaces the random
-    calls of one cycle. With `metrics` an `InterOp/TileMetricsOut.bin` names every tile
+    `Data/Intensities/L00N`), `pos` (`s_N_T_pos.txt`), `run_locs` (one `Data/Intensities/s.locs`
+    for the run, as a HiSeq X writes) or None (no position file: ExtractIlluminaBarcodes asks for
+    none). `calls(rng, cluster_count, cycle)` replaces the random calls of one cycle; a hook with
+    the attribute `tiled` (barcode_calls) is called as `calls(tile, cycle, cluster_count)`. With `metrics` an `InterOp/TileMetricsOut.bin` names every tile
     (placeholder_tile_metrics). Layout: fixture 25T8B25T, 25T8B8B25T, 25T8B8B25T_hiseqx."""
     root = Path(root)
     rng = random.Random(seed)
@@ -280,6 +292,7 @@ def hiseq_folder(root, rs, lanes, clusters, *, gz=False, positions="clocs", seed
     cycles = total_cycles(rs)
     suffix = ".bcl.gz" if gz else ".bcl"
     run_xy = random_xy(rng, clusters) if positions == "run_locs" else None
+    tiled = getattr(calls, "tiled", False)
     if run_xy is not None:
         locs(intensities / "s.locs", run_xy)
     for lane in sorted(lanes):
@@ -288,9 +301,14 @@ def hiseq_folder(root, rs, lanes, clusters, *, gz=False, positions="clocs", seed
             lane_dir = f"L{lane:03d}"
             filter_file(base_calls / lane_dir / f"{name}.filter", [rng.random() < 0.7 for _ in range(clusters)])
             for cycle in range(1, cycles + 1):
-                made = calls(rng, clusters, cycle) if calls else random_calls(rng, clusters)
+                if not calls:
+                    made = random_calls(rng, clusters)
+                elif tiled:
+                    made = calls(tile, cycle, clusters)
+                else:
+                    made = calls(rng, clusters, cycle)
                 bcl(base_calls / lane_dir / f"C{cycle}.1" / f"{name}{suffix}", made, gz=gz)
-            if run_xy is None:
+            if run_xy is None and positions is not None:
                 xy = random_xy(rng, clusters)
                 if positions == "locs":
                     locs(intensities / lane_dir / f"{name}.locs", xy)
@@ -305,13 +323,26 @@ def hiseq_folder(root, rs, lanes, clusters, *, gz=False, positions="clocs", seed
     return base_calls
 
 
+def cbcl_nibble(base, quality):
+    """The CBCL nibble of one call under CBCL_BINS: 0 for `N`, else `bin << 2 | base index`, the bin
+    the largest whose quality is at most `quality` (bin 0 is quality 0, which an `A` cannot take: that
+    nibble is the no call, so it falls to bin 1)."""
+    if base == "N":
+        return 0
+    index = BASES.index(base)
+    chosen = max(i for i, (_, to) in enumerate(CBCL_BINS) if to <= quality)
+    return (chosen if chosen or index else 1) << 2 | index
+
+
 def cbcl_folder(root, rs, lane, tiles, surfaces, clusters, *, pf_excluded=False, seed=1, pf=None,
-                bad_size=False, empty=None):
+                bad_size=False, empty=None, calls=None):
     """A NovaSeq-style run folder under `root` for one lane: `BaseCalls/L00N/C<c>.1/L00N_<s>.cbcl`
     per cycle and surface (a tile belongs to the surface of its first digit), one filter file per
     tile and the run's `Data/Intensities/s.locs`; returns `root/Data/Intensities/BaseCalls`.
 
-    `pf` ({tile: [bool, ...]}) replaces the random filters. With `pf_excluded` each CBCL stores the
+    `pf` ({tile: [bool, ...]}) replaces the random filters. `calls(tile, cycle, cluster_count)`
+    returns the (base, quality) of every cluster of a tile in one cycle (barcode_calls), stored in the
+    bin of cbcl_nibble; the random nibbles are used without it. With `pf_excluded` each CBCL stores the
     PF clusters only. `bad_size` appends one byte to the surface 1 file of cycle 1, so its size
     disagrees with its header. `empty` is (tile, cycle): that cycle file holds no clusters of that
     tile (sizes 0 and 0). Layout: fixture 151T8B8B151T_cbcl."""
@@ -338,8 +369,11 @@ def cbcl_folder(root, rs, lane, tiles, surfaces, clusters, *, pf_excluded=False,
                 if empty == (tile, cycle):
                     kept = []
                 nibbles = []
-                for _ in kept:
-                    if rng.random() < 0.02:
+                planted = calls(tile, cycle, clusters) if calls else None
+                for index in kept:
+                    if planted is not None:
+                        nibbles.append(cbcl_nibble(*planted[index]))
+                    elif rng.random() < 0.02:
                         nibbles.append(0)
                     else:
                         nibbles.append(rng.randint(1, 3) << 2 | rng.randint(0, 3))
@@ -349,6 +383,140 @@ def cbcl_folder(root, rs, lane, tiles, surfaces, clusters, *, pf_excluded=False,
             if bad_size and cycle == 1 and surface == 1:
                 path.write_bytes(path.read_bytes() + b"\x00")
     return base_calls
+
+
+# barcode: ExtractIlluminaBarcodesTest plants barcodes, one and two mismatches, no calls and ties in
+# the B cycles of the fake BCLs it writes (`ExtractIlluminaBarcodesTest.writeBcls`); this is the same
+# idea with a plan per cluster.
+PLAN_ITEMS = ("exact", "mm1", "mm2", "tie", "nocall1", "nocall2", "nocall3", "allN", "lowq",
+              "eamss_tail", "random")
+GOOD_QUALITY = 35
+LOW_QUALITY = 10
+
+
+def b_cycles(rs):
+    """The 1-based cycles of every `B` segment of `rs`, in order, as one list."""
+    cycles, at = [], 0
+    for length, kind in read_structure(rs):
+        if kind == "B":
+            cycles += range(at + 1, at + length + 1)
+        at += length
+    return cycles
+
+
+def _change(base, rng):
+    return rng.choice([b for b in BASES if b != base])
+
+
+class BarcodeCalls:
+    """The calls hook of barcode_calls: `calls(tile, cycle, count)` gives the (base, quality) of the
+    `count` clusters of a tile in one cycle. The B cycles carry the planted barcode reads, every
+    other cycle random calls; `planted(tile, count)` gives each cluster's B bases as text (`N` for a
+    no call) and `plan_of(tile, count)` its plan item. Cluster `i` follows plan[i % len(plan)] on
+    barcode `(i // len(plan) + i) % len(barcodes)`."""
+    tiled = True
+
+    def __init__(self, barcodes, plan, seed, rs):
+        assert barcodes and plan and all(item in PLAN_ITEMS for item in plan), (barcodes, plan)
+        self.barcodes, self.plan, self.seed, self.rs = list(barcodes), list(plan), seed, rs
+        self.cycles = b_cycles(rs)
+        assert all(len(b) == len(self.cycles) for b in self.barcodes), "a barcode is as long as the B cycles"
+        self._memo = {}
+
+    def _read(self, rng, k, item):
+        """(text, qualities) of one cluster."""
+        n = len(self.cycles)
+        barcode = self.barcodes[k]
+        bases, quals = list(barcode), [GOOD_QUALITY] * n
+        if item == "mm1" or item == "mm2":
+            for at in rng.sample(range(n), 1 if item == "mm1" else 2):
+                bases[at] = _change(bases[at], rng)
+        elif item == "tie":
+            other = self.barcodes[(k + 1) % len(self.barcodes)]
+            apart = [at for at in range(n) if barcode[at] != other[at]]
+            assert len(apart) >= 2 and len(apart) % 2 == 0, "a tie needs two barcodes an even distance apart"
+            for at in apart[: len(apart) // 2]:
+                bases[at] = other[at]
+        elif item.startswith("nocall"):
+            for at in rng.sample(range(n), int(item[-1])):
+                bases[at] = "N"
+        elif item == "allN":
+            bases = ["N"] * n
+        elif item == "lowq":
+            quals = [LOW_QUALITY if at % 2 == 0 else GOOD_QUALITY for at in range(n)]
+        elif item == "eamss_tail":
+            quals = [GOOD_QUALITY] * (n - 3) + [5, 6, 7]
+        elif item == "random":
+            bases = [rng.choice(BASES) for _ in range(n)]
+            quals = [rng.randint(2, 40) for _ in range(n)]
+        return bases, quals
+
+    def _tile(self, tile, count):
+        if (tile, count) not in self._memo:
+            rng = random.Random(f"{self.seed}:{tile}:reads")
+            reads = []
+            for i in range(count):
+                item = self.plan[i % len(self.plan)]
+                k = (i // len(self.plan) + i) % len(self.barcodes)
+                reads.append((item, *self._read(rng, k, item)))
+            self._memo[(tile, count)] = reads
+        return self._memo[(tile, count)]
+
+    def planted(self, tile, count):
+        return ["".join(bases) for _, bases, _ in self._tile(tile, count)]
+
+    def plan_of(self, tile, count):
+        return [item for item, _, _ in self._tile(tile, count)]
+
+    def __call__(self, tile, cycle, count):
+        if cycle in self.cycles:
+            at = self.cycles.index(cycle)
+            return [("N", 0) if bases[at] == "N" else (bases[at], quals[at])
+                    for _, bases, quals in self._tile(tile, count)]
+        rng = random.Random(f"{self.seed}:{tile}:{cycle}")
+        return random_calls(rng, count)
+
+
+def barcode_calls(barcodes, plan, seed, rs):
+    """A calls hook for hiseq_folder and cbcl_folder that plants `barcodes` (each as long as the B
+    cycles of `rs`, the B segments joined) in the B cycles. `plan` lists per cluster, cycling:
+    `exact`; `mm1` and `mm2` (that many bases changed); `tie` (half of the positions where the
+    barcode and the next one differ taken from the next: equal distance to both, so they must differ
+    in an even number of positions); `nocall1` to `nocall3` (that many `N`); `allN`; `lowq` (exact
+    bases, quality 10 on every other base); `eamss_tail` (exact bases, quality 5 to 7 on the last
+    three, which EAMSS masks); `random`. The same arguments give the same calls."""
+    return BarcodeCalls(barcodes, plan, seed, rs)
+
+
+def barcode_params(path, header, rows, *, comments=(), crlf=False):
+    """A tab-separated barcode parameter file (the BARCODE_FILE of ExtractIlluminaBarcodes, the INPUT
+    of CollectIlluminaBasecallingMetrics): `comments` as `#` lines first, then the header, then one
+    line per row. A cell None is empty (a tab with nothing in it); a header may repeat a label; a row
+    that is a str is written as it stands (a `#` line or a blank line between rows). `crlf` ends the
+    lines with a carriage return and a line feed. Source: ExtractIlluminaBarcodesTest's
+    barcode file (barcode_sequence_1, barcode_name, library_name)."""
+    end = "\r\n" if crlf else "\n"
+    lines = [f"# {c}" for c in comments] + ["\t".join(header)]
+    for row in rows:
+        lines.append(row if isinstance(row, str) else "\t".join("" if cell is None else str(cell) for cell in row))
+    _write(path, "".join(line + end for line in lines).encode())
+
+
+def barcode_txt(path, lines, gz=False):
+    """A per-tile `_barcode.txt` as ExtractIlluminaBarcodes writes it (spec-rules.md "Barcode file"):
+    per cluster the B bases, `Y` or `N` (PF), the barcode, the mismatches and the mismatches to the
+    second best, tab separated, one line feed each. `lines` is
+    (bases, pf, barcode, mismatches, second); `gz` writes the gzip of the same text."""
+    text = "".join(f"{bases}\t{pf}\t{barcode}\t{mismatches}\t{second}\n"
+                   for bases, pf, barcode, mismatches, second in lines).encode()
+    _write(path, _gzip(text) if gz else text)
+
+
+def barcode_bz2(path, lines):
+    """The same text as barcode_txt compressed with bzip2 (a name ending `.bz2`)."""
+    text = "".join(f"{bases}\t{pf}\t{barcode}\t{mismatches}\t{second}\n"
+                   for bases, pf, barcode, mismatches, second in lines).encode()
+    _write(path, bz2.compress(text))
 
 
 def lane_v3_folder(root, reads, lanes, tiles, *, seed=1, cycles_with_tiles=None, phasing_cycles=None):

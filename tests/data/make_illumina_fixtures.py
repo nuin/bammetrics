@@ -17,10 +17,21 @@ github.com/broadinstitute/picard at tag 3.5.0. Dropped on purpose: `.bak`, SAM a
 barcode `.gz` files, `._*` files, and the folders 125T125T, 151T8B8B151T_cbcl, tileRuns/NovaSeq,
 tileRuns/C2MFAACXX, 130318 and metrics-mismatch, which stay in the cache (too big for the tree).
 `--verify` checks the committed tree against MANIFEST and exits 1 on a difference; the cache is
-not needed."""
+not needed.
+
+Wave W36 (R28 of docs/superpowers/plans/2026-12-14-w36-barcode-matcher.md) adds, with their SHA-256 in
+`illumina_w36_manifest.json` beside this script (rows of cache files, and `derived` rows of files this
+script writes): the CBCL lane `151T8B8B151T_cbcl` (CBCLs, filters, `barcodeData.1`, the two shipped
+barcode files and `s.locs` cut to 50 positions), `CollectIlluminaBasecallingMetrics/25T8B25T` whole,
+the filters and clocs of `125T125T`, `barcode_params/25T8B8B25T.library.params` and the derived
+`barcode_params/25T8B8B25T_dual.txt`, and four synthetic folders (`barcode_calls`, `bcl_low_quality`,
+`cbcl_barcodes`, `barcode_txt`). The W35 folders keep their bytes."""
 import argparse
 import hashlib
+import json
+import random
 import shutil
+import struct
 import sys
 from pathlib import Path
 
@@ -1056,6 +1067,20 @@ MANIFEST = {
 }
 
 
+W36_MANIFEST_FILE = Path(__file__).with_name("illumina_w36_manifest.json")
+W36_CBCL = "151T8B8B151T_cbcl"
+W36_CIBM = "CollectIlluminaBasecallingMetrics/25T8B25T"
+W36_LOCS = f"{W36_CBCL}/Data/Intensities/s.locs"
+W36_LOCS_POSITIONS = 50
+W36_PARAMS = "barcode_params/25T8B8B25T.library.params"
+W36_DUAL = "barcode_params/25T8B8B25T_dual.txt"
+
+
+def w36_manifest():
+    """{relative path: SHA-256}: `files` (the cache files copied) and `derived` (files written here)."""
+    return json.loads(W36_MANIFEST_FILE.read_text()) if W36_MANIFEST_FILE.is_file() else {"files": {}, "derived": {}}
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -1087,6 +1112,106 @@ def selected(cache):
     return out
 
 
+def selected_w36(cache):
+    """(source path, relative destination) of every cache file the W36 rows copy, sorted."""
+    cache = Path(cache)
+    out = []
+    base = cache / W36_CBCL / "Data" / "Intensities" / "BaseCalls"
+    for path in sorted(base.rglob("*")):
+        relative = path.relative_to(cache)
+        if not path.is_file() or path.name.startswith("._") or "barcodes" in relative.parts:
+            continue
+        if path.suffix in (".cbcl", ".filter") or path.name == "barcodeData.1" or path.name.endswith("_barcode.txt.gz"):
+            out.append((path, str(relative)))
+    whole = cache / W36_CIBM
+    for path in sorted(whole.rglob("*")):
+        if path.is_file() and not path.name.startswith("._"):
+            out.append((path, str(path.relative_to(cache))))
+    for path in sorted((cache / "125T125T" / "Data" / "Intensities").rglob("*")):
+        if path.is_file() and path.suffix in (".filter", ".clocs") and not path.name.startswith("._"):
+            out.append((path, str(path.relative_to(cache))))
+    out.append((cache / "25T8B8B25T" / "library.params", W36_PARAMS))
+    return out
+
+
+def derived_w36(cache):
+    """{relative path: bytes} of the files W36 writes from cache files: `s.locs` cut to its first
+    W36_LOCS_POSITIONS positions with the header count rewritten, and the tab file of the 64 dual
+    barcodes of library.params with the labels ExtractIlluminaBarcodes reads."""
+    cache = Path(cache)
+    full = (cache / W36_LOCS).read_bytes()
+    cut = full[:8] + struct.pack("<I", W36_LOCS_POSITIONS) + full[12:12 + 8 * W36_LOCS_POSITIONS]
+    rows = [line.split("\t") for line in (cache / "25T8B8B25T" / "library.params").read_text().splitlines()[1:] if line]
+    text = "barcode_sequence_1\tbarcode_sequence_2\tbarcode_name\tlibrary_name\n"
+    text += "".join(f"{b1}\t{b2}\t{name}\t{library}\n" for b1, b2, name, library in rows)
+    return {W36_LOCS: cut, W36_DUAL: text.encode()}
+
+
+def barcode_plan_folder(base):
+    """synthetic/barcode_calls: a BCL folder of 8B8B whose B cycles hold planted dual barcodes (exact,
+    one and two mismatches, ties, one to three no calls, all N, low qualities, an EAMSS tail, random)
+    on two tiles, with clocs positions (CollectIlluminaBasecallingMetrics asks for them)."""
+    rs = "4T8B8B4T"
+    hook = run_folder.barcode_calls(PLAN_BARCODES, PLAN, 361, rs)
+    run_folder.hiseq_folder(base, rs, {1: [1101, 1102]}, 44, positions="clocs", seed=36, calls=hook)
+    return hook
+
+
+# Four dual barcodes (two 8-mers each). Each differs from the next (the last from the first) in an even
+# number of places, 2 or 14, so a `tie` read is the same distance from both.
+PLAN_BARCODES = ["ACGTACGTTGCATGCA", "ACGTACCTTGCATGAA", "CATGCATGGTACGTAA", "TTAACCGGAATTCCGG"]
+PLAN = ["exact", "mm1", "mm2", "tie", "nocall1", "nocall2", "nocall3", "allN", "lowq", "eamss_tail", "random"]
+
+
+def low_quality_folder(base):
+    """synthetic/bcl_low_quality: raw BCL bytes of quality 0 (C, G, T: 1 to 3) and quality 1 (4 to 7)
+    in cycle 3 of one tile: ExtractIlluminaBarcodes fails on them (BclQualityEvaluationStrategy)."""
+    def calls(rng, count, cycle):
+        made = run_folder.random_calls(rng, count)
+        if cycle == 3:
+            made[2], made[5], made[9] = ("C", 0), ("G", 0), ("T", 1)
+        return made
+    run_folder.hiseq_folder(base, "4T4B4T", {1: [1101]}, 20, positions=None, seed=37, calls=calls)
+
+
+def cbcl_barcode_folder(base):
+    """synthetic/cbcl_barcodes: a CBCL lane of 8B8B on tiles 1101, 1102 and 2101 (two surfaces) with
+    planted barcodes in the B cycles and `Data/Intensities/s.locs`."""
+    rs = "4T8B8B4T"
+    hook = run_folder.barcode_calls(PLAN_BARCODES, PLAN, 362, rs)
+    run_folder.cbcl_folder(base, rs, 1, [1101, 1102, 2101], 2, 22, seed=38, calls=hook)
+    return hook
+
+
+def barcode_txt_folder(base):
+    """synthetic/barcode_txt: filter and clocs files and `_barcode.txt` files for
+    CollectIlluminaBasecallingMetrics alone: tile 1101 a `.txt` (with a `#` line, a lower-case
+    barcode and N rows), 1102 a `.txt.gz`, 1103 both."""
+    base = Path(base)
+    rng = random.Random(39)
+    clusters = 20
+    names = {1101: "ACGTACGT", 1102: "TTGGCCAA", 1103: "GATTACAA"}
+    bc = base / "Data" / "Intensities" / "BaseCalls"
+    for tile, barcode in names.items():
+        run_folder.filter_file(bc / "L001" / f"s_1_{tile}.filter", [rng.random() < 0.7 for _ in range(clusters)])
+        run_folder.clocs(base / "Data" / "Intensities" / "L001" / f"s_1_{tile}.clocs",
+                         run_folder.random_xy(rng, clusters))
+        lines = []
+        for i in range(clusters):
+            if i % 5 == 4:
+                lines.append(("NNNNNNNN", "N", "", 8, 0))
+            elif i % 5 == 3:
+                lines.append((barcode[:-1] + "T", "N", barcode.lower(), 1, 6))
+            else:
+                lines.append((barcode, "Y" if i % 2 == 0 else "N", barcode, 0, 5))
+        if tile in (1101, 1103):
+            run_folder.barcode_txt(bc / f"s_1_{tile}_barcode.txt", lines)
+        if tile in (1102, 1103):
+            run_folder.barcode_txt(bc / f"s_1_{tile}_barcode.txt.gz", lines, gz=True)
+    text = (bc / "s_1_1101_barcode.txt").read_bytes()
+    (bc / "s_1_1101_barcode.txt").write_bytes(b"# written by hand\n" + text)
+
+
 def eamss_folder(root):
     return run_folder.hiseq_folder(root, "24T", {1: [1101, 1102]}, 60, positions="clocs", seed=35,
                                    calls=run_folder.eamss_calls)
@@ -1105,6 +1230,10 @@ def synthetic(out):
     run_folder.placeholder_tile_metrics(base / "bcl_gap" / "InterOp" / "TileMetricsOut.bin",
                                         {1: [1101, 1201, 1301]})
     eamss_folder(base / "bcl_eamss")
+    barcode_plan_folder(base / "barcode_calls")
+    low_quality_folder(base / "bcl_low_quality")
+    cbcl_barcode_folder(base / "cbcl_barcodes")
+    barcode_txt_folder(base / "barcode_txt")
     run_folder.lane_v3_folder(base / "lane_v3", [(1, 6, False), (2, 4, True), (3, 6, False)], [1, 2],
                               [1101, 1102], seed=14, cycles_with_tiles=[1, 16],
                               phasing_cycles=[1, 6, 11, 16])
@@ -1112,8 +1241,9 @@ def synthetic(out):
 
 def write_tree(out, cache=CACHE):
     """Write the tree into `out`; return {relative path: SHA-256 of the file written}. Raises when
-    a cache file is missing or differs from MANIFEST."""
+    a cache file is missing or differs from MANIFEST or the W36 manifest."""
     out = Path(out)
+    w36 = w36_manifest()
     for source, relative in selected(cache):
         data = source.read_bytes()
         if MANIFEST.get(relative) != sha256(data):
@@ -1121,19 +1251,34 @@ def write_tree(out, cache=CACHE):
         target = out / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    for source, relative in selected_w36(cache):
+        data = source.read_bytes()
+        if w36["files"].get(relative) != sha256(data):
+            raise SystemExit(f"make_illumina_fixtures: {relative} is not the file of the W36 manifest")
+        target = out / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    for relative, data in derived_w36(cache).items():
+        if w36["derived"].get(relative) != sha256(data):
+            raise SystemExit(f"make_illumina_fixtures: the derived {relative} is not the file of the W36 manifest")
+        (out / relative).parent.mkdir(parents=True, exist_ok=True)
+        (out / relative).write_bytes(data)
     missing = sorted(set(MANIFEST) - {relative for _, relative in selected(cache)})
+    missing += sorted(set(w36["files"]) - {relative for _, relative in selected_w36(cache)})
     if missing:
         raise SystemExit(f"make_illumina_fixtures: the cache lacks {missing[0]} (and {len(missing) - 1} more)")
     for folder, (_, lanes) in BCL_FOLDERS.items():
         run_folder.placeholder_tile_metrics(out / folder / "InterOp" / "TileMetricsOut.bin", lanes)
+    run_folder.placeholder_tile_metrics(out / W36_CIBM / "InterOp" / "TileMetricsOut.bin", {1: [1101]})
     synthetic(out)
     return {str(p.relative_to(out)): sha256(p.read_bytes()) for p in sorted(out.rglob("*")) if p.is_file()}
 
 
 def verify(tree=TREE):
-    """The differences between `tree` and MANIFEST, as lines."""
+    """The differences between `tree` and MANIFEST and the W36 manifest, as lines."""
     problems = []
-    for relative, digest in sorted(MANIFEST.items()):
+    w36 = w36_manifest()
+    for relative, digest in sorted({**MANIFEST, **w36["files"], **w36["derived"]}.items()):
         path = Path(tree) / relative
         if not path.is_file():
             problems.append(f"missing {relative}")
@@ -1149,13 +1294,25 @@ def print_manifest(cache):
     print("}")
 
 
+def write_w36_manifest(cache):
+    """Rewrite illumina_w36_manifest.json from the cache."""
+    files = {relative: sha256(source.read_bytes()) for source, relative in selected_w36(cache)}
+    derived = {relative: sha256(data) for relative, data in derived_w36(cache).items()}
+    W36_MANIFEST_FILE.write_text(json.dumps({"files": files, "derived": derived}, indent=1, sort_keys=True) + "\n")
+    print(f"{len(files)} files, {len(derived)} derived")
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=TREE)
     ap.add_argument("--cache", type=Path, default=CACHE)
     ap.add_argument("--verify", action="store_true", help="check the committed tree against the manifest")
     ap.add_argument("--print-manifest", action="store_true")
+    ap.add_argument("--write-w36-manifest", action="store_true", help="rewrite illumina_w36_manifest.json")
     args = ap.parse_args(argv)
+    if args.write_w36_manifest:
+        write_w36_manifest(args.cache)
+        return 0
     if args.print_manifest:
         print_manifest(args.cache)
         return 0

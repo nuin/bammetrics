@@ -1,4 +1,4 @@
-"""Tier D inputs of wave W35: synthetic Illumina run folders that Picard 3.5.0 reads as the oracle.
+"""Tier D inputs of waves W35 and W36: synthetic Illumina run folders that Picard 3.5.0 reads as the oracle.
 
     python3 tests/concordance/illumina_inputs.py [OUT]
 
@@ -26,8 +26,22 @@ Each name below is a run root; the BaseCalls directory of a data folder is
   gz_short_cycle      a gzip cycle holding fewer clusters than the first
   hiseqx_clocs        a HiSeq X style folder (gzip cycles), two lanes, clocs positions
   hiseqx_locs         the same with per-tile locs positions
+
+Wave W36 (the barcode tools; the B cycles hold planted barcodes, see run_folder.barcode_calls):
+
+  bc_two_lanes        BCL folder, 4T8B4T, lane 1 with tiles 1101 and 1102 and lane 2 with 1101, each lane
+                      its own seed, so a lane counted twice shows in the totals
+  bc_m_segments       4T2M8B4T: M cycles that ExtractIlluminaBarcodes reads as skipped
+  bc_read2            6T6T8B: the barcode in the third segment
+  bc_three_b          4T4B4B4B4T: three barcode reads
+  bc_cbcl_tile        CBCL lane of 4T8B4T with PF clusters only, tiles 1101 and 1102; a `_barcode.txt`
+                      for tile 1101 and none for 1102
+  bc_bz2              filter, clocs and a bzip2 barcode file (the name ends .bz2)
+  bc_txt_short        filter, clocs and a `_barcode.txt` with fewer lines than the tile has clusters
+  bc_txt_long         the same with more lines
 """
 import hashlib
+import random
 import struct
 import sys
 from pathlib import Path
@@ -40,7 +54,9 @@ OUT = ROOT / "tests" / "corpus" / "out" / "illumina"
 STAMP_FILE = "illumina_inputs.stamp"
 NAMES = ["cbcl_multilane", "cbcl_empty_block", "cbcl_tiles", "cbcl_asymmetric", "lanes_4_20", "three_reads", "v3_phasing_gap", "v3_tile_no_phasing",
          "tile_metrics_v4", "filter_0x80", "locs_version2", "cbcl_short_header", "bcl_mixed", "gz_short_cycle",
-         "hiseqx_clocs", "hiseqx_locs"]
+         "hiseqx_clocs", "hiseqx_locs",
+         "bc_two_lanes", "bc_m_segments", "bc_read2", "bc_three_b", "bc_cbcl_tile", "bc_bz2", "bc_txt_short",
+         "bc_txt_long"]
 CBCL_RS = "12T2B10T"
 SMALL_RS = "4T2B4T"
 LANE_READS = [(1, 6, False), (2, 4, True), (3, 6, False)]
@@ -103,6 +119,29 @@ def lane_folder(root, seed, reads=LANE_READS, lanes=(1,), tiles=(1101, 1102), ph
                                      phasing_cycles=list(phasing))
 
 
+SINGLE_BARCODES = ["ACGTACGT", "TTGGCCAA", "GATTACAA", "CCATGGTT"]
+TRIPLE_BARCODES = ["ACGTACGTACGT", "TTGGCCAATTGG", "GATTACAAGATT", "CCATGGTTCCAT"]
+SINGLE_PLAN = ["exact", "mm1", "nocall1", "random", "exact", "mm2", "lowq"]
+
+
+def planted_folder(root, rs, lanes, barcodes, seed, clusters=30, plan=SINGLE_PLAN, positions="clocs"):
+    """A BCL folder under `root` whose B cycles hold `barcodes` (run_folder.barcode_calls). Each lane
+    is written on its own with its own seed, so two lanes never hold the same reads. Returns the
+    BaseCalls directory and the hook of the last lane."""
+    hook = None
+    for lane in sorted(lanes):
+        hook = run_folder.barcode_calls(barcodes, plan, seed + lane, rs)
+        base = run_folder.hiseq_folder(root, rs, {lane: lanes[lane]}, clusters, positions=positions,
+                                       seed=seed + 100 * lane, calls=hook, metrics=False)
+    return base, hook
+
+
+def tile_text_lines(planted, clusters):
+    """`_barcode.txt` lines for `planted` reads (B bases as text): the PF flag `Y` on every third read,
+    the read itself as the barcode."""
+    return [(bases, "Y" if i % 3 == 0 else "N", bases, 0, 5) for i, bases in enumerate(planted[:clusters])]
+
+
 def write_all(out):
     """Write every folder into `out` and the stamp; name -> run root."""
     out = Path(out)
@@ -158,8 +197,36 @@ def write_all(out):
                             positions="clocs", seed=34)
     run_folder.hiseq_folder(roots["hiseqx_locs"], "24T", {1: [1101, 1102], 2: [1101]}, 30, gz=True,
                             positions="locs", seed=35)
+    write_barcode_folders(roots)
     (out / STAMP_FILE).write_text(STAMP + "\n")
     return roots
+
+
+def write_barcode_folders(roots):
+    """The W36 folders (see the docstring)."""
+    planted_folder(roots["bc_two_lanes"], "4T8B4T", {1: [1101, 1102], 2: [1101]}, SINGLE_BARCODES, seed=40)
+    planted_folder(roots["bc_m_segments"], "4T2M8B4T", {1: [1101]}, SINGLE_BARCODES, seed=41)
+    planted_folder(roots["bc_read2"], "6T6T8B", {1: [1101]}, SINGLE_BARCODES, seed=42, positions=None)
+    planted_folder(roots["bc_three_b"], "4T4B4B4B4T", {1: [1101]}, TRIPLE_BARCODES, seed=43)
+
+    rs = "4T8B4T"
+    hook = run_folder.barcode_calls(SINGLE_BARCODES, SINGLE_PLAN, 44, rs)
+    cbcl = run_folder.cbcl_folder(roots["bc_cbcl_tile"], rs, 1, [1101, 1102], 1, 24, seed=44, pf_excluded=True,
+                                  calls=hook)
+    flags = [bool(int(b)) for b in (cbcl / "L001" / "s_1_1101.filter").read_bytes()[12:]]
+    reads = [bases for bases, keep in zip(hook.planted(1101, 24), flags) if keep]
+    run_folder.barcode_txt(cbcl / "s_1_1101_barcode.txt", tile_text_lines(reads, len(reads)))
+
+    for name, count in (("bc_bz2", 20), ("bc_txt_short", 15), ("bc_txt_long", 25)):
+        base = roots[name] / "Data" / "Intensities"
+        rng = random.Random(45)
+        run_folder.filter_file(base / "BaseCalls" / "L001" / "s_1_1101.filter", [rng.random() < 0.7 for _ in range(20)])
+        run_folder.clocs(base / "L001" / "s_1_1101.clocs", run_folder.random_xy(rng, 20))
+        lines = tile_text_lines([SINGLE_BARCODES[i % 4] for i in range(count)], count)
+        if name == "bc_bz2":
+            run_folder.barcode_bz2(base / "BaseCalls" / "s_1_1101_barcode.txt.bz2", lines)
+        else:
+            run_folder.barcode_txt(base / "BaseCalls" / "s_1_1101_barcode.txt", lines)
 
 
 def main(argv):
