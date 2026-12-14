@@ -1217,6 +1217,27 @@ on `tests/data/flow/flow.bam` with `--include-bq-histogram`: 9.27, 9.25 and 9.20
 | `bait-designer fixture` | fixture | 8.4 / 68 | 0.07 | |
 | `quality-yield-flow fixture` | fixture | 9.3 / 76 | 0.02 | |
 
+Wave W35 adds three fixture rows and two scale rows for the run-folder tools.
+`illumina-lane fixture` reads `tests/data/illumina/tileRuns/H7BATADXX` with `76T8B76T`
+(8.73, 8.75 and 8.66 MiB in 0.01 s), `check-illumina-directory fixture` checks lane 1 of
+`25T8B8B25T_hiseqx` (9.61, 9.61 and 9.58 MiB in 0.02 s), and `hi-seq-x-pf-fail fixture` writes
+both files of the same folder at `--prob-explicit-reads 1` (10.48, 10.53 and 10.53 MiB in
+0.02 s). The scale rows read copies under `~/data/bammetrics-scale/waves/w35`: Picard's
+`151T8B8B151T_cbcl` test folder, whose `s.locs` holds 32.7 MB, checked with `1S1T` (104.19,
+104.17 and 104.20 MiB in 0.15 s), and the nf-core NovaSeq run `200624_A00834_0183_BHMTFYDRXX`,
+3,405,706 CBCL clusters on one tile, through `hi-seq-x-pf-fail --lane 1` (235.25, 232.56 and
+233.30 MiB in 0.62 s). Both scale peaks follow `s.locs`, which is read whole (16 bytes per
+position), and the CBCL tile, which is held inflated. Each limit is 8 times the largest peak,
+rounded up to a multiple of 4 MiB; a scale row gets 10 s.
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `illumina-lane fixture` | fixture | 8.8 / 72 | 0.01 | |
+| `check-illumina-directory fixture` | fixture | 9.6 / 80 | 0.02 | |
+| `hi-seq-x-pf-fail fixture` | fixture | 10.5 / 88 | 0.02 | |
+| `check-illumina-directory cbcl scale` | scale | 104.2 / 836 | 0.15 | |
+| `hi-seq-x-pf-fail novaseq scale` | scale | 235.3 / 1884 | 0.62 | |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing

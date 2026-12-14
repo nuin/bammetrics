@@ -35,13 +35,13 @@ def listing() -> dict:
 
 def test_every_listing_verb_has_one_group(listing):
     tools = {t["verb"] for t in listing["tools"]}
-    assert len(tools) == 117
+    assert len(tools) == 120
     table = common.tomllib.loads(TABLE.read_text(encoding="utf-8"))
     grouped = {name for name, cfg in table["verb"].items() if "group" in cfg} & tools
     excluded = set(table["excluded"])
     assert grouped | excluded == tools
     assert not grouped & excluded
-    assert excluded == {"fifo-buffer"}
+    assert excluded == {"fifo-buffer", "illumina-lane", "check-illumina-directory", "hi-seq-x-pf-fail"}
     assert set(table["verb"]) - tools == {"chain", "qc", "plan", "doctor", "report", "check", "convert"}
     in_groups = [v for names in common.load(LISTING, TABLE).groups.values() for v in names]
     assert len(in_groups) == len(set(in_groups))

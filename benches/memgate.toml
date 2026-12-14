@@ -2254,3 +2254,66 @@ argv = [
 needs = ["tests/data/flow/flow.bam"]
 max_rss_mib = 76
 max_seconds = 30
+
+# Wave W35: the run-folder tools on tests/data/illumina (R29). Peak of three runs under
+# /usr/bin/time -l, limit 8 times the largest rounded up to a multiple of 4 MiB:
+# CollectIlluminaLaneMetrics on tileRuns/H7BATADXX 8.73, 8.75 and 8.66 MiB in 0.01 s (70.0, 72);
+# CheckIlluminaDirectory on 25T8B8B25T_hiseqx 9.61, 9.61 and 9.58 MiB in 0.02 s (76.9, 80);
+# CollectHiSeqXPfFailMetrics P=1 on the same folder 10.48, 10.53 and 10.53 MiB in 0.02 s (84.2, 88).
+[[command]]
+name = "illumina-lane fixture"
+argv = [
+    "{bin}", "illumina-lane", "tests/data/illumina/tileRuns/H7BATADXX", "-o", "{out}",
+    "--output-prefix", "x", "--read-structure", "76T8B76T",
+]
+needs = ["tests/data/illumina/tileRuns/H7BATADXX/InterOp/TileMetricsOut.bin"]
+max_rss_mib = 72
+max_seconds = 30
+
+[[command]]
+name = "check-illumina-directory fixture"
+argv = [
+    "{bin}", "check-illumina-directory", "tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls",
+    "--read-structure", "25T8B8B25T", "--lanes", "1", "-q",
+]
+needs = ["tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/s.locs"]
+max_rss_mib = 80
+max_seconds = 30
+
+[[command]]
+name = "hi-seq-x-pf-fail fixture"
+argv = [
+    "{bin}", "hi-seq-x-pf-fail", "tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls",
+    "-o", "{out}/x", "--lane", "1", "--prob-explicit-reads", "1",
+]
+needs = ["tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/s.locs"]
+max_rss_mib = 88
+max_seconds = 30
+
+# Scale rows: copies of Picard's 151T8B8B151T_cbcl test folder (its s.locs holds 32.7 MB) and
+# of the nf-core NovaSeq run 200624_A00834_0183_BHMTFYDRXX (CBCL, 3,405,706 clusters on tile
+# 2101) under ~/data/bammetrics-scale/waves/w35. CheckIlluminaDirectory RS=1S1T: 104.19, 104.17
+# and 104.20 MiB in 0.15 s (833.6, 836). CollectHiSeqXPfFailMetrics L=1: 235.25, 232.56 and
+# 233.30 MiB in 0.62 s (1882.0, 1884). max_seconds 10 each, over 4 times the time.
+[[command]]
+name = "check-illumina-directory cbcl scale"
+tier = "scale"
+argv = [
+    "{bin}", "check-illumina-directory", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls",
+    "--read-structure", "1S1T", "--lanes", "1", "-q",
+]
+needs = ["~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/s.locs"]
+max_rss_mib = 836
+max_seconds = 10
+
+[[command]]
+name = "hi-seq-x-pf-fail novaseq scale"
+tier = "scale"
+argv = [
+    "{bin}", "hi-seq-x-pf-fail",
+    "~/data/bammetrics-scale/waves/w35/novaseq/200624_A00834_0183_BHMTFYDRXX/Data/Intensities/BaseCalls",
+    "-o", "{out}/x", "--lane", "1",
+]
+needs = ["~/data/bammetrics-scale/waves/w35/novaseq/200624_A00834_0183_BHMTFYDRXX/Data/Intensities/s.locs"]
+max_rss_mib = 1884
+max_seconds = 10

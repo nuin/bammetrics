@@ -14,6 +14,9 @@
 
 [excluded]
 fifo-buffer = "copies standard input to standard output; no file to wrap"
+illumina-lane = "reads an Illumina run folder; no directory input role"
+check-illumina-directory = "reads an Illumina run folder; no directory input role"
+hi-seq-x-pf-fail = "reads an Illumina run folder; no directory input role"
 
 [input_roles]
 ALT_NAMES = "text"
