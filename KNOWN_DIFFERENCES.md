@@ -2936,3 +2936,105 @@ folders, except where a line says best effort.
   note (D689).
 - A CBCL lane's `s.locs` is read once for the lane; Picard reads it per tile (D687).
 - `MISALIGNED` is unreachable, as in Picard: the decoder writes `N` and the tool counts `.`.
+
+## Illumina barcode tools (wave W36)
+
+`ExtractIlluminaBarcodes` is registry tool 121 and `CollectIlluminaBasecallingMetrics` tool 122 in
+0.53.0 (D692 to D742). These hold on top of the lines above and on top of the W35 section. Both
+tools are tier A on the fetched Picard 3.5.0 and nf-core run folders and on synthetic folders;
+nothing here is best effort.
+
+### Both tools
+
+- No `Processing with`, `Extracting barcodes for tile`, `Processed N tiles.` or `Observed low
+  quality of Q N times.` lines. An exit 4 prints Picard's `Error processing tile N` line, one
+  `bammetrics: tile N: <cause>` line in place of the stack trace, and the `Abandoning metrics
+  calculation` line (D704). Owner question 6 of W35 keeps its default.
+- Where Picard throws a JDK exception on odd input (`StringIndexOutOfBoundsException`,
+  `ArrayIndexOutOfBoundsException`, `IndexOutOfBoundsException`, `NullPointerException`,
+  `NoSuchElementException`, `IllegalArgumentException`), bammetrics fails with a `bammetrics: `
+  sentence that keeps Picard's text after the class name and the same exit code (D705).
+- Barcode text outside ASCII is refused at parse, exit 1, in a barcode list cell and in a tile
+  barcode file. Picard runs it: the barcode never matches, and a six-character value compares its
+  six-byte prefix (D705, D732).
+- A barcode longer than its B read is refused in every distance mode, exit 1. Picard fails on it
+  at startup under `HAMMING` only (D724).
+- `BARCODE_FILE` and `INPUT` are read line by line under 1 MiB lines, 1,000 columns and 100,000
+  barcodes; a tile barcode file is read up to the tile's clusters plus one line; at most 100,000
+  basecalling keys of at most 4,096 bytes. A forged file that Picard would read whole fails here
+  at the cap (D711, D725).
+- A dense CBCL tile above the 1 GiB inflated-tile cap (about 6.7 million clusters at 322 cycles)
+  fails with W35's named error; there is no streaming count. Each CBCL `(surface, cycle)` header
+  is read once per lane where W35 and Picard read it per tile (D693, D721). Owner question 6.
+- A `.bz2` barcode file is refused with `bzip2 barcode files are not supported: <path>`. Picard's
+  reader opens the bytes as text and fails with a `NullPointerException` on a BCL folder (D702,
+  D719). Owner question 5.
+- The pool: `NUM_PROCESSORS` 0 is every core and a negative value cores plus the value; a negative
+  pool fails with `IllegalArgumentException: corePoolSize must be non-negative` and a pool of 0
+  with `maximumPoolSize must be positive`, exit 1 as Picard. A pool above 256 runs 256 threads;
+  rows and files do not depend on the pool (D706, D733).
+- The unordered sets of Picard that print in a message (`Could not find a format ... data types:`
+  lists `Position, PF` or `PF, Position` by JVM run) are compared as sets; ours takes enum order
+  (D667 of W35).
+
+### ExtractIlluminaBarcodes
+
+- No file is written on a failed run. Every tile file is staged and renamed as one set after all
+  tiles and the quality check pass, then `METRICS_FILE`. Picard keeps the tile files of finished
+  tiles on exit 4, the files of the low-quality error (exit 1) and every tile file before a
+  `NullPointerException` of a long `BARCODE`, an `RS` without a B read or a `-` in a barcode cell
+  (D696, D729). Owner question 1.
+- An existing read-only `s_<lane>_<tile>_barcode.txt` in `OUTPUT_DIR` is found before the first
+  read: exit 1, no file, the old file whole. Picard fails that tile (exit 4,
+  `AccessDeniedException`) and writes the others (D729).
+- Existing `_barcode.txt` files are never opened. Picard's CBCL provider opens them, and a file
+  shorter than the tile fails the tile; here the run goes on (D697). Owner question 3.
+- Lane `i` of `n` given lanes counts `n - i + 1` times in the metrics and the low-quality tally,
+  as Picard's shared extractor list does, and each tile file is written once. A lane given twice
+  is read once with the summed multiplier and ERROR lines name each failed tile once. With
+  `NUM_PROCESSORS` above 1 Picard's two writers race on one file (D698, D734). Owner question 2.
+- gzip tile files (`COMPRESS_OUTPUTS=true`) equal Picard's after inflation; the deflated bytes
+  differ (level 5 here, Picard's deflater there; D701).
+- A `BARCODE` longer than its B cycles and a `-` in a barcode cell are refused before any read,
+  exit 1. Picard writes every tile file and then throws a `NullPointerException` in the final
+  merge (`metric is null`). A `BARCODE` shorter than its B cycles gives Picard's
+  `StringIndexOutOfBoundsException` text (D705, D730).
+- A missing `BARCODE_FILE` prints htsjdk's `Error opening file: <path as given>`; a file barcode
+  longer than its B read prints `ArrayIndexOutOfBoundsException: Index 8 out of bounds for length
+  8: barcode CAACTCTCA is longer than its 8 barcode cycles` before `Matcher::new`, in every mode
+  (D735).
+- The Barclay mutex and validation messages keep Picard's texts, subclass list first, one error.
+  The exit code is 1 on the Picard face, as Picard, and 2 on the verb (D695, D731).
+- `MINIMUM_QUALITY` and `INPUT_PARAMS_FILE` are accepted and ignored (the BCL threshold is always
+  2, as in Picard 3.5.0). A missing `METRICS_FILE` exits 1 with `Cannot check readability of null
+  file.` `OUTPUT_DIR` defaults to `BASECALLS_DIR` on every face, which writes into the input tree
+  (D695). Owner question 4.
+- The BCL low-quality tally counts raw bytes 1 to 3 as quality 0 and 4 to 7 as quality 1 across
+  every tile, with a threshold of 2 whatever `MINIMUM_QUALITY`; the exit-1 sentence lists the keys
+  seen, 0 then 1 (D703).
+- `NUM_PROCESSORS` runs at most one thread per tile; the verb's `--threads` is ignored with a note.
+  Exit 2 is unreachable.
+
+### CollectIlluminaBasecallingMetrics
+
+- A tile without a barcode file is refused with Picard's `Formats do not have the same number
+  of tiles!` text when `INPUT` is given, on BCL and CBCL; a CBCL lane without `INPUT` still reads the barcode files
+  of `BASECALLS_DIR` and counts a tile without a file unmatched, as Picard (D742).
+- A BCL barcode file 5 lines short fails with `tile N: <abs> holds 15 lines, ...` where Picard
+  throws `NoSuchElementException`; one 5 lines long fails with `... holds more lines than the
+  tile's 20 clusters` where Picard prints `Unequal length Illumina files ... Failing parser:
+  picard.illumina.parser.BarcodeParser` (a parser named in identity-hash order). Both exit 1
+  (D741).
+- More than 100,000 barcode keys, or a key over 4,096 bytes, is refused, exit 1 (D711, D738).
+- The verb needs `-o`; `-o -` prints. The Picard face without `OUTPUT` writes
+  `BASECALLS_DIR/LANE<lane>_basecalling_metrics`, as Picard does, and prints nothing; Python
+  without `output` returns rows (D707, D740). Owner question 4.
+- The `INPUT` option is the barcode list, not the main input: the verb spells it `--input` and
+  `-I`, Python `input=`, and the directory is positional (D736).
+- The error list `Could not find a format ... data types:` names `Position, PF` in either order
+  by JVM run; the concordance compares the sets (D742).
+
+### Wrappers
+
+- Both verbs are excluded from the generated wrappers (no `directory` input role); 116 of the 122
+  tools are wrapped (D714). Owner question 7.
