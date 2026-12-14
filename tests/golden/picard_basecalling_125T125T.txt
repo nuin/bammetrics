@@ -1,0 +1,21 @@
+## argv
+CollectIlluminaBasecallingMetrics
+B=tests/data/illumina/125T125T/Data/Intensities/BaseCalls
+L=1
+RS=125T125T
+O=OUT/m
+## exit
+0
+## stdout
+## stderr
+## file m
+## htsjdk.samtools.metrics.StringHeader
+# CollectIlluminaBasecallingMetrics BASECALLS_DIR=tests/data/illumina/125T125T/Data/Intensities/BaseCalls LANE=1 READ_STRUCTURE=125T125T OUTPUT=OUT/m
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.IlluminaBasecallingMetrics
+LANE	MOLECULAR_BARCODE_SEQUENCE_1	MOLECULAR_BARCODE_NAME	TOTAL_BASES	PF_BASES	TOTAL_READS	PF_READS	TOTAL_CLUSTERS	PF_CLUSTERS	MEAN_CLUSTERS_PER_TILE	SD_CLUSTERS_PER_TILE	MEAN_PCT_PF_CLUSTERS_PER_TILE	SD_PCT_PF_CLUSTERS_PER_TILE	MEAN_PF_CLUSTERS_PER_TILE	SD_PF_CLUSTERS_PER_TILE
+1			500000	465750	4000	3726	2000	1863	2000	0	93.15	0	1863	0
+
+

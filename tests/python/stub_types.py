@@ -63,6 +63,9 @@ def forms(names: list[str]) -> None:
     assert_type(bm.extract_illumina_barcodes("run/Data/Intensities/BaseCalls", [1, 2], "25T8B25T",
                                              barcode=["CAACTCTC"], output="out/m", output_dir="out"),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_illumina_basecalling_metrics("run/Data/Intensities/BaseCalls", 1, "25T8B25T",
+                                                        input="barcodeData.1", output="out/m"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

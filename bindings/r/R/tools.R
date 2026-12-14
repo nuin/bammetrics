@@ -2509,3 +2509,21 @@ collect_hi_seq_x_pf_fail_metrics <- function(basecalls_dir, lane, output, prob_e
 extract_illumina_barcodes <- function(basecalls_dir, lane, read_structure, barcode_file = NULL, barcode = NULL, output = NULL, output_dir = NULL, max_mismatches = NULL, min_mismatch_delta = NULL, max_no_calls = NULL, minimum_base_quality = NULL, compress_outputs = NULL, num_processors = NULL, distance_mode = NULL, validation_stringency = NULL) {
   .bm_tool("ExtractIlluminaBarcodes", list(BASECALLS_DIR = basecalls_dir, LANE = lane, READ_STRUCTURE = read_structure, BARCODE_FILE = barcode_file, BARCODE = barcode, METRICS_FILE = output, OUTPUT_DIR = output_dir, MAX_MISMATCHES = max_mismatches, MIN_MISMATCH_DELTA = min_mismatch_delta, MAX_NO_CALLS = max_no_calls, MINIMUM_BASE_QUALITY = minimum_base_quality, COMPRESS_OUTPUTS = compress_outputs, NUM_PROCESSORS = num_processors, DISTANCE_MODE = distance_mode, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' CollectIlluminaBasecallingMetrics: counts the clusters and PF clusters of one lane of
+#' an Illumina BaseCalls directory per barcode of the s_<lane>_<tile>_barcode.txt files
+#' (with INPUT, the barcode list) and for the lane, with their per-tile means and SDs;
+#' writes OUTPUT (one IlluminaBasecallingMetrics row per barcode, then the lane row) and
+#' returns the rows.
+#' @param basecalls_dir character (Picard BASECALLS_DIR)
+#' @param lane integer (Picard LANE)
+#' @param read_structure character (Picard READ_STRUCTURE)
+#' @param barcodes_dir character (Picard BARCODES_DIR)
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_illumina_basecalling_metrics <- function(basecalls_dir, lane, read_structure, barcodes_dir = NULL, input = NULL, output = NULL, validation_stringency = NULL) {
+  .bm_tool("CollectIlluminaBasecallingMetrics", list(BASECALLS_DIR = basecalls_dir, LANE = lane, READ_STRUCTURE = read_structure, BARCODES_DIR = barcodes_dir, INPUT = input, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}

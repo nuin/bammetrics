@@ -1,0 +1,31 @@
+## argv
+CollectIlluminaBasecallingMetrics
+B=tests/data/illumina/synthetic/barcode_txt/Data/Intensities/BaseCalls
+L=1
+RS=4T8B4T
+INPUT=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1
+O=OUT/m
+## exit
+0
+## stdout
+## stderr
+## file m
+## htsjdk.samtools.metrics.StringHeader
+# CollectIlluminaBasecallingMetrics BASECALLS_DIR=tests/data/illumina/synthetic/barcode_txt/Data/Intensities/BaseCalls LANE=1 READ_STRUCTURE=4T8B4T INPUT=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1 OUTPUT=OUT/m
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.IlluminaBasecallingMetrics
+LANE	MOLECULAR_BARCODE_SEQUENCE_1	MOLECULAR_BARCODE_NAME	TOTAL_BASES	PF_BASES	TOTAL_READS	PF_READS	TOTAL_CLUSTERS	PF_CLUSTERS	MEAN_CLUSTERS_PER_TILE	SD_CLUSTERS_PER_TILE	MEAN_PCT_PF_CLUSTERS_PER_TILE	SD_PCT_PF_CLUSTERS_PER_TILE	MEAN_PF_CLUSTERS_PER_TILE	SD_PF_CLUSTERS_PER_TILE
+1	AACAATGG	tagged_117	0	0	0	0	0	0	0	0	0	0	0	0
+1	AACGCATT	tagged_741	0	0	0	0	0	0	0	0	0	0	0	0
+1	ACAGGTAT	tagged_375	0	0	0	0	0	0	0	0	0	0	0	0
+1	ACGTACGT		48	40	12	10	6	5	6	0	83.33	0	5	0
+1	ACTAAGAC	tagged_630	0	0	0	0	0	0	0	0	0	0	0	0
+1	AGCATGGA	tagged_908	0	0	0	0	0	0	0	0	0	0	0	0
+1	GATTACAA		48	48	12	12	6	6	6	0	100	0	6	0
+1	NNNNNNNN		336	232	84	58	42	29	14	0	69.05	8.25	10	1
+1	TTGGCCAA		48	24	12	6	6	3	6	0	50	0	3	0
+1			480	344	120	86	60	43	20	0	71.67	10.41	14	2
+
+

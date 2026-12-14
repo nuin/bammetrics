@@ -991,6 +991,29 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("FILE_EXTENSION", "txt")),
             picard_outputs: output_directory,
         },
+        // The barcode list is INPUT, a value flag (--input): the run folder
+        // is the positional argument.
+        Case {
+            verb: "illumina-basecalling",
+            class: "CollectIlluminaBasecallingMetrics",
+            verb_args: strings(&[
+                "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls",
+                "--lane",
+                "1",
+                "--read-structure",
+                "25T8B25T",
+            ]),
+            picard_args: strings(&[
+                "B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls",
+                "L=1",
+                "RS=25T8B25T",
+            ]),
+            option: Some((
+                "INPUT",
+                "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1",
+            )),
+            picard_outputs: single,
+        },
         Case {
             verb: "extract-sequences",
             class: "ExtractSequences",
@@ -1487,7 +1510,7 @@ fn every_registry_tool_is_in_the_matrix() {
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 121);
+    assert_eq!(classes.len(), 122);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

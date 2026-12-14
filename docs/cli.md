@@ -396,6 +396,7 @@ table.
 | `check-illumina-directory` | CheckIlluminaDirectory (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--read-structure` and `--lanes` required, `--tile-numbers`, `--data-types`, `--verbosity`; `--fake-files` and `--link-locs` true refused) | Picard's log lines on standard error; on a failed check `./errors.count` in the working directory and exit 1 |
 | `hi-seq-x-pf-fail` | CollectHiSeqXPfFailMetrics (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` required, `--prob-explicit-reads`, `--num-processors`, `--n-cycles`) | `PREFIX.pffail_summary_metrics`, and with `--prob-explicit-reads` above 0 `PREFIX.pffail_detailed_metrics`; exit 4 and no file when a tile fails while it is read |
 | `extract-illumina-barcodes` | ExtractIlluminaBarcodes (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` (repeatable) and `--read-structure` required; `--barcode` (repeatable) or `--barcode-file`; `--output-dir`, `--max-mismatches`, `--min-mismatch-delta`, `--max-no-calls`, `--minimum-base-quality`, `--compress-outputs`, `--num-processors`, `--distance-mode`) | the `BarcodeMetric` file and one `s_<lane>_<tile>_barcode.txt[.gz]` per tile in `--output-dir`; exit 4 and no file when a tile fails while it is read |
+| `illumina-basecalling` | CollectIlluminaBasecallingMetrics (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` and `--read-structure` required; `--input` (the barcode list), `--barcodes-dir`) | one `IlluminaBasecallingMetrics` row per barcode, then the lane row |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -1495,7 +1496,7 @@ before. The rules of the form without `+` follow the list below.
   tool (18 verbs with neither a stage nor a collector, such as `wgs`, `library-complexity`
   and `merge-sam-files`) runs on a file of the records of its position; three of them
   write a BAM that is the next stream. So every tool that reads a BAM is a step at any
-  position, 69 of the 121 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
+  position, 69 of the 122 (docs/chaining.md sections 31, 38, 40, 41, 42, 43 and 44). `qc` is the last step. `write [PATH]` writes those records as a
   BAM, as SAM text for a name ending in `.sam`, or as a CRAM against the chain's `-R` for
   a name ending in `.cram` (`--output-format cram` for any name); `-` is standard output,
   and `write - --output-format sam` prints SAM text there. A chain that writes a CRAM
@@ -4113,6 +4114,41 @@ Picard 3.5.0's `ExtractIlluminaBarcodes`: which barcode each cluster's barcode r
   lines.
 - Python `extract_illumina_barcodes("run/Data/Intensities/BaseCalls", [1], "25T8B25T",
   barcode_file="barcodes.txt", output="out/m", output_dir="out")` returns the rows.
+- Not a chain step: it reads no BAM.
+
+### illumina-basecalling
+
+```bash
+bammetrics illumina-basecalling run/Data/Intensities/BaseCalls -o out/m --lane 1 --read-structure 25T8B25T --input run/Data/Intensities/BaseCalls/barcodeData.1
+bammetrics illumina-basecalling run/Data/Intensities/BaseCalls -o out/m --lane 1 --read-structure 125T125T
+bammetrics CollectIlluminaBasecallingMetrics B=run/Data/Intensities/BaseCalls L=1 RS=25T8B25T INPUT=barcodes.txt O=out/m
+```
+
+Picard 3.5.0's `CollectIlluminaBasecallingMetrics`: clusters, PF clusters, reads and bases per
+barcode and for the lane.
+
+- A BCL lane reads no BCL file: the `.filter` files, the positions and, with `--input`, the
+  `s_<lane>_<tile>_barcode.txt[.gz]` files of `--barcodes-dir` (default the BaseCalls
+  directory). A CBCL lane decodes every cycle of `--read-structure` and counts only clusters
+  that passed the filter; its barcode files are read with or without `--input`, as in Picard.
+- `--input` (`INPUT`, `I`) is the barcode list (`barcodeData.<lane>`): tab-separated with a
+  header, `barcode_name` and `barcode_sequence_1` (`barcode_sequence_2` ... per B read). Each
+  row is a barcode, its cells joined; an empty cell reads as the text `null`. The run folder is
+  the positional argument.
+- One `IlluminaBasecallingMetrics` row per barcode in Java's `TreeMap` order (upper case before
+  lower case): the list's barcodes, barcodes found only in the tile files (no name), and `N`
+  repeated to the length of the first `barcode_sequence_1` for unmatched clusters; then the
+  lane row. Without `--input` every cluster counts in one row with an empty barcode and there
+  is no lane row.
+- Reads and bases count the T reads of `--read-structure` only. The per-tile means and SDs of
+  clusters are rounded half up; the PF percentages per tile are rounded half even to 2
+  decimals, as `DecimalFormat("#.##")`.
+- The Picard face without `O=` writes `BASECALLS_DIR/LANE<lane>_basecalling_metrics`, as
+  Picard does; the verb without `-o` prints the file on standard output.
+- Barcode text outside ASCII, more than 100,000 barcodes and a barcode over 4,096 bytes are
+  refused. Exit 0 or 1.
+- Python `collect_illumina_basecalling_metrics("run/Data/Intensities/BaseCalls", 1,
+  "25T8B25T", input="barcodeData.1", output="out/m")` returns the rows.
 - Not a chain step: it reads no BAM.
 
 ### report

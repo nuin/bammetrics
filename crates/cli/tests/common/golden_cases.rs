@@ -2518,6 +2518,25 @@ pub const EXTRACT_BARCODES_CASES: &[Case] = &[
     case!("error_extract_barcodes_low_quality", "ExtractIlluminaBarcodes", "B=tests/data/illumina/synthetic/bcl_low_quality/Data/Intensities/BaseCalls", "L=1", "RS=4T4B4T", "BARCODE=ACGT", "OUTPUT_DIR=OUT", "M=OUT/m"),
 ];
 
+/// Wave W36: `CollectIlluminaBasecallingMetrics` on the BaseCalls
+/// directories of tests/data/illumina, every file at `O=OUT/m`: Picard's
+/// test folder with its barcode list (and `BARCODES_DIR`), without a list,
+/// a lane with no barcode read, a CBCL lane, hand-written tile files, the
+/// verb with JSON, and three errors.
+#[rustfmt::skip]
+pub const BASECALLING_CASES: &[Case] = &[
+    case!("picard_basecalling", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "INPUT=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1", "O=OUT/m"),
+    case!("picard_basecalling_barcodes_dir", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "BARCODES_DIR=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/barcodes_dir", "L=1", "RS=25T8B25T", "I=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1", "O=OUT/m"),
+    case!("picard_basecalling_no_input", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "O=OUT/m"),
+    case!("picard_basecalling_125T125T", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/125T125T/Data/Intensities/BaseCalls", "L=1", "RS=125T125T", "O=OUT/m"),
+    case!("picard_basecalling_cbcl", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/151T8B8B151T_cbcl/Data/Intensities/BaseCalls", "L=1", "RS=151T8B8B151T", "INPUT=tests/data/illumina/151T8B8B151T_cbcl/Data/Intensities/BaseCalls/barcodeData.1", "O=OUT/m"),
+    case!("picard_basecalling_barcode_txt", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/synthetic/barcode_txt/Data/Intensities/BaseCalls", "L=1", "RS=4T8B4T", "INPUT=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1", "O=OUT/m"),
+    case!("verb_illumina_basecalling", "illumina-basecalling", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "-o", "OUT/m", "--lane", "1", "--read-structure", "25T8B25T", "--input", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1", "--format", "picard,json"),
+    case!("error_basecalling_no_barcode_name", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/25T8B8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B8B25T", "INPUT=tests/data/illumina/barcode_params/25T8B8B25T.library.params", "O=OUT/m"),
+    case!("error_basecalling_no_barcode_files", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/125T125T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "INPUT=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1", "O=OUT/m"),
+    case!("error_basecalling_lane", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "L=3", "RS=25T8B25T", "O=OUT/m"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3448,6 +3467,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         CHECK_ILLUMINA_CASES,
         HISEQX_PF_FAIL_CASES,
         EXTRACT_BARCODES_CASES,
+        BASECALLING_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

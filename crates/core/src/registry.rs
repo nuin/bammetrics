@@ -95,6 +95,10 @@ pub struct Opt {
     /// option names a file it reads, which [`write_files`] refuses to
     /// replace.
     pub written: bool,
+    /// An `INPUT` row that is not the tool's main input
+    /// (`CollectIlluminaBasecallingMetrics`: the barcode list beside the run
+    /// folder): the verb spells it `--input`, Python takes it as `input=`.
+    pub secondary: bool,
     pub help: &'static str,
 }
 
@@ -107,8 +111,18 @@ impl Opt {
             repeated: false,
             required: false,
             written: false,
+            secondary: false,
             help,
         }
+    }
+
+    /// An `INPUT` row that is not the main input: [`Tool::takes_input`] is
+    /// false, so the verb's positional argument and the Python function's
+    /// first arguments are the required rows, and this row is an ordinary
+    /// value option (`--input`, `input=`).
+    pub const fn secondary(mut self) -> Self {
+        self.secondary = true;
+        self
     }
 
     /// The path option names a file the tool writes.
@@ -479,6 +493,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::check_illumina_directory::TOOL,
     &crate::hiseqx_pf_fail_metrics::TOOL,
     &crate::extract_illumina_barcodes::TOOL,
+    &crate::illumina_basecalling_metrics::TOOL,
 ];
 
 /// The tool named `name`.
@@ -834,7 +849,7 @@ impl Tool {
                 Kind::Rejected => unreachable!("rejected above"),
                 Kind::Output => inv.output = Some(PathBuf::from(&value)),
                 Kind::Value => {
-                    if opt.names[0] == "INPUT" {
+                    if opt.names[0] == "INPUT" && !opt.secondary {
                         input = Some(PathBuf::from(&value));
                     }
                     if opt.ty == Ty::Path && !opt.written && value != "null" {
@@ -878,12 +893,13 @@ impl Tool {
     }
 
     /// False for a tool that declares `INPUT` as [`Opt::rejected`]
-    /// (`GenotypeConcordance` reads `TRUTH_VCF` and `CALL_VCF`); its
+    /// (`GenotypeConcordance` reads `TRUTH_VCF` and `CALL_VCF`) or as
+    /// [`Opt::secondary`] (`CollectIlluminaBasecallingMetrics`); its
     /// positional Python arguments then fill its own value options in
     /// declaration order.
     pub fn takes_input(&self) -> bool {
         self.lookup("INPUT")
-            .is_some_and(|o| matches!(o.kind, Kind::Value))
+            .is_some_and(|o| matches!(o.kind, Kind::Value) && !o.secondary)
     }
 
     /// The long names of the tool's own value options, in declaration
@@ -1835,5 +1851,38 @@ mod tests {
             .parse(&strings(&["I=x.bam", "O=d.txt"]))
             .expect_err("no OUTPUT");
         assert!(err.to_string().contains("option O "));
+    }
+
+    /// A secondary `INPUT` row (the barcode list of
+    /// `CollectIlluminaBasecallingMetrics`) is no positional input: the
+    /// required rows are, `input` is a keyword, `I=` and `INPUT=` still
+    /// parse, and every other tool keeps its `INPUT` as before.
+    #[test]
+    fn secondary_input_not_positional() {
+        let tool = &crate::illumina_basecalling_metrics::TOOL;
+        assert!(!tool.takes_input());
+        assert_eq!(
+            tool.positional_options(),
+            ["BASECALLS_DIR", "LANE", "READ_STRUCTURE"]
+        );
+        let keywords: Vec<String> = python_keywords(tool).into_iter().map(|k| k.name).collect();
+        assert!(keywords.contains(&"input".to_owned()), "{keywords:?}");
+        assert!(python_stub(tool).contains("    input: _Path | None = None,"));
+        for spelling in ["I=list.txt", "INPUT=list.txt"] {
+            let inv = tool
+                .parse(&strings(&["B=dir", "L=1", "RS=8B", spelling]))
+                .expect("parses");
+            assert_eq!(inv.get("INPUT"), Some("list.txt"));
+            assert_eq!(inv.input, PathBuf::new());
+            assert!(inv.inputs.contains(&PathBuf::from("list.txt")));
+        }
+        for other in TOOLS.iter().filter(|t| t.name != tool.name) {
+            let main = other
+                .table()
+                .iter()
+                .any(|o| o.picard() == "INPUT" && o.kind == Kind::Value);
+            assert_eq!(other.takes_input(), main, "{}", other.name);
+            assert!(other.table().iter().all(|o| !o.secondary), "{}", other.name);
+        }
     }
 }

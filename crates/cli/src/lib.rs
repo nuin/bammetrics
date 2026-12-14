@@ -168,7 +168,8 @@ fn text_arguments(args: impl Iterator<Item = std::ffi::OsString>) -> error::Resu
 
 /// The registry tool `name` and the arguments its Picard face runs it on:
 /// `picard_args` with the positional files of `CompareSAMs` and the default
-/// `OUTPUT` of `CreateSequenceDictionary` and `BuildBamIndex` spelled out,
+/// `OUTPUT` of `CreateSequenceDictionary`, `BuildBamIndex` and
+/// `CollectIlluminaBasecallingMetrics` spelled out,
 /// as `bammetrics NAME KEY=VALUE ...` takes them. An unknown name is a usage
 /// error.
 pub fn tool_arguments(
@@ -183,6 +184,8 @@ pub fn tool_arguments(
         create_sequence_dictionary::with_default_output(picard_args)?
     } else if tool.name == bammetrics_core::build_bam_index::TOOL.name {
         bammetrics_core::build_bam_index::with_default_output(picard_args)?
+    } else if tool.name == bammetrics_core::illumina_basecalling_metrics::TOOL.name {
+        bammetrics_core::illumina_basecalling_metrics::with_default_output(picard_args)?
     } else {
         picard_args.to_vec()
     };
@@ -317,6 +320,13 @@ pub fn run() -> error::Result<u8> {
             if tool.name == bammetrics_core::build_bam_index::TOOL.name {
                 return Ok(tool.run_cli(
                     &bammetrics_core::build_bam_index::with_default_output(rest)?,
+                )?);
+            }
+            // Picard's CollectIlluminaBasecallingMetrics without O= writes
+            // BASECALLS_DIR/LANE<lane>_basecalling_metrics; the verb and Python do not.
+            if tool.name == bammetrics_core::illumina_basecalling_metrics::TOOL.name {
+                return Ok(tool.run_cli(
+                    &bammetrics_core::illumina_basecalling_metrics::with_default_output(rest)?,
                 )?);
             }
             // The tool's own exit code (LiftOverHaplotypeMap 101) after its files.

@@ -2749,6 +2749,22 @@ def extract_illumina_barcodes(
     BarcodeMetric row per barcode, then the no-match row); returns the rows. A tile that
     fails while it is read gives exit 4 and no file."""
 
+def collect_illumina_basecalling_metrics(
+    basecalls_dir: _Path,
+    lane: int,
+    read_structure: str,
+    *,
+    barcodes_dir: _Path | None = None,
+    input: _Path | None = None,
+    output: _Path | None = None,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectIlluminaBasecallingMetrics: counts the clusters and PF clusters of one lane
+    of an Illumina BaseCalls directory per barcode of the s_<lane>_<tile>_barcode.txt
+    files (with INPUT, the barcode list) and for the lane, with their per-tile means and
+    SDs; writes OUTPUT (one IlluminaBasecallingMetrics row per barcode, then the lane
+    row) and returns the rows."""
+
 # END registry tools
 
 def alignment_summary(

@@ -762,6 +762,20 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             format!("M={}", dir.join("barcode_metrics").display()),
         ],
     );
+    // The barcode list is INPUT; the file goes to the test directory, not to
+    // BASECALLS_DIR/LANE1_basecalling_metrics.
+    args.insert(
+        "CollectIlluminaBasecallingMetrics",
+        vec![
+            format!("B={DATA}/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls"),
+            "RS=25T8B25T".to_owned(),
+            "L=1".to_owned(),
+            format!(
+                "INPUT={DATA}/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1"
+            ),
+            out("basecalling"),
+        ],
+    );
     // The report is the main file's text; its rows are the SUMMARY counts.
     args.insert("ValidateSamFile", vec![bam.clone()]);
     // Wave W33: the 26 default files, all three classes. The W31 copy of the

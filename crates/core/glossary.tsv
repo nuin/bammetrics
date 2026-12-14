@@ -1090,3 +1090,18 @@ picard.illumina.BarcodeMetric	RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	float	PCT_M
 picard.illumina.BarcodeMetric	PF_PCT_MATCHES	float	PF_READS over the PF clusters of every row.
 picard.illumina.BarcodeMetric	PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	float	PF_PCT_MATCHES over the largest PF_PCT_MATCHES of a barcode row; 0 when no barcode matched.
 picard.illumina.BarcodeMetric	PF_NORMALIZED_MATCHES	float	PF_READS over the mean PF_READS of the barcode rows; 0 on the no-match row.
+picard.illumina.IlluminaBasecallingMetrics	LANE	string	The lane read, as Integer.toString prints LANE.
+picard.illumina.IlluminaBasecallingMetrics	MOLECULAR_BARCODE_SEQUENCE_1	string	The barcode: the barcode_sequence_<i> cells of INPUT joined with nothing, a barcode of the tile files, or N repeated to the length of the first barcode_sequence_1 for unmatched clusters; empty on the lane row.
+picard.illumina.IlluminaBasecallingMetrics	MOLECULAR_BARCODE_NAME	string	The barcode_name cell of INPUT; empty for a barcode found only in the tile files and on the lane row.
+picard.illumina.IlluminaBasecallingMetrics	TOTAL_BASES	int	TOTAL_CLUSTERS times the bases of the T reads of READ_STRUCTURE.
+picard.illumina.IlluminaBasecallingMetrics	PF_BASES	int	PF_CLUSTERS times the bases of the T reads of READ_STRUCTURE.
+picard.illumina.IlluminaBasecallingMetrics	TOTAL_READS	int	TOTAL_CLUSTERS times the number of T reads of READ_STRUCTURE.
+picard.illumina.IlluminaBasecallingMetrics	PF_READS	int	PF_CLUSTERS times the number of T reads of READ_STRUCTURE.
+picard.illumina.IlluminaBasecallingMetrics	TOTAL_CLUSTERS	int	Clusters of the lane counted under the barcode (every cluster on the lane row).
+picard.illumina.IlluminaBasecallingMetrics	PF_CLUSTERS	int	TOTAL_CLUSTERS that passed the filter; a CBCL lane yields only those.
+picard.illumina.IlluminaBasecallingMetrics	MEAN_CLUSTERS_PER_TILE	float	The mean of the clusters per tile over the tiles with a cluster of the barcode, rounded half up.
+picard.illumina.IlluminaBasecallingMetrics	SD_CLUSTERS_PER_TILE	float	The SD (n - 1, at least 1) of the clusters per tile around the mean, rounded half up.
+picard.illumina.IlluminaBasecallingMetrics	MEAN_PCT_PF_CLUSTERS_PER_TILE	float	The mean over tiles of PF clusters over clusters, times 100, rounded half even to 2 decimals; 0 with no tile.
+picard.illumina.IlluminaBasecallingMetrics	SD_PCT_PF_CLUSTERS_PER_TILE	float	The SD of that per-tile fraction, times 100, rounded half even to 2 decimals.
+picard.illumina.IlluminaBasecallingMetrics	MEAN_PF_CLUSTERS_PER_TILE	float	The mean of the PF clusters per tile, rounded half up.
+picard.illumina.IlluminaBasecallingMetrics	SD_PF_CLUSTERS_PER_TILE	float	The SD of the PF clusters per tile, rounded half up.

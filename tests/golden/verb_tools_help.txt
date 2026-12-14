@@ -126,6 +126,7 @@ illumina-lane                                      CollectIlluminaLaneMetrics
 check-illumina-directory                           CheckIlluminaDirectory
 hi-seq-x-pf-fail                                   CollectHiSeqXPfFailMetrics
 extract-illumina-barcodes                          ExtractIlluminaBarcodes
+illumina-basecalling                               CollectIlluminaBasecallingMetrics
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

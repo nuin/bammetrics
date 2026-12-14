@@ -1605,6 +1605,30 @@ pub const VERBS: &[Verb] = &[
             Files::Single,
         )
     },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "counts the clusters and PF clusters of one lane of an Illumina BaseCalls \
+             directory per barcode of its s_<lane>_<tile>_barcode.txt files, as Picard's \
+             CollectIlluminaBasecallingMetrics does: one IlluminaBasecallingMetrics row per \
+             barcode of --input (the barcode list) or of the tile files, then the lane row. \
+             Without --input every cluster counts in one row.",
+        ),
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (
+                Key::Threads,
+                "the tiles are read one after another, as in Picard",
+            ),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb(
+            "illumina-basecalling",
+            "CollectIlluminaBasecallingMetrics",
+            Files::Single,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -1724,7 +1748,9 @@ impl Verb {
         let tool = self.tool();
         let table = tool.table();
         let mut flags = Vec::new();
-        if let Some(input) = table.iter().find(|o| o.picard() == "INPUT") {
+        // A secondary `INPUT` (`illumina-basecalling`: the barcode list) is
+        // an ordinary `--input` value flag below, not the positional input.
+        if let Some(input) = table.iter().find(|o| o.picard() == "INPUT" && !o.secondary) {
             let stdin = if self.input == "FASTA" {
                 ". Standard input and pipes are refused: the FASTA is read through its .fai."
             } else if self.reads_stdin {
@@ -1885,7 +1911,7 @@ impl Verb {
                 Files::Bam => opt.picard() == bam_output,
                 _ => opt.kind == Kind::Output,
             };
-            if opt.picard() == "INPUT" || output_row || is_shared {
+            if (opt.picard() == "INPUT" && !opt.secondary) || output_row || is_shared {
                 continue;
             }
             let mut names: Vec<&'static str> = opt.names.to_vec();
@@ -3437,6 +3463,39 @@ mod tests {
                 assert_eq!(same, 1, "{}: --{}", verb.name, flag.long);
             }
         }
+    }
+
+    /// The barcode list of `illumina-basecalling` is `--input`, a value
+    /// flag spelled `INPUT=` and `I=` too; the run folder is positional.
+    #[test]
+    fn secondary_input_is_a_value_flag() {
+        let verb = find("illumina-basecalling").expect("registered");
+        let flags = verb.flags();
+        assert!(flags.iter().all(|f| f.key != Key::Input));
+        let input = flags.iter().find(|f| f.long == "input").expect("--input");
+        assert_eq!(input.key, Key::Picard("INPUT"));
+        assert!(input.names.contains(&"I") && input.names.contains(&"INPUT"));
+        let args: Vec<String> = [
+            "dir",
+            "--input",
+            "list.txt",
+            "--lane",
+            "1",
+            "--read-structure",
+            "8B",
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+        let parsed = grammar::parse(verb.name, &flags, &args).expect("parses");
+        let picard = verb.picard_arguments(&parsed, &flags).expect("arguments");
+        assert!(
+            picard.contains(&"BASECALLS_DIR=dir".to_owned()),
+            "{picard:?}"
+        );
+        assert!(picard.contains(&"INPUT=list.txt".to_owned()), "{picard:?}");
+        let insert_size = find("insert-size").expect("registered").flags();
+        assert!(insert_size.iter().any(|f| f.key == Key::Input));
     }
 
     #[test]
