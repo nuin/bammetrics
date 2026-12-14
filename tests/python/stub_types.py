@@ -57,7 +57,7 @@ def forms(names: list[str]) -> None:
                                                  file_extension="txt"), bm.Rows[dict[str, Any]])
     assert_type(bm.check_illumina_directory("run/Data/Intensities/BaseCalls", "25T8B25T", [1, 2],
                                             tile_numbers=1101), bm.Rows[dict[str, Any]])
-    assert_type(bm.collect_hi_seq_x_pf_fail_metrics("run/Data/Intensities/BaseCalls", "out/run", 1,
+    assert_type(bm.collect_hi_seq_x_pf_fail_metrics("run/Data/Intensities/BaseCalls", 1, output="out/run",
                                                     prob_explicit_reads=1.0, num_processors=2),
                 bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")

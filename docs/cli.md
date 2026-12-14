@@ -4074,8 +4074,8 @@ Picard 3.5.0's `CollectHiSeqXPfFailMetrics`: why the clusters of one lane failed
   `Error processing tile N` with the cause and `Abandoning metrics calculation ...`, writes
   no file and exits 4. Multi-tile (NextSeq) folders are refused.
 - No other log lines.
-- Python `collect_hi_seq_x_pf_fail_metrics("run/Data/Intensities/BaseCalls", "out/run", 1)`
-  returns one row per file: its path and its rows.
+- Python `collect_hi_seq_x_pf_fail_metrics("run/Data/Intensities/BaseCalls", 1, output="out/run")`
+  returns one row per file: its path and its rows; a tile that fails raises.
 - Not a chain step: it reads no BAM.
 
 ### report
