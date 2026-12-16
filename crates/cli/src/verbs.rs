@@ -1782,6 +1782,48 @@ pub const VERBS: &[Verb] = &[
         ],
         ..verb("fastq", "CollectFastqMetrics", Files::Single)
     },
+    Verb {
+        input: "VCF",
+        reads_stdin: false,
+        about: Some(
+            "single-pass VCF/BCF quality control whose site and per-sample counts match bcftools \
+             stats (records, SNPs, MNPs, indels, multiallelics, transitions/transversions, \
+             indel-length histogram, and per-sample het/hom/missing/DP/GQ; not a Picard tool).",
+        ),
+        reads: &["INTERVALS"],
+        ignores: &[
+            (Key::Threads, "single-pass sequential VCF reader"),
+            (Key::Sample, "use --sample to select one VCF sample"),
+        ],
+        ..verb("variant-qc", "CollectVariantQcMetrics", Files::Single)
+    },
+    Verb {
+        input: "VCF",
+        reads_stdin: false,
+        about: Some(
+            "benchmarks a call VCF against a truth VCF stratified by variant type and indel size \
+             bin after Tan et al. (2015) parsimonious left-alignment and trimming against -R \
+             (not a Picard tool).",
+        ),
+        reads: &["CALL_VCF", "CONFIDENT_REGIONS"],
+        positional: &["TRUTH_VCF", "CALL_VCF"],
+        usage: Some((
+            "TRUTH_VCF CALL_VCF",
+            "TRUTH_VCF=... CALL_VCF=... [O=...] [KEY=VALUE ...]",
+        )),
+        ignores: &[
+            (Key::Threads, "single-pass VCF benchmarking"),
+            (
+                Key::Sample,
+                "use --truth-sample and --call-sample to pick VCF samples",
+            ),
+        ],
+        ..verb(
+            "stratified-concordance",
+            "CollectStratifiedConcordanceMetrics",
+            Files::Single,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

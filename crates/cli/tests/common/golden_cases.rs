@@ -2598,6 +2598,17 @@ pub const FASTQ_METRICS_CASES: &[Case] = &[
     case!("error_fastq_missing_file", "CollectFastqMetrics", "FASTQ=tests/data/fastq/w41/nope.fastq", "O=OUT/out.fastq_metrics"),
 ];
 
+/// Wave W42: `CollectVariantQcMetrics` (`variant-qc`) and
+/// `CollectStratifiedConcordanceMetrics` (`stratified-concordance`).
+#[rustfmt::skip]
+pub const VCF_QC_BENCH_CASES: &[Case] = &[
+    case!("picard_variant_qc", "CollectVariantQcMetrics", "I=tests/data/vcf/w42/truth.vcf", "O=OUT/truth.variant_qc"),
+    case!("verb_variant_qc", "variant-qc", "tests/data/vcf/w42/truth.vcf", "-o", "OUT/truth.variant_qc"),
+    case!("picard_stratified_concordance", "CollectStratifiedConcordanceMetrics", "TV=tests/data/vcf/w42/truth.vcf", "CV=tests/data/vcf/w42/calls.vcf", "R=tests/data/vcf/w42/ref.fa", "L=tests/data/vcf/w42/confident.bed", "O=OUT/conc.txt"),
+    case!("verb_stratified_concordance", "stratified-concordance", "tests/data/vcf/w42/truth.vcf", "tests/data/vcf/w42/calls.vcf", "-R", "tests/data/vcf/w42/ref.fa", "-L", "tests/data/vcf/w42/confident.bed", "-o", "OUT/conc.txt"),
+    case!("error_variant_qc_missing", "CollectVariantQcMetrics", "I=tests/data/vcf/w42/nope.vcf", "O=OUT/out.variant_qc"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3550,6 +3561,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         ARRAY_READERS_CASES,
         ARRAY_VCF_ADPC_CASES,
         FASTQ_METRICS_CASES,
+        VCF_QC_BENCH_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

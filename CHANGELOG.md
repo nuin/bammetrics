@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.2.0
+
+Wave W42: VCF quality control (`CollectVariantQcMetrics`, verb `variant-qc`, registry tool 131) and stratified variant benchmarking (`CollectStratifiedConcordanceMetrics`, verb `stratified-concordance`, registry tool 132). **132 tools total** (121 Picard 3.5.0 tools + 11 beyond-Picard analyses).
+
+### Added
+
+- `CollectVariantQcMetrics` (`crates/core/src/variant_qc.rs`, verb `variant-qc`, Python `collect_variant_qc_metrics`, tier E): single-pass VCF/BCF QC emitting `bammetrics.qc.VariantQcMetrics` (`ALL_SITES` + one row per sample) and signed `INDEL_LENGTH` histogram matching `bcftools stats` (`SN`, `TSTV`, `IDD`, `PSC`) counts exactly, plus `MEAN_GQ` and `HET_HOMVAR_RATIO`. Supports `--pass-only`, `--sample`, and `--intervals` (BED or interval_list).
+- `CollectStratifiedConcordanceMetrics` (`crates/core/src/stratified_concordance.rs`, verb `stratified-concordance`, Python `collect_stratified_concordance_metrics`, tier E): truth-vs-call VCF benchmarking stratified by variant type (`SNP`, `INDEL`, `ALL`) and indel size bin (`1bp`, `INS_1_5`, `INS_6_15`, `INS_16_50`, `INS_51_PLUS`, `DEL_1_5`, `DEL_6_15`, `DEL_16_50`, `DEL_51_PLUS`, `ALL`), with Tan et al. (2015) parsimonious left-alignment and trimming against `-R`, optional confident-region BED/interval_list filtering (`-L`), `--pass-only`, and `--match-genotype`.
+- Verification (`tests/concordance/test_variant_qc.py`, `tests/concordance/test_stratified_concordance.py`): exact count equality against `bcftools stats 1.25` across multi-sample VCFs with SNPs, MNPs, indels, multiallelics, and missing genotypes; planted-truth precision/recall/F1, left-alignment recovery of right-shifted homopolymer indels, and confident-region stratification.
+
 ## 1.1.0
 
 Wave W41: single-pass FASTQ QC (`CollectFastqMetrics`, verb `fastq`, registry tool 130) and verdict preset `fastq`. **130 tools total** (121 Picard 3.5.0 tools + 9 beyond-Picard analyses).

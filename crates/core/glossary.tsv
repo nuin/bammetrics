@@ -1138,3 +1138,42 @@ bammetrics.qc.FastqTileQualityMetrics	MEAN_QUALITY	float	Mean Phred base quality
 bammetrics.qc.FastqTileQualityMetrics	DELTA_FROM_MEDIAN	float	Tile MEAN_QUALITY minus the median mean quality across all tiles of the lane at CYCLE.
 CollectFastqMetrics	READ_CYCLE	int	Histogram key: 1-based sequencing cycle (up to 1,000).
 CollectFastqMetrics	*	float	Per-cycle mean quality, base percentages (PCT_A/C/G/T/N), and cumulative adapter percentages per read end and adapter.
+bammetrics.qc.VariantQcMetrics	SAMPLE	string	ALL_SITES for site-level totals matching bcftools stats SN/TSTV, or the VCF sample name for per-sample totals matching bcftools stats PSC.
+bammetrics.qc.VariantQcMetrics	TOTAL_RECORDS	int	Total VCF/BCF records evaluated.
+bammetrics.qc.VariantQcMetrics	NO_ALTS	int	Records with no alternate allele (ALT='.'), matching bcftools stats SN.
+bammetrics.qc.VariantQcMetrics	SNPS	int	Records with at least one SNP ALT allele on ALL_SITES (matching bcftools stats SN), or called SNP sites (N_NON_REF_HOM + N_HETS) per sample.
+bammetrics.qc.VariantQcMetrics	MNPS	int	Records with at least one MNP ALT allele on ALL_SITES (matching bcftools stats SN).
+bammetrics.qc.VariantQcMetrics	INDELS	int	Records with at least one indel ALT allele on ALL_SITES (matching bcftools stats SN), or called indel sites per sample (matching bcftools stats PSC nIndels).
+bammetrics.qc.VariantQcMetrics	OTHERS	int	Records with symbolic or other non-SNP/MNP/indel ALT alleles on ALL_SITES.
+bammetrics.qc.VariantQcMetrics	MULTIALLELIC_SITES	int	Records with two or more ALT alleles on ALL_SITES (matching bcftools stats SN).
+bammetrics.qc.VariantQcMetrics	MULTIALLELIC_SNP_SITES	int	Multiallelic records where every ALT allele is a SNP on ALL_SITES (matching bcftools stats SN).
+bammetrics.qc.VariantQcMetrics	TRANSITIONS	int	Transition SNP alleles (A<->G, C<->T), matching bcftools stats TSTV ts / PSC nTransitions.
+bammetrics.qc.VariantQcMetrics	TRANSVERSIONS	int	Transversion SNP alleles, matching bcftools stats TSTV tv / PSC nTransversions.
+bammetrics.qc.VariantQcMetrics	TITV_RATIO	float	TRANSITIONS / TRANSVERSIONS (0 when TRANSVERSIONS is 0).
+bammetrics.qc.VariantQcMetrics	INSERTIONS	int	Insertion ALT alleles (len(ALT) > len(REF)).
+bammetrics.qc.VariantQcMetrics	DELETIONS	int	Deletion ALT alleles (len(ALT) < len(REF)).
+bammetrics.qc.VariantQcMetrics	INS_DEL_RATIO	float	INSERTIONS / DELETIONS (0 when DELETIONS is 0).
+bammetrics.qc.VariantQcMetrics	N_REF_HOM	int	Homozygous reference genotypes, matching bcftools stats PSC nRefHom.
+bammetrics.qc.VariantQcMetrics	N_NON_REF_HOM	int	Homozygous alternate SNP genotypes, matching bcftools stats PSC nNonRefHom.
+bammetrics.qc.VariantQcMetrics	N_HETS	int	Heterozygous SNP genotypes, matching bcftools stats PSC nHets.
+bammetrics.qc.VariantQcMetrics	HET_HOMVAR_RATIO	float	N_HETS / N_NON_REF_HOM (0 when N_NON_REF_HOM is 0).
+bammetrics.qc.VariantQcMetrics	N_MISSING	int	Missing genotypes, matching bcftools stats PSC nMissing.
+bammetrics.qc.VariantQcMetrics	MEAN_DP	float	Mean per-sample genotype depth (DP), matching bcftools stats PSC average depth.
+bammetrics.qc.VariantQcMetrics	MEAN_GQ	float	Mean per-sample genotype quality (GQ).
+CollectVariantQcMetrics	INDEL_LENGTH	int	Histogram key: signed indel length (len(ALT) - len(REF)), matching bcftools stats IDD.
+CollectVariantQcMetrics	INDEL_COUNT	float	Number of indel ALT alleles of this signed length.
+bammetrics.qc.StratifiedConcordanceMetrics	TYPE	string	Variant class: SNP, INDEL, or ALL.
+bammetrics.qc.StratifiedConcordanceMetrics	SIZE_BIN	string	Size stratum: 1bp, INS_1_5, INS_6_15, INS_16_50, INS_51_PLUS, DEL_1_5, DEL_6_15, DEL_16_50, DEL_51_PLUS, or ALL.
+bammetrics.qc.StratifiedConcordanceMetrics	SUBSET	string	Evaluation region subset: ALL or CONFIDENT.
+bammetrics.qc.StratifiedConcordanceMetrics	TRUTH_TOTAL	int	Total normalized truth alleles in this stratum (TRUTH_TP + TRUTH_FN).
+bammetrics.qc.StratifiedConcordanceMetrics	TRUTH_TP	int	Truth alleles matched by a query call.
+bammetrics.qc.StratifiedConcordanceMetrics	TRUTH_FN	int	Truth alleles missed by the query callset.
+bammetrics.qc.StratifiedConcordanceMetrics	QUERY_TOTAL	int	Total normalized query alleles in this stratum (TRUTH_TP + QUERY_FP).
+bammetrics.qc.StratifiedConcordanceMetrics	QUERY_FP	int	Query alleles not matched in truth.
+bammetrics.qc.StratifiedConcordanceMetrics	PRECISION	float	TRUTH_TP / QUERY_TOTAL (0 when QUERY_TOTAL is 0).
+bammetrics.qc.StratifiedConcordanceMetrics	RECALL	float	TRUTH_TP / TRUTH_TOTAL (0 when TRUTH_TOTAL is 0).
+bammetrics.qc.StratifiedConcordanceMetrics	F1_SCORE	float	Harmonic mean 2 * PRECISION * RECALL / (PRECISION + RECALL).
+bammetrics.qc.StratifiedConcordanceMetrics	GENOTYPE_CONCORDANCE	float	Fraction of matched alleles with identical zygosity (HET vs HOM_ALT).
+bammetrics.qc.StratifiedConcordanceMetrics	TITV_TP	float	Transition/transversion ratio among true-positive SNPs.
+bammetrics.qc.StratifiedConcordanceMetrics	TITV_FP	float	Transition/transversion ratio among false-positive SNPs.
+bammetrics.qc.StratifiedConcordanceMetrics	HET_HOM_TP	float	Heterozygous to homozygous-alternate ratio among true-positive calls.

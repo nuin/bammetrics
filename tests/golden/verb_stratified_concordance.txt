@@ -1,0 +1,30 @@
+## argv
+stratified-concordance
+tests/data/vcf/w42/truth.vcf
+tests/data/vcf/w42/calls.vcf
+-R
+tests/data/vcf/w42/ref.fa
+-L
+tests/data/vcf/w42/confident.bed
+-o
+OUT/conc.txt
+## exit
+0
+## stdout
+## stderr
+## file conc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectStratifiedConcordanceMetrics TRUTH_VCF=tests/data/vcf/w42/truth.vcf CALL_VCF=tests/data/vcf/w42/calls.vcf REFERENCE_SEQUENCE=tests/data/vcf/w42/ref.fa CONFIDENT_REGIONS=tests/data/vcf/w42/confident.bed OUTPUT=OUT/conc.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	bammetrics.qc.StratifiedConcordanceMetrics
+TYPE	SIZE_BIN	SUBSET	TRUTH_TOTAL	TRUTH_TP	TRUTH_FN	QUERY_TOTAL	QUERY_FP	PRECISION	RECALL	F1_SCORE	GENOTYPE_CONCORDANCE	TITV_TP	TITV_FP	HET_HOM_TP
+SNP	1bp	CONFIDENT	4	3	1	4	1	0.75	0.75	0.75	1	2	0	2
+SNP	ALL	CONFIDENT	4	3	1	4	1	0.75	0.75	0.75	1	2	0	2
+INDEL	INS_6_15	CONFIDENT	1	1	0	1	0	1	1	1	1	0	0	0
+INDEL	DEL_1_5	CONFIDENT	1	1	0	1	0	1	1	1	1	0	0	0
+INDEL	ALL	CONFIDENT	2	2	0	2	0	1	1	1	1	0	0	1
+ALL	ALL	CONFIDENT	6	5	1	6	1	0.833333	0.833333	0.833333	1	2	0	1.5
+
+

@@ -107,6 +107,17 @@ const NO_PICARD_ORACLE: &[(&str, &str)] = &[
          tier A byte-equality of the four read-level collectors on a FASTQ chain against Picard \
          3.5.0, planted truth, preset fastq, and FastQC v0.13.0 cross-checks",
     ),
+    (
+        "CollectVariantQcMetrics",
+        "not a Picard tool (docs/07 wave W42); tests/concordance/test_variant_qc.py checks \
+         exact site, TSTV, IDD, and PSC count equality against bcftools stats 1.25",
+    ),
+    (
+        "CollectStratifiedConcordanceMetrics",
+        "not a Picard tool (docs/07 wave W42); tests/concordance/test_stratified_concordance.py \
+         checks planted truth, Tan et al. (2015) indel left-alignment, size-bin stratification, \
+         and confident-region filtering",
+    ),
 ];
 
 fn root() -> PathBuf {
@@ -590,5 +601,5 @@ fn all_121_picard_3_5_0_tools_are_registered() {
         .iter()
         .filter(|name| !PICARD_3_5_0.contains(name))
         .count();
-    assert_eq!(beyond_picard, 9);
+    assert_eq!(beyond_picard, 11);
 }

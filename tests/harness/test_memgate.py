@@ -145,7 +145,9 @@ def test_the_committed_table_parses_and_names_both_tiers():
                            "create-extended-illumina-manifest fixture",
                            "gtc-to-vcf fixture",
                            "vcf-to-adpc fixture",
-                           "fastq fixture"]
+                           "fastq fixture",
+                           "variant-qc fixture",
+                           "stratified-concordance fixture"]
     for r in rows:
         # A row whose input a script writes first runs both in one `sh -c`.
         shell = r.argv[0] in ("sh", "/bin/sh") and r.argv[1:2] == ["-c"] and "{bin}" in r.argv[2]

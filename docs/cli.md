@@ -405,6 +405,8 @@ table.
 | `gtc-to-vcf` | GtcToVcf (a `.gtc` file; `-o`, `--extended-illumina-manifest`, `--cluster-file`, `--bpm-file`, `-R` (GRCh37), and `--sample-alias` required; optional `--gender-gtc`, `--fp-vcf`, `--expected-gender`, `--pipeline-version`, `--analysis-version-number`, `--do-not-allow-calls-on-zeroed-out-assays`; best effort, tier D) | sorted, indexed VCF/VCF.GZ/BCF |
 | `vcf-to-adpc` | VcfToAdpc (one or more array VCFs or `.list` files; `-o`, `--samples-file`, and `--num-markers-file` required) | `.adpc.bin` binary intensity file, samples file, and marker-count file |
 | `fastq` | CollectFastqMetrics (not a Picard tool: single-pass FASTQ QC on plain/gzip/bgzip `FASTQ` and optional `FASTQ2`; `--overrepresented-output`, `--tile-quality-output`, `--adapter-sequence`, `--adapter-kmer`, `--quality-format`, `--overrepresented-prefix-length`, `--overrepresented-min-pct`, `--stop-after`; preset `fastq`) | `FastqMetrics` + per-cycle quality/base/adapter histogram |
+| `variant-qc` | CollectVariantQcMetrics (not a Picard tool: single-pass VCF/BCF QC matching `bcftools stats` site and per-sample counts; `--pass-only`, `--sample`, `--intervals`) | `VariantQcMetrics` + signed indel-length histogram |
+| `stratified-concordance` | CollectStratifiedConcordanceMetrics (not a Picard tool: truth-vs-call VCF benchmarking with parsimonious left-alignment against `-R` and indel size-bin stratification; `--truth-sample`, `--call-sample`, `--confident-regions`, `--pass-only`, `--match-genotype`) | `StratifiedConcordanceMetrics` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -4256,6 +4258,29 @@ Computes yield, Q20/Q30, GC/N content, per-cycle mean quality and base compositi
 adapter content by cycle, bounded overrepresented sequence prefixes (capped at 100,000 unique
 prefixes per read end), FastQC-style duplication estimate, and per-tile Illumina quality drops.
 Pair with `bammetrics check --preset fastq` for automated pass/warn/fail grading. Not a chain step.
+
+### variant-qc
+
+```bash
+bammetrics variant-qc calls.vcf.gz -o sample.variant_qc
+bammetrics CollectVariantQcMetrics I=calls.vcf.gz O=sample.variant_qc
+```
+
+Not a Picard tool (wave W42): single-pass VCF/BCF quality control (`bammetrics.qc.VariantQcMetrics`)
+matching `bcftools stats` (`SN`, `TSTV`, `IDD`, `PSC`) counts exactly across site-level (`ALL_SITES`)
+and per-sample rows plus signed indel-length histogram. Not a chain step.
+
+### stratified-concordance
+
+```bash
+bammetrics stratified-concordance truth.vcf.gz calls.vcf.gz -R ref.fa -L confident.bed -o sample.conc
+bammetrics CollectStratifiedConcordanceMetrics TV=truth.vcf.gz CV=calls.vcf.gz R=ref.fa L=confident.bed O=sample.conc
+```
+
+Not a Picard tool (wave W42): truth-vs-call VCF benchmarking (`bammetrics.qc.StratifiedConcordanceMetrics`)
+stratified by variant type (`SNP`, `INDEL`, `ALL`) and indel size bin (`INS_1_5`, `INS_6_15`,
+`INS_16_50`, `INS_51_PLUS`, `DEL_1_5`, `DEL_6_15`, `DEL_16_50`, `DEL_51_PLUS`) after Tan et al. (2015)
+parsimonious left-alignment and trimming against `-R`. Not a chain step.
 
 ### report
 

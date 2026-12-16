@@ -1,0 +1,12 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1,length=200>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read Depth">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype Quality">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	NA12878
+chr1	5	.	A	G	60	PASS	.	GT:DP:GQ	0/1:30:60
+chr1	10	.	C	A	60	PASS	.	GT:DP:GQ	1/1:35:70
+chr1	20	.	T	C	60	PASS	.	GT:DP:GQ	0/1:25:50
+chr1	101	.	CA	C	60	PASS	.	GT:DP:GQ	0/1:30:60
+chr1	120	.	A	ATTTTTTTT	60	PASS	.	GT:DP:GQ	1/1:40:80
+chr1	150	.	G	A	60	PASS	.	GT:DP:GQ	0/1:28:55

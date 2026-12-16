@@ -1,5 +1,5 @@
 # Package
-version       = "1.1.0"
+version       = "1.2.0"
 author        = "BAMmetrics"
 description   = "Nim binding of the BAMmetrics C library (libbammetrics, ABI 1), static link"
 license       = "MIT"

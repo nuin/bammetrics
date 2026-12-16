@@ -2459,3 +2459,23 @@ argv = [
 needs = ["tests/data/fastq/w41/r1.fastq", "tests/data/fastq/w41/r2.fastq"]
 max_rss_mib = 64
 max_seconds = 10
+
+[[command]]
+name = "variant-qc fixture"
+argv = [
+    "{bin}", "variant-qc", "tests/data/vcf/w42/truth.vcf",
+    "-o", "{out}/out.variant_qc",
+]
+needs = ["tests/data/vcf/w42/truth.vcf"]
+max_rss_mib = 64
+max_seconds = 10
+
+[[command]]
+name = "stratified-concordance fixture"
+argv = [
+    "{bin}", "stratified-concordance", "tests/data/vcf/w42/truth.vcf", "tests/data/vcf/w42/calls.vcf",
+    "-R", "tests/data/vcf/w42/ref.fa", "-o", "{out}/out.conc",
+]
+needs = ["tests/data/vcf/w42/truth.vcf", "tests/data/vcf/w42/calls.vcf", "tests/data/vcf/w42/ref.fa"]
+max_rss_mib = 64
+max_seconds = 10

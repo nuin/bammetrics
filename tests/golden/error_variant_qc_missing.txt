@@ -1,0 +1,9 @@
+## argv
+CollectVariantQcMetrics
+I=tests/data/vcf/w42/nope.vcf
+O=OUT/out.variant_qc
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/vcf/w42/nope.vcf: No such file or directory (os error 2)
