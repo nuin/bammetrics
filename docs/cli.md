@@ -4339,8 +4339,16 @@ and 5' 4-mer end-motif normalized Shannon entropy (`END_MOTIF_ENTROPY` / MDS) pl
 
 ```bash
 bammetrics report DIR... [--preset NAME|FILE] [-o OUT] [--all-plots] [--date ISO]
-                  [--pdf | --pdf-only] [--pdf-font FONT] [--page-size a4|letter]
+                  [--cohort] [--pdf | --pdf-only] [--pdf-font FONT] [--page-size a4|letter]
 ```
+
+With `--cohort` (wave W45), `report` writes a single stateless cohort report (`OUT/cohort.html`,
+and `OUT/cohort.pdf` with `--pdf` or `--pdf-only`) built solely from the directories passed in —
+no stored state or history. The HTML includes inline SVG strip plots per key metric, MAD outlier
+detection (> 3 robust SD), a worst-first sample-by-rule heat table, and inline detail fragments
+for non-passing samples only (< 1.5 MB for 100 samples). The PDF puts the sorted index on page 1,
+distribution plots and MAD outliers on page 2, dedicated sections per non-passing sample, and PDF
+outline bookmarks per sample.
 
 `report` works on any directory of Picard output and never reads a BAM. A metrics file is
 any file whose text holds a `## METRICS CLASS` block (or a `## HISTOGRAM` section under a

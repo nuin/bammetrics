@@ -1082,3 +1082,4 @@ qc_panel_bed_gz
 qc_panel_interval_list_gz
 qc_panel_scatter_intervals
 recipe_prep_long
+report_cohort_html

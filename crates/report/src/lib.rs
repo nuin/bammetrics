@@ -11,6 +11,7 @@
 //! (`<metrics path>.bed`, the name `qc` writes, in the same run directory;
 //! docs/06 section 1.7), so the page bytes depend on that file too.
 
+pub mod cohort;
 pub mod gaps;
 pub mod html;
 pub mod index;
@@ -20,6 +21,7 @@ pub mod svg;
 pub mod theme;
 
 pub use bammetrics_verdict::{Input, Verdict};
+pub use cohort::{CohortSample, render_cohort};
 pub use html::escape;
 pub use index::{SampleSummary, Tally, page_name, render_index, verdict_name, write_index};
 pub use page::{FRAGMENT_CLASS, FRAGMENT_POINTS, Options, fragment, render, write};

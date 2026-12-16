@@ -127,6 +127,18 @@ impl Pdf {
             .map_err(|e| self.error(Path::new(&verdict.sample), e))
     }
 
+    /// The stateless cohort PDF over explicit `samples` (docs/07 wave W45).
+    #[cfg(feature = "pdf")]
+    pub fn render_cohort(
+        &self,
+        samples: &[bammetrics_report::CohortSample<'_>],
+        date: &str,
+        all_plots: bool,
+    ) -> Result<Vec<u8>> {
+        bammetrics_pdf::render_cohort(samples, &self.options(date, all_plots))
+            .map_err(|e| self.error(Path::new("cohort.pdf"), e))
+    }
+
     /// The sample name against the fonts (`bammetrics_pdf::check_sample`),
     /// so `qc` refuses a name the fonts cannot set before its first read.
     #[cfg(feature = "pdf")]
@@ -173,6 +185,16 @@ impl Pdf {
 
     #[cfg(not(feature = "pdf"))]
     pub fn render(&self, _: &Verdict, _: &[Input], _: &str, _: bool) -> Result<Vec<u8>> {
+        Err(missing_feature("a PDF"))
+    }
+
+    #[cfg(not(feature = "pdf"))]
+    pub fn render_cohort(
+        &self,
+        _: &[bammetrics_report::CohortSample<'_>],
+        _: &str,
+        _: bool,
+    ) -> Result<Vec<u8>> {
         Err(missing_feature("a PDF"))
     }
 

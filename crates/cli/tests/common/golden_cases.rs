@@ -2631,6 +2631,12 @@ pub const RELATEDNESS_FRAGMENT_CASES: &[Case] = &[
     case!("verb_fragment_metrics", "fragment", "IS", "--end-motif-output", "OUT/motifs.txt", "-o", "OUT/frag.txt"),
 ];
 
+/// Wave W45: stateless cohort HTML report (`report --cohort`).
+#[rustfmt::skip]
+pub const COHORT_REPORT_CASES: &[Case] = &[
+    case!("report_cohort_html", "report", "PICARD", "-o", "OUT", "--cohort", "--date", "2026-01-02 03:04:05 UTC"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -2640,6 +2646,7 @@ pub const RELATEDNESS_FRAGMENT_CASES: &[Case] = &[
 #[rustfmt::skip]
 pub const PDF_CASES: &[Case] = &[
     case!("report_pdf", "report", "PICARD", "-o", "OUT", "--pdf", "--date", "2026-01-02 03:04:05 UTC"),
+    case!("report_cohort_pdf", "report", "PICARD", "-o", "OUT", "--cohort", "--pdf", "--date", "2026-01-02 03:04:05 UTC"),
     case!("report_pdf_only_letter", "report", "PICARD", "-o", "OUT", "--pdf-only", "--page-size", "letter", "--preset", "clinical-panel", "--all-plots", "--date", "2026-01-02 03:04:05 UTC"),
     case!("qc_report_html_pdf", "qc", "IS", "-o", "OUT/sample", "--report", "html,pdf", "--date", "2026-01-02 03:04:05 UTC"),
     case!("qc_report_pdf_clinical_panel", "qc", "IS", "-o", "OUT/sample", "--report", "pdf", "--preset", "clinical-panel", "--panel", "IL", "-R", "REF", "--page-size", "letter", "--date", "2026-01-02 03:04:05 UTC"),
@@ -3586,6 +3593,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         VCF_QC_BENCH_CASES,
         IDENTITY_CONTAM_CASES,
         RELATEDNESS_FRAGMENT_CASES,
+        COHORT_REPORT_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

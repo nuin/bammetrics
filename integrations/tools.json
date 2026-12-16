@@ -2,8 +2,8 @@
   "schema": "bammetrics.tools/1",
   "bammetrics": {
     "name": "bammetrics",
-    "version": "1.4.0",
-    "commit": "83b71040",
+    "version": "1.5.0",
+    "commit": "e3f19e09",
     "features": [
       "parquet"
     ],
@@ -47055,6 +47055,14 @@
           "repeated": false,
           "required": false,
           "help": "Write SAMPLE.verdict.json and SAMPLE.report.pdf only: no HTML page and no index.html"
+        },
+        {
+          "flag": "--cohort",
+          "short": null,
+          "takes_value": false,
+          "repeated": false,
+          "required": false,
+          "help": "Write a single stateless cohort report (OUT/cohort.html, and OUT/cohort.pdf with --pdf or --pdf-only) over the explicit directories passed in, with strip plots, MAD outliers, heat table, and non-passing sample details"
         },
         {
           "flag": "--pdf-font",
