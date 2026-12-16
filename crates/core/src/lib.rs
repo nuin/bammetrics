@@ -83,6 +83,7 @@ pub mod gff3;
 pub mod glossary;
 pub mod gzip;
 pub mod haplotype_map;
+pub mod haplotype_match;
 pub mod header_merge;
 pub mod hiseqx_pf_fail_metrics;
 pub mod histogram;

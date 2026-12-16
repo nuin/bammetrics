@@ -1017,6 +1017,7 @@ picard_split_vcfs
 picard_split_vcfs_plain_debug
 picard_split_vcfs_plain_index
 picard_stratified_concordance
+picard_stratified_concordance_haplotype
 picard_telomere
 picard_telomere_multiple_metrics
 picard_telomere_stdout_duplicates

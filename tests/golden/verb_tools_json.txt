@@ -45017,6 +45017,32 @@ json
         },
         {
           "names": [
+            "MATCH_MODE"
+          ],
+          "flag": "--match-mode",
+          "short": null,
+          "type": "text",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Variant matching mode: EXACT (default) or HAPLOTYPE (diploid variant-path matching; requires -R)."
+        },
+        {
+          "names": [
+            "HAPLOTYPE_WINDOW"
+          ],
+          "flag": "--haplotype-window",
+          "short": null,
+          "type": "int",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Max distance (bp) to cluster nearby unmatched variants in HAPLOTYPE mode (default 50)."
+        },
+        {
+          "names": [
             "VALIDATION_STRINGENCY"
           ],
           "flag": "--validation-stringency",

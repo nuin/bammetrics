@@ -2764,10 +2764,12 @@ collect_variant_qc_metrics <- function(input, output = NULL, pass_only = NULL, s
 #' @param confident_regions character (Picard CONFIDENT_REGIONS)
 #' @param pass_only logical (Picard PASS_ONLY)
 #' @param match_genotype logical (Picard MATCH_GENOTYPE)
+#' @param match_mode character (Picard MATCH_MODE)
+#' @param haplotype_window integer (Picard HAPLOTYPE_WINDOW)
 #' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
 #' @export
-collect_stratified_concordance_metrics <- function(truth_vcf, call_vcf, output = NULL, truth_sample = NULL, call_sample = NULL, reference_sequence = NULL, confident_regions = NULL, pass_only = NULL, match_genotype = NULL) {
-  .bm_tool("CollectStratifiedConcordanceMetrics", list(TRUTH_VCF = truth_vcf, CALL_VCF = call_vcf, OUTPUT = output, TRUTH_SAMPLE = truth_sample, CALL_SAMPLE = call_sample, REFERENCE_SEQUENCE = reference_sequence, CONFIDENT_REGIONS = confident_regions, PASS_ONLY = pass_only, MATCH_GENOTYPE = match_genotype))
+collect_stratified_concordance_metrics <- function(truth_vcf, call_vcf, output = NULL, truth_sample = NULL, call_sample = NULL, reference_sequence = NULL, confident_regions = NULL, pass_only = NULL, match_genotype = NULL, match_mode = NULL, haplotype_window = NULL) {
+  .bm_tool("CollectStratifiedConcordanceMetrics", list(TRUTH_VCF = truth_vcf, CALL_VCF = call_vcf, OUTPUT = output, TRUTH_SAMPLE = truth_sample, CALL_SAMPLE = call_sample, REFERENCE_SEQUENCE = reference_sequence, CONFIDENT_REGIONS = confident_regions, PASS_ONLY = pass_only, MATCH_GENOTYPE = match_genotype, MATCH_MODE = match_mode, HAPLOTYPE_WINDOW = haplotype_window))
 }
 
 #' CollectIdentityMetrics: computes sample SNP identity counts over common autosomal

@@ -338,11 +338,9 @@ impl EndAcc {
         self.upper_buf.reserve(len);
 
         let tile_key = parse_illumina_tile(&rec.name);
-        let track_tile = tile_key
-            .as_ref()
-            .is_some_and(|k| self.tiles.contains_key(k) || self.tiles.len() < MAX_TILES);
-        let tile_vec = if track_tile {
-            let k = tile_key.unwrap();
+        let tile_vec = if let Some(k) = tile_key
+            && (self.tiles.contains_key(&k) || self.tiles.len() < MAX_TILES)
+        {
             let v = self.tiles.entry(k).or_default();
             if v.len() < cycle_limit {
                 v.resize_with(cycle_limit, TileCycle::default);
@@ -957,7 +955,7 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
             break;
         }
         let has1 = r1.next(&mut rec1)?;
-        if let Some(reader2) = r2.as_mut() {
+        if let (Some(reader2), Some(a2), Some(f2)) = (r2.as_mut(), acc2.as_mut(), fmt2) {
             let has2 = reader2.next(&mut rec2)?;
             match (has1, has2) {
                 (false, false) => break,
@@ -968,13 +966,7 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
                 }
                 (true, true) => {
                     acc1.accept(&rec1, fmt1, &matcher, cfg.prefix_len, MAX_OVERREP_PREFIXES)?;
-                    acc2.as_mut().unwrap().accept(
-                        &rec2,
-                        fmt2.unwrap(),
-                        &matcher,
-                        cfg.prefix_len,
-                        MAX_OVERREP_PREFIXES,
-                    )?;
+                    a2.accept(&rec2, f2, &matcher, cfg.prefix_len, MAX_OVERREP_PREFIXES)?;
                 }
             }
         } else {

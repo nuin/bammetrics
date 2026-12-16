@@ -2986,6 +2986,8 @@ def collect_stratified_concordance_metrics(
     confident_regions: _Path | None = None,
     pass_only: bool | None = None,
     match_genotype: bool | None = None,
+    match_mode: str | None = None,
+    haplotype_window: int | None = None,
 ) -> Rows[dict[str, Any]]:
     """CollectStratifiedConcordanceMetrics: benchmarks a call VCF against a truth VCF
     stratified by variant type and indel size bin after parsimonious left-alignment and

@@ -2,8 +2,8 @@
   "schema": "bammetrics.tools/1",
   "bammetrics": {
     "name": "bammetrics",
-    "version": "1.6.0",
-    "commit": "bb4b05f7",
+    "version": "1.7.0",
+    "commit": "84dd31c9",
     "features": [
       "parquet"
     ],
@@ -45007,6 +45007,32 @@
           "required": false,
           "written": false,
           "help": "Require matching zygosity (HET vs HOM_ALT) for TP calls (default true)."
+        },
+        {
+          "names": [
+            "MATCH_MODE"
+          ],
+          "flag": "--match-mode",
+          "short": null,
+          "type": "text",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Variant matching mode: EXACT (default) or HAPLOTYPE (diploid variant-path matching; requires -R)."
+        },
+        {
+          "names": [
+            "HAPLOTYPE_WINDOW"
+          ],
+          "flag": "--haplotype-window",
+          "short": null,
+          "type": "int",
+          "kind": "value",
+          "repeated": false,
+          "required": false,
+          "written": false,
+          "help": "Max distance (bp) to cluster nearby unmatched variants in HAPLOTYPE mode (default 50)."
         },
         {
           "names": [
