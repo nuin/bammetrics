@@ -2941,6 +2941,25 @@ def vcf_to_adpc(
     binary intensity file, a samples file, and a marker-count file, as Picard's
     VcfToAdpc does."""
 
+def collect_fastq_metrics(
+    fastq: _Path,
+    *,
+    fastq2: _Path | None = None,
+    output: _Path | None = None,
+    overrepresented_output: _Path | None = None,
+    tile_quality_output: _Path | None = None,
+    adapter_sequence: str | Sequence[str] | None = None,
+    adapter_kmer: int | None = None,
+    quality_format: str | None = None,
+    overrepresented_prefix_length: int | None = None,
+    overrepresented_min_pct: float | None = None,
+    stop_after: int | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectFastqMetrics: single-pass FASTQ quality control: yield, Q20/Q30, GC/N
+    content, per-cycle quality and base composition, FastQC cumulative adapter content
+    by cycle, overrepresented sequences (capped at 100,000 prefixes), and per-tile
+    quality drops (not a Picard tool)."""
+
 # END registry tools
 
 def alignment_summary(

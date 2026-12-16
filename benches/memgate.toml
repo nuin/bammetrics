@@ -2449,3 +2449,13 @@ argv = [
 needs = ["tests/data/arrays/w39/sample.vcf"]
 max_rss_mib = 64
 max_seconds = 10
+
+[[command]]
+name = "fastq fixture"
+argv = [
+    "{bin}", "fastq", "tests/data/fastq/w41/r1.fastq", "tests/data/fastq/w41/r2.fastq",
+    "-o", "{out}/out.fastq_metrics",
+]
+needs = ["tests/data/fastq/w41/r1.fastq", "tests/data/fastq/w41/r2.fastq"]
+max_rss_mib = 64
+max_seconds = 10

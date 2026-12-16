@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 1.1.0
+
+Wave W41: single-pass FASTQ QC (`CollectFastqMetrics`, verb `fastq`, registry tool 130) and verdict preset `fastq`. **130 tools total** (121 Picard 3.5.0 tools + 9 beyond-Picard analyses).
+
+### Added
+
+- `CollectFastqMetrics` (`crates/core/src/fastq_metrics.rs`, verb `fastq`, Python `collect_fastq_metrics`, tier E): single-pass QC on plain, gzip, or bgzip FASTQ (`FASTQ`, optional `FASTQ2`) without alignment. Emits `bammetrics.qc.FastqMetrics` summary rows (`UNPAIRED`, or `FIRST`/`SECOND`/`PAIR`) plus a `READ_CYCLE` histogram of per-cycle mean quality, base composition (`PCT_A/C/G/T/N`), and FastQC cumulative adapter curves.
+- Overrepresented sequence prefix tracking capped strictly at 100,000 unique prefixes per read end (`OVERREPRESENTED_OUTPUT`, `bammetrics.qc.FastqOverrepresentedMetrics`, FastQC-style duplication estimate).
+- Per-tile Illumina quality drop analysis from 5- and 7-field read names (`TILE_QUALITY_OUTPUT`, `bammetrics.qc.FastqTileQualityMetrics`, `WORST_TILE_QUALITY_DROP`).
+- Built-in verdict preset `fastq` (`crates/verdict/presets/fastq.toml`): 5 rules (`fastq.q30`, `fastq.n-content`, `fastq.adapter`, `fastq.overrepresented`, `fastq.tile-drop`).
+- Verification (`tests/concordance/test_fastq_metrics.py`): tier A byte-equal verification of all four read-level collectors (`CollectQualityYieldMetrics`, `MeanQualityByCycle`, `CollectBaseDistributionByCycle`, `QualityScoreDistribution`) on a FASTQ chain vs Picard 3.5.0 on `FastqToSam` BAM; tier E planted-truth and FastQC v0.13.0 cross-checks; `check --preset fastq` pass/fail verification. Measured throughput on 50,000 × 150 bp reads (15.78 MiB plain FASTQ, Mac Studio M1 Ultra, single thread): 0.113 s (441k reads/s, 139 MiB/s).
+
 ## 1.0.0
 
 Wave W40: Picard 3.5.0 121-tool parity gate. All **121 / 121 Picard 3.5.0 tools** and **8 beyond-Picard analyses** (129 registry tools + `doctor`) are implemented, registered, and verified. Decisions D758 to D760 in docs/07.

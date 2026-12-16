@@ -595,6 +595,19 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         vec![format!("I={DATA}/arrays/bafregress.txt"), out("baf")],
     );
     args.insert(
+        "CollectFastqMetrics",
+        vec![
+            format!("FASTQ={DATA}/fastq/w41/r1.fastq"),
+            format!("FASTQ2={DATA}/fastq/w41/r2.fastq"),
+            format!(
+                "OVERREPRESENTED_OUTPUT={}",
+                dir.join("overrep.txt").display()
+            ),
+            format!("TILE_QUALITY_OUTPUT={}", dir.join("tiles.txt").display()),
+            out("fastq_metrics"),
+        ],
+    );
+    args.insert(
         "CreateVerifyIDIntensityContaminationMetricsFile",
         vec![format!("I={DATA}/arrays/verifyidintensity.txt"), out("vid")],
     );

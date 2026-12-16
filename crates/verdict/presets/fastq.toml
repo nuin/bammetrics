@@ -1,0 +1,48 @@
+# fastq, version 1: 5 rules for raw FASTQ QC from CollectFastqMetrics.
+# STARTING VALUES: not validated limits for any assay.
+# Rule syntax: docs/verdict.md.
+
+[preset]
+name = "fastq"
+version = 1
+note = "starting values"
+
+[[rule]]
+id = "fastq.q30"
+label = "Q30 fraction of bases"
+class = "FastqMetrics"
+metric = "PCT_Q30_BASES"
+warn = "< 0.85"
+fail = "< 0.75"
+
+[[rule]]
+id = "fastq.n-content"
+label = "Ambiguous (N) bases (%)"
+class = "FastqMetrics"
+metric = "PCT_N"
+warn = "> 2"
+fail = "> 5"
+
+[[rule]]
+id = "fastq.adapter"
+label = "Max cumulative adapter content (%)"
+class = "FastqMetrics"
+metric = "MAX_ADAPTER_CYCLE_PCT"
+warn = "> 5"
+fail = "> 10"
+
+[[rule]]
+id = "fastq.overrepresented"
+label = "Overrepresented sequence prefixes"
+class = "FastqMetrics"
+metric = "OVERREPRESENTED_SEQUENCES"
+warn = "> 5"
+fail = "> 20"
+
+[[rule]]
+id = "fastq.tile-drop"
+label = "Worst per-tile quality drop"
+class = "FastqMetrics"
+metric = "WORST_TILE_QUALITY_DROP"
+warn = "> 5"
+fail = "> 10"

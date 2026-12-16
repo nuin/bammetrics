@@ -101,6 +101,12 @@ const NO_PICARD_ORACLE: &[(&str, &str)] = &[
          tests/data/make_index_depth_bams.py exactly, tests/concordance/test_index_depth.py \
          the counts against samtools idxstats",
     ),
+    (
+        "CollectFastqMetrics",
+        "not a Picard tool (docs/07 wave W41); tests/concordance/test_fastq_metrics.py checks \
+         tier A byte-equality of the four read-level collectors on a FASTQ chain against Picard \
+         3.5.0, planted truth, preset fastq, and FastQC v0.13.0 cross-checks",
+    ),
 ];
 
 fn root() -> PathBuf {
@@ -584,5 +590,5 @@ fn all_121_picard_3_5_0_tools_are_registered() {
         .iter()
         .filter(|name| !PICARD_3_5_0.contains(name))
         .count();
-    assert_eq!(beyond_picard, 8);
+    assert_eq!(beyond_picard, 9);
 }

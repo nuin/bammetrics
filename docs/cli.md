@@ -404,6 +404,7 @@ table.
 | `create-extended-illumina-manifest` | CreateExtendedIlluminaManifest (an Illumina `.csv` manifest; `-R` reference FASTA, `-o` and `--report-file` required; `--cluster-file`, `--dbsnp-file`, `--bad-assays-file`, `--flag-duplicates`, `--supported-build`/`--supported-reference-file`/`--supported-chain-file`; best effort, tier D) | extended manifest CSV, report file, and optional bad-assays CSV |
 | `gtc-to-vcf` | GtcToVcf (a `.gtc` file; `-o`, `--extended-illumina-manifest`, `--cluster-file`, `--bpm-file`, `-R` (GRCh37), and `--sample-alias` required; optional `--gender-gtc`, `--fp-vcf`, `--expected-gender`, `--pipeline-version`, `--analysis-version-number`, `--do-not-allow-calls-on-zeroed-out-assays`; best effort, tier D) | sorted, indexed VCF/VCF.GZ/BCF |
 | `vcf-to-adpc` | VcfToAdpc (one or more array VCFs or `.list` files; `-o`, `--samples-file`, and `--num-markers-file` required) | `.adpc.bin` binary intensity file, samples file, and marker-count file |
+| `fastq` | CollectFastqMetrics (not a Picard tool: single-pass FASTQ QC on plain/gzip/bgzip `FASTQ` and optional `FASTQ2`; `--overrepresented-output`, `--tile-quality-output`, `--adapter-sequence`, `--adapter-kmer`, `--quality-format`, `--overrepresented-prefix-length`, `--overrepresented-min-pct`, `--stop-after`; preset `fastq`) | `FastqMetrics` + per-cycle quality/base/adapter histogram |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -4242,6 +4243,19 @@ bammetrics VcfToAdpc VCF=sample.vcf O=sample.adpc.bin SF=sample.samples.txt NMF=
 Picard 3.5.0's `VcfToAdpc`: converts one or more genotyping-array VCFs into an Illumina `.adpc.bin`
 intensity file (16-byte header plus 18 bytes per sample-locus), sample-names file, and marker-count
 file atomically. Not a chain step.
+
+### fastq
+
+```bash
+bammetrics fastq R1.fastq.gz R2.fastq.gz -o sample.fastq_metrics --overrepresented-output sample.overrep.txt --tile-quality-output sample.tiles.txt
+bammetrics CollectFastqMetrics FASTQ=R1.fastq.gz FASTQ2=R2.fastq.gz O=sample.fastq_metrics
+```
+
+Not a Picard tool (wave W41): single-pass FASTQ QC without alignment (`bammetrics.qc.FastqMetrics`).
+Computes yield, Q20/Q30, GC/N content, per-cycle mean quality and base composition, FastQC cumulative
+adapter content by cycle, bounded overrepresented sequence prefixes (capped at 100,000 unique
+prefixes per read end), FastQC-style duplication estimate, and per-tile Illumina quality drops.
+Pair with `bammetrics check --preset fastq` for automated pass/warn/fail grading. Not a chain step.
 
 ### report
 

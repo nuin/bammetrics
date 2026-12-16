@@ -704,3 +704,9 @@ group = "vcf"
 out = ".adpc.bin"
 input_roles = { VCF = "vcf" }
 written_out = { SAMPLES_FILE = ".samples.txt", NUM_MARKERS_FILE = ".num_markers.txt" }
+
+[verb.fastq]
+group = "metrics"
+out = ".fastq_metrics"
+input_roles = { FASTQ = "text", FASTQ2 = "text" }
+written_out = { OVERREPRESENTED_OUTPUT = ".overrep.txt", TILE_QUALITY_OUTPUT = ".tiles.txt" }

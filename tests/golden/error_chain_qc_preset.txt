@@ -9,4 +9,4 @@ nope
 1
 ## stdout
 ## stderr
-bammetrics chain: step 1 (qc): no preset "nope": not a shipped preset (generic, clinical-panel, wgs, rna-seq) and not a file
+bammetrics chain: step 1 (qc): no preset "nope": not a shipped preset (generic, clinical-panel, wgs, rna-seq, fastq) and not a file
