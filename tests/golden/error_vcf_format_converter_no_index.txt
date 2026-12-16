@@ -1,0 +1,9 @@
+## argv
+VcfFormatConverter
+I=tests/data/bcf/truth.vcf
+O=OUT/t.bcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: An index is required, but none found with file ending .idx, for input source: file://ROOT/tests/data/bcf/truth.vcf

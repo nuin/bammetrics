@@ -162,7 +162,7 @@ pub fn human(table: &Table) -> String {
             .map(|i| {
                 cells
                     .iter()
-                    .map(|r| r[i].len())
+                    .map(|r| r.get(i).map_or(0, String::len))
                     .chain([names[i].len()])
                     .max()
                     .unwrap_or(0)
@@ -178,7 +178,7 @@ pub fn human(table: &Table) -> String {
         };
         line(&mut names.iter().copied());
         for row in &cells {
-            line(&mut row.iter().map(String::as_str));
+            line(&mut (0..names.len()).map(|i| row.get(i).map_or("", String::as_str)));
         }
         return text;
     }

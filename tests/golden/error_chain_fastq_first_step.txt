@@ -1,0 +1,13 @@
+## argv
+chain
+tests/data/fastq/pair_1.fastq
+-o
+OUT/q
++
+quality-yield
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (quality-yield): the source tests/data/fastq/pair_1.fastq is a FASTQ, and only fastq-to-sam reads one: make fastq-to-sam step 1
+  bammetrics chain R1.fastq fastq-to-sam --fastq2 R2.fastq --sample-name S + STEP ...

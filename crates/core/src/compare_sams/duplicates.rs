@@ -28,6 +28,7 @@ use noodles::sam;
 
 use super::records::{DUPLICATE, UNMAPPED};
 use crate::bam_raw::RawRecord;
+use crate::duplicate_sets::{DuplicateSets, SetMember};
 use crate::error::{Error, Result};
 use crate::sam_order::{DuplicateKey, Libraries, Scoring};
 use crate::spill::{Sorted, Sorter, Spill, TempDir, get_u64, put_u64};
@@ -94,76 +95,52 @@ struct Entry {
     duplicate: bool,
 }
 
-/// `DuplicateSetIterator` over sorted records: a set is the run of records
-/// whose `duplicateSetCompare` against the set's representative is 0. An
-/// unmapped representative closes its set at once. A record that sorts
-/// before the representative is htsjdk's "not sorted in duplicate order".
-struct Sets<'d> {
-    sorted: Sorted<'d, Member>,
-    /// The first record of the next set.
-    ahead: Option<Member>,
-    scoring: Scoring,
+impl SetMember for Member {
+    fn key(&self) -> &DuplicateKey<'_> {
+        &self.key
+    }
+
+    fn is_unmapped(&self) -> bool {
+        self.key.flags & UNMAPPED != 0
+    }
+
+    fn is_secondary_or_supplementary(&self) -> bool {
+        self.key.flags & SECONDARY_OR_SUPPLEMENTARY != 0
+    }
+
+    fn sam_text(&self) -> String {
+        String::from_utf8_lossy(&self.key.name).into_owned()
+    }
 }
 
-impl<'d> Sets<'d> {
-    fn new(sorted: Sorted<'d, Member>) -> Result<Self> {
-        let mut sets = Self {
-            sorted,
-            ahead: None,
-            scoring: Scoring::default(),
-        };
-        sets.ahead = sets.next_member()?;
-        Ok(sets)
-    }
+/// Flags 0x100 and 0x800.
+const SECONDARY_OR_SUPPLEMENTARY: u16 = 0x900;
 
-    /// The next sorted record, failing where htsjdk's sort fails to score
-    /// one ([`Scoring`]).
-    fn next_member(&mut self) -> Result<Option<Member>> {
-        let member = self.sorted.next_item()?;
-        if let Some(member) = &member {
-            self.scoring.next(&member.key)?;
-        }
-        Ok(member)
-    }
+/// The duplicate sets of one sorted file (`DuplicateSetIterator`), each
+/// record as its name and duplicate flag. The sorted stream fails where
+/// htsjdk's sort fails to score a record ([`Scoring`]).
+fn sets<'s>(
+    mut sorted: Sorted<'s, Member>,
+) -> DuplicateSets<impl Iterator<Item = Result<Member>> + 's, Member> {
+    let mut scoring = Scoring::default();
+    DuplicateSets::new(std::iter::from_fn(move || {
+        let member = sorted.next_item().transpose()?;
+        Some(member.and_then(|member| {
+            scoring.next(&member.key)?;
+            Ok(member)
+        }))
+    }))
+}
 
-    fn next_set(&mut self) -> Result<Option<Vec<Entry>>> {
-        let Some(first) = self.ahead.take() else {
-            return Ok(None);
-        };
-        let entry = |key: &DuplicateKey<'_>| Entry {
-            name: key.name.to_vec(),
-            duplicate: key.flags & DUPLICATE != 0,
-        };
-        let mut records = vec![entry(&first.key)];
-        let mut representative = first.key;
-        while let Some(member) = self.next_member()? {
-            let order = if representative.flags & UNMAPPED != 0 {
-                Ordering::Less
-            } else {
-                representative.set_order(&member.key)
-            };
-            match order {
-                Ordering::Greater => {
-                    return Err(Error::Metric(format!(
-                        "The input records were not sorted in duplicate order: {} then {}",
-                        String::from_utf8_lossy(&representative.name),
-                        String::from_utf8_lossy(&member.key.name)
-                    )));
-                }
-                Ordering::Less => {
-                    self.ahead = Some(member);
-                    break;
-                }
-                Ordering::Equal => {
-                    records.push(entry(&member.key));
-                    if representative.compare(&member.key) == Ordering::Greater {
-                        representative = member.key;
-                    }
-                }
-            }
-        }
-        Ok(Some(records))
-    }
+/// One set's records as [`Entry`]s.
+fn entries(records: Vec<Member>) -> Vec<Entry> {
+    records
+        .into_iter()
+        .map(|member| Entry {
+            duplicate: member.key.flags & DUPLICATE != 0,
+            name: member.key.name.into_owned(),
+        })
+        .collect()
 }
 
 /// The left file's duplicate sets of two or more records.
@@ -249,14 +226,15 @@ fn match_set(records: &[Entry], left: &LeftSets, matched: &mut HashSet<Vec<u8>>)
 /// `DUPLICATE_MARKINGS_DIFFER` from the two sorted files.
 fn count_differences(left: Sorted<'_, Member>, right: Sorted<'_, Member>) -> Result<i64> {
     let mut left_sets = LeftSets::default();
-    let mut sets = Sets::new(left)?;
-    while let Some(records) = sets.next_set()? {
-        left_sets.add(&records);
+    let mut left = sets(left);
+    while let Some(records) = left.next_set()? {
+        left_sets.add(&entries(records));
     }
     let mut matched: HashSet<Vec<u8>> = HashSet::new();
     let mut differ = 0;
-    let mut sets = Sets::new(right)?;
-    while let Some(records) = sets.next_set()? {
+    let mut right = sets(right);
+    while let Some(records) = right.next_set()? {
+        let records = entries(records);
         if records.len() > 1 {
             match_set(&records, &left_sets, &mut matched);
         }

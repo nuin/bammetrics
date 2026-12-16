@@ -1,0 +1,9 @@
+## argv
+GatherVcfs
+I=tests/data/vcf_gather/c1.vcf
+O=OUT/all.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: OUT/all.txt: Output format type is not set, or could not be inferred from the output path. If a path was used, does it have a valid VCF extension (.vcf, .vcf.gz, .vcf.bgz, .bcf)?

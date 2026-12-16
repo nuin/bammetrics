@@ -166,6 +166,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: Some(collector),
+    status: None,
 };
 
 /// The parsed options.
@@ -345,6 +346,7 @@ impl Report {
                     MetricsOutput::from_rows(&self.error_summaries, None),
                 ),
             ],
+            status: 0,
         }
     }
 }

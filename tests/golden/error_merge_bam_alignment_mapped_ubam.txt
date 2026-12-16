@@ -1,0 +1,11 @@
+## argv
+MergeBamAlignment
+UNMAPPED_BAM=tests/data/merge_alignment/ubam_mapped.sam
+ALIGNED_BAM=tests/data/merge_alignment/aligned.bam
+R=tests/data/merge_alignment/ref.fa
+O=OUT/merged.bam
+## exit
+1
+## stdout
+## stderr
+bammetrics: UNMAPPED_BAM contains mapped reads.  If you would like to use this file as the UNMAPPED_BAM, first revert it using RevertSam.

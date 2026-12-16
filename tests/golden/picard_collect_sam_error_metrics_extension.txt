@@ -1,0 +1,36 @@
+## argv
+CollectSamErrorMetrics
+I=tests/data/oxog.bam
+R=tests/data/validate_sam/w31/ref_100k.fa
+O=OUT/x
+ERROR_METRICS=null
+ERROR_METRICS=ERROR
+ERROR_METRICS=ERROR:READ_DIRECTION
+FILE_EXTENSION=.txt
+## exit
+0
+## stdout
+## stderr
+## file x.error_by_all.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectSamErrorMetrics INPUT=tests/data/oxog.bam REFERENCE_SEQUENCE=tests/data/validate_sam/w31/ref_100k.fa OUTPUT=OUT/x ERROR_METRICS=null ERROR_METRICS=ERROR ERROR_METRICS=ERROR:READ_DIRECTION FILE_EXTENSION=.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.SamErrorMetric.BaseErrorMetric
+ERROR_BASES	Q_SCORE	COVARIATE	TOTAL_BASES
+179	18	all	11391
+
+
+## file x.error_by_read_direction.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectSamErrorMetrics INPUT=tests/data/oxog.bam REFERENCE_SEQUENCE=tests/data/validate_sam/w31/ref_100k.fa OUTPUT=OUT/x ERROR_METRICS=null ERROR_METRICS=ERROR ERROR_METRICS=ERROR:READ_DIRECTION FILE_EXTENSION=.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.SamErrorMetric.BaseErrorMetric
+ERROR_BASES	Q_SCORE	COVARIATE	TOTAL_BASES
+98	18	+	5687
+81	18	-	5704
+
+

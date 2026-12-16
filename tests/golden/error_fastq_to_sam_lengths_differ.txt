@@ -1,0 +1,11 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/x_001.fastq
+F2=tests/data/fastq/single.fastq
+O=OUT/u.bam
+SM=s1
+## exit
+1
+## stdout
+## stderr
+bammetrics: Input paired fastq files must be the same length

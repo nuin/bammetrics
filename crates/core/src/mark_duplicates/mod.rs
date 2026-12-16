@@ -21,13 +21,14 @@
 //!
 //! The rules that decide which record is flagged are in the submodules.
 
-mod build;
+pub mod build;
 pub(crate) mod inputs;
 mod mark;
 mod mates;
-mod md_nm;
-mod read_ends;
-mod write;
+pub(crate) mod md_nm;
+pub mod optical_sets;
+pub mod read_ends;
+pub mod write;
 
 pub(crate) use build::latin1;
 
@@ -510,6 +511,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {

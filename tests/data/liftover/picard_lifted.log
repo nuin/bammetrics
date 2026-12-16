@@ -1,0 +1,17 @@
+INFO	LiftOver	Interval source_gap failed to match chain 1 because intersection length 11 < minMatchSize 19.95 (0.52380955 < 0.95)
+WARNING	LiftOverIntervalList	Liftover failed for s1:995-1015	+	source_gap (len 21)
+INFO	LiftOverIntervalList	s1:995-1015	+	source_gap intersection null (len 21)=>t1:995-1005	+	source_gap(+) using chain 1 ; pct matched 0.52380955
+INFO	LiftOver	Interval gap_18_of_20 failed to match chain 1 because intersection length 18 < minMatchSize 19.0 (0.9 < 0.95)
+WARNING	LiftOverIntervalList	Liftover failed for s1:983-1002	+	gap_18_of_20 (len 20)
+INFO	LiftOverIntervalList	s1:983-1002	+	gap_18_of_20 intersection null (len 20)=>t1:983-1000	+	gap_18_of_20(+) using chain 1 ; pct matched 0.9
+INFO	LiftOver	Interval minus_gap failed to match chain 2 because intersection length 50 < minMatchSize 95.0 (0.5 < 0.95)
+WARNING	LiftOverIntervalList	Liftover failed for s1:4351-4450	+	minus_gap (len 100)
+INFO	LiftOverIntervalList	s1:4351-4450	+	minus_gap intersection null (len 100)=>t2:1601-1650	-	minus_gap(-) using chain 2 ; pct matched 0.5
+WARNING	LiftOverIntervalList	Liftover failed for s2:521-580	+	two_chains (len 60)
+INFO	LiftOverIntervalList	s2:521-580	+	two_chains intersection null (len 60)=>t2:2921-2980	+	two_chains(+) using chain 5 ; pct matched 1.0
+INFO	LiftOverIntervalList	s2:521-580	+	two_chains intersection null (len 60)=>t1:3521-3580	+	two_chains(+) using chain 3 ; pct matched 1.0
+WARNING	LiftOverIntervalList	Liftover failed for s2:2501-2600	+	in_gap (len 100)
+INFO	LiftOverIntervalList	s2:2501-2600	+	in_gap intersection null (len 100)=>null using chain 4
+INFO	LiftOver	Interval below failed to match chain 4 because intersection length 100 < minMatchSize 380.0 (0.25 < 0.95)
+WARNING	LiftOverIntervalList	Liftover failed for s2:2301-2700	+	below (len 400)
+INFO	LiftOverIntervalList	s2:2301-2700	+	below intersection null (len 400)=>t3:401-500	-	below(-) using chain 4 ; pct matched 0.25

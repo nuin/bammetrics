@@ -87,8 +87,36 @@ const CHECKS: &[(&str, Check)] = &[
     (crate::quality_yield_snvq::TOOL.name, |inv| {
         crate::quality_yield_snvq::Options::from_invocation(inv).map(drop)
     }),
+    (crate::quality_yield_flow::TOOL.name, |inv| {
+        crate::quality_yield_flow::Options::from_invocation(inv).map(drop)
+    }),
     (crate::rrbs_metrics::TOOL.name, |inv| {
         crate::rrbs_metrics::Options::from_invocation(inv).map(drop)
+    }),
+    (crate::independent_replicate::TOOL.name, |inv| {
+        crate::independent_replicate::Options::from_invocation(inv).map(drop)
+    }),
+    (crate::check_fingerprint::TOOL.name, |inv| {
+        crate::check_fingerprint::Options::from_invocation_reading(inv, true).map(drop)
+    }),
+    (crate::crosscheck_fingerprints::TOOL.name, |inv| {
+        let opts = crate::crosscheck_fingerprints::Options::from_invocation(inv)?;
+        crate::crosscheck_fingerprints::check_tap(inv, "crosscheck-fingerprints")?;
+        crate::crosscheck_fingerprints::check_threads(opts.threads).map(drop)
+    }),
+    (
+        crate::crosscheck_read_group_fingerprints::TOOL.name,
+        crate::crosscheck_read_group_fingerprints::check_step,
+    ),
+    (crate::extract_fingerprint::TOOL.name, |inv| {
+        crate::extract_fingerprint::Options::from_invocation(inv, false).map(drop)
+    }),
+    (crate::extract_fingerprint::IDENTIFY.name, |inv| {
+        crate::extract_fingerprint::Options::from_invocation(inv, true).map(drop)
+    }),
+    (crate::calculate_fingerprint_metrics::TOOL.name, |inv| {
+        crate::calculate_fingerprint_metrics::Options::from_invocation(inv)?;
+        crate::calculate_fingerprint_metrics::check_tap(inv)
     }),
 ];
 

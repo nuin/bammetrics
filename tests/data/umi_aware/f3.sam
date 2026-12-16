@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:5000
+@RG	ID:rg1	SM:s	LB:L1
+f0	0	chr1	100	60	10M	*	0	0	ACGTACGTAC	??????????	RG:Z:rg1	RX:Z:AAAAA
+f1	0	chr1	300	60	10M	*	0	0	ACGTACGTAC	??????????	RG:Z:rg1	RX:Z:AAAAAA

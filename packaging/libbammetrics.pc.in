@@ -1,0 +1,10 @@
+prefix=@PREFIX@
+libdir=${prefix}/lib
+includedir=${prefix}/include
+
+Name: libbammetrics
+Description: BAMmetrics C library: JSON in, JSON out (schema bammetrics.embed/1)
+Version: @VERSION@
+Libs: -L${libdir} -lbammetrics
+Libs.private: @LIBS_PRIVATE@
+Cflags: -I${includedir}

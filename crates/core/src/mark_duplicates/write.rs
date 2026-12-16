@@ -51,6 +51,7 @@ use super::build::{
 use super::inputs::{self, HeaderTag, SortOrder, base36};
 use super::mark::Marks;
 use super::md_nm::{self, ContigCache};
+use super::optical_sets::{OpticalByLibrary, SetHistograms};
 use super::{Options, TaggingPolicy};
 use crate::bam_raw::{RawRecord, TagValue};
 use crate::bam_writer::{self, BamWriter, Companions};
@@ -222,15 +223,23 @@ pub fn run(opts: &Options, inputs: &[PathBuf], marks: Marks<'_>) -> Result<Metri
     Ok(copier.metrics())
 }
 
-/// `finalizeAndWriteMetrics`.
-fn metrics(rows: BTreeMap<String, Row>, marks: &Marks<'_>) -> MetricsOutput {
+/// `finalizeAndWriteMetrics`: each library row with its optical count, the
+/// halved pair counts and the derived fields (`Row::finish`); the
+/// `CoverageMult` histogram when there is one library; the three set-size
+/// histograms. A histogram with no bin is left out of the file, and with
+/// none at all the file has no histogram section.
+pub fn finalize_metrics(
+    rows: BTreeMap<String, Row>,
+    library_ids: &HashMap<String, i16>,
+    optical_by_library: &OpticalByLibrary,
+    sets: &SetHistograms,
+) -> MetricsOutput {
     let rows: Vec<Row> = rows
         .into_values()
         .map(|mut row| {
-            if let Some(count) = marks
-                .library_ids
+            if let Some(count) = library_ids
                 .get(&row.library)
-                .and_then(|id| marks.optical_by_library.get(id))
+                .and_then(|id| optical_by_library.get(id))
             {
                 row.read_pair_optical_duplicates = *count as i64;
             }
@@ -248,9 +257,9 @@ fn metrics(rows: BTreeMap<String, Row>, marks: &Marks<'_>) -> MetricsOutput {
     }
     let key_label = if series.is_empty() { "set_size" } else { "BIN" };
     for (label, histogram) in [
-        ("all_sets", &marks.all_sets),
-        ("optical_sets", &marks.optical_sets),
-        ("non_optical_sets", &marks.non_optical_sets),
+        ("all_sets", &sets.all_sets),
+        ("optical_sets", &sets.optical_sets),
+        ("non_optical_sets", &sets.non_optical_sets),
     ] {
         series.push(HistogramSeries {
             label: label.to_owned(),
@@ -538,7 +547,13 @@ impl<'d> Copier<'d> {
     /// The metrics of the records copied so far: the whole file after the
     /// last record.
     pub(super) fn metrics(&self) -> MetricsOutput {
-        metrics(self.rows.clone(), &self.marks)
+        let marks = &self.marks;
+        finalize_metrics(
+            self.rows.clone(),
+            &marks.library_ids,
+            &marks.optical_by_library,
+            &marks.sets,
+        )
     }
 
     /// `UmiUtil.setMolecularIdentifier` with an empty assigned UMI.

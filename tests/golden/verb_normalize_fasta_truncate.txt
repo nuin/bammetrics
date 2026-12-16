@@ -1,0 +1,17 @@
+## argv
+normalize-fasta
+tests/data/n_runs.fa
+-o
+OUT/t.fa
+--truncate-sequence-names-at-whitespace
+## exit
+0
+## stdout
+## stderr
+## file t.fa
+>c1
+NNacgtACGTNACGTNNACGTRYKMacgt.NNNNNNNNNNacgtacgtNNNNacgtACGTNNNNNN
+>c2
+NNNNNNNNNNNNNNNNNNNN
+>c3
+ACGTNacgtnACGTnnACGTNNNACGT-*ACGTACGTAC

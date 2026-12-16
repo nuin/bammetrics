@@ -1,0 +1,133 @@
+## argv
+chain
+tests/data/illumina_adapters/ubam.bam
+-o
+OUT/s
++
+mark-illumina-adapters
+--metrics
+OUT/adapters.txt
++
+quality-yield
++
+write
+OUT/marked.bam
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: step 1 (mark-illumina-adapters): 80 records in, 80 out, 0 changed
+bammetrics chain: 3 steps finished, 3 files written
+## file adapters.txt
+## htsjdk.samtools.metrics.StringHeader
+# MarkIlluminaAdapters INPUT=tests/data/illumina_adapters/ubam.bam METRICS=OUT/adapters.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+## HISTOGRAM	java.lang.Integer
+clipped_bases	read_count
+7	2
+11	2
+24	2
+46	2
+55	2
+58	2
+93	2
+100	2
+
+## file marked.bam
+@HD	VN:1.6	SO:queryname
+@SQ	SN:chr1	LN:100000
+@RG	ID:rg1	SM:s1	LB:l1	PL:ILLUMINA	PU:fc1.1
+a00	77	-1	0	RG:Z:rg1
+a00	141	-1	0	RG:Z:rg1
+a01	77	-1	0	RG:Z:rg1
+a01	141	-1	0	RG:Z:rg1
+a02	77	-1	0	RG:Z:rg1
+a02	141	-1	0	RG:Z:rg1
+a03	77	-1	0	RG:Z:rg1
+a03	141	-1	0	RG:Z:rg1
+a04	77	-1	0	RG:Z:rg1
+a04	141	-1	0	RG:Z:rg1
+a05	77	-1	0	RG:Z:rg1
+a05	141	-1	0	RG:Z:rg1
+a06	77	-1	0	RG:Z:rg1
+a06	141	-1	0	RG:Z:rg1
+a07	77	-1	0	RG:Z:rg1
+a07	141	-1	0	RG:Z:rg1
+a08	77	-1	0	RG:Z:rg1
+a08	141	-1	0	RG:Z:rg1
+a09	77	-1	0	RG:Z:rg1
+a09	141	-1	0	RG:Z:rg1
+a10	77	-1	0	RG:Z:rg1
+a10	141	-1	0	RG:Z:rg1
+a11	77	-1	0	RG:Z:rg1
+a11	141	-1	0	RG:Z:rg1
+a12	77	-1	0	RG:Z:rg1	XT:i:77
+a12	141	-1	0	RG:Z:rg1	XT:i:77
+a13	77	-1	0	RG:Z:rg1	XT:i:43
+a13	141	-1	0	RG:Z:rg1	XT:i:43
+a14	77	-1	0	RG:Z:rg1
+a14	141	-1	0	RG:Z:rg1
+a15	77	-1	0	RG:Z:rg1
+a15	141	-1	0	RG:Z:rg1
+a16	77	-1	0	RG:Z:rg1
+a16	141	-1	0	RG:Z:rg1
+a17	77	-1	0	RG:Z:rg1
+a17	141	-1	0	RG:Z:rg1
+a18	77	-1	0	RG:Z:rg1
+a18	141	-1	0	RG:Z:rg1
+a19	77	-1	0	RG:Z:rg1
+a19	141	-1	0	RG:Z:rg1
+a20	77	-1	0	RG:Z:rg1	XT:i:94
+a20	141	-1	0	RG:Z:rg1	XT:i:94
+a21	77	-1	0	RG:Z:rg1	XT:i:1
+a21	141	-1	0	RG:Z:rg1	XT:i:1
+a22	77	-1	0	RG:Z:rg1	XT:i:55
+a22	141	-1	0	RG:Z:rg1	XT:i:55
+a23	77	-1	0	RG:Z:rg1
+a23	141	-1	0	RG:Z:rg1
+a24	77	-1	0	RG:Z:rg1
+a24	141	-1	0	RG:Z:rg1
+a25	77	-1	0	RG:Z:rg1
+a25	141	-1	0	RG:Z:rg1
+a26	77	-1	0	RG:Z:rg1	XT:i:8
+a26	141	-1	0	RG:Z:rg1	XT:i:8
+a27	77	-1	0	RG:Z:rg1
+a27	141	-1	0	RG:Z:rg1
+a28	77	-1	0	RG:Z:rg1
+a28	141	-1	0	RG:Z:rg1
+a29	77	-1	0	RG:Z:rg1	XT:i:46
+a29	141	-1	0	RG:Z:rg1	XT:i:46
+a30	77	-1	0	RG:Z:rg1
+a30	141	-1	0	RG:Z:rg1
+a31	77	-1	0	RG:Z:rg1
+a31	141	-1	0	RG:Z:rg1
+a32	77	-1	0	RG:Z:rg1
+a32	141	-1	0	RG:Z:rg1
+a33	77	-1	0	RG:Z:rg1
+a33	141	-1	0	RG:Z:rg1
+a34	77	-1	0	RG:Z:rg1
+a34	141	-1	0	RG:Z:rg1
+a35	77	-1	0	RG:Z:rg1
+a35	141	-1	0	RG:Z:rg1
+a36	77	-1	0	RG:Z:rg1
+a36	141	-1	0	RG:Z:rg1
+a37	77	-1	0	RG:Z:rg1	XT:i:90
+a37	141	-1	0	RG:Z:rg1	XT:i:90
+a38	77	-1	0	RG:Z:rg1
+a38	141	-1	0	RG:Z:rg1
+a39	77	-1	0	RG:Z:rg1
+a39	141	-1	0	RG:Z:rg1
+## file s.quality_yield_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectQualityYieldMetrics INPUT=tests/data/illumina_adapters/ubam.bam OUTPUT=OUT/s.quality_yield_metrics CHAIN=MarkIlluminaAdapters
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.CollectQualityYieldMetrics$QualityYieldMetrics
+TOTAL_READS	PF_READS	READ_LENGTH	TOTAL_BASES	PF_BASES	Q20_BASES	PF_Q20_BASES	Q30_BASES	PF_Q30_BASES	Q20_EQUIVALENT_YIELD	PF_Q20_EQUIVALENT_YIELD
+80	80	100	8000	8000	5354	5354	2853	2853	9978	9978
+
+

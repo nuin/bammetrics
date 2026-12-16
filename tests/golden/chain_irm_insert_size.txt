@@ -1,0 +1,71 @@
+## argv
+chain
+tests/data/replicates/sets.bam
+-o
+OUT/s
++
+independent-replicate
+--vcf
+tests/data/replicates/sets.vcf
+--matrix-output
+OUT/matrix.txt
++
+insert-size
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: 2 steps finished, 3 files written
+## file matrix.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectIndependentReplicateMetrics INPUT=tests/data/replicates/sets.bam OUTPUT=OUT/s.independent_replicates_metrics VCF=tests/data/replicates/sets.vcf MATRIX_OUTPUT=OUT/matrix.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+## HISTOGRAM	htsjdk.samtools.util.ComparableTuple
+ConfusionUMI	Count	EditDistance
+[AAAA, AAAA]	2	0
+[CCCC, CCGG]	1	2
+
+## file s.independent_replicates_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIndependentReplicateMetrics INPUT=tests/data/replicates/sets.bam OUTPUT=OUT/s.independent_replicates_metrics VCF=tests/data/replicates/sets.vcf MATRIX_OUTPUT=OUT/matrix.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.replicates.IndependentReplicateMetric
+nSites	nThreeAllelesSites	nTotalReads	nDuplicateSets	nExactlyTriple	nExactlyDouble	nReadsInBigSets	nDifferentAllelesBiDups	nReferenceAllelesBiDups	nAlternateAllelesBiDups	nDifferentAllelesTriDups	nMismatchingAllelesBiDups	nReferenceAllelesTriDups	nAlternateAllelesTriDups	nMismatchingAllelesTriDups	nReferenceReads	nAlternateReads	nMismatchingUMIsInDiffBiDups	nMatchingUMIsInDiffBiDups	nMismatchingUMIsInSameBiDups	nMatchingUMIsInSameBiDups	nMismatchingUMIsInCoOrientedBiDups	nMismatchingUMIsInContraOrientedBiDups	nBadBarcodes	nGoodBarcodes	biSiteHeterogeneityRate	triSiteHeterogeneityRate	biSiteHomogeneityRate	triSiteHomogeneityRate	independentReplicationRateFromBiDups	independentReplicationRateFromTriDups	pSameUmiInIndependentBiDup	pSameAlleleWhenMismatchingUmi	independentReplicationRateFromUmi	replicationRateFromReplicateSets
+2	1	23	9	2	6	4	2	2	1	1	0	0	1	0	13	8	1	1	1	1	1	1	1	4	0.4	0.5	0.6	0.5	0.8	0.585786	0.5	0.5	0.333333	0.73913
+
+## HISTOGRAM	java.lang.Byte
+alleleBalance	alleleBalanceCount	diffAllelesCount	sameAllelesCount
+0	0	1	2
+1	0	1	0
+2	0	0	1
+38	1	0	0
+
+## file s.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectInsertSizeMetrics INPUT=tests/data/replicates/sets.bam OUTPUT=OUT/s.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.InsertSizeMetrics
+MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MAX_INSERT_SIZE	MEAN_INSERT_SIZE	STANDARD_DEVIATION	READ_PAIRS	PAIR_ORIENTATION	WIDTH_OF_10_PERCENT	WIDTH_OF_20_PERCENT	WIDTH_OF_30_PERCENT	WIDTH_OF_40_PERCENT	WIDTH_OF_50_PERCENT	WIDTH_OF_60_PERCENT	WIDTH_OF_70_PERCENT	WIDTH_OF_80_PERCENT	WIDTH_OF_90_PERCENT	WIDTH_OF_95_PERCENT	WIDTH_OF_99_PERCENT	SAMPLE	LIBRARY	READ_GROUP
+176	173	3	139	280	170.703704	13.501609	31	FR	3	3	5	7	7	9	9	73	169	209	209			
+
+## HISTOGRAM	java.lang.Integer
+insert_size	All_Reads.fr_count
+139	2
+140	2
+172	2
+173	4
+174	1
+175	3
+176	3
+177	2
+178	2
+179	2
+180	4
+

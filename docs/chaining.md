@@ -52,10 +52,10 @@ A tap or `write` does not change the stream, so the step after it sees the same 
 `in.bam + tap + mark-duplicates + tap + write` gives the first tap the source records and
 the second tap and the writer the marked records.
 
-Every registered tool that reads a BAM is a step at any position, 53 of the 77 (section
-31), but the four named below. The 20 tools that read no BAM (interval, VCF, FASTA and text tools,
-`compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; four of them are
-steps of a chain whose source is a VCF (sections 33 and 34). So is
+Every registered tool that reads a BAM is a step at any position, 53 of the 93 (section
+31), but the four named below. The 36 tools that read no BAM (interval, VCF, FASTA, GFF and text tools,
+`compare-metrics`, `fifo-buffer`) are refused with exit 2 and the reason; twelve of them are
+steps of a chain whose source is a VCF or a BCF (sections 33 to 37). So is
 `build-bam-index`: it names `write --index`, which writes the `.bai` of the BAM a chain
 writes. So is `sam-format-converter` (wave W15): it writes the records it reads in the
 format its name gives, which is what `write out.sam`, `write out.bam` and `write
@@ -674,7 +674,7 @@ run.metrics["insert-size"]          # out/NA12878.insert_size_metrics, parsed
 | `step_table(name)` | A `StepTable` for a verb named in snake or kebab case, by its Picard class or by its function name: `verb`, `role`, `keywords`. An unknown name is a usage error with the closest step |
 | `StepTable::keyword(name)` | One keyword, or the usage error with the closest name. `input` (except on `merge_sam_files`, `gather_bam_files` and `jumping_library`, where it names the further inputs) and `output` of `mark_duplicates` are refused with the reason |
 | `Keyword` | `name`, `long` (the flag it spells), `ty`, `many` (`One`, `Repeated`: one occurrence per item, `Joined`: one comma list) |
-| `step_names()` | The 59 names `step` takes, snake case: the 57 tool verbs in `bammetrics tools` order (53 steps of a BAM stream, 4 of a VCF stream), then `write` and `qc` |
+| `step_names()` | The 76 names `step` takes, snake case: the 74 tool verbs in `bammetrics tools` order (61 steps of a BAM stream, 12 of a VCF stream, `fastq_to_sam` of a FASTQ stream), then `write` and `qc` |
 | `metric_key(chain, step, path)` | The key of a metrics file in `Run.metrics`: the verb, `STREAM.` in front for a tap that does not read the last stream, `.FILE` after it for a further file |
 | `stubs()` | The `bammetrics.pyi` entries: `_StepVerb`, `step`, three `chain` overloads |
 
@@ -1699,6 +1699,7 @@ time and exit code. Then one record per step:
 | `outputs` | Every file it wrote, with its kind and its fingerprint after the write. A `write` step's file is `bam`, `sam` or `cram` by its extension, its companions `index` and `md5` |
 | `status`, `error`, `skipped` | `ok`, `failed`, `stopped` or `not run`; `skipped` is true when the run kept the record of the run before |
 | `started`, `seconds` | The start and wall time of the run that ran the step |
+| `exit` | The exit code the step's tool gave after its files were written (`check-fingerprint` 2 with no valid checks, 1 with the expected sample missing), absent when 0. A run that skips the step under `--resume` exits with it and prints `step N (verb): exit S` |
 
 Then `kept`: each kept stream with its transform's id and its BAM's fingerprint.
 
@@ -1902,7 +1903,8 @@ files and `verdict.json` of `chain_qc_step` equal those of `qc_generic`),
 Every registered tool that reads a BAM runs at any position of a chain: 53 of the 71
 tools at 0.32.0, 53 of the 74 at 0.33.0, whose three new tools are refused as steps with
 their reasons (section 3; docs/07 D224 and D233), 53 of the 77 at 0.34.0, whose three VCF
-tools are refused on a BAM stream (sections 33 and 34). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
+tools are refused on a BAM stream (sections 33 and 34), 53 of the 82 at 0.35.0, whose five
+VCF tools are refused there too (section 34), 53 of the 87 at 0.36.0 (section 35), 53 of the 92 at 0.37.0 (section 36), 53 of the 93 at 0.38.0 (section 37), 56 of the 98 at 0.39.0 (section 38), 57 of the 100 at 0.40.0 (section 39), 59 of the 102 at 0.41.0 (section 40), 61 of the 104 at 0.42.0 (section 41), 62 of the 107 at 0.43.0 (section 42), 64 of the 110 at 0.44.0 (section 43), 67 of the 113 at 0.45.0 (section 44), 67 of the 114 at 0.48.0 (`ValidateSamFile` is refused: it checks a whole file, and a chain writes a BAM with `write` first), 68 of the 115 at 0.50.0 (`CollectSamErrorMetrics` is a materialized step, section 45), 69 of the 117 at 0.51.0 (`CollectQualityYieldMetricsFlow` is a tap and `BaitDesigner` is refused, section 46), 69 of the 120 at 0.52.0 (the three Illumina run-folder tools are refused, section 47), 69 of the 122 at 0.53.0 (the two Illumina barcode tools are refused, section 48). A tool with a stage is a transform, a one-pass tool is a tap, a split tool is a
 split. A tool with neither a stage nor a collector is materialized (docs/07 section
 2.3): it runs on a file that holds the records of its position.
 
@@ -2027,6 +2029,8 @@ copy as if all were held at once. The spill of a tool that sorts on its own
 (decision D198).
 
 ### 31.4 Every tool and its role
+
+The table is the state at 0.32.0. At 0.50.0 18 tools are materialized: `sam-error` (`CollectSamErrorMetrics`) is the 18th (section 45). At 0.51.0 28 tools are taps: `quality-yield-flow` (`CollectQualityYieldMetricsFlow`) is the 28th (section 46).
 
 | Count | Role |
 |---|---|
@@ -2310,7 +2314,7 @@ bammetrics chain calls.vcf.gz variant-calling --dbsnp dbsnp.vcf.gz \
 
 | Step | What it does |
 |---|---|
-| `write [PATH]` | The lines of its position as a VCF (`crates/core/src/vcf_writer.rs`). A name ending in `.gz`, `.gzip`, `.bgz` or `.bgzf`, in any case, is BGZF; a name ending in lower-case `.vcf` is plain text; any other name (`x.bam`, `x.VCF`, `x.vcf.gz.tbi`) exits 2 before the first read, as htsjdk cannot type it; `.bcf` exits 2. `--index` writes the `.tbi` of a BGZF VCF; `--md5` writes `PATH.md5`; `--compression-level` 0 to 9 (default 5). Without a path, `PREFIX.<stream>.vcf.gz` |
+| `write [PATH]` | The lines of its position as a VCF (`crates/core/src/vcf_writer.rs`). A name ending in `.gz`, `.gzip`, `.bgz` or `.bgzf`, in any case, is BGZF; a name ending in lower-case `.vcf` is plain text; a name ending in lower-case `.bcf` is a BCF 2.1 (wave W20, section 37); any other name (`x.bam`, `x.VCF`, `x.BCF`, `x.vcf.gz.tbi`) exits 2 before the first read, as htsjdk cannot type it. `--index` writes the `.tbi` of a BGZF VCF and the tribble `.idx` of a `.vcf` or `.bcf`; `--md5` writes `PATH.md5`; `--compression-level` 0 to 9 (default 5). Without a path, `PREFIX.<stream>.vcf.gz` |
 | `variant-calling` | `CollectVariantCallingMetrics` as a tap: `PREFIX.variant_calling_detail_metrics` and `PREFIX.variant_calling_summary_metrics`. The tool alone reads `INPUT` whole and Picard needs it indexed; the tap reads the stream in its order and needs no index |
 | `genotype-concordance` | `GenotypeConcordance` as a tap: the stream is the call VCF, `--truth-vcf` is read in step with it. `--call-vcf` on the step exits 2. `INTERVALS` still needs both files indexed, as the tool checks |
 
@@ -2332,10 +2336,9 @@ Refused before the first read, exit 2:
 | `chain in.bam write c.vcf.gz` | `step 1 (write): c.vcf.gz names a VCF, and this chain's source is no VCF: its stream holds alignments`; also `.vcf`, `.vcf.bgz`, `.vcf.gzip` and `.vcf.bgzf` in any case (decision D256) |
 | `chain cut.vcf.gz -o r.vcf.gz`, `chain cut.vcf.gz split-vcfs` | `the source cut.vcf.gz is truncated or damaged gzip or BGZF data: it inflates to no BAM, SAM text or VCF header`, for a file that starts with the gzip magic and fails to inflate |
 | `chain calls.vcf -o r.bam` | `-o r.bam names a BAM, SAM or CRAM, and this chain's source is a VCF: its stream holds VCF records` |
-| `chain calls.vcf write r.vcf --index` | the index of a plain VCF is tribble's `.idx`, which this writer does not write (decision D238) |
 | `chain calls.vcf write -` | a VCF is written to a file |
 | `chain calls.vcf ... qc` | qc reads the metrics of the taps of a BAM |
-| `chain notes.txt -o r.vcf` | `-o r.vcf names a VCF, and the source notes.txt is no VCF: its text does not start with #, as a VCF header does`; an empty file `it is empty`, a BCF `it is a BCF, and bammetrics reads VCF text only` |
+| `chain notes.txt -o r.vcf` | `-o r.vcf names a VCF, and the source notes.txt is no VCF: its text does not start with #, as a VCF header does`; an empty file `it is empty`. A BCF 2.1 is a variant source (wave W20); a BCF 2.2 or one in BGZF exits 1 with htsjdk's sentence |
 
 A record the codec or the encoder refuses (an `INFO` key or `FILTER` name with no header
 line, a negative `QUAL`, a sample with more values than keys when the samples are out
@@ -2407,18 +2410,21 @@ Golden records: the 17 of `VCF_WRITER_CASES` on `tests/data/vcf_writer`
 The decision rows D236 to D245 of docs/07 section 7. In short: the variant stream runs
 on an executor of the same shape beside `exec.rs` (no barrier yet); its item is the
 record line, which the writer needs to pass genotypes through as htsjdk does; the
-plain VCF's `.idx` is refused; `-o r.vcf.gz` copies a VCF with no transform; the `.tbi`
+plain VCF's `.idx` was refused until W17, which writes it for `write r.vcf --index`
+(D238 as amended); `-o r.vcf.gz` copies a VCF with no transform; the `.tbi`
 is built from the finished file read back.
 
-## 34. W16: the VCF tools as steps of a variant stream
+## 34. W16 and W17: the VCF tools as steps of a variant stream
 
-`make-sites-only-vcf` is a transform and `split-vcfs` a split of a variant stream;
-`make-vcf-sample-name-map` is no step.
+`make-sites-only-vcf`, `rename-sample-in-vcf`, `update-vcf-sequence-dictionary`,
+`filter-vcf` and `fix-vcf-header` (with `--header`) are transforms and `split-vcfs` a split
+of a variant stream; `make-vcf-sample-name-map` and `gather-vcfs` are no step.
 
 ```bash
 bammetrics chain calls.vcf.gz make-sites-only-vcf -o sites.vcf.gz
 bammetrics chain calls.vcf.gz make-sites-only-vcf --sample S1 split-vcfs --strict false -o out/r
 bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --indel-output i.vcf.gz variant-calling --dbsnp dbsnp.vcf.gz -o out/r
+bammetrics chain calls.vcf.gz fix-vcf-header --header new.vcf filter-vcf --min-gq 20 -o filtered.vcf.gz
 ```
 
 - `make-sites-only-vcf` edits each line as it passes (`stage::variant::VARIANT_TRANSFORMS`,
@@ -2426,6 +2432,14 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
   read the header without sample columns, or with those of `--sample`. It starts no
   segment. `-o`, `--create-index` and `--compression-level` on the step exit 2: the VCF is
   the `write` step's, or the chain's `-o r.vcf.gz`.
+- `update-vcf-sequence-dictionary` is a transform that edits the header and no line
+  (`VARIANT_TRANSFORMS`, stream `dictionary` or `--as NAME`): its `--sequence-dictionary`
+  is read when the chain is prepared, so a bad dictionary exits before the first read. The
+  steps after it read the new `##contig` lines; a `write PATH --index` after it fails, as
+  Picard's index does, on a record whose contig the dictionary lacks or that lies past its
+  length. Its `-o`, `--create-index` and `--compression-level` exit 2 as the other
+  transform's do. It runs under any `--validation-stringency`: the tool lets no key the
+  header lacks through at any level.
 - `split-vcfs` is a sink of the stream at its position (`VARIANT_SPLITS`): the SNP and
   indel VCFs, with a `.tbi` beside each `.vcf.gz`, renamed into place as one set when the
   stream ends. Without `--snp-output` and `--indel-output` they are `PREFIX.snp.vcf.gz`
@@ -2438,6 +2452,13 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
   failure while a split or writer closes its files, after the others finished, leaves
   theirs. Its
   note counts the records `--strict false` dropped.
+- `rename-sample-in-vcf` (W17) is a transform that leaves the stream `renamed`
+  (`--new-sample-name`, `--old-sample-name`). A one-sample stream passes unchanged under
+  the header's new sample column; a stream with no sample gets `GT ./.` in each line. Two
+  or more samples exit 2 before the first read; `-o`, `--create-index` and
+  `--compression-level` on the step exit 2, as for `make-sites-only-vcf`. A name with a
+  tab or a carriage return exits 2 (the next step reads the header back and would see
+  several columns). It runs under any chain `--validation-stringency` (decision D257).
 - `--keep` on a step of a variant stream exits 2: a kept stream is a BAM.
 - After a transform each step but `write` reads the stream as a reader of the transform's
   own file would read it: each line encoded as the writer encodes it, the header and the
@@ -2449,8 +2470,25 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
 - `make-sites-only-vcf` exits 2 under the chain's `--validation-stringency` other than
   `STRICT`: alone the tool writes keys the header lacks there, and the steps after it check
   every key (D254).
-- On a BAM stream all three exit 2 naming the stream's kind; `make-vcf-sample-name-map`
-  exits 2 on either kind: it reads the headers of several files.
+- `filter-vcf` (wave W17) is a transform that leaves the stream `vcf-filtered`: every line
+  kept, its `FILTER` and genotype filters set as `FilterVcf` sets them, the header with the
+  tool's five lines. It exits 2 under the chain's `--validation-stringency` other than
+  `STRICT`, as `make-sites-only-vcf` does, and on `--output`, `--create-index` and
+  `--compression-level`, which belong to the `write` step. The tool's own `.vcf.gz` gets a
+  `.tbi` of the record contigs alone, as Picard's writer, given no dictionary for such a
+  name, writes it; the `.tbi` of a chain's `write` step takes the header's `##contig` lines.
+  The two indexes differ for a header that names a contig with no record; the VCFs are
+  equal.
+- `fix-vcf-header --header FILE` (wave W17) is a transform that leaves the stream
+  `header-fixed`: every line under the header of `--header`, its genotypes moved to the
+  sample order that header names. Without `--header` the tool reads the input twice, a scan
+  for missing keys then the copy, so the step exits 2 before the first read (docs/07 D258).
+  A bare INFO flag the step passes reads back as `FLG=.` in the next step, as a reader of
+  the step's file reads it (D252, D260); the stand-alone tool writes `FLG`.
+- On a BAM stream the six VCF steps exit 2 naming the stream's kind;
+  `make-vcf-sample-name-map` and `gather-vcfs` exit 2 on either kind: the first reads the
+  headers of several files, the second the records of several files, whose BGZF blocks it
+  copies (D259).
 - The manifest records the split's files as kinds `vcf` and `index`; `--resume` skips the
   step when its files and options are unchanged, and runs the transform in front of any
   step that runs.
@@ -2461,5 +2499,420 @@ bammetrics chain calls.vcf.gz split-vcfs --strict false --snp-output s.vcf.gz --
 |---|---|
 | `tests/concordance/test_split_vcfs.py` | every VCF of `variant_vcfs.py` and `types.vcf`, plain and gzip, into plain and `.vcf.gz` outputs: record and header lines equal to Picard's, `.tbi` queries equal, plain files byte for byte; `STRICT` fails both on the same type; every option; 6 error cases; `chain SRC make-sites-only-vcf split-vcfs` equals Picard `SplitVcfs` on `MakeSitesOnlyVcf`'s file |
 | `tests/concordance/test_make_sites_only_vcf.py` | the same inputs with every `SAMPLE` shape (each, all, a missing name, `null`), haploid no-calls, lazy and eager genotypes, 6 error cases; `chain X make-sites-only-vcf -o r.vcf.gz` equals Picard |
+| `tests/concordance/test_update_vcf_sequence_dictionary.py` | every VCF of the corpus and the calls3 shards under every dictionary type (`.dict`, FASTA, SAM, BAM, CRAM, VCF, interval list), the lenient `.dict` reader, `CREATE_INDEX` (`.tbi` queries, `.idx` masked), error parity; `chain X update-vcf-sequence-dictionary -o r.vcf.gz` equals Picard, also after `make-sites-only-vcf` |
 | `tests/concordance/test_make_vcf_sample_name_map.py` | the map byte for byte for relative, absolute, `file://`, repeated and 40 inputs; the duplicate-sample warning; 10 error cases |
+| `tests/concordance/test_filter_vcf.py` | every VCF of `variant_vcfs.py` and `types.vcf`, the calls3 shards and the FilterVcf corners, plain and `.vcf.gz` outputs, default and inventory thresholds, each option: header and record lines equal to Picard's, the `.tbi` equal after inflation with offsets read in the inflated file, the `.idx` equal masked; 20 error cases; `chain X filter-vcf write r.vcf --index` equals Picard byte for byte |
+| `crates/cli/tests/filter_vcf.rs` | `filter-vcf` chained equals staged at the first, a middle and the last position, `.vcf` and `.vcf.gz`; the verb equals the Picard face; a BAM source and the write options refused |
+| `tests/concordance/test_rename_sample_in_vcf.py` | the corpus VCFs and one-sample shards, plain and `.vcf.gz`, every option, the no-sample input, the `.tbi` without `##contig` lines, error parity; `chain X rename-sample-in-vcf` against Picard |
+| `crates/cli/tests/rename_sample_in_vcf.rs` | `rename-sample-in-vcf` chained equals staged at the first, a middle and the last position, `write --index` with `.tbi` and `.idx`; the refusals leave no file |
+| `crates/cli/tests/update_vcf_sequence_dictionary.rs` | `update-vcf-sequence-dictionary` chained equals staged; the dictionary read at prepare; the refusals |
+| `tests/concordance/test_fix_vcf_header.py` | replace and rebuild modes on the corpus, the corner records, a `VCFv4.3` input, gVCF and sites-only inputs, plain and `.vcf.gz`; every `.tbi` by tabix queries, every `.idx` masked; 12 error cases; 3 chains against Picard |
+| `crates/cli/tests/fix_vcf_header.rs` | `fix-vcf-header --header` chained equals staged at the first, a middle and the last position; the `FLG` read-back; rebuild mode and a BAM stream refused |
+| `tests/concordance/test_gather_vcfs.py` | conventional gathers and BGZF block copies of the calls3 shards (block layout and inflated text), `REORDER_INPUT_BY_FIRST_VARIANT`, list files, `file:` inputs, 19 failure cases |
+| `crates/cli/tests/gather_vcfs.rs` | the verb equals the Picard face, failures keep an earlier output, the refusal on both stream kinds |
 | `crates/cli/tests/vcf_tools_chain.rs` | chained equals staged for both steps, `--resume` over a split with the transform in front rerun, a strict split with no file left, the refusals |
+
+## 35. W18: sort, Mendelian violations and zCall as steps of a variant stream
+
+`sort-vcf` and `merge-ped-into-vcf` are transforms and `find-mendelian-violations` a tap
+of a variant stream; `merge-vcfs` and `combine-genotyping-array-vcfs` are no step.
+
+```bash
+bammetrics chain shuffled.vcf.gz sort-vcf -o sorted.vcf.gz
+bammetrics chain trio.vcf.gz filter-vcf --min-dp 25 find-mendelian-violations --trios fam.ped -o r.vcf.gz
+bammetrics chain sample.vcf merge-ped-into-vcf --ped-file z.ped --map-file z.map \
+    --zcall-thresholds-file z.thresholds --zcall-version 1.0 -o zcalled.vcf.gz
+```
+
+- `sort-vcf` sorts the chain's one VCF and leaves the stream `sorted` (or `--as NAME`). It
+  holds every line in the spilling sort (500,000 records or 256 MiB in memory, BGZF level 1
+  runs under the chain's `--tmp-dir`) and hands them on, a batch at a time, when the stream
+  ends (`VariantTransform::finish`, called until it leaves nothing). Records of one place
+  come in Picard's order (docs/07 D275). A second `--input`, `-o`, `--create-index` and
+  `--compression-level` on the step exit 2 (D269). The step takes the chain's `--tmp-dir`
+  as its `TMP_DIR` unless it names its own. The plan prints it as a barrier that holds its
+  records: past `MAX_RECORDS_IN_RAM` or 256 MiB of text it counts runs of 55 bytes per 100
+  bytes of VCF text (a gzip source as 4 bytes of text per byte), measured on the 10,000,000
+  records of the `sort-vcf-10m` memgate input (357,048,320 bytes of runs for 690,332,199
+  bytes of text). At common-pool parallelism over 1 and `MAX_RECORDS_IN_RAM` over 8,192, a run
+  also waits in a plain file until its order is known: min(`MAX_RECORDS_IN_RAM`, records)
+  records at 109 bytes each, which the plan adds. The free-space check counts both in
+  `--tmp-dir`.
+- `find-mendelian-violations` is a tap: `PREFIX.mendelian_violation_metrics`, the rows of
+  the trios of `--trios` judged on the lines at its position. `--vcf-dir` exits 2: the
+  family files depend on the PED and cannot be claimed before the read (D269).
+- `merge-ped-into-vcf` edits each line as it passes and leaves the stream `zcalled`. Its
+  `--ped-file`, `--map-file` and `--zcall-thresholds-file` are read when the step is built
+  and are inputs no step may write; `--create-index` is ignored, `-o` and
+  `--compression-level` exit 2.
+- `merge-vcfs` and `combine-genotyping-array-vcfs` exit 2 on either stream kind: each reads
+  several VCF files.
+- On a BAM stream all five exit 2 naming the stream's kind (`chain_positions.rs`: 53 steps,
+  34 refusals).
+
+### 35.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/sort_vcf.rs` | `sort-vcf` chained equals staged at the first, a middle and the last position, `.vcf` and `.vcf.gz`, with `--max-records-in-ram 50` in the middle; a tap after the sort; the misuses exit 2 before the read |
+| `tests/concordance/test_sort_vcf.py` | 106 cases against Picard: ties of two to five inputs, 600,000 records in one run and in runs of 20,000, `MAX_RECORDS_IN_RAM=2`, 23 error cases, the chain step |
+| `crates/cli/tests/find_mendelian_violations.rs` | the tap chained equals staged at the first, a middle and the last position; `--vcf-dir` refused in a chain |
+| `crates/cli/tests/merge_ped_into_vcf.rs` | the transform chained equals staged; the side files as chain inputs; the refusals |
+| `crates/cli/tests/merge_vcfs.rs`, `combine_genotyping_array_vcfs.rs` | the refusal on both stream kinds |
+
+## 36. W19: `liftover-vcf` as a step of a variant stream
+
+`liftover-vcf` is a transform of a variant stream; `lift-over-interval-list`,
+`extract-sequences`, `normalize-fasta` and `sort-gff` read no BAM and no VCF and are no step
+(docs/07 D282).
+
+```bash
+bammetrics chain calls.vcf.gz + liftover-vcf --chain a_to_b.chain \
+    --reference-sequence b.fa --reject rejected.vcf + write lifted.vcf.gz --index
+bammetrics chain calls.vcf.gz + liftover-vcf --chain a_to_b.chain \
+    --reference-sequence b.fa --reject rejected.vcf --disable-sort + write lifted.vcf
+```
+
+- `liftover-vcf` lifts each line through `--chain` onto the step's `--reference-sequence`
+  (a FASTA with its `.dict`; with a `.fai` one contig is read at a time, the two most recently
+  used held, D285) and leaves the stream `lifted` (or `--as NAME`). It holds the lifted lines in the
+  sort of `sort-vcf` (section 35) and hands them on when the stream ends, a barrier in the
+  plan; under `--disable-sort` it streams them in input order and the plan counts no runs.
+  A `write` or `split-vcfs` step that indexes the stream it leaves, the implicit `write
+  --index` of `-o r.vcf.gz` among them, exits 2 before the first read unless `sort-vcf`
+  sorts the stream again in between.
+- The target is the step's own `--reference-sequence`. The chain's `-R`, and the `-R` of a
+  last bare step, which the short form moves to the chain, exit 2 with a hint (D282).
+- `--reject` is a file of the step: the lines no chain lifted, each with its reason as a
+  filter, written when the stream ends. The manifest records it with kind `reject`, and no
+  other step may write it (`chain/claims.rs`). `--chain` and `--reference-sequence` are
+  inputs no step may write.
+- `-o`, `--input`, `--create-index` and `--compression-level` on the step exit 2, as on
+  `sort-vcf`; the `write` step after it names the VCF and its index.
+- On a BAM stream all five W19 tools exit 2 naming the stream's kind
+  (`chain_positions.rs`: 53 steps, 39 refusals).
+
+### 36.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/liftover_vcf.rs` | `liftover-vcf` chained equals staged at the first, a middle and the last position before `write`, `.vcf` and `.vcf.gz`, the reject file included; the misuses exit 2 before the read; a failed run keeps an earlier output |
+| `tests/concordance/test_liftover_vcf.py` | 67 cases against Picard: `OUTPUT`, `REJECT`, the index and the log lines; ties in runs of 8,000 and 20,000; 20 both-fail cases; the chain step with and without `DISABLE_SORT` |
+| `crates/cli/tests/chain_positions.rs`, `lift_over_interval_list.rs`, `extract_sequences.rs`, `sort_gff.rs` | the four other W19 tools refused as steps |
+
+## 37. W20: a BCF source and `write r.bcf`
+
+A BCF 2.1 (uncompressed, magic `BCF\2\1`, the BCF Picard 3.5.0 reads and writes) is a VCF
+source, and the variant `write` step writes one for a name ending in lower-case `.bcf`
+(docs/07 D302, D309). `VcfFormatConverter` is no step: `write` does what it does (D319).
+
+```bash
+bammetrics chain calls.bcf filter-vcf --min-qd 2 -o filtered.bcf
+bammetrics chain calls.vcf.gz + make-sites-only-vcf + write sites.bcf --index
+bammetrics chain calls.bcf -o calls.vcf.gz        # a BCF to a BGZF VCF with its .tbi
+```
+
+- The source is told by its first bytes: `BCF` is a BCF whatever its name, and a `.bcf` that
+  holds VCF text is read as text (D302). A BCF 2.2 or a BGZF BCF (what bcftools writes) exits 1
+  with htsjdk's sentence when the read starts (D303).
+- Each record is handed on as the line Picard prints for it when it converts the BCF to VCF
+  (`formatVCFDouble` floats, trailing missing values cut, `GT` first then sorted keys), with
+  a side record that keeps each float as stored, each `GQ` uncapped and the raw genotype
+  block (D304). `filter-vcf` reads `QD`, `FS` and `GQ` from it, `liftover-vcf` its
+  `TAGS_TO_REVERSE`, the taps `GQ` (D314); the sort of `sort-vcf` and `liftover-vcf` keeps it
+  in memory and in spill files.
+- `write r.bcf` writes the file Picard writes: a line from a BCF from its stored values while
+  the line still prints them, a line a step changed as Picard's codec reads it (D312).
+  `--index` writes `r.bcf.idx`; `--md5` writes `r.bcf.md5`. `-o r.bcf` adds `write r.bcf`
+  with no index and the prefix `r`. `x.bcf.gz` is BGZF VCF text with its `.tbi`, and
+  `x.BCF` exits 2 (D309).
+- A header with no `##contig` line fails a `.bcf` write before any file is made (D311). A
+  ploidy-0 sample beside called samples is copied into a `.bcf` and fails a VCF write (D305).
+- After `rename-sample-in-vcf`, `write r.bcf` writes what the tool writes on its own: every
+  genotype missing with the keys the BCF held (D315).
+- Manifest 2 records a `.bcf` with kind `vcf` and its `.bcf.idx` with kind `index`, so
+  `--resume` skips a `write r.bcf` whose record matches.
+- `vcf-format-converter` exits 2 on either stream kind, naming `write r.bcf` and `-o r.bcf`
+  (`chain_positions.rs`: 53 steps, 40 refusals).
+
+### 37.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/vcf_chain.rs` (`chain_write_r_bcf`) | `chain calls.vcf -o r.bcf` equals Picard's BCF byte for byte; a BCF source with `--resume` skips the write the second time |
+| `crates/cli/tests/bcf_inputs.rs` | `make-sites-only-vcf` and `rename-sample-in-vcf` before `write r.bcf` chained equal staged, `-o r.bcf` too; the stored floats through `sort-vcf`, `liftover-vcf` and a spill |
+| `tests/concordance/test_bcf_inputs.py` | 54 cases against Picard: every VCF tool on a Picard BCF, a `.bcf` `OUTPUT` per writing tool, bytes equal |
+| `crates/cli/tests/chain_positions.rs` | `vcf-format-converter` refused as a step |
+
+## 38. W22: a FASTQ source, `revert-sam` and the `sam-to-fastq` steps
+
+A chain whose source is named `.fastq`, `.fq`, `.fastq.gz` or `.fq.gz` (any case) is a FASTQ
+chain. Its step 1 is `fastq-to-sam`, which takes every `FastqToSam` option, reads the source as
+`FASTQ` and hands on the unaligned records as the stream `unaligned`. `revert-sam` is a
+transform with the stream `reverted`, and `sam-to-fastq` and `sam-to-fastq-with-tags` write
+FASTQ files from the records at their position.
+
+```bash
+bammetrics chain R1.fastq.gz fastq-to-sam --fastq2 R2.fastq.gz --sample-name S \
+    + quality-yield + mean-quality-by-cycle + base-distribution-by-cycle \
+    + quality-score-distribution + write u.bam
+bammetrics chain aligned.bam revert-sam + sam-to-fastq -o r_1.fastq --second-end-fastq r_2.fastq
+bammetrics chain aligned.bam + sam-to-fastq --output-per-rg --output-dir fq
+```
+
+- A FASTQ source is told by its name: FASTQ and SAM text both start with `@`. A gzip or
+  bgzip FASTQ is read by its first bytes, as `fastq-to-sam` reads it.
+- `fastq-to-sam` sorts in `SORT_ORDER` (queryname by default): a barrier. With
+  `SORT_ORDER=unsorted` it streams the records in file order. The records are those
+  `FastqToSam` writes, so a tap on `unaligned` equals the tool run on the BAM `FastqToSam`
+  wrote, and `write u.bam` writes that BAM's records.
+- `fastq-to-sam` on a stream of alignments exits 2, and so does `fastq-to-sam` at any step but
+  1, and a FASTQ chain whose step 1 is another verb. `qc` in a FASTQ chain exits 2: it reads
+  the coverage of aligned records. `OUTPUT`, `COMPRESSION_LEVEL`, `CREATE_INDEX` and
+  `CREATE_MD5_FILE` on the step exit 2: they belong to `write`.
+- `revert-sam` sorts in its `SORT_ORDER` (queryname by default) when the stream is in another
+  order, and streams when it is already in that order or `SORT_ORDER=unsorted`. Its records
+  equal the tool's (`chain_positions.rs`, first, middle and last). `OUTPUT_BY_READGROUP`,
+  `OUTPUT_MAP`, `SANITIZE`, `MAX_DISCARD_FRACTION` and `KEEP_FIRST_DUPLICATE` exit 2 in a
+  chain, each with a sentence naming `RevertSam`: the first two write a file per read group
+  and the last three read every record before writing one.
+- `sam-to-fastq` and `sam-to-fastq-with-tags` are sinks: `-o` is `FASTQ`, and every option of
+  the tool applies. The files are planned before the read (`FASTQ`, `SECOND_END_FASTQ`,
+  `UNPAIRED_FASTQ`, one name for the files of every read group under `OUTPUT_PER_RG`), each
+  file is claimed against the chain's other files when the step starts, and every file is
+  renamed into place with the others after the last record. The chain's
+  `--validation-stringency` is the step's `VALIDATION_STRINGENCY` (`MATE_NOT_FOUND`).
+- `write r.fastq` (`.fq`, with or without `.gz`) exits 2 naming the `sam-to-fastq` step.
+  `bam-to-bfq` exits 2 at any position: it writes chunks of binary FASTQ from a file.
+- `chain_positions.rs`: 56 steps, 42 refusals (`fastq-to-sam` on a BAM stream among them).
+  Python's `_StepVerb` holds 71 names.
+
+### 38.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/fastq_chain.rs` | a FASTQ chain with the four read-level taps and `write` equals `fastq-to-sam` then each verb, in every sort order, one file and gzip; `mark-duplicates` after it; the `sam-to-fastq` sinks equal the tools' files, per read group too; every refusal with its sentence |
+| `crates/cli/tests/chain_positions.rs` | `revert-sam`, `sam-to-fastq` and `sam-to-fastq-with-tags` at the first, a middle and the last position equal the staged run |
+| `tests/concordance/test_fastq_to_sam.py` | the collector gate: a FASTQ chain against Picard `FastqToSam` then each of the four Picard tools, every cell and the file after the header lines |
+| `crates/cli/tests/golden.rs` (`FASTQ_CHAIN_CASES`) | the chain forms and their refusals |
+
+## 39. W23: `mark-illumina-adapters` as a step
+
+`mark-illumina-adapters` is a transform with the stream `adapters`. It sets `XT:i` on each
+read and writes the adapter histogram to the file its `--metrics` names, so `--metrics` is
+required on the step (`missing --metrics (Picard: METRICS)`, exit 2). The chain writes the
+metrics file; the step takes no `OUTPUT`, `CREATE_INDEX` or `CREATE_MD5_FILE` (`write` does).
+
+```bash
+bammetrics chain unaligned.bam -o out/s mark-illumina-adapters --metrics out/s.adapter_metrics insert-size
+```
+
+- The step streams. It holds at most one paired record, waiting for its mate, so the chain
+  needs no spool and no sort. At the first paired record the header must say
+  `SO:queryname`, as Picard checks it (`Input file must be sorted by queryname`, exit 1,
+  from the step); a stream of unpaired records is not checked.
+- At the threshold call (`PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN`) the record or pair
+  of that call loses its `XT` when its adapter pair is dropped, as in the stand-alone run
+  (docs/07 D371, D372); records after it are marked from the kept pairs.
+- `merge-bam-alignment` is refused at any position, with the reason `reads an unmapped BAM and
+  aligned BAMs together` (D380): it takes two kinds of input at once, and a chain has one
+  stream.
+- `chain_positions.rs`: 57 steps, 43 refusals. `stage::STAGES` holds 16 rows. Python's `_StepVerb` holds 72 names.
+
+### 39.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/mark_illumina_adapters.rs` | the step at the first, a middle and the last position equals the staged run, records and metrics; the usage errors |
+| `crates/cli/tests/chain_positions.rs` | `mark-illumina-adapters` equals the staged run at three positions; `merge-bam-alignment` is refused with its reason |
+| `tests/concordance/test_mark_illumina_adapters.py` | the step of a chain against Picard's `MarkIlluminaAdapters` |
+| `crates/cli/tests/golden.rs` (`MARK_ILLUMINA_ADAPTERS_CASES`) | the chain form and its refusal |
+
+## 40. W24: the mate-CIGAR marking steps
+
+`mark-duplicates-with-mate-cigar` is a streaming transform and `simple-mark-duplicates-with-mate-cigar` a holding barrier. Both leave the stream `marked`, both need a coordinate-sorted stream, and both require `--metrics-file` on the step (`missing --metrics-file (Picard: METRICS_FILE)`, exit 2). The chain writes the metrics file; the step takes no `OUTPUT`, `CREATE_INDEX` or `CREATE_MD5_FILE` (`write` does) and reads the stream only: the chain's source is the one input (a second file is `one source expected, got 2`).
+
+```bash
+bammetrics chain sorted.bam mark-duplicates-with-mate-cigar --metrics-file out/s.dup_metrics insert-size -o out/s
+bammetrics chain sorted.bam simple-mark-duplicates-with-mate-cigar --metrics-file out/s.dup_metrics --as mc insert-size
+```
+
+- A second marking step in one chain names its stream `marked-2`; `--as NAME` renames it, as for `mark-duplicates`. The plan text shows `tap on mc` for a tap that reads the renamed stream.
+- The step checks the stream's coordinate order when its segment starts, after the steps in front have read the source: a queryname or unsorted stream fails with the tool's sentence, exit 1, no file (D400). `--assume-sort-order coordinate` on a step is written into the stream's header before that check, as the stand-alone tool writes it into the first input's header.
+- `mark-duplicates-with-mate-cigar` holds records in its own buffer until each has a result, in input order. Past `--sort-memory` bytes the held records spill, in files of `--block-size` records, under the chain's temporary directory, and the step prints `spilled N held records to the temporary directory` on standard error. The step refuses `--max-records-in-ram` (Picard: `MAX_RECORDS_IN_RAM`) before the first read, exit 2: its buffer is counted in `--sort-memory` bytes. The planner adds no disk estimate for this step: it streams, and how much it holds depends on how far a mate lies from its read (D387). A chain over a BAM whose mates are far apart can fill a disk the plan did not count; `--tmp-dir` moves it.
+- `simple-mark-duplicates-with-mate-cigar` holds the stream in two sorts, the duplicate order and then the coordinate order, each with half of `--sort-memory`. The planner counts both, as for `revert-original-base-qualities-and-add-mate-cigar` (D388): `plan` shows a `barrier` line and the temporary disk of two sorts, and the free-space refusal applies.
+- `chain_positions.rs`: 59 steps, 43 refusals. `stage::STAGES` holds 19 rows. Python's `_StepVerb` holds 74 names.
+
+### 40.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/mark_duplicates_with_mate_cigar.rs` | the step at the first, a middle and the last position equals the staged run, records and metrics; `--as`; the usage errors; a stream that is not coordinate sorted |
+| `crates/cli/tests/simple_mark_duplicates_with_mate_cigar.rs` | the same for the barrier; the plan counts two sorts |
+| `crates/cli/tests/chain_positions.rs` | both steps equal the staged run at three positions |
+| `tests/concordance/test_mark_duplicates_with_mate_cigar.py`, `test_simple_mark_duplicates_with_mate_cigar.py` | the tools against Picard's records, header lines and metrics (139 and 135 cases) |
+| `crates/cli/tests/golden.rs` (`MATE_CIGAR_CASES`) | the chain forms and the errors |
+
+## 41. W25: the UMI-aware marking step and the replicate tap
+
+`umi-aware-mark-duplicates-with-mate-cigar` is a holding barrier and `independent-replicate` a tap.
+
+```bash
+bammetrics chain sorted.bam umi-aware-mark-duplicates-with-mate-cigar --metrics-file out/s.dup_metrics --umi-metrics-file out/s.umi_metrics insert-size -o out/s
+bammetrics chain sorted.bam + independent-replicate --vcf calls.vcf --matrix-output out/s.matrix + insert-size -o out/s
+```
+
+- `umi-aware-mark-duplicates-with-mate-cigar` is `simple-mark-duplicates-with-mate-cigar` with the UMI families: the same barrier (`StageKind::Holds`, stream `marked`), the same two sorts in the plan (D403), the same coordinate check when its segment starts (D400). `--metrics-file` and `--umi-metrics-file` are both required on the step (`missing --umi-metrics-file (Picard: UMI_METRICS_FILE)`, exit 2). The chain writes both files and gives them the chain's `--format` list (D406); the step takes no `OUTPUT`, `CREATE_INDEX` or `CREATE_MD5_FILE`. A second marking step names its stream `marked-2`; `--as NAME` renames it.
+- A record without the UMI tag fails the step (`Read NAME does not contain a UMI with the RX attribute.`), a second library with `N`-free UMIs of another length fails `UMIs of differing lengths were found.`, and a record with no read group fails with a sentence naming the read (D404). The run leaves no metrics file.
+- `independent-replicate` reads the stream once. It needs no index (D409) and refuses a stream whose header lacks `SO:coordinate`: `CollectIndependentReplicateMetrics reads a coordinate-sorted stream: Picard queries it through an index` (D410). A record that starts before the one before it fails naming both. The VCF is an input of the chain that no step may write, and `--matrix-output` is a file of the step.
+- `--stop-after N` on the tap stops the walk after N duplicate sets, counted after the sort, so the tap still reads the whole stream (`stage::tap_limits`, D411). The tap is not a `CollectMultipleMetrics` program and `qc` does not use it.
+- `chain_positions.rs`: 61 steps, 43 refusals. `stage::STAGES` holds 20 rows. Python's `_StepVerb` holds 76 names.
+
+### 41.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/umi_aware_mark_duplicates_with_mate_cigar.rs` | the step at the first, a middle and the last position equals the staged run, records and both metrics files; the plan counts two sorts; the usage errors |
+| `crates/cli/tests/independent_replicate.rs` | the tap equals the stand-alone tool, needs no index, counts sets under `--stop-after`, refuses a queryname stream; the verb's `--sample` |
+| `crates/cli/tests/chain_positions.rs` | both tools equal the staged run at three positions (`OUT.umi_metrics` lands in the run directory) |
+| `tests/concordance/test_umi_aware_mark_duplicates_with_mate_cigar.py`, `test_collect_independent_replicate_metrics.py` | the tools against Picard's records, header lines and metrics (154 and 72 cases) |
+| `crates/cli/tests/golden.rs` (`UMI_AWARE_CASES`, `REPLICATE_CASES`) | the chain forms, the plan and the errors |
+
+## 42. W26: the `check-fingerprint` tap and a tap's exit code
+
+`check-fingerprint` is a tap on a BAM stream. `convert-haplotype-database-to-vcf` and `lift-over-haplotype-map` are not steps.
+
+```bash
+bammetrics chain sample.bam -o out/s + check-fingerprint --genotypes expected.vcf -H map.haplotype_map.txt + insert-size
+bammetrics chain sample.bam -o out/s --resume + check-fingerprint -G expected.vcf -H map.txt --expected-sample-alias NA12878 + insert-size
+```
+
+- `check-fingerprint` reads the stream once (one coordinate pass, no index, D439 and D440). The haplotype map and `--genotypes` load when the collector is built, so a bad map or a dictionary that does not match fails before the first read; the match and both files (`PREFIX.fingerprinting_summary_metrics`, `PREFIX.fingerprinting_detail_metrics`) come at the end. `--genotypes` and `--haplotype-map` are inputs of the chain that no step may write.
+- The tap is not a `CollectMultipleMetrics` program and `qc` does not use it. A stream whose header says `SO:queryname` or `SO:duplicate` fails with htsjdk's `SamLocusIterator cannot operate on a SAM file that is not coordinate sorted.`; a record that starts before the one before it fails naming it (D439).
+- The order of the read-group rows is a hash of the input's file URI. In a chain the URI is the source as typed (`Path.toUri` of it, standard input as `/dev/stdin`), so the same BAM run staged from another path can print the same rows in another order (D441).
+- A tap carries its tool's exit code. The chain exits with the largest tap status when no step failed: CheckFingerprint exits 2 when every `LOD_EXPECTED_SAMPLE` is 0 (both files are written) and 1 when the expected sample is not among the genotypes (no file is written). The summary says `step N (check-fingerprint): exit S`. A step that failed still makes the chain exit 1, and the Python `chain()` raises only for a step that did not finish; `Run.exit_code` holds a tap's status (D438).
+- Manifest 2 records a non-zero status as the step's `exit` (optional, schema `docs/schema/manifest-2.json`), so `--resume` skips the tap and the chain still exits with it (D452).
+- On a VCF stream the step is refused: `CheckFingerprint reads a BAM stream; on a VCF it queries an index: it cannot be a step of this chain` (D442). The two map tools exit 2 with `reads a MAP file and no BAM, and a chain hands on the records of a BAM: it cannot be a step`.
+- `chain_positions.rs`: 62 steps, 45 refusals. `stage::STAGES` holds 20 rows. Python's `_StepVerb` holds 77 names.
+
+### 42.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/check_fingerprint.rs` | the tap equals the stand-alone tool (rows compared as a set when the path hash differs), the status in the chain exit, `--resume` keeping the status, the refusals |
+| `crates/cli/tests/chain_positions.rs` | the tap equals the staged run at three positions; the two map tools are refused |
+| `tests/concordance/test_check_fingerprint.py` | the tool against Picard on the fixtures, the probes, the options and the errors (67 cases) |
+| `tests/concordance/test_check_fingerprint_tier_c.py` | 100 seeded cases through one JVM: exit codes and every cell equal as printed (D444) |
+| `crates/cli/tests/golden.rs` (`FINGERPRINT_CASES`, `HAPLOTYPE_MAP_CASES`) | the chain forms, the plan, the exit code and the errors |
+
+## 43. W27: the crosscheck taps and the cluster refusal
+
+`crosscheck-fingerprints` and `crosscheck-read-group-fingerprints` are taps on a BAM stream. `cluster-crosscheck` is not a step.
+
+```bash
+bammetrics chain sample.bam -o out/s + crosscheck-fingerprints -H map.haplotype_map.txt --crosscheck-by SAMPLE + insert-size
+bammetrics chain sample.bam -o out/s --resume + crosscheck-read-group-fingerprints -H map.txt --crosscheck-samples
+```
+
+- The stream is the tap's one `INPUT`: one coordinate pass, no index, the match and the files at the end (`PREFIX.crosscheck_metrics`, and `MATRIX_OUTPUT` when given). `LEFT_FILE` and `RIGHT_FILE` hold the chain source as typed. The crosscheck of several files is a stand-alone run (D461).
+- Refused before the first read, exit 2: a further `INPUT`, `SECOND_INPUT`, `SECOND_INPUT_INDEX_MAP`, `SECOND_INPUT_SAMPLE_MAP`, `INPUT_SAMPLE_FILE_MAP`, `INPUT_INDEX_MAP` and `REQUIRE_INDEX_FILES=true` (`crosscheck-fingerprints as a chain step reads the chain's stream alone: OPTION names further files; run it on its own`). `--input` belongs to the chain, so the chain grammar refuses it first. `INPUT_SAMPLE_MAP`, `SAMPLE_INDIVIDUAL_MAP`, `CROSSCHECK_BY`, `CROSSCHECK_MODE` and the thresholds are step options. `MATRIX_OUTPUT` is a plain file of the step: no `--format` siblings, and the chain does not read it as a metrics file. The alias refuses `MATRIX_OUTPUT`; with `--crosscheck-samples` or `--crosscheck-libraries` the step's file `PREFIX.crosscheck_metrics` holds the matrix and no metrics file is written (D470).
+- The haplotype map and every map file load when the collector is built, so a bad map, a dictionary that does not match or an `@RG` without `SM` fails before the first read.
+- Neither tool is a `CollectMultipleMetrics` program and `qc` does not use them. They are not `--keep` streams.
+- The exit code is a tap's status (D438): `EXIT_CODE_WHEN_MISMATCH` (default 1) after the files when a pair did not relate as expected, `EXIT_CODE_WHEN_NO_VALID_CHECKS` (default 1) with no file when every LOD is 0. The chain exits with the largest status of its taps when no step failed, the summary says `step N (crosscheck-fingerprints): exit S`, and manifest 2 records the status so `--resume` keeps it (D452). Python's `Run.exit_code` holds it.
+- On a VCF stream both taps are refused: `crosscheck-fingerprints reads a BAM stream in a chain; run it on its own for a VCF INPUT`, with the hint `bammetrics crosscheck-fingerprints calls.vcf -H MAP`.
+- `cluster-crosscheck` reads a `CrosscheckMetric` file, not a BAM. As a step it exits 2 with `reads no BAM, and a chain hands on the records of a BAM: it cannot be a step`.
+- `chain_positions.rs`: 64 steps, 46 refusals. `stage::STAGES` holds 20 rows. Python's `_StepVerb` holds 79 names.
+
+### 43.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/crosscheck_fingerprints.rs` | the tap equals the stand-alone tool (rows compared as a set), the refusals of further files, the VCF stream refusal, the status in the chain exit, the alias against its parent (29 tests) |
+| `crates/cli/tests/chain_positions.rs` | both taps equal the staged run at three positions (rows sorted, the file columns blanked); `cluster-crosscheck` is refused with `no BAM` |
+| `crates/cli/tests/cluster_crosscheck.rs` | the cluster verb and the Picard face, the three sentences, the refusal as a step (10 tests) |
+| `tests/concordance/test_crosscheck_tier_c.py` | 24 row-order configurations, 60 configurations at 1 and 4 threads, 145 cluster runs against Picard (D474) |
+| `crates/cli/tests/golden.rs` (`CROSSCHECK_CASES`, `CROSSCHECK_RG_CASES`, `CLUSTER_CROSSCHECK_CASES`) | the chain forms, the plans, the exit codes and the errors on `tests/data/fingerprint` |
+| `tests/python/test_crosscheck.py`, `tests/python/test_chain.py` | the Python functions equal the verbs, `Run.exit_code`, the step equals the staged run, the cluster step is refused |
+
+## 44. W28: the seeded fingerprint taps
+
+`extract-fingerprint`, `identify-contaminant` and `calculate-fingerprint` are taps on a BAM stream.
+
+```bash
+bammetrics chain sample.bam -R ref.fa -o out/s + extract-fingerprint -H map.haplotype_map.txt --locus-max-reads 50 + insert-size
+bammetrics chain sample.bam -R ref.fa -o out/s --resume + identify-contaminant -H map.txt -C 0.1 --extract-contaminated
+bammetrics chain sample.bam -o out/s + calculate-fingerprint -H map.txt --calculate-by SAMPLE
+```
+
+- Each reads the stream once (one coordinate pass, no index). The haplotype map loads when the collector is built, so a bad map or a dictionary that does not match fails before the first read; the files come at the end (D488).
+- `extract-fingerprint` writes `PREFIX.fingerprint.vcf` and `identify-contaminant` `PREFIX.contaminant.vcf`, each with its index: `.idx` beside a `.vcf`, `.tbi` beside a `.vcf.gz` or `.vcf.bgz`. Manifest 2 records the kinds `vcf` and `index`. A step `-o FILE` names the VCF itself, not a prefix (`-o -` is refused); the Python keyword is `output` (D510). No `.md5` is written and a `.bcf` is refused (D500).
+- The VCF writer reads the chain's reference for its `.fai` and `.dict`, so both VCF taps need the chain's `-R`. Without it prepare exits 2 with `extract-fingerprint as a chain step needs the chain's -R: it writes REF from the reference`. A reference with no `.fai` or `.dict`, a SNP whose alleles both differ from the reference base, a SNP name twice, an `OUTPUT` with no VCF extension and a SNP past its contig fail the step before the first record with Picard's message and `Picard 3.5.0 logs this and exits 0` (D490); a failed tap leaves no VCF.
+- `calculate-fingerprint` writes `PREFIX.fingerprint_metrics`. `SOURCE` holds the chain source as typed through `Path.toUri` (D441), so the same BAM run staged from another path can print the same rows in another order. A further `INPUT` exits 2 before the first read (`calculate-fingerprint as a chain step reads the chain's stream alone: INPUT names further files; run it on its own`); `--input` belongs to the chain, so the chain grammar refuses it first.
+- `--locus-max-reads` above 0 draws a sublist at a locus over the cap from one `Random(42)` per run, so a tap equals a stand-alone run (D498). A negative value exits 1 before the read (D491).
+- A chain whose source is a CRAM runs the three taps on the records the chain decoded; stand-alone, `identify-contaminant` and `calculate-fingerprint` refuse a CRAM `INPUT` (D493).
+- On a VCF stream all three are refused: `extract-fingerprint reads a BAM stream in a chain: a VCF stream holds no reads` (D509).
+- None is a `CollectMultipleMetrics` program, a `qc` source or a `--keep` stream.
+- `chain_positions.rs`: 67 steps, 46 refusals. `stage::STAGES` holds 20 rows. Python's `_StepVerb` holds 82 names (`extract_fingerprint`, `identify_contaminant`, `calculate_fingerprint`).
+
+### 44.1 What equals what
+
+| Test | What it holds |
+|---|---|
+| `crates/cli/tests/extract_fingerprint.rs` | the tap equals the stand-alone tool, the `-R` requirement, the index, no `.md5`, the refusals, the failed tap leaving no VCF (10 tests) |
+| `crates/cli/tests/calculate_fingerprint.rs` | the tap equals the stand-alone tool, the further-`INPUT` refusal, the VCF-stream refusal, the CRAM source (8 tests) |
+| `crates/cli/tests/chain_positions.rs` | the three taps equal the staged run at three positions (VCF records compared as files, `SOURCE` blanked) |
+| `tests/concordance/test_seeded_fingerprint_tier_c.py` | the draw fixture, 250 runs over 50 seeds, planted truth, the metrics branches (D501) |
+| `crates/cli/tests/golden.rs` (`EXTRACT_FINGERPRINT_CASES`, `CALCULATE_FINGERPRINT_CASES`) | the chain forms, the plans and the errors on `tests/data/fingerprint` (27 and 19 forms) |
+| `tests/python/test_seeded_fingerprint.py`, `tests/python/test_chain.py` | the Python functions equal the verbs, the step equals the staged run |
+
+## 45. W33: the `sam-error` materialized step
+
+`sam-error` (`CollectSamErrorMetrics`) walks loci, so it is neither a tap nor a transform. It runs through its own `run` on a file of the stream at its position, as `wgs` and `oxog` do (section 31).
+
+```bash
+bammetrics chain sample.bam -R ref.fa -o out/s + sam-error --error-metrics null --error-metrics ERROR:GC_CONTENT --vcf sites.vcf.gz
+```
+
+- The step takes the chain's `-R` as `REFERENCE_SEQUENCE`. The reference needs its `.fai` and `.dict`.
+- It writes one file per directive, `PREFIX.<head>_by_<stratifier><FILE_EXTENSION>`, 26 files without `--error-metrics`. `sam_error_metrics::planned_files` lists them before the first read, so a clash with another step's file exits 2 (D604).
+- A stream that is not coordinate sorted fails at run time with Picard's `Input BAM must be sorted by coordinate`.
+- `chain_positions.rs`: 68 steps, 47 refusals. The step equals the staged run at the first, a middle and the last position. 18 tools are materialized. Python's `_StepVerb` gains `sam_error`.
+
+## 46. W34: the `quality-yield-flow` tap and the `bait-designer` refusal
+
+`quality-yield-flow` (`CollectQualityYieldMetricsFlow`) is a one-pass tool, so it is a tap: it reads the records of the stream at its position through its collector and writes `PREFIX.quality_yield_flow_metrics`. It is not a `CollectMultipleMetrics` program.
+
+```bash
+bammetrics chain flow.bam -o out/s + quality-yield-flow --include-bq-histogram
+```
+
+- The records must carry `RG` (`PL` `ULTIMA` or `LS454` with `FO`) and a signed `tp` array, as the tool does on its own (D628). A transform in front of the tap (`mark-duplicates`, `sort-sam`) hands on the same tags.
+- `STOP_AFTER`, `--flow-ignore-t0-tag` and `--flow-fill-empty-bins-value` are step options. The step's options are checked before the first read (`tap_options.rs`).
+- `qc` writes the file under the extension `.quality_yield_flow_metrics` (`multiple_metrics.rs` `OTHER_FILES`).
+- `bait-designer` (`BaitDesigner`) reads an interval list and a FASTA and no BAM, so a chain refuses it with `reads a LIST file and no BAM` (D625). Run it on its own: `bammetrics bait-designer targets.interval_list --design-name d -R ref.fa -o out`.
+- `chain_positions.rs`: 69 steps, 48 refusals. The tap equals the staged run at the first, a middle and the last position on `tests/data/flow/flow.bam`. 28 tools are taps. Python's `_StepVerb` holds 84 names.
+
+## 47. W35: the Illumina run-folder tools are refused
+
+`illumina-lane` (`CollectIlluminaLaneMetrics`), `check-illumina-directory` (`CheckIlluminaDirectory`) and `hi-seq-x-pf-fail` (`CollectHiSeqXPfFailMetrics`) read an Illumina run folder (`InterOp/*.bin`, `BaseCalls` with BCL, CBCL, filter and position files) and no BAM, so a chain refuses each of them before the first read with `reads no BAM, and a chain hands on the records of a BAM: it cannot be a step`. The refusal is the `input "DIR"` arm of `not_a_step` in `chain/args.rs` (D672). Run each on its own:
+
+```bash
+bammetrics illumina-lane run_dir --output-prefix s -o out
+bammetrics check-illumina-directory run_dir/Data/Intensities/BaseCalls --read-structure 151T8B8B151T --lanes 1
+bammetrics hi-seq-x-pf-fail run_dir/Data/Intensities/BaseCalls -o out/s --lane 1 --prob-explicit-reads 1
+```
+
+- `chain_positions.rs`: 69 steps, 51 refusals. No stage, tap or materialized step is added: `stage::STAGES` (19 transforms), the taps (28), the splits (4) and the materialized steps (18) are unchanged, and so is Python's `_StepVerb` (84 names).
+- A VCF stream refuses them too, with `<Tool> reads a DIR file of its own: it cannot be a step` and the list of steps a VCF stream takes.
+
+## 48. W36: the Illumina barcode tools are refused
+
+`extract-illumina-barcodes` (`ExtractIlluminaBarcodes`) and `illumina-basecalling` (`CollectIlluminaBasecallingMetrics`) read the `BaseCalls` directory of an Illumina run (BCL or CBCL, filter and position files, and for the second tool the `_barcode.txt` files the first writes) and no BAM, so a chain refuses each of them before the first read with `reads no BAM, and a chain hands on the records of a BAM: it cannot be a step`. The refusal is the `input "DIR"` arm of `not_a_step` in `chain/args.rs` (D712). Run each on its own:
+
+```bash
+bammetrics extract-illumina-barcodes run_dir/Data/Intensities/BaseCalls --read-structure 25T8B25T --lane 1 --barcode-file barcodes.txt --output-dir out -o out/metrics.txt
+bammetrics illumina-basecalling run_dir/Data/Intensities/BaseCalls --lane 1 --read-structure 25T8B25T --input barcodes.txt -o out/lane1_metrics.txt
+```
+
+- `chain_positions.rs`: 69 steps, 53 refusals. No stage, tap or materialized step is added: `stage::STAGES` (19 transforms), the taps (28), the splits (4) and the materialized steps (18) are unchanged, and so is Python's `_StepVerb` (84 names).
+- A VCF stream refuses them too, with `<Tool> reads a DIR file of its own: it cannot be a step` and the list of steps a VCF stream takes.

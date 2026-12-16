@@ -1,0 +1,10 @@
+## argv
+CollectIndependentReplicateMetrics
+I=tests/data/replicates/sets.bam
+V=tests/data/replicates/two.vcf
+O=OUT/irm.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: When sample is null, VCF must have exactly 1 sample. found 2

@@ -1,0 +1,15 @@
+# Files under integrations/ that a tool other than tools/gen_wrappers.py writes
+# (nf-test snapshots). One relative path per line. The generator leaves them alone
+# and the regeneration test skips them.
+nextflow/modules/bammetrics/bammetrics/metrics/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/duplicates/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/sortandedit/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/splitandmerge/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/intervals/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/vcf/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/formats/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/checks/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/chain/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/doctor/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/qc/tests/main.nf.test.snap
+nextflow/modules/bammetrics/bammetrics/report/tests/main.nf.test.snap

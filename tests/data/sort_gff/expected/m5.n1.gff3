@@ -1,0 +1,2 @@
+##gff-version 3.1.25
+c1	src	gene	1	5	.	+	.	Parent=;ID=q

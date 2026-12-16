@@ -1,0 +1,285 @@
+## argv
+check-fingerprint
+tests/data/fingerprint/p1.bam
+-G
+tests/data/fingerprint/people.vcf
+--haplotype-map
+tests/data/fingerprint/map.haplotype_map.txt
+--format
+picard,json
+-o
+OUT/p1
+## exit
+0
+## stdout
+## stderr
+## file p1.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt SUMMARY_OUTPUT=OUT/p1.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/p1.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingDetailMetrics
+READ_GROUP	SAMPLE	SNP	SNP_ALLELES	CHROM	POSITION	EXPECTED_GENOTYPE	OBSERVED_GENOTYPE	LOD	OBS_A	OBS_B
+FC2.1	P1	rs1	Ta	chr1	2427	AA	AA	1.442851	0	7
+FC2.1	P1	rs2	Ga	chr1	10529	GG	GG	4.316087	14	0
+FC2.1	P1	rs4	Ga	chr1	18647	GG	GG	7.171933	22	0
+FC2.1	P1	rs8	Cg	chr1	30923	CG	CG	27.751252	18	9
+FC2.1	P1	rs12	Ct	chr1	35797	TT	TT	2.522214	0	11
+FC2.1	P1	rs14	Ga	chr1	50284	GG	GG	1.903744	7	0
+FC2.1	P1	rs15	Ca	chr1	57950	AC	AC	26.136669	12	8
+FC2.1	P1	rs18	Cg	chr1	62412	CG	CG	20.033965	6	9
+FC2.1	P1	rs20	Gt	chr1	75750	GT	GT	2.799293	1	5
+FC2.1	P1	rs21	Ag	chr1	89899	AA	AA	6.616152	20	0
+FC2.1	P1	rs24	Ga	chr1	96153	AG	AG	11.701714	11	4
+
+
+## file p1.fingerprinting_detail_metrics.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "CheckFingerprint",
+  "sample": "p1",
+  "headers": [
+    "CheckFingerprint INPUT=tests/data/fingerprint/p1.bam GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt SUMMARY_OUTPUT=OUT/p1.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/p1.fingerprinting_detail_metrics",
+    "Started on: <time>"
+  ],
+  "class": "picard.analysis.FingerprintingDetailMetrics",
+  "columns": [
+    "READ_GROUP",
+    "SAMPLE",
+    "SNP",
+    "SNP_ALLELES",
+    "CHROM",
+    "POSITION",
+    "EXPECTED_GENOTYPE",
+    "OBSERVED_GENOTYPE",
+    "LOD",
+    "OBS_A",
+    "OBS_B"
+  ],
+  "types": [
+    "string",
+    "string",
+    "string",
+    "string",
+    "string",
+    "int",
+    "string",
+    "string",
+    "float",
+    "int",
+    "int"
+  ],
+  "metrics": [
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs1",
+      "SNP_ALLELES": "Ta",
+      "CHROM": "chr1",
+      "POSITION": 2427,
+      "EXPECTED_GENOTYPE": "AA",
+      "OBSERVED_GENOTYPE": "AA",
+      "LOD": 1.442851267549893,
+      "OBS_A": 0,
+      "OBS_B": 7
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs2",
+      "SNP_ALLELES": "Ga",
+      "CHROM": "chr1",
+      "POSITION": 10529,
+      "EXPECTED_GENOTYPE": "GG",
+      "OBSERVED_GENOTYPE": "GG",
+      "LOD": 4.316086648590788,
+      "OBS_A": 14,
+      "OBS_B": 0
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs4",
+      "SNP_ALLELES": "Ga",
+      "CHROM": "chr1",
+      "POSITION": 18647,
+      "EXPECTED_GENOTYPE": "GG",
+      "OBSERVED_GENOTYPE": "GG",
+      "LOD": 7.171932766535625,
+      "OBS_A": 22,
+      "OBS_B": 0
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs8",
+      "SNP_ALLELES": "Cg",
+      "CHROM": "chr1",
+      "POSITION": 30923,
+      "EXPECTED_GENOTYPE": "CG",
+      "OBSERVED_GENOTYPE": "CG",
+      "LOD": 27.75125236848199,
+      "OBS_A": 18,
+      "OBS_B": 9
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs12",
+      "SNP_ALLELES": "Ct",
+      "CHROM": "chr1",
+      "POSITION": 35797,
+      "EXPECTED_GENOTYPE": "TT",
+      "OBSERVED_GENOTYPE": "TT",
+      "LOD": 2.5222144611693085,
+      "OBS_A": 0,
+      "OBS_B": 11
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs14",
+      "SNP_ALLELES": "Ga",
+      "CHROM": "chr1",
+      "POSITION": 50284,
+      "EXPECTED_GENOTYPE": "GG",
+      "OBSERVED_GENOTYPE": "GG",
+      "LOD": 1.9037437026967683,
+      "OBS_A": 7,
+      "OBS_B": 0
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs15",
+      "SNP_ALLELES": "Ca",
+      "CHROM": "chr1",
+      "POSITION": 57950,
+      "EXPECTED_GENOTYPE": "AC",
+      "OBSERVED_GENOTYPE": "AC",
+      "LOD": 26.13666894697915,
+      "OBS_A": 12,
+      "OBS_B": 8
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs18",
+      "SNP_ALLELES": "Cg",
+      "CHROM": "chr1",
+      "POSITION": 62412,
+      "EXPECTED_GENOTYPE": "CG",
+      "OBSERVED_GENOTYPE": "CG",
+      "LOD": 20.033964601535274,
+      "OBS_A": 6,
+      "OBS_B": 9
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs20",
+      "SNP_ALLELES": "Gt",
+      "CHROM": "chr1",
+      "POSITION": 75750,
+      "EXPECTED_GENOTYPE": "GT",
+      "OBSERVED_GENOTYPE": "GT",
+      "LOD": 2.7992931693833434,
+      "OBS_A": 1,
+      "OBS_B": 5
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs21",
+      "SNP_ALLELES": "Ag",
+      "CHROM": "chr1",
+      "POSITION": 89899,
+      "EXPECTED_GENOTYPE": "AA",
+      "OBSERVED_GENOTYPE": "AA",
+      "LOD": 6.61615226754642,
+      "OBS_A": 20,
+      "OBS_B": 0
+    },
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "SNP": "rs24",
+      "SNP_ALLELES": "Ga",
+      "CHROM": "chr1",
+      "POSITION": 96153,
+      "EXPECTED_GENOTYPE": "AG",
+      "OBSERVED_GENOTYPE": "AG",
+      "LOD": 11.701714295657606,
+      "OBS_A": 11,
+      "OBS_B": 4
+    }
+  ],
+  "non_finite": [],
+  "histogram": null
+}
+## file p1.fingerprinting_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt SUMMARY_OUTPUT=OUT/p1.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/p1.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingSummaryMetrics
+READ_GROUP	SAMPLE	LL_EXPECTED_SAMPLE	LL_RANDOM_SAMPLE	LOD_EXPECTED_SAMPLE	HAPLOTYPES_WITH_GENOTYPES	HAPLOTYPES_CONFIDENTLY_CHECKED	HAPLOTYPES_CONFIDENTLY_MATCHING	HET_AS_HOM	HOM_AS_HET	HOM_AS_OTHER_HOM
+FC2.1	P1	-5.040697	-9.925535	4.884837	11	6	6	0	0	0
+
+
+## file p1.fingerprinting_summary_metrics.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "CheckFingerprint",
+  "sample": "p1",
+  "headers": [
+    "CheckFingerprint INPUT=tests/data/fingerprint/p1.bam GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt SUMMARY_OUTPUT=OUT/p1.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/p1.fingerprinting_detail_metrics",
+    "Started on: <time>"
+  ],
+  "class": "picard.analysis.FingerprintingSummaryMetrics",
+  "columns": [
+    "READ_GROUP",
+    "SAMPLE",
+    "LL_EXPECTED_SAMPLE",
+    "LL_RANDOM_SAMPLE",
+    "LOD_EXPECTED_SAMPLE",
+    "HAPLOTYPES_WITH_GENOTYPES",
+    "HAPLOTYPES_CONFIDENTLY_CHECKED",
+    "HAPLOTYPES_CONFIDENTLY_MATCHING",
+    "HET_AS_HOM",
+    "HOM_AS_HET",
+    "HOM_AS_OTHER_HOM"
+  ],
+  "types": [
+    "string",
+    "string",
+    "float",
+    "float",
+    "float",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int"
+  ],
+  "metrics": [
+    {
+      "READ_GROUP": "FC2.1",
+      "SAMPLE": "P1",
+      "LL_EXPECTED_SAMPLE": -5.040697313294817,
+      "LL_RANDOM_SAMPLE": -9.925534807514808,
+      "LOD_EXPECTED_SAMPLE": 4.88483749421999,
+      "HAPLOTYPES_WITH_GENOTYPES": 11,
+      "HAPLOTYPES_CONFIDENTLY_CHECKED": 6,
+      "HAPLOTYPES_CONFIDENTLY_MATCHING": 6,
+      "HET_AS_HOM": 0,
+      "HOM_AS_HET": 0,
+      "HOM_AS_OTHER_HOM": 0
+    }
+  ],
+  "non_finite": [],
+  "histogram": null
+}

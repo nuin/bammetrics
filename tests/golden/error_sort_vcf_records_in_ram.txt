@@ -1,0 +1,12 @@
+## argv
+sort-vcf
+tests/data/vcf_sort/shuffled.vcf
+--max-records-in-ram
+0
+-o
+OUT/sorted.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics sort-vcf: java.lang.IllegalArgumentException: maxRecordsInRam must be > 0

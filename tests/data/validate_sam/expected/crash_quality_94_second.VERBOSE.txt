@@ -1,0 +1,1 @@
+ERROR::INVALID_FLAG_PROPER_PAIR:Record 1, Read name a, Proper pair flag should not be set for unpaired read.

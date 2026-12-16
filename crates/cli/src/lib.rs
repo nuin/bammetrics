@@ -166,6 +166,56 @@ fn text_arguments(args: impl Iterator<Item = std::ffi::OsString>) -> error::Resu
         .collect()
 }
 
+/// The registry tool `name` and the arguments its Picard face runs it on:
+/// `picard_args` with the positional files of `CompareSAMs` and the default
+/// `OUTPUT` of `CreateSequenceDictionary`, `BuildBamIndex` and
+/// `CollectIlluminaBasecallingMetrics` spelled out,
+/// as `bammetrics NAME KEY=VALUE ...` takes them. An unknown name is a usage
+/// error.
+pub fn tool_arguments(
+    name: &str,
+    picard_args: &[String],
+) -> error::Result<(&'static registry::Tool, Vec<String>)> {
+    let tool = registry::find(name)
+        .ok_or_else(|| error::Error::Usage(format!("{name} is not a tool of bammetrics")))?;
+    let args = if tool.name == bammetrics_core::compare_sams::TOOL.name {
+        bammetrics_core::compare_sams::picard_arguments(picard_args)?
+    } else if tool.name == create_sequence_dictionary::TOOL.name {
+        create_sequence_dictionary::with_default_output(picard_args)?
+    } else if tool.name == bammetrics_core::build_bam_index::TOOL.name {
+        bammetrics_core::build_bam_index::with_default_output(picard_args)?
+    } else if tool.name == bammetrics_core::illumina_basecalling_metrics::TOOL.name {
+        bammetrics_core::illumina_basecalling_metrics::with_default_output(picard_args)?
+    } else {
+        picard_args.to_vec()
+    };
+    Ok((tool, args))
+}
+
+/// The Picard face of the registry tool `name` on `picard_args`, run as
+/// `bammetrics NAME KEY=VALUE ...` runs it, with nothing printed: the exit
+/// code, the rows and the standard output text come back in the
+/// [`registry::Status`], the log lines go through
+/// [`bammetrics_core::log::note`], and every file is written. An error
+/// gives the command's exit code through [`error::Error::exit_code`].
+pub fn run_tool(name: &str, picard_args: &[String]) -> error::Result<registry::Status> {
+    let (tool, args) = tool_arguments(name, picard_args)?;
+    Ok(tool.call(&args)?)
+}
+
+/// `ValidateSamFile` on the Picard face: the report as it is found, the
+/// error line on standard error under `bammetrics ValidateSamFile: `, and
+/// Picard's exit code as one byte.
+fn validate_sam_face(args: &[String]) -> u8 {
+    let status = bammetrics_core::validate_sam::run_cli(
+        args,
+        &mut std::io::stdout().lock(),
+        &mut std::io::stderr().lock(),
+        "bammetrics ValidateSamFile: ",
+    );
+    u8::try_from(status).unwrap_or(u8::MAX)
+}
+
 /// Dispatch, in the order of docs/05 section 2.1: (1) a Picard class name
 /// runs the Picard face, untouched; (2) a grammar verb (a tool verb,
 /// `collect`, `chain`, `tools`, `presets`, `help`, `completions`, and
@@ -176,6 +226,30 @@ fn text_arguments(args: impl Iterator<Item = std::ffi::OsString>) -> error::Resu
 /// `qc --fail-on` 10 or 11 on a bad verdict, `doctor` 10 on a failed check (`bammetrics help check`).
 pub fn run() -> error::Result<u8> {
     let args = text_arguments(std::env::args_os().skip(1))?;
+    // `--version --json` or `-V --json` (either order) prints the listing's `bammetrics`
+    // member; a first `--json` or a `--version --json` with more is usage.
+    let version_json = |a: &str, b: &str| args.len() >= 2 && args[0] == a && args[1] == b;
+    if ["--version", "-V"]
+        .iter()
+        .any(|v| version_json(v, "--json") || version_json("--json", v))
+    {
+        if args.len() > 2 {
+            return Err(error::VerbError::usage(
+                "--version",
+                "--version --json takes no further argument",
+            )
+            .into());
+        }
+        events::print_stdout(&info::version_object().render());
+        return Ok(0);
+    }
+    if args.first().is_some_and(|word| word == "--json") {
+        return Err(error::VerbError::usage(
+            "--json",
+            "--json is only valid as `--version --json`",
+        )
+        .into());
+    }
     if let Some((name, rest)) = args.split_first() {
         if let Some(tool) = registry::find(name) {
             if let [flag] = rest
@@ -210,26 +284,53 @@ pub fn run() -> error::Result<u8> {
             if tool.name == bammetrics_core::compare_sams::TOOL.name {
                 return Ok(bammetrics_core::compare_sams::run_cli(rest)?);
             }
+            // The log lines on standard error, exit 1 when an interval was rejected.
+            if tool.name == bammetrics_core::lift_over_interval_list::TOOL.name {
+                return Ok(bammetrics_core::lift_over_interval_list::run_cli(rest)?);
+            }
+            // The report streams to standard output or OUTPUT; Picard's exit code
+            // (0 to 3, 1 for a usage error, 255 for an exception).
+            if tool.name == bammetrics_core::validate_sam::TOOL.name {
+                return Ok(validate_sam_face(rest));
+            }
             // The outcome on standard error, exit 100 for DEFECTIVE.
             if tool.name == bammetrics_core::check_terminator_block::TOOL.name {
                 return Ok(bammetrics_core::check_terminator_block::run_cli(rest)?);
             }
+            // The log lines on standard error, ./errors.count and exit 1 on a failed check.
+            if tool.name == bammetrics_core::check_illumina_directory::TOOL.name {
+                return Ok(bammetrics_core::check_illumina_directory::run_cli(rest)?);
+            }
+            // Picard's ERROR line and exit 4 when a tile fails while it is read.
+            if tool.name == bammetrics_core::hiseqx_pf_fail_metrics::TOOL.name {
+                return Ok(bammetrics_core::hiseqx_pf_fail_metrics::run_cli(rest)?);
+            }
+            // Picard's ERROR lines and exit 4 when a tile fails; the tile files
+            // and METRICS_FILE only when every tile and the quality check pass.
+            if tool.name == bammetrics_core::extract_illumina_barcodes::TOOL.name {
+                return Ok(bammetrics_core::extract_illumina_barcodes::run_cli(rest)?);
+            }
             // Picard's CreateSequenceDictionary names its .dict when O= is absent;
             // the verb and Python write standard output and rows instead.
             if tool.name == create_sequence_dictionary::TOOL.name {
-                tool.run_cli(&create_sequence_dictionary::with_default_output(rest)?)?;
-                return Ok(0);
+                return Ok(tool.run_cli(&create_sequence_dictionary::with_default_output(rest)?)?);
             }
             // Picard's BuildBamIndex without O= writes into the current directory;
             // the verb and Python put the index beside the BAM.
             if tool.name == bammetrics_core::build_bam_index::TOOL.name {
-                tool.run_cli(&bammetrics_core::build_bam_index::with_default_output(
-                    rest,
-                )?)?;
-                return Ok(0);
+                return Ok(tool.run_cli(
+                    &bammetrics_core::build_bam_index::with_default_output(rest)?,
+                )?);
             }
-            tool.run_cli(rest)?;
-            return Ok(0);
+            // Picard's CollectIlluminaBasecallingMetrics without O= writes
+            // BASECALLS_DIR/LANE<lane>_basecalling_metrics; the verb and Python do not.
+            if tool.name == bammetrics_core::illumina_basecalling_metrics::TOOL.name {
+                return Ok(tool.run_cli(
+                    &bammetrics_core::illumina_basecalling_metrics::with_default_output(rest)?,
+                )?);
+            }
+            // The tool's own exit code (LiftOverHaplotypeMap 101) after its files.
+            return Ok(tool.run_cli(rest)?);
         }
         if let Some(verb) = verbs::find(name) {
             return Ok(verb.run(rest)?);
@@ -247,7 +348,13 @@ pub fn run() -> error::Result<u8> {
             config::VERB => return Ok(config::run(rest)?),
             chain::recipes::LIST_VERB => return Ok(chain::recipes::run_list(rest)?),
             "tools" => {
-                print!("{}", info::tools(&Cli::command()));
+                let (format, _) = info::info_format("tools", rest)?;
+                match format {
+                    info::InfoFormat::Json => {
+                        events::print_stdout(&info::tools_listing().render());
+                    }
+                    info::InfoFormat::Text => print!("{}", info::tools(&Cli::command())),
+                }
                 return Ok(0);
             }
             "presets" => {
@@ -255,7 +362,11 @@ pub fn run() -> error::Result<u8> {
                 return Ok(0);
             }
             "help" => {
-                print!("{}", info::help(Cli::command(), rest)?);
+                let (format, rest) = info::info_format("help", rest)?;
+                match format {
+                    info::InfoFormat::Json => events::print_stdout(&info::help_json(&rest)?),
+                    info::InfoFormat::Text => print!("{}", info::help(Cli::command(), &rest)?),
+                }
                 return Ok(0);
             }
             "completions" => {

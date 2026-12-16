@@ -8,13 +8,14 @@
 
 use std::ffi::OsString;
 use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use noodles::bam;
 
 use crate::alignment_summary::{self, AlignmentSummary};
+use crate::cleanup::AtomicFile;
 use crate::error::{Error, Result};
 use crate::hs_metrics::{self, CaptureMetrics};
 use crate::insert_size::{self, InsertSize};
@@ -284,7 +285,7 @@ pub fn write_files(
     Ok(written)
 }
 
-/// Create `path` and write it.
+/// Create `path` atomically and write it.
 fn write_file(
     path: &Path,
     write: impl FnOnce(&mut BufWriter<File>) -> std::io::Result<()>,
@@ -293,9 +294,13 @@ fn write_file(
         path: path.to_path_buf(),
         source,
     };
-    let mut out = BufWriter::new(File::create(path).map_err(output_error)?);
+    let atomic = AtomicFile::new(path);
+    let mut out = BufWriter::new(atomic.create().map_err(output_error)?);
     write(&mut out).map_err(output_error)?;
-    out.flush().map_err(output_error)
+    let inner = out.into_inner().map_err(|e| output_error(e.into_error()))?;
+    inner.sync_all().map_err(output_error)?;
+    drop(inner);
+    atomic.commit().map_err(output_error)
 }
 
 #[cfg(test)]

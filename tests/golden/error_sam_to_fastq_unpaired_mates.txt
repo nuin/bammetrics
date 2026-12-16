@@ -1,0 +1,11 @@
+## argv
+SamToFastq
+I=tests/data/markdup.bam
+F=OUT/r1.fastq
+F2=OUT/r2.fastq
+INCLUDE_NON_PRIMARY_ALIGNMENTS=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: SAM validation error: ERROR::MATE_NOT_FOUND:Found 2 unpaired mates

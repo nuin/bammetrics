@@ -401,3 +401,107 @@ fn the_set_order_collapses_a_fragment_into_pairs_on_its_strand() {
     assert_eq!(f.set_order(&fragment), Ordering::Equal);
     assert_ne!(f.compare(&fragment), Ordering::Equal);
 }
+
+/// A record for the scoring tests: `flags`, 4 bases at 100 on chr 0, the
+/// given qualities and tags.
+fn scored_record(name: &str, flags: u16, quals: &[u8], tags: &[u8]) -> RawRecord {
+    crate::bam_raw::build(name, flags, 0, 99, &[(4, 0)], quals, tags)
+}
+
+#[test]
+fn of_scored_sum_of_base_qualities() {
+    let libraries = Libraries::default();
+    let quals = [10u8, 15, 30, 40];
+    let record = scored_record("r", 0x1 | 0x40, &quals, b"MCZ50M\0");
+    let key =
+        DuplicateKey::of_scored(&record, &libraries, ScoringStrategy::SumOfBaseQualities).unwrap();
+    // 15 + 30 + 40; the mate's CIGAR adds nothing.
+    assert_eq!(key.score, 85);
+    // The mate's unclipped start: its position 0 here.
+    assert_eq!(key.mate_coordinate, 0);
+    let failed = scored_record("r", 0x1 | 0x40 | 0x200, &quals, b"MCZ50M\0");
+    let key =
+        DuplicateKey::of_scored(&failed, &libraries, ScoringStrategy::SumOfBaseQualities).unwrap();
+    assert_eq!(key.score, 85 - 16384);
+    let missing = scored_record("r", 0, &[0xff; 4], b"");
+    let key =
+        DuplicateKey::of_scored(&missing, &libraries, ScoringStrategy::SumOfBaseQualities).unwrap();
+    assert_eq!(key.score, 0);
+    // An unmapped record with a mapped mate and no `MC` is scored.
+    let unmapped = scored_record("u", 0x1 | 0x4 | 0x80, &quals, b"");
+    let key = DuplicateKey::of_scored(&unmapped, &libraries, ScoringStrategy::SumOfBaseQualities)
+        .unwrap();
+    assert!(!key.unscored);
+    assert_eq!(key.score, 85);
+}
+
+#[test]
+fn of_scored_random() {
+    let libraries = Libraries::default();
+    let record = scored_record("A", 0x1 | 0x40, &[30; 4], b"MCZ20M\0");
+    let mate = scored_record("A", 0x1 | 0x80, &[2; 4], b"MCZ4M\0");
+    let random = |r: &RawRecord| {
+        DuplicateKey::of_scored(r, &libraries, ScoringStrategy::Random)
+            .unwrap()
+            .score
+    };
+    let expected = (crate::java_random::Murmur3::new(1).hash_bytes(b"A") & 0x3FFF) as i16 + 8192;
+    assert_eq!(random(&record), expected);
+    assert_eq!(random(&mate), expected);
+}
+
+#[test]
+fn of_scored_mc_missing_names_read() {
+    let libraries = Libraries::default();
+    let record = scored_record("noMC", 0x1 | 0x40, &[30; 4], b"");
+    for strategy in [
+        ScoringStrategy::SumOfBaseQualities,
+        ScoringStrategy::TotalMappedReferenceLength,
+        ScoringStrategy::Random,
+    ] {
+        let error = DuplicateKey::of_scored(&record, &libraries, strategy).unwrap_err();
+        assert_eq!(error.to_string(), "Mate CIGAR (Tag MC) not found: noMC");
+    }
+    // Under TMRL an unmapped record with a mapped mate and no `MC` fails
+    // where it is scored, naming the strategy for Simple's sort.
+    let unmapped = scored_record("u", 0x1 | 0x4 | 0x80, &[30; 4], b"");
+    let mapped = scored_record("u", 0x1 | 0x8 | 0x40, &[30; 4], b"");
+    let tmrl = ScoringStrategy::TotalMappedReferenceLength;
+    let a = DuplicateKey::of_scored(&unmapped, &libraries, tmrl).unwrap();
+    let b = DuplicateKey::of_scored(&mapped, &libraries, tmrl).unwrap();
+    assert!(a.unscored);
+    let mut scoring = Scoring::naming_strategy();
+    scoring.next(&b).unwrap();
+    // The two ends tie in the file order, so htsjdk scores them.
+    assert_eq!(a.file_order(&b), Ordering::Equal);
+    let error = scoring.next(&a).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "Read u has a mapped mate but no mate cigar (\"MC\") tag, which \
+         DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH needs"
+    );
+    let mut plain = Scoring::default();
+    plain.next(&b).unwrap();
+    assert_eq!(
+        plain.next(&a).unwrap_err().to_string(),
+        "Mate CIGAR (Tag MC) not found: u"
+    );
+}
+
+#[test]
+fn of_is_still_tmrl() {
+    let libraries = Libraries::default();
+    let record = scored_record("r", 0x1 | 0x40 | 0x200, &[40; 4], b"MCZ30M5S\0");
+    let of = DuplicateKey::of(&record, &libraries).unwrap();
+    let scored = DuplicateKey::of_scored(
+        &record,
+        &libraries,
+        ScoringStrategy::TotalMappedReferenceLength,
+    )
+    .unwrap();
+    assert_eq!(of, scored);
+    // 4 + 30, then the QC discount.
+    assert_eq!(of.score, 34 - 16384);
+    let unmapped = scored_record("u", 0x1 | 0x4 | 0x80, &[30; 4], b"");
+    assert!(DuplicateKey::of(&unmapped, &libraries).unwrap().unscored);
+}

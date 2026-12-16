@@ -1,0 +1,18 @@
+## argv
+liftover-vcf
+tests/data/liftover/calls.vcf
+--chain
+tests/data/liftover/chain.txt
+-R
+tests/data/liftover/tgt.fa
+--reject
+OUT/rejected.vcf
+--disable-sort
+--create-index
+-o
+OUT/lifted.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics liftover-vcf: CREATE_INDEX=true and DISABLE_SORT=true are mutually exclusive.

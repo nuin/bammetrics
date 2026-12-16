@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "tests" / "concordance"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 # A stand-in for either tool: `TOOL KEY=VALUE...` copies `I=` (or the file
-# FAKE_PLANTED names, for the side FAKE_PLANT names) to `O=` and FAKE_METRICS
+# FAKE_PLANTED names, for the side FAKE_PLANT names) to `O=` or `F=` and FAKE_METRICS
 # to `M=`. `FAIL=<side>` or `FAIL=both` exits 1 before any copy.
 FAKE_TOOL = '''#!{python}
 import os, shutil, sys
@@ -23,7 +23,9 @@ args = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
 if args.get("FAIL") in (side, "both"):
     sys.exit(1)
 planted = os.environ.get("FAKE_PLANTED") if os.environ.get("FAKE_PLANT") == side else None
-shutil.copy(planted or args["I"], args["O"])
+for key in ("O", "F"):
+    if key in args:
+        shutil.copy(planted or args["I"], args[key])
 if "M" in args:
     shutil.copy(os.environ["FAKE_METRICS"], args["M"])
 '''

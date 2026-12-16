@@ -1,0 +1,11 @@
+## argv
+UmiAwareMarkDuplicatesWithMateCigar
+I=tests/data/umi_aware/d.sam
+O=OUT/marked.bam
+M=OUT/dup.txt
+UMI_METRICS=OUT/umi.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: UMIs of differing lengths were found.

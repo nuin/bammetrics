@@ -1,0 +1,37 @@
+## argv
+illumina-lane
+tests/data/illumina/tileRuns/H7BATADXX
+-o
+OUT
+--output-prefix
+x
+## exit
+0
+## stdout
+## stderr
+## file x.illumina_lane_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIlluminaLaneMetrics RUN_DIRECTORY=tests/data/illumina/tileRuns/H7BATADXX OUTPUT_PREFIX=x OUTPUT_DIRECTORY=OUT
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.IlluminaLaneMetrics
+CLUSTER_DENSITY	LANE
+993597.96782	1
+957767.642058	2
+
+
+## file x.illumina_phasing_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIlluminaLaneMetrics RUN_DIRECTORY=tests/data/illumina/tileRuns/H7BATADXX OUTPUT_PREFIX=x OUTPUT_DIRECTORY=OUT
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.IlluminaPhasingMetrics
+LANE	TYPE_NAME	PHASING_APPLIED	PREPHASING_APPLIED
+1	FIRST	0.065596	0.102128
+1	SECOND	0.096622	0.134981
+2	FIRST	0.070056	0.244101
+2	SECOND	0.098111	0.224081
+
+

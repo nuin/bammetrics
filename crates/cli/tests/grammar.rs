@@ -17,9 +17,20 @@ const IL: &str = "tests/data/targets.interval_list";
 const QY_A: &str = "tests/data/quality_yield_a.txt";
 const QY_B: &str = "tests/data/quality_yield_b.txt";
 const MD: &str = "tests/data/markdup.bam";
+const UMI: &str = "tests/data/umi_aware.bam";
 const ART: &str = "tests/data/artifact.bam";
 const ART_PREFIX: &str = "tests/data/artifact/artifact";
 const OXOG: &str = "tests/data/oxog.bam";
+/// The W31 copy of the reference: its .dict sits beside it.
+const SAM_ERROR_REF: &str = "tests/data/validate_sam/w31/ref_100k.fa";
+const GFF: &str = "tests/data/sort_gff/h.gff3";
+const HAPLOTYPE_MAP: &str = "tests/data/fingerprint/map.haplotype_map.txt";
+const HAPLOTYPE_REF: &str = "tests/data/fingerprint/ref.fa";
+const FQ1: &str = "tests/data/fastq/pair_1.fastq";
+const FQ2: &str = "tests/data/fastq/pair_2.fastq";
+const UBAM: &str = "tests/data/ubam_tags.bam";
+const TRIO: &str = "tests/data/mendelian/trio.vcf.gz";
+const PED: &str = "tests/data/mendelian/families.ped";
 const MT: &str = "tests/data/mt_copy_number.bam";
 const INDEX_DEPTH: &str = "tests/data/index_depth.bam";
 
@@ -78,11 +89,25 @@ fn bodies(dir: &Path) -> BTreeMap<String, String> {
             }
             continue;
         }
-        // A BGZF VCF and its .tbi are bytes: compared as they are.
-        let bytes = fs::read(&path).expect("read");
+        // A BGZF VCF and its .tbi are bytes: compared as they are. A tribble
+        // .idx names its VCF's path and time: those are cut out.
+        let mut bytes = fs::read(&path).expect("read");
+        if path.extension().is_some_and(|e| e == "idx") && bytes.starts_with(b"TIDX") {
+            let uri_end = 12 + bytes[12..].iter().position(|&b| b == 0).expect("a URI");
+            bytes.drain(12..uri_end + 17);
+        }
         let text =
             String::from_utf8(bytes).unwrap_or_else(|binary| format!("{:?}", binary.into_bytes()));
-        let body: Vec<&str> = text.lines().filter(|l| !l.starts_with("# ")).collect();
+        // A fingerprint VCF's `##fileDate` is the time it was written.
+        // A BaitDesigner parameters file prints OUTPUT_DIRECTORY as given.
+        let body: Vec<&str> = text
+            .lines()
+            .filter(|l| {
+                !l.starts_with("# ")
+                    && !l.starts_with("##fileDate=")
+                    && !l.starts_with("OUTPUT_DIRECTORY=")
+            })
+            .collect();
         let name = path
             .file_name()
             .expect("name")
@@ -150,6 +175,12 @@ fn single(out: &str) -> Vec<String> {
 
 fn prefix(out: &str) -> Vec<String> {
     vec![format!("O={out}")]
+}
+
+/// `OUTPUT_DIRECTORY`, made first: Picard writes into it and makes none.
+fn output_directory(out: &str) -> Vec<String> {
+    fs::create_dir_all(out).expect("the output directory");
+    vec![format!("OUTPUT_DIRECTORY={out}")]
 }
 
 /// A tool without an `OUTPUT` option: the Picard face prints, and the
@@ -405,6 +436,38 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: marked,
         },
         Case {
+            verb: "mark-duplicates-with-mate-cigar",
+            class: "MarkDuplicatesWithMateCigar",
+            verb_args: strings(&[MD]),
+            picard_args: strings(&[&format!("I={MD}")]),
+            option: Some(("MINIMUM_DISTANCE", "300")),
+            picard_outputs: marked,
+        },
+        Case {
+            verb: "simple-mark-duplicates-with-mate-cigar",
+            class: "SimpleMarkDuplicatesWithMateCigar",
+            verb_args: strings(&[MD]),
+            picard_args: strings(&[&format!("I={MD}")]),
+            option: Some(("DUPLICATE_SCORING_STRATEGY", "RANDOM")),
+            picard_outputs: marked,
+        },
+        Case {
+            verb: "umi-aware-mark-duplicates-with-mate-cigar",
+            class: "UmiAwareMarkDuplicatesWithMateCigar",
+            verb_args: strings(&[UMI]),
+            picard_args: strings(&[&format!("I={UMI}")]),
+            option: Some(("MAX_EDIT_DISTANCE_TO_JOIN", "2")),
+            picard_outputs: umi_marked,
+        },
+        Case {
+            verb: "mark-illumina-adapters",
+            class: "MarkIlluminaAdapters",
+            verb_args: strings(&["tests/data/illumina_adapters/paired.sam"]),
+            picard_args: strings(&["I=tests/data/illumina_adapters/paired.sam"]),
+            option: Some(("ADAPTER_TRUNCATION_LENGTH", "12")),
+            picard_outputs: marked,
+        },
+        Case {
             verb: "sequencing-artifact",
             class: "CollectSequencingArtifactMetrics",
             verb_args: strings(&[ART, "-R", REF]),
@@ -430,6 +493,15 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_args: strings(&[&format!("I={OXOG}"), &r]),
             option: Some(("CONTEXT_SIZE", "0")),
             picard_outputs: single,
+        },
+        // The reference needs its .dict, which REF lacks.
+        Case {
+            verb: "sam-error",
+            class: "CollectSamErrorMetrics",
+            verb_args: strings(&[OXOG, "-R", SAM_ERROR_REF]),
+            picard_args: strings(&[&format!("I={OXOG}"), &format!("R={SAM_ERROR_REF}")]),
+            option: Some(("MIN_BASE_Q", "10")),
+            picard_outputs: prefix,
         },
         // No OUTPUT option: the Picard face prints, so the Picard side goes to
         // the verb's own `-o` through `no_output`.
@@ -611,6 +683,14 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("SORT_ORDER", "queryname")),
             picard_outputs: sorted_sam,
         },
+        Case {
+            verb: "revert-sam",
+            class: "RevertSam",
+            verb_args: strings(&["tests/data/revert.sam", "--sanitize"]),
+            picard_args: strings(&["I=tests/data/revert.sam", "SANITIZE=true"]),
+            option: Some(("SORT_ORDER", "queryname")),
+            picard_outputs: sorted_sam,
+        },
         // SAM text in, so the files of the directory are SAM text.
         Case {
             verb: "split-sam-by-library",
@@ -627,6 +707,15 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_args: strings(&["I=tests/data/markdup.sam"]),
             option: Some(("SPLIT_TO_N_FILES", "3")),
             picard_outputs: split_directory,
+        },
+        // A directory of gzip files, named by ANALYSIS_DIR on the Picard face.
+        Case {
+            verb: "bam-to-bfq",
+            class: "BamToBfq",
+            verb_args: strings(&["tests/data/markdup.sam", "-F", "x", "--no-paired-run"]),
+            picard_args: strings(&["I=tests/data/markdup.sam", "F=x", "PE=false"]),
+            option: Some(("COMPRESSION_LEVEL", "1")),
+            picard_outputs: analysis_directory,
         },
         // Stored blocks at level 0, so the .md5 of each BAM compares.
         Case {
@@ -673,12 +762,126 @@ fn cases(built: &Built) -> Vec<Case> {
             option: Some(("ALTERNATE_QUALITY_ATTRIBUTE", "XQ")),
             picard_outputs: single,
         },
+        // The legacy key IGNORET0TAG on the Picard face, the new-syntax
+        // flag on the verb.
+        Case {
+            verb: "quality-yield-flow",
+            class: "CollectQualityYieldMetricsFlow",
+            verb_args: strings(&["tests/data/flow/flow.bam", "--flow-ignore-t0-tag", "true"]),
+            picard_args: strings(&["I=tests/data/flow/flow.bam", "IGNORET0TAG=true"]),
+            option: Some(("FLOW_FILL_EMPTY_BINS_VALUE", "0.001")),
+            picard_outputs: single,
+        },
         Case {
             verb: "umi-prevalence",
             class: "CollectUmiPrevalenceMetrics",
             verb_args: strings(&["tests/data/umi_prevalence.bam"]),
             picard_args: strings(&["I=tests/data/umi_prevalence.bam"]),
             option: Some(("MINIMUM_BARCODE_BQ", "40")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "independent-replicate",
+            class: "CollectIndependentReplicateMetrics",
+            verb_args: strings(&[
+                "tests/data/replicates/sets.bam",
+                "--vcf",
+                "tests/data/replicates/sets.vcf",
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/replicates/sets.bam",
+                "V=tests/data/replicates/sets.vcf",
+            ]),
+            option: Some(("MINIMUM_GQ", "99")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "crosscheck-fingerprints",
+            class: "CrosscheckFingerprints",
+            verb_args: strings(&[
+                "tests/data/fingerprint/p0.bam",
+                "--haplotype-map",
+                "tests/data/fingerprint/map.haplotype_map.txt",
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/p0.bam",
+                "H=tests/data/fingerprint/map.haplotype_map.txt",
+            ]),
+            option: Some(("LOSS_OF_HET_RATE", "0.25")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "crosscheck-read-group-fingerprints",
+            class: "CrosscheckReadGroupFingerprints",
+            verb_args: strings(&[
+                "tests/data/fingerprint/rg_twin.bam",
+                "--haplotype-map",
+                "tests/data/fingerprint/map.haplotype_map.txt",
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/rg_twin.bam",
+                "H=tests/data/fingerprint/map.haplotype_map.txt",
+            ]),
+            option: Some(("LOSS_OF_HET_RATE", "0.25")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "extract-fingerprint",
+            class: "ExtractFingerprint",
+            verb_args: strings(&[
+                "tests/data/fingerprint/deep.bam",
+                "--haplotype-map",
+                HAPLOTYPE_MAP,
+                "-R",
+                HAPLOTYPE_REF,
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/deep.bam",
+                &format!("H={HAPLOTYPE_MAP}"),
+                &format!("R={HAPLOTYPE_REF}"),
+            ]),
+            option: Some(("LOCUS_MAX_READS", "5")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "identify-contaminant",
+            class: "IdentifyContaminant",
+            verb_args: strings(&[
+                "tests/data/fingerprint/mix_rate.bam",
+                "--haplotype-map",
+                HAPLOTYPE_MAP,
+                "-R",
+                HAPLOTYPE_REF,
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/mix_rate.bam",
+                &format!("H={HAPLOTYPE_MAP}"),
+                &format!("R={HAPLOTYPE_REF}"),
+            ]),
+            option: Some(("CONTAMINATION", "0.2")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "calculate-fingerprint",
+            class: "CalculateFingerprintMetrics",
+            verb_args: strings(&[
+                "tests/data/fingerprint/mix_3rg.bam",
+                "--haplotype-map",
+                HAPLOTYPE_MAP,
+            ]),
+            picard_args: strings(&[
+                "I=tests/data/fingerprint/mix_3rg.bam",
+                &format!("H={HAPLOTYPE_MAP}"),
+            ]),
+            option: Some(("CALCULATE_BY", "SAMPLE")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "cluster-crosscheck",
+            class: "ClusterCrosscheckMetrics",
+            verb_args: strings(&["tests/data/fingerprint/cluster_ties.txt"]),
+            picard_args: strings(&["I=tests/data/fingerprint/cluster_ties.txt"]),
+            option: Some(("LOD_THRESHOLD", "-1")),
             picard_outputs: single,
         },
         // METRICS_FILE_PREFIX is the prefix of the two files.
@@ -735,6 +938,96 @@ fn cases(built: &Built) -> Vec<Case> {
             verb_args: strings(&["tests/data/n_runs.fa"]),
             picard_args: strings(&["I=tests/data/n_runs.fa"]),
             option: Some(("INTERVALS", "tests/data/n_runs.interval_list")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "normalize-fasta",
+            class: "NormalizeFasta",
+            verb_args: strings(&["tests/data/n_runs.fa"]),
+            picard_args: strings(&["I=tests/data/n_runs.fa"]),
+            option: Some(("LINE_LENGTH", "30")),
+            picard_outputs: single,
+        },
+        // A directory of text files, named by OUTPUT_DIRECTORY (O) on the
+        // Picard face.
+        Case {
+            verb: "bait-designer",
+            class: "BaitDesigner",
+            verb_args: strings(&[
+                "tests/data/bait_designer/targets.interval_list",
+                "--design-name",
+                "d",
+                "-R",
+                "tests/data/bait_designer/ref.fa",
+                "--pool-size",
+                "7",
+            ]),
+            picard_args: strings(&[
+                "T=tests/data/bait_designer/targets.interval_list",
+                "DESIGN_NAME=d",
+                "R=tests/data/bait_designer/ref.fa",
+                "POOL_SIZE=7",
+            ]),
+            option: Some(("BAIT_OFFSET", "60")),
+            picard_outputs: single,
+        },
+        // Two metrics files in OUTPUT_DIRECTORY, named by OUTPUT_PREFIX (O)
+        // on the Picard face.
+        Case {
+            verb: "illumina-lane",
+            class: "CollectIlluminaLaneMetrics",
+            verb_args: strings(&[
+                "tests/data/illumina/tileRuns/H7BATADXX",
+                "--output-prefix",
+                "x",
+                "--read-structure",
+                "76T8B76T",
+            ]),
+            picard_args: strings(&[
+                "RUN_DIRECTORY=tests/data/illumina/tileRuns/H7BATADXX",
+                "O=x",
+                "RS=76T8B76T",
+            ]),
+            option: Some(("FILE_EXTENSION", "txt")),
+            picard_outputs: output_directory,
+        },
+        // The barcode list is INPUT, a value flag (--input): the run folder
+        // is the positional argument.
+        Case {
+            verb: "illumina-basecalling",
+            class: "CollectIlluminaBasecallingMetrics",
+            verb_args: strings(&[
+                "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls",
+                "--lane",
+                "1",
+                "--read-structure",
+                "25T8B25T",
+            ]),
+            picard_args: strings(&[
+                "B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls",
+                "L=1",
+                "RS=25T8B25T",
+            ]),
+            option: Some((
+                "INPUT",
+                "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1",
+            )),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "extract-sequences",
+            class: "ExtractSequences",
+            verb_args: strings(&[
+                "--interval-list",
+                "tests/data/extract_sequences.interval_list",
+                "-R",
+                "tests/data/n_runs.fa",
+            ]),
+            picard_args: strings(&[
+                "INTERVAL_LIST=tests/data/extract_sequences.interval_list",
+                "R=tests/data/n_runs.fa",
+            ]),
+            option: Some(("LINE_LENGTH", "30")),
             picard_outputs: single,
         },
         Case {
@@ -832,6 +1125,22 @@ fn cases(built: &Built) -> Vec<Case> {
             picard_outputs: sites_vcf,
         },
         Case {
+            verb: "rename-sample-in-vcf",
+            class: "RenameSampleInVcf",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("NEW_SAMPLE_NAME", "RENAMED")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "update-vcf-sequence-dictionary",
+            class: "UpdateVcfSequenceDictionary",
+            verb_args: strings(&[&built.vcf, "--sequence-dictionary", "tests/data/chr1.dict"]),
+            picard_args: strings(&[&format!("I={}", built.vcf), "SD=tests/data/chr1.dict"]),
+            option: Some(("CREATE_INDEX", "false")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
             verb: "make-vcf-sample-name-map",
             class: "MakeVcfSampleNameMap",
             verb_args: strings(&[&built.vcf]),
@@ -839,7 +1148,133 @@ fn cases(built: &Built) -> Vec<Case> {
             option: None,
             picard_outputs: single,
         },
+        Case {
+            verb: "filter-vcf",
+            class: "FilterVcf",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("MIN_GQ", "10")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "vcf-format-converter",
+            class: "VcfFormatConverter",
+            verb_args: strings(&[&built.vcf, "--require-index", "false"]),
+            picard_args: strings(&[&format!("I={}", built.vcf), "REQUIRE_INDEX=false"]),
+            option: Some(("CREATE_INDEX", "false")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "fix-vcf-header",
+            class: "FixVcfHeader",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("CHECK_FIRST_N_RECORDS", "0")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "gather-vcfs",
+            class: "GatherVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("REORDER_INPUT_BY_FIRST_VARIANT", "true")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "sort-vcf",
+            class: "SortVcf",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("MAX_RECORDS_IN_RAM", "2")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "merge-vcfs",
+            class: "MergeVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            option: Some(("CREATE_INDEX", "false")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "find-mendelian-violations",
+            class: "FindMendelianViolations",
+            verb_args: strings(&[TRIO, "--trios", PED]),
+            picard_args: strings(&[&format!("I={TRIO}"), &format!("TRIOS={PED}")]),
+            option: Some(("MIN_GQ", "20")),
+            picard_outputs: single,
+        },
+        Case {
+            verb: "combine-genotyping-array-vcfs",
+            class: "CombineGenotypingArrayVcfs",
+            verb_args: strings(&[&built.vcf]),
+            picard_args: strings(&[&format!("I={}", built.vcf)]),
+            // The VCF declares no AC, AF or AN, which the tool writes.
+            option: Some(("VALIDATION_STRINGENCY", "LENIENT")),
+            picard_outputs: sites_vcf,
+        },
+        Case {
+            verb: "sort-gff",
+            class: "SortGff",
+            verb_args: strings(&[GFF]),
+            picard_args: strings(&[&format!("I={GFF}")]),
+            option: Some(("nRecordsInMemory", "2")),
+            picard_outputs: gff3,
+        },
+        Case {
+            verb: "convert-haplotype-database-to-vcf",
+            class: "ConvertHaplotypeDatabaseToVcf",
+            verb_args: strings(&[HAPLOTYPE_MAP, "-R", HAPLOTYPE_REF]),
+            picard_args: strings(&[&format!("I={HAPLOTYPE_MAP}"), &format!("R={HAPLOTYPE_REF}")]),
+            option: Some(("COMPRESSION_LEVEL", "1")),
+            picard_outputs: sites_vcf,
+        },
+        // -o is SAM text, so the bodies compare.
+        Case {
+            verb: "fastq-to-sam",
+            class: "FastqToSam",
+            verb_args: strings(&[FQ1, FQ2, "--sample-name", "s1"]),
+            picard_args: strings(&[
+                &format!("FASTQ={FQ1}"),
+                &format!("FASTQ2={FQ2}"),
+                "SAMPLE_NAME=s1",
+            ]),
+            option: Some(("READ_GROUP_NAME", "rg1")),
+            picard_outputs: sorted_sam,
+        },
+        Case {
+            verb: "sam-to-fastq",
+            class: "SamToFastq",
+            verb_args: strings(&[UBAM, "--interleave", "true"]),
+            picard_args: strings(&[&format!("I={UBAM}"), "INTERLEAVE=true"]),
+            option: Some(("READ2_TRIM", "3")),
+            picard_outputs: fastq,
+        },
+        Case {
+            verb: "sam-to-fastq-with-tags",
+            class: "SamToFastqWithTags",
+            verb_args: strings(&[
+                UBAM,
+                "--interleave",
+                "true",
+                "--sequence-tag-group",
+                "CR,UR",
+            ]),
+            picard_args: strings(&[&format!("I={UBAM}"), "INTERLEAVE=true", "STG=CR,UR"]),
+            option: Some(("TAG_GROUP_SEPERATOR", "-")),
+            picard_outputs: fastq,
+        },
     ]
+}
+
+/// `SamToFastq` writes `FASTQ`, which the verb's `-o` names.
+fn fastq(out: &str) -> Vec<String> {
+    vec![format!("F={out}.fastq")]
+}
+
+/// htsjdk's GFF3 writer takes only a GFF3 name.
+fn gff3(out: &str) -> Vec<String> {
+    vec![format!("O={out}.gff3")]
 }
 
 /// `SplitVcfs` has no `OUTPUT`: the verb's `-o PREFIX` names its two files.
@@ -855,6 +1290,12 @@ fn split_vcfs_outputs(out: &str) -> Vec<String> {
 fn split_directory(out: &str) -> Vec<String> {
     fs::create_dir_all(out).expect("split directory");
     vec![format!("O={out}")]
+}
+
+/// `BamToBfq` writes into `ANALYSIS_DIR`, which must exist on the Picard face.
+fn analysis_directory(out: &str) -> Vec<String> {
+    fs::create_dir_all(out).expect("analysis directory");
+    vec![format!("ANALYSIS_DIR={out}")]
 }
 
 /// htsjdk types a VCF output by its name: `O=` takes a `.vcf`.
@@ -878,19 +1319,43 @@ fn named_output(verb: &str) -> Option<&'static str> {
         | "set-nm-and-uq-tags"
         | "add-or-replace-read-groups"
         | "revert-original-base-qualities-and-add-mate-cigar"
+        | "revert-sam"
         | "fix-mate-information"
         | "filter-sam-reads"
-        | "sam-format-converter" => Some("sam"),
+        | "sam-format-converter"
+        | "fastq-to-sam" => Some("sam"),
         "add-comments-to-bam" | "gather-bam-files" | "merge-sam-files" | "reorder-sam" => {
             Some("bam")
         }
-        "make-sites-only-vcf" => Some("vcf"),
+        "make-sites-only-vcf"
+        | "rename-sample-in-vcf"
+        | "update-vcf-sequence-dictionary"
+        | "filter-vcf"
+        | "fix-vcf-header"
+        | "gather-vcfs"
+        | "sort-vcf"
+        | "merge-vcfs"
+        | "combine-genotyping-array-vcfs"
+        | "vcf-format-converter"
+        | "convert-haplotype-database-to-vcf"
+        | "extract-fingerprint"
+        | "identify-contaminant" => Some("vcf"),
+        "sort-gff" => Some("gff3"),
+        "sam-to-fastq" | "sam-to-fastq-with-tags" => Some("fastq"),
         _ => None,
     }
 }
 
 fn marked(out: &str) -> Vec<String> {
     vec![format!("O={out}.bam"), format!("M={out}")]
+}
+
+fn umi_marked(out: &str) -> Vec<String> {
+    vec![
+        format!("O={out}.bam"),
+        format!("M={out}"),
+        format!("UMI_METRICS={out}.umi"),
+    ]
 }
 
 fn sorted_sam(out: &str) -> Vec<String> {
@@ -942,7 +1407,18 @@ fn every_verb_reads_three_spellings_as_the_picard_face_does() {
             let mut args = vec![case.verb.to_owned()];
             args.extend(case.verb_args.iter().cloned());
             args.extend(form.iter().cloned());
-            if matches!(case.verb, "mark-duplicates" | "downsample-sam") {
+            if matches!(
+                case.verb,
+                "mark-duplicates"
+                    | "downsample-sam"
+                    | "mark-illumina-adapters"
+                    | "mark-duplicates-with-mate-cigar"
+                    | "simple-mark-duplicates-with-mate-cigar"
+                    | "umi-aware-mark-duplicates-with-mate-cigar"
+            ) {
+                if case.verb == "umi-aware-mark-duplicates-with-mate-cigar" {
+                    args.extend(["--umi-metrics-file".to_owned(), format!("{out}.umi")]);
+                }
                 args.extend([
                     "-o".to_owned(),
                     format!("{out}.bam"),
@@ -987,20 +1463,54 @@ fn every_registry_tool_is_in_the_matrix() {
     // CheckTerminatorBlock prints on standard error on the Picard face and
     // on standard output on the verb: tests/compare_terminator.rs compares
     // the two.
+    // MergePedIntoVcf needs a PED, a MAP and a thresholds file beside the VCF:
+    // tests/merge_ped_into_vcf.rs compares its spellings.
+    // LiftOverIntervalList needs a chain file and a dictionary beside the list:
+    // tests/lift_over_interval_list.rs compares its spellings.
+    // LiftoverVcf needs a chain, a target FASTA and a reject file:
+    // tests/liftover_vcf.rs compares its spellings.
+    // MergeBamAlignment writes only a BAM or SAM text and reads no INPUT:
+    // tests/merge_bam_alignment.rs compares its spellings.
+    // LiftOverHaplotypeMap needs a chain file and a dictionary beside the map
+    // and exits 101 on the fixture: tests/haplotype_map.rs compares its
+    // spellings.
+    // CheckFingerprint needs a genotypes VCF and a haplotype map and writes
+    // two files under a prefix: tests/check_fingerprint.rs compares its
+    // spellings.
+    // CheckIlluminaDirectory writes no file, logs on standard error and
+    // exits 1 with ./errors.count on a failed check: the golden
+    // CHECK_ILLUMINA_CASES and tests/concordance compare its faces.
+    // CollectHiSeqXPfFailMetrics exits 4 when a tile fails while it is read:
+    // the golden HISEQX_PF_FAIL_CASES and tests/concordance compare its faces.
+    // ExtractIlluminaBarcodes exits 4 when a tile fails and writes its tile
+    // files into BASECALLS_DIR by default: the golden EXTRACT_BARCODES_CASES
+    // and tests/concordance compare its faces.
+    // ValidateSamFile exits 0 to 3 or 255 on both faces and takes no --format
+    // but picard: tests/validate_sam_file.rs compares its spellings.
     let elsewhere = [
         "AccumulateVariantCallingMetrics",
+        "ValidateSamFile",
         "FifoBuffer",
         "BuildBamIndex",
         "IntervalListTools",
         "PositionBasedDownsampleSam",
         "CheckTerminatorBlock",
+        "MergePedIntoVcf",
+        "LiftOverIntervalList",
+        "LiftoverVcf",
+        "MergeBamAlignment",
+        "LiftOverHaplotypeMap",
+        "CheckFingerprint",
+        "CheckIlluminaDirectory",
+        "CollectHiSeqXPfFailMetrics",
+        "ExtractIlluminaBarcodes",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 77);
+    assert_eq!(classes.len(), 122);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

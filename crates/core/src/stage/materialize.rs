@@ -142,6 +142,11 @@ const ROWS: &[MaterializeRow] = &[
         options: |inv| crate::oxog_metrics::Options::from_invocation(inv).map(drop),
         ..row("CollectOxoGMetrics", ".oxog_metrics")
     },
+    // `OUTPUT` is a prefix: each directive adds its suffix and FILE_EXTENSION.
+    MaterializeRow {
+        options: |inv| crate::sam_error_metrics::options::Options::from_invocation(inv).map(drop),
+        ..row("CollectSamErrorMetrics", "")
+    },
     MaterializeRow {
         index: true,
         ..row("BamIndexStats", ".bam_index_stats")

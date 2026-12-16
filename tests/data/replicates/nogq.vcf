@@ -1,0 +1,14 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1,length=1000>
+##FILTER=<ID=q10,Description="low">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="g">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="q">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S
+chr1	200	.	G	A	50	PASS	.	GT:GQ	0/1:.
+chr1	500	.	T	A	50	PASS	.	GT:GQ	0/1:.
+chr1	650	.	G	A	50	PASS	.	GT:GQ	0/1:.
+chr1	720	.	A	C	50	PASS	.	GT:GQ	1/1:.
+chr1	730	.	G	A	50	PASS	.	GT:GQ	0/1:89
+chr1	740	.	C	A	50	q10	.	GT:GQ	0/1:.
+chr1	745	.	G	GA	50	PASS	.	GT:GQ	0/1:.
+chr1	800	.	G	A	50	PASS	.	GT:GQ	0/1:.

@@ -1,0 +1,14 @@
+## argv
+chain
+tests/data/fingerprint/p0.bam
+-o
+OUT/c
++
+cluster-crosscheck
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (cluster-crosscheck): ClusterCrosscheckMetrics reads no BAM, and a chain hands on the records of a BAM: it cannot be a step
+  run it on its own: bammetrics cluster-crosscheck --help
+  the steps: bammetrics chain --help

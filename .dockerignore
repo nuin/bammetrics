@@ -1,0 +1,3 @@
+# The image build context is target/image-build/<arch>, not the repository.
+# These lines keep a build run from the repository root from sending it.
+*

@@ -1,0 +1,7 @@
+/_build/
+/deps/
+/priv/
+/native/bammetrics_nif/target/
+/bammetrics-*.tar
+/bammetrics-*/
+erl_crash.dump

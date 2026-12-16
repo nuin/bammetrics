@@ -179,6 +179,17 @@ picard.sam.DuplicationMetrics	READ_PAIR_DUPLICATES	int	CollectDuplicateMetrics: 
 picard.sam.DuplicationMetrics	READ_PAIR_OPTICAL_DUPLICATES	int	Duplicate pairs within OPTICAL_DUPLICATE_PIXEL_DISTANCE of another pair on the same tile. Found among the pairs of each duplicate set against the pair kept. 0 from CollectDuplicateMetrics, which has no read positions.
 picard.sam.DuplicationMetrics	PERCENT_DUPLICATION	float	Fraction of examined reads that are duplicates, from 0 to 1 (0.25 is 25%): (UNPAIRED_READ_DUPLICATES + 2 x READ_PAIR_DUPLICATES) / (UNPAIRED_READS_EXAMINED + 2 x READ_PAIRS_EXAMINED). 0 when nothing was examined.
 picard.sam.DuplicationMetrics	ESTIMATED_LIBRARY_SIZE	int	Distinct molecules in the library, from the Lander-Waterman equation over the non-optical pairs and the unique pairs (pairs minus duplicates), truncated to a whole number. Empty when there are no pairs or no duplicate pair beyond the optical ones.
+picard.sam.markduplicates.UmiMetrics	LIBRARY	string	Library (@RG LB) of the duplicate sets the row counts, from the first record of each set; empty for a read group without LB.
+picard.sam.markduplicates.UmiMetrics	MEAN_UMI_LENGTH	float	Length of the UMIs without N, dashes left out: set by the first such UMI of the run, so it is 0 for a library whose UMIs all hold an N. Two lengths fail the run.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_UNIQUE_UMIS	int	Distinct UMIs read from the records, UMIs with an upper-case N left out.
+picard.sam.markduplicates.UmiMetrics	INFERRED_UNIQUE_UMIS	int	Distinct UMIs assigned to the UMI families, counted over the records whose own UMI holds no N.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_BASE_ERRORS	int	Sum over the records whose UMI holds no N of the Hamming distance between the UMI read and the one assigned to its family.
+picard.sam.markduplicates.UmiMetrics	DUPLICATE_SETS_IGNORING_UMI	int	Duplicate sets as SimpleMarkDuplicatesWithMateCigar cuts them, before the UMIs split them; unmapped and secondary records are sets of one.
+picard.sam.markduplicates.UmiMetrics	DUPLICATE_SETS_WITH_UMI	int	UMI families: the duplicate sets after each is cut where UMIs are more than MAX_EDIT_DISTANCE_TO_JOIN apart.
+picard.sam.markduplicates.UmiMetrics	OBSERVED_UMI_ENTROPY	float	Entropy of the UMIs read (N-free ones), in base 4: -sum p log p over the distinct UMIs divided by log 4, summed in UMI text order with Kahan compensation.
+picard.sam.markduplicates.UmiMetrics	INFERRED_UMI_ENTROPY	float	The same entropy over the assigned UMIs of the records whose own UMI holds no N.
+picard.sam.markduplicates.UmiMetrics	UMI_BASE_QUALITIES	float	Phred quality of the UMI bases: -10 log10(OBSERVED_BASE_ERRORS / UMI bases, dashes counted), rounded and cut to a Java int: -1 with no error, 0 with no N-free UMI.
+picard.sam.markduplicates.UmiMetrics	PCT_UMI_WITH_N	float	Fraction of the records with a UMI whose UMI holds an upper-case N; ? when no record has a UMI.
 picard.analysis.BaseDistributionByCycleMetrics	READ_END	int	1 for unpaired and first-of-pair records, 2 for second-of-pair records. Secondary and supplementary records are not counted, and PF_READS_ONLY and ALIGNED_READS_ONLY narrow the rest.
 picard.analysis.BaseDistributionByCycleMetrics	CYCLE	int	Sequencing cycle, 1-based, with reverse-strand records flipped. READ_END 2 cycles are numbered after the last READ_END 1 cycle, so the first base of the second read prints as the first read's length plus 1.
 picard.analysis.BaseDistributionByCycleMetrics	PCT_A	float	Percent of the bases at this cycle that are A.
@@ -528,6 +539,8 @@ MarkDuplicates	CoverageMult	float	Expected multiple of today's unique pairs seen
 MarkDuplicates	all_sets	float	Duplicate sets of pairs with this many pairs, over every library. A pair with no duplicate is a set of 1. Only sets of 1 count when READ_NAME_REGEX is null.
 MarkDuplicates	optical_sets	float	Duplicate sets of pairs with this many optical duplicates plus one.
 MarkDuplicates	non_optical_sets	float	Duplicate sets of pairs by set size less their optical duplicates.
+MarkIlluminaAdapters	clipped_bases	int	Histogram key: the bases from the first adapter base to the read end, read length less XT plus one.
+MarkIlluminaAdapters	read_count	float	Records with an XT tag that clips this many bases; the two reads of a pair count apart.
 EstimateLibraryComplexity	duplication_group_count	int	Histogram key: the number of pairs in a duplicate set.
 EstimateLibraryComplexity	*	float	Per library (the label is the library name): number of groups of identical pairs of this size. Size 1 counts pairs with no duplicate, and every size is listed, including those under MIN_GROUP_COUNT that the metrics row leaves out.
 QualityScoreDistribution	QUALITY	int	Histogram key: a Phred base quality.
@@ -750,6 +763,21 @@ CollectQualityYieldMetricsSNVQ	BQ_COUNT	float	Counted bases with this base quali
 CollectQualityYieldMetricsSNVQ	SNVQ_COUNT	float	SNV quality observations with this value.
 CollectQualityYieldMetricsSNVQ	READ_INDEX_MEAN_BQ	float	Mean base quality at this read index, in stored order (a reverse-strand read is not reversed), over every counted record long enough.
 CollectQualityYieldMetricsSNVQ	READ_INDEX_MEAN_SNVQ	float	Mean SNV quality of the observations at this read index.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	TOTAL_READS	int	Records counted: every record with bases, mapped or not; secondary and supplementary records only when their INCLUDE option is set.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_READS	int	Counted records without the QC-fail flag (0x200); each needs a flow platform read group and a tp tag.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	MEAN_PF_READ_NUMBER_OF_FLOWS	int	PF_FLOWS / PF_READS, integer division; 0 without PF reads.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_FLOWS	int	Flows of the PF reads: the length of each read's key under its read group's flow order (FO), to the flow that reads the last base.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_Q20_FLOWS	int	PF flows whose flow quality is 20 or more.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PCT_PF_Q20_FLOWS	float	PF_Q20_FLOWS / PF_FLOWS; 0 without flows.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_Q30_FLOWS	int	PF flows whose flow quality is 30 or more.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PCT_PF_Q30_FLOWS	float	PF_Q30_FLOWS / PF_FLOWS; 0 without flows.
+picard.analysis.CollectQualityYieldMetricsFlow$QualityYieldMetricsFlow	PF_Q20_EQUIVALENT_YIELD	int	The sum of the flow qualities of the PF flows divided by 20, integer division.
+CollectQualityYieldMetricsFlow	KEY	int	Histogram key (INCLUDE_BQ_HISTOGRAM): a flow quality for QUAL_COUNT, a 0-based cycle of 4 flows for the four cycle columns; one column of keys holds both.
+CollectQualityYieldMetricsFlow	QUAL_COUNT	float	PF flows with this flow quality.
+CollectQualityYieldMetricsFlow	MEAN_CYCLE_QUAL	float	Mean over the PF reads of each read's mean flow quality in this cycle (counted from the last cycle on a reverse-strand read).
+CollectQualityYieldMetricsFlow	MEDIAN_CYCLE_QUAL	float	Median of the per-read mean flow qualities of this cycle (SeriesStats).
+CollectQualityYieldMetricsFlow	Q25_CYCLE_QUAL	float	25th percentile of the per-read mean flow qualities of this cycle (SeriesStats).
+CollectQualityYieldMetricsFlow	Q75_CYCLE_QUAL	float	75th percentile of the per-read mean flow qualities of this cycle (SeriesStats).
 CollectUmiPrevalenceMetrics	numUmis	int	Histogram key: the number of distinct BARCODE_TAG strings in one duplicate set (records equal under htsjdk's duplicateSetCompare: library, reference, unclipped 5' end, orientation, mate).
 CollectUmiPrevalenceMetrics	duplicateSets	float	Duplicate sets holding numUmis distinct UMIs, over mapped primary records at or above MINIMUM_MQ with a UMI that pass Picard's inverted BARCODE_BQ filter; each read of a pair is in its own set.
 picard.analysis.RrbsSummaryMetrics	READS_ALIGNED	int	Records not flagged unmapped on a contig SEQUENCE_NAMES allows: secondary, supplementary, duplicate and QC-failed records count, and each end of a pair.
@@ -857,3 +885,223 @@ picard.sam.SamComparisonMetric	DUPLICATE_MARKINGS_DIFFER	int	Pairs of primary re
 picard.sam.SamComparisonMetric	ARE_EQUAL	string	Y when the headers are equal (LENIENT_HEADER leaves out SP, AS, M5, UR and the @PG lines), MISSING_LEFT, MISSING_RIGHT, MAPPINGS_DIFFER, UNMAPPED_LEFT, UNMAPPED_RIGHT and DUPLICATE_MARKINGS_DIFFER are all 0 and the records were compared; else N.
 CompareSAMs	BIN	string	Histogram key under COMPARE_MQ: LEFT,RIGHT, the mapping qualities of one pair of primary records in the left and the right file. Rows are in text order, so 10,3 comes before 2,2.
 CompareSAMs	VALUE	float	Pairs of primary records with the mapping qualities of BIN, whatever their places and flags.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	FAMILY_ID	string	Family ID of the trio, the first field of its PED line.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	MOTHER	string	Sample name of the mother, the maternal ID of the PED line.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	FATHER	string	Sample name of the father, the paternal ID of the PED line.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	OFFSPRING	string	Sample name of the offspring, the individual ID of the PED line.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	OFFSPRING_SEX	string	Sex of the offspring from the PED sex code: Male (1), Female (2), Unknown (any other code).
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_VARIANT_SITES	int	Biallelic SNP sites where the trio passed every filter (calls, qualities, depths, allele balance) and was judged; a het offspring on a haploid region counts here and nowhere else.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_DIPLOID_DENOVO	int	Diploid sites where both parents are hom-ref and the offspring carries the alternate allele.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HOMVAR_HOMVAR_HET	int	Diploid sites where both parents are hom-var and the offspring is het.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HOMREF_HOMVAR_HOM	int	Diploid sites where one parent is hom-ref, the other hom-var, and the offspring is homozygous.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HOM_HET_HOM	int	Diploid sites where one parent is homozygous, the other het, and the offspring is homozygous for the allele neither parent shares.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HAPLOID_DENOVO	int	Haploid sites (a male offspring on X outside the pseudo-autosomal regions, or on Y) where the offspring's alternate allele is absent from the parent it inherits from.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_HAPLOID_OTHER	int	Haploid sites where the offspring is hom-ref and the parent it inherits from carries no reference allele.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	NUM_OTHER	int	Diploid violations of no other type, such as two hom-var parents and a hom-ref offspring.
+picard.vcf.MendelianViolations.MendelianViolationMetrics	TOTAL_MENDELIAN_VIOLATIONS	int	Sum of the seven violation counts.
+picard.analysis.replicates.IndependentReplicateMetric	nSites	int	Heterozygous sites whose reads were merged into the row: every site with reference and alternate evidence, and the last site walked without that check.
+picard.analysis.replicates.IndependentReplicateMetric	nThreeAllelesSites	int	Sites dropped because a read showed a third base; a site that ends the walk with no site after it can count twice, and a run with no duplicate set counts 1.
+picard.analysis.replicates.IndependentReplicateMetric	nTotalReads	int	Reads in the duplicate sets given to the merged sites, sets that miss their site and singletons included.
+picard.analysis.replicates.IndependentReplicateMetric	nDuplicateSets	int	Duplicate sets of two or more reads given to the merged sites.
+picard.analysis.replicates.IndependentReplicateMetric	nExactlyTriple	int	Duplicate sets of exactly three reads.
+picard.analysis.replicates.IndependentReplicateMetric	nExactlyDouble	int	Duplicate sets of exactly two reads.
+picard.analysis.replicates.IndependentReplicateMetric	nReadsInBigSets	int	Reads in duplicate sets of more than three reads.
+picard.analysis.replicates.IndependentReplicateMetric	nDifferentAllelesBiDups	int	Sets of two reads carrying both alleles of the site.
+picard.analysis.replicates.IndependentReplicateMetric	nReferenceAllelesBiDups	int	Sets of two reads carrying only the first allele of the sample's genotype, in GT order.
+picard.analysis.replicates.IndependentReplicateMetric	nAlternateAllelesBiDups	int	Sets of two reads carrying only the second allele of the sample's genotype, in GT order.
+picard.analysis.replicates.IndependentReplicateMetric	nDifferentAllelesTriDups	int	Sets of three reads carrying both alleles of the site.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingAllelesBiDups	int	Sets of two reads with a third base; always 0 in output, since such a set drops its site.
+picard.analysis.replicates.IndependentReplicateMetric	nReferenceAllelesTriDups	int	Sets of three reads carrying only the first genotype allele.
+picard.analysis.replicates.IndependentReplicateMetric	nAlternateAllelesTriDups	int	Sets of three reads carrying only the second genotype allele.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingAllelesTriDups	int	Sets of three reads with a third base; always 0 in output, since such a set drops its site.
+picard.analysis.replicates.IndependentReplicateMetric	nReferenceReads	int	Reads of the merged sites showing the first genotype allele at the site, with base quality above MINIMUM_BQ.
+picard.analysis.replicates.IndependentReplicateMetric	nAlternateReads	int	Reads of the merged sites showing the second genotype allele at the site.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingUMIsInDiffBiDups	int	Sets of two with both alleles whose good UMIs differ.
+picard.analysis.replicates.IndependentReplicateMetric	nMatchingUMIsInDiffBiDups	int	Sets of two with both alleles whose good UMIs are equal.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingUMIsInSameBiDups	int	Sets of two with one allele whose good UMIs differ.
+picard.analysis.replicates.IndependentReplicateMetric	nMatchingUMIsInSameBiDups	int	Sets of two with one allele whose good UMIs are equal.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingUMIsInCoOrientedBiDups	int	Sets of two with good, differing UMIs whose reads are both first of pair (or unpaired) or both second.
+picard.analysis.replicates.IndependentReplicateMetric	nMismatchingUMIsInContraOrientedBiDups	int	Sets of two with good, differing UMIs whose reads are one first and one second of pair.
+picard.analysis.replicates.IndependentReplicateMetric	nBadBarcodes	int	Sets of two in which a read has a BARCODE_BQ quality below MINIMUM_BARCODE_BQ.
+picard.analysis.replicates.IndependentReplicateMetric	nGoodBarcodes	int	Sets of two whose UMI qualities are all at least MINIMUM_BARCODE_BQ (a read without the tag counts as good).
+picard.analysis.replicates.IndependentReplicateMetric	biSiteHeterogeneityRate	float	nDifferentAllelesBiDups over the sets of two with both or one allele.
+picard.analysis.replicates.IndependentReplicateMetric	triSiteHeterogeneityRate	float	nDifferentAllelesTriDups over the sets of three with both or one allele.
+picard.analysis.replicates.IndependentReplicateMetric	biSiteHomogeneityRate	float	1 - biSiteHeterogeneityRate.
+picard.analysis.replicates.IndependentReplicateMetric	triSiteHomogeneityRate	float	1 - triSiteHeterogeneityRate.
+picard.analysis.replicates.IndependentReplicateMetric	independentReplicationRateFromBiDups	float	2 x biSiteHeterogeneityRate: the fraction of sets of two that are independent replicates; can exceed 1.
+picard.analysis.replicates.IndependentReplicateMetric	independentReplicationRateFromTriDups	float	2 x (1 - sqrt(triSiteHomogeneityRate)): the same estimate from sets of three.
+picard.analysis.replicates.IndependentReplicateMetric	pSameUmiInIndependentBiDup	float	nMatchingUMIsInDiffBiDups over the sets of two with both alleles and good UMIs.
+picard.analysis.replicates.IndependentReplicateMetric	pSameAlleleWhenMismatchingUmi	float	nMismatchingUMIsInSameBiDups over the sets of two with good, differing UMIs.
+picard.analysis.replicates.IndependentReplicateMetric	independentReplicationRateFromUmi	float	Sets of two with good, differing UMIs over nExactlyDouble.
+picard.analysis.replicates.IndependentReplicateMetric	replicationRateFromReplicateSets	float	(nExactlyDouble + 2 nExactlyTriple + nReadsInBigSets - (nDuplicateSets - 2 nExactlyDouble)) over nTotalReads, Picard's formula as written.
+CollectIndependentReplicateMetrics	alleleBalance	int	Histogram key: the percent of alternate reads at a merged site, round(100 (alt + 0.5) / (alt + ref + 1)), as a Java byte.
+CollectIndependentReplicateMetrics	alleleBalanceCount	float	Merged sites with this allele balance; the last site walked is not counted.
+CollectIndependentReplicateMetrics	editDistance	int	Histogram key: the Hamming distance of the two UMIs of a set of two with good UMIs, as a Java byte (above 127 it wraps negative).
+CollectIndependentReplicateMetrics	diffAllelesCount	float	Sets of two with both alleles and good UMIs at this distance, over every site walked.
+CollectIndependentReplicateMetrics	sameAllelesCount	float	Sets of two with one allele and good UMIs at this distance, over every site walked.
+CollectIndependentReplicateMetrics	ConfusionUMI	string	MATRIX_OUTPUT key: the two UMIs of a set of two with one allele and good UMIs, [first, second] in the sets' read order.
+CollectIndependentReplicateMetrics	Count	float	Sets of two with this pair of UMIs.
+CollectIndependentReplicateMetrics	EditDistance	float	The Hamming distance of the pair, set when the pair is first seen.
+picard.analysis.FingerprintingSummaryMetrics	READ_GROUP	string	The PU of the read group the row checks; empty for a VCF input, under IGNORE_READ_GROUPS, or for a read group without PU.
+picard.analysis.FingerprintingSummaryMetrics	SAMPLE	string	The expected sample: EXPECTED_SAMPLE_ALIAS, else the observed sample of INPUT.
+picard.analysis.FingerprintingSummaryMetrics	LL_EXPECTED_SAMPLE	float	Log10 likelihood of the observed evidence given that it comes from the expected sample, summed over the haplotype blocks where both sides have evidence.
+picard.analysis.FingerprintingSummaryMetrics	LL_RANDOM_SAMPLE	float	Log10 likelihood of the observed evidence given that it comes from a random person with the map's allele frequencies, summed over the same blocks.
+picard.analysis.FingerprintingSummaryMetrics	LOD_EXPECTED_SAMPLE	float	LL_EXPECTED_SAMPLE minus LL_RANDOM_SAMPLE: positive when the data fit the expected sample. 0 when the best match was an empty fingerprint of another GENOTYPES sample.
+picard.analysis.FingerprintingSummaryMetrics	HAPLOTYPES_WITH_GENOTYPES	int	Haplotype blocks with evidence on the observed side and a genotype on the expected side.
+picard.analysis.FingerprintingSummaryMetrics	HAPLOTYPES_CONFIDENTLY_CHECKED	int	Blocks whose most likely observed genotype has a LOD of at least GENOTYPE_LOD_THRESHOLD.
+picard.analysis.FingerprintingSummaryMetrics	HAPLOTYPES_CONFIDENTLY_MATCHING	int	Checked blocks whose observed genotype equals the expected genotype.
+picard.analysis.FingerprintingSummaryMetrics	HET_AS_HOM	int	Checked blocks expected heterozygous and observed homozygous.
+picard.analysis.FingerprintingSummaryMetrics	HOM_AS_HET	int	Checked blocks expected homozygous and observed heterozygous.
+picard.analysis.FingerprintingSummaryMetrics	HOM_AS_OTHER_HOM	int	Checked blocks expected homozygous and observed homozygous for the other allele.
+picard.analysis.FingerprintingDetailMetrics	READ_GROUP	string	The PU of the read group of the summary row this block belongs to; empty as in the summary.
+picard.analysis.FingerprintingDetailMetrics	SAMPLE	string	The expected sample, as in the summary.
+picard.analysis.FingerprintingDetailMetrics	SNP	string	The name of the SNP that represents the block: the expected genotype record's SNP, else the block's first SNP.
+picard.analysis.FingerprintingDetailMetrics	SNP_ALLELES	string	The SNP's two alleles, the second in lower case (Ga).
+picard.analysis.FingerprintingDetailMetrics	CHROM	string	The SNP's contig.
+picard.analysis.FingerprintingDetailMetrics	POSITION	int	The SNP's 1-based position.
+picard.analysis.FingerprintingDetailMetrics	EXPECTED_GENOTYPE	string	The most likely genotype of the expected sample at the SNP, the two bases in alphabetical order.
+picard.analysis.FingerprintingDetailMetrics	OBSERVED_GENOTYPE	string	The most likely genotype of the observed evidence at the SNP, after the block's prior.
+picard.analysis.FingerprintingDetailMetrics	LOD	float	Log10 odds of the most likely observed genotype against the second most likely.
+picard.analysis.FingerprintingDetailMetrics	OBS_A	int	Bases that showed the SNP's first allele (one base per read name, quality 20 or more); 0 for a VCF input.
+picard.analysis.FingerprintingDetailMetrics	OBS_B	int	Bases that showed the SNP's second allele; 0 for a VCF input.
+picard.fingerprint.CrosscheckMetric	LEFT_GROUP_VALUE	string	The group of the left side: the PU (READGROUP), SAMPLE::LIBRARY (LIBRARY), FILE::SAMPLE (FILE) or the sample (SAMPLE); the hash code of the details for a group with no PU.
+picard.fingerprint.CrosscheckMetric	RIGHT_GROUP_VALUE	string	The group of the right side, in the form of LEFT_GROUP_VALUE.
+picard.fingerprint.CrosscheckMetric	RESULT	string	EXPECTED_MATCH, EXPECTED_MISMATCH, UNEXPECTED_MATCH, UNEXPECTED_MISMATCH or INCONCLUSIVE: LOD_SCORE against LOD_THRESHOLD, for a pair expected to match when the two sides share a sample (or an individual).
+picard.fingerprint.CrosscheckMetric	DATA_TYPE	string	The unit compared: FILE, SAMPLE, LIBRARY or READGROUP.
+picard.fingerprint.CrosscheckMetric	LOD_SCORE	float	Log10 of the likelihood that the two groups come from one individual over the likelihood that they come from two, summed over the haplotype blocks both hold.
+picard.fingerprint.CrosscheckMetric	LOD_SCORE_TUMOR_NORMAL	float	LOD_SCORE with the left group read as a tumor that may have lost heterozygosity (LOSS_OF_HET_RATE); 0 without CALCULATE_TUMOR_AWARE_RESULTS.
+picard.fingerprint.CrosscheckMetric	LOD_SCORE_NORMAL_TUMOR	float	LOD_SCORE with the right group read as the tumor; 0 without CALCULATE_TUMOR_AWARE_RESULTS.
+picard.fingerprint.CrosscheckMetric	LEFT_RUN_BARCODE	string	The run barcode of the left group: the PU before its first dot; ? for a PU of another shape, empty for a VCF sample, <MULTIPLE_VALUES> for a group of several.
+picard.fingerprint.CrosscheckMetric	LEFT_LANE	int	The lane of the left group: the second piece of the PU; -1 when there is none, empty for a VCF sample, -2147483648 for a group of several lanes.
+picard.fingerprint.CrosscheckMetric	LEFT_MOLECULAR_BARCODE_SEQUENCE	string	The molecular barcode of the left group: the third piece of the PU, empty with two pieces; ? for a PU of another shape.
+picard.fingerprint.CrosscheckMetric	LEFT_LIBRARY	string	The library (LB) of the left group; <MULTIPLE_VALUES> for a group of several.
+picard.fingerprint.CrosscheckMetric	LEFT_SAMPLE	string	The sample (SM, or the VCF sample, after the sample maps) of the left group; <MULTIPLE_VALUES> for a group of several.
+picard.fingerprint.CrosscheckMetric	LEFT_FILE	string	The file URI of the left group; <MULTIPLE_VALUES> for a group of several files.
+picard.fingerprint.CrosscheckMetric	RIGHT_RUN_BARCODE	string	The run barcode of the right group, as LEFT_RUN_BARCODE.
+picard.fingerprint.CrosscheckMetric	RIGHT_LANE	int	The lane of the right group, as LEFT_LANE.
+picard.fingerprint.CrosscheckMetric	RIGHT_MOLECULAR_BARCODE_SEQUENCE	string	The molecular barcode of the right group, as LEFT_MOLECULAR_BARCODE_SEQUENCE.
+picard.fingerprint.CrosscheckMetric	RIGHT_LIBRARY	string	The library of the right group, as LEFT_LIBRARY.
+picard.fingerprint.CrosscheckMetric	RIGHT_SAMPLE	string	The sample of the right group, as LEFT_SAMPLE.
+picard.fingerprint.CrosscheckMetric	RIGHT_FILE	string	The file URI of the right group, as LEFT_FILE.
+picard.fingerprint.ClusteredCrosscheckMetric	CLUSTER	int	The cluster of the row: the index of its root group, in the order the groups were first seen over the pairs with LOD_SCORE above LOD_THRESHOLD; ids are not renumbered.
+picard.fingerprint.ClusteredCrosscheckMetric	CLUSTER_SIZE	int	The number of groups in the cluster.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_GROUP_VALUE	string	The group of the left side: the PU (READGROUP), SAMPLE::LIBRARY (LIBRARY), FILE::SAMPLE (FILE) or the sample (SAMPLE); the hash code of the details for a group with no PU. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_GROUP_VALUE	string	The group of the right side, in the form of LEFT_GROUP_VALUE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RESULT	string	EXPECTED_MATCH, EXPECTED_MISMATCH, UNEXPECTED_MATCH, UNEXPECTED_MISMATCH or INCONCLUSIVE: LOD_SCORE against LOD_THRESHOLD, for a pair expected to match when the two sides share a sample (or an individual). Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	DATA_TYPE	string	The unit compared: FILE, SAMPLE, LIBRARY or READGROUP. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LOD_SCORE	float	Log10 of the likelihood that the two groups come from one individual over the likelihood that they come from two, summed over the haplotype blocks both hold. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LOD_SCORE_TUMOR_NORMAL	float	LOD_SCORE with the left group read as a tumor that may have lost heterozygosity (LOSS_OF_HET_RATE); 0 without CALCULATE_TUMOR_AWARE_RESULTS. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LOD_SCORE_NORMAL_TUMOR	float	LOD_SCORE with the right group read as the tumor; 0 without CALCULATE_TUMOR_AWARE_RESULTS. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_RUN_BARCODE	string	The run barcode of the left group: the PU before its first dot; ? for a PU of another shape, empty for a VCF sample, <MULTIPLE_VALUES> for a group of several. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_LANE	int	The lane of the left group: the second piece of the PU; -1 when there is none, empty for a VCF sample, -2147483648 for a group of several lanes. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_MOLECULAR_BARCODE_SEQUENCE	string	The molecular barcode of the left group: the third piece of the PU, empty with two pieces; ? for a PU of another shape. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_LIBRARY	string	The library (LB) of the left group; <MULTIPLE_VALUES> for a group of several. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_SAMPLE	string	The sample (SM, or the VCF sample, after the sample maps) of the left group; <MULTIPLE_VALUES> for a group of several. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	LEFT_FILE	string	The file URI of the left group; <MULTIPLE_VALUES> for a group of several files. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_RUN_BARCODE	string	The run barcode of the right group, as LEFT_RUN_BARCODE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_LANE	int	The lane of the right group, as LEFT_LANE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_MOLECULAR_BARCODE_SEQUENCE	string	The molecular barcode of the right group, as LEFT_MOLECULAR_BARCODE_SEQUENCE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_LIBRARY	string	The library of the right group, as LEFT_LIBRARY. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_SAMPLE	string	The sample of the right group, as LEFT_SAMPLE. Copied from the input row.
+picard.fingerprint.ClusteredCrosscheckMetric	RIGHT_FILE	string	The file URI of the right group, as LEFT_FILE. Copied from the input row.
+picard.fingerprint.FingerprintMetrics	SAMPLE_ALIAS	string	The sample of the fingerprint: the SM of its read groups, or the VCF sample; empty for a read group without SM.
+picard.fingerprint.FingerprintMetrics	SOURCE	string	The file URI the fingerprint came from; empty when several fingerprints were merged into the row.
+picard.fingerprint.FingerprintMetrics	INFO	string	The PU of a read group's fingerprint, empty for a VCF sample; for a merged row the CALCULATE_BY group (the sample, SAMPLE::LIBRARY, FILE::SAMPLE or the PU).
+picard.fingerprint.FingerprintMetrics	HAPLOTYPES	int	The haplotype blocks in the fingerprint: every block of the map for reads, the blocks with a record for a VCF sample.
+picard.fingerprint.FingerprintMetrics	HAPLOTYPES_WITH_EVIDENCE	int	The blocks with evidence: a base of either allele, a non-zero log likelihood, or a called genotype.
+picard.fingerprint.FingerprintMetrics	DEFINITE_GENOTYPES	int	The blocks whose most probable genotype beats the next by a LOD of 3 or more.
+picard.fingerprint.FingerprintMetrics	NUM_HOM_ALLELE1	int	The posterior probabilities of the first allele's homozygote summed over the blocks, rounded.
+picard.fingerprint.FingerprintMetrics	NUM_HOM_ALLELE2	int	The posterior probabilities of the second allele's homozygote summed over the blocks, rounded.
+picard.fingerprint.FingerprintMetrics	NUM_HOM_ANY	int	The het count, as Picard 3.5.0 prints it: it reads the het entry of its homozygote-against-het counts, so this equals NUM_HET.
+picard.fingerprint.FingerprintMetrics	NUM_HET	int	The posterior probabilities of the heterozygote summed over the blocks, rounded.
+picard.fingerprint.FingerprintMetrics	EXPECTED_HOM_ALLELE1	float	The map's frequencies of the first allele's homozygote summed over the blocks.
+picard.fingerprint.FingerprintMetrics	EXPECTED_HOM_ALLELE2	float	The map's frequencies of the second allele's homozygote summed over the blocks.
+picard.fingerprint.FingerprintMetrics	EXPECTED_HET	float	The map's frequencies of the heterozygote summed over the blocks.
+picard.fingerprint.FingerprintMetrics	CHI_SQUARED_PVALUE	float	The chi-squared p-value of the three rounded genotype counts against the three expected counts (2 degrees of freedom).
+picard.fingerprint.FingerprintMetrics	LOG10_CHI_SQUARED_PVALUE	float	log10 of CHI_SQUARED_PVALUE.
+picard.fingerprint.FingerprintMetrics	CROSS_ENTROPY_LOD	float	The Kullback-Leibler divergence of the genotype counts from the expected counts, both normalized.
+picard.fingerprint.FingerprintMetrics	HET_CHI_SQUARED_PVALUE	float	The chi-squared p-value of homozygotes against heterozygotes, rounded counts against expected (1 degree of freedom).
+picard.fingerprint.FingerprintMetrics	LOG10_HET_CHI_SQUARED_PVALUE	float	log10 of HET_CHI_SQUARED_PVALUE.
+picard.fingerprint.FingerprintMetrics	HET_CROSS_ENTROPY_LOD	float	The Kullback-Leibler divergence of the homozygote and heterozygote counts from their expected counts.
+picard.fingerprint.FingerprintMetrics	HOM_CHI_SQUARED_PVALUE	float	The chi-squared p-value of the two homozygotes against each other, rounded counts against expected (1 degree of freedom).
+picard.fingerprint.FingerprintMetrics	LOG10_HOM_CHI_SQUARED_PVALUE	float	log10 of HOM_CHI_SQUARED_PVALUE.
+picard.fingerprint.FingerprintMetrics	HOM_CROSS_ENTROPY_LOD	float	The Kullback-Leibler divergence of the two homozygote counts from their expected counts.
+picard.fingerprint.FingerprintMetrics	LOD_SELF_CHECK	float	The LOD of the fingerprint matched against itself.
+picard.fingerprint.FingerprintMetrics	DISCRIMINATORY_POWER	float	LOD_SELF_CHECK less the mean LOD of the fingerprint against 100 random permutations of its own genotype likelihoods (MersenneTwister seeded 42).
+picard.sam.SamErrorMetric.BaseErrorMetric	ERROR_BASES	int	Match bases in this stratum whose read base is not a no-call and differs from the reference base.
+picard.sam.SamErrorMetric.BaseErrorMetric	Q_SCORE	int	The error rate ERROR_BASES of TOTAL_BASES as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.BaseErrorMetric	COVARIATE	string	The stratum this row counts: the key of the directive's stratifiers joined with commas (all for ERROR alone); rows come in the Java natural order of the key.
+picard.sam.SamErrorMetric.BaseErrorMetric	TOTAL_BASES	int	Bases in this stratum that passed the read and base filters: each match, each inserted base and each deleted base counted once per entry. A row with 0 is not written.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	NUM_BASES_WITH_OVERLAPPING_READS	int	Match bases whose mate covers the same locus in the same pileup, with neither base a no-call.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	NUM_DISAGREES_WITH_REFERENCE_ONLY	int	Overlapping bases that differ from the reference and equal the mate's base.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	DISAGREES_WITH_REFERENCE_ONLY_Q	int	NUM_DISAGREES_WITH_REFERENCE_ONLY of NUM_BASES_WITH_OVERLAPPING_READS as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	NUM_DISAGREES_WITH_REF_AND_MATE	int	Overlapping bases that differ from the reference and from the mate's base, where the mate's base equals the reference.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	DISAGREES_WITH_REF_AND_MATE_ONLY_Q	int	NUM_DISAGREES_WITH_REF_AND_MATE of NUM_BASES_WITH_OVERLAPPING_READS as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	NUM_THREE_WAYS_DISAGREEMENT	int	Overlapping bases where the read base, the mate's base and the reference base are three different bases.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	THREE_WAYS_DISAGREEMENT_ONLY_Q	int	NUM_THREE_WAYS_DISAGREEMENT of NUM_BASES_WITH_OVERLAPPING_READS as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	COVARIATE	string	The stratum this row counts: the key of the directive's stratifiers joined with commas (all for ERROR alone); rows come in the Java natural order of the key.
+picard.sam.SamErrorMetric.OverlappingErrorMetric	TOTAL_BASES	int	Bases in this stratum that passed the read and base filters, overlapping or not.
+picard.sam.SamErrorMetric.IndelErrorMetric	NUM_INSERTIONS	int	Insertion elements in this stratum: one per insertion entry, at the base before the inserted bases.
+picard.sam.SamErrorMetric.IndelErrorMetric	NUM_INSERTED_BASES	int	Inserted bases in this stratum: the length of each counted insertion element.
+picard.sam.SamErrorMetric.IndelErrorMetric	INSERTIONS_Q	int	NUM_INSERTIONS of TOTAL_BASES as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.IndelErrorMetric	NUM_DELETIONS	int	Deletion elements in this stratum: one per deletion entry, at the base before the deleted bases.
+picard.sam.SamErrorMetric.IndelErrorMetric	NUM_DELETED_BASES	int	Deleted bases in this stratum: the length of each counted deletion element.
+picard.sam.SamErrorMetric.IndelErrorMetric	DELETIONS_Q	int	NUM_DELETIONS of TOTAL_BASES as a Phred score: -10 log10 of (count + 10^(-PRIOR_Q/10)) / (total + 1), rounded.
+picard.sam.SamErrorMetric.IndelErrorMetric	ERROR_BASES	int	NUM_INSERTED_BASES plus NUM_DELETED_BASES.
+picard.sam.SamErrorMetric.IndelErrorMetric	Q_SCORE	int	Always 0: the indel row derives INSERTIONS_Q and DELETIONS_Q and leaves this field unset.
+picard.sam.SamErrorMetric.IndelErrorMetric	COVARIATE	string	The stratum this row counts: the key of the directive's stratifiers joined with commas (all for ERROR alone); rows come in the Java natural order of the key.
+picard.sam.SamErrorMetric.IndelErrorMetric	TOTAL_BASES	int	Bases in this stratum that passed the read and base filters, matches and indel entries alike. Rows with 0 are written.
+picard.illumina.IlluminaLaneMetrics	CLUSTER_DENSITY	float	Clusters per unit of tile area in the lane: the tiles' cluster counts summed over the sum of each tile's count divided by its density (tiles of density 0 add no area); 0 when the lane has no area. A version 3 tile metrics file gives every tile the header density.
+picard.illumina.IlluminaLaneMetrics	LANE	int	The lane number from InterOp/TileMetricsOut.bin; lanes of 0 are left out.
+picard.illumina.IlluminaPhasingMetrics	LANE	int	The lane number from InterOp/TileMetricsOut.bin; lanes of 0 are left out.
+picard.illumina.IlluminaPhasingMetrics	TYPE_NAME	string	FIRST for the first template read of the read structure, SECOND for the next one.
+picard.illumina.IlluminaPhasingMetrics	PHASING_APPLIED	float	The median over the lane's tiles of this template read's phasing (a version 2 file's phasing code value; for a version 3 run the slope of a line fit through the EmpiricalPhasingMetricsOut.bin values over the read's cycles), times 100 for version 2.
+picard.illumina.IlluminaPhasingMetrics	PREPHASING_APPLIED	float	The median over the lane's tiles of the prephasing of this template read, taken as PHASING_APPLIED is.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	TILE	string	The tile number, or All for the sum over the lane's tiles; All comes first, then the tiles in Picard's tile-number order.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	READS	int	Clusters read from the tile (CBCL folders hold only clusters that passed the filter).
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_READS	int	Clusters that did not pass the filter.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_READS	float	PF_FAIL_READS over READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_EMPTY	int	PF-failing clusters whose first 24 calls hold at most 1 N and at most 8 qualities above 2 (after the BCL quality floor and EAMSS).
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_EMPTY	float	PF_FAIL_EMPTY over READS, not over PF_FAIL_READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_POLYCLONAL	int	PF-failing clusters whose first 24 calls hold at most 1 N and at least 12 qualities above 2.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_POLYCLONAL	float	PF_FAIL_POLYCLONAL over READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_MISALIGNED	int	PF-failing clusters with at least 23 N calls counted as '.'; the decoders write N, so always 0, as in Picard.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_MISALIGNED	float	PF_FAIL_MISALIGNED over READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PF_FAIL_UNKNOWN	int	PF-failing clusters in no other class: 9 to 11 qualities above 2, or 2 to 22 N calls.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric	PCT_PF_FAIL_UNKNOWN	float	PF_FAIL_UNKNOWN over READS; 0 when READS is 0.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	TILE	int	The tile of the cluster.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	X	int	The cluster's x position as a qseq coordinate: round(x * 10 + 1000) in float arithmetic.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	Y	int	The cluster's y position as a qseq coordinate, as X.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	NUM_N	int	Calls of '.' in the first 24 cycles; the decoders write N, so always 0, as in Picard.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	NUM_Q_GT_TWO	int	Qualities above 2 in the first 24 cycles, after the BCL quality floor and EAMSS.
+picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailDetailedMetric	CLASSIFICATION	string	EMPTY, POLYCLONAL, MISALIGNED or UNKNOWN, as the summary counts it.
+picard.illumina.BarcodeMetric	BARCODE	string	The barcode as given, its B-read parts joined by -; the no-match row is N repeated per B read.
+picard.illumina.BarcodeMetric	BARCODE_WITHOUT_DELIMITER	string	BARCODE with every - removed: the bases a read must show.
+picard.illumina.BarcodeMetric	BARCODE_NAME	string	The barcode_name cell of BARCODE_FILE; empty for a BARCODE value and the no-match row.
+picard.illumina.BarcodeMetric	LIBRARY_NAME	string	The library_name cell of BARCODE_FILE; empty for a BARCODE value and the no-match row.
+picard.illumina.BarcodeMetric	READS	int	Clusters matched to the barcode (the no-match row: clusters matched to none). A lane given before another is counted once more for each later lane, as in Picard.
+picard.illumina.BarcodeMetric	PF_READS	int	READS that passed the filter.
+picard.illumina.BarcodeMetric	PERFECT_MATCHES	int	READS matched with 0 mismatches.
+picard.illumina.BarcodeMetric	PF_PERFECT_MATCHES	int	PERFECT_MATCHES that passed the filter.
+picard.illumina.BarcodeMetric	ONE_MISMATCH_MATCHES	int	READS matched with 1 mismatch.
+picard.illumina.BarcodeMetric	PF_ONE_MISMATCH_MATCHES	int	ONE_MISMATCH_MATCHES that passed the filter.
+picard.illumina.BarcodeMetric	PCT_MATCHES	float	READS over all clusters of every row, the no-match row included.
+picard.illumina.BarcodeMetric	RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	float	PCT_MATCHES over the largest PCT_MATCHES of a barcode row; 0 when no barcode matched.
+picard.illumina.BarcodeMetric	PF_PCT_MATCHES	float	PF_READS over the PF clusters of every row.
+picard.illumina.BarcodeMetric	PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	float	PF_PCT_MATCHES over the largest PF_PCT_MATCHES of a barcode row; 0 when no barcode matched.
+picard.illumina.BarcodeMetric	PF_NORMALIZED_MATCHES	float	PF_READS over the mean PF_READS of the barcode rows; 0 on the no-match row.
+picard.illumina.IlluminaBasecallingMetrics	LANE	string	The lane read, as Integer.toString prints LANE.
+picard.illumina.IlluminaBasecallingMetrics	MOLECULAR_BARCODE_SEQUENCE_1	string	The barcode: the barcode_sequence_<i> cells of INPUT joined with nothing, a barcode of the tile files, or N repeated to the length of the first barcode_sequence_1 for unmatched clusters; empty on the lane row.
+picard.illumina.IlluminaBasecallingMetrics	MOLECULAR_BARCODE_NAME	string	The barcode_name cell of INPUT; empty for a barcode found only in the tile files and on the lane row.
+picard.illumina.IlluminaBasecallingMetrics	TOTAL_BASES	int	TOTAL_CLUSTERS times the bases of the T reads of READ_STRUCTURE.
+picard.illumina.IlluminaBasecallingMetrics	PF_BASES	int	PF_CLUSTERS times the bases of the T reads of READ_STRUCTURE.
+picard.illumina.IlluminaBasecallingMetrics	TOTAL_READS	int	TOTAL_CLUSTERS times the number of T reads of READ_STRUCTURE.
+picard.illumina.IlluminaBasecallingMetrics	PF_READS	int	PF_CLUSTERS times the number of T reads of READ_STRUCTURE.
+picard.illumina.IlluminaBasecallingMetrics	TOTAL_CLUSTERS	int	Clusters of the lane counted under the barcode (every cluster on the lane row).
+picard.illumina.IlluminaBasecallingMetrics	PF_CLUSTERS	int	TOTAL_CLUSTERS that passed the filter; a CBCL lane yields only those.
+picard.illumina.IlluminaBasecallingMetrics	MEAN_CLUSTERS_PER_TILE	float	The mean of the clusters per tile over the tiles with a cluster of the barcode, rounded half up.
+picard.illumina.IlluminaBasecallingMetrics	SD_CLUSTERS_PER_TILE	float	The SD (n - 1, at least 1) of the clusters per tile around the mean, rounded half up.
+picard.illumina.IlluminaBasecallingMetrics	MEAN_PCT_PF_CLUSTERS_PER_TILE	float	The mean over tiles of PF clusters over clusters, times 100, rounded half even to 2 decimals; 0 with no tile.
+picard.illumina.IlluminaBasecallingMetrics	SD_PCT_PF_CLUSTERS_PER_TILE	float	The SD of that per-tile fraction, times 100, rounded half even to 2 decimals.
+picard.illumina.IlluminaBasecallingMetrics	MEAN_PF_CLUSTERS_PER_TILE	float	The mean of the PF clusters per tile, rounded half up.
+picard.illumina.IlluminaBasecallingMetrics	SD_PF_CLUSTERS_PER_TILE	float	The SD of the PF clusters per tile, rounded half up.

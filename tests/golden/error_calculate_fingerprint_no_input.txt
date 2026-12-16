@@ -1,0 +1,9 @@
+## argv
+CalculateFingerprintMetrics
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/m.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: CalculateFingerprintMetrics: INPUT is required

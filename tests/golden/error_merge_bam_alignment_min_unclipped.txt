@@ -1,0 +1,12 @@
+## argv
+MergeBamAlignment
+UNMAPPED_BAM=tests/data/merge_alignment/ubam.bam
+ALIGNED_BAM=tests/data/merge_alignment/aligned.bam
+R=tests/data/merge_alignment/ref.fa
+O=OUT/merged.bam
+MIN_UNCLIPPED_BASES=-1
+## exit
+1
+## stdout
+## stderr
+bammetrics: unclippedBasesThreshold must be non-negative

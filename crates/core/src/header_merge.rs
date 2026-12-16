@@ -421,7 +421,7 @@ fn same_dictionary(a: &sam::Header, b: &sam::Header) -> Result<()> {
 /// `SAMSequenceRecord.isSameSequence` for two records at one index: the
 /// lengths equal, the `M5` values equal as hexadecimal numbers when both
 /// have one, and the names equal or one named among the other's `AN`.
-fn same_sequence(
+pub(crate) fn same_sequence(
     name_a: &[u8],
     a: &Map<ReferenceSequence>,
     name_b: &[u8],

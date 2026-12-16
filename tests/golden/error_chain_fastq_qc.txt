@@ -1,0 +1,17 @@
+## argv
+chain
+tests/data/fastq/single.fastq
+-o
+OUT/q
++
+fastq-to-sam
+--sample-name
+s1
++
+qc
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 2 (qc): qc reads the coverage of the source's alignments, and a FASTQ chain's records are unaligned
+  write the unaligned BAM, align it, then run qc on the aligned BAM

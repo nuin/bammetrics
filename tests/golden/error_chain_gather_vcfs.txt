@@ -1,0 +1,13 @@
+## argv
+chain
+tests/data/vcf_writer/calls.vcf
+gather-vcfs
+-o
+OUT/r
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (gather-vcfs): GatherVcfs reads several VCFs, whose blocks it copies from the files, and a chain hands on the records of one stream: it cannot be a step
+  run it on the VCF files: bammetrics gather-vcfs a.vcf.gz b.vcf.gz -o all.vcf.gz
+  the steps: bammetrics chain --help

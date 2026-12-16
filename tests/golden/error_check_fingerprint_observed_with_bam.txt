@@ -1,0 +1,12 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/p1.bam
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/p
+OBSERVED_SAMPLE_ALIAS=P1
+## exit
+1
+## stdout
+## stderr
+bammetrics: The parameter OBSERVED_SAMPLE_ALIAS can only be used with a VCF input.

@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:MATES_ARE_SAME_END	1
+

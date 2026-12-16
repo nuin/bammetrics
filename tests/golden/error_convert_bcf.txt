@@ -1,0 +1,10 @@
+## argv
+ConvertHaplotypeDatabaseToVcf
+I=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/map.bcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: ConvertHaplotypeDatabaseToVcf writes VCF text: the PS values are Integers under a String header, which BCF cannot hold (Picard fails with a ClassCastException)

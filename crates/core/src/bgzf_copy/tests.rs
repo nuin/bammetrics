@@ -247,3 +247,112 @@ fn blocks_hold_at_most_htsjdks_block_size() {
         assert_eq!(all, data);
     }
 }
+
+/// What `copy_vcf` writes for `path`.
+fn copy_vcf_of(path: &Path, first: bool, level: u8) -> (Vec<u8>, CopyStats) {
+    let mut out = Vec::new();
+    let stats = copy_vcf(&mut out, path, first, level).expect("copy");
+    (out, stats)
+}
+
+/// The inflated bytes of every block of `bytes`.
+fn inflated(bytes: &[u8]) -> Vec<u8> {
+    let mut data = Vec::new();
+    let mut block = Vec::new();
+    for raw in raw_blocks(bytes) {
+        inflate(&raw, &mut block).expect("inflate");
+        data.extend_from_slice(&block);
+    }
+    data
+}
+
+#[test]
+fn the_first_vcf_is_copied_whole_without_its_terminator() {
+    let dir = scratch("vcf-first");
+    let path = file_of(&dir, "a.vcf.gz", &[b"##h\n#CHROM\n", b"c1\t1\n"], true);
+    let bytes = std::fs::read(&path).expect("read");
+    let (out, stats) = copy_vcf_of(&path, true, 5);
+    assert_eq!(out, bytes[..bytes.len() - EOF_BLOCK.len()]);
+    assert_eq!((stats.deflated_blocks, stats.copied_blocks), (0, 2));
+    // Without a terminator the file is copied to its last byte.
+    let bare = file_of(&dir, "b.vcf.gz", &[b"##h\n#CHROM\n", b"c1\t1\n"], false);
+    assert_eq!(
+        copy_vcf_of(&bare, true, 5).0,
+        std::fs::read(&bare).expect("read")
+    );
+    std::fs::remove_dir_all(&dir).expect("scratch");
+}
+
+#[test]
+fn a_later_vcf_deflates_its_first_data_block_again_and_copies_the_rest() {
+    let dir = scratch("vcf-later");
+    let path = file_of(
+        &dir,
+        "a.vcf.gz",
+        &[b"##h\n#CHROM\n", b"c1\t1\n", b"c1\t2\n"],
+        true,
+    );
+    let blocks = raw_blocks(&std::fs::read(&path).expect("read"));
+    let (out, stats) = copy_vcf_of(&path, false, 0);
+    // The header-only block is read and dropped; the first data block is
+    // made again from its first data byte (at level 0, the same stored
+    // block); the third is copied as bytes; no terminator.
+    assert_eq!(out, [blocks[1].clone(), blocks[2].clone()].concat());
+    assert_eq!((stats.deflated_blocks, stats.copied_blocks), (1, 1));
+    // At level 5 the first data block holds other bytes, the same data.
+    let (out, _) = copy_vcf_of(&path, false, 5);
+    assert_eq!(inflated(&out), b"c1\t1\nc1\t2\n");
+    assert_eq!(raw_blocks(&out)[1], blocks[2]);
+    std::fs::remove_dir_all(&dir).expect("scratch");
+}
+
+#[test]
+fn data_sharing_the_header_block_is_deflated_from_its_first_byte() {
+    let dir = scratch("vcf-shared");
+    let path = file_of(
+        &dir,
+        "a.vcf.gz",
+        &[b"##h\r\n#CHROM\rc1\t1\n#x\n", b"c1\t2\n"],
+        true,
+    );
+    let blocks = raw_blocks(&std::fs::read(&path).expect("read"));
+    let (out, _) = copy_vcf_of(&path, false, 0);
+    let mut expected = Vec::new();
+    write_blocks(&mut expected, b"c1\t1\n#x\n", 0).expect("block");
+    expected.extend_from_slice(&blocks[1]);
+    assert_eq!(out, expected);
+    std::fs::remove_dir_all(&dir).expect("scratch");
+}
+
+#[test]
+fn a_header_only_vcf_adds_nothing_and_an_empty_block_ends_the_scan() {
+    let dir = scratch("vcf-empty");
+    for eof in [true, false] {
+        let path = file_of(&dir, "h.vcf.gz", &[b"##h\n", b"#CHROM\n"], eof);
+        assert!(copy_vcf_of(&path, false, 5).0.is_empty());
+    }
+    // An empty block after the header ends htsjdk's scan: the blocks after
+    // it are copied as bytes, none deflated again.
+    let path = file_of(&dir, "e.vcf.gz", &[b"##h\n#CHROM\n", b"", b"c1\t1\n"], true);
+    let blocks = raw_blocks(&std::fs::read(&path).expect("read"));
+    let (out, stats) = copy_vcf_of(&path, false, 5);
+    assert_eq!(out, blocks[2]);
+    assert_eq!(stats.deflated_blocks, 0);
+    std::fs::remove_dir_all(&dir).expect("scratch");
+}
+
+#[test]
+fn a_vcf_cut_short_is_refused_with_picards_sentence() {
+    let dir = scratch("vcf-cut");
+    let path = file_of(&dir, "a.vcf.gz", &[b"##h\n#CHROM\n", b"c1\t1\n"], true);
+    let bytes = std::fs::read(&path).expect("read");
+    std::fs::write(&path, &bytes[..bytes.len() - 10]).expect("cut");
+    let error = check_vcf_end(&path).expect_err("defective").to_string();
+    assert!(
+        error.contains("does not have a valid GZIP block at the end of the file"),
+        "{error}"
+    );
+    let mut out = Vec::new();
+    assert!(copy_vcf(&mut out, &path, false, 5).is_err());
+    std::fs::remove_dir_all(&dir).expect("scratch");
+}

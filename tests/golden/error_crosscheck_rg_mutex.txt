@@ -1,0 +1,12 @@
+## argv
+CrosscheckReadGroupFingerprints
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+EXPECT_ALL_READ_GROUPS_TO_MATCH=true
+EXPECT_ALL_GROUPS_TO_MATCH=true
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Option 'EXPECT_ALL_READ_GROUPS_TO_MATCH' cannot be used in conjunction with option(s) EXPECT_ALL_GROUPS_TO_MATCH

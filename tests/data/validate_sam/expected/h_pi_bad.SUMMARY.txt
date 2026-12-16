@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:INVALID_PREDICTED_MEDIAN_INSERT_SIZE	1
+

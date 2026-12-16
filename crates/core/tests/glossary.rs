@@ -33,11 +33,35 @@ CONTIG
 chr1\t1010\trs1\tA\tG\t.\tPASS\t.
 ";
 
+/// A trio with a de novo call on chr1.
+const TRIO: &str = "##fileformat=VCFv4.2
+##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description=\"Genotype quality\">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description=\"Depth\">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allele depths\">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description=\"Likelihoods\">
+CONTIG
+#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tdad\tkid\tmom
+chr1\t1010\t.\tA\tG\t50\tPASS\t.\tGT:GQ:DP:AD:PL\t0/0:40:20:10,0:0,30,300\t0/1:40:20:5,5:40,0,300\t0/0:40:20:10,0:0,30,300
+";
+
 /// One transcript with two exons over the fixture reads at 1001 to 1300.
 const REF_FLAT: &str = "g1\tt1\tchr1\t+\t900\t1500\t950\t1400\t2\t900,1150,\t1100,1500,\n";
 
 /// Registered tools this test does not run: the tool, then why.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "SamToFastq",
+        "writes FASTQ files: no metrics file, no row, no column",
+    ),
+    (
+        "SamToFastqWithTags",
+        "writes FASTQ files: no metrics file, no row, no column",
+    ),
+    (
+        "NormalizeFasta",
+        "writes a FASTA: no metrics file, no row, no column",
+    ),
     (
         "FifoBuffer",
         "copies standard input to standard output: no fixture, no metrics file, no column",
@@ -79,6 +103,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes a BAM, SAM text or a CRAM with OQ restored and mate tags set: no metrics file, no row, no column",
     ),
     (
+        "MergeBamAlignment",
+        "writes a BAM, SAM text or a CRAM of merged reads: no metrics file, no row, no column",
+    ),
+    (
+        "RevertSam",
+        "writes an unaligned BAM, SAM text or a CRAM, or one file per read group: no metrics file, no row, no column",
+    ),
+    (
         "SplitSamByLibrary",
         "writes a BAM or SAM text per library into a directory: no metrics file, no row, no column",
     ),
@@ -89,6 +121,60 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "GatherBamFiles",
         "writes a BAM gathered from several: no metrics file, no row, no column",
+    ),
+    (
+        "GatherVcfs",
+        "writes a VCF gathered from several: no metrics file, no row, no column",
+    ),
+    (
+        "SortVcf",
+        "writes a sorted VCF: no metrics file, no row, no column",
+    ),
+    (
+        "LiftoverVcf",
+        "writes a lifted VCF and a reject VCF: no metrics file, no row, no column",
+    ),
+    (
+        "MergeVcfs",
+        "writes a VCF merged from several: no metrics file, no row, no column",
+    ),
+    (
+        "CombineGenotypingArrayVcfs",
+        "writes a VCF combined from several arrays VCFs: no metrics file, no row, no column",
+    ),
+    (
+        "MergePedIntoVcf",
+        "writes a VCF with zCall genotypes: no metrics file, no row, no column",
+    ),
+    (
+        "LiftOverIntervalList",
+        "writes interval lists: no metrics file, no column of the glossary",
+    ),
+    (
+        "ExtractSequences",
+        "writes a FASTA: no metrics file, no row, no column beyond the count of sequences",
+    ),
+    (
+        "FastqToSam",
+        "writes unaligned records from FASTQ files: no metrics file, no row, no column",
+    ),
+    (
+        "BamToBfq",
+        "writes binary fastq files: no metrics file, no row, no column",
+    ),
+    (
+        "ConvertHaplotypeDatabaseToVcf",
+        "writes a VCF: the haplotype map as Picard's VCF form, no metrics file, no row",
+    ),
+    (
+        "LiftOverHaplotypeMap",
+        "writes a haplotype map: the lifted map as text, no metrics file, no row",
+    ),
+    ("ExtractFingerprint", "writes a VCF: no metrics file"),
+    ("IdentifyContaminant", "writes a VCF: no metrics file"),
+    (
+        "SortGff",
+        "writes a sorted GFF3: no metrics file; its one row (features) is no metrics class",
     ),
     (
         "MergeSamFiles",
@@ -336,8 +422,48 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         vec![format!("I={calls}"), out("sites.vcf.gz")],
     );
     args.insert(
+        "RenameSampleInVcf",
+        vec![
+            format!("I={calls}"),
+            "NEW_SAMPLE_NAME=RENAMED".to_owned(),
+            out("renamed.vcf.gz"),
+        ],
+    );
+    args.insert(
+        "UpdateVcfSequenceDictionary",
+        vec![
+            format!("I={calls}"),
+            out("updated.vcf.gz"),
+            format!("SD={DATA}/chr1.dict"),
+        ],
+    );
+    args.insert(
+        "FilterVcf",
+        vec![format!("I={calls}"), out("filtered.vcf.gz")],
+    );
+    args.insert(
+        "FixVcfHeader",
+        vec![format!("I={calls}"), out("fixed.vcf.gz")],
+    );
+    args.insert(
+        "VcfFormatConverter",
+        vec![
+            format!("I={calls}"),
+            "REQUIRE_INDEX=false".to_owned(),
+            out("converted.bcf"),
+        ],
+    );
+    args.insert(
         "MakeVcfSampleNameMap",
         vec![format!("I={calls}"), out("cohort.sample_map")],
+    );
+    args.insert(
+        "FindMendelianViolations",
+        vec![
+            format!("I={}", write(dir, "trio.vcf", TRIO)),
+            format!("TRIOS={}", write(dir, "trio.ped", "F1 kid dad mom 1 2\n")),
+            out("mendelian"),
+        ],
     );
     args.insert(
         "GenotypeConcordance",
@@ -402,6 +528,16 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             "INCLUDE_BQ_HISTOGRAM=true".to_owned(),
         ],
     );
+    // The flow fixture: two flow read groups, every record kind; the
+    // histogram adds its labels.
+    args.insert(
+        "CollectQualityYieldMetricsFlow",
+        vec![
+            format!("I={DATA}/flow/flow.bam"),
+            out("quality_yield_flow"),
+            "INCLUDE_BQ_HISTOGRAM=true".to_owned(),
+        ],
+    );
     // The UMI fixture carries RX, BQ and MC on its pairs.
     args.insert(
         "CollectUmiPrevalenceMetrics",
@@ -451,6 +587,18 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             out("padded.interval_list"),
         ],
     );
+    // Wave W34: a directory of bait files and no metrics file: the one row
+    // of statistics has no class.
+    args.insert(
+        "BaitDesigner",
+        vec![
+            format!("T={DATA}/bait_designer/targets.interval_list"),
+            format!("R={DATA}/bait_designer/ref.fa"),
+            "DESIGN_NAME=d".to_owned(),
+            "POOL_SIZE=0".to_owned(),
+            out("bait_designer"),
+        ],
+    );
     // Wave W12: tests/data/n_runs.fa of tests/concordance/n_run_refs.py. Both
     // write a file that is no metrics file and return rows without a class.
     args.insert(
@@ -471,6 +619,93 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             format!("M={}", dir.join("downsample_metrics").display()),
         ],
     );
+    args.insert(
+        "MarkDuplicatesWithMateCigar",
+        vec![
+            format!("I={DATA}/markdup.bam"),
+            out("mate_cigar.bam"),
+            format!("M={}", dir.join("mate_cigar_metrics").display()),
+        ],
+    );
+    args.insert(
+        "SimpleMarkDuplicatesWithMateCigar",
+        vec![
+            format!("I={DATA}/markdup.bam"),
+            out("simple_mate_cigar.bam"),
+            format!("M={}", dir.join("simple_mate_cigar_metrics").display()),
+        ],
+    );
+    args.insert(
+        "UmiAwareMarkDuplicatesWithMateCigar",
+        vec![
+            format!("I={DATA}/umi_aware.bam"),
+            out("umi_aware.bam"),
+            format!("M={}", dir.join("umi_aware_metrics").display()),
+            format!(
+                "UMI_METRICS={}",
+                dir.join("umi_aware_umi_metrics").display()
+            ),
+        ],
+    );
+    args.insert(
+        "CollectIndependentReplicateMetrics",
+        vec![
+            format!("I={DATA}/replicates/sets.bam"),
+            format!("V={DATA}/replicates/sets.vcf"),
+            out("independent_replicate_metrics"),
+            format!("MO={}", dir.join("independent_replicate_matrix").display()),
+        ],
+    );
+    args.insert(
+        "CheckFingerprint",
+        vec![
+            format!("I={DATA}/fingerprint/p0.bam"),
+            format!("G={DATA}/fingerprint/people.vcf"),
+            format!("H={DATA}/fingerprint/map.haplotype_map.txt"),
+            out("check_fingerprint"),
+        ],
+    );
+    args.insert(
+        "CrosscheckFingerprints",
+        vec![
+            format!("I={DATA}/fingerprint/p0.bam"),
+            format!("I={DATA}/fingerprint/p1.bam"),
+            format!("H={DATA}/fingerprint/map.haplotype_map.txt"),
+            out("crosscheck_fingerprints"),
+        ],
+    );
+    args.insert(
+        "CalculateFingerprintMetrics",
+        vec![
+            format!("I={DATA}/fingerprint/mix_3rg.bam"),
+            format!("I={DATA}/fingerprint/people.vcf"),
+            format!("H={DATA}/fingerprint/map.haplotype_map.txt"),
+            out("calculate_fingerprint_metrics"),
+        ],
+    );
+    args.insert(
+        "CrosscheckReadGroupFingerprints",
+        vec![
+            format!("I={DATA}/fingerprint/rg_twin.bam"),
+            format!("I={DATA}/fingerprint/p1.bam"),
+            format!("H={DATA}/fingerprint/map.haplotype_map.txt"),
+            out("crosscheck_read_group_fingerprints"),
+        ],
+    );
+    args.insert(
+        "ClusterCrosscheckMetrics",
+        vec![
+            format!("I={DATA}/fingerprint/cluster_ties.txt"),
+            out("cluster_crosscheck_metrics"),
+        ],
+    );
+    args.insert(
+        "MarkIlluminaAdapters",
+        vec![
+            format!("I={DATA}/illumina_adapters/ubam.bam"),
+            format!("M={}", dir.join("adapter_metrics").display()),
+        ],
+    );
     // Wave W15: the SamComparisonMetric row and the COMPARE_MQ histogram.
     args.insert(
         "CompareSAMs",
@@ -483,6 +718,76 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
     );
     // No OUTPUT option; the name goes to standard error.
     args.insert("CheckTerminatorBlock", vec![bam.clone()]);
+    // Wave W35: two metrics files under a prefix in OUTPUT_DIRECTORY.
+    args.insert(
+        "CollectIlluminaLaneMetrics",
+        vec![
+            format!("RUN_DIRECTORY={DATA}/illumina/tileRuns/H7BATADXX"),
+            format!("OUTPUT_DIRECTORY={}", dir.display()),
+            "O=illumina".to_owned(),
+            "RS=76T8B76T".to_owned(),
+        ],
+    );
+    // No file and no class: one row per lane checked.
+    args.insert(
+        "CheckIlluminaDirectory",
+        vec![
+            format!("B={DATA}/illumina/25T8B25T/Data/Intensities/BaseCalls"),
+            "RS=25T8B25T".to_owned(),
+            "L=1".to_owned(),
+        ],
+    );
+    // Two metrics files under a basename; P=1 writes the detailed rows.
+    args.insert(
+        "CollectHiSeqXPfFailMetrics",
+        vec![
+            format!("B={DATA}/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls"),
+            format!("O={}", dir.join("hiseqx").display()),
+            "L=1".to_owned(),
+            "P=1".to_owned(),
+        ],
+    );
+    // Wave W36: the tile files go to the temporary directory, never into
+    // tests/data (OUTPUT_DIR defaults to BASECALLS_DIR).
+    args.insert(
+        "ExtractIlluminaBarcodes",
+        vec![
+            format!("B={DATA}/illumina/25T8B25T/Data/Intensities/BaseCalls"),
+            "RS=25T8B25T".to_owned(),
+            "L=1".to_owned(),
+            format!(
+                "BARCODE_FILE={DATA}/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1"
+            ),
+            format!("OUTPUT_DIR={}", dir.display()),
+            format!("M={}", dir.join("barcode_metrics").display()),
+        ],
+    );
+    // The barcode list is INPUT; the file goes to the test directory, not to
+    // BASECALLS_DIR/LANE1_basecalling_metrics.
+    args.insert(
+        "CollectIlluminaBasecallingMetrics",
+        vec![
+            format!("B={DATA}/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls"),
+            "RS=25T8B25T".to_owned(),
+            "L=1".to_owned(),
+            format!(
+                "INPUT={DATA}/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1"
+            ),
+            out("basecalling"),
+        ],
+    );
+    // The report is the main file's text; its rows are the SUMMARY counts.
+    args.insert("ValidateSamFile", vec![bam.clone()]);
+    // Wave W33: the 26 default files, all three classes. The W31 copy of the
+    // reference has the .dict the tool needs; tests/data/ref_100k.fa has none.
+    args.insert(
+        "CollectSamErrorMetrics",
+        vec![
+            format!("I={DATA}/oxog.bam"),
+            format!("R={DATA}/validate_sam/w31/ref_100k.fa"),
+            out("sam_error"),
+        ],
+    );
     args
 }
 

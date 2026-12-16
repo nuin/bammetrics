@@ -69,28 +69,31 @@ pub fn column_matches(pattern: &str, column: &str) -> bool {
 /// The row for histogram column `label` of a file `program` wrote, where
 /// `key` is the histogram's key label: the label itself, then `*.<suffix>`
 /// for a unit-prefixed label, then `*`. `CollectMultipleMetrics` writes each
-/// program's histogram under its own name, so when `program` has no row for
-/// `key` the program whose histogram has that key is used.
+/// program's histogram under its own name, and the duplicate markers write
+/// the `MarkDuplicates` histograms, so when `program` has no row for `key`
+/// the first program whose histogram has that key and a row for `label` is
+/// used.
 pub fn histogram_lookup(program: &str, key: &str, label: &str) -> Option<Entry> {
-    let program = if lookup(program, key).is_some() {
-        program
-    } else {
-        entries()
-            .find(|e| e.column == key && is_program(e.class))?
-            .class
+    let in_program = |program: &str| {
+        lookup(program, label)
+            .or_else(|| {
+                let suffix = label.split_once('.')?.1;
+                lookup(program, &format!("*.{suffix}"))
+            })
+            // A unit name with a dot (a PU such as fc1.1): the suffix after
+            // the last dot.
+            .or_else(|| {
+                let suffix = label.rsplit_once('.')?.1;
+                lookup(program, &format!("*.{suffix}"))
+            })
+            .or_else(|| lookup(program, "*"))
     };
-    lookup(program, label)
-        .or_else(|| {
-            let suffix = label.split_once('.')?.1;
-            lookup(program, &format!("*.{suffix}"))
-        })
-        // A unit name with a dot (a PU such as fc1.1): the suffix after the
-        // last dot.
-        .or_else(|| {
-            let suffix = label.rsplit_once('.')?.1;
-            lookup(program, &format!("*.{suffix}"))
-        })
-        .or_else(|| lookup(program, "*"))
+    if lookup(program, key).is_some() {
+        return in_program(program);
+    }
+    entries()
+        .filter(|e| e.column == key && is_program(e.class))
+        .find_map(|e| in_program(e.class))
 }
 
 /// A histogram row's first field: a program name, not a dotted class.

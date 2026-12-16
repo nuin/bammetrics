@@ -50,9 +50,12 @@ def body(path):
 
 
 def masked(path):
-    """A written file with the Started on line (the run's clock) masked."""
+    """A written file with the Started on line (the run's clock) masked, in the
+    Picard text form and among the `headers` of the JSON form."""
     lines = Path(path).read_bytes().split(b"\n")
-    return b"\n".join(b"# Started on: <time>" if line.startswith(b"# Started on:") else line
+    return b"\n".join(b"# Started on: <time>" if line.startswith(b"# Started on:")
+                      else b'"Started on: <time>"' if line.lstrip().startswith(b'"Started on:')
+                      else line
                       for line in lines)
 
 
@@ -846,3 +849,194 @@ def test_a_vcf_source_carries_vcf_records(tmp_path):
         assert sum(1 for _ in written.fetch("c1")) > 0
     with pytest.raises(bm.UsageError, match="this chain's stream holds VCF records"):
         bm.chain(calls, ["insert_size"], output=tmp_path / "x")
+
+
+def test_step_mark_illumina_adapters_equals_staged(tmp_path):
+    ubam = DATA / "illumina_adapters" / "ubam.bam"
+    staged = tmp_path / "staged.bam"
+    bm.mark_illumina_adapters(ubam, output=staged, metrics=tmp_path / "staged.txt")
+    step = bm.step("mark_illumina_adapters", metrics=tmp_path / "chain.txt")
+    assert step.verb == "mark-illumina-adapters"
+    run = bm.chain(ubam, [step, "quality_yield", bm.step("write")],
+                   output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    chained = tmp_path / "chain.adapters.bam"
+    if not chained.exists():
+        chained = next(tmp_path.glob("chain*.bam"))
+    assert bam(chained)[1] == bam(staged)[1]
+    assert body(tmp_path / "chain.txt") == body(tmp_path / "staged.txt")
+
+
+def check_mate_cigar_step(tmp_path, name):
+    staged = tmp_path / "staged.bam"
+    getattr(bm, name)(MARKDUP, output=staged, metrics_file=tmp_path / "staged.txt")
+    step = bm.step(name, metrics_file=tmp_path / "chain.txt")
+    assert step.verb == name.replace("_", "-")
+    run = bm.chain(MARKDUP, [step, "quality_yield", bm.step("write")], output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    chained = next(tmp_path.glob("chain*.bam"))
+    assert bam(chained)[1] == bam(staged)[1]
+    assert body(tmp_path / "chain.txt") == body(tmp_path / "staged.txt")
+
+
+@needs_cli
+def test_step_mark_duplicates_with_mate_cigar_equals_staged(tmp_path):
+    check_mate_cigar_step(tmp_path, "mark_duplicates_with_mate_cigar")
+
+
+@needs_cli
+def test_step_simple_mark_duplicates_with_mate_cigar_equals_staged(tmp_path):
+    check_mate_cigar_step(tmp_path, "simple_mark_duplicates_with_mate_cigar")
+
+
+UMI_AWARE = DATA / "umi_aware.bam"
+REPLICATES = DATA / "replicates"
+
+
+@needs_cli
+def test_step_umi_aware_equals_staged(tmp_path):
+    staged = tmp_path / "staged.bam"
+    bm.umi_aware_mark_duplicates_with_mate_cigar(
+        UMI_AWARE, output=staged, metrics_file=tmp_path / "staged.txt", umi_metrics_file=tmp_path / "staged.umi")
+    step = bm.step("umi_aware_mark_duplicates_with_mate_cigar", metrics_file=tmp_path / "chain.txt",
+                   umi_metrics_file=tmp_path / "chain.umi")
+    assert step.verb == "umi-aware-mark-duplicates-with-mate-cigar" and step.role == "transform"
+    run = bm.chain(UMI_AWARE, [step, "quality_yield", bm.step("write")], output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    chained = next(tmp_path.glob("chain*.bam"))
+    assert bam(chained)[1] == bam(staged)[1]
+    assert body(tmp_path / "chain.txt") == body(tmp_path / "staged.txt")
+    assert body(tmp_path / "chain.umi") == body(tmp_path / "staged.umi")
+
+
+@needs_cli
+def test_step_independent_replicate_equals_staged(tmp_path):
+    vcf = REPLICATES / "sets.vcf"
+    bam_in = REPLICATES / "sets.bam"
+    bm.collect_independent_replicate_metrics(bam_in, vcf=vcf, output=tmp_path / "staged.txt",
+                                             matrix_output=tmp_path / "staged.matrix")
+    step = bm.step("independent_replicate", vcf=vcf, matrix_output=tmp_path / "chain.matrix")
+    assert step.verb == "independent-replicate" and step.role == "tap"
+    run = bm.chain(bam_in, [step], output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    chained = next(tmp_path.glob("chain.independent_replicate*metrics"))
+    assert body(chained) == body(tmp_path / "staged.txt")
+    assert body(tmp_path / "chain.matrix") == body(tmp_path / "staged.matrix")
+
+
+FINGERPRINT = DATA / "fingerprint"
+
+
+@needs_cli
+def test_step_check_fingerprint_equals_staged(tmp_path):
+    """A tap: the two files of the stand-alone run, and the chain's exit code is the tap's
+    status (the expected sample P0 against a BAM of P1: every LOD 0, exit 2, both files
+    written)."""
+    genotypes, hmap = FINGERPRINT / "people.vcf", FINGERPRINT / "map.haplotype_map.txt"
+    source = FINGERPRINT / "p1.bam"
+    bm.check_fingerprint(source, genotypes=genotypes, haplotype_map=hmap, output=tmp_path / "staged")
+    step = bm.step("check_fingerprint", genotypes=genotypes, haplotype_map=hmap)
+    assert step.verb == "check-fingerprint" and step.role == "tap"
+    run = bm.chain(source, [step], output=tmp_path / "chain")
+    assert run.exit_code == 0 and run.errors == {}
+    for suffix in (".fingerprinting_summary_metrics", ".fingerprinting_detail_metrics"):
+        assert body(tmp_path / f"chain{suffix}") == body(tmp_path / f"staged{suffix}")
+    status = bm.chain(source, [bm.step("check_fingerprint", genotypes=genotypes, haplotype_map=hmap,
+                                       expected_sample_alias="P0"), "insert_size"],
+                      output=tmp_path / "status")
+    assert status.errors == {} and [s.status for s in status.stages] == ["ok", "ok"]
+    assert status.exit_code == 2
+
+
+@needs_cli
+def test_step_crosscheck_equals_staged(tmp_path):
+    """Both crosscheck tools are taps on a one-BAM stream: the chain's file is the stand-alone
+    run's, and the chain's exit code is the tap's status (rg20.bam by read group: 62 pairs
+    unexpected, exit 1 after the file)."""
+    hmap = FINGERPRINT / "map.haplotype_map.txt"
+    source = FINGERPRINT / "rg20.bam"
+    for name, verb in (("crosscheck_fingerprints", "crosscheck-fingerprints"),
+                       ("crosscheck_read_group_fingerprints", "crosscheck-read-group-fingerprints")):
+        staged = getattr(bm, name)(source, haplotype_map=hmap, output=tmp_path / f"{name}.txt")
+        step = bm.step(name, haplotype_map=hmap)
+        assert step.verb == verb and step.role == "tap"
+        run = bm.chain(source, [step, "insert_size"], output=tmp_path / name)
+        assert run.errors == {} and [s.status for s in run.stages] == ["ok", "ok"]
+        assert run.exit_code == staged.exit_code == 1
+        assert body(tmp_path / f"{name}.crosscheck_metrics") == body(tmp_path / f"{name}.txt")
+    library = bm.chain(source, [bm.step("crosscheck_fingerprints", haplotype_map=hmap,
+                                        crosscheck_by="LIBRARY",
+                                        matrix_output=tmp_path / "lib.matrix")],
+                       output=tmp_path / "lib")
+    assert library.exit_code == 0 and (tmp_path / "lib.matrix").exists()
+    assert len((tmp_path / "lib.matrix").read_text().splitlines()) == 5
+
+
+@needs_cli
+def test_step_extract_fingerprint_equals_staged(tmp_path):
+    """ExtractFingerprint and IdentifyContaminant are taps on a one-BAM stream: the chain's
+    VCF and index are the stand-alone run's records, and a step needs the chain's -R (it writes
+    REF from the reference). A further `--haplotype-map` keyword reaches the tool."""
+    hmap, ref = FINGERPRINT / "map.haplotype_map.txt", FINGERPRINT / "ref.fa"
+    source = FINGERPRINT / "deep.bam"
+
+    def records(path):
+        return [l for l in Path(path).read_text().splitlines() if not l.startswith("##")]
+
+    for name, verb, suffix, extra in (
+            ("extract_fingerprint", "extract-fingerprint", ".fingerprint.vcf",
+             {"locus_max_reads": 10, "contamination": 0.1}),
+            ("identify_contaminant", "identify-contaminant", ".contaminant.vcf",
+             {"locus_max_reads": 10, "contamination": 0.1})):
+        getattr(bm, name)(source, output=tmp_path / f"{name}.vcf", haplotype_map=hmap,
+                          reference_sequence=ref, **extra)
+        step = bm.step(name, haplotype_map=hmap, **extra)
+        assert step.verb == verb and step.role == "tap"
+        run = bm.chain(source, [step, "insert_size"], reference=ref, output=tmp_path / name)
+        assert run.errors == {} and [s.status for s in run.stages] == ["ok", "ok"], run.errors
+        assert run.exit_code == 0
+        assert records(tmp_path / f"{name}{suffix}") == records(tmp_path / f"{name}.vcf")
+        assert (tmp_path / f"{name}{suffix}.idx").is_file()
+    with pytest.raises(bm.UsageError, match="needs the chain's -R"):
+        bm.chain(source, [bm.step("extract_fingerprint", haplotype_map=hmap)],
+                 output=tmp_path / "no_ref")
+    named = tmp_path / "named.vcf"
+    run = bm.chain(source, [bm.step("identify_contaminant", haplotype_map=hmap, output=named)],
+                   reference=ref, output=tmp_path / "own")
+    assert run.errors == {} and named.is_file() and (tmp_path / "named.vcf.idx").is_file()
+
+
+@needs_cli
+def test_step_calculate_fingerprint_equals_staged(tmp_path):
+    """CalculateFingerprintMetrics is a tap on a one-BAM stream: the chain's file is the
+    stand-alone run's rows. A further INPUT is not a step keyword: the chain's source feeds
+    every step."""
+    hmap = FINGERPRINT / "map.haplotype_map.txt"
+    source = FINGERPRINT / "rg20.bam"
+    staged = bm.calculate_fingerprint_metrics(source, haplotype_map=hmap, calculate_by="LIBRARY",
+                                              output=tmp_path / "staged.txt")
+    step = bm.step("calculate_fingerprint_metrics", haplotype_map=hmap, calculate_by="LIBRARY")
+    assert step.verb == "calculate-fingerprint" and step.role == "tap"
+    run = bm.chain(source, [step, "insert_size"], output=tmp_path / "chain")
+    assert run.errors == {} and [s.status for s in run.stages] == ["ok", "ok"]
+    chained = body(tmp_path / "chain.fingerprint_metrics")
+    assert chained == body(tmp_path / "staged.txt") and len(staged) == 4
+    with pytest.raises(bm.UsageError, match="input is not a keyword of a step"):
+        bm.chain(source, [bm.step("calculate_fingerprint_metrics", haplotype_map=hmap,
+                                  input=FINGERPRINT / "p0.bam")], output=tmp_path / "further")
+
+
+def test_cluster_refused_as_step():
+    with pytest.raises(bm.UsageError, match="cluster-crosscheck.*reads no BAM"):
+        bm.step("cluster_crosscheck_metrics")
+    with pytest.raises(bm.UsageError, match="SECOND_INPUT|second-input|further"):
+        bm.chain(FINGERPRINT / "p0.bam",
+                 [bm.step("crosscheck_fingerprints", haplotype_map=FINGERPRINT / "map.haplotype_map.txt",
+                          second_input=FINGERPRINT / "p1.bam")], output="/nonexistent/x")
+
+
+def test_map_tools_refused_as_steps():
+    for name, verb in (("convert_haplotype_database_to_vcf", "convert-haplotype-database-to-vcf"),
+                       ("lift_over_haplotype_map", "lift-over-haplotype-map")):
+        with pytest.raises(bm.UsageError, match=f"{verb}.*reads a MAP file"):
+            bm.step(name)

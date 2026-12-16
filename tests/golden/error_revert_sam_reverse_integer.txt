@@ -1,0 +1,11 @@
+## argv
+RevertSam
+I=tests/data/revert.bam
+O=OUT/reverted.bam
+RV=MQ
+SORT_ORDER=unsorted
+## exit
+1
+## stdout
+## stderr
+bammetrics: RevertSam: record a2: Don't know how to reverse: 1

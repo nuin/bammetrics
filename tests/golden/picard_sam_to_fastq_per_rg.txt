@@ -1,0 +1,11 @@
+## argv
+SamToFastq
+I=tests/data/ubam_tags.bam
+OUTPUT_PER_RG=true
+RG_TAG=tests/data/index_depth.bam
+OUTPUT_DIR=OUT
+## exit
+1
+## stdout
+## stderr
+bammetrics: RG_TAG must be: PU or ID

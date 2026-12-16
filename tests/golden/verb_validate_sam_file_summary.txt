@@ -1,0 +1,19 @@
+## argv
+validate-sam-file
+tests/data/validate_sam/flag_all_unpaired_bits.bam
+--mode
+SUMMARY
+## exit
+3
+## stdout
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:INVALID_FLAG_FIRST_OF_PAIR	1
+ERROR:INVALID_FLAG_MATE_NEG_STRAND	1
+ERROR:INVALID_FLAG_MATE_UNMAPPED	1
+ERROR:INVALID_FLAG_PROPER_PAIR	1
+ERROR:INVALID_FLAG_SECOND_OF_PAIR	1
+
+## stderr

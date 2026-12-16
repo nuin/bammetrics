@@ -1,0 +1,4 @@
+ERROR::POORLY_FORMATTED_HEADER_TAG:File <path>, Error parsing SAM header. Problem parsing @HD key:value pair. Line:
+@HD	VN:	SO:unsorted
+ERROR::HEADER_RECORD_MISSING_REQUIRED_TAG:File <path>, Error parsing SAM header. @HD line missing VN tag. Line:
+@HD	VN:	SO:unsorted

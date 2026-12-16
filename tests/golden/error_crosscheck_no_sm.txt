@@ -1,0 +1,11 @@
+## argv
+CrosscheckFingerprints
+I=tests/data/fingerprint/nosm.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Error parsing SAM header. @RG line missing SM tag. Line:
+@RG	ID:rg0	LB:lib0	PU:pu0; File tests/data/fingerprint/nosm.bam; Line number 3

@@ -97,6 +97,9 @@ pub struct StepOutcome {
     /// What the step did not do and why (an index asked for on a stream
     /// that is not coordinate sorted).
     pub notes: Vec<String>,
+    /// The exit code its tool gives once its files are written
+    /// (`CheckFingerprint`: 2 when every LOD is 0); 0 for most steps.
+    pub exit: u8,
 }
 
 /// A finished run.
@@ -108,7 +111,9 @@ pub struct Outcome {
     /// The files of the chain itself (`PREFIX.report.md`).
     pub files: Vec<Written>,
     /// The exit code `bammetrics chain` gives the same run: 0, or 1 when
-    /// a step did not finish, or the qc step's 10 or 11 under `--fail-on`.
+    /// a step did not finish, else the largest of the qc step's 10 or 11
+    /// under `--fail-on` and each tap's own exit code
+    /// ([`StepOutcome::exit`]).
     pub code: u8,
     /// Lines about the run as a whole: why `--resume` reruns every step,
     /// the files of the run before it removed.
@@ -206,6 +211,29 @@ fn split_step(
     Ok(split_sam::chain_step(&step.label, split))
 }
 
+/// A `sam-to-fastq` or `sam-to-fastq-with-tags` step: its options, every
+/// file the chain reads, and the claims of the chain's steps.
+fn fastq_sink_step(
+    chain: &Chain,
+    step: &Planned,
+    tool: &'static registry::Tool,
+    inv: &registry::Invocation,
+    claims: &Claims,
+) -> bammetrics_core::Result<Step> {
+    let opts = bammetrics_core::sam_to_fastq::options_of(tool, inv)?;
+    let mut reads = vec![chain.source_path.clone()];
+    if let Some(reference) = &chain.reference {
+        reads.extend(bammetrics_core::reference::files_read(reference));
+    }
+    reads.extend(chain.steps.iter().flat_map(|s| s.inputs.iter().cloned()));
+    Ok(bammetrics_core::sam_to_fastq::chain_step(
+        &step.label,
+        opts,
+        reads,
+        Arc::clone(claims),
+    ))
+}
+
 /// The step of the stage layer for `step`, under its label.
 fn core_step(
     chain: &Chain,
@@ -226,6 +254,9 @@ fn core_step(
             inv.read_dash_from_stdin();
             match step.role {
                 Role::Transform => Step::tool_stage(tool, inv).ok_or_else(unfit)?,
+                Role::Split if bammetrics_core::sam_to_fastq::is_chain_sink(tool) => {
+                    fastq_sink_step(chain, step, tool, &inv, claims).map_err(failed)?
+                }
                 Role::Split => split_step(chain, step, tool, &inv, claims).map_err(failed)?,
                 Role::Materialize => Step::materialize(
                     &step.label,
@@ -370,10 +401,11 @@ fn finish_step(
     let piped = chain.steps[index].stdout;
     // A materialized tool's own file (a checksum, SAM text) has one form.
     let own = chain.steps[index].role == Role::Materialize;
-    // A VCF and its companions carry the kinds their step planned.
+    // A VCF, its companions and a reject file carry the kinds their step
+    // planned.
     let step = &chain.steps[index];
     let planned = |path: &PathBuf| {
-        (step.vcf.is_some() || (step.role == Role::Split && chain.stream == stage::Kind::Variants))
+        (step.vcf.is_some() || chain.stream == stage::Kind::Variants)
             .then(|| step.files.iter().find(|f| f.path == *path))
             .flatten()
             .map(|f| f.kind)
@@ -394,6 +426,21 @@ fn finish_step(
     if chain.steps[index].tool.is_some() {
         files.extend(write_tool_files(chain, index, products, sample)?);
     }
+    // A tap that writes its own VCF and index (ExtractFingerprint) renamed
+    // them into place when it finished.
+    let step = &chain.steps[index];
+    if step.role == Role::Tap
+        && step
+            .tool
+            .is_some_and(super::prepare::writes_fingerprint_vcf)
+    {
+        files.extend(
+            step.files
+                .iter()
+                .filter(|f| matches!(f.kind, "vcf" | "index"))
+                .map(|f| Written::new(f.path.clone(), f.kind)),
+        );
+    }
     // The tool wrote its files and fails, as it exits 1 on its own.
     let status = match products.failure {
         Some(_) => StepStatus::Failed,
@@ -406,6 +453,7 @@ fn finish_step(
         files,
         counters: products.counters,
         notes: products.notes.clone(),
+        exit: products.output.status,
     })
 }
 
@@ -430,6 +478,7 @@ fn failed_step(step: &Planned, error: &bammetrics_core::Error) -> StepOutcome {
         files: Vec::new(),
         counters: None,
         notes: Vec::new(),
+        exit: 0,
     }
 }
 
@@ -439,6 +488,15 @@ fn failed_step(step: &Planned, error: &bammetrics_core::Error) -> StepOutcome {
 pub fn sample_name(chain: &Chain) -> String {
     if let Some(sample) = &chain.sample {
         return sample.clone();
+    }
+    if chain.fastq
+        && let Some(sample) = chain.steps[0]
+            .argv
+            .iter()
+            .rev()
+            .find_map(|arg| arg.strip_prefix("SAMPLE_NAME="))
+    {
+        return sample.to_owned();
     }
     let from_header = chain
         .replayable()
@@ -586,20 +644,44 @@ fn read_stream(
     if steps.is_empty() {
         return Ok((Vec::new(), slots));
     }
-    let source = match &resume.start {
-        Some((_, kept)) => FileSource::new(kept, chain.reference.as_deref())
-            .decoded_from_cram(bammetrics_core::cram::is_cram(&chain.source_path)),
-        None => FileSource::new(&chain.source_path, chain.reference.as_deref()),
+    let source: Box<dyn stage::Source> = match &resume.start {
+        Some((_, kept)) => Box::new(
+            FileSource::new(kept, chain.reference.as_deref())
+                .decoded_from_cram(bammetrics_core::cram::is_cram(&chain.source_path))
+                .with_stringency(chain.stringency),
+        ),
+        None if chain.fastq => Box::new(fastq_source(chain)?),
+        None => Box::new(
+            FileSource::new(&chain.source_path, chain.reference.as_deref())
+                .with_stringency(chain.stringency),
+        ),
     };
     let plan = ChainPlan {
-        source: Box::new(source.with_stringency(chain.stringency)),
+        source,
         steps,
         threads: chain.threads,
         tmp_dir: chain.tmp_dir.clone(),
         lower: !chain.stage_executor,
     };
     let results = stage::run_chain(plan, None).map_err(|e| VerbError::core(VERB, &e))?;
+    bammetrics_core::cancel::check().map_err(|e| VerbError::core(VERB, &e))?;
     Ok((results, slots))
+}
+
+/// The source of a FASTQ chain: the records `FastqToSam` makes of the
+/// files its step 1 names.
+fn fastq_source(chain: &Chain) -> Result<bammetrics_core::fastq_to_sam::FastqSource, VerbError> {
+    let step = &chain.steps[0];
+    let failed = |e: bammetrics_core::Error| step_error(&step.label, &e);
+    let tool = step.tool.ok_or_else(|| {
+        super::usage(format!(
+            "{}: a FASTQ source is read by fastq-to-sam",
+            step.label
+        ))
+    })?;
+    let mut inv = tool.parse(&step.argv).map_err(failed)?;
+    inv.threads = chain.threads;
+    bammetrics_core::fastq_to_sam::FastqSource::new(&inv).map_err(failed)
 }
 
 /// The one read of a chain whose source is a VCF (docs/chaining.md
@@ -623,7 +705,12 @@ fn read_variant_stream(
                 VariantStep::write(path, *options)
             }
             (None, Some(tool)) => {
-                let mut inv = tool.parse(&step.argv).map_err(failed)?;
+                let argv = super::prepare::variant::with_tmp_dir(
+                    tool,
+                    &step.argv,
+                    chain.tmp_dir.as_deref(),
+                );
+                let mut inv = tool.parse(&argv).map_err(failed)?;
                 inv.threads = chain.threads;
                 inv.quiet = chain.quiet;
                 let built = match step.role {
@@ -651,6 +738,7 @@ fn read_variant_stream(
         steps,
     };
     let results = run_variant_chain(plan).map_err(|e| VerbError::core(VERB, &e))?;
+    bammetrics_core::cancel::check().map_err(|e| VerbError::core(VERB, &e))?;
     Ok((results, slots))
 }
 
@@ -700,7 +788,7 @@ fn write_manifest(
         return Ok(None);
     };
     let manifest = resume::manifest(chain, run);
-    crate::report::write_atomic(path, manifest.to_json()).map_err(|e| match e {
+    crate::manifest::write_manifest_file(path, &manifest.to_json()).map_err(|e| match e {
         crate::error::Error::Io { source, .. } => manifest_error(path, &source),
         other => VerbError::input(VERB, format!("the manifest: {other}")),
     })?;
@@ -817,13 +905,17 @@ fn run_steps(mut chain: Chain, made: &mut MadeDirs) -> Result<Outcome, VerbError
                 files: Vec::new(),
                 counters: None,
                 notes: Vec::new(),
+                exit: 0,
             })
         })
         .collect();
     let failed = outcomes
         .iter()
         .any(|step| !matches!(step.status, StepStatus::Ok | StepStatus::Skipped));
-    let code = if failed { 1 } else { gate };
+    // A tool's own exit code (CheckFingerprint 2, no valid checks) is the
+    // chain's when no step failed, as the tool alone would end.
+    let exits = outcomes.iter().map(|step| step.exit).max().unwrap_or(0);
+    let code = if failed { 1 } else { gate.max(exits) };
     let mut files = Vec::new();
     if let Some(report) = &chain.report {
         let written = write_report(report, &outcomes, sample.as_deref())
@@ -903,6 +995,9 @@ pub fn summary(outcome: &Outcome) -> Vec<String> {
                 if !chain.quiet {
                     lines.extend(step.notes.iter().map(|note| format!("{label}: {note}")));
                 }
+                if step.exit != 0 {
+                    lines.push(format!("{label}: exit {}", step.exit));
+                }
                 if chain.verbose {
                     let wrote =
                         |file: &super::Written| format!("{label}: wrote {}", file.path.display());
@@ -929,6 +1024,9 @@ pub fn summary(outcome: &Outcome) -> Vec<String> {
                     lines.push(format!(
                         "{label}: skipped: the manifest proves it done, its files stay"
                     ));
+                }
+                if step.exit != 0 {
+                    lines.push(format!("{label}: exit {}", step.exit));
                 }
             }
         }
@@ -977,10 +1075,11 @@ pub fn summary(outcome: &Outcome) -> Vec<String> {
     lines
 }
 
-/// The command: run `chain`, print what it says on standard error, return
-/// the exit code.
-pub(super) fn command(chain: Chain) -> Result<u8, VerbError> {
-    let say = |line: &str| eprintln!("bammetrics {VERB}: {line}");
+/// The lines `bammetrics chain` prints before the run, each after
+/// `bammetrics chain: `: where the files of an unnamed prefix go, each
+/// step's command under `--verbose`, each step's notes unless `--quiet`.
+pub fn notes_before(chain: &Chain) -> Vec<String> {
+    let mut lines = Vec::new();
     if chain.prefix_used && !chain.quiet {
         let from = match chain.prefix_origin {
             PrefixOrigin::Option | PrefixOrigin::Directory => None,
@@ -989,7 +1088,7 @@ pub(super) fn command(chain: Chain) -> Result<u8, VerbError> {
             PrefixOrigin::SplitDirectory => Some(", in the directory of the split step"),
         };
         if let Some(from) = from {
-            say(&format!(
+            lines.push(format!(
                 "no -o, files go to {}.*{from}",
                 chain.prefix.display()
             ));
@@ -997,13 +1096,23 @@ pub(super) fn command(chain: Chain) -> Result<u8, VerbError> {
     }
     for step in &chain.steps {
         if let (true, Some(command)) = (chain.verbose, &step.command) {
-            say(&format!("{}: {command}", step.label));
+            lines.push(format!("{}: {command}", step.label));
         }
         if !chain.quiet {
             for note in &step.notes {
-                say(&format!("{}: {note}", step.label));
+                lines.push(format!("{}: {note}", step.label));
             }
         }
+    }
+    lines
+}
+
+/// The command: run `chain`, print what it says on standard error, return
+/// the exit code.
+pub(super) fn command(chain: Chain) -> Result<u8, VerbError> {
+    let say = |line: &str| eprintln!("bammetrics {VERB}: {line}");
+    for line in notes_before(&chain) {
+        say(&line);
     }
     let outcome = execute(chain)?;
     for line in summary(&outcome) {

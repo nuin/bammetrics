@@ -1,0 +1,211 @@
+## argv
+independent-replicate
+tests/data/replicates/sets.bam
+--vcf
+tests/data/replicates/sets.vcf
+-o
+OUT/irm.txt
+--matrix-output
+OUT/matrix.txt
+--format
+picard,json
+## exit
+0
+## stdout
+## stderr
+## file irm.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectIndependentReplicateMetrics INPUT=tests/data/replicates/sets.bam VCF=tests/data/replicates/sets.vcf MATRIX_OUTPUT=OUT/matrix.txt OUTPUT=OUT/irm.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.replicates.IndependentReplicateMetric
+nSites	nThreeAllelesSites	nTotalReads	nDuplicateSets	nExactlyTriple	nExactlyDouble	nReadsInBigSets	nDifferentAllelesBiDups	nReferenceAllelesBiDups	nAlternateAllelesBiDups	nDifferentAllelesTriDups	nMismatchingAllelesBiDups	nReferenceAllelesTriDups	nAlternateAllelesTriDups	nMismatchingAllelesTriDups	nReferenceReads	nAlternateReads	nMismatchingUMIsInDiffBiDups	nMatchingUMIsInDiffBiDups	nMismatchingUMIsInSameBiDups	nMatchingUMIsInSameBiDups	nMismatchingUMIsInCoOrientedBiDups	nMismatchingUMIsInContraOrientedBiDups	nBadBarcodes	nGoodBarcodes	biSiteHeterogeneityRate	triSiteHeterogeneityRate	biSiteHomogeneityRate	triSiteHomogeneityRate	independentReplicationRateFromBiDups	independentReplicationRateFromTriDups	pSameUmiInIndependentBiDup	pSameAlleleWhenMismatchingUmi	independentReplicationRateFromUmi	replicationRateFromReplicateSets
+2	1	23	9	2	6	4	2	2	1	1	0	0	1	0	13	8	1	1	1	1	1	1	1	4	0.4	0.5	0.6	0.5	0.8	0.585786	0.5	0.5	0.333333	0.73913
+
+## HISTOGRAM	java.lang.Byte
+alleleBalance	alleleBalanceCount	diffAllelesCount	sameAllelesCount
+0	0	1	2
+1	0	1	0
+2	0	0	1
+38	1	0	0
+
+## file irm.txt.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "CollectIndependentReplicateMetrics",
+  "sample": "S",
+  "headers": [
+    "CollectIndependentReplicateMetrics INPUT=tests/data/replicates/sets.bam VCF=tests/data/replicates/sets.vcf MATRIX_OUTPUT=OUT/matrix.txt OUTPUT=OUT/irm.txt",
+    "Started on: <time>"
+  ],
+  "class": "picard.analysis.replicates.IndependentReplicateMetric",
+  "columns": [
+    "nSites",
+    "nThreeAllelesSites",
+    "nTotalReads",
+    "nDuplicateSets",
+    "nExactlyTriple",
+    "nExactlyDouble",
+    "nReadsInBigSets",
+    "nDifferentAllelesBiDups",
+    "nReferenceAllelesBiDups",
+    "nAlternateAllelesBiDups",
+    "nDifferentAllelesTriDups",
+    "nMismatchingAllelesBiDups",
+    "nReferenceAllelesTriDups",
+    "nAlternateAllelesTriDups",
+    "nMismatchingAllelesTriDups",
+    "nReferenceReads",
+    "nAlternateReads",
+    "nMismatchingUMIsInDiffBiDups",
+    "nMatchingUMIsInDiffBiDups",
+    "nMismatchingUMIsInSameBiDups",
+    "nMatchingUMIsInSameBiDups",
+    "nMismatchingUMIsInCoOrientedBiDups",
+    "nMismatchingUMIsInContraOrientedBiDups",
+    "nBadBarcodes",
+    "nGoodBarcodes",
+    "biSiteHeterogeneityRate",
+    "triSiteHeterogeneityRate",
+    "biSiteHomogeneityRate",
+    "triSiteHomogeneityRate",
+    "independentReplicationRateFromBiDups",
+    "independentReplicationRateFromTriDups",
+    "pSameUmiInIndependentBiDup",
+    "pSameAlleleWhenMismatchingUmi",
+    "independentReplicationRateFromUmi",
+    "replicationRateFromReplicateSets"
+  ],
+  "types": [
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "float",
+    "float",
+    "float",
+    "float",
+    "float",
+    "float",
+    "float",
+    "float",
+    "float",
+    "float"
+  ],
+  "metrics": [
+    {
+      "nSites": 2,
+      "nThreeAllelesSites": 1,
+      "nTotalReads": 23,
+      "nDuplicateSets": 9,
+      "nExactlyTriple": 2,
+      "nExactlyDouble": 6,
+      "nReadsInBigSets": 4,
+      "nDifferentAllelesBiDups": 2,
+      "nReferenceAllelesBiDups": 2,
+      "nAlternateAllelesBiDups": 1,
+      "nDifferentAllelesTriDups": 1,
+      "nMismatchingAllelesBiDups": 0,
+      "nReferenceAllelesTriDups": 0,
+      "nAlternateAllelesTriDups": 1,
+      "nMismatchingAllelesTriDups": 0,
+      "nReferenceReads": 13,
+      "nAlternateReads": 8,
+      "nMismatchingUMIsInDiffBiDups": 1,
+      "nMatchingUMIsInDiffBiDups": 1,
+      "nMismatchingUMIsInSameBiDups": 1,
+      "nMatchingUMIsInSameBiDups": 1,
+      "nMismatchingUMIsInCoOrientedBiDups": 1,
+      "nMismatchingUMIsInContraOrientedBiDups": 1,
+      "nBadBarcodes": 1,
+      "nGoodBarcodes": 4,
+      "biSiteHeterogeneityRate": 0.4,
+      "triSiteHeterogeneityRate": 0.5,
+      "biSiteHomogeneityRate": 0.6,
+      "triSiteHomogeneityRate": 0.5,
+      "independentReplicationRateFromBiDups": 0.8,
+      "independentReplicationRateFromTriDups": 0.5857864376269049,
+      "pSameUmiInIndependentBiDup": 0.5,
+      "pSameAlleleWhenMismatchingUmi": 0.5,
+      "independentReplicationRateFromUmi": 0.3333333333333333,
+      "replicationRateFromReplicateSets": 0.7391304347826086
+    }
+  ],
+  "non_finite": [],
+  "histogram": {
+    "key_class": "java.lang.Byte",
+    "columns": [
+      "alleleBalance",
+      "alleleBalanceCount",
+      "diffAllelesCount",
+      "sameAllelesCount"
+    ],
+    "types": [
+      "int",
+      "float",
+      "float",
+      "float"
+    ],
+    "rows": [
+      {
+        "alleleBalance": 0,
+        "alleleBalanceCount": 0,
+        "diffAllelesCount": 1,
+        "sameAllelesCount": 2
+      },
+      {
+        "alleleBalance": 1,
+        "alleleBalanceCount": 0,
+        "diffAllelesCount": 1,
+        "sameAllelesCount": 0
+      },
+      {
+        "alleleBalance": 2,
+        "alleleBalanceCount": 0,
+        "diffAllelesCount": 0,
+        "sameAllelesCount": 1
+      },
+      {
+        "alleleBalance": 38,
+        "alleleBalanceCount": 1,
+        "diffAllelesCount": 0,
+        "sameAllelesCount": 0
+      }
+    ],
+    "non_finite": []
+  }
+}
+## file matrix.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectIndependentReplicateMetrics INPUT=tests/data/replicates/sets.bam VCF=tests/data/replicates/sets.vcf MATRIX_OUTPUT=OUT/matrix.txt OUTPUT=OUT/irm.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+## HISTOGRAM	htsjdk.samtools.util.ComparableTuple
+ConfusionUMI	Count	EditDistance
+[AAAA, AAAA]	2	0
+[CCCC, CCGG]	1	2
+

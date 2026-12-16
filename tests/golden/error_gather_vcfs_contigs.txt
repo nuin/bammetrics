@@ -1,0 +1,11 @@
+## argv
+gather-vcfs
+tests/data/vcf_gather/nocontigs.vcf
+tests/data/vcf_gather/c2.vcf
+-o
+OUT/all.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics gather-vcfs: tests/data/vcf_gather/nocontigs.vcf: In order to index the resulting VCF input VCFs must contain ##contig lines.

@@ -49,7 +49,7 @@ pub mod variant;
 
 pub use exec::{Halt, halt, run_chain};
 pub(crate) use sinks::fill;
-pub use sinks::{CollectorSink, WriteFormat, WriteOptions, later_kind};
+pub use sinks::{CollectorSink, WriteFormat, WriteOptions, fastq_name, fastq_output_refusal};
 
 /// Records per batch. Measured: with the 4096 of [`pass`] a
 /// `MarkDuplicates` chain took 10 percent longer, and 512 cost more system
@@ -572,6 +572,48 @@ const STAGES: &[StageRow] = &[
         kind: StageKind::Streams,
         check: crate::downsample_sam::check_stage,
     },
+    StageRow {
+        tool: "RevertSam",
+        build: crate::revert_sam::stage,
+        label: "reverted",
+        kind: StageKind::Holds,
+        check: crate::revert_sam::check_stage,
+    },
+    StageRow {
+        tool: "FastqToSam",
+        build: crate::fastq_to_sam::stage,
+        label: "unaligned",
+        kind: StageKind::Holds,
+        check: crate::fastq_to_sam::check_stage,
+    },
+    StageRow {
+        tool: "MarkIlluminaAdapters",
+        build: crate::mark_illumina_adapters::stage,
+        label: "adapters",
+        kind: StageKind::Streams,
+        check: crate::mark_illumina_adapters::check_stage,
+    },
+    StageRow {
+        tool: "MarkDuplicatesWithMateCigar",
+        build: crate::mark_duplicates_with_mate_cigar::stage,
+        label: "marked",
+        kind: StageKind::Streams,
+        check: crate::mark_duplicates_with_mate_cigar::check_stage,
+    },
+    StageRow {
+        tool: "SimpleMarkDuplicatesWithMateCigar",
+        build: crate::simple_mark_duplicates_with_mate_cigar::stage,
+        label: "marked",
+        kind: StageKind::Holds,
+        check: crate::simple_mark_duplicates_with_mate_cigar::check_stage,
+    },
+    StageRow {
+        tool: "UmiAwareMarkDuplicatesWithMateCigar",
+        build: crate::umi_aware_mark_duplicates_with_mate_cigar::stage,
+        label: "marked",
+        kind: StageKind::Holds,
+        check: crate::umi_aware_mark_duplicates_with_mate_cigar::check_stage,
+    },
 ];
 
 fn stage_row(tool: &Tool) -> Option<&'static StageRow> {
@@ -617,8 +659,23 @@ pub fn streams_with(tool: &Tool, argv: &[String]) -> bool {
         crate::add_or_replace_read_groups::TOOL.name,
         crate::filter_sam_reads::TOOL.name,
     ];
+    // `RevertSam` and `FastqToSam` sort unless `SORT_ORDER=unsorted`
+    // (`RevertSam` also hands on a stream already in its order unsorted,
+    // which a plan made before the header is read counts as a sort).
+    let unsorted_streams = [crate::revert_sam::TOOL.name, crate::fastq_to_sam::TOOL.name];
+    if unsorted_streams.contains(&tool.name) {
+        return sort_order_arg(argv) == Some("unsorted");
+    }
     streams(tool)
         && !(sorts_with.contains(&tool.name) && crate::add_or_replace_read_groups::sorts(argv))
+}
+
+/// The last `SORT_ORDER` (or `SO`) of Picard arguments.
+fn sort_order_arg(argv: &[String]) -> Option<&str> {
+    argv.iter().rev().find_map(|arg| {
+        let (key, value) = arg.split_once('=')?;
+        ["SORT_ORDER", "SO"].contains(&key).then_some(value)
+    })
 }
 
 /// A usage error for options the stage of `tool` cannot take, asked before
@@ -642,6 +699,23 @@ impl StageBuilder for ToolStage {
     fn build<'t>(self: Box<Self>, frame: &Frame, temp: &'t TempDir) -> Result<Stage<'t>> {
         (self.stage)(&self.inv, frame, temp)
     }
+}
+
+/// Taps whose `STOP_AFTER` counts something other than records (the
+/// duplicate sets of `CollectIndependentReplicateMetrics`, counted after
+/// its sort): the tool reads it, and the tap reads every record.
+pub const STOP_AFTER_COUNTS_SETS: &[&str] = &["CollectIndependentReplicateMetrics"];
+
+/// The `STOP_AFTER` and `ASSUME_SORTED` of a tap: [`Invocation::limits`],
+/// with no record limit for a tool of [`STOP_AFTER_COUNTS_SETS`].
+pub fn tap_limits(tool: &Tool, inv: &Invocation) -> Result<Limits> {
+    if STOP_AFTER_COUNTS_SETS.contains(&tool.name) {
+        return Ok(Limits {
+            stringency: inv.stringency()?,
+            ..Limits::default()
+        });
+    }
+    inv.limits()
 }
 
 /// One step of a chain.
@@ -683,7 +757,7 @@ impl Step {
         let Some(collector) = tool.collector else {
             return Ok(None);
         };
-        let limits = inv.limits()?;
+        let limits = tap_limits(tool, &inv)?;
         Ok(Some(Self::tap(
             tool.name,
             limits,

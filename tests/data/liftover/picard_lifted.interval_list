@@ -1,0 +1,18 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:t1	LN:5000	M5:674bf5f46679722210424555df17025a	AS:tgt	SP:synthetic	UR:tgt.fa
+@SQ	SN:t2	LN:3000	M5:974de54e0ca8e2f75e93488523100f1c	AS:tgt	SP:synthetic	UR:tgt.fa
+@SQ	SN:t3	LN:800	M5:3d270fe6a87e8ad3e8e60f65dad9e9bb	AS:tgt	SP:synthetic	UR:tgt.fa
+t1	1	10	+	contig_start
+t1	50	60	+	unsorted
+t1	101	200	+	inside
+t1	101	200	+	inside
+t1	101	200	-	inside_minus
+t1	500	500	+	one_base
+t1	981	1000	+	gap_20_of_21
+t1	982	1000	+	gap_19_of_20
+t1	1981	2005	+	target_gap
+t1	3101	3200	+	.
+t2	1	10	-	contig_end
+t2	2801	2900	+	minus_chain_minus
+t2	2801	2900	-	minus_chain
+t3	1	10	+	edge_minus

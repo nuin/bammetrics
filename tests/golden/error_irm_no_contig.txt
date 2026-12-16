@@ -1,0 +1,10 @@
+## argv
+CollectIndependentReplicateMetrics
+I=tests/data/replicates/sets.bam
+V=tests/data/replicates/nocontig.vcf
+O=OUT/irm.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: VCF record at chr1:200 names a contig with no ##contig line

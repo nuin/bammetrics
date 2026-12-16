@@ -1,0 +1,10 @@
+## argv
+CheckIlluminaDirectory
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+RS=25T8B25T
+L=0
+## exit
+1
+## stdout
+## stderr
+bammetrics: LANES must be greater than or equal to 1.  LANES passed in 0

@@ -1,4 +1,4 @@
-"""compare_bam and compare_vcf (tests/concordance/compare.py) on files with one
+"""compare_bam, compare_vcf and compare_fastq (tests/concordance/compare.py) on files with one
 planted difference each, and end to end on stand-in tools (conftest.py)."""
 import gzip
 import struct
@@ -8,8 +8,9 @@ import zlib
 import pytest
 
 import compare
-from compare import (bam_header_lines, bam_programs, bam_records, compare_bam, compare_vcf, diff_bam,
-                     diff_bam_bytes, diff_vcf, first_line_difference, missing_bgzf_eof, sam_view,
+from compare import (bam_header_lines, bam_programs, bam_records, compare_bam, compare_fastq,
+                     compare_vcf, diff_bam, diff_bam_bytes, diff_fastq_dirs, diff_vcf,
+                     first_line_difference, missing_bgzf_eof, sam_view,
                      text_lines, vcf_header_lines, vcf_lines)
 
 HEADER = ["@HD\tVN:1.6\tSO:coordinate",
@@ -355,3 +356,85 @@ def test_stand_ins_are_the_tools_compare_runs(fake_tools):
     env = compare.picard_env()
     done = subprocess.run(["picard", "X", "FAIL=picard"], env=env)
     assert done.returncode == 1
+
+
+# --- FASTQ -------------------------------------------------------------------------------
+
+FASTQ = b"@r1/1\nACGTN\n+\n!!5?I\n@r2/1\nGGCC\n+\nIIII\n"
+
+
+def test_compare_fastq_equal_and_one_planted_base(tmp_path, fake_tools, monkeypatch):
+    source = tmp_path / "in.fastq"
+    source.write_bytes(FASTQ)
+    written = compare_fastq("SamToFastq", source, workdir=tmp_path)
+    assert written.outcome == "equal" and written.records == ["r.fastq"]
+    planted = tmp_path / "planted.fastq"
+    planted.write_bytes(FASTQ.replace(b"GGCC", b"GGCA"))
+    monkeypatch.setenv("FAKE_PLANTED", str(planted))
+    monkeypatch.setenv("FAKE_PLANT", "bammetrics")
+    with pytest.raises(AssertionError) as failure:
+        compare_fastq("SamToFastq", source, workdir=tmp_path, label="planted base")
+    assert str(failure.value) == (
+        "SamToFastq planted base:\n  r.fastq: line 6: Picard b'GGCC', bammetrics b'GGCA'")
+    assert list(tmp_path.glob("tmp*")) == []
+
+
+def test_compare_fastq_inflates_gzip_names(tmp_path, fake_tools, monkeypatch):
+    """Two deflaters give other bytes for one text: compared after inflation."""
+    source = tmp_path / "in.fastq.gz"
+    source.write_bytes(gzip.compress(FASTQ, compresslevel=1, mtime=0))
+    other = tmp_path / "other.fastq.gz"
+    other.write_bytes(gzip.compress(FASTQ[:20], mtime=0) + gzip.compress(FASTQ[20:], mtime=0))
+    assert other.read_bytes() != source.read_bytes()
+    monkeypatch.setenv("FAKE_PLANTED", str(other))
+    monkeypatch.setenv("FAKE_PLANT", "bammetrics")
+    for name in ("r.fastq.gz", "r.fq.gzip", "r.0.1.bfq"):
+        assert compare_fastq("SamToFastq", source, workdir=tmp_path, outputs=(("F", name),)).outcome == "equal"
+    # Under a plain name the bytes themselves are compared.
+    with pytest.raises(AssertionError, match=r"r\.fastq: line 1"):
+        compare_fastq("SamToFastq", source, workdir=tmp_path, outputs=(("F", "r.fastq"),))
+    changed = tmp_path / "changed.fastq.gz"
+    changed.write_bytes(gzip.compress(FASTQ.replace(b"!!5", b"!!6"), mtime=0))
+    monkeypatch.setenv("FAKE_PLANTED", str(changed))
+    with pytest.raises(AssertionError, match=r"r\.fastq\.gz: line 4: Picard b'!!5\?I'"):
+        compare_fastq("SamToFastq", source, workdir=tmp_path, outputs=(("F", "r.fastq.gz"),))
+
+
+def test_fastq_files_on_one_side_and_md5_files(tmp_path):
+    picard, ours = tmp_path / "p", tmp_path / "o"
+    for side in (picard, ours):
+        (side / "rg").mkdir(parents=True)
+        (side / "rg" / "a_1.fastq").write_bytes(FASTQ)
+        (side / "a.fastq.gz").write_bytes(gzip.compress(FASTQ, mtime=0))
+    (picard / "a.fastq.gz.md5").write_text("0" * 32)
+    (ours / "a.fastq.gz.md5").write_text("0" * 32)
+    assert diff_fastq_dirs(picard, ours) == []
+    (ours / "a.fastq.gz.md5").write_text("1" * 32)
+    assert diff_fastq_dirs(picard, ours) == [
+        "a.fastq.gz.md5: line 1: Picard b'00000000000000000000000000000000', "
+        "bammetrics b'11111111111111111111111111111111'"]
+    (ours / "a.fastq.gz.md5").write_text("0" * 32)
+    (picard / "rg" / "a_2.fastq").write_bytes(FASTQ)
+    (ours / "u.fastq").write_bytes(b"")
+    (ours / "a.fastq").write_text("@a\nA\n+\nI\n")
+    (picard / "a.fastq").write_text("@a\nA\n+\nI\n")
+    (picard / "a.fastq.md5").write_text("0" * 32)
+    (ours / "a.fastq.md5").write_text("1" * 32)
+    assert diff_fastq_dirs(picard, ours) == [
+        "rg/a_2.fastq: written by Picard only", "u.fastq: written by bammetrics only",
+        "a.fastq.md5: line 1: Picard b'00000000000000000000000000000000', "
+        "bammetrics b'11111111111111111111111111111111'"]
+    (ours / "a.fastq.gz").write_bytes(FASTQ)
+    assert any(p.startswith("a.fastq.gz: not gzip as its name says") for p in diff_fastq_dirs(picard, ours))
+
+
+def test_compare_fastq_outcomes(tmp_path, fake_tools):
+    source = tmp_path / "in.fastq"
+    source.write_bytes(FASTQ)
+    assert compare_fastq("SamToFastq", source, ["FAIL=both"], workdir=tmp_path, outcome="fail").outcome == "fail"
+    assert compare_fastq("SamToFastq", source, ["FAIL=both"], workdir=tmp_path, outcome="same").outcome == "fail"
+    for args, outcome, said in ((["FAIL=picard"], "fail", "Picard failed, bammetrics succeeded"),
+                                (["FAIL=bammetrics"], "equal", "bammetrics failed"),
+                                ([], "fail", "Picard succeeded")):
+        with pytest.raises(AssertionError, match=said):
+            compare_fastq("SamToFastq", source, args, workdir=tmp_path, outcome=outcome)

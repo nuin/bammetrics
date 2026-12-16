@@ -204,6 +204,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
@@ -552,7 +553,7 @@ fn estimate(mut reader: Reader) -> MetricsOutput {
         let group = &pairs[start..end];
         start = end;
         if group.len() as i64 > i64::from(too_large) {
-            eprintln!(
+            crate::note!(
                 "bammetrics: omitting group with over {} times the expected mean number of read pairs. Mean={mean_group_size}, Actual={}",
                 opts.max_group_ratio,
                 group.len()

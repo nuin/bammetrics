@@ -1,0 +1,11 @@
+## argv
+ExtractSequences
+INTERVAL_LIST=tests/data/extract_sequences.interval_list
+R=tests/data/n_runs.fa
+O=OUT/e.fa
+LINE_LENGTH=0
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.ArithmeticException: / by zero

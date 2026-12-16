@@ -1,0 +1,2 @@
+ERROR::HEADER_TAG_MULTIPLY_DEFINED:File <path>, Error parsing SAM header. Problem parsing @RG key:value pair SM:t clashes with SM:s. Line:
+@RG	ID:rg1	SM:s	SM:t	PL:ILLUMINA

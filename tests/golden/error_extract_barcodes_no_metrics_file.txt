@@ -1,0 +1,12 @@
+## argv
+ExtractIlluminaBarcodes
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+L=1
+RS=25T8B25T
+BARCODE=CAACTCTC
+OUTPUT_DIR=OUT
+## exit
+1
+## stdout
+## stderr
+bammetrics: Cannot check readability of null file.

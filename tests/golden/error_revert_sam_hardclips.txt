@@ -1,0 +1,10 @@
+## argv
+RevertSam
+I=tests/data/revert.bam
+O=OUT/reverted.bam
+REMOVE_ALIGNMENT_INFORMATION=false
+## exit
+1
+## stdout
+## stderr
+bammetrics: Cannot revert sam file when RESTORE_HARDCLIPS is true and REMOVE_ALIGNMENT_INFORMATION is false.

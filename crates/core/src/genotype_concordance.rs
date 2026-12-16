@@ -1015,6 +1015,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 pub struct Options {
@@ -1456,6 +1457,7 @@ fn files(prefix: &Path, (summary, detail, contingency): Rows) -> ToolOutput {
                 MetricsOutput::from_rows(&contingency, None),
             ),
         ],
+        status: 0,
     }
 }
 
@@ -1506,12 +1508,12 @@ impl crate::stage::variant::VariantSink for ConcordanceTap {
             if line.text.starts_with('#') {
                 continue;
             }
-            let variant = vcf::variant_from_line(&line.text, self.samples).map_err(|message| {
-                Error::Intervals {
-                    path: self.source.clone(),
-                    message: format!("record {}: {message}", self.lines),
-                }
-            })?;
+            let variant =
+                vcf::variant_from_stream_line(&line.text, line.side.as_deref(), self.samples)
+                    .map_err(|message| Error::Intervals {
+                        path: self.source.clone(),
+                        message: format!("record {}: {message}", self.lines),
+                    })?;
             self.concordance.push_call(variant)?;
         }
         Ok(())
@@ -1548,6 +1550,7 @@ mod tests {
                 gq,
                 dp,
                 ad: None,
+                pl: None,
                 filtered: false,
             }],
         }

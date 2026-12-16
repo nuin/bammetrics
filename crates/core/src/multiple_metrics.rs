@@ -197,8 +197,48 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
         "CollectQualityYieldMetricsSNVQ",
         &[("OUTPUT", ".quality_yield_snvq_metrics")],
     ),
+    (
+        "CollectQualityYieldMetricsFlow",
+        &[("OUTPUT", ".quality_yield_flow_metrics")],
+    ),
     // METRICS_FILE_PREFIX is a prefix: the tool names its two files.
     ("CollectRrbsMetrics", &[("METRICS_FILE_PREFIX", "")]),
+    // The name of Picard's usage example.
+    (
+        "CollectIndependentReplicateMetrics",
+        &[("OUTPUT", ".independent_replicates_metrics")],
+    ),
+    // OUTPUT is a prefix; the verb and a chain name the two files.
+    (
+        "CheckFingerprint",
+        &[
+            ("SUMMARY_OUTPUT", ".fingerprinting_summary_metrics"),
+            ("DETAIL_OUTPUT", ".fingerprinting_detail_metrics"),
+        ],
+    ),
+    // The name of Picard's usage example.
+    (
+        "CrosscheckFingerprints",
+        &[("OUTPUT", ".crosscheck_metrics")],
+    ),
+    (
+        "CrosscheckReadGroupFingerprints",
+        &[("OUTPUT", ".crosscheck_metrics")],
+    ),
+    // A VCF, not a metrics file; its index is a companion.
+    (
+        "ExtractFingerprint",
+        &[("OUTPUT", crate::extract_fingerprint::EXTRACT_EXTENSION)],
+    ),
+    (
+        "IdentifyContaminant",
+        &[("OUTPUT", crate::extract_fingerprint::IDENTIFY_EXTENSION)],
+    ),
+    // The name of Picard's usage example.
+    (
+        "CalculateFingerprintMetrics",
+        &[("OUTPUT", crate::calculate_fingerprint_metrics::EXTENSION)],
+    ),
     (
         "SplitVcfs",
         &[
@@ -223,6 +263,17 @@ pub fn file_extensions(tool: &str) -> Option<&'static [(&'static str, &'static s
                 .find(|(name, _)| *name == tool)
                 .map(|(_, files)| *files)
         })
+}
+
+/// Every extension a `CollectMultipleMetrics` program writes after the
+/// prefix, in program order; `CollectSequencingArtifactMetrics` names its
+/// own files and adds none here.
+pub fn program_extensions() -> Vec<&'static str> {
+    PROGRAMS
+        .iter()
+        .flat_map(|p| p.files.iter().map(|(_, extension)| *extension))
+        .filter(|extension| !extension.is_empty())
+        .collect()
 }
 
 /// Programs Picard 3.5.0 lists that bammetrics does not have.
@@ -283,6 +334,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 fn program(name: &str) -> Result<&'static Program> {
@@ -441,9 +493,10 @@ fn plan_with(inv: &Invocation, warn: bool) -> Result<Vec<(&'static Program, Invo
                     .map(|l| format!("METRIC_ACCUMULATION_LEVEL={l}")),
             );
         } else if warn && !levels.is_empty() {
-            eprintln!(
+            crate::note!(
                 "bammetrics: the {} program does not support a metric accumulation level, but METRIC_ACCUMULATION_LEVEL was overridden in the command line; {} will be run against the entire input",
-                p.name, p.name
+                p.name,
+                p.name
             );
         }
         if let Some((_, extra)) = extras.iter().find(|(name, _)| *name == p.name) {
@@ -751,10 +804,18 @@ mod tests {
         assert!(file_extensions("EstimateLibraryComplexity").is_none());
         for (tool, files) in OTHER_FILES {
             let registered = crate::registry::find(tool).expect("registered");
-            // A tool without an OUTPUT (SplitVcfs) names its first file option.
+            // A tool without an OUTPUT (SplitVcfs) names its first file option;
+            // so does one whose OUTPUT is a prefix its file options stand in
+            // for (CheckFingerprint's SUMMARY_OUTPUT and DETAIL_OUTPUT).
             let first = files[0].0;
+            let named_files = files.iter().all(|(option, _)| {
+                registered
+                    .option(option)
+                    .is_some_and(|o| o.written && o.kind == crate::registry::Kind::Value)
+            });
             assert!(
                 first == registered.output_name()
+                    || named_files
                     || registered
                         .option("OUTPUT")
                         .is_none_or(|o| o.kind == crate::registry::Kind::Rejected),

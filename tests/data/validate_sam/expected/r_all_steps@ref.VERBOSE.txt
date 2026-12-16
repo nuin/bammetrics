@@ -1,0 +1,10 @@
+ERROR::INVALID_TAG_NM:Record 1, Read name a, NM tag (nucleotide differences) in file [0] does not match reality [7]
+ERROR::READ_GROUP_NOT_FOUND:Record 2, Read name b, RG ID on SAMRecord not found in header: rgX
+ERROR::RECORD_OUT_OF_ORDER:Record 2, Read name b, The record is out of [coordinate] order, prior read name [a], prior coodinates [0:200]
+WARNING::RECORD_MISSING_READ_GROUP:Read name b, A record is missing a read group
+WARNING::MISSING_TAG_NM:Record 2, Read name b, NM tag (nucleotide differences) is missing
+ERROR::MISMATCH_READ_LENGTH_AND_E2_LENGTH:Record 2, Read name b, E2 tag length (3) != read length (10)
+WARNING::E2_BASE_EQUALS_PRIMARY_BASE:Record 2, Read name b, Secondary base call  (A) == primary base call (A)
+ERROR::MISMATCH_READ_LENGTH_AND_U2_LENGTH:Record 2, Read name b, U2 tag length (1) != read length (10)
+ERROR::TAG_VALUE_TOO_LARGE:Record 2, Read name b, Numeric value too large for tag XI
+ERROR::CG_TAG_FOUND_IN_ATTRIBUTES:Record 2, Read name b, The CG Tag should only be used in BAM format to hold a large cigar. It was found containing the value: 10M

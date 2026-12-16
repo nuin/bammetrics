@@ -1,0 +1,1 @@
+ERROR::MATE_CIGAR_STRING_INVALID_PRESENCE:Record 1, Read name p, Mate CIGAR String (MC Attribute) present for a read whose mate is unmapped

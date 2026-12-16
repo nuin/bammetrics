@@ -1,0 +1,1 @@
+ERROR::MISMATCH_MATE_REF_INDEX:Record 1, Read name p, Mate reference index (MRNM) does not match reference index of mate

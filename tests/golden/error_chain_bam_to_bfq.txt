@@ -1,0 +1,14 @@
+## argv
+chain
+tests/data/markdup.bam
+-o
+OUT/s
++
+bam-to-bfq
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (bam-to-bfq): BamToBfq writes binary fastq files in chunks, and a chain hands no FASTQ on: it cannot be a step
+  write the stream to a BAM, then convert it: bammetrics chain BAM + ... + write out.bam; bammetrics bam-to-bfq out.bam -o DIR --paired-run true --output-file-prefix P
+  the steps: bammetrics chain --help

@@ -4,7 +4,7 @@
 //! write), at any depth and under any name, grouped into samples by
 //! [`SAMPLE_RULE`]. No BAM is read.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -72,12 +72,33 @@ fn sniff(path: &Path) -> Result<bool> {
 /// dot are skipped.
 pub fn find(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut found = Vec::new();
-    walk(dir, &mut found)?;
+    let mut visited = HashSet::new();
+    if let Ok(meta) = fs::metadata(dir) {
+        visited.insert(dir_id(dir, &meta));
+    }
+    walk(dir, &mut found, &mut visited)?;
     found.sort();
     Ok(found)
 }
 
-fn walk(dir: &Path, found: &mut Vec<PathBuf>) -> Result<()> {
+#[cfg(unix)]
+type DirId = (u64, u64);
+
+#[cfg(unix)]
+fn dir_id(_path: &Path, meta: &fs::Metadata) -> DirId {
+    use std::os::unix::fs::MetadataExt;
+    (meta.dev(), meta.ino())
+}
+
+#[cfg(not(unix))]
+type DirId = PathBuf;
+
+#[cfg(not(unix))]
+fn dir_id(path: &Path, _meta: &fs::Metadata) -> DirId {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
+fn walk(dir: &Path, found: &mut Vec<PathBuf>, visited: &mut HashSet<DirId>) -> Result<()> {
     let entries = fs::read_dir(dir).map_err(|e| Error::io(dir, e))?;
     for entry in entries {
         let entry = entry.map_err(|e| Error::io(dir, e))?;
@@ -89,9 +110,15 @@ fn walk(dir: &Path, found: &mut Vec<PathBuf>) -> Result<()> {
         if hidden {
             continue;
         }
-        let kind = fs::metadata(&path).map_err(|e| Error::io(&path, e))?;
+        let kind = match fs::metadata(&path) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(Error::io(&path, e)),
+        };
         if kind.is_dir() {
-            walk(&path, found)?;
+            if visited.insert(dir_id(&path, &kind)) {
+                walk(&path, found, visited)?;
+            }
         } else if kind.is_file() && sniff(&path)? {
             found.push(path);
         }
@@ -277,5 +304,20 @@ mod tests {
         assert_eq!(names(&groups), [("s", 2)]);
         let one = group(Path::new("out"), vec![input("s.hs_metrics", "HsMetrics")]);
         assert_eq!(names(&one), [("out", 1)]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn walk_skips_symlink_cycles_and_broken_links() {
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("bammetrics-discover-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let sub = dir.join("sub");
+        fs::create_dir_all(&sub).expect("dir");
+        symlink(&dir, sub.join("loop")).expect("cycle link");
+        symlink(dir.join("missing"), dir.join("dangling")).expect("dangling link");
+        let files = find(&dir).expect("walk terminates");
+        assert!(files.is_empty());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

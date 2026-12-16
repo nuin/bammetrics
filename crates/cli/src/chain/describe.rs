@@ -156,8 +156,15 @@ fn first_read(step: &Planned) -> String {
         .iter()
         .rev()
         .find_map(|arg| arg.strip_prefix("SORT_ORDER="));
+    let queryname_default = [
+        bammetrics_core::revert_sam::TOOL.name,
+        bammetrics_core::fastq_to_sam::TOOL.name,
+    ];
     match order {
         Some(order) => format!("takes every record and sorts them by {order}"),
+        None if name.is_some_and(|name| queryname_default.contains(&name)) => {
+            "takes every record and sorts them by queryname".to_owned()
+        }
         None => "takes every record, then finds the duplicate sets".to_owned(),
     }
 }

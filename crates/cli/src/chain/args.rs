@@ -329,9 +329,11 @@ pub(crate) fn materialize_leaves(verb: &Verb) -> bool {
 }
 
 /// True for a split tool: a step that writes the records of its position
-/// over several BAMs in a directory.
+/// over several files, BAMs in a directory (`split-sam-by-library`) or
+/// FASTQ files (`sam-to-fastq`).
 pub(crate) fn is_split(verb: &Verb) -> bool {
     bammetrics_core::split_sam::is_split(verb.tool())
+        || bammetrics_core::sam_to_fastq::is_chain_sink(verb.tool())
 }
 
 /// The usage error for a verb that cannot be a step, named `place`
@@ -378,6 +380,29 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
              with -R, or out.bam)",
         );
     }
+    if verb.class == bammetrics_core::vcf_format_converter::TOOL.name {
+        return usage(format!(
+            "{place}: {} writes the records it reads in the format of its output name, which is \
+             what the write step does: it cannot be a step",
+            verb.class
+        ))
+        .hint(
+            "name the file of write: bammetrics chain calls.vcf.gz + ... + write r.bcf (or \
+             r.vcf.gz, or -o r.bcf)",
+        );
+    }
+    if verb.class == bammetrics_core::bam_to_bfq::TOOL.name {
+        return usage(format!(
+            "{place}: {} writes binary fastq files in chunks, and a chain hands no FASTQ on: \
+             it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "write the stream to a BAM, then convert it: bammetrics chain BAM + ... + write \
+             out.bam; bammetrics {} out.bam -o DIR --paired-run true --output-file-prefix P",
+            verb.name
+        ));
+    }
     if verb.class == bammetrics_core::compare_sams::TOOL.name {
         return usage(format!(
             "{place}: {} compares two files and a chain hands on the records of one: it cannot \
@@ -397,6 +422,18 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
         ))
         .hint("run it on the file: bammetrics check-terminator-block FILE");
     }
+    if verb.class == bammetrics_core::validate_sam::TOOL.name {
+        return usage(format!(
+            "{place}: {} checks a whole file: its header, records, pairs and index, and a chain \
+             hands on records: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "write the stream, then validate it: bammetrics chain BAM + ... + write out.bam; \
+             bammetrics {} out.bam",
+            verb.name
+        ));
+    }
     if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name {
         return usage(format!(
             "{place}: {} reads the headers of several VCF files and writes a sample map, and a \
@@ -408,7 +445,55 @@ pub(crate) fn not_a_step(verb: &Verb, place: &str) -> VerbError {
             verb.name
         ));
     }
-    if matches!(verb.input, "TEXT" | "VCF" | "LIST" | "FASTA") {
+    if verb.class == bammetrics_core::combine_genotyping_array_vcfs::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads several arrays VCFs in lock step, and a chain hands on the \
+             records of one stream: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on the VCF files: bammetrics {} a.vcf.gz b.vcf.gz -o all.vcf.gz",
+            verb.name
+        ));
+    }
+    if verb.class == bammetrics_core::gather_vcfs::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads several VCFs, whose blocks it copies from the files, and a \
+             chain hands on the records of one stream: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on the VCF files: bammetrics {} a.vcf.gz b.vcf.gz -o all.vcf.gz",
+            verb.name
+        ));
+    }
+    if verb.class == bammetrics_core::merge_bam_alignment::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads an unmapped BAM and aligned BAMs together, and a chain hands on \
+             the records of one stream: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on the files: bammetrics {} --unmapped-bam u.bam --aligned-bam a.bam -R \
+             ref.fa -o merged.bam",
+            verb.name
+        ));
+    }
+    if verb.class == bammetrics_core::merge_vcfs::TOOL.name {
+        return usage(format!(
+            "{place}: {} reads several VCFs and merges their records, and a chain hands on the \
+             records of one stream: it cannot be a step",
+            verb.class
+        ))
+        .hint(format!(
+            "run it on the VCF files: bammetrics {} a.vcf.gz b.vcf.gz -o merged.vcf.gz",
+            verb.name
+        ));
+    }
+    if matches!(
+        verb.input,
+        "TEXT" | "VCF" | "LIST" | "FASTA" | "GFF" | "MAP"
+    ) {
         return usage(format!(
             "{place}: {} reads a {} file and no BAM, and a chain hands on the records of a BAM: \
              it cannot be a step",
@@ -514,7 +599,12 @@ pub fn step_flags(verb: &Verb) -> Vec<Flag> {
         .into_iter()
         .filter(|flag| !is_chain_key(Some(verb), flag.key))
         .filter(|flag| {
-            let own_file = is_split(verb) || (is_materialized(verb) && !materialize_leaves(verb));
+            // A split, a materialized tool that writes no BAM and a fingerprint tap (a VCF)
+            // name their own file with `-o`; any other `Files::Bam` verb leaves the BAM to
+            // `write`.
+            let own_file = is_split(verb)
+                || (is_materialized(verb) && !materialize_leaves(verb))
+                || super::prepare::writes_fingerprint_vcf(verb.tool());
             !(verb.files == Files::Bam && flag.key == Key::Output && !own_file)
         })
         .collect();
@@ -585,15 +675,20 @@ pub fn help() -> String {
          tap        reads the records of its position, changes nothing: {}\n  \
          write      write [PATH] writes the records of its position as a BAM, SAM \
          text (.sam) or a CRAM against -R (.cram)\n  \
-         split      writes the records of its position over BAMs in its -o DIR: {}\n  \
+         split      writes the records of its position over BAMs in its -o DIR, or as \
+         FASTQ files: {}\n  \
          materialize runs on a file of the records of its position (the source itself, or a \
          copy in the temporary directory): {}\n  \
          qc         the last step: the verdict and report over the taps of its stream, \
          as bammetrics qc writes them; it adds the taps its --preset needs\n\n\
          A VCF source (a file whose text starts with ##fileformat) carries VCF records: \
-         write writes a VCF (.vcf.gz is BGZF, --index its .tbi), variant-calling and \
-         genotype-concordance are its taps, and -o out.vcf.gz adds write out.vcf.gz \
+         write writes a VCF (.vcf.gz is BGZF, --index its .tbi), variant-calling, \
+         genotype-concordance and find-mendelian-violations are its taps, and -o out.vcf.gz \
+         adds write out.vcf.gz \
          --index. A step of the other kind exits 2.\n\n\
+         A FASTQ source (named .fastq, .fq, .fastq.gz or .fq.gz) starts with fastq-to-sam, \
+         which takes every option of the verb (--fastq2, --sample-name, --sort-order) and \
+         hands on the unaligned records as the stream unaligned.\n\n\
          A step takes its verb's own options in every spelling (--minimum-pct 0.1, \
          --MINIMUM_PCT 0.1, MINIMUM_PCT=0.1); bammetrics chain BAM + VERB --help lists them. \
          A value that is a lone + is written --option=+.\n\n\
@@ -644,7 +739,7 @@ pub fn step_help(name: &str, number: usize) -> Result<String, VerbError> {
         return Ok(format!(
             "bammetrics chain ... + write [PATH] [OPTIONS]: the records of its position as a \
              BAM, SAM text for a name ending in .sam, or a CRAM against the chain's -R for one \
-             ending in .cram. FASTQ output is a later wave.\n\nOptions:\n{}",
+             ending in .cram. A sam-to-fastq step writes FASTQ.\n\nOptions:\n{}",
             option_lines(&write_flags())
         ));
     }
@@ -655,7 +750,10 @@ pub fn step_help(name: &str, number: usize) -> Result<String, VerbError> {
         return Err(not_a_step(verb, &place).hint(STEPS_HINT));
     }
     let tool = verb.tool();
-    let kind = if is_transform(verb) {
+    let kind = if tool.name == bammetrics_core::fastq_to_sam::TOOL.name {
+        "the first step of a chain whose source is a FASTQ: it reads the source and later \
+         steps see the unaligned records it emits"
+    } else if is_transform(verb) {
         "a transform: later steps see the records it emits"
     } else if materialize_leaves(verb) {
         "materialize: it runs on a file of the records of its position, and later steps see \
@@ -663,6 +761,9 @@ pub fn step_help(name: &str, number: usize) -> Result<String, VerbError> {
     } else if is_materialized(verb) {
         "materialize: it runs on a file of the records of its position (the source itself, \
          or a copy in the temporary directory) and changes nothing"
+    } else if bammetrics_core::sam_to_fastq::is_chain_sink(tool) {
+        "a split: it writes the records of its position as FASTQ files (-o is FASTQ), renamed \
+         into place when the stream ends"
     } else if is_split(verb) {
         "a split: it writes the records of its position over BAMs in its -o DIR, renamed \
          into place when the stream ends"

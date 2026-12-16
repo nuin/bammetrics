@@ -1,0 +1,10 @@
+## argv
+UpdateVcfSequenceDictionary
+I=tests/data/vcf_writer/calls.vcf
+O=OUT/updated.vcf.gz
+SD=tests/data/vcf_tools/none.dict
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/vcf_tools/none.dict: No such file or directory (os error 2)

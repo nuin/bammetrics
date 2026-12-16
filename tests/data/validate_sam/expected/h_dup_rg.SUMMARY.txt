@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:DUPLICATE_READ_GROUP_ID	1
+

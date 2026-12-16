@@ -1,0 +1,1 @@
+ERROR::INVALID_PLATFORM_VALUE:Read name rg1, The platform (PL) attribute (FOO) + was not one of the valid values for read group 

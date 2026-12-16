@@ -1,0 +1,16 @@
+[project]
+name = "miniwdl-local"
+version = "0.0.1"
+description = "A miniwdl container backend that runs a task command on the host. A validator aid for integrations/wdl, not shipped."
+requires-python = ">=3.8"
+dependencies = ["miniwdl"]
+
+[project.entry-points."miniwdl.plugin.container_backend"]
+local = "miniwdl_local:LocalContainer"
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["miniwdl_local"]

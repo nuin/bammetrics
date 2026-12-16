@@ -1,0 +1,82 @@
+##fileformat=VCFv4.2
+##contig=<ID=s1,length=6000>
+##contig=<ID=s2,length=4000>
+##contig=<ID=s3,length=600>
+##reference=file:///source/src.fa
+##ALT=<ID=DEL,Description="Deletion">
+##ALT=<ID=NON_REF,Description="Any other allele">
+##FILTER=<ID=LowQual,Description="Low quality">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##INFO=<ID=AF2,Number=A,Type=Float,Description="Another frequency">
+##INFO=<ID=MAX_AF,Number=A,Type=Float,Description="Largest frequency">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End of the record">
+##INFO=<ID=NOTE,Number=1,Type=String,Description="A note">
+##INFO=<ID=SwappedAlleles,Number=0,Type=Flag,Description="Set before the lift">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Likelihoods">
+##FORMAT=<ID=FT,Number=1,Type=String,Description="Genotype filter">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2	S3
+s1	50	snp_dot	G	T	50	.	AF=0.5;DP=10	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	50	snp_tie	G	A	50	PASS	DP=11	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	60	snp_lowqual	A	C	12.345	LowQual	DP=3	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	70	snp_mismatch	G	T	50	.	AF=0.2	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	150	snp_lower	A	C	.	.	END=150;NOTE=lower	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	160	mnp	GAT	ATC	50	.	AF=0.1	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	300	del	CCTC	C	50	.	DP=7	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	310	ins	C	CTTG	50	.	.	GT:FT:GQ	0/1:PASS:15	1/1:lowDP;lowGQ:200	0/0:.:5
+s1	320	del_mismatch	ACG	A	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	400	sym_del	A	<DEL>	50	.	END=410	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	420	nonref_1	C	<NON_REF>	50	.	END=420	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	430	nonref_5	C	<NON_REF>	50	.	END=434	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	440	span	A	C,*	50	.	.	GT:GQ:DP:AD:PL	1/2:50:9:1,4,4:90,40,30,40,0,60	0/1:30:6:3,3,0:10,0,20,30,40,50	0/0:99:7:7,0,0:0,10,20,30,40,50
+s1	450	multi_snp_swapless	G	C,T	50	.	.	GT:GQ:DP:AD:PL	1/2:50:9:1,4,4:90,40,30,40,0,60	0/1:30:6:3,3,0:10,0,20,30,40,50	0/0:99:7:7,0,0:0,10,20,30,40,50
+s1	460	haploid	T	A	50	.	.	GT:AD:PL	1:1,9:90,0	0:5,0,1:0,10,20	1|0:4,4,1:1,2,3,4,5,6,7,8,9,10
+s1	500	swap_af0	A	T	50	.	AF=0.3;AF2=0.4;MAX_AF=0.9;DP=12;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	501	swap_af1	C	A	50	.	AF=0.25;AF2=0.4;MAX_AF=0.9;DP=12;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	502	swap_af2	A	T	50	.	AF=0.995;AF2=0.4;MAX_AF=0.9;DP=12;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	503	swap_af3	C	A	50	.	AF=.;AF2=0.4;MAX_AF=0.9;DP=12;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	504	swap_af4	T	G	50	.	AF=1.5;AF2=0.4;MAX_AF=0.9;DP=12;SwappedAlleles	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	510	swap_ad3	A	T	50	.	AF=0.1	GT:AD:PL:GQ	0/1:3,4,5:1,2,3,4,5,6,7,8,9,10	1|0:6,7:10,0,20	./.:.:.:.
+s1	511	swap_n	N	T	50	.	AF=0.6	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	512	swap_haploid	G	C	50	.	AF=0.7	GT:AD:PL	1:1,9:90,0	0:5,0,1:0,10,20	1|0:4,4,1:1,2,3,4,5,6,7,8,9,10
+s1	995	source_gap	AAAAAAAAAAAAAAAAAAAAA	A	50	.	DP=1	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	1995	target_gap	CCCCCCCCCCC	C	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	2003	gap_both	GGGG	G	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	1500	after_gap	T	A	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3000	chain_end	A	C	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3101	minus_snp0	T	A	50	.	AF=0.25;DP=4	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3102	minus_snp1	T	A	50	.	AF=0.25;DP=4	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3103	minus_snp2	T	A	50	.	AF=0.25;DP=4	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3104	minus_snp3	G	T	50	.	AF=0.25;DP=4	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3110	minus_mismatch	C	G	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3120	minus_swap	G	C	50	.	AF=0.3;MAX_AF=0.3	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3130	minus_mnp	AA	TT	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	5460	minus_n	N	A	50	.	DP=2	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3140	minus_ft	A	C	50	.	.	GT:FT:GQ	0/1:PASS:15	1/1:lowDP;lowGQ:200	0/0:.:5
+s1	3150	minus_nonref	C	<NON_REF>	50	.	END=3150	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3160	minus_span	A	C,*	50	.	.	GT:GQ:DP:AD:PL	1/2:50:9:1,4,4:90,40,30,40,0,60	0/1:30:6:3,3,0:10,0,20,30,40,50	0/0:99:7:7,0,0:0,10,20,30,40,50
+s1	5298	minus_del_run5	AC	A	50	.	AF=0.5	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	5207	minus_del_run4	TA	T	50	.	AF=0.5	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	4974	minus_del_run5b	CT	C	50	.	AF=0.5	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	5759	minus_ins_run4	A	AG	50	.	.	GT:FT:GQ	0/1:PASS:15	1/1:lowDP;lowGQ:200	0/0:.:5
+s1	4816	minus_ins_run5	C	CA	50	.	.	GT:FT:GQ	0/1:PASS:15	1/1:lowDP;lowGQ:200	0/0:.:5
+s1	5099	minus_del2	TCA	T	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	4000	minus_multi_indel	GA	G,GAT	50	.	.	GT:GQ:DP:AD:PL	1/2:50:9:1,4,4:90,40,30,40,0,60	0/1:30:6:3,3,0:10,0,20,30,40,50	0/0:99:7:7,0,0:0,10,20,30,40,50
+s1	3200	minus_cannot	ACGTAC	A	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	5999	minus_t2_start	TA	T	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	6000	minus_t2_first	A	G	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	3001	minus_t2_end	GA	G	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s1	4450	minus_gap	A	C	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	100	s2_snp	A	C	50	.	AF=0.9	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	550	two_chains	A	G	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	1990	s2_near_end	T	A	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	2100	t3_minus	C	G	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	2390	t3_edge	AAAAAAAAAAAAAAAAAAAA	A	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	3000	t3_gap	C	T	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s2	3700	t3_second	T	G	50	.	AF=0.05	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s3	10	s3_snp	A	C	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.
+s3	120	s3_gap	T	A	50	.	.	GT:GQ:DP:AD:PL	0/1:120:10:5,5:30,0,40	0|0:20:8:8,0:0,20,200	./.:.:.:.:.

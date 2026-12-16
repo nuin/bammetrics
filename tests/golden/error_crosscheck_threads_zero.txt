@@ -1,0 +1,11 @@
+## argv
+CrosscheckFingerprints
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+NUM_THREADS=0
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: NUM_THREADS must be at least 1: Picard 3.5.0 fails with an IllegalArgumentException (maximumPoolSize must be positive)

@@ -1,0 +1,1 @@
+ERROR::INVALID_ALIGNMENT_START:Record 1, Read name r1, Alignment start should be 0 because reference name = *.

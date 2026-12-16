@@ -1,0 +1,2 @@
+ERROR::INVALID_ALIGNMENT_START:Record 1, Read name r1, Alignment start (1001) must be <= reference sequence length (1000) on reference chr1
+ERROR::CIGAR_MAPS_OFF_REFERENCE:Record 1, Read name r1, Read CIGAR M operator maps off end of reference

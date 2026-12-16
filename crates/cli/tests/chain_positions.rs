@@ -26,6 +26,8 @@ use bammetrics_core::sam_text::Stringency;
 const REF: &str = "tests/data/ref_100k.fa";
 const IL: &str = "tests/data/targets.interval_list";
 const MD: &str = "tests/data/markdup.bam";
+const UMI: &str = "tests/data/umi_aware.bam";
+const REPLICATES: &str = "tests/data/replicates/sets.bam";
 const IS: &str = "tests/data/insert_size.bam";
 const OXOG: &str = "tests/data/oxog.bam";
 
@@ -40,6 +42,12 @@ enum Out {
     Bam,
     /// BAMs in `-o DIR` (a split).
     Dir,
+    /// FASTQ files: `-o OUT_1.fastq` and the further files the case names
+    /// (`OUT_2.fastq`), every file of the directory compared whole.
+    Fastq,
+    /// A VCF with its `.idx`: the record lines compared (`##fileDate` and
+    /// `##source` name the time and the input).
+    Vcf,
 }
 
 struct Case {
@@ -200,11 +208,98 @@ const CASES: &[Case] = &[
         Out::File,
     ),
     case(
+        "CollectQualityYieldMetricsFlow",
+        "quality-yield-flow",
+        "tests/data/flow/flow.bam",
+        &[],
+        Out::File,
+    ),
+    case(
         "CollectRrbsMetrics",
         "rrbs",
         "tests/data/rrbs.bam",
         &["-R", REF],
         Out::Prefix,
+    ),
+    // The stand-alone tool needs an index beside its input.
+    Case {
+        index: true,
+        ..case(
+            "CollectIndependentReplicateMetrics",
+            "independent-replicate",
+            REPLICATES,
+            &["--vcf", "tests/data/replicates/sets.vcf"],
+            Out::File,
+        )
+    },
+    case(
+        "CheckFingerprint",
+        "check-fingerprint",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--genotypes",
+            "tests/data/fingerprint/people.vcf",
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+        ],
+        Out::Prefix,
+    ),
+    case(
+        "CrosscheckFingerprints",
+        "crosscheck-fingerprints",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+        ],
+        Out::File,
+    ),
+    case(
+        "CrosscheckReadGroupFingerprints",
+        "crosscheck-read-group-fingerprints",
+        "tests/data/fingerprint/rg_twin.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+        ],
+        Out::File,
+    ),
+    case(
+        "CalculateFingerprintMetrics",
+        "calculate-fingerprint",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+        ],
+        Out::File,
+    ),
+    // A VCF and its .idx; the record lines compared.
+    case(
+        "ExtractFingerprint",
+        "extract-fingerprint",
+        "tests/data/fingerprint/p0.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+            "-R",
+            "tests/data/fingerprint/ref.fa",
+        ],
+        Out::Vcf,
+    ),
+    case(
+        "IdentifyContaminant",
+        "identify-contaminant",
+        "tests/data/fingerprint/mix.bam",
+        &[
+            "--haplotype-map",
+            "tests/data/fingerprint/map.haplotype_map.txt",
+            "-R",
+            "tests/data/fingerprint/ref.fa",
+            "--contamination",
+            "0.3",
+        ],
+        Out::Vcf,
     ),
     // Transforms.
     case(
@@ -301,7 +396,65 @@ const CASES: &[Case] = &[
         &["-P", "0.6", "--strategy", "HighAccuracy"],
         Out::Bam,
     ),
+    case("RevertSam", "revert-sam", MD, &[], Out::Bam),
+    case(
+        "MarkDuplicatesWithMateCigar",
+        "mark-duplicates-with-mate-cigar",
+        MD,
+        &["--metrics-file", "OUT.duplication_metrics"],
+        Out::Bam,
+    ),
+    case(
+        "SimpleMarkDuplicatesWithMateCigar",
+        "simple-mark-duplicates-with-mate-cigar",
+        MD,
+        &["--metrics-file", "OUT.duplication_metrics"],
+        Out::Bam,
+    ),
+    case(
+        "UmiAwareMarkDuplicatesWithMateCigar",
+        "umi-aware-mark-duplicates-with-mate-cigar",
+        UMI,
+        &[
+            "--metrics-file",
+            "OUT.duplication_metrics",
+            "--umi-metrics-file",
+            "OUT.umi_metrics",
+        ],
+        Out::Bam,
+    ),
+    case(
+        "MarkIlluminaAdapters",
+        "mark-illumina-adapters",
+        "tests/data/illumina_adapters/ubam.bam",
+        &["--metrics", "OUT_m.txt"],
+        Out::Bam,
+    ),
     // Splits.
+    case(
+        "SamToFastq",
+        "sam-to-fastq",
+        "tests/data/mate_filter.queryname.bam",
+        &[
+            "--second-end-fastq",
+            "OUT_2.fastq",
+            "--unpaired-fastq",
+            "OUT_u.fastq",
+        ],
+        Out::Fastq,
+    ),
+    case(
+        "SamToFastqWithTags",
+        "sam-to-fastq-with-tags",
+        "tests/data/ubam_tags.bam",
+        &[
+            "--second-end-fastq",
+            "OUT_2.fastq",
+            "--sequence-tag-group",
+            "CR",
+        ],
+        Out::Fastq,
+    ),
     case(
         "SplitSamByLibrary",
         "split-sam-by-library",
@@ -359,6 +512,14 @@ const CASES: &[Case] = &[
         Out::File,
     ),
     case("CollectOxoGMetrics", "oxo-g", OXOG, &["-R", REF], Out::File),
+    // The W31 copy of the reference: its .dict sits beside it, REF has none.
+    case(
+        "CollectSamErrorMetrics",
+        "sam-error",
+        OXOG,
+        &["-R", "tests/data/validate_sam/w31/ref_100k.fa"],
+        Out::Prefix,
+    ),
     Case {
         index: true,
         ..case("BamIndexStats", "bam-index-stats", IS, &[], Out::File)
@@ -430,11 +591,29 @@ const CASES: &[Case] = &[
 /// `BuildBamIndex` indexes a file, which `write --index` does in a chain,
 /// `SamFormatConverter` writes the format its file name gives, which
 /// `write` does, `CompareSAMs` compares two files and `CheckTerminatorBlock`
-/// reads the last bytes of one.
+/// reads the last bytes of one, `ValidateSamFile` checks a whole file.
 const REFUSED: &[(&str, &str, &str)] = &[
     (
         "AccumulateQualityYieldMetrics",
         "accumulate-quality-yield",
+        "no BAM",
+    ),
+    ("BaitDesigner", "bait-designer", "no BAM"),
+    (
+        "CheckIlluminaDirectory",
+        "check-illumina-directory",
+        "no BAM",
+    ),
+    ("CollectIlluminaLaneMetrics", "illumina-lane", "no BAM"),
+    ("CollectHiSeqXPfFailMetrics", "hi-seq-x-pf-fail", "no BAM"),
+    (
+        "ExtractIlluminaBarcodes",
+        "extract-illumina-barcodes",
+        "no BAM",
+    ),
+    (
+        "CollectIlluminaBasecallingMetrics",
+        "illumina-basecalling",
         "no BAM",
     ),
     ("BedToIntervalList", "bed-to-interval-list", "no BAM"),
@@ -454,6 +633,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads VCF records",
     ),
     ("CompareMetrics", "compare-metrics", "no BAM"),
+    ("ClusterCrosscheckMetrics", "cluster-crosscheck", "no BAM"),
     (
         "CreateSequenceDictionary",
         "create-sequence-dictionary",
@@ -465,6 +645,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "no BAM",
     ),
     ("FifoBuffer", "fifo-buffer", "a chain has no pipe"),
+    (
+        "MergeBamAlignment",
+        "merge-bam-alignment",
+        "reads an unmapped BAM and aligned BAMs together",
+    ),
     (
         "CreateBafRegressMetricsFile",
         "create-baf-regress-file",
@@ -485,6 +670,8 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("VcfToIntervalList", "vcf-to-interval-list", "no BAM"),
     ("ScatterIntervalsByNs", "scatter-intervals-by-ns", "no BAM"),
     ("NonNFastaSize", "non-n-fasta-size", "no BAM"),
+    ("ExtractSequences", "extract-sequences", "no BAM"),
+    ("NormalizeFasta", "normalize-fasta", "no BAM"),
     (
         "BuildBamIndex",
         "build-bam-index",
@@ -505,6 +692,11 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "check-terminator-block",
         "reads the last bytes of a file",
     ),
+    (
+        "ValidateSamFile",
+        "validate-sam-file",
+        "checks a whole file: its header, records, pairs and index",
+    ),
     // Steps of a VCF stream (crates/cli/tests/vcf_chain.rs): refused on a BAM.
     ("SplitVcfs", "split-vcfs", "reads VCF records"),
     (
@@ -513,9 +705,67 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "reads VCF records",
     ),
     (
+        "UpdateVcfSequenceDictionary",
+        "update-vcf-sequence-dictionary",
+        "reads VCF records",
+    ),
+    (
         "MakeVcfSampleNameMap",
         "make-vcf-sample-name-map",
         "writes a sample map",
+    ),
+    (
+        "RenameSampleInVcf",
+        "rename-sample-in-vcf",
+        "reads VCF records",
+    ),
+    ("FilterVcf", "filter-vcf", "reads VCF records"),
+    ("FixVcfHeader", "fix-vcf-header", "reads VCF records"),
+    (
+        "VcfFormatConverter",
+        "vcf-format-converter",
+        "writes the records it reads in the format of its output name",
+    ),
+    ("GatherVcfs", "gather-vcfs", "reads several VCFs"),
+    ("SortVcf", "sort-vcf", "reads VCF records"),
+    ("LiftoverVcf", "liftover-vcf", "reads VCF records"),
+    ("MergeVcfs", "merge-vcfs", "reads several VCFs"),
+    (
+        "FindMendelianViolations",
+        "find-mendelian-violations",
+        "reads VCF records",
+    ),
+    (
+        "CombineGenotypingArrayVcfs",
+        "combine-genotyping-array-vcfs",
+        "reads several arrays VCFs",
+    ),
+    ("MergePedIntoVcf", "merge-ped-into-vcf", "reads VCF records"),
+    (
+        "LiftOverIntervalList",
+        "lift-over-interval-list",
+        "reads a LIST file",
+    ),
+    ("SortGff", "sort-gff", "reads a GFF file and no BAM"),
+    (
+        "ConvertHaplotypeDatabaseToVcf",
+        "convert-haplotype-database-to-vcf",
+        "reads a MAP file",
+    ),
+    (
+        "LiftOverHaplotypeMap",
+        "lift-over-haplotype-map",
+        "reads a MAP file",
+    ),
+    (
+        "FastqToSam",
+        "fastq-to-sam",
+        "reads FASTQ files and makes the records of a BAM",
+    ),
+    (
+        "BamToBfq",
+        "bam-to-bfq",
+        "writes binary fastq files in chunks",
     ),
 ];
 
@@ -551,6 +801,28 @@ fn body(path: &Path) -> String {
         .split_inclusive('\n')
         .filter(|line| !line.starts_with('#'))
         .collect()
+}
+
+/// The lines of a text file without its `StringHeader` lines, sorted;
+/// with `blank_files`, a `CrosscheckMetric` row's `LEFT_FILE` and
+/// `RIGHT_FILE` emptied, and a `FingerprintMetrics` row's `SOURCE`.
+fn sorted_rows(path: &Path, blank_files: bool) -> Vec<String> {
+    let mut lines: Vec<String> = body(path)
+        .lines()
+        .map(|line| {
+            let mut fields: Vec<&str> = line.split('\t').collect();
+            if blank_files && fields.len() == 19 {
+                fields[12] = "";
+                fields[18] = "";
+            }
+            if blank_files && fields.len() == 24 {
+                fields[1] = "";
+            }
+            fields.join("\t")
+        })
+        .collect();
+    lines.sort();
+    lines
 }
 
 /// The header lines of a BAM without the `CL` field of `@PG`, and every
@@ -598,6 +870,8 @@ fn target(case: &Case, dir: &Path) -> PathBuf {
         Out::Prefix => dir.join("out"),
         Out::Bam => dir.join("out.bam"),
         Out::Dir => dir.join("split"),
+        Out::Fastq => dir.join("out_1.fastq"),
+        Out::Vcf => dir.join("out.vcf"),
     }
 }
 
@@ -608,6 +882,11 @@ fn args(case: &Case, dir: &Path, refflat: &Path) -> Vec<String> {
         .map(|arg| match *arg {
             "REFFLAT" => refflat.display().to_string(),
             "OUT.duplication_metrics" => dir.join("dup.txt").display().to_string(),
+            "OUT.umi_metrics" => dir.join("umi.txt").display().to_string(),
+            other if other.starts_with("OUT_") => dir
+                .join(format!("out{}", &other[3..]))
+                .display()
+                .to_string(),
             other => other.to_owned(),
         })
         .collect()
@@ -720,8 +999,53 @@ fn staged(case: &Case, dir: &Path, before: usize, after: usize, refflat: &Path) 
 /// The differences between a chained and a staged output, as text.
 fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
     match case.out {
+        // Picard orders the read groups by a hash of the input's file URI,
+        // which LEFT_FILE and RIGHT_FILE (SOURCE) print: the staged run reads in.bam,
+        // the chain the source.
+        Out::File
+            if matches!(
+                case.class,
+                "CrosscheckFingerprints"
+                    | "CrosscheckReadGroupFingerprints"
+                    | "CalculateFingerprintMetrics"
+            ) =>
+        {
+            (sorted_rows(chained, true) != sorted_rows(staged, true))
+                .then(|| "the files differ".to_owned())
+        }
         Out::File => (body(chained) != body(staged)).then(|| "the files differ".to_owned()),
+        Out::Vcf => {
+            let index = |vcf: &Path| vcf.with_extension("vcf.idx").is_file();
+            if !index(chained) || !index(staged) {
+                Some("an .idx is missing".to_owned())
+            } else {
+                (body(chained) != body(staged)).then(|| "the VCFs differ".to_owned())
+            }
+        }
         Out::Bam => (bam(chained) != bam(staged)).then(|| "the BAMs differ".to_owned()),
+        Out::Fastq => {
+            let (ours, theirs) = (
+                chained.parent().expect("dir"),
+                staged.parent().expect("dir"),
+            );
+            let fastq = |dir: &Path| -> Vec<String> {
+                listing(dir)
+                    .into_iter()
+                    .filter(|name| name.starts_with("out_"))
+                    .collect()
+            };
+            if fastq(ours) != fastq(theirs) || fastq(ours).is_empty() {
+                return Some(format!(
+                    "files {:?} against {:?}",
+                    fastq(ours),
+                    fastq(theirs)
+                ));
+            }
+            fastq(ours)
+                .into_iter()
+                .find(|name| fs::read(ours.join(name)).ok() != fs::read(theirs.join(name)).ok())
+                .map(|name| format!("{name} differs"))
+        }
         Out::Prefix | Out::Dir => {
             let (ours, theirs, stem) = match case.out {
                 Out::Prefix => (
@@ -749,6 +1073,11 @@ fn differences(case: &Case, chained: &Path, staged: &Path) -> Option<String> {
                 }
                 let same = if name.ends_with(".bam") {
                     bam(&a) == bam(&b)
+                } else if case.class == "CheckFingerprint" {
+                    // Picard orders the read groups by a hash of the input's
+                    // file URI: the staged run reads in.bam, the chain the
+                    // source, so the rows are compared as sorted lines.
+                    sorted_rows(&a, false) == sorted_rows(&b, false)
                 } else {
                     name.ends_with(".bai") || name.ends_with(".md5") || body(&a) == body(&b)
                 };
@@ -805,7 +1134,26 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (53, 24));
+    assert_eq!((CASES.len(), REFUSED.len()), (69, 53));
+}
+
+/// Every output a case names lands in the run's directory, where the
+/// comparison reads it; one left as `OUT...` would be written into the
+/// current directory by every run and never compared.
+#[test]
+fn every_output_argument_lands_in_the_run_directory() {
+    let dir = Path::new("/run");
+    for case in CASES {
+        for (given, filled) in case.args.iter().zip(args(case, dir, Path::new("/r"))) {
+            if given.starts_with("OUT") {
+                assert!(
+                    Path::new(&filled).parent() == Some(dir),
+                    "{}: {given} is not mapped into the run directory",
+                    case.class
+                );
+            }
+        }
+    }
 }
 
 #[test]

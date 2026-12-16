@@ -1,0 +1,16 @@
+## argv
+chain
+tests/data/illumina_adapters/ubam.bam
+-o
+OUT/s
++
+mark-illumina-adapters
++
+write
+OUT/marked.bam
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (mark-illumina-adapters): missing --metrics (Picard: METRICS)
+  every option: bammetrics help mark-illumina-adapters

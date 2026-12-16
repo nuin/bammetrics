@@ -76,6 +76,8 @@ fn histogram_types(tool: Option<&str>, key_class: &str, labels: &[String]) -> Ve
     let key_ty = match key_class.rsplit('.').next() {
         Some("Integer" | "Byte" | "Short" | "Long") => Some(Ty::Int),
         Some("Double" | "Float") => Some(Ty::Float),
+        // `[a, b]`, a pair of texts (the UMI confusion matrix).
+        Some("ComparableTuple") => Some(Ty::Str),
         _ => lookup(key),
     };
     std::iter::once(key_ty)

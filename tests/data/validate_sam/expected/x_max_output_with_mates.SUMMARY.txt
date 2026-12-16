@@ -1,0 +1,7 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:INVALID_FLAG_PROPER_PAIR	1
+ERROR:MATE_NOT_FOUND	99
+

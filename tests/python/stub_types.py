@@ -37,10 +37,35 @@ def forms(names: list[str]) -> None:
     assert_type(row["aligned"], int)
     assert_type(bm.build_bam_index("x.bam", output="x.bai")[0]["unaligned"], int)
     assert_type(bm.create_sequence_dictionary("r.fa")[0], dict[str, Any])
-    assert_type(bm.view_sam("x.sam", alignment_status="Aligned", header_only=False), list[dict[str, Any]])
+    assert_type(bm.view_sam("x.sam", alignment_status="Aligned", header_only=False), bm.Rows[dict[str, Any]])
     assert_type(bm.compare_s_a_ms(["a.bam", "b.bam"], lenient_dup=True, compare_mq=True,
-                                  low_mq_threshold=2), list[dict[str, Any]])
+                                  low_mq_threshold=2), bm.Rows[dict[str, Any]])
+    assert_type(bm.check_fingerprint("x.bam", genotypes="g.vcf", haplotype_map="m.txt",
+                                     output="fp").exit_code, int)
     assert_type(bm.check_terminator_block("x.bam")[0], dict[str, Any])
+    assert_type(bm.validate_sam_file("x.bam", mode="SUMMARY", validate_index=False,
+                                     index_validation_stringency="NONE").exit_code, int)
+    assert_type(bm.collect_sam_error_metrics("x.bam", output="x", reference_sequence="r.fa",
+                                             error_metrics=["null", "ERROR:GC_CONTENT"],
+                                             file_extension=".txt"), bm.Rows[dict[str, Any]])
+    assert_type(bm.bait_designer("t.interval_list", "panel", "r.fa", output_directory="out",
+                                 pool_size=0), bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_quality_yield_metrics_flow("x.bam", flow_ignore_t0_tag=True,
+                                                      flow_fill_empty_bins_value=0.001),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_illumina_lane_metrics("run", "out", "x", read_structure="76T8B76T",
+                                                 file_extension="txt"), bm.Rows[dict[str, Any]])
+    assert_type(bm.check_illumina_directory("run/Data/Intensities/BaseCalls", "25T8B25T", [1, 2],
+                                            tile_numbers=1101), bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_hi_seq_x_pf_fail_metrics("run/Data/Intensities/BaseCalls", 1, output="out/run",
+                                                    prob_explicit_reads=1.0, num_processors=2),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.extract_illumina_barcodes("run/Data/Intensities/BaseCalls", [1, 2], "25T8B25T",
+                                             barcode=["CAACTCTC"], output="out/m", output_dir="out"),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_illumina_basecalling_metrics("run/Data/Intensities/BaseCalls", 1, "25T8B25T",
+                                                        input="barcodeData.1", output="out/m"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

@@ -1,0 +1,11 @@
+## argv
+BamToBfq
+I=tests/data/markdup.bam
+ANALYSIS_DIR=OUT
+F=FC
+PE=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: picard.PicardException: Unmatched read pairs in ROOT/tests/data/markdup.bam: M1:7:FC1:1:1101:1000:2000, M1:7:FC1:1:1101:1040:2030.

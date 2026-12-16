@@ -1,0 +1,10 @@
+## argv
+MarkDuplicatesWithMateCigar
+I=tests/data/mate_cigar/bad_mc.sam
+O=OUT/marked.bam
+M=OUT/dup.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Read m:1:1:1101:1:1 has a mate cigar ("MC") tag that is not a CIGAR: 10Q

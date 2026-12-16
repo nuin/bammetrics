@@ -1,0 +1,1 @@
+ERROR::INVALID_CIGAR:Record 1, Read name r1, Soft clipping CIGAR operator can only be inside of hard clipping operator

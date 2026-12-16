@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:MISMATCH_FLAG_MATE_UNMAPPED	1
+

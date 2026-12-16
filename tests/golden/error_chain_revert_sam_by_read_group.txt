@@ -1,0 +1,13 @@
+## argv
+chain
+tests/data/markdup.bam
+-o
+OUT/s
++
+revert-sam
+--output-by-readgroup
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (revert-sam): OUTPUT_BY_READGROUP in a chain: RevertSam as a step hands its records to the next step, and a file per read group is the tool's own output; run revert-sam on its own, or split-sam-by-library after the chain

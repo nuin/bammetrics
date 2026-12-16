@@ -232,6 +232,7 @@ fn collect(plan: &Plan, args: &QcArgs, files: &mut Files, out: &mut Reporter) ->
         results?
     }
     .into_iter();
+    bammetrics_core::cancel::check()?;
     for step in &plan.steps {
         if let Some(old) = kept(plan, step, args, files, out) {
             done.push(old);
@@ -296,7 +297,7 @@ fn guard_previous(plan: &Plan, args: &QcArgs) -> Result<()> {
             "{why}: --resume or --force runs every step"
         ))),
         (Err(why), true) => {
-            eprintln!("bammetrics qc: {why}; running every step");
+            bammetrics_core::note!("bammetrics qc: {why}; running every step");
             Ok(())
         }
         (_, false) => Err(Error::Usage(format!(
@@ -545,17 +546,17 @@ fn stages(args: &QcArgs, silent: bool) -> Result<Stages> {
     let done = collect(&plan, args, &mut files, &mut out)?;
     remove_dropped(&plan, &done, &mut files);
     let records: Vec<StepRecord> = done.iter().map(|d| d.record.clone()).collect();
-    write_atomic(
+    crate::manifest::write_manifest_file(
         &manifest_path(&plan.prefix),
-        manifest(&plan, records.clone()).to_json(),
+        &manifest(&plan, records.clone()).to_json(),
     )?;
     let (verdict, inputs, own) = post_and_report(&plan, args, &done, &mut files, &out)?;
     let mut all = records;
     all.extend(own);
     all.extend(write_also(&plan, args, &verdict, &done, &mut files, &out)?);
-    write_atomic(
+    crate::manifest::write_manifest_file(
         &manifest_path(&plan.prefix),
-        manifest(&plan, all.clone()).to_json(),
+        &manifest(&plan, all.clone()).to_json(),
     )?;
     files.written += 1;
     made.keep();

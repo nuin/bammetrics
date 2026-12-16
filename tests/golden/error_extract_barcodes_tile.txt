@@ -1,0 +1,19 @@
+## argv
+ExtractIlluminaBarcodes
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+L=1
+RS=26T8B25T
+BARCODE_FILE=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1
+OUTPUT_DIR=OUT
+M=OUT/m
+## exit
+4
+## stdout
+## stderr
+ERROR	ExtractIlluminaBarcodes	Error processing tile 1101
+bammetrics: tile 1101: Expected CycledIlluminaFileMap to contain 59 cycles but only 58 were found!
+ERROR	ExtractIlluminaBarcodes	Error processing tile 1201
+bammetrics: tile 1201: Expected CycledIlluminaFileMap to contain 59 cycles but only 58 were found!
+ERROR	ExtractIlluminaBarcodes	Error processing tile 2101
+bammetrics: tile 2101: Expected CycledIlluminaFileMap to contain 59 cycles but only 58 were found!
+ERROR	ExtractIlluminaBarcodes	Abandoning metrics calculation because one or more PerTileBarcodeExtractors failed.

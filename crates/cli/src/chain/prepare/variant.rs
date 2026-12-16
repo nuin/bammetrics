@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use bammetrics_core::split_vcfs;
 use bammetrics_core::stage::{self, Kind};
-use bammetrics_core::vcf_writer::{VcfFormat, VcfOptions};
+use bammetrics_core::vcf_writer::VcfOptions;
 
 use super::{
     COMPRESSION_LEVEL, Context, Draft, INDEX, MD5, OUTPUT_FORMAT, Planned, PlannedFile, Position,
@@ -23,6 +23,8 @@ use crate::verbs::Verb;
 
 /// The kind of a VCF a `write` step writes.
 pub const KIND: &str = "vcf";
+/// The kind of the reject VCF of a `liftover-vcf` step.
+pub const REJECT_KIND: &str = "reject";
 
 /// True for a verb whose tool is a tap of a variant stream.
 pub(crate) fn is_tap(verb: &Verb) -> bool {
@@ -30,7 +32,7 @@ pub(crate) fn is_tap(verb: &Verb) -> bool {
 }
 
 /// The role of a verb on a variant stream: a tap, a transform
-/// (`make-sites-only-vcf`) or a split (`split-vcfs`); `None` for a verb
+/// (`make-sites-only-vcf`, `filter-vcf`) or a split (`split-vcfs`); `None` for a verb
 /// that is no step of one.
 pub(super) fn role_of(verb: &Verb) -> Option<Role> {
     let tool = verb.tool();
@@ -76,13 +78,38 @@ fn step_invocation(
     argv.extend(own.iter().cloned());
     verb.check_inputs(&draft.parsed, &argv)
         .map_err(|e| draft.error(e))?;
-    let mut inv = verb.tool().parse(&argv).map_err(|e| draft.core(verb, &e))?;
+    let mut inv = verb
+        .tool()
+        .parse(&with_tmp_dir(verb.tool(), &argv, cx.tmp_dir))
+        .map_err(|e| draft.core(verb, &e))?;
     inv.threads = cx.threads;
     Ok((argv, inv))
 }
 
+/// `argv` with `TMP_DIR` set to the chain's `--tmp-dir` for a tool that
+/// spills (`sort-vcf`), unless the step names its own, as
+/// `stage::materialize` does for a materialized step. The planned argv
+/// keeps no `TMP_DIR`, so the manifest keys of a run do not depend on it.
+pub(in crate::chain) fn with_tmp_dir(
+    tool: &'static bammetrics_core::registry::Tool,
+    argv: &[String],
+    tmp_dir: Option<&std::path::Path>,
+) -> Vec<String> {
+    let mut argv = argv.to_vec();
+    let spills = tool
+        .option("TMP_DIR")
+        .is_some_and(|opt| opt.kind == bammetrics_core::registry::Kind::Value);
+    if let (true, Some(dir)) = (spills, tmp_dir)
+        && !argv.iter().any(|arg| arg.starts_with("TMP_DIR="))
+    {
+        argv.push(format!("TMP_DIR={}", dir.display()));
+    }
+    argv
+}
+
 /// A transform of a variant stream (`make-sites-only-vcf`): it writes no
-/// file; the stream it leaves goes on to the steps after it.
+/// file but `liftover-vcf`'s `REJECT`; the stream it leaves goes on to the
+/// steps after it.
 pub(super) fn transform_step(
     cx: &Context,
     mut draft: Draft,
@@ -90,23 +117,41 @@ pub(super) fn transform_step(
     position: Position,
 ) -> Result<(Planned, bool), VerbError> {
     let tool = verb.tool();
-    if cx.stringency != bammetrics_core::sam_text::Stringency::Strict {
-        // Picard's MakeSitesOnlyVcf writes a key the header lacks under a
-        // stringency other than STRICT; the write step and split-vcfs check
-        // every key as SplitVcfs does.
-        return Err(draft
-            .usage(format!(
-                "{} writes keys the header lacks under --validation-stringency other than \
-                 STRICT, and the steps after it check every key",
-                tool.name
-            ))
-            .hint(format!(
-                "run it on its own: bammetrics {} IN.vcf --validation-stringency LENIENT -o OUT.vcf.gz",
-                verb.name
-            )));
+    let refusal =
+        stage::variant::transform_row(tool).and_then(|row| stringency_refusal(row, cx.stringency));
+    if let Some(refusal) = refusal {
+        return Err(draft.usage(refusal).hint(format!(
+            "run it on its own: bammetrics {} IN.vcf --validation-stringency LENIENT -o OUT.vcf.gz",
+            verb.name
+        )));
     }
     let (argv, inv) = step_invocation(cx, &mut draft, verb, &[])?;
+    if tool.name == bammetrics_core::liftover_vcf::TOOL.name
+        && inv.get("REFERENCE_SEQUENCE").is_none()
+    {
+        // The target is not the chain's reference: the chain's -R is never
+        // taken for it, and in the short form the last step's -R is the
+        // chain's.
+        return Err(draft
+            .usage("the target reference is the step's own --reference-sequence FASTA")
+            .hint(
+                "give it after + liftover-vcf: bammetrics chain IN.vcf -o OUT.vcf.gz + \
+                 liftover-vcf --chain C --reject R.vcf --reference-sequence FASTA",
+            ));
+    }
     stage::variant::VariantStep::tool_transform(tool, &inv).map_err(|e| draft.core(verb, &e))?;
+    let files = if tool.name == bammetrics_core::liftover_vcf::TOOL.name {
+        bammetrics_core::liftover_vcf::step_files(&inv)
+            .map_err(|e| draft.core(verb, &e))?
+            .into_iter()
+            .map(|path| PlannedFile {
+                path,
+                kind: REJECT_KIND,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let planned = Planned {
         number: draft.number,
         verb: verb.name,
@@ -116,7 +161,7 @@ pub(super) fn transform_step(
         reads: position.reads,
         leaves: position.leaves,
         segment: position.segment,
-        files: Vec::new(),
+        files,
         late_prefix: None,
         stdout: false,
         command: Some(inv.command),
@@ -129,6 +174,64 @@ pub(super) fn transform_step(
         inputs: inv.inputs,
     };
     Ok((planned, false))
+}
+
+/// The refusal of an index on a stream `liftover-vcf --disable-sort`
+/// leaves unsorted: the index writer fails on the first record out of
+/// order, after the whole read. `sort-vcf` sorts the stream again.
+pub(super) fn refuse_index_on_unsorted(steps: &[Planned]) -> Result<(), VerbError> {
+    let mut unsorted: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
+    for step in steps {
+        let reads = unsorted.get(step.reads.as_str()).copied().unwrap_or(false);
+        let tool = step.tool.map(|tool| tool.name);
+        if let Some(leaves) = &step.leaves {
+            let state = if tool == Some(bammetrics_core::liftover_vcf::TOOL.name) {
+                disable_sort(step)
+            } else if tool == Some(bammetrics_core::sort_vcf::TOOL.name) {
+                false
+            } else {
+                reads
+            };
+            unsorted.insert(leaves.as_str(), state);
+        }
+        if reads && let Some(index) = step.files.iter().find(|file| file.kind == "index") {
+            return Err(super::usage(format!(
+                "{}: {} is an index, and liftover-vcf --disable-sort leaves the records \
+                 unsorted",
+                step.label,
+                index.path.display()
+            ))
+            .hint("drop --disable-sort, or put + sort-vcf after liftover-vcf")
+            .hint("or write a VCF with no index: write OUT.vcf.gz without --index"));
+        }
+    }
+    Ok(())
+}
+
+/// `DISABLE_SORT=true` on the step, as the tool and the planner read it.
+fn disable_sort(step: &Planned) -> bool {
+    step.argv
+        .iter()
+        .rev()
+        .find_map(|arg| arg.strip_prefix("DISABLE_SORT="))
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+}
+
+/// The refusal of the transform of `row` under the chain's `stringency`:
+/// a tool that writes a key the header lacks under a stringency other than
+/// `STRICT` (Picard's MakeSitesOnlyVcf) cannot be followed by the write
+/// step and split-vcfs, which check every key as SplitVcfs does.
+fn stringency_refusal(
+    row: &stage::variant::VariantTransformRow,
+    stringency: bammetrics_core::sam_text::Stringency,
+) -> Option<String> {
+    (row.strict_only && stringency != bammetrics_core::sam_text::Stringency::Strict).then(|| {
+        format!(
+            "{} writes keys the header lacks under --validation-stringency other than STRICT, \
+             and the steps after it check every key",
+            row.tool
+        )
+    })
 }
 
 /// A split of a variant stream (`split-vcfs`): its two VCFs are the step's
@@ -169,17 +272,16 @@ pub(super) fn split_step(
     argv.retain(|arg| !arg.starts_with("OUTPUT=") && !arg.starts_with("O="));
     stage::variant::VariantStep::tool_split(tool, &inv).map_err(|e| draft.core(verb, &e))?;
     let options = split_vcfs::Options::from_invocation(&inv).map_err(|e| draft.core(verb, &e))?;
-    let mut notes = inv.notes;
+    let notes = inv.notes;
     let mut files = Vec::new();
     for (option, path) in [
         ("SNP_OUTPUT", &options.snp_output),
         ("INDEL_OUTPUT", &options.indel_output),
     ] {
-        let (vcf, note) = options
+        let vcf = options
             .writer
             .for_output(option, path)
             .map_err(|e| draft.core(verb, &e))?;
-        notes.extend(note);
         for file in vcf.files(path) {
             let kind = if file == *path {
                 KIND
@@ -226,14 +328,56 @@ fn holds(kind: Kind) -> &'static str {
 /// The refusal of `verb` as a step on a stream of `kind`: a step reads
 /// one kind of record, and a chain hands on one kind.
 pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
-    if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name {
+    if verb.class == bammetrics_core::make_vcf_sample_name_map::TOOL.name
+        || verb.class == bammetrics_core::gather_vcfs::TOOL.name
+        || verb.class == bammetrics_core::merge_vcfs::TOOL.name
+        || verb.class == bammetrics_core::combine_genotyping_array_vcfs::TOOL.name
+        || verb.class == bammetrics_core::vcf_format_converter::TOOL.name
+    {
         return super::not_a_step(verb, place);
+    }
+    if kind == Kind::Variants && verb.class == bammetrics_core::check_fingerprint::TOOL.name {
+        return super::usage(format!(
+            "{place}: CheckFingerprint reads a BAM stream; on a VCF it queries an index: it \
+             cannot be a step of this chain"
+        ))
+        .hint("run it on its own: bammetrics check-fingerprint calls.vcf --genotypes G -H MAP");
+    }
+    if kind == Kind::Variants
+        && (verb.class == bammetrics_core::crosscheck_fingerprints::TOOL.name
+            || verb.class == bammetrics_core::crosscheck_read_group_fingerprints::TOOL.name
+            || verb.class == bammetrics_core::calculate_fingerprint_metrics::TOOL.name)
+    {
+        return super::usage(format!(
+            "{place}: {} reads a BAM stream in a chain; run it on its own for a VCF INPUT",
+            verb.name
+        ))
+        .hint(format!(
+            "run it on its own: bammetrics {} calls.vcf -H MAP",
+            verb.name
+        ));
+    }
+    if kind == Kind::Variants
+        && (verb.class == bammetrics_core::extract_fingerprint::TOOL.name
+            || verb.class == bammetrics_core::extract_fingerprint::IDENTIFY.name)
+    {
+        return super::usage(format!(
+            "{place}: {} reads a BAM stream in a chain: a VCF stream holds no reads",
+            verb.name
+        ))
+        .hint(format!(
+            "run it on a BAM: bammetrics {} in.bam -o out.vcf -H MAP -R REF",
+            verb.name
+        ));
     }
     if kind == Kind::Variants && !super::is_step(verb) {
         return super::usage(format!(
             "{place}: {} reads a {} file of its own: it cannot be a step; a VCF stream takes \
-             write, the taps variant-calling and genotype-concordance, the transform \
-             make-sites-only-vcf and the split split-vcfs",
+             write, the taps variant-calling, genotype-concordance and \
+             find-mendelian-violations, the transforms \
+             make-sites-only-vcf, rename-sample-in-vcf, update-vcf-sequence-dictionary, \
+             filter-vcf, fix-vcf-header, sort-vcf, liftover-vcf and merge-ped-into-vcf, and the split \
+             split-vcfs",
             verb.class, verb.input
         ))
         .hint(format!(
@@ -254,9 +398,11 @@ pub(super) fn refusal(verb: &Verb, place: &str, kind: Kind) -> VerbError {
     ));
     match kind {
         Kind::Variants => error.hint(
-            "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf is a transform, \
-             split-vcfs a split, variant-calling and \
-             genotype-concordance are taps",
+            "on a VCF stream: write [PATH] writes a VCF; make-sites-only-vcf, \
+             rename-sample-in-vcf, update-vcf-sequence-dictionary, filter-vcf, fix-vcf-header, \
+             sort-vcf, liftover-vcf and merge-ped-into-vcf are transforms, split-vcfs a split, \
+             variant-calling, \
+             genotype-concordance and find-mendelian-violations are taps",
         ),
         Kind::Alignments => error.hint(format!(
             "give the chain a VCF source: bammetrics chain calls.vcf.gz {} ...",
@@ -297,7 +443,7 @@ pub(super) fn write_step(
         return Err(draft
             .usage(format!(
                 "{} picks a BAM, SAM or CRAM, and this stream holds {}: the name picks a plain \
-                 (.vcf) or block-compressed (.vcf.gz) VCF",
+                 (.vcf) or block-compressed (.vcf.gz) VCF, or a BCF (.bcf)",
                 given.spelled,
                 holds(Kind::Variants)
             ))
@@ -332,17 +478,9 @@ pub(super) fn write_step(
                     .from(given.spelled.clone())
             })?;
     }
-    options.check(&path).map_err(|e| {
-        let error = draft.error(VerbError::core(super::VERB, &e));
-        if VcfFormat::of(&path).is_ok_and(|f| f == VcfFormat::Plain) && options.index {
-            error.hint(format!(
-                "write {}.gz --index writes a block-compressed VCF and its .tbi",
-                path.display()
-            ))
-        } else {
-            error
-        }
-    })?;
+    options
+        .check(&path)
+        .map_err(|e| draft.error(VerbError::core(super::VERB, &e)))?;
     let kinds = [KIND, "index", "md5"];
     let mut files = vec![PlannedFile {
         path: path.clone(),
@@ -491,4 +629,39 @@ pub(super) fn tap_step(
         inputs: inv.inputs,
     };
     Ok((planned, uses_prefix))
+}
+
+#[cfg(test)]
+mod tests {
+    use bammetrics_core::sam_text::Stringency;
+    use bammetrics_core::stage::variant::{VariantTransformRow, transform_row};
+
+    use super::stringency_refusal;
+
+    /// A row with `strict_only: false` (RenameSampleInVcf and the other W17
+    /// transforms) runs under any stringency; MakeSitesOnlyVcf keeps its
+    /// refusal, worded as before.
+    #[test]
+    fn rename_row_allows_lenient_stringency() {
+        let sites = transform_row(&bammetrics_core::make_sites_only_vcf::TOOL)
+            .expect("MakeSitesOnlyVcf is a transform");
+        assert!(sites.strict_only);
+        let rename = VariantTransformRow {
+            tool: "RenameSampleInVcf",
+            label: "renamed",
+            strict_only: false,
+            ..*sites
+        };
+        for stringency in [Stringency::Strict, Stringency::Lenient, Stringency::Silent] {
+            assert_eq!(stringency_refusal(&rename, stringency), None);
+        }
+        assert_eq!(stringency_refusal(sites, Stringency::Strict), None);
+        assert_eq!(
+            stringency_refusal(sites, Stringency::Lenient).as_deref(),
+            Some(
+                "MakeSitesOnlyVcf writes keys the header lacks under --validation-stringency \
+                 other than STRICT, and the steps after it check every key"
+            )
+        );
+    }
 }

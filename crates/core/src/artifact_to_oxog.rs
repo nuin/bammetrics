@@ -74,6 +74,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `CpcgMetrics` of `CollectOxoGMetrics`.
@@ -223,6 +224,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     Ok(ToolOutput {
         main: None,
         extra: vec![(paths.output, MetricsOutput::from_rows(&rows, None))],
+        status: 0,
     })
 }
 

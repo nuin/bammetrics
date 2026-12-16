@@ -1,0 +1,9 @@
+## argv
+CollectQualityYieldMetricsFlow
+I=tests/data/flow/norg.bam
+O=OUT/flow.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.NullPointerException: Cannot invoke "htsjdk.samtools.SAMReadGroupRecord.getReadGroupId()" because the return value of "htsjdk.samtools.SAMRecord.getReadGroup()" is null

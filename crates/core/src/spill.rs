@@ -23,7 +23,7 @@ use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use noodles::bgzf;
 
@@ -244,9 +244,28 @@ enum RunFormat {
     },
 }
 
+/// The directory of a [`Sorter`]: borrowed from the caller, or shared with
+/// it, so a sorter can live as long as a chain step that owns it.
+#[derive(Clone, Debug)]
+pub enum DirRef<'d> {
+    Borrowed(&'d TempDir),
+    Shared(Arc<TempDir>),
+}
+
+impl std::ops::Deref for DirRef<'_> {
+    type Target = TempDir;
+
+    fn deref(&self) -> &TempDir {
+        match self {
+            Self::Borrowed(dir) => dir,
+            Self::Shared(dir) => dir,
+        }
+    }
+}
+
 /// Records added in any order, given back sorted.
 pub struct Sorter<'d, T> {
-    dir: &'d TempDir,
+    dir: DirRef<'d>,
     stem: &'static str,
     limit: usize,
     /// Most bytes ([`Spill::memory`]) the buffer holds; `usize::MAX` for no
@@ -271,6 +290,11 @@ pub struct Sorter<'d, T> {
 impl<'d, T: Spill + Ord> Sorter<'d, T> {
     /// A sorter holding at most `limit` records (at least 1) in memory.
     pub fn new(dir: &'d TempDir, stem: &'static str, limit: usize) -> Self {
+        Self::in_dir(DirRef::Borrowed(dir), stem, limit)
+    }
+
+    /// [`Sorter::new`] in a directory given borrowed or shared.
+    pub fn in_dir(dir: DirRef<'d>, stem: &'static str, limit: usize) -> Self {
         Self {
             dir,
             stem,
@@ -418,7 +442,7 @@ impl<'d, T: Spill + Ord> Sorter<'d, T> {
         let runs = std::mem::take(&mut self.runs);
         Ok((
             Sorted {
-                source: open_runs(self.dir, runs, self.format)?,
+                source: open_runs(self.dir.clone(), runs, self.format)?,
             },
             stats,
         ))
@@ -430,7 +454,7 @@ impl<'d, T: Spill + Ord> Sorter<'d, T> {
             return Ok(only.clone());
         }
         let mut source: Sorted<'_, T> = Sorted {
-            source: open_runs(self.dir, group.to_vec(), self.format)?,
+            source: open_runs(self.dir.clone(), group.to_vec(), self.format)?,
         };
         let (path, file) = self.dir.create_file(self.stem)?;
         let mut out = RunWriter::new(file, self.format);
@@ -541,7 +565,7 @@ impl BufRead for RunReader {
 
 /// The k-way merge over `paths`, ties to the earlier run.
 fn open_runs<T: Spill + Ord>(
-    dir: &TempDir,
+    dir: DirRef<'_>,
     paths: Vec<PathBuf>,
     format: RunFormat,
 ) -> Result<Source<'_, T>> {
@@ -585,7 +609,7 @@ fn head_order<T: Ord>(a: &Head<T>, b: &Head<T>) -> Ordering {
 enum Source<'d, T> {
     Memory(std::vec::IntoIter<T>),
     Runs {
-        dir: &'d TempDir,
+        dir: DirRef<'d>,
         paths: Vec<PathBuf>,
         readers: Vec<RunReader>,
         queue: TreeSet<Head<T>>,

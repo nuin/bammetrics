@@ -78,14 +78,44 @@ writer behind every `OUTPUT` and `write` step ending in `.cram`, `SamFormatConve
 `CompareSAMs` and `CheckTerminatorBlock` (tools 72 to 74, 0.33.0, wave W15; docs/07 D206
 to D235), and the VCF writer with the variant stream of `chain`, the header inventory of
 21 Picard VCF tools, `SplitVcfs`, `MakeSitesOnlyVcf` and `MakeVcfSampleNameMap` (tools 75 to
-77, 0.34.0, wave W16; docs/chaining.md sections 33 and 34, docs/07 D236 to D256).
+77, 0.34.0, wave W16; docs/chaining.md sections 33 and 34, docs/07 D236 to D256), and
+`RenameSampleInVcf`, `UpdateVcfSequenceDictionary`, `FilterVcf`, `FixVcfHeader` and
+`GatherVcfs` with the tribble `.idx` of a plain VCF (tools 78 to 82, 0.35.0, wave W17;
+docs/07 D257 to D268), and the VCF sort and merge and the PED reader with `SortVcf`,
+`MergeVcfs`, `FindMendelianViolations`, `CombineGenotypingArrayVcfs` and `MergePedIntoVcf`
+(tools 83 to 87, 0.36.0, wave W18; docs/chaining.md section 35, docs/07 D269 to D281), and
+the chain reader, the FASTA reader and writer and the GFF3 codec with `LiftOverIntervalList`,
+`LiftoverVcf`, `ExtractSequences`, `NormalizeFasta` and `SortGff` (tools 88 to 92, 0.37.0,
+wave W19; docs/chaining.md section 36, docs/07 D282 to D300), and BCF 2.1 read and written
+as htsjdk 5.0.0 does, by every VCF tool, with `VcfFormatConverter` (tool 93, 0.38.0, wave
+W20; docs/chaining.md section 37, docs/07 D301 to D322), and FASTQ read and written as
+htsjdk 5.0.0 does, with `FastqToSam`, `SamToFastq`, `RevertSam`, `SamToFastqWithTags` and
+`BamToBfq` (tools 94 to 98, 0.39.0, wave W22; docs/chaining.md section 38, docs/07 D324
+to D369), and Picard's adapter clipping with `MarkIlluminaAdapters` and
+`MergeBamAlignment` (tools 99 and 100, 0.40.0, wave W23; docs/chaining.md section 39,
+docs/07 D370 to D384), and the mate-CIGAR duplicate markers
+`MarkDuplicatesWithMateCigar` and `SimpleMarkDuplicatesWithMateCigar` (tools 101 and 102,
+0.41.0, wave W24; docs/chaining.md section 40, docs/07 D386 to D402), and
+`UmiAwareMarkDuplicatesWithMateCigar` and `CollectIndependentReplicateMetrics` (tools 103
+and 104, 0.42.0, wave W25; docs/chaining.md section 41, docs/07 D403 to D426), and the
+haplotype map tools `ConvertHaplotypeDatabaseToVcf` and `LiftOverHaplotypeMap` with
+`CheckFingerprint` (tools 105 to 107, 0.43.0, wave W26; docs/chaining.md section 42, docs/07
+D427 to D460), and the crosscheck family `CrosscheckFingerprints`,
+`CrosscheckReadGroupFingerprints` and `ClusterCrosscheckMetrics` (tools 108 to 110, 0.44.0,
+wave W27; docs/chaining.md section 43, docs/07 D461 to D487), and the seeded fingerprint tools
+`ExtractFingerprint`, `IdentifyContaminant` and `CalculateFingerprintMetrics` (tools 111 to
+113, 0.45.0, wave W28; docs/chaining.md section 44, docs/07 D488 to D512), and the record, flag,
+CIGAR, mate and quality rules of `ValidateSamFile` as the library `validate_sam` and a core
+example, with no registry tool until W31 (0.46.0, wave W29; docs/07 D513 to D531), and its
+header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE`
+with the NM check and `IS_BISULFITE_SEQUENCED` (0.47.0, wave W30; docs/07 D532 to D548), and its CRAM 3.0 and 3.1 input, the index check (`VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY`) and the registration as tool 114 with Picard's exit codes (0.48.0, wave W31; docs/07 D549 to D565), and the pileup sink, error core and five stratifiers of `CollectSamErrorMetrics` as a library and a core example (0.49.0, wave W32; docs/07 D566 to D593), then its other 27 stratifiers, `FILE_EXTENSION`, the 26 default directives and the registration as tool 115 with a materialized chain step (0.50.0, wave W33; docs/07 D594 to D614), and `BaitDesigner` (tier A, tool 116) and `CollectQualityYieldMetricsFlow` (best effort, tier D, tool 117, a chain tap) (0.51.0, wave W34; docs/07 D615 to D653), and the Illumina run-folder readers with `CollectIlluminaLaneMetrics`, `CheckIlluminaDirectory` and `CollectHiSeqXPfFailMetrics` (tier A on fetched fixtures, tools 118 to 120, 0.52.0, wave W35; docs/07 D654 to D691), and the barcode matcher with `ExtractIlluminaBarcodes` and `CollectIlluminaBasecallingMetrics` (tier A, tools 121 and 122, 0.53.0, wave W36; docs/07 D692 to D742).
 CHANGELOG.md has each.
 
 Remaining for BAMmetrics:
 
 - bioconda recipe and a PyPI release (first push of the branch runs the CI workflow).
 - The Picard tools still to build, further formats and DOCX reports: the program plan
-  `docs/07_full_parity_program.md` (waves W17 onward);
+  `docs/07_full_parity_program.md` (waves W37 onward);
   docs/04 section 4 holds the P9 queue.
 
 Exit criterion: a `pip install`-able library that produces correct, hand-verified numbers.

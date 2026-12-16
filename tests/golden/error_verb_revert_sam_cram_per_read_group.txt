@@ -1,0 +1,13 @@
+## argv
+revert-sam
+tests/data/revert.bam
+-o
+OUT
+--output-by-readgroup
+--output-by-readgroup-file-format
+cram
+## exit
+2
+## stdout
+## stderr
+bammetrics revert-sam: OUT/rg1.cram: bammetrics writes no CRAM per read group; write BAM files and convert each with sam-format-converter

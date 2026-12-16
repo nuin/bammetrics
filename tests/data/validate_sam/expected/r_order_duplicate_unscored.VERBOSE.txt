@@ -1,0 +1,2 @@
+ERROR::MATE_NOT_FOUND:Read name a, Mate not found for paired read
+ERROR::MATE_NOT_FOUND:Read name b, Mate not found for paired read

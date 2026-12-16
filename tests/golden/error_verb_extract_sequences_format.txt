@@ -1,0 +1,18 @@
+## argv
+extract-sequences
+--interval-list
+tests/data/extract_sequences.interval_list
+-R
+tests/data/n_runs.fa
+-o
+OUT/e.fa
+--line-length
+1000
+--format
+json
+## exit
+2
+## stdout
+## stderr
+bammetrics extract-sequences: --format json has nothing to write (from --format)
+  this verb writes the FASTA and no metrics file

@@ -1,0 +1,16 @@
+## argv
+chain
+tests/data/fingerprint/people.vcf
+-o
+OUT/c
++
+extract-fingerprint
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (extract-fingerprint): extract-fingerprint reads a BAM stream in a chain: a VCF stream holds no reads
+  run it on a BAM: bammetrics extract-fingerprint in.bam -o out.vcf -H MAP -R REF
+  the steps: bammetrics chain --help

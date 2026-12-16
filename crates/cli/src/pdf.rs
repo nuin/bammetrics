@@ -189,7 +189,7 @@ impl Pdf {
 
 /// `SAMPLE.report.pdf`, beside `SAMPLE.report.html`.
 pub fn pdf_name(sample: &str) -> String {
-    format!("{sample}.report.pdf")
+    format!("{}.report.pdf", bammetrics_report::index::safe_stem(sample))
 }
 
 #[cfg(test)]

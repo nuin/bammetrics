@@ -63,6 +63,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// htsjdk's `makeSAMOrBAMWriter`: SAM text for a `.sam` name, else a BAM.

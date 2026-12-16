@@ -1,0 +1,11 @@
+## argv
+LiftOverHaplotypeMap
+I=tests/data/fingerprint/map.haplotype_map.txt
+CHAIN=tests/data/fingerprint/lift.chain
+SD=tests/data/fingerprint/ref.dict
+O=OUT/lifted.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Sequence chrB from chain file is not found in sequence dictionary.

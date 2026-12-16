@@ -1,0 +1,37 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##FILTER=<ID=q10,Description="Quality below 10">
+##FILTER=<ID=lowdp,Description="Low depth">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=AF,Number=A,Type=Float,Description="AF">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End">
+##INFO=<ID=FV,Number=.,Type=Float,Description="float vector">
+##INFO=<ID=IV,Number=.,Type=Integer,Description="int vector">
+##INFO=<ID=FLG,Number=0,Type=Flag,Description="flag">
+##INFO=<ID=STR,Number=1,Type=String,Description="string">
+##INFO=<ID=CH,Number=1,Type=Character,Description="char">
+##INFO=<ID=SV,Number=.,Type=String,Description="string vector">
+##INFO=<ID=F1,Number=1,Type=Float,Description="one float">
+##INFO=<ID=QD,Number=1,Type=Float,Description="quality by depth">
+##INFO=<ID=FS,Number=1,Type=Float,Description="strand bias">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="GQ">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="DP">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="AD">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="PL">
+##FORMAT=<ID=FT,Number=1,Type=String,Description="Genotype filter">
+##FORMAT=<ID=FF,Number=.,Type=Float,Description="float vec">
+##FORMAT=<ID=FI,Number=.,Type=Integer,Description="int vec">
+##FORMAT=<ID=FX,Number=1,Type=String,Description="string">
+##FORMAT=<ID=HQ,Number=2,Type=Float,Description="two floats">
+##contig=<ID=chr1,length=1000>
+##contig=<ID=chr2,length=1000>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2	S3
+chr1	10	.	A	C	30.123	PASS	DP=5;AF=0.1;FV=1e-10,0.5,3,123456.7;IV=1,2,3;FLG;STR=abc;CH=x;F1=0.1	GT:GQ:DP:AD:PL:FF	0/1:99:10:5,5:0,10,100:0.1,2	1|1:.:.:.:.:.	./.:5:3:3,.:.:1e-10
+chr1	20	rs1;rs2	A	C,G,T	.	q10;lowdp	IV=.;FV=.;F1=1e-30	GT:FI	0/1/2:1,2	1:3	.:.
+chr1	30	.	A	<DEL>	50	PASS	END=40	GT	0/1	1/1	0/0
+chr1	50	.	A	*,C	.	.	.	GT	0/1	1/2	0/0
+chr1	60	.	A	ACGTTAGCAATCGTTAGCAATCGTTAGCAATCGTTAGCAATGG	1000000	.	DP=300	GT:FT	0/1:PASS	1/1:q10	0/0:.
+chr1	70	.	G	T	0.001	.	FV=0.00001,123456.7,.;STR=é	GT:FX	0:hello	1:.	0:x
+chr2	5	.	AC	A	0.005	.	F1=0.005	GT:FX	0|1:hello	1|.:.	0:x
+chr2	100	.	G	.	1e-10	PASS	SV=a,b;F1=123456789	GT	0/0	0	./.

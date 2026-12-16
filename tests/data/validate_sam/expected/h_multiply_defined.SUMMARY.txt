@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:HEADER_TAG_MULTIPLY_DEFINED	1
+

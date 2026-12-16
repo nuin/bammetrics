@@ -1,0 +1,14 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr2,length=1000>
+##contig=<ID=chr10,length=1000>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="g">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="p">
+##FORMAT=<ID=GL,Number=G,Type=Float,Description="l">
+##FILTER=<ID=LowQual,Description="x">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2
+chr2	100	.	G	A	50	PASS	.	GT	0/1	1/1
+chr2	150	.	C	T	50	PASS	.	GT:PL	0/1:30,0,40	1/1:.
+chr2	150	.	C	T	50	PASS	.	GT:PL	0/0:0,30,300	1/1:.
+chr2	600	.	A	G	50	PASS	.	GT	./.	0/0
+chr10	200	.	A	C	50	PASS	.	GL	-3.04,-0.01,-2.56	-0.02,-2,-5
+chr10	400	.	T	G	50	LowQual	.	GT	1/1	0/0

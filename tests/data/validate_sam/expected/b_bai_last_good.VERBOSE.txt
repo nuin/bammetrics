@@ -1,0 +1,1 @@
+ERROR::INVALID_INDEX_FILE_POINTER:Exception in BamIndexValidator. Last good record null in chunk 11792:58094-23444:58558 chunkCount=1

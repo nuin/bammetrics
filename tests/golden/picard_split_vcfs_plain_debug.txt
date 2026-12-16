@@ -10,8 +10,6 @@ CREATE_MD5_FILE=true
 0
 ## stdout
 ## stderr
-bammetrics: SNP_OUTPUT=OUT/snp.vcf: no .idx is written beside a plain VCF (docs/07 decision D238); Picard writes one. A .vcf.gz name gets its .tbi
-bammetrics: INDEL_OUTPUT=OUT/indel.vcf: no .idx is written beside a plain VCF (docs/07 decision D238); Picard writes one. A .vcf.gz name gets its .tbi
 DEBUG	SplitVcfs	Found 4 records that didn't match SNP or INDEL
 bammetrics: ignoring CREATE_MD5_FILE=true: Picard writes no .md5 beside a VCF
 ## file indel.vcf
@@ -27,6 +25,8 @@ bammetrics: ignoring CREATE_MD5_FILE=true: Picard writes no .md5 beside a VCF
 c1	30	ins	A	AT	50	PASS	AC=2	GT	1/1	0/0
 c1	40	del	ACG	A	50	PASS	.	GT:DP	0/1:5	./.
 c1	120	delins	AC	A,ACC	50	PASS	.	GT	1/2	0/0
+## file indel.vcf.idx
+<index not recorded>
 ## file snp.vcf
 ##fileformat=VCFv4.2
 ##ALT=<ID=DEL,Description="Deletion">
@@ -42,3 +42,5 @@ c1	90	span	A	*	50	PASS	.	GT	0/1	0/0
 c1	95	span2	A	C,*	50	PASS	.	GT	1/2	0/0
 c1	100	lower	G	T	50	PASS	.	GT	0|1	1|1
 c1	110	multi	A	C,G	50	PASS	AC=1,1	GT	1/2	0/1
+## file snp.vcf.idx
+<index not recorded>

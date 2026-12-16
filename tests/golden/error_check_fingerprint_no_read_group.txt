@@ -1,0 +1,11 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/norg.bam
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/p
+## exit
+1
+## stdout
+## stderr
+bammetrics: Found read with no readgroup: norg_1 in file: tests/data/fingerprint/norg.bam

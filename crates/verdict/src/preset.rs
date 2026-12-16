@@ -463,6 +463,9 @@ fn read_header(table: &Table, preset: &mut Preset, source: &str) -> Result<()> {
     preset.version = entries
         .integer("version")?
         .ok_or_else(|| entries.error(table.line, "missing key version".to_owned()))?;
+    if preset.version < 0 {
+        return Err(entries.error(table.line, "version must be non-negative".to_owned()));
+    }
     preset.note = entries.string("note")?.map(|(s, _)| s).unwrap_or_default();
     entries.finish()
 }

@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:UNRECOGNIZED_HEADER_TYPE	1
+

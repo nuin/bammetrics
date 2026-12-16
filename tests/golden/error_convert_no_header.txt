@@ -1,0 +1,10 @@
+## argv
+ConvertHaplotypeDatabaseToVcf
+I=tests/data/fingerprint/err/noheader.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/map.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: Haplotype map file must contain header: ROOT/tests/data/fingerprint/err/noheader.txt

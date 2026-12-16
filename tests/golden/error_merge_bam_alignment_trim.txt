@@ -1,0 +1,13 @@
+## argv
+MergeBamAlignment
+UNMAPPED_BAM=tests/data/merge_alignment/ubam.bam
+ALIGNED_BAM=tests/data/merge_alignment/trimmed.sam
+R=tests/data/merge_alignment/ref.fa
+O=OUT/merged.bam
+READ1_TRIM=50
+SORT_ORDER=queryname
+## exit
+1
+## stdout
+## stderr
+bammetrics: record p10: its CIGAR 50S95M covers 145 read bases and the read has 100; READ1_TRIM or READ2_TRIM is past the read (Picard writes an invalid record)

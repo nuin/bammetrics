@@ -1,0 +1,12 @@
+## argv
+CrosscheckFingerprints
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+INPUT_SAMPLE_MAP=tests/data/fingerprint/sample_map.tsv
+INPUT_SAMPLE_FILE_MAP=tests/data/fingerprint/sample_file_map.tsv
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Option 'INPUT_SAMPLE_MAP' cannot be used in conjunction with option(s) INPUT_SAMPLE_FILE_MAP

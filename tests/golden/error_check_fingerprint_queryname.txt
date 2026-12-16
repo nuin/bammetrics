@@ -1,0 +1,11 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/queryname.bam
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/p
+## exit
+1
+## stdout
+## stderr
+bammetrics: SamLocusIterator cannot operate on a SAM file that is not coordinate sorted.

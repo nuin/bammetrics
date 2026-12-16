@@ -1,0 +1,2 @@
+ERROR::READ_GROUP_NOT_FOUND:Record 1, Read name r0, RG ID on SAMRecord not found in header: rgX
+WARNING::RECORD_MISSING_READ_GROUP:Read name r0, A record is missing a read group

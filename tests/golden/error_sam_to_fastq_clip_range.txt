@@ -1,0 +1,11 @@
+## argv
+SamToFastq
+I=tests/data/ubam_tags.bam
+F=OUT/r1.fastq
+F2=OUT/r2.fastq
+READ1_TRIM=21
+## exit
+1
+## stdout
+## stderr
+bammetrics: record p1: a trim of 21 cuts the bases outside the read (Picard: StringIndexOutOfBoundsException: Range [21, 20) out of bounds for length 20)

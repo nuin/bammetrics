@@ -1,0 +1,19 @@
+## argv
+chain
+tests/data/merge_alignment/ubam.bam
+-o
+OUT/s
++
+merge-bam-alignment
+--aligned-bam
+tests/data/merge_alignment/aligned.bam
++
+write
+OUT/merged.bam
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (merge-bam-alignment): MergeBamAlignment reads an unmapped BAM and aligned BAMs together, and a chain hands on the records of one stream: it cannot be a step
+  run it on the files: bammetrics merge-bam-alignment --unmapped-bam u.bam --aligned-bam a.bam -R ref.fa -o merged.bam
+  the steps: bammetrics chain --help

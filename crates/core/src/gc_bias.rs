@@ -115,6 +115,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: Some(collector),
+    status: None,
 };
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
@@ -134,6 +135,7 @@ fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn Collector
                 summary_path,
                 MetricsOutput::from_rows(&report.summaries, None),
             )],
+            status: 0,
         })
     }))
 }

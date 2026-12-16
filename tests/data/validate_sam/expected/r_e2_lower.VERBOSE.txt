@@ -1,0 +1,1 @@
+WARNING::E2_BASE_EQUALS_PRIMARY_BASE:Record 1, Read name r1, Secondary base call  (a) == primary base call (A)

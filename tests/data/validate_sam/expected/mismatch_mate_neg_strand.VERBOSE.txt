@@ -1,0 +1,1 @@
+ERROR::MISMATCH_FLAG_MATE_NEG_STRAND:Record 1, Read name p, Mate negative strand flag does not match read negative strand flag of mate

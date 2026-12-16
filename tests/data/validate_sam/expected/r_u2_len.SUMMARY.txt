@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:MISMATCH_READ_LENGTH_AND_U2_LENGTH	1
+

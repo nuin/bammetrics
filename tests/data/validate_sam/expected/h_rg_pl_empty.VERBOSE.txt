@@ -1,0 +1,3 @@
+ERROR::POORLY_FORMATTED_HEADER_TAG:File <path>, Error parsing SAM header. Problem parsing @RG key:value pair. Line:
+@RG	ID:rg1	SM:s	PL:
+ERROR::MISSING_PLATFORM_VALUE:Read name rg1, A platform (PL) attribute was not found for read group 

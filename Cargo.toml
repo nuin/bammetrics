@@ -1,20 +1,22 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/verdict", "crates/report", "crates/formats", "crates/pdf", "crates/cli", "crates/py"]
+members = ["crates/core", "crates/verdict", "crates/report", "crates/formats", "crates/pdf", "crates/cli", "crates/py", "crates/embed"]
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.34.0"
+version = "0.53.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.91"
 
 [workspace.dependencies]
-bammetrics-core = { path = "crates/core", version = "0.34.0" }
-bammetrics-verdict = { path = "crates/verdict", version = "0.34.0" }
-bammetrics-report = { path = "crates/report", version = "0.34.0" }
-bammetrics-formats = { path = "crates/formats", version = "0.34.0" }
-bammetrics-pdf = { path = "crates/pdf", version = "0.34.0" }
+bammetrics-core = { path = "crates/core", version = "0.53.0" }
+bammetrics-verdict = { path = "crates/verdict", version = "0.53.0" }
+bammetrics-report = { path = "crates/report", version = "0.53.0" }
+bammetrics-formats = { path = "crates/formats", version = "0.53.0" }
+bammetrics-pdf = { path = "crates/pdf", version = "0.53.0" }
+bammetrics-cli = { path = "crates/cli", version = "0.53.0", default-features = false }
+bammetrics-embed = { path = "crates/embed", version = "0.53.0" }
 clap = { version = "4", features = ["derive", "string"] }
 libc = "0.2"
 hashbrown = { version = "0.17", default-features = false }
@@ -23,6 +25,12 @@ pyo3 = { version = "0.30", features = ["extension-module"] }
 regex = "1"
 thiserror = "2"
 zlib-rs = "0.6"
+
+# Test and debug builds keep file and line numbers for panics and backtraces,
+# and no variable or type information. Each worktree's target/ was 5 to 22 GB
+# with full debug information.
+[profile.dev]
+debug = "line-tables-only"
 
 [profile.release]
 lto = "fat"

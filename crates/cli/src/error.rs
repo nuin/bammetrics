@@ -6,6 +6,10 @@
 use std::fmt;
 use std::path::PathBuf;
 
+/// The exit code of a call whose cancel flag stopped it
+/// ([`bammetrics_core::cancel`]): 128 plus SIGINT, as a shell reports it.
+pub const CANCELLED: u8 = 130;
+
 /// An error on a verb in one style: `bammetrics <verb>: <what> (from
 /// <option>)`, then at most two indented hint lines.
 #[derive(Debug)]
@@ -55,6 +59,10 @@ impl VerbError {
     pub fn core(verb: &str, e: &bammetrics_core::Error) -> Self {
         match e {
             bammetrics_core::Error::Usage(message) => Self::usage(verb, message.clone()),
+            bammetrics_core::Error::Cancelled => Self {
+                code: CANCELLED,
+                ..Self::input(verb, e.to_string())
+            },
             other => Self::input(verb, other.to_string()),
         }
     }
@@ -116,6 +124,7 @@ impl Error {
     pub fn exit_code(&self) -> u8 {
         match self {
             Error::Usage(_) => 2,
+            Error::Core(bammetrics_core::Error::Cancelled) => CANCELLED,
             Error::Verb(e) => e.code,
             _ => 1,
         }
@@ -123,3 +132,19 @@ impl Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cancelled_call_exits_130() {
+        let core = bammetrics_core::Error::Cancelled;
+        assert_eq!(VerbError::core("chain", &core).code, 130);
+        assert_eq!(Error::Core(core).exit_code(), 130);
+        assert_eq!(
+            Error::Core(bammetrics_core::Error::Metric("x".to_owned())).exit_code(),
+            1
+        );
+    }
+}

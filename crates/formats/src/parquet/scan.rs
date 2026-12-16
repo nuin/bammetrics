@@ -92,12 +92,7 @@ impl<'a> Thrift<'a> {
                 };
                 let element = head & 0x0f;
                 for _ in 0..n {
-                    // A boolean element is one byte in a list.
-                    if element == 1 || element == 2 {
-                        self.skip_bytes(1)?;
-                    } else {
-                        self.skip(element, depth + 1)?;
-                    }
+                    self.skip_element(element, depth + 1)?;
                 }
                 Ok(())
             }
@@ -108,13 +103,23 @@ impl<'a> Thrift<'a> {
                 }
                 let types = self.byte()?;
                 for _ in 0..n {
-                    self.skip(types >> 4, depth + 1)?;
-                    self.skip(types & 0x0f, depth + 1)?;
+                    self.skip_element(types >> 4, depth + 1)?;
+                    self.skip_element(types & 0x0f, depth + 1)?;
                 }
                 Ok(())
             }
             12 => self.fields(depth + 1, |_, _, _| Ok(false)),
             other => Err(bad(format!("a page header holds Thrift type {other}"))),
+        }
+    }
+
+    /// Skip one element of a list, set, or map: booleans occupy one byte in
+    /// collections (unlike struct fields where the value sits in the header).
+    fn skip_element(&mut self, ty: u8, depth: usize) -> Result<()> {
+        if ty == 1 || ty == 2 {
+            self.skip_bytes(1)
+        } else {
+            self.skip(ty, depth)
         }
     }
 
@@ -235,9 +240,15 @@ fn chunk(bytes: &[u8], rows: u64, compressed: bool) -> Result<u64> {
             return Err(bad("a page header holds a negative size or count"));
         };
         reader.skip_bytes(size)?;
-        if compressed && full > size.saturating_mul(RATIO).saturating_add(SLACK) {
+        if compressed {
+            if full > size.saturating_mul(RATIO).saturating_add(SLACK) {
+                return Err(bad(format!(
+                    "a page says {full} bytes uncompressed from {size} compressed"
+                )));
+            }
+        } else if full != size {
             return Err(bad(format!(
-                "a page says {full} bytes uncompressed from {size} compressed"
+                "an uncompressed page says {full} bytes uncompressed from {size} stored"
             )));
         }
         if page.kind != DATA_PAGE || page.encoding != Some(PLAIN) {
@@ -313,5 +324,26 @@ mod tests {
         assert!(error.to_string().contains("2147483647 bytes"), "{error}");
         assert!(chunk(&[0x15], 0, true).is_err());
         assert!(chunk(&[0x1c; 40], 0, true).is_err(), "too deep");
+    }
+
+    #[test]
+    fn thrift_map_of_booleans_and_uncompressed_mismatch_are_refused() {
+        // Struct field 1 of type Map (0x1b), huge varint count, bool->bool (0x11):
+        // must fail immediately on EOF instead of looping without consuming bytes.
+        let map_bomb = [
+            0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f, 0x11,
+        ];
+        assert!(chunk(&map_bomb, 0, true).is_err());
+
+        // Uncompressed page claiming 20 uncompressed bytes from 4 stored bytes.
+        let mut mismatch = data_page(20, 4, 3);
+        mismatch.extend([0; 4]);
+        let err = chunk(&mismatch, 3, false).expect_err("uncompressed mismatch");
+        assert!(err.to_string().contains("uncompressed"), "{err}");
+
+        // Matching uncompressed page succeeds.
+        let mut ok = data_page(4, 4, 3);
+        ok.extend([0; 4]);
+        assert_eq!(chunk(&ok, 3, false).expect("matching"), 4);
     }
 }

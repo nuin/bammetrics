@@ -1,0 +1,42 @@
+## argv
+CollectIlluminaLaneMetrics
+RUN_DIRECTORY=tests/data/illumina/missing_phasing
+OUTPUT_DIRECTORY=OUT
+O=x
+VALIDATION_STRINGENCY=SILENT
+## exit
+0
+## stdout
+## stderr
+## file x.illumina_lane_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIlluminaLaneMetrics RUN_DIRECTORY=tests/data/illumina/missing_phasing OUTPUT_DIRECTORY=OUT OUTPUT_PREFIX=x VALIDATION_STRINGENCY=SILENT
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.IlluminaLaneMetrics
+CLUSTER_DENSITY	LANE
+148913.651644	1
+144193.648422	2
+148975.949702	3
+145278.617619	4
+
+
+## file x.illumina_phasing_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIlluminaLaneMetrics RUN_DIRECTORY=tests/data/illumina/missing_phasing OUTPUT_DIRECTORY=OUT OUTPUT_PREFIX=x VALIDATION_STRINGENCY=SILENT
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.IlluminaPhasingMetrics
+LANE	TYPE_NAME	PHASING_APPLIED	PREPHASING_APPLIED
+1	FIRST	0.068819	0.052681
+1	SECOND	0.133818	0.099066
+2	FIRST	0.062264	0.053854
+2	SECOND	0.130112	0.10689
+3	FIRST	0.068925	0.052412
+3	SECOND	0.1306	0.101055
+4	FIRST	0.054477	0.045521
+4	SECOND	0.128735	0.095261
+
+

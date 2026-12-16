@@ -4,14 +4,15 @@ Truth: compare_vcf's rule with the header rule of vcf_headers.json on every VCF 
 variant_vcfs.py and types.vcf (vcf_tool_cases.py), plain and gzip input, plain and
 .vcf.gz output, every SAMPLE shape (none, each sample, several, a name the input lacks,
 null clearing the list), the writer options. The .tbi answers every tabix query as
-Picard's does; a plain output gets no .idx (docs/07 decision D238). Error parity: both
+Picard's does; a plain output's .idx equals Picard's with its URI, size and time masked
+(docs/07 decision D238 as amended in W17). Error parity: both
 fail and bammetrics leaves no file. The chain's transform writes what the tool writes.
 """
 import shutil
 
 import pytest
 
-from compare import vcf_lines
+from compare import compare_idx, vcf_lines
 from conftest import RESULTS
 from test_vcf_writer import contigs_of, tabix_regions
 from vcf_tool_cases import (BAD_OUTPUT_SUFFIXES, BGZF_OUTPUT_SUFFIXES, INPUTS, REVIEW_CONTIGS,
@@ -93,12 +94,13 @@ def test_options(data, tmp_path, args):
     RESULTS.append((f"MakeSitesOnlyVcf {' '.join(args)}", lines, lines, "every line equal"))
 
 
-def test_plain_output_is_picards_bytes_and_has_no_idx(data, tmp_path):
+def test_plain_output_is_picards_bytes_and_idx(data, tmp_path):
     sides = run(data, tmp_path, "calls3.vcf", ".vcf")
     assert_equal(sides, "default index")
     assert sides["picard"][1].read_bytes() == sides["ours"][1].read_bytes()
-    assert (tmp_path / "picard.vcf.idx").exists() and not (tmp_path / "ours.vcf.idx").exists()
-    RESULTS.append(("MakeSitesOnlyVcf plain bytes", 1, 1, "file equal, no .idx"))
+    problems = compare_idx(tmp_path / "picard.vcf.idx", tmp_path / "ours.vcf.idx")
+    assert not problems, problems
+    RESULTS.append(("MakeSitesOnlyVcf plain bytes", 1, 1, "file equal, .idx equal masked"))
 
 
 @pytest.mark.parametrize("case", ["no_dictionary", "missing_input", "undeclared_filter",

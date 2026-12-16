@@ -1,0 +1,48 @@
+## argv
+UmiAwareMarkDuplicatesWithMateCigar
+I=tests/data/umi_aware/d2.sam
+O=OUT/marked.sam
+M=OUT/dup.txt
+UMI_METRICS=OUT/umi.txt
+## exit
+0
+## stdout
+## stderr
+## file dup.txt
+## htsjdk.samtools.metrics.StringHeader
+# UmiAwareMarkDuplicatesWithMateCigar INPUT=tests/data/umi_aware/d2.sam OUTPUT=OUT/marked.sam METRICS_FILE=OUT/dup.txt UMI_METRICS_FILE=OUT/umi.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.DuplicationMetrics
+LIBRARY	UNPAIRED_READS_EXAMINED	READ_PAIRS_EXAMINED	SECONDARY_OR_SUPPLEMENTARY_RDS	UNMAPPED_READS	UNPAIRED_READ_DUPLICATES	READ_PAIR_DUPLICATES	READ_PAIR_OPTICAL_DUPLICATES	PERCENT_DUPLICATION	ESTIMATED_LIBRARY_SIZE
+L1	2	0	0	0	1	0	0	0.5	
+L2	2	0	0	0	1	0	0	0.5	
+Unknown Library	1	0	0	0	0	0	0	0	
+
+
+## file marked.sam
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:5000
+@RG	ID:rg1	SM:s	LB:L1
+@RG	ID:rg2	SM:s	LB:L2
+@RG	ID:rg3	SM:s	PL:ILLUMINA
+d0	0	chr1	100	60	10M	*	0	0	ACGTACGTAC	??????????	RG:Z:rg1	RX:Z:AAAAAA
+d1	1024	chr1	100	60	10M	*	0	0	ACGTACGTAC	??????????	RG:Z:rg1	RX:Z:AAAAAT
+d2	0	chr1	300	60	10M	*	0	0	ACGTACGTAC	??????????	RG:Z:rg2	RX:Z:NAAAAA
+d3	1024	chr1	300	60	10M	*	0	0	ACGTACGTAC	??????????	RG:Z:rg2	RX:Z:NAAAAA
+d4	0	chr1	400	60	10M	*	0	0	ACGTACGTAC	??????????	RG:Z:rg3	RX:Z:NNNNNN
+## file umi.txt
+## htsjdk.samtools.metrics.StringHeader
+# UmiAwareMarkDuplicatesWithMateCigar INPUT=tests/data/umi_aware/d2.sam OUTPUT=OUT/marked.sam METRICS_FILE=OUT/dup.txt UMI_METRICS_FILE=OUT/umi.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.markduplicates.UmiMetrics
+LIBRARY	MEAN_UMI_LENGTH	OBSERVED_UNIQUE_UMIS	INFERRED_UNIQUE_UMIS	OBSERVED_BASE_ERRORS	DUPLICATE_SETS_IGNORING_UMI	DUPLICATE_SETS_WITH_UMI	OBSERVED_UMI_ENTROPY	INFERRED_UMI_ENTROPY	UMI_BASE_QUALITIES	PCT_UMI_WITH_N
+	0	0	0	0	1	1	0	0	0	1
+L1	6	2	1	1	1	1	0.5	0	11	0
+L2	0	0	0	0	1	1	0	0	0	1
+
+

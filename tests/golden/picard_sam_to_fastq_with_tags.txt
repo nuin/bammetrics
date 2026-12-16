@@ -1,0 +1,15 @@
+## argv
+SamToFastqWithTags
+I=tests/data/ubam_tags.bam
+F=OUT/r1.fastq
+F2=OUT/r2.fastq
+STG=CR,UR
+QTG=CY,UY
+SEP=AA
+STG=CB
+## exit
+1
+## stdout
+## stderr
+bammetrics: QUALITY_TAG_GROUP size must be equal to SEQUENCE_TAG_GROUP or not be specified at all.
+TAG_GROUP_SEPERATOR size must be equal to SEQUENCE_TAG_GROUP or not be specified at all.

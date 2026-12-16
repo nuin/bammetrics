@@ -1,0 +1,27 @@
+## argv
+RevertSam
+I=tests/data/revert.bam
+O=OUT
+OUTPUT_BY_READGROUP=true
+## exit
+0
+## stdout
+## stderr
+## file rg1.bam
+@HD	VN:1.6	SO:queryname
+@RG	ID:rg1	SM:s1	LB:lib1	PU:unit1	PL:ILLUMINA
+a1	77	-1	0	RG:Z:rg1	XI:i:7
+a1	141	-1	0	RG:Z:rg1
+a3	77	-1	0	RG:Z:rg1
+a3	141	-1	0	RG:Z:rg1
+a4	77	-1	0	RG:Z:rg1
+a4	141	-1	0	RG:Z:rg1
+a5	77	-1	0	RG:Z:rg1
+a5	141	-1	0	RG:Z:rg1
+u1	4	-1	0	RG:Z:rg1
+u2	4	-1	0	RG:Z:rg1	OQ:Z:
+## file rg2.bam
+@HD	VN:1.6	SO:queryname
+@RG	ID:rg2	SM:s1	LB:lib2	PU:unit2	PL:ILLUMINA
+a2	77	-1	0	RG:Z:rg2
+a2	141	-1	0	RG:Z:rg2

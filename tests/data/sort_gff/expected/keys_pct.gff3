@@ -1,0 +1,6 @@
+##gff-version 3.1.25
+c1	src	gene	1	5	.	+	.	a%=1
+###
+c1	src	gene	2	5	.	+	.	x=1
+###
+c1	src	gene	3	5	.	+	.	y=1

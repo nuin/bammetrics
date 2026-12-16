@@ -1,0 +1,11 @@
+## argv
+ExtractFingerprint
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/fp.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Output format type is not set, or could not be inferred from the output path. If a path was used, does it have a valid VCF extension (.vcf, .vcf.gz, .vcf.bgz, .bcf)?: Picard 3.5.0 logs this and exits 0

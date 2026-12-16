@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:MISSING_SEQUENCE_DICTIONARY	2
+

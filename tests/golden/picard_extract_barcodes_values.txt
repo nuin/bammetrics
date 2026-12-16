@@ -1,0 +1,211 @@
+## argv
+ExtractIlluminaBarcodes
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+L=1
+RS=25T8B25T
+BARCODE=CAACTCTC
+BARCODE=ACAGGTAT
+BARCODE=TGTAATCA
+OUTPUT_DIR=OUT
+M=OUT/m
+## exit
+0
+## stdout
+## stderr
+## file m
+## htsjdk.samtools.metrics.StringHeader
+# ExtractIlluminaBarcodes BASECALLS_DIR=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls LANE=1 READ_STRUCTURE=25T8B25T BARCODE=CAACTCTC BARCODE=ACAGGTAT BARCODE=TGTAATCA OUTPUT_DIR=OUT METRICS_FILE=OUT/m
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.BarcodeMetric
+BARCODE	BARCODE_WITHOUT_DELIMITER	BARCODE_NAME	LIBRARY_NAME	READS	PF_READS	PERFECT_MATCHES	PF_PERFECT_MATCHES	ONE_MISMATCH_MATCHES	PF_ONE_MISMATCH_MATCHES	PCT_MATCHES	RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	PF_PCT_MATCHES	PF_RATIO_THIS_BARCODE_TO_BEST_BARCODE_PCT	PF_NORMALIZED_MATCHES
+CAACTCTC	CAACTCTC			5	3	5	3	0	0	0.027778	1	0.02027	0.75	0.9
+ACAGGTAT	ACAGGTAT			4	4	4	4	0	0	0.022222	0.8	0.027027	1	1.2
+TGTAATCA	TGTAATCA			3	3	3	3	0	0	0.016667	0.6	0.02027	0.75	0.9
+NNNNNNNN	NNNNNNNN			168	138	0	0	0	0	0.933333	33.6	0.932432	34.5	0
+
+
+## file s_1_1101_barcode.txt
+CAACTCTC	Y	CAACTCTC	0	2
+ACAGGTAT	Y	ACAGGTAT	0	2
+NNNANNNN	N	tgtaatca	0	1
+AACAATGG	N	caactctc	3	3
+ATTATCAA	N	caactctc	3	3
+TGCTGCTG	N	caactctc	3	3
+AACAATGG	N	caactctc	3	3
+GCCGTCGA	N	caactctc	3	3
+NNNNNNNN	N		8	0
+GCCGTCGA	N	caactctc	3	3
+GTCCACAG	N	caactctc	3	3
+TTGTCTAT	N	caactctc	3	3
+TGCAAGTA	N	caactctc	3	3
+GACCAGGA	N	caactctc	3	3
+NNNNNNNN	N		8	0
+TCGCTAGA	N	caactctc	3	3
+GAACGATN	N	caactctc	3	3
+CCAACATT	N	caactctc	3	3
+CCAACATT	N	caactctc	3	3
+NNNCNNNN	N	caactctc	0	1
+AACGCATT	N	caactctc	3	3
+GACCGTTG	N	caactctc	3	3
+ACAAAATT	N	caactctc	3	3
+ATTATCAA	N	caactctc	3	3
+NNNNNNNN	N		8	0
+AGGTCGCA	N	caactctc	3	3
+CCAGCACC	N	caactctc	3	3
+TATCCAGG	N	caactctc	3	3
+GTAACATC	N	caactctc	3	3
+GCCTAGCC	N	caactctc	3	3
+TGTAATCA	Y	TGTAATCA	0	3
+AGGTCGCA	N	caactctc	3	3
+CAATAGAC	N	caactctc	3	3
+ACTAAGAC	N	caactctc	3	3
+CAATAGTC	N	caactctc	3	3
+AACGCATT	N	caactctc	3	3
+CTAACTCG	N	caactctc	3	3
+CGCTATGT	N	caactctc	3	3
+GACCAGGA	N	caactctc	3	3
+CGCTATGT	N	caactctc	3	3
+ACTAAGAC	N	caactctc	3	3
+AACGCATT	N	caactctc	3	3
+ATTATCAA	N	caactctc	3	3
+GAAGGAAG	N	caactctc	3	3
+GATATCCA	N	caactctc	3	3
+CTGTAATC	N	caactctc	3	3
+TATCTGCC	N	caactctc	3	3
+GCCGTCGA	N	caactctc	3	3
+TATCAGCC	N	caactctc	3	3
+ATTCCTCT	N	caactctc	3	3
+CAGCGGTA	N	caactctc	3	3
+TCGCTAGA	N	caactctc	3	3
+AGCATGGA	N	caactctc	3	3
+GACCGTTG	N	caactctc	3	3
+CAACTCTC	Y	CAACTCTC	0	2
+GCCTAGCC	N	caactctc	3	3
+TATCTGCC	N	caactctc	3	3
+CGCTATGT	N	caactctc	3	3
+AGGTAAGG	N	caactctc	3	3
+GACCTAAC	N	caactctc	3	3
+## file s_1_1201_barcode.txt
+TATCTGCC	N	caactctc	3	3
+CTGTAATC	N	caactctc	3	3
+CGCCTTCC	N	caactctc	3	3
+TTGTCTAT	N	caactctc	3	3
+CAACTCTC	Y	CAACTCTC	0	2
+CCATGCGT	N	caactctc	3	3
+GACCGTTG	N	caactctc	3	3
+CTATGCGT	N	caactctc	3	3
+TATCCAGG	N	caactctc	3	3
+TGTAATCA	Y	TGTAATCA	0	3
+ATTCCTCT	N	caactctc	3	3
+CTATGCGT	N	caactctc	3	3
+CGCTATGT	N	caactctc	3	3
+GACCAGGA	N	caactctc	3	3
+CAATAGTC	N	caactctc	3	3
+AACGCATT	N	caactctc	3	3
+GACCAGGA	N	caactctc	3	3
+TCTGCAAG	N	caactctc	3	3
+AAAAAAAA	N	caactctc	3	3
+TTGTCTAT	N	caactctc	3	3
+TATCCAGG	N	caactctc	3	3
+AGGTCGCA	N	caactctc	3	3
+ATTATCAA	N	caactctc	3	3
+GAAGGAAG	N	caactctc	3	3
+TATCTGCC	N	caactctc	3	3
+ATTCCTCT	N	caactctc	3	3
+ATTATCAA	N	caactctc	3	3
+ATTCCTCT	N	caactctc	3	3
+CGCCTTCC	N	caactctc	3	3
+CCAACATT	N	caactctc	3	3
+CCAGCACC	N	caactctc	3	3
+TAAGCACA	N	caactctc	3	3
+TATCTGCC	N	caactctc	3	3
+CGCTATGT	N	caactctc	3	3
+TGCTGCTG	N	caactctc	3	3
+GTCCACAG	N	caactctc	3	3
+TATCTGCC	N	caactctc	3	3
+ACTGTATC	N	caactctc	3	3
+TCGCTAGA	N	caactctc	3	3
+CAGCGGTA	N	caactctc	3	3
+ACAGGTAT	Y	ACAGGTAT	0	2
+CTATGCGC	N	caactctc	3	3
+CTGTAATC	N	caactctc	3	3
+TCGCTAGA	N	caactctc	3	3
+CCAACATT	N	caactctc	3	3
+GCCTAGCC	N	caactctc	3	3
+TTGTCTAT	N	caactctc	3	3
+CTAACTCG	N	caactctc	3	3
+CAACTCTC	Y	CAACTCTC	0	2
+CAACTCTC	Y	CAACTCTC	0	2
+TGTAATCA	Y	TGTAATCA	0	3
+TGTAACTC	N	caactctc	3	3
+GACCAGGC	N	caactctc	3	3
+AGCATGGA	N	caactctc	3	3
+CCAACATT	N	caactctc	3	3
+CCAACATT	N	caactctc	3	3
+AGAAAAGA	N	caactctc	3	3
+GCCTAGCC	N	caactctc	3	3
+CAATAGTC	N	caactctc	3	3
+CAATAGTC	N	caactctc	3	3
+## file s_1_2101_barcode.txt
+CTGCGGAT	N	caactctc	3	3
+TACCGTCT	N	caactctc	3	3
+GACCAGGA	N	caactctc	3	3
+CCAGCACC	N	caactctc	3	3
+GACCGTTG	N	caactctc	3	3
+GATATCCA	N	caactctc	3	3
+CCAACATT	N	caactctc	3	3
+CAGCGGTA	N	caactctc	3	3
+CTGTAATC	N	caactctc	3	3
+AAAAGAAG	N	caactctc	3	3
+ACTGTATC	N	caactctc	3	3
+CTATGCGT	N	caactctc	3	3
+GCCGTCGA	N	caactctc	3	3
+TCCGTCTA	N	caactctc	3	3
+AACAATGG	N	caactctc	3	3
+TGCTGCTG	N	caactctc	3	3
+CTATGCGT	N	caactctc	3	3
+TGCTGCTG	N	caactctc	3	3
+CAATAGTC	N	caactctc	3	3
+CTGTAATC	N	caactctc	3	3
+AGGTAAGG	N	caactctc	3	3
+GATATCCA	N	caactctc	3	3
+CAGCGGTA	N	caactctc	3	3
+CAGCGGAT	N	caactctc	3	3
+GAAAAAAA	N	caactctc	3	3
+GAAGGAAG	N	caactctc	3	3
+ACAGTTGA	N	caactctc	3	3
+AGGTCGCA	N	caactctc	3	3
+AACGCATT	N	caactctc	3	3
+AGGTAAGG	N	caactctc	3	3
+ACAGGTAT	Y	ACAGGTAT	0	2
+ACGAAATC	N	caactctc	3	3
+CTATGCGT	N	caactctc	3	3
+ACTAAGAC	N	caactctc	3	3
+CTGCGGAT	N	caactctc	3	3
+TGCAAGTA	N	caactctc	3	3
+AGGTAAGG	N	caactctc	3	3
+GTAACATC	N	caactctc	3	3
+TAGCGGTA	N	caactctc	3	3
+GCCTAGCC	N	caactctc	3	3
+ACAGTTGA	N	caactctc	3	3
+TATCCATG	N	caactctc	3	3
+TCGCTAGA	N	caactctc	3	3
+AACAATGG	N	caactctc	3	3
+AACGCATT	N	caactctc	3	3
+ACAGGTAT	Y	ACAGGTAT	0	2
+GCCGTCGA	N	caactctc	3	3
+ACTGTATC	N	caactctc	3	3
+TAAGCACA	N	caactctc	3	3
+CAATAGTC	N	caactctc	3	3
+ACTGTACC	N	caactctc	3	3
+CTAACTCG	N	caactctc	3	3
+CTGTAATC	N	caactctc	3	3
+TATCTCGG	N	caactctc	3	3
+GACCAGGA	N	caactctc	3	3
+AACGCATT	N	caactctc	3	3
+AGCATGGA	N	caactctc	3	3
+CTAACTCG	N	caactctc	3	3
+ACTAAGAC	N	caactctc	3	3
+ACCAGTTG	N	caactctc	3	3

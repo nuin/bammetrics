@@ -1,0 +1,2 @@
+ERROR::INVALID_TAG_NM:Record 1, Read name a, NM tag (nucleotide differences) in file [0] does not match reality [9]
+ERROR::RECORD_OUT_OF_ORDER:Record 2, Read name b, The record is out of [coordinate] order, prior read name [a], prior coodinates [1:100]

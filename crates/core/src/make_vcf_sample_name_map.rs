@@ -48,6 +48,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The columns of each row the tool returns, one per line of `OUTPUT`.
@@ -166,6 +167,16 @@ fn percent_decode(text: &str) -> Result<String> {
 /// The one sample of the VCF `input` names.
 fn sample_of(input: &str) -> Result<String> {
     let path = input_path(input)?;
+    if crate::vcf::is_bcf_file(&path) {
+        // Picard opens every input with `VCFCodec`, which reads a BCF's
+        // magic as a header line with no `#CHROM` line.
+        let uri = crate::create_sequence_dictionary::file_uri(&path)?;
+        return Err(Error::Metric(format!(
+            "Failed to create reader from {uri}: Your input file has a malformed header: We \
+             never saw the required CHROM header line (starting with one #) for the input VCF \
+             file"
+        )));
+    }
     let lines = VcfLines::open(&path)?;
     let samples = lines.header().samples();
     if samples.len() != 1 {
@@ -273,7 +284,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let (lines, warnings) = map(&inputs)?;
     if !inv.quiet {
         for warning in &warnings {
-            eprintln!("bammetrics: {warning}");
+            crate::note!("bammetrics: {warning}");
         }
     }
     write(&output, &text(&lines))?;

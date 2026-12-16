@@ -1,0 +1,144 @@
+## argv
+chain
+/tmp/bammetrics-golden-crosscheck/p0.bam
+-R
+/tmp/bammetrics-golden-crosscheck/ref.fa
+-o
+OUT/c
++
+extract-fingerprint
+-H
+tests/data/fingerprint/map.haplotype_map.txt
++
+insert-size
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: 2 steps finished, 3 files written
+## file c.fingerprint.vcf
+##fileformat=VCFv4.2
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths for the ref and alt alleles in the order listed">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Approximate read depth (reads with MQ=255 or with bad mates are filtered)">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Normalized, Phred-scaled likelihoods for genotypes as defined in the VCF specification">
+##contig=<ID=chr1,length=100000>
+##fileDate=<date>
+##reference=/tmp/bammetrics-golden-crosscheck/ref.fa
+##source=PLs derived from /tmp/bammetrics-golden-crosscheck/p0.bam using an assumed contamination of 1.0
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	P0
+chr1	2427	.	T	A	.	.	.	AD:DP:PL	3,3:6:102,0,102
+chr1	10529	.	A	G	.	.	.	AD:DP:PL	0,13:13:520,39,0
+chr1	18647	.	A	G	.	.	.	AD:DP:PL	0,22:22:880,66,0
+chr1	26040	.	A	C	.	.	.	AD:DP:PL	7,0:7:0,21,280
+chr1	30923	.	C	G	.	.	.	AD:DP:PL	25,0:25:0,75,1000
+chr1	35797	.	C	T	.	.	.	AD:DP:PL	7,8:15:275,0,235
+chr1	50284	.	G	A	.	.	.	AD:DP:PL	1,6:7:219,0,19
+chr1	57950	.	A	C	.	.	.	AD:DP:PL	21,0:21:0,63,840
+chr1	62412	.	G	C	.	.	.	AD:DP:PL	0,12:12:480,36,0
+chr1	75750	.	T	G	.	.	.	AD:DP:PL	0,6:6:240,18,0
+chr1	89899	.	A	G	.	.	.	AD:DP:PL	17,0:17:0,51,680
+chr1	96153	.	A	G	.	.	.	AD:DP:PL	10,6:16:192,0,352
+## file c.fingerprint.vcf.idx
+<index not recorded>
+## file c.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectInsertSizeMetrics INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam OUTPUT=OUT/c.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.InsertSizeMetrics
+MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MAX_INSERT_SIZE	MEAN_INSERT_SIZE	STANDARD_DEVIATION	READ_PAIRS	PAIR_ORIENTATION	WIDTH_OF_10_PERCENT	WIDTH_OF_20_PERCENT	WIDTH_OF_30_PERCENT	WIDTH_OF_40_PERCENT	WIDTH_OF_50_PERCENT	WIDTH_OF_60_PERCENT	WIDTH_OF_70_PERCENT	WIDTH_OF_80_PERCENT	WIDTH_OF_90_PERCENT	WIDTH_OF_95_PERCENT	WIDTH_OF_99_PERCENT	SAMPLE	LIBRARY	READ_GROUP
+167	128	27	120	220	168.071038	30.592148	183	FR	11	23	35	45	55	65	75	85	93	101	105			
+
+## HISTOGRAM	java.lang.Integer
+insert_size	All_Reads.fr_count
+120	2
+121	1
+122	4
+123	3
+124	2
+125	3
+126	1
+127	1
+128	5
+129	1
+130	1
+131	3
+132	2
+133	3
+135	3
+136	2
+138	4
+139	2
+140	3
+141	4
+142	1
+143	2
+144	2
+145	2
+146	3
+147	1
+148	2
+149	1
+150	1
+151	2
+152	2
+153	2
+155	1
+156	2
+157	2
+158	1
+159	1
+160	1
+161	2
+162	2
+163	4
+164	2
+166	2
+167	2
+168	2
+170	1
+171	3
+172	1
+173	2
+174	2
+175	1
+176	2
+177	2
+178	2
+179	1
+180	1
+181	1
+182	2
+184	3
+185	3
+186	2
+187	3
+189	4
+190	1
+191	1
+192	1
+193	1
+195	3
+196	2
+197	2
+199	1
+200	3
+201	3
+202	3
+204	2
+205	2
+206	2
+207	1
+208	1
+209	1
+210	1
+211	2
+213	3
+214	2
+216	4
+217	1
+218	4
+219	4
+220	1
+

@@ -1,0 +1,11 @@
+## argv
+MarkDuplicatesWithMateCigar
+I=tests/data/markdup.bam
+I=tests/data/markdup.bam
+O=OUT/marked.bam
+M=OUT/dup.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Encountered unmapped reads at the end of the file, but the alignment start buffer was not empty.

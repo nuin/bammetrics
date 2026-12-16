@@ -1,0 +1,11 @@
+## argv
+LiftOverHaplotypeMap
+I=tests/data/fingerprint/lift_split.haplotype_map.txt
+CHAIN=tests/data/fingerprint/lift.chain
+SD=tests/data/fingerprint/lift_target.dict
+O=OUT/lifted.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Snp chromosome chr1 does not agree with chromosome of existing snp(s): chrB

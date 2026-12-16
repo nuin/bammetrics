@@ -1,0 +1,12 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/p1.bam
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/p
+S=OUT/s.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Option 'OUTPUT' cannot be used in conjunction with option(s) SUMMARY_OUTPUT

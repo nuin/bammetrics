@@ -1,0 +1,12 @@
+## argv
+IdentifyContaminant
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+EXTRACT_NON_REPRESENTATIVES_TOO=true
+O=OUT/ic.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: IdentifyContaminant: option EXTRACT_NON_REPRESENTATIVES_TOO is not implemented (it may change the metrics)

@@ -1,0 +1,12 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/people.vcf
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+O=OUT/p
+IGNORE_READ_GROUPS=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: The parameter IGNORE_READ_GROUPS can only be used with BAM/SAM/CRAM inputs.

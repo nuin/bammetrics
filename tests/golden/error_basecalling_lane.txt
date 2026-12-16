@@ -1,0 +1,11 @@
+## argv
+CollectIlluminaBasecallingMetrics
+B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls
+L=3
+RS=25T8B25T
+O=OUT/m
+## exit
+1
+## stdout
+## stderr
+bammetrics: Could not find a format with available files for the following data types: Position, PF

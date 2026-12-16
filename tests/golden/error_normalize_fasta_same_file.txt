@@ -1,0 +1,9 @@
+## argv
+NormalizeFasta
+I=tests/data/n_runs.fa
+O=tests/data/n_runs.fa
+## exit
+1
+## stdout
+## stderr
+bammetrics: Input and output cannot be the same file.

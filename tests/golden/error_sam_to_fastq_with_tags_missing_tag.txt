@@ -1,0 +1,11 @@
+## argv
+SamToFastqWithTags
+I=tests/data/markdup.bam
+F=OUT/r1.fastq
+F2=OUT/r2.fastq
+STG=CR
+## exit
+1
+## stdout
+## stderr
+bammetrics: Record: M1:7:FC1:1:1101:9000:9000 does have a value for tag: CR

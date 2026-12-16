@@ -1,0 +1,2 @@
+ERROR::INVALID_FLAG_MATE_UNMAPPED:Record 1, Read name r1, Mapped mate should have mate reference name
+ERROR::MATE_NOT_FOUND:Read name r1, Mate not found for paired read

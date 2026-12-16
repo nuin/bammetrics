@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from fuzz import REGRESSIONS, BamSpec, Template, compare_command, write_inputs
+from fuzz import REGRESSIONS, BamSpec, Template, compare_command, rebind, write_inputs
 
 CASES = sorted(REGRESSIONS.glob("*.sam"))
 
@@ -40,6 +40,6 @@ def test_regression(sam, tmp_path):
             sequences[name] += line.strip()
     spec.contigs = [(n, sequences[n]) for n, _ in spec.contigs]
     bam, ref = write_inputs(spec, tmp_path)
-    args = [a if not a.startswith("R=") else f"R={ref}" for a in case["args"]]
+    args = rebind(case["args"], ref)
     outcome = compare_command(case["tool"], case["output_key"], args, bam, tmp_path, tmp_path / "cache")
     assert outcome is None, outcome

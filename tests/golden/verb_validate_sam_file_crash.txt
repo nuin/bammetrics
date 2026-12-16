@@ -1,0 +1,10 @@
+## argv
+validate-sam-file
+tests/data/validate_sam/cigar_bad_op_code_with_seq.bam
+-o
+OUT/validate.txt
+## exit
+255
+## stdout
+## stderr
+bammetrics validate-sam-file: Unrecognized CigarOperator: 9

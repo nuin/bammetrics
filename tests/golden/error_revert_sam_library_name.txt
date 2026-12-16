@@ -1,0 +1,10 @@
+## argv
+RevertSam
+I=tests/data/markdup.bam
+O=OUT/reverted.bam
+LIBRARY_NAME=lib9
+## exit
+1
+## stdout
+## stderr
+bammetrics: Read groups have multiple values for library name.  A value for library name cannot be supplied.

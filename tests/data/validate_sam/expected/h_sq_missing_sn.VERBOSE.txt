@@ -1,0 +1,2 @@
+ERROR::HEADER_RECORD_MISSING_REQUIRED_TAG:File <path>, Error parsing SAM header. @SQ line missing SN tag. Line:
+@SQ	LN:1000

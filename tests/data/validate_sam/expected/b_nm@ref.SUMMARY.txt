@@ -1,0 +1,7 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+ERROR:INVALID_TAG_NM	1
+WARNING:MISSING_TAG_NM	1
+

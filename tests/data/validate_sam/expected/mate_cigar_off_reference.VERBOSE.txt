@@ -1,0 +1,1 @@
+ERROR::CIGAR_MAPS_OFF_REFERENCE:Record 2, Read name p, Read CIGAR M operator maps off end of reference

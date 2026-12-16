@@ -1,0 +1,3 @@
+ERROR::MISMATCH_READ_LENGTH_AND_E2_LENGTH:Record 1, Read name a, E2 tag length (3) != read length (10)
+WARNING::E2_BASE_EQUALS_PRIMARY_BASE:Record 1, Read name a, Secondary base call  (A) == primary base call (A)
+ERROR::MISMATCH_READ_LENGTH_AND_U2_LENGTH:Record 1, Read name a, U2 tag length (1) != read length (10)

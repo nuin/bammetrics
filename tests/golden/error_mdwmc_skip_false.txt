@@ -1,0 +1,11 @@
+## argv
+MarkDuplicatesWithMateCigar
+I=tests/data/markdup.bam
+O=OUT/marked.bam
+M=OUT/dup.txt
+SKIP_PAIRS_WITH_NO_MATE_CIGAR=false
+## exit
+1
+## stdout
+## stderr
+bammetrics: Read mateless was mapped and had a mapped mate, but no mate cigar ("MC") tag.

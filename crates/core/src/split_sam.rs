@@ -571,7 +571,7 @@ pub fn run(run: &Run) -> Result<Vec<PathBuf>> {
             if let (Some((generated, per_file, last)), false) = (counted, inv.quiet)
                 && seen != total
             {
-                eprintln!(
+                crate::note!(
                     "bammetrics: The totalReads ({total}) provided does not match the reads found \
                  in the input file ({seen}). Files may not be split evenly or number of files \
                  may not match what was requested. There were {generated} files generated each \
@@ -590,7 +590,7 @@ fn warn_count(inv: &Invocation, header: &sam::Header) {
         return;
     }
     if SortOrder::of(header) == SortOrder::Coordinate {
-        eprintln!(
+        crate::note!(
             "bammetrics: Splitting a coordinate sorted bam may result in invalid bams that do \
              not always contain each read's mate in the same bam."
         );
@@ -601,7 +601,7 @@ fn warn_count(inv: &Invocation, header: &sam::Header) {
         |v| format!("{}.{}", v.major(), v.minor()),
     );
     if shown != "1.6" {
-        eprintln!(
+        crate::note!(
             "bammetrics: Input file's version is {shown}, but the current SAM format version \
              is 1.6. Outputs will be written with current version."
         );

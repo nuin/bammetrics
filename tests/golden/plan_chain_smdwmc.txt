@@ -1,0 +1,28 @@
+## argv
+chain
+tests/data/markdup.bam
+--dry-run
+-o
+OUT/s
++
+simple-mark-duplicates-with-mate-cigar
+--metrics-file
+OUT/dup.txt
++
+insert-size
+## exit
+0
+## stdout
+chain plan for tests/data/markdup.bam
+  source    tests/data/markdup.bam (BAM, 1,158 bytes, sort order coordinate; a file, it can be read again)
+  prefix    OUT/s (from -o)
+segment 1  one read of tests/data/markdup.bam
+  step 1  simple-mark-duplicates-with-mate-cigar  transform, first read  takes every record, then finds the duplicate sets
+segment 2  the records step 1 holds, sorted by coordinate
+  step 1  simple-mark-duplicates-with-mate-cigar  stream marked          OUT/dup.txt
+  step 2  insert-size                             tap on marked          OUT/s.insert_size_metrics
+barrier    step 1 simple-mark-duplicates-with-mate-cigar: holds its records; about 16 records by the file size, no spill under --sort-memory 2.0 GiB; memory about 100.0 MiB
+temp disk  none expected
+memory     about 100.0 MiB at the peak, a fixed 100.0 MiB for the chain beside its barriers included (a small input takes less)
+nothing ran: this is a plan
+## stderr

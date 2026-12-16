@@ -1,0 +1,170 @@
+## argv
+chain
+tests/data/fastq/pair_1.fastq.gz
+fastq-to-sam
+--fastq2
+tests/data/fastq/pair_2.fastq
+--sample-name
+s1
+--sort-order
+unsorted
+quality-yield
+-o
+OUT/u.bam
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: step 1 (fastq-to-sam): 136 records in, 136 out, 0 changed
+bammetrics chain: step 3 (write): CREATE_INDEX: no index written, the sort order is unsorted and a .bai needs coordinate
+bammetrics chain: 3 steps finished, 2 files written
+## file u.bam
+@HD	VN:1.6	SO:unsorted
+@RG	ID:A	SM:s1
+M1:7:FC1:1:1101:1000:2000	77	-1	0	RG:Z:A
+M1:7:FC1:1:1101:1000:2000	141	-1	0	RG:Z:A
+M1:7:FC1:1:1101:1040:2030	77	-1	0	RG:Z:A
+M1:7:FC1:1:1101:1040:2030	141	-1	0	RG:Z:A
+M1:7:FC1:1:1101:1080:2060	77	-1	0	RG:Z:A
+M1:7:FC1:1:1101:1080:2060	141	-1	0	RG:Z:A
+M1:7:FC1:1:1102:1000:2000	77	-1	0	RG:Z:A
+M1:7:FC1:1:1102:1000:2000	141	-1	0	RG:Z:A
+M1:7:FC1:1:1101:1120:2090	77	-1	0	RG:Z:A
+M1:7:FC1:1:1101:1120:2090	141	-1	0	RG:Z:A
+M1:7:FC1:1:1102:1040:2030	77	-1	0	RG:Z:A
+M1:7:FC1:1:1102:1040:2030	141	-1	0	RG:Z:A
+mateless	77	-1	0	RG:Z:A
+mateless	141	-1	0	RG:Z:A
+unplaced	77	-1	0	RG:Z:A
+unplaced	141	-1	0	RG:Z:A
+p27	77	-1	0	RG:Z:A
+p27	141	-1	0	RG:Z:A
+p12	77	-1	0	RG:Z:A
+p12	141	-1	0	RG:Z:A
+p29	77	-1	0	RG:Z:A
+p29	141	-1	0	RG:Z:A
+p8	77	-1	0	RG:Z:A
+p8	141	-1	0	RG:Z:A
+p11	77	-1	0	RG:Z:A
+p11	141	-1	0	RG:Z:A
+p49	77	-1	0	RG:Z:A
+p49	141	-1	0	RG:Z:A
+p37	77	-1	0	RG:Z:A
+p37	141	-1	0	RG:Z:A
+p10	77	-1	0	RG:Z:A
+p10	141	-1	0	RG:Z:A
+p6	77	-1	0	RG:Z:A
+p6	141	-1	0	RG:Z:A
+p38	77	-1	0	RG:Z:A
+p38	141	-1	0	RG:Z:A
+p44	77	-1	0	RG:Z:A
+p44	141	-1	0	RG:Z:A
+p0	77	-1	0	RG:Z:A
+p0	141	-1	0	RG:Z:A
+p3	77	-1	0	RG:Z:A
+p3	141	-1	0	RG:Z:A
+p39	77	-1	0	RG:Z:A
+p39	141	-1	0	RG:Z:A
+p1	77	-1	0	RG:Z:A
+p1	141	-1	0	RG:Z:A
+p13	77	-1	0	RG:Z:A
+p13	141	-1	0	RG:Z:A
+p28	77	-1	0	RG:Z:A
+p28	141	-1	0	RG:Z:A
+p45	77	-1	0	RG:Z:A
+p45	141	-1	0	RG:Z:A
+p19	77	-1	0	RG:Z:A
+p19	141	-1	0	RG:Z:A
+p40	77	-1	0	RG:Z:A
+p40	141	-1	0	RG:Z:A
+p18	77	-1	0	RG:Z:A
+p18	141	-1	0	RG:Z:A
+p35	77	-1	0	RG:Z:A
+p35	141	-1	0	RG:Z:A
+p46	77	-1	0	RG:Z:A
+p46	141	-1	0	RG:Z:A
+p50	77	-1	0	RG:Z:A
+p50	141	-1	0	RG:Z:A
+p2	77	-1	0	RG:Z:A
+p2	141	-1	0	RG:Z:A
+p34	77	-1	0	RG:Z:A
+p34	141	-1	0	RG:Z:A
+p47	77	-1	0	RG:Z:A
+p47	141	-1	0	RG:Z:A
+p4	77	-1	0	RG:Z:A
+p4	141	-1	0	RG:Z:A
+p20	77	-1	0	RG:Z:A
+p20	141	-1	0	RG:Z:A
+p33	77	-1	0	RG:Z:A
+p33	141	-1	0	RG:Z:A
+p14	77	-1	0	RG:Z:A
+p14	141	-1	0	RG:Z:A
+p59	77	-1	0	RG:Z:A
+p59	141	-1	0	RG:Z:A
+p53	77	-1	0	RG:Z:A
+p53	141	-1	0	RG:Z:A
+p26	77	-1	0	RG:Z:A
+p26	141	-1	0	RG:Z:A
+p9	77	-1	0	RG:Z:A
+p9	141	-1	0	RG:Z:A
+p55	77	-1	0	RG:Z:A
+p55	141	-1	0	RG:Z:A
+p36	77	-1	0	RG:Z:A
+p36	141	-1	0	RG:Z:A
+p23	77	-1	0	RG:Z:A
+p23	141	-1	0	RG:Z:A
+p42	77	-1	0	RG:Z:A
+p42	141	-1	0	RG:Z:A
+p51	77	-1	0	RG:Z:A
+p51	141	-1	0	RG:Z:A
+p7	77	-1	0	RG:Z:A
+p7	141	-1	0	RG:Z:A
+p48	77	-1	0	RG:Z:A
+p48	141	-1	0	RG:Z:A
+p43	77	-1	0	RG:Z:A
+p43	141	-1	0	RG:Z:A
+p56	77	-1	0	RG:Z:A
+p56	141	-1	0	RG:Z:A
+p32	77	-1	0	RG:Z:A
+p32	141	-1	0	RG:Z:A
+p22	77	-1	0	RG:Z:A
+p22	141	-1	0	RG:Z:A
+p31	77	-1	0	RG:Z:A
+p31	141	-1	0	RG:Z:A
+p41	77	-1	0	RG:Z:A
+p41	141	-1	0	RG:Z:A
+p24	77	-1	0	RG:Z:A
+p24	141	-1	0	RG:Z:A
+p54	77	-1	0	RG:Z:A
+p54	141	-1	0	RG:Z:A
+p17	77	-1	0	RG:Z:A
+p17	141	-1	0	RG:Z:A
+p5	77	-1	0	RG:Z:A
+p5	141	-1	0	RG:Z:A
+p30	77	-1	0	RG:Z:A
+p30	141	-1	0	RG:Z:A
+p52	77	-1	0	RG:Z:A
+p52	141	-1	0	RG:Z:A
+p25	77	-1	0	RG:Z:A
+p25	141	-1	0	RG:Z:A
+p57	77	-1	0	RG:Z:A
+p57	141	-1	0	RG:Z:A
+p15	77	-1	0	RG:Z:A
+p15	141	-1	0	RG:Z:A
+p21	77	-1	0	RG:Z:A
+p21	141	-1	0	RG:Z:A
+p16	77	-1	0	RG:Z:A
+p16	141	-1	0	RG:Z:A
+p58	77	-1	0	RG:Z:A
+p58	141	-1	0	RG:Z:A
+## file u.quality_yield_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectQualityYieldMetrics INPUT=tests/data/fastq/pair_1.fastq.gz OUTPUT=OUT/u.quality_yield_metrics CHAIN=FastqToSam
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.CollectQualityYieldMetrics$QualityYieldMetrics
+TOTAL_READS	PF_READS	READ_LENGTH	TOTAL_BASES	PF_BASES	Q20_BASES	PF_Q20_BASES	Q30_BASES	PF_Q30_BASES	Q20_EQUIVALENT_YIELD	PF_Q20_EQUIVALENT_YIELD
+136	136	94	12800	12800	12191	12191	11991	11991	24047	24047
+
+

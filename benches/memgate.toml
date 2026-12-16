@@ -1412,6 +1412,34 @@ needs = ["benches/vcf_scale.py"]
 max_rss_mib = 64
 max_seconds = 60
 
+# Wave W17: GatherVcfs on the two 200,000-record shards of tests/concordance/vcf_shards.py
+# (12 MB of text each): plain into plain with its .idx, BGZF into BGZF by block copy, plain
+# into BGZF with its .tbi. docs/07 section 6 sets 500 MiB for a VCF writer. Measured on this
+# machine: 11, 12 and 17 MiB for the three gathers, under 1 s each. The row's peak, 72 MiB,
+# is the shard script's, which runs under uv with pysam.
+[[command]]
+name = "gather-vcfs 2 x 200,000 records"
+argv = [
+    "sh", "-c",
+    "uv run --no-project --with pysam python tests/concordance/vcf_shards.py {out} > /dev/null && {bin} gather-vcfs {out}/big.c1.vcf {out}/big.c2.vcf -o {out}/g.vcf && {bin} gather-vcfs {out}/big.c1.vcf.gz {out}/big.c2.vcf.gz -o {out}/b.vcf.gz && {bin} gather-vcfs {out}/big.c1.vcf {out}/big.c2.vcf -o {out}/c.vcf.gz",
+]
+needs = ["tests/concordance/vcf_shards.py", "tests/concordance/variant_vcfs.py"]
+max_rss_mib = 500
+max_seconds = 120
+
+# Wave W18: MergeVcfs on the two 200,000-record shards, plain and BGZF into a plain VCF with
+# its .idx and a .vcf.gz with its .tbi. One record per input is held, so the peak follows the
+# writer's index, not the input size.
+[[command]]
+name = "merge-vcfs 2 x 200,000 records"
+argv = [
+    "sh", "-c",
+    "uv run --no-project --with pysam python tests/concordance/vcf_shards.py {out} > /dev/null && {bin} merge-vcfs {out}/big.c2.vcf {out}/big.c1.vcf -o {out}/m.vcf && {bin} merge-vcfs {out}/big.c1.vcf.gz {out}/big.c2.vcf.gz -o {out}/m.vcf.gz",
+]
+needs = ["tests/concordance/vcf_shards.py", "tests/concordance/variant_vcfs.py"]
+max_rss_mib = 500
+max_seconds = 120
+
 # The scale input is synthetic: python3 benches/vcf_scale.py ~/data/bammetrics-scale/waves/w16 1000000
 # (104 MB of text): 57.3 MiB, 6.8 s; removed after the measurement of docs/benchmarks.md.
 [[command]]
@@ -1552,3 +1580,796 @@ argv = [
 needs = ["benches/vcf_review.py"]
 max_rss_mib = 500
 max_seconds = 60
+
+# Wave W18: SortVcf on 10,000,000 records under 1 GiB (docs/07 row W18). The input is
+# python3 tests/concordance/sort_inputs.py ~/data/bammetrics-scale/waves/w18 --records 10000000
+# (about 0.9 GB of shuffled records on three contigs). The sort holds 500,000 records or
+# 256 MiB and spills BGZF level 1 runs under --tmp-dir.
+[[command]]
+name = "sort-vcf-10m"
+tier = "scale"
+argv = [
+    "{bin}", "sort-vcf", "~/data/bammetrics-scale/waves/w18/shuffled.vcf", "-o",
+    "{out}/sorted.vcf.gz", "--tmp-dir", "{out}/tmp",
+]
+needs = ["~/data/bammetrics-scale/waves/w18/shuffled.vcf"]
+max_rss_mib = 1024
+spill_dir = "{out}/tmp"
+
+# Wave W19: ExtractSequences. One 20 Mbp interval on the negative strand of a 20 Mbp
+# contig: the bases are read last 1 MiB piece first, so no more than a piece is held
+# (a tool that held the interval would peak over 60 MiB).
+[[command]]
+name = "extract-sequences negative interval"
+argv = [
+    "sh", "-c",
+    "python3 tests/concordance/n_run_refs.py {out} --long 20000000 && printf '@HD\\tVN:1.6\\n@SQ\\tSN:long\\tLN:20000000\\nlong\\t1\\t20000000\\t-\\tall\\n' > {out}/l.interval_list && {bin} extract-sequences --interval-list {out}/l.interval_list -R {out}/long.fa -o {out}/o.fa",
+]
+needs = ["tests/concordance/n_run_refs.py"]
+max_rss_mib = 64
+max_seconds = 30
+
+# Wave W22: BamToBfq. A record at a time into two open gzip files, so the peak does not
+# follow the input. The fixture row reads tests/data/insert_size.bam as pairs in 2-pair chunks.
+[[command]]
+name = "bam-to-bfq fixture"
+argv = ["sh", "-c", "mkdir {out}/bfq && {bin} bam-to-bfq tests/data/insert_size.bam -o {out}/bfq -F f --paired-run --read-chunk-size 2"]
+needs = ["tests/data/insert_size.bam"]
+max_rss_mib = 256
+
+# Wave W22: FASTQ and uBAM tools. Fixture rows read tests/data inputs; each streams or sorts a
+# handful of records, so 256 MiB bounds the process, not the data.
+[[command]]
+name = "fastq-to-sam fixture"
+argv = ["{bin}", "fastq-to-sam", "tests/data/fastq/pair_1.fastq", "tests/data/fastq/pair_2.fastq", "-o", "{out}/u.bam", "--sample-name", "s1", "--tmp-dir", "{out}/tmp"]
+needs = ["tests/data/fastq/pair_1.fastq", "tests/data/fastq/pair_2.fastq"]
+max_rss_mib = 256
+
+[[command]]
+name = "sam-to-fastq fixture"
+argv = ["{bin}", "sam-to-fastq", "tests/data/mate_filter.queryname.bam", "-o", "{out}/r1.fastq", "--second-end-fastq", "{out}/r2.fastq", "--unpaired-fastq", "{out}/u.fastq"]
+needs = ["tests/data/mate_filter.queryname.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "sam-to-fastq-with-tags fixture"
+argv = ["{bin}", "SamToFastqWithTags", "I=tests/data/ubam_tags.bam", "F={out}/r1.fastq", "F2={out}/r2.fastq", "STG=CR,UR", "QTG=CY,UY"]
+needs = ["tests/data/ubam_tags.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "revert-sam fixture"
+argv = ["{bin}", "revert-sam", "tests/data/markdup.bam", "-o", "{out}/u.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "chain fastq four read-level collectors fixture"
+argv = ["{bin}", "chain", "tests/data/fastq/pair_1.fastq", "-o", "{out}/q", "fastq-to-sam", "--fastq2", "tests/data/fastq/pair_2.fastq", "--sample-name", "s1", "+", "quality-yield", "+", "mean-quality-by-cycle", "+", "base-distribution-by-cycle", "+", "quality-score-distribution"]
+needs = ["tests/data/fastq/pair_1.fastq", "tests/data/fastq/pair_2.fastq"]
+max_rss_mib = 256
+
+# Scale rows (R11 of the W22 plan, not run: they need about 60 GiB free and ~/data had 12 GiB).
+# waves/w22/exome_1.fastq.gz and exome_2.fastq.gz are the exome BAM cut to FASTQ once with
+# samtools fastq; run the rows one at a time, alone, after the wave merges.
+[[command]]
+name = "sam-to-fastq exome"
+tier = "scale"
+argv = ["{bin}", "sam-to-fastq", "~/data/bammetrics-scale/exome/HG002.exome.bam",
+        "-o", "{out}/r1.fastq.gz", "--second-end-fastq", "{out}/r2.fastq.gz",
+        "--unpaired-fastq", "{out}/u.fastq.gz"]
+needs = ["~/data/bammetrics-scale/exome/HG002.exome.bam"]
+max_rss_mib = 2048   # the mate map of a coordinate input; set from the first run
+
+[[command]]
+name = "sam-to-fastq per read group slice"
+tier = "scale"
+argv = ["{bin}", "sam-to-fastq", "~/data/bammetrics-scale/waves/w05/slice.chr20_21.bam",
+        "--output-per-rg", "--compress-outputs-per-rg", "--output-dir", "{out}/rg"]
+needs = ["~/data/bammetrics-scale/waves/w05/slice.chr20_21.bam"]
+max_rss_mib = 2048
+
+[[command]]
+name = "revert-sam exome"
+tier = "scale"
+argv = ["{bin}", "revert-sam", "~/data/bammetrics-scale/exome/HG002.exome.bam",
+        "-o", "{out}/u.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["~/data/bammetrics-scale/exome/HG002.exome.bam"]
+max_rss_mib = 3072   # queryname sort, MAX_RECORDS_IN_RAM 500,000 (as "sort-sam queryname slice")
+spill_dir = "{out}/tmp"
+max_spill_mib = 12288
+
+[[command]]
+name = "revert-sam by read group sanitize slice"
+tier = "scale"
+argv = ["{bin}", "revert-sam", "~/data/bammetrics-scale/waves/w05/slice.chr20_21.bam",
+        "--output-by-readgroup", "-o", "{out}/rg", "--sanitize", "--tmp-dir", "{out}/tmp"]
+needs = ["~/data/bammetrics-scale/waves/w05/slice.chr20_21.bam"]
+max_rss_mib = 3072   # Picard keeps one SortingCollection per read group (12 here)
+spill_dir = "{out}/tmp"
+max_spill_mib = 1843
+
+[[command]]
+name = "chain revert-sam write exome"
+tier = "scale"
+argv = ["{bin}", "chain", "~/data/bammetrics-scale/exome/HG002.exome.bam",
+        "--sort-memory", "2G", "--tmp-dir", "{out}/tmp", "-o", "{out}/c",
+        "+", "revert-sam", "+", "write", "{out}/u.bam"]
+needs = ["~/data/bammetrics-scale/exome/HG002.exome.bam"]
+max_rss_mib = 3072
+spill_dir = "{out}/tmp"
+max_spill_mib = 12288
+
+[[command]]
+name = "fastq-to-sam exome"
+tier = "scale"
+argv = ["{bin}", "fastq-to-sam", "~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz",
+        "--fastq2", "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz",
+        "--sample-name", "HG002", "-o", "{out}/u.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz",
+         "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz"]
+max_rss_mib = 3072   # SORT_ORDER queryname by default: a writer sort
+spill_dir = "{out}/tmp"
+max_spill_mib = 12288
+
+[[command]]
+name = "chain fastq four read-level collectors exome"
+tier = "scale"
+argv = ["{bin}", "chain", "~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz", "-o", "{out}/q",
+        "fastq-to-sam", "--fastq2", "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz",
+        "--sample-name", "HG002", "+", "quality-yield", "+", "mean-quality-by-cycle",
+        "+", "base-distribution-by-cycle", "+", "quality-score-distribution"]
+needs = ["~/data/bammetrics-scale/waves/w22/exome_1.fastq.gz",
+         "~/data/bammetrics-scale/waves/w22/exome_2.fastq.gz"]
+max_rss_mib = 1024   # streaming: no sort on this path
+
+# Wave W23: MarkIlluminaAdapters and MergeBamAlignment. The fixture rows read tests/data inputs,
+# so 256 MiB bounds the process, not the data. MarkIlluminaAdapters holds one paired record; the
+# MergeBamAlignment coordinate sink holds MAX_RECORDS_IN_RAM records before it spills.
+[[command]]
+name = "mark-illumina-adapters fixture"
+argv = ["{bin}", "mark-illumina-adapters", "tests/data/illumina_adapters/ubam.bam", "-o", "{out}/marked.bam", "--metrics", "{out}/m.txt"]
+needs = ["tests/data/illumina_adapters/ubam.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "chain mark-illumina-adapters insert-size fixture"
+argv = ["{bin}", "chain", "tests/data/illumina_adapters/ubam.bam", "-o", "{out}/c", "mark-illumina-adapters", "--metrics", "{out}/m.txt", "insert-size"]
+needs = ["tests/data/illumina_adapters/ubam.bam"]
+max_rss_mib = 256
+
+[[command]]
+name = "merge-bam-alignment fixture"
+argv = ["{bin}", "merge-bam-alignment", "--unmapped-bam", "tests/data/merge_alignment/ubam.bam", "--aligned-bam", "tests/data/merge_alignment/aligned.bam", "-R", "tests/data/merge_alignment/ref.fa", "-o", "{out}/merged.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["tests/data/merge_alignment/ubam.bam", "tests/data/merge_alignment/aligned.bam", "tests/data/merge_alignment/ref.fa"]
+max_rss_mib = 256
+
+[[command]]
+name = "merge-bam-alignment queryname fixture"
+argv = ["{bin}", "merge-bam-alignment", "--unmapped-bam", "tests/data/merge_alignment/ubam.bam", "--read1-aligned-bam", "tests/data/merge_alignment/r1.aligned.bam", "--read2-aligned-bam", "tests/data/merge_alignment/r2.aligned.bam", "-R", "tests/data/merge_alignment/ref.fa", "-o", "{out}/merged.bam", "--sort-order", "queryname", "--tmp-dir", "{out}/tmp"]
+needs = ["tests/data/merge_alignment/ubam.bam", "tests/data/merge_alignment/r1.aligned.bam", "tests/data/merge_alignment/r2.aligned.bam", "tests/data/merge_alignment/ref.fa"]
+max_rss_mib = 256
+
+# Scale rows (R22 of the W23 plan, not run: the inputs are the exome through RevertSam,
+# MarkIlluminaAdapters and bwa, which need data and disk this machine lacks). Run one at a time,
+# alone, after the wave merges.
+[[command]]
+name = "mark-illumina-adapters exome"
+tier = "scale"
+argv = ["{bin}", "mark-illumina-adapters", "~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam",
+        "-o", "{out}/marked.bam", "--metrics", "{out}/m.txt"]
+needs = ["~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam"]
+max_rss_mib = 512   # a record at a time; set from the first run
+
+[[command]]
+name = "merge-bam-alignment exome coordinate"
+tier = "scale"
+argv = ["{bin}", "merge-bam-alignment", "--unmapped-bam", "~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam",
+        "--aligned-bam", "~/data/bammetrics-scale/waves/w23/exome.aligned.bam",
+        "-R", "~/data/bammetrics-scale/waves/w23/ref.fa", "-o", "{out}/merged.bam", "--tmp-dir", "{out}/tmp"]
+needs = ["~/data/bammetrics-scale/waves/w23/exome.unmapped.queryname.bam",
+         "~/data/bammetrics-scale/waves/w23/exome.aligned.bam",
+         "~/data/bammetrics-scale/waves/w23/ref.fa"]
+max_rss_mib = 3072   # the coordinate sort at MAX_RECORDS_IN_RAM 500,000 and the retry's sort; set from the first run
+spill_dir = "{out}/tmp"
+max_spill_mib = 12288
+
+# Wave W24: the mate-cigar duplicate markers. The spill row holds two records and
+# blocks of two, so the held records go to the temporary directory.
+[[command]]
+name = "mark-duplicates-with-mate-cigar fixture"
+argv = [
+    "{bin}", "mark-duplicates-with-mate-cigar", "tests/data/markdup.bam", "-o", "{out}/marked.bam",
+    "--metrics-file", "{out}/m.txt", "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "mark-duplicates-with-mate-cigar spill fixture"
+argv = [
+    "{bin}", "mark-duplicates-with-mate-cigar", "tests/data/markdup.bam", "-o", "{out}/marked.bam",
+    "--metrics-file", "{out}/m.txt", "--max-records-in-ram", "2", "--block-size", "2",
+    "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 96
+max_seconds = 30
+spill_dir = "{out}/tmp"
+max_spill_mib = 1
+
+[[command]]
+name = "simple-mark-duplicates-with-mate-cigar fixture"
+argv = [
+    "{bin}", "simple-mark-duplicates-with-mate-cigar", "tests/data/markdup.bam", "-o", "{out}/marked.bam",
+    "--metrics-file", "{out}/m.txt", "--max-records-in-ram", "5", "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 128
+max_seconds = 30
+spill_dir = "{out}/tmp"
+max_spill_mib = 1
+
+[[command]]
+name = "chain mark-duplicates-with-mate-cigar insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/markdup.bam", "-o", "{out}/c", "mark-duplicates-with-mate-cigar",
+    "--metrics-file", "{out}/m.txt", "insert-size",
+]
+needs = ["tests/data/markdup.bam"]
+max_rss_mib = 96
+max_seconds = 30
+
+# Wave W25: UmiAwareMarkDuplicatesWithMateCigar and CollectIndependentReplicateMetrics.
+# The spill row holds 5 records, so the first sort goes to the temporary directory; the
+# stress row sorts 40,000 records with random 8-base UMIs and holds 5,000 at a time,
+# all in one library (Picard fails on a second library with N-free UMIs).
+[[command]]
+name = "umi-aware-mark-duplicates-with-mate-cigar fixture"
+argv = [
+    "{bin}", "umi-aware-mark-duplicates-with-mate-cigar", "tests/data/umi_aware.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--umi-metrics-file", "{out}/u.txt",
+    "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/umi_aware.bam"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "umi-aware-mark-duplicates-with-mate-cigar spill fixture"
+argv = [
+    "{bin}", "umi-aware-mark-duplicates-with-mate-cigar", "tests/data/umi_aware.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--umi-metrics-file", "{out}/u.txt",
+    "--max-records-in-ram", "5", "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/umi_aware.bam"]
+max_rss_mib = 128
+max_seconds = 30
+spill_dir = "{out}/tmp"
+max_spill_mib = 1
+
+[[command]]
+name = "umi-aware-mark-duplicates-with-mate-cigar 40,000 records"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_umi_stress.py {out}/s0.sam 20000 && /usr/bin/sed 's/RG:Z:r2/RG:Z:r1/' {out}/s0.sam > {out}/s.sam && {bin} sort-sam {out}/s.sam -o {out}/s.bam --sort-order coordinate && {bin} umi-aware-mark-duplicates-with-mate-cigar {out}/s.bam -o {out}/marked.bam --metrics-file {out}/m.txt --umi-metrics-file {out}/u.txt --max-records-in-ram 5000 --tmp-dir {out}/tmp",
+]
+needs = ["tests/data/make_umi_stress.py"]
+max_rss_mib = 320
+max_seconds = 60
+spill_dir = "{out}/tmp"
+
+[[command]]
+name = "chain umi-aware-mark-duplicates-with-mate-cigar insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/umi_aware.bam", "-o", "{out}/c",
+    "umi-aware-mark-duplicates-with-mate-cigar", "--metrics-file", "{out}/m.txt",
+    "--umi-metrics-file", "{out}/u.txt", "insert-size",
+]
+needs = ["tests/data/umi_aware.bam"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "independent-replicate fixture"
+argv = [
+    "{bin}", "independent-replicate", "tests/data/replicates/sets.bam", "--vcf",
+    "tests/data/replicates/sets.vcf", "-o", "{out}/r.txt", "--matrix-output", "{out}/r.matrix",
+    "--tmp-dir", "{out}/tmp",
+]
+needs = ["tests/data/replicates/sets.bam", "tests/data/replicates/sets.vcf"]
+max_rss_mib = 96
+max_seconds = 30
+
+# Wave W26: the fingerprint tools on tests/data/fingerprint (make_fingerprint_fixtures.py).
+[[command]]
+name = "check-fingerprint fixture"
+argv = [
+    "{bin}", "check-fingerprint", "tests/data/fingerprint/p0.bam", "-G", "tests/data/fingerprint/people.vcf",
+    "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/fp",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/people.vcf", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "check-fingerprint vcf fixture"
+argv = [
+    "{bin}", "check-fingerprint", "tests/data/fingerprint/people_pl.vcf.gz", "--observed-sample-alias", "P1",
+    "-G", "tests/data/fingerprint/people.vcf", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/fp",
+]
+needs = ["tests/data/fingerprint/people_pl.vcf.gz", "tests/data/fingerprint/people.vcf", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "chain check-fingerprint insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/fingerprint/p0.bam", "-R", "tests/data/ref_100k.fa", "-o", "{out}/ch",
+    "+", "check-fingerprint", "-G", "tests/data/fingerprint/people.vcf", "-H", "tests/data/fingerprint/map.haplotype_map.txt",
+    "+", "insert-size",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/ref_100k.fa", "tests/data/fingerprint/people.vcf", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "convert-haplotype-database-to-vcf fixture"
+argv = [
+    "{bin}", "convert-haplotype-database-to-vcf", "tests/data/fingerprint/map.haplotype_map.txt",
+    "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/map.vcf",
+]
+needs = ["tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/ref.fa"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "lift-over-haplotype-map fixture"
+argv = [
+    "{bin}", "lift-over-haplotype-map", "tests/data/fingerprint/map.haplotype_map.txt",
+    "--sequence-dictionary", "tests/data/fingerprint/lift_target.dict", "--chain", "tests/data/fingerprint/lift_all.chain",
+    "-o", "{out}/lifted.txt",
+]
+needs = ["tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/lift_target.dict", "tests/data/fingerprint/lift_all.chain"]
+max_rss_mib = 96
+max_seconds = 30
+
+# A 100,000-SNP map (one SNP per base of chr1, blocks of one to four) and P0's genotypes
+# over all of them: the fixture tier holds the size of Picard's real maps (R26).
+[[command]]
+name = "check-fingerprint map 100k fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_fingerprint_fixtures.py --map-only 100000 {out} && {bin} check-fingerprint tests/data/fingerprint/p0.bam -G {out}/people_100000.vcf -H {out}/map_100000.haplotype_map.txt -o {out}/fp",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 1184
+max_seconds = 60
+
+# Wave W27: the crosscheck tools on rg20.bam (20 read groups in 4 libraries, 400 pairs by
+# read group) and a 100,000-SNP map (20 fingerprints of 100,000 blocks each, 400 matches).
+[[command]]
+name = "crosscheck-fingerprints rg20 fixture"
+argv = [
+    "{bin}", "crosscheck-fingerprints", "tests/data/fingerprint/rg20.bam",
+    "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cc.txt", "--matrix-output", "{out}/cc.matrix",
+    "--exit-code-when-mismatch", "0",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "crosscheck-fingerprints libraries threads fixture"
+argv = [
+    "{bin}", "crosscheck-fingerprints", "tests/data/fingerprint/p0.bam", "tests/data/fingerprint/p1.bam",
+    "tests/data/fingerprint/mix.bam", "tests/data/fingerprint/rg20.bam", "--crosscheck-by", "LIBRARY",
+    "--num-threads", "4", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cc.txt",
+    "--exit-code-when-mismatch", "0",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/p1.bam", "tests/data/fingerprint/mix.bam", "tests/data/fingerprint/rg20.bam", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "crosscheck-fingerprints map 100k fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_fingerprint_fixtures.py --map-only 100000 {out} && {bin} crosscheck-fingerprints tests/data/fingerprint/rg20.bam -H {out}/map_100000.haplotype_map.txt -o {out}/cc.txt --exit-code-when-mismatch 0",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 1952
+max_seconds = 60
+
+[[command]]
+name = "crosscheck-read-group-fingerprints rg20 fixture"
+argv = [
+    "{bin}", "crosscheck-read-group-fingerprints", "tests/data/fingerprint/rg20.bam",
+    "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cc.txt", "--exit-code-when-mismatch", "0",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+# 10,000 rows (100 groups, every pair) clustered: the three maps and the row sets of the
+# union-find.
+[[command]]
+name = "cluster-crosscheck 10000 rows fixture"
+argv = [
+    "sh", "-c",
+    "python3 -c \"import sys; sys.path.insert(0, 'tests/concordance'); import crosscheck_inputs as ci, make_fingerprint_fixtures as fx; fx.write_bytes(sys.argv[1], fx.metrics_text(ci.big_rows()))\" {out}/big.txt && {bin} cluster-crosscheck {out}/big.txt -o {out}/clustered.txt",
+]
+needs = ["tests/concordance/crosscheck_inputs.py", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 256
+max_seconds = 30
+
+[[command]]
+name = "chain crosscheck-fingerprints insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/fingerprint/rg20.bam", "-R", "tests/data/ref_100k.fa", "-o", "{out}/ch",
+    "+", "crosscheck-fingerprints", "-H", "tests/data/fingerprint/map.haplotype_map.txt",
+    "--exit-code-when-mismatch", "0", "+", "insert-size",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/ref_100k.fa", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+# Wave W28 (three runs each through benches/memgate.py, limits at 8 times the largest peak RSS,
+# rounded up to a multiple of 32 MiB; the slowest run 2.7 s). The 100,000-SNP rows write 100,000 blocks to a
+# VCF (extract) or run 100 permutations of each fingerprint over them (calculate).
+[[command]]
+name = "extract-fingerprint p0 fixture"
+argv = [
+    "{bin}", "extract-fingerprint", "tests/data/fingerprint/p0.bam", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/ef.vcf",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/ref.fa"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "extract-fingerprint deep fixture"
+argv = [
+    "{bin}", "extract-fingerprint", "tests/data/fingerprint/deep.bam", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/ef.vcf",
+]
+needs = ["tests/data/fingerprint/deep.bam", "tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/ref.fa"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "extract-fingerprint map 100k fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_fingerprint_fixtures.py --map-only 100000 {out} && {bin} extract-fingerprint tests/data/fingerprint/p0.bam -H {out}/map_100000.haplotype_map.txt -R tests/data/fingerprint/ref.fa -o {out}/ef.vcf",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/ref.fa", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 992
+max_seconds = 60
+
+[[command]]
+name = "identify-contaminant mix_rate fixture"
+argv = [
+    "{bin}", "identify-contaminant", "tests/data/fingerprint/mix_rate.bam", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/ic.vcf",
+]
+needs = ["tests/data/fingerprint/mix_rate.bam", "tests/data/fingerprint/map.haplotype_map.txt", "tests/data/fingerprint/ref.fa"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "calculate-fingerprint rg20 fixture"
+argv = [
+    "{bin}", "calculate-fingerprint", "tests/data/fingerprint/rg20.bam", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cf.txt",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "calculate-fingerprint people vcf fixture"
+argv = [
+    "{bin}", "calculate-fingerprint", "tests/data/fingerprint/people.vcf", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "-o", "{out}/cf.txt",
+]
+needs = ["tests/data/fingerprint/people.vcf", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 96
+max_seconds = 30
+
+[[command]]
+name = "calculate-fingerprint map 100k fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_fingerprint_fixtures.py --map-only 100000 {out} && {bin} calculate-fingerprint tests/data/fingerprint/rg20.bam -H {out}/map_100000.haplotype_map.txt --calculate-by SAMPLE -o {out}/cf.txt",
+]
+needs = ["tests/data/fingerprint/rg20.bam", "tests/data/make_fingerprint_fixtures.py"]
+max_rss_mib = 2496
+max_seconds = 60
+
+[[command]]
+name = "chain extract-fingerprint insert-size fixture"
+argv = [
+    "{bin}", "chain", "tests/data/fingerprint/p0.bam", "-R", "tests/data/fingerprint/ref.fa", "-o", "{out}/ch", "+", "extract-fingerprint", "-H", "tests/data/fingerprint/map.haplotype_map.txt", "+", "insert-size",
+]
+needs = ["tests/data/fingerprint/p0.bam", "tests/data/fingerprint/ref.fa", "tests/data/fingerprint/map.haplotype_map.txt"]
+max_rss_mib = 128
+max_seconds = 30
+
+# The slice of the three mate-cigar tools: chr20 to 22 of the exome (8,421,967 records,
+# 645 MB) after `samtools fixmate -m`, an RX on every record and the records without a
+# mate CIGAR dropped (benches/make_umi_slice.py). Built outside the repository:
+#   cd ~/data/bammetrics-scale/waves/w25
+#   samtools sort -n -@8 -m 1G --no-PG -o byname.bam ../w03/chr20_21_22.bam
+#   samtools fixmate -m -@8 --no-PG byname.bam fixed.bam && rm byname.bam
+#   samtools sort -@8 -m 1G --no-PG -o chr20_21_22.fixmate.bam fixed.bam && rm fixed.bam
+#   python3 benches/make_umi_slice.py chr20_21_22.fixmate.bam chr20_21_22.umi.bam
+[[command]]
+name = "mark-duplicates-with-mate-cigar slice"
+tier = "scale"
+argv = [
+    "{bin}", "mark-duplicates-with-mate-cigar", "~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--tmp-dir", "{out}/tmp",
+]
+needs = ["~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam"]
+max_rss_mib = 128
+spill_dir = "{out}/tmp"
+
+[[command]]
+name = "simple-mark-duplicates-with-mate-cigar slice"
+tier = "scale"
+argv = [
+    "{bin}", "simple-mark-duplicates-with-mate-cigar", "~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--tmp-dir", "{out}/tmp",
+]
+needs = ["~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam"]
+max_rss_mib = 640
+spill_dir = "{out}/tmp"
+max_spill_mib = 2080
+
+[[command]]
+name = "umi-aware-mark-duplicates-with-mate-cigar slice"
+tier = "scale"
+argv = [
+    "{bin}", "umi-aware-mark-duplicates-with-mate-cigar", "~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam",
+    "-o", "{out}/marked.bam", "--metrics-file", "{out}/m.txt", "--umi-metrics-file", "{out}/u.txt",
+    "--tmp-dir", "{out}/tmp",
+]
+needs = ["~/data/bammetrics-scale/waves/w25/chr20_21_22.umi.bam"]
+max_rss_mib = 640
+spill_dir = "{out}/tmp"
+max_spill_mib = 2080
+
+# ValidateSamFile part 1 (wave W29, docs/07 D529): the core example on 200,000 records
+# of two broken files that tests/data/make_validate_sam_fixtures.py --many writes in the
+# same shell, so its Python counts (135 to 154 MiB); the example alone peaks at 29.3 and
+# 38.0 MiB, and each limit is 8 times that, rounded up. The
+# unsorted file holds 100,000 mates that never come in one in-memory map; the coordinate
+# file puts the mates on other references, so the mate map spills into {out}/tmp. The
+# example exits 2 (errors found).
+[[command]]
+name = "validate-sam example many unsorted fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_validate_sam_fixtures.py --many 200000 {out} && \"$(dirname {bin})/examples/validate_sam\" I={out}/many_unsorted.bam MODE=SUMMARY > /dev/null; test $? -eq 2",
+]
+needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
+max_rss_mib = 256
+max_seconds = 60
+
+[[command]]
+name = "validate-sam example many coordinate fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_validate_sam_fixtures.py --many 200000 {out} && mkdir -p {out}/tmp && \"$(dirname {bin})/examples/validate_sam\" I={out}/many_coordinate.bam MODE=SUMMARY TMP_DIR={out}/tmp > /dev/null; test $? -eq 2",
+]
+needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
+max_rss_mib = 320
+max_seconds = 60
+spill_dir = "{out}/tmp"
+
+# ValidateSamFile part 2 (wave W30, docs/07 D546): the same 200,000 records as SAM text,
+# through the text reader of the core example (one record line at a time, the mate map as for
+# the BAM). The example alone peaks at 28.9 MiB (three runs: 28.9, 28.1 and 28.8); the limit is
+# 8 times that, rounded up to 256 MiB, which also covers the Python generator in the same
+# shell. Exit 2 (errors found), the report the BAM's.
+[[command]]
+name = "validate-sam example many sam text fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_validate_sam_fixtures.py --many 200000 {out} && \"$(dirname {bin})/examples/validate_sam\" I={out}/many_unsorted.sam MODE=SUMMARY > /dev/null; test $? -eq 2",
+]
+needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
+max_rss_mib = 256
+max_seconds = 60
+
+# ValidateSamFile part 3 (wave W31, docs/07 D563): the index check. The row writes the same
+# many_coordinate.bam (200,000 records, mates on other references), indexes it with
+# `samtools index`, and runs the core example in SUMMARY mode, so the EXHAUSTIVE index
+# check seeks every chunk and linear entry of the .bai. Peak of the example alone under
+# /usr/bin/time -l, three runs: 38.1, 38.5 and 38.8 MiB in 0.36 s (the unindexed file: 38.0);
+# the limit is 8 times the largest, 310.4, rounded up to 320 MiB, which also covers the
+# Python generator in the same shell. Exit 2 (errors found), the report of the unindexed row.
+[[command]]
+name = "validate-sam example many coordinate indexed fixture"
+argv = [
+    "sh", "-c",
+    "python3 tests/data/make_validate_sam_fixtures.py --many 200000 {out} && samtools index {out}/many_coordinate.bam && mkdir -p {out}/tmp && \"$(dirname {bin})/examples/validate_sam\" I={out}/many_coordinate.bam MODE=SUMMARY TMP_DIR={out}/tmp > /dev/null; test $? -eq 2",
+]
+needs = ["tests/data/make_validate_sam_fixtures.py", "target/release/examples/validate_sam"]
+max_rss_mib = 320
+max_seconds = 60
+spill_dir = "{out}/tmp"
+
+# CollectSamErrorMetrics (waves W32 and W33, tool 115): the 26 default files on oxog.bam
+# (120 records) against the W31 copy of the reference, which has its .dict. Peak of three
+# runs under /usr/bin/time -l: 9.7, 9.8 and 9.8 MiB in 0.05 s; the limit is 8 times the
+# largest, 78.5, rounded up to 80 MiB.
+[[command]]
+name = "sam-error defaults fixture"
+argv = [
+    "{bin}", "CollectSamErrorMetrics", "I=tests/data/oxog.bam",
+    "R=tests/data/validate_sam/w31/ref_100k.fa", "O={out}/oxog",
+]
+needs = ["tests/data/oxog.bam", "tests/data/validate_sam/w31/ref_100k.fa"]
+max_rss_mib = 80
+max_seconds = 30
+
+# The 26 defaults on the exome slice of tests/data/make_exome.py (18,898 records on 500 kb),
+# copied with its reference to ~/data/bammetrics-scale/waves/w33/exome: a generated input,
+# small for this tier, which skips it when absent. Three runs: 13.2 to 13.5 MiB in 3.6 s;
+# the limit is 8 times the largest, 107.7, rounded up to 112 MiB, and 4 times the time.
+[[command]]
+name = "sam-error exome slice"
+tier = "scale"
+argv = [
+    "{bin}", "sam-error", "~/data/bammetrics-scale/waves/w33/exome/exome.bam",
+    "-R", "~/data/bammetrics-scale/waves/w33/exome/ref.fa", "-o", "{out}/exome",
+]
+needs = [
+    "~/data/bammetrics-scale/waves/w33/exome/exome.bam",
+    "~/data/bammetrics-scale/waves/w33/exome/ref.fa",
+]
+max_rss_mib = 112
+max_seconds = 15
+
+# Wave W34: BaitDesigner on tests/data/bait_designer (the soft-masked fixture reference and
+# its targets, the default pool size) and CollectQualityYieldMetricsFlow on tests/data/flow/
+# flow.bam with the quality histogram. No scale row (R29). Peak of three runs under
+# /usr/bin/time -l: BaitDesigner 8.30, 8.38 and 8.30 MiB in 0.07 s; the limit is 8 times the
+# largest, 67.0, rounded up to 68 MiB. Flow 9.27, 9.25 and 9.20 MiB in 0.02 s; 8 times the
+# largest is 74.2, rounded up to 76 MiB.
+[[command]]
+name = "bait-designer fixture"
+argv = [
+    "{bin}", "BaitDesigner", "T=tests/data/bait_designer/targets.interval_list",
+    "R=tests/data/bait_designer/ref.fa", "DESIGN_NAME=d", "O={out}/d",
+]
+needs = ["tests/data/bait_designer/targets.interval_list", "tests/data/bait_designer/ref.fa"]
+max_rss_mib = 68
+max_seconds = 30
+
+[[command]]
+name = "quality-yield-flow fixture"
+argv = [
+    "{bin}", "quality-yield-flow", "tests/data/flow/flow.bam", "--include-bq-histogram",
+    "-o", "{out}/q.txt",
+]
+needs = ["tests/data/flow/flow.bam"]
+max_rss_mib = 76
+max_seconds = 30
+
+# Wave W35: the run-folder tools on tests/data/illumina (R29). Peak of three runs under
+# /usr/bin/time -l, limit 8 times the largest rounded up to a multiple of 4 MiB:
+# CollectIlluminaLaneMetrics on tileRuns/H7BATADXX 8.73, 8.75 and 8.66 MiB in 0.01 s (70.0, 72);
+# CheckIlluminaDirectory on 25T8B8B25T_hiseqx 9.61, 9.61 and 9.58 MiB in 0.02 s (76.9, 80);
+# CollectHiSeqXPfFailMetrics P=1 on the same folder 10.48, 10.53 and 10.53 MiB in 0.02 s (84.2, 88).
+[[command]]
+name = "illumina-lane fixture"
+argv = [
+    "{bin}", "illumina-lane", "tests/data/illumina/tileRuns/H7BATADXX", "-o", "{out}",
+    "--output-prefix", "x", "--read-structure", "76T8B76T",
+]
+needs = ["tests/data/illumina/tileRuns/H7BATADXX/InterOp/TileMetricsOut.bin"]
+max_rss_mib = 72
+max_seconds = 30
+
+[[command]]
+name = "check-illumina-directory fixture"
+argv = [
+    "{bin}", "check-illumina-directory", "tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls",
+    "--read-structure", "25T8B8B25T", "--lanes", "1", "-q",
+]
+needs = ["tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/s.locs"]
+max_rss_mib = 80
+max_seconds = 30
+
+[[command]]
+name = "hi-seq-x-pf-fail fixture"
+argv = [
+    "{bin}", "hi-seq-x-pf-fail", "tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls",
+    "-o", "{out}/x", "--lane", "1", "--prob-explicit-reads", "1",
+]
+needs = ["tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/s.locs"]
+max_rss_mib = 88
+max_seconds = 30
+
+# Scale rows: copies of Picard's 151T8B8B151T_cbcl test folder (its s.locs holds 32.7 MB) and
+# of the nf-core NovaSeq run 200624_A00834_0183_BHMTFYDRXX (CBCL, 3,405,706 clusters on tile
+# 2101) under ~/data/bammetrics-scale/waves/w35. CheckIlluminaDirectory RS=1S1T: 104.19, 104.17
+# and 104.20 MiB in 0.15 s (833.6, 836). CollectHiSeqXPfFailMetrics L=1: 235.25, 232.56 and
+# 233.30 MiB in 0.62 s (1882.0, 1884). max_seconds 10 each, over 4 times the time.
+[[command]]
+name = "check-illumina-directory cbcl scale"
+tier = "scale"
+argv = [
+    "{bin}", "check-illumina-directory", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls",
+    "--read-structure", "1S1T", "--lanes", "1", "-q",
+]
+needs = ["~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/s.locs"]
+max_rss_mib = 836
+max_seconds = 10
+
+[[command]]
+name = "hi-seq-x-pf-fail novaseq scale"
+tier = "scale"
+argv = [
+    "{bin}", "hi-seq-x-pf-fail",
+    "~/data/bammetrics-scale/waves/w35/novaseq/200624_A00834_0183_BHMTFYDRXX/Data/Intensities/BaseCalls",
+    "-o", "{out}/x", "--lane", "1",
+]
+needs = ["~/data/bammetrics-scale/waves/w35/novaseq/200624_A00834_0183_BHMTFYDRXX/Data/Intensities/s.locs"]
+max_rss_mib = 1884
+max_seconds = 10
+
+# Wave W36: the barcode tools (R32). Peak of three runs under /usr/bin/time -l, limit 8 times the
+# largest rounded up to a multiple of 4 MiB: ExtractIlluminaBarcodes on 25T8B25T with Picard's
+# barcodeData.1 10.55, 10.48 and 10.50 MiB in 0.04 s (84.4, 88); CollectIlluminaBasecallingMetrics
+# on CollectIlluminaBasecallingMetrics/25T8B25T with --input 9.88, 9.83 and 9.84 MiB in 0.01 s
+# (79.0, 80). The scale rows read the 151T8B8B151T_cbcl copy under
+# ~/data/bammetrics-scale/waves/w35/cbcl (s.locs 32.7 MB, every CBCL cycle of 151T8B8B151T):
+# ExtractIlluminaBarcodes 105.38, 105.52 and 105.19 MiB in 0.25 s (844.2, 848);
+# CollectIlluminaBasecallingMetrics 105.12, 105.39 and 104.95 MiB in 0.21 s (843.1, 844).
+[[command]]
+name = "extract-illumina-barcodes fixture"
+argv = [
+    "{bin}", "extract-illumina-barcodes", "tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls",
+    "-o", "{out}/m", "--lane", "1", "--read-structure", "25T8B25T",
+    "--barcode-file", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1",
+    "--output-dir", "{out}",
+]
+needs = ["tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1"]
+max_rss_mib = 88
+max_seconds = 30
+
+[[command]]
+name = "illumina-basecalling fixture"
+argv = [
+    "{bin}", "illumina-basecalling", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls",
+    "-o", "{out}/m", "--lane", "1", "--read-structure", "25T8B25T",
+    "--input", "tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1",
+]
+needs = ["tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls/barcodeData.1"]
+max_rss_mib = 80
+max_seconds = 30
+
+[[command]]
+name = "extract-illumina-barcodes cbcl scale"
+tier = "scale"
+argv = [
+    "{bin}", "extract-illumina-barcodes", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls",
+    "-o", "{out}/m", "--lane", "1", "--read-structure", "151T8B8B151T",
+    "--barcode-file", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls/barcodeData.1",
+    "--output-dir", "{out}",
+]
+needs = ["~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls/barcodeData.1"]
+max_rss_mib = 848
+max_seconds = 10
+
+[[command]]
+name = "illumina-basecalling cbcl scale"
+tier = "scale"
+argv = [
+    "{bin}", "illumina-basecalling", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls",
+    "-o", "{out}/m", "--lane", "1", "--read-structure", "151T8B8B151T",
+    "--input", "~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls/barcodeData.1",
+]
+needs = ["~/data/bammetrics-scale/waves/w35/cbcl/Data/Intensities/BaseCalls/barcodeData.1"]
+max_rss_mib = 844
+max_seconds = 10

@@ -1,0 +1,10 @@
+## argv
+FilterVcf
+I=tests/data/vcf_tools/filter_edges.vcf
+O=OUT/f.vcf.gz
+JS=filter.js
+## exit
+1
+## stdout
+## stderr
+bammetrics: FilterVcf: Unrecognized option: JS

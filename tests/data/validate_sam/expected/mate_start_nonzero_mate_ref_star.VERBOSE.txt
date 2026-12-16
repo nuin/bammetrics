@@ -1,0 +1,3 @@
+ERROR::INVALID_ALIGNMENT_START:Record 1, Read name r1, Mate Alignment start should be 0 because reference name = *.
+ERROR::INVALID_UNALIGNED_MATE_START:Record 1, Read name r1, The unaligned mate start position is 100, should be 0
+ERROR::MATE_NOT_FOUND:Read name r1, Mate not found for paired read

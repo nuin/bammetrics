@@ -75,6 +75,8 @@ impl Alignment {
                 .filter(|(_, op)| CONSUMES_REFERENCE >> op & 1 == 1)
                 .map(|(length, _)| i64::from(length))
                 .sum();
+            // Java `int` arithmetic: the end wraps, and `add` indexes a
+            // wrapped end of 0 or less at the start, as htsjdk does.
             (i64::from(start) + length - 1) as i32
         };
         Self {

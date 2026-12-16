@@ -93,6 +93,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The options the edit takes.
@@ -248,7 +249,7 @@ pub const MAX_FAI_BYTES: u64 = 64 << 20;
 
 /// The sequences of a FASTA index: the name and length of each line, no
 /// other field.
-fn read_fai(path: &Path) -> Result<Vec<Sequence>> {
+pub(crate) fn read_fai(path: &Path) -> Result<Vec<Sequence>> {
     use std::io::Read as _;
     let input = |kind, message: String| Error::Input {
         path: path.to_path_buf(),
@@ -354,7 +355,7 @@ fn sequence_map(
             if !options.allow_length {
                 return Err(Error::Metric(message));
             }
-            eprintln!("WARNING ReorderSam {message}");
+            crate::note!("WARNING ReorderSam {message}");
         }
         map[old] = Some(
             i32::try_from(new)

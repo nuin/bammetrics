@@ -1,0 +1,11 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/probe/in.sam
+G=tests/data/fingerprint/probe/badg.vcf
+H=tests/data/fingerprint/probe/map.txt
+O=OUT/p
+## exit
+1
+## stdout
+## stderr
+bammetrics: Dictionary in tests/data/fingerprint/probe/in.sam does not match dictionary in tests/data/fingerprint/probe/badg.vcf: Sequences at index 0 don't match: 0/1000/chr2 0/999/chr2

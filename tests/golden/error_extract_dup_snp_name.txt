@@ -1,0 +1,11 @@
+## argv
+ExtractFingerprint
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/dup_name.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/fp.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: Found same SNP name twice (dn1) in fingerprint. Cannot create a VCF.: Picard 3.5.0 logs this and exits 0

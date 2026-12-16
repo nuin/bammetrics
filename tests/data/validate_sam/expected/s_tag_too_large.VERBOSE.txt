@@ -1,0 +1,1 @@
+ERROR::TAG_VALUE_TOO_LARGE:Record 1, Read name r1, Numeric value too large for tag XI

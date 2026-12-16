@@ -1,0 +1,9 @@
+## argv
+ClusterCrosscheckMetrics
+I=tests/data/fingerprint/cluster_other_class.txt
+O=OUT/cl.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/fingerprint/cluster_other_class.txt holds picard.analysis.InsertSizeMetrics rows, not picard.fingerprint.CrosscheckMetric: Picard 3.5.0 fails with a ClassCastException

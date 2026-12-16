@@ -461,6 +461,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The options of a run.
@@ -533,6 +534,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
             .into_iter()
             .map(|(extension, file)| (output_path(prefix, extension), file))
             .collect(),
+        status: 0,
     })
 }
 

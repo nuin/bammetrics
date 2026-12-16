@@ -11,6 +11,17 @@
 
 use std::collections::HashMap;
 
+mod chm;
+mod hash_map;
+mod number_format;
+
+pub use chm::concurrent_hash_map_order;
+pub use hash_map::{
+    JavaHash, JavaHashMap, StringHashMapOrder, TreeBin, hash_set_copy_capacity,
+    integer_hash_set_order,
+};
+pub use number_format::{decimal_format_two, decimal_format_two_value, number_format_en_us};
+
 /// `String.hashCode`: `31 * h + c` over UTF-16 code units, wrapping.
 pub fn string_hash_code(text: &str) -> i32 {
     text.encode_utf16()
@@ -103,6 +114,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn java_round_matches_math_round() {
+        assert_eq!(java_round(0.49999999999999994), 0);
+        assert_eq!(java_round(0.5), 1);
+        assert_eq!(java_round(-0.5), 0);
+        assert_eq!(java_round(-1.5), -1);
+        assert_eq!(java_round(2.5), 3);
+        assert_eq!(java_round(-2.5), -2);
+        assert_eq!(java_round(f64::NAN), 0);
+        assert_eq!(java_round(1e300), i64::MAX);
+        assert_eq!(java_round(-1e300), i64::MIN);
+        assert_eq!(java_round(4503599627370497.0), 4503599627370497);
+    }
+
+    #[test]
     fn checked_order_finds_tree_bins() {
         let keys: Vec<String> = (0..200).map(|i| format!("k{i}")).collect();
         let hashes: Vec<i32> = keys.iter().map(|k| string_hash_code(k)).collect();
@@ -124,6 +149,145 @@ mod tests {
         assert_eq!(string_hash_code("lib1"), 3_321_420);
         assert_eq!(string_hash_code("LibA"), 2_368_124);
         assert_eq!(string_hash_code("polygenelubricants"), i32::MIN);
+    }
+
+    /// `hash_map_order.tsv`: the orders OpenJDK 27 printed for
+    /// `tests/data/JavaHashMapOrder.java`'s put and remove sequences.
+    const HASH_MAP_ORDER: &str = include_str!("java/hash_map_order.tsv");
+
+    #[test]
+    fn string_hash_map_order_table() {
+        let mut strings: std::collections::BTreeMap<&str, StringHashMapOrder> = Default::default();
+        let mut ints: std::collections::BTreeMap<&str, JavaHashMap<i32, ()>> = Default::default();
+        let mut checked = 0;
+        for line in HASH_MAP_ORDER.lines() {
+            let f: Vec<&str> = line.split('\t').collect();
+            match (f[0], f[2]) {
+                ("S", "put") => strings
+                    .entry(f[1])
+                    .or_default()
+                    .put(f[3].as_bytes())
+                    .unwrap_or_else(|_| panic!("a tree at {line}")),
+                ("S", "remove") => {
+                    strings.entry(f[1]).or_default().remove(f[3].as_bytes());
+                }
+                ("S", "order") => {
+                    let order: Vec<String> = strings[f[1]]
+                        .order()
+                        .into_iter()
+                        .map(|k| String::from_utf8_lossy(k).into_owned())
+                        .collect();
+                    assert_eq!(order.join(" "), f[3], "{}", f[1]);
+                    checked += 1;
+                }
+                ("M", "put") => {
+                    let key = f[3].parse().expect("an int");
+                    ints.entry(f[1]).or_default().put(key, ()).expect("no tree");
+                }
+                ("M", "remove") => {
+                    let key: i32 = f[3].parse().expect("an int");
+                    ints.entry(f[1]).or_default().remove(&key);
+                }
+                ("M", "order") => {
+                    let order: Vec<String> = ints[f[1]]
+                        .order()
+                        .into_iter()
+                        .map(|(k, _)| k.to_string())
+                        .collect();
+                    assert_eq!(order.join(" "), f[3], "{}", f[1]);
+                    checked += 1;
+                }
+                ("I", "from") => {}
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(checked, 8);
+    }
+
+    #[test]
+    fn integer_set_order() {
+        let mut checked = 0;
+        for line in HASH_MAP_ORDER.lines().filter(|l| l.starts_with("I\t")) {
+            let f: Vec<&str> = line.split('\t').collect();
+            let mut values: Vec<i32> = f[3].split(',').map(|v| v.parse().expect("int")).collect();
+            let initial = hash_set_copy_capacity(values.len());
+            values.push(f[5].parse().expect("int"));
+            let order: Vec<String> = integer_hash_set_order(&values, initial)
+                .expect("no tree")
+                .into_iter()
+                .map(|v| v.to_string())
+                .collect();
+            assert_eq!(order.join(" "), f[7], "{}", f[1]);
+            checked += 1;
+        }
+        assert_eq!(checked, 8);
+        // `-1` spreads to bucket 0, after a `0` put before it.
+        assert_eq!(integer_hash_set_order(&[0, -1, 1], 16), Ok(vec![0, -1, 1]));
+        assert_eq!(hash_set_copy_capacity(3), 16);
+        assert_eq!(hash_set_copy_capacity(24), 32);
+    }
+
+    #[test]
+    fn peak_capacity_kept() {
+        let mut map = StringHashMapOrder::new();
+        let names: Vec<String> = (0..13).map(|i| format!("a{i}")).collect();
+        for name in &names {
+            map.put(name.as_bytes()).expect("no tree");
+        }
+        assert_eq!(map.capacity(), 32);
+        for name in &names[..12] {
+            assert!(map.remove(name.as_bytes()));
+        }
+        assert!(!map.remove(b"a0"));
+        assert!(map.remove(b"a12"));
+        assert_eq!(map.capacity(), 32);
+        // "a1" and "a11" share bucket 0 of 16 slots and part at 32: the
+        // emptied map keeps 32 and iterates "a11" first.
+        for name in ["a1", "a11"] {
+            map.put(name.as_bytes()).expect("no tree");
+        }
+        assert_eq!(map.order(), [&b"a11"[..], &b"a1"[..]]);
+        let mut fresh = StringHashMapOrder::new();
+        for name in ["a1", "a11"] {
+            fresh.put(name.as_bytes()).expect("no tree");
+        }
+        assert_eq!(fresh.capacity(), 16);
+        assert_eq!(fresh.order(), [&b"a1"[..], &b"a11"[..]]);
+        let mut cleared: JavaHashMap<Box<[u8]>, ()> = JavaHashMap::new();
+        for name in &names {
+            cleared.put(name.as_bytes().into(), ()).expect("no tree");
+        }
+        cleared.clear();
+        assert!(cleared.is_empty());
+        assert_eq!(cleared.capacity(), 32);
+    }
+
+    #[test]
+    fn tree_bin_refused() {
+        // Strings of "Aa" and "BB" pairs share one hash code: the ninth and
+        // tenth double 16 slots to 32 and 64, the eleventh would make a tree.
+        let same: Vec<String> = (0..11)
+            .map(|i: u32| {
+                (0..4)
+                    .map(|bit| if i >> bit & 1 == 1 { "BB" } else { "Aa" })
+                    .collect()
+            })
+            .collect();
+        let mut map = StringHashMapOrder::new();
+        for name in &same[..9] {
+            map.put(name.as_bytes()).expect("a list bin");
+        }
+        assert_eq!(map.capacity(), 32);
+        map.put(same[9].as_bytes()).expect("a list bin");
+        assert_eq!(map.capacity(), 64);
+        assert_eq!(map.put(same[10].as_bytes()), Err(TreeBin));
+        // A put into a bin of 8 makes a tree; into one of 7 it appends.
+        assert!(map.remove(same[0].as_bytes()));
+        assert_eq!(map.put(same[10].as_bytes()), Err(TreeBin));
+        assert!(map.remove(same[1].as_bytes()));
+        assert_eq!(map.put(same[10].as_bytes()), Err(TreeBin));
+        assert!(map.remove(same[2].as_bytes()));
+        assert_eq!(map.put(same[10].as_bytes()), Ok(()));
     }
 
     /// Each expectation is the `keySet()` order a JVM (OpenJDK 27) printed
@@ -487,6 +651,28 @@ pub fn parse_short(text: &str) -> Result<i64, String> {
         return Err(format!("Value out of range. Value:\"{text}\" Radix:10"));
     }
     Ok(value)
+}
+
+/// `Math.round(double)` (Java 8 and later): the closest `long`, ties up,
+/// computed on the bits so `0.49999999999999994` rounds to 0 where
+/// `floor(x + 0.5)` gives 1. NaN is 0; beyond the `long` range saturates.
+pub fn java_round(value: f64) -> i64 {
+    const SIGNIFICAND_WIDTH: i64 = 53;
+    const EXP_BIAS: i64 = 1023;
+    const EXP_BIT_MASK: i64 = 0x7FF0_0000_0000_0000;
+    const SIGNIF_BIT_MASK: i64 = 0x000F_FFFF_FFFF_FFFF;
+    let bits = value.to_bits().cast_signed();
+    let biased_exp = (bits & EXP_BIT_MASK) >> (SIGNIFICAND_WIDTH - 1);
+    let shift = (SIGNIFICAND_WIDTH - 2 + EXP_BIAS) - biased_exp;
+    if shift & -64 == 0 {
+        let mut r = (bits & SIGNIF_BIT_MASK) | (SIGNIF_BIT_MASK + 1);
+        if bits < 0 {
+            r = -r;
+        }
+        ((r >> shift) + 1) >> 1
+    } else {
+        value as i64
+    }
 }
 
 /// `Double.toString` (JDK 19 and later, the form string concatenation
@@ -923,5 +1109,269 @@ mod utf8_tests {
         assert_eq!(units(&[0xED, 0x80]), [r]);
         assert_eq!(units(&[0xED]), [r]);
         assert_eq!(decode_utf8(b"plain"), "plain");
+    }
+}
+
+/// The iteration order of a `HashMap` whose keys (given in first-seen
+/// order by their `hashCode`, no repeats) were added by `computeIfAbsent`,
+/// as `Collectors.groupingBy` adds them: a new key goes to the head of its
+/// bin, the table doubles before an insertion once the map holds more than
+/// three quarters of it, and a bin that reaches 8 entries in a table under
+/// 64 slots doubles the table. `None` when a bin would become a tree.
+pub fn compute_if_absent_order(hashes: &[i32]) -> Option<Vec<usize>> {
+    let bin = |hash: i32, capacity: usize| (spread(hash) & (capacity as i32 - 1)) as usize;
+    // `resize`: each bin split in two, its order kept.
+    let grow = |bins: &Vec<Vec<usize>>, capacity: usize| {
+        let mut grown: Vec<Vec<usize>> = vec![Vec::new(); capacity * 2];
+        for list in bins {
+            for &i in list {
+                grown[bin(hashes[i], capacity * 2)].push(i);
+            }
+        }
+        grown
+    };
+    let mut capacity = 16;
+    let mut bins: Vec<Vec<usize>> = vec![Vec::new(); capacity];
+    for (size, &hash) in hashes.iter().enumerate() {
+        if size > capacity * 3 / 4 {
+            bins = grow(&bins, capacity);
+            capacity *= 2;
+        }
+        let at = bin(hash, capacity);
+        let before = bins[at].len();
+        bins[at].insert(0, size);
+        if before >= TREEIFY_THRESHOLD - 1 {
+            if capacity >= MIN_TREEIFY_CAPACITY {
+                return None;
+            }
+            bins = grow(&bins, capacity);
+            capacity *= 2;
+        }
+    }
+    Some(bins.into_iter().flatten().collect())
+}
+
+#[cfg(test)]
+mod compute_if_absent_tests {
+    use super::*;
+
+    /// Each expectation is the `keySet()` order OpenJDK printed for
+    /// `Stream.of(keys).collect(Collectors.groupingBy(s -> s))`.
+    #[test]
+    fn grouping_by_puts_a_new_key_first_in_its_bin() {
+        let keys = [
+            "F1|dad|mom|kid",
+            "F2|father2|mother2|sib1",
+            "F2|father2|mother2|sib2",
+        ];
+        let hashes: Vec<i32> = keys.iter().map(|k| string_hash_code(k)).collect();
+        assert_eq!(compute_if_absent_order(&hashes), Some(vec![1, 0, 2]));
+        assert_eq!(hash_map_order(&keys), [0, 1, 2]);
+        let check = |keys: Vec<String>, java: &str| {
+            let hashes: Vec<i32> = keys.iter().map(|k| string_hash_code(k)).collect();
+            let order = compute_if_absent_order(&hashes).expect("no tree");
+            let got: Vec<&str> = order.iter().map(|&i| keys[i].as_str()).collect();
+            assert_eq!(got.join(", "), java);
+        };
+        // Twenty keys: the table grows to 32 slots before the 14th.
+        check(
+            (0..20).map(|i| format!("k{i}")).collect(),
+            "k0, k1, k2, k3, k4, k11, k5, k10, k6, k13, k7, k12, k8, k15, k9, k14, k17, k16, \
+             k19, k18",
+        );
+        // Eight keys of one hash code: reversed in their bin.
+        let mut same = Vec::new();
+        for x in ["Aa", "BB"] {
+            for y in ["Aa", "BB"] {
+                for z in ["Aa", "BB"] {
+                    same.push(format!("{x}{y}{z}"));
+                }
+            }
+        }
+        check(
+            same,
+            "BBBBBB, BBBBAa, BBAaBB, BBAaAa, AaBBBB, AaBBAa, AaAaBB, AaAaAa",
+        );
+        // Thirteen keys stay in 16 slots.
+        check(
+            (0..13).map(|i| format!("t{}", i * 7)).collect(),
+            "t63, t84, t21, t42, t7, t56, t77, t14, t35, t49, t28, t70, t0",
+        );
+        assert_eq!(compute_if_absent_order(&[7; 11]), None);
+    }
+}
+
+/// `String.format("%.<precision>g", value)` for a finite or NaN double, as
+/// `java.util.Formatter` prints it: `precision` significant digits (the
+/// decimal digits of `Double.toString`, rounded half up), never stripped of
+/// zeros (`0` is `0.00000`, `12.5` is `12.5000`), plain decimal from 10^-4
+/// up to 10^precision and scientific (`2.00000e-05`) outside; `NaN` and
+/// `Infinity` as Java prints them. A precision of 0 is 1, as in Java.
+pub fn format_general(value: f64, precision: usize) -> String {
+    if value.is_nan() {
+        return "NaN".to_owned();
+    }
+    let sign = if value.is_sign_negative() && value != 0.0 {
+        "-"
+    } else {
+        ""
+    };
+    if value.is_infinite() {
+        return format!("{sign}Infinity");
+    }
+    let precision = precision.max(1);
+    if value == 0.0 {
+        let zeros = "0".repeat(precision - 1);
+        return if precision == 1 {
+            "0".to_owned()
+        } else {
+            format!("0.{zeros}")
+        };
+    }
+    let (digits, mut exponent) = scientific_digits(&format!("{:e}", value.abs()));
+    let mut digits: Vec<u8> = digits.bytes().map(|b| b - b'0').collect();
+    if digits.len() > precision {
+        let up = digits[precision] >= 5;
+        digits.truncate(precision);
+        if up {
+            let mut i = precision;
+            loop {
+                if i == 0 {
+                    digits.insert(0, 1);
+                    digits.truncate(precision);
+                    exponent += 1;
+                    break;
+                }
+                i -= 1;
+                if digits[i] == 9 {
+                    digits[i] = 0;
+                } else {
+                    digits[i] += 1;
+                    break;
+                }
+            }
+        }
+    }
+    digits.resize(precision, 0);
+    let text: String = digits.iter().map(|d| char::from(b'0' + d)).collect();
+    if exponent < -4 || exponent >= precision as i64 {
+        let mantissa = if precision == 1 {
+            text.clone()
+        } else {
+            format!("{}.{}", &text[..1], &text[1..])
+        };
+        let sign_e = if exponent < 0 { '-' } else { '+' };
+        return format!("{sign}{mantissa}e{sign_e}{:02}", exponent.abs());
+    }
+    if exponent < 0 {
+        let zeros = "0".repeat((-exponent - 1) as usize);
+        format!("{sign}0.{zeros}{text}")
+    } else {
+        let whole = exponent as usize + 1;
+        if whole >= text.len() {
+            format!("{sign}{text}")
+        } else {
+            format!("{sign}{}.{}", &text[..whole], &text[whole..])
+        }
+    }
+}
+
+#[cfg(test)]
+mod format_general_tests {
+    use super::format_general;
+
+    #[test]
+    fn percent_values_print_as_java_prints_them() {
+        for (value, expected) in [
+            (0.0, "0.00000"),
+            (100.0, "100.000"),
+            (100.0 / 3.0, "33.3333"),
+            (12.5, "12.5000"),
+            (2.0e-5, "2.00000e-05"),
+            (0.0001, "0.000100000"),
+            (99.99995, "100.000"),
+            (999999.5, "1.00000e+06"),
+            (5.0, "5.00000"),
+            (0.5, "0.500000"),
+            (66.66666666666667, "66.6667"),
+            (f64::NAN, "NaN"),
+        ] {
+            assert_eq!(format_general(value, 6), expected, "{value}");
+        }
+    }
+}
+
+/// `new File(input).getAbsolutePath()` on Unix: the path as given, its
+/// repeated `/` collapsed and a trailing `/` dropped (`UnixFileSystem.normalize`),
+/// behind the working directory and a `/` when it is relative. `.` and `..`
+/// stay and no link is followed. `ValidateSamFile` names a BAM by it in the
+/// `File <path>, ` slot of a header error.
+pub fn absolute_path(input: &std::path::Path) -> String {
+    let cwd = std::env::current_dir()
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    absolute_path_in(&cwd, &input.to_string_lossy())
+}
+
+/// [`absolute_path`] of `input` with `cwd` as `user.dir`.
+pub fn absolute_path_in(cwd: &str, input: &str) -> String {
+    let path = normalize_path(input);
+    if path.starts_with('/') {
+        return path;
+    }
+    if path.is_empty() {
+        return normalize_path(cwd);
+    }
+    let parent = normalize_path(cwd);
+    if parent.ends_with('/') {
+        format!("{parent}{path}")
+    } else {
+        format!("{parent}/{path}")
+    }
+}
+
+/// `UnixFileSystem.normalize`: runs of `/` as one, no trailing `/` but for
+/// the root.
+pub(crate) fn normalize_path(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for c in path.chars() {
+        if c == '/' && out.ends_with('/') {
+            continue;
+        }
+        out.push(c);
+    }
+    if out.len() > 1 && out.ends_with('/') {
+        out.pop();
+    }
+    out
+}
+
+#[cfg(test)]
+mod absolute_path_tests {
+    use super::absolute_path_in;
+
+    /// Picard 3.5.0's `File <path>, ` for `I=./cases/x.bam`,
+    /// `I=cases/../cases/x.bam` and `I=cases//x.bam` run from `CWD` (probe
+    /// files `out4/dot.txt`, `dotdot.txt`, `slash.txt` of wave W30).
+    const CWD: &str = "/private/tmp/claude-501/-Users-nuin-Projects-bammetrics/\
+                       5ed84873-b6ae-4fd8-9226-2b0c16eefc17/scratchpad/w30probe";
+
+    #[test]
+    fn absolute_path_forms() {
+        assert_eq!(
+            absolute_path_in(CWD, "./cases/h_go_bad.bam"),
+            format!("{CWD}/./cases/h_go_bad.bam")
+        );
+        assert_eq!(
+            absolute_path_in(CWD, "cases/../cases/h_go_bad.bam"),
+            format!("{CWD}/cases/../cases/h_go_bad.bam")
+        );
+        assert_eq!(
+            absolute_path_in(CWD, "cases//h_go_bad.bam"),
+            format!("{CWD}/cases/h_go_bad.bam")
+        );
+        assert_eq!(absolute_path_in(CWD, "/a//b/"), "/a/b");
+        assert_eq!(absolute_path_in("/", "x.bam"), "/x.bam");
+        assert_eq!(absolute_path_in(CWD, ""), CWD);
     }
 }

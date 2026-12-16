@@ -1,0 +1,11 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/single.fastq
+O=OUT/u.bam
+SM=s1
+MIN_Q=30
+## exit
+1
+## stdout
+## stderr
+bammetrics: Base quality 25 is not in the range 30..93 for read M1:7:FC1:1:1101:9000:9000

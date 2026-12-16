@@ -1,0 +1,12 @@
+## argv
+BaitDesigner
+T=tests/data/bait_designer/targets.interval_list
+R=tests/data/bait_designer/ref.fa
+DESIGN_NAME=d
+O=OUT/d
+DESIGN_STRATEGY=fixedoffset
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: 'fixedoffset' is not a valid value for DesignStrategy.

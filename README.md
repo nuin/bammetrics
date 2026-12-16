@@ -19,6 +19,51 @@ uv venv .venv && uv pip install --python .venv/bin/python maturin
 .venv/bin/maturin develop --release            # the bammetrics Python module
 ```
 
+### Release binaries
+
+Each release holds three tarballs, a CycloneDX SBOM, `SHA256SUMS`, `BUILDINFO` and a Homebrew
+formula (`bammetrics.rb`). All carry the `pdf` and `parquet` features.
+
+| Tarball | Platform |
+|---|---|
+| `bammetrics-<ver>-x86_64-unknown-linux-musl.tar.gz` | Linux x86_64, static |
+| `bammetrics-<ver>-aarch64-unknown-linux-musl.tar.gz` | Linux arm64, static |
+| `bammetrics-<ver>-universal-apple-darwin.tar.gz` | macOS 11 or later, arm64 and x86_64 |
+
+```bash
+shasum -a 256 -c SHA256SUMS --ignore-missing   # checks the files you downloaded
+tar -xzf bammetrics-<ver>-<target>.tar.gz
+bammetrics-<ver>-<target>/bammetrics --version
+```
+
+`bammetrics.rb` is the formula for a Homebrew tap. How the files are built:
+[docs/release.md](docs/release.md).
+
+### Python wheels, sdist, conda recipe and image
+
+Nothing is on PyPI, bioconda or a registry yet. A release directory holds these files:
+
+| File | Use |
+|---|---|
+| `bammetrics-<ver>-cp311-abi3-macosx_11_0_arm64.macosx_11_0_universal2.macosx_11_0_x86_64.whl` | macOS 11 or later, arm64 and x86_64 |
+| `bammetrics-<ver>-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` | Linux x86_64, glibc 2.17 or later |
+| `bammetrics-<ver>-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl` | Linux arm64, glibc 2.17 or later |
+| `bammetrics-<ver>.tar.gz` | sdist: builds with rustc 1.92 or later |
+| `bammetrics-<ver>-src.tar.gz`, `bioconda/` | source tarball and the bioconda recipe (`meta.yaml`, `build.sh`) |
+
+One abi3 wheel per platform serves Python 3.11 to 3.14. Every wheel carries the `pdf` and
+`parquet` features.
+
+```bash
+pip install bammetrics-<ver>-cp311-abi3-*.whl      # the wheel for your platform
+pip install bammetrics-<ver>.tar.gz                # sdist: needs rustc 1.92 or later on PATH
+```
+
+The container image is built locally by `scripts/build-image.sh DIST_DIR` (`bammetrics:<ver>-arm64`
+and `-amd64`, Alpine base, no entrypoint). Apptainer builds a SIF from it with
+`apptainer build bammetrics.sif docker-daemon://bammetrics:<ver>-amd64`. Results of the checks
+on each file: [docs/release.md](docs/release.md).
+
 ## Use
 
 Put `bammetrics` where `picard` was and keep the arguments:
@@ -118,16 +163,20 @@ reads the marked BAM, and the BAM holds the records `MarkDuplicates` writes. On 
 exome the chain took 16.5 s against 22.2 s for `MarkDuplicates` followed by the four
 collectors on its output.
 
-A step is a transform (`mark-duplicates`, `sort-sam` and 12 record-editing
+A step is a transform (`mark-duplicates`, `sort-sam` and 13 record-editing
 verbs), a tap (20 one-pass tool verbs), a split (`split-sam-by-library`,
-`split-sam-by-number-of-reads`), a materialized tool (17 verbs such as `wgs`,
+`split-sam-by-number-of-reads`), a materialized tool (18 verbs such as `wgs`,
 `targeted-pcr`, `library-complexity` and `merge-sam-files`, each run on a file of the
 records of its position), `write [PATH]` (`-` is standard output) or `qc`, the last step.
-Every tool that reads a BAM is a step at any position, 53 of the 77, but four with a
-reason of their own: `build-bam-index`, `sam-format-converter` (`write` does each), and
-`compare-s-a-ms` and `check-terminator-block`, which read whole files. A chain whose source
-is a VCF carries its records to `write`, `variant-calling`, `genotype-concordance`,
-`make-sites-only-vcf` and `split-vcfs` (docs/chaining.md sections 33 and 34). Transforms may follow
+Every tool that reads a BAM is a step at any position, 69 of the 122 (`revert-sam` a
+transform, `sam-to-fastq` and `sam-to-fastq-with-tags` FASTQ sinks), but seven with a
+reason of their own (`bam-to-bfq` writes chunk files from a file): `build-bam-index`, `sam-format-converter` (`write` does each),
+`compare-s-a-ms`, `check-terminator-block` and `validate-sam-file`, which read whole files, and
+`merge-bam-alignment`, which reads an unmapped BAM and aligned BAMs together. A chain whose source
+is a VCF or a BCF carries its records to `write`, `variant-calling`, `genotype-concordance`,
+`make-sites-only-vcf`, `rename-sample-in-vcf`, `update-vcf-sequence-dictionary`,
+`filter-vcf`, `fix-vcf-header --header`, `sort-vcf`, `merge-ped-into-vcf`, `liftover-vcf`,
+`find-mendelian-violations` and `split-vcfs` (docs/chaining.md sections 33 to 37); `write r.bcf` and `-o r.bcf` write a BCF. A chain whose source is a FASTQ starts with `fastq-to-sam` (`chain R1.fastq fastq-to-sam --fastq2 R2.fastq --sample-name S + quality-yield`, section 38). Transforms may follow
 one another:
 `+ sort-sam --sort-order queryname + mark-duplicates + sort-sam --sort-order coordinate +
 write out.bam --index` sorts, marks and sorts back in one process, a sort holding at most
@@ -184,6 +233,14 @@ Picard output, no BAMmetrics run needed, and judges each sample against a preset
 thresholds: the verdict (pass, warn, fail or incomplete) opens each page, with a plot
 under the failing check it explains. The presets, the rule language and `verdict.json` are in
 [docs/verdict.md](docs/verdict.md); the exit codes of `check` are in [docs/cli.md](docs/cli.md).
+
+A workflow engine or wrapper generator reads `bammetrics tools --format json`, the exit codes and the frozen schemas ([docs/embedding.md](docs/embedding.md)).
+
+Go, Java, Nim, R and Elixir call the library in process through the packages under `bindings/` ([docs/embedding.md](docs/embedding.md#language-bindings)).
+
+## Workflow systems
+
+`integrations/` holds generated wrappers for Nextflow (nf-core module style), Snakemake, Galaxy, WDL 1.1 and CWL v1.2, one per tool group, from `tools/gen_wrappers.py`. Each passes its system's linter and gives the CLI's bytes on a fixture. Nothing is submitted upstream yet. Regeneration, validators and results: [docs/integrations.md](docs/integrations.md).
 
 The PDF report holds the same content as a tagged PDF/UA-1 file, with an appendix of every
 metrics table: `report --pdf`, `report --pdf-only`, `qc --report pdf` or `--report
@@ -250,11 +307,13 @@ the sizes and a Chrome recipe for a build without the feature.
 | SetNmAndUqTags (Picard's deprecated name of SetNmMdAndUqTags: the same options and output) | | `set_nm_and_uq_tags()` |
 | AddOrReplaceReadGroups (every `@RG` line replaced by the one read group `RGID`, `RGLB`, `RGPL`, `RGPU`, `RGSM` and the optional fields give, `RG` set on every record; `RGDT` written in UTC; `SORT_ORDER` sorts when it differs from the input's; a chain transform, a barrier when it sorts) | | `add_or_replace_read_groups()` |
 | RevertOriginalBaseQualitiesAndAddMateCigar (`QUAL` restored from `OQ`, `MC`, `MQ` and the mate fields set from each mate after a name sort, then `SORT_ORDER`; Picard's early exit for a file in shape; `CREATE_INDEX` and `CREATE_MD5_FILE` on by default; a chain barrier) | | `revert_original_base_qualities_and_add_mate_cigar()` |
+| RevertSam (every primary record unaligned: `QUAL` from `OQ`, the duplicate flag cleared, reverse-strand reads reverse complemented with `E2`, `SQ`, `OQ`, `U2`, no placement, CIGAR or mate, hard clips from `XB` and `XQ`, the alignment tags cleared; `@HD`, `@RG` and, when alignments are kept, `@SQ` and `@PG`; `SORT_ORDER` default queryname; `SANITIZE` with `KEEP_FIRST_DUPLICATE` and `MAX_DISCARD_FRACTION`; `OUTPUT_BY_READGROUP` with `OUTPUT_MAP`, BAM or SAM text per read group; `SAMPLE_ALIAS`, `LIBRARY_NAME`) | | `revert_sam()` |
 | SplitSamByLibrary (one BAM, or SAM text for SAM input, per library into the `OUTPUT` directory, `unknown.bam` for the records without a library; the names htsjdk makes safe; every file renamed into place after the last record, at most 64 open at once; a chain split) | | `split_sam_by_library()` |
 | SplitSamByNumberOfReads (the records in file order over files of about one size, `shard_0001.bam` on; `SPLIT_TO_N_FILES` or `SPLIT_TO_N_READS`, a run of one record name never cut; `TOTAL_READS_IN_INPUT`, `OUT_PREFIX`; a chain split) | | `split_sam_by_number_of_reads()` |
 | GatherBamFiles (the records of every `INPUT` in order under the first header; BAM inputs block copied as Picard copies them, byte for byte at `COMPRESSION_LEVEL=0`; lists of paths; SAM or CRAM read record by record) | | `gather_bam_files()` |
 | CalculateReadGroupChecksum (the MD5 of the `@RG` records as htsjdk computes it, in `OUTPUT` or `INPUT.read_group_md5`; the header alone is read) | | `calculate_read_group_checksum()` |
 | CollectQualityYieldMetricsSNVQ (read, base and Q20/Q30/Q40 totals, and the same for the SNV qualities of the Ultima `qa`, `qc`, `qg` and `qt` tags, three per called base and four per `N`; `ALTERNATE_QUALITY_ATTRIBUTE`, `INCLUDE_BQ_HISTOGRAM`; a chain tap) | | `collect_quality_yield_metrics_s_n_v_q()` |
+| CollectQualityYieldMetricsFlow (best effort (tier D): read and flow totals of a flow-based BAM (`PL` `ULTIMA` or `LS454` with `FO`, a signed `tp` on every PF record), `PF_FLOWS`, flows at flow quality 20 and 30 and the yield, from Picard's flow matrix (`t0`, `mc`); `IGNORET0TAG`, `FILLINGVALUE`, `INCLUDE_BQ_HISTOGRAM` with the per-cycle quality statistics; held to Picard on hand-built flow BAMs only; a chain tap) | | `collect_quality_yield_metrics_flow()` |
 | CollectUmiPrevalenceMetrics (duplicate sets by their number of distinct `RX` UMIs; Picard's inverted `BQ` filter, `MINIMUM_MQ`, `FILTER_UNPAIRED_READS`; records sorted in duplicate order, spilled to `TMP_DIR`) | | `collect_umi_prevalence_metrics()` |
 | CollectRrbsMetrics (bisulfite conversion at CpG and non-CpG Cs against `REFERENCE`: a summary row per unit and a detail row per CpG site under `METRICS_FILE_PREFIX`; `C_QUALITY_THRESHOLD`, `NEXT_BASE_QUALITY_THRESHOLD`, `MINIMUM_READ_LENGTH`, `MAX_MISMATCH_RATE`, `SEQUENCE_NAMES`; a chain tap) | all four | `collect_rrbs_metrics()` |
 | CreateBafRegressMetricsFile (the text bafRegress prints, one `BafRegressMetrics` row per sample, in `OUTPUT.bafregress_metrics`) | | `create_baf_regress_metrics_file()` |
@@ -265,6 +324,8 @@ the sizes and a Chrome recipe for a build without the feature.
 | VcfToIntervalList (the `##contig` lines as `@SQ`, one interval per record from `POS` to `END`, neighbours that overlap or abut merged; `INCLUDE_FILTERED`, `VARIANT_ID_METHOD`; plain or gzip VCF) | | `vcf_to_interval_list()` |
 | ScatterIntervalsByNs (the reference as an interval list of `ACGTmer` and `Nmer` runs, `N`, `n` and `.` as N; `MAX_TO_MERGE`, `OUTPUT_TYPE`; the FASTA read through its `.fai` and `.dict` 1 MiB at a time) | | `scatter_intervals_by_ns()` |
 | NonNFastaSize (the bases of a FASTA that are not `N` or `n`, inside `INTERVALS` when given; the number and a line end) | | `non_n_fasta_size()` |
+| ExtractSequences (the bases of each interval of `INTERVAL_LIST` from `REFERENCE_SEQUENCE` as a FASTA record named by the interval, in file order, a negative-strand interval reverse-complemented (ACGT only), wrapped every `LINE_LENGTH` bases; not a chain step) | | `extract_sequences()` |
+| NormalizeFasta (a FASTA rewritten in lines of `LINE_LENGTH` bases, case kept; `TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE`, through the `.fai` when there is one; a `.dict` beside it sets each sequence's length as Picard reads it; gzip output by name) | | `normalize_fasta()` |
 | MergeSamFiles (the records of every `INPUT` under one merged header, read group and program IDs that collide renamed; `SORT_ORDER` merged or sorted, `MERGE_SEQUENCE_DICTIONARIES`, `COMMENT`, `INTERVALS`) | | `merge_sam_files()` |
 | ReorderSam (the records under the dictionary of `SEQUENCE_DICTIONARY`, contigs matched by name, records on a contig it lacks made unplaced with `ALLOW_INCOMPLETE_DICT_CONCORDANCE`, sorted again; a chain barrier) | | `reorder_sam()` |
 | FixMateInformation (the mate fields, `MQ`, `MC` and `TLEN` of each pair set from its mate after a name sort, then `SORT_ORDER`; several `INPUT`s merged with ID collisions renamed; `ADD_MATE_CIGAR`, `IGNORE_MISSING_MATES`, `ASSUME_SORTED`; without `OUTPUT` the input BAM rewritten in place; a chain barrier) | | `fix_mate_information()` |
@@ -274,9 +335,50 @@ the sizes and a Chrome recipe for a build without the feature.
 | SamFormatConverter (every record of a SAM, BAM or CRAM unchanged, as SAM text for an `OUTPUT` ending in `.sam`, a CRAM for `.cram` with `R=`, a BAM for any other name; the header as read, no `@PG` added; `CREATE_INDEX`, `CREATE_MD5_FILE`, `COMPRESSION_LEVEL`; not a chain step: `write` converts) | | `sam_format_converter()` |
 | CompareSAMs (two SAM, BAM or CRAM files as Picard's two positional arguments; `LENIENT_HEADER`, `LENIENT_DUP`, `LENIENT_LOW_MQ_ALIGNMENT`, `LENIENT_UNKNOWN_MQ_ALIGNMENT`, `LOW_MQ_THRESHOLD`, `COMPARE_MQ`; Picard's standard output and exit code, the `SamComparisonMetric` file) | | `compare_s_a_ms()` |
 | CheckTerminatorBlock (`HAS_TERMINATOR_BLOCK`, `HAS_HEALTHY_LAST_BLOCK` or `DEFECTIVE` from the last 64 KiB of a BGZF file; exit 100 on `DEFECTIVE`) | | `check_terminator_block()` |
+| ValidateSamFile (a SAM, BAM or CRAM checked as Picard 3.5.0 checks it: header, read groups, records, flags, CIGARs, mates, sort order, tags, `REFERENCE_SEQUENCE` and the NM tags, and the `.bai` or `.csi` beside a BAM; `MODE` VERBOSE or SUMMARY, `MAX_OUTPUT`, `IGNORE`, `IGNORE_WARNINGS`, `SKIP_MATE_VALIDATION`, `VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY`, `IS_BISULFITE_SEQUENCED`; Picard's report and exit code 0 to 3, 255 when Picard throws; not a chain step) | | `validate_sam_file()` |
+| CollectSamErrorMetrics (base error rates against the reference, one file per `ERROR_METRICS` directive: `ERROR`, `OVERLAPPING_ERROR` or `INDEL_ERROR` under any of Picard's 32 stratifiers, the 26 defaults without one; `VCF`, `INTERVALS`, `MIN_MAPPING_Q`, `MIN_BASE_Q`, `PRIOR_Q`, `MAX_LOCI`, `LONG_HOMOPOLYMER`, `LOCATION_BIN_SIZE`, `PROBABILITY`, `FILE_EXTENSION`; rows in Java key order; a materialized chain step) | | `collect_sam_error_metrics()` |
 | SplitVcfs (the SNP records of a VCF to `SNP_OUTPUT`, its indel records to `INDEL_OUTPUT`, both under the input header; `STRICT` fails on any other type, false drops it; `SEQUENCE_DICTIONARY`, `CREATE_INDEX` (a `.tbi` beside a `.vcf.gz`); a split step of a VCF chain) | | `split_vcfs()` |
 | MakeSitesOnlyVcf (every record of a VCF without its genotypes, or with those of `SAMPLE` only, the site columns and `INFO` as read; `CREATE_INDEX`; a transform of a VCF chain) | | `make_sites_only_vcf()` |
+| RenameSampleInVcf (a one-sample VCF written with a new sample column, the records as read; an input with no sample gets `GT ./.`; `OLD_SAMPLE_NAME`, `CREATE_INDEX` default false; a transform of a VCF chain) | | `rename_sample_in_vcf()` |
+| UpdateVcfSequenceDictionary (every record of a VCF under the `##contig` lines of `SEQUENCE_DICTIONARY`: a `.dict`, FASTA, SAM, BAM, CRAM, VCF or interval list; `CREATE_INDEX` default false; a transform of a VCF chain) | | `update_vcf_sequence_dictionary()` |
+| FilterVcf (every record of a VCF kept, its `FILTER` set from `MIN_AB`, `MAX_FS` and `MIN_QD`, each genotype filtered `LowGQ` or `LowDP` in `FT` by `MIN_GQ` and `MIN_DP`, `AllGtsFiltered`; `CREATE_INDEX`; `JAVASCRIPT_FILE` refused; a transform of a VCF chain) | | `filter_vcf()` |
 | MakeVcfSampleNameMap (one line per input VCF: the input as given, a tab, its one sample, in Picard's order; not a chain step) | | `make_vcf_sample_name_map()` |
+| FixVcfHeader (every record of a VCF under the header of `HEADER`, or under its own header with a line added for each `FILTER`, `INFO` and `FORMAT` key it lacks (`CHECK_FIRST_N_RECORDS`); `ENFORCE_SAME_SAMPLES`; always a `.tbi` or `.idx`; a transform of a VCF chain with `HEADER`) | | `fix_vcf_header()` |
+| CombineGenotypingArrayVcfs (arrays VCFs of one site list and different samples, read in lock step: the headers merged less the sample-specific lines, the samples of each input sorted, the genotypes pooled with `AC`, `AF` and `AN` counted anew, `FORMAT` written anew; Picard's site and `INFO` checks; always a `.tbi` or `.idx`; a list file of paths; not a chain step) | | `combine_genotyping_array_vcfs()` |
+| GatherVcfs (the records of several VCFs, in the order given or by first record with `REORDER_INPUT_BY_FIRST_VARIANT`, under the header of the first: contigs, samples and first records checked; BGZF blocks copied when every name is block-compressed, else every record written again with `COMMENT`, `CREATE_INDEX` (a `.tbi` or `.idx`); a list file of paths; not a chain step) | | `gather_vcfs()` |
+| LiftoverVcf (the records of a VCF lifted over a UCSC chain onto `REFERENCE_SEQUENCE`: both strands, minus-strand alleles reverse-complemented and indels left-aligned, `REF` checked against the target, `RECOVER_SWAPPED_REF_ALT` with `TAGS_TO_REVERSE` and `TAGS_TO_DROP`, `WRITE_ORIGINAL_POSITION`, `WRITE_ORIGINAL_ALLELES`, `LIFTOVER_MIN_MATCH`; sorted by the target dictionary with a `.tbi` or `.idx`, or `DISABLE_SORT`; `REJECT` with each reason as a filter; a transform of a VCF chain) | | `liftover_vcf()` |
+| VcfFormatConverter (every record of a VCF, bgzip VCF or BCF 2.1 written in the format of `OUTPUT`'s name: `.bcf` a BCF as htsjdk writes it, `.vcf` and `.vcf.gz` VCF text, `x.bcf.gz` too; `REQUIRE_INDEX` by the index file's existence, `CREATE_INDEX` an `.idx` or `.tbi`; not a chain step: `write r.bcf` does it) | | `vcf_format_converter()` |
+| SortVcf (the records of one or more VCFs sorted by contig and position, records of one place in Picard's order, under the merged header with the samples sorted; `SEQUENCE_DICTIONARY` for an input without `##contig` lines, `MAX_RECORDS_IN_RAM`, `CREATE_INDEX` (a `.tbi` or `.idx`); a transform of a VCF chain on one input) | | `sort_vcf()` |
+| MergeVcfs (the records of several sorted VCFs merged by contig and start under the merged header: `smartMergeHeaders`, sorted sample columns, a `SEQUENCE_DICTIONARY` for inputs without `##contig` lines, `COMMENT`, `CREATE_INDEX` (a `.tbi` or `.idx`); a list file of paths; not a chain step) | | `merge_vcfs()` |
+| FindMendelianViolations (per trio of a PED file, the variant sites where it was judged and the Mendelian violations by type: diploid de novo, hom-var parents and het offspring, hom-ref and hom-var parents and hom offspring, hom and het parents and hom offspring, haploid de novo and other on X and Y, other; `MIN_GQ`, `MIN_DP`, `MIN_HET_FRACTION`, `SKIP_CHROMS`, `MALE_CHROMS`, `FEMALE_CHROMS`, `PSEUDO_AUTOSOMAL_REGIONS`, `TAB_MODE`; `VCF_DIR` one VCF of violations per family; no index needed; a tap of a VCF chain) | | `find_mendelian_violations()` |
+| MergePedIntoVcf (a single-sample arrays VCF with each genotype replaced by the zCall alleles of a one-line `PED_FILE` over its `MAP_FILE`: `GT` and `GTZ` the zCall alleles, `GTA` the original genotype, `AN`, `AC`, `AF` recomputed, `zthresh_X` and `zthresh_Y` from `ZCALL_THRESHOLDS_FILE`; `##zcallVersion`, `##zcallThresholds` and the four header lines added unless held; always a `.tbi` or `.idx`; a transform of a VCF chain) | | `merge_ped_into_vcf()` |
+| LiftOverIntervalList (each interval of a list lifted through a UCSC chain file: one chain holding `MIN_LIFTOVER_PCT` of its bases, the span over the gaps, strand flipped on a minus chain; `OUTPUT` sorted under the dictionary of `SEQUENCE_DICTIONARY`, `REJECT` in input order; Picard's log lines; exit 1 when any interval was rejected) | | `lift_over_interval_list()` |
+| SortGff (the features of a GFF3 sorted by contig (`SEQUENCE_DICTIONARY` order, else by name) and start, ties in Picard's order, after its comments and sequence regions, with `###` where no later feature links to an earlier one; `nRecordsInMemory` with Picard's write-and-read-back past it; not a chain step) | | `sort_gff()` |
+| FastqToSam (a FASTQ, or two of a pair, as unaligned records: `@HD`, one `@RG` from the read group options, `@CO` lines; names cut at the first space without `/1` and `/2`, flags 4 or 77 and 141; qualities as `QUALITY_FORMAT` or as htsjdk detects them; `USE_SEQUENTIAL_FASTQS`; sorted as `SORT_ORDER`; BAM, SAM text or CRAM out; gzip input by its first bytes) | | `fastq_to_sam()` |
+| SamToFastq (the reads of a SAM, BAM or CRAM as FASTQ: first ends and single reads to `FASTQ`, second ends to `SECOND_END_FASTQ` as `/1` and `/2`, a pair written when its second record comes, reads not flagged paired to `UNPAIRED_FASTQ`; or `OUTPUT_PER_RG` files per read group; clipping, trims, `QUALITY`, `RE_REVERSE`, `INTERLEAVE`; `.gz` names gzip; the files renamed into place together, none after a failure; not a chain step yet) | | `sam_to_fastq()` |
+| SamToFastqWithTags (the files of SamToFastq and one FASTQ per `SEQUENCE_TAG_GROUP`: the values of its tags joined by `TAG_GROUP_SEPERATOR` as bases, those of `QUALITY_TAG_GROUP` or `~` as qualities; not a chain step yet) | | `sam_to_fastq_with_tags()` |
+| BaitDesigner (baits for hybrid selection over the targets of an interval list against the reference, into `OUTPUT_DIRECTORY` (default `DESIGN_NAME`): `.targets.interval_list`, `.baits.interval_list`, `.design_parameters.txt`, `.design.fasta`, `.poolN.design.fasta` and `.txt`; `DESIGN_STRATEGY` `FixedOffset`, `CenteredConstrained` or `Simple`, `PADDING`, `MERGE_NEARBY_TARGETS`, `REPEAT_TOLERANCE`, `POOL_SIZE`, `FILL_POOLS`, the primers; every file renamed into place as one set; not a chain step) | | `bait_designer()` |
+| CollectIlluminaLaneMetrics (the cluster density per lane and the median phasing and prephasing of the first and second template read per lane, from an Illumina run folder's `InterOp/TileMetricsOut.bin` (version 2 or 3) and, for version 3, its `EmpiricalPhasingMetricsOut.bin` files: `PREFIX.illumina_lane_metrics` and `PREFIX.illumina_phasing_metrics` in `OUTPUT_DIRECTORY`; `READ_STRUCTURE` or `RunInfo.xml`; `FILE_EXTENSION` with no dot; not a chain step) | | `collect_illumina_lane_metrics()` |
+| CheckIlluminaDirectory (the files of an Illumina `BaseCalls` directory for each of `LANES`: BCL, filter and position files of every expected tile and cycle, or the CBCL headers against their sizes; Picard's log lines; `./errors.count` and exit 1 on a failed check; `FAKE_FILES` and `LINK_LOCS` true refused; not a chain step) | | `check_illumina_directory()` |
+| CollectHiSeqXPfFailMetrics (the clusters of one lane of an Illumina `BaseCalls` directory that failed the filter, read 0 of `24T` classified as EMPTY, POLYCLONAL, MISALIGNED or UNKNOWN: `OUTPUT.pffail_summary_metrics` (the `All` row, then each tile) and, with `PROB_EXPLICIT_READS` above 0, `OUTPUT.pffail_detailed_metrics`; BCL with EAMSS, or CBCL; seeded sampling between 0 and 1 (best effort); exit 4 when a tile fails; not a chain step) | | `collect_hi_seq_x_pf_fail_metrics()` |
+| ExtractIlluminaBarcodes (the barcode reads of every cluster of the given lanes of an Illumina `BaseCalls` directory matched against `BARCODE` or `BARCODE_FILE` by Picard's matcher (HAMMING, LENIENT_HAMMING, FREE): one `s_<lane>_<tile>_barcode.txt[.gz]` per tile in `OUTPUT_DIR` and the `BarcodeMetric` rows in `METRICS_FILE`; BCL with EAMSS, or CBCL; earlier lanes counted again as in Picard; exit 4 when a tile fails, no file on a failure; not a chain step) | | `extract_illumina_barcodes()` |
+| CollectIlluminaBasecallingMetrics (clusters, PF clusters, reads and bases of one lane of an Illumina `BaseCalls` directory per barcode of the `s_<lane>_<tile>_barcode.txt` files (with `INPUT`, the barcode list) and for the lane, with per-tile means and SDs; a BCL lane reads no BCL; `OUTPUT` defaults to `BASECALLS_DIR/LANE<lane>_basecalling_metrics` on the Picard face; not a chain step) | | `collect_illumina_basecalling_metrics()` |
+| BamToBfq (the reads of a SAM, BAM or CRAM as binary fastq into the `ANALYSIS_DIR` directory: `PREFIX.CHUNK.END.bfq`, each one gzip member of records (name with `/1` or `/2`, base count, one byte per base, `base << 6 \| quality`); `CLIP_ADAPTERS` from `XT`, `READS_TO_ALIGN`, `READ_CHUNK_SIZE`; every file renamed into place as one set; not a chain step) | | `bam_to_bfq()` |
+| MarkIlluminaAdapters (each read's `XT:i`, the 1-based position of the first adapter base in sequencing order, by Picard's `ClippingUtility` and `AdapterMarker`: the 9 `ADAPTERS` values and a custom 5'/3' pair, truncation, pruning to the most frequent pairs; pairs adjacent in a queryname input; `METRICS` the `clipped_bases` histogram; `OUTPUT` optional; a chain transform, stream `adapters`) | | `mark_illumina_adapters()` |
+| MergeBamAlignment (the reads of `UNMAPPED_BAM` with the alignments of `ALIGNED_BAM`, or of `READ1_ALIGNED_BAM` and `READ2_ALIGNED_BAM`, matched by name: the aligner's tags that are not reserved, the reverse complement on the reverse strand, the primary hit by `PRIMARY_ALIGNMENT_STRATEGY`, soft clips for trims, the `XT` adapter clip, the overlap clip (`HARD_CLIP_OVERLAPPING_READS` with `XB` and `XQ`), mate fields, proper pairs, contaminants by `UNMAPPED_READ_STRATEGY`; an aligned input out of query-name order sorted and walked again; coordinate output with `NM`, `MD` and `UQ` from `R`, which needs its `.dict` and `.fai`; not a chain step) | | `merge_bam_alignment()` |
+| MarkDuplicatesWithMateCigar (one pass over a coordinate-sorted input: each end decided at its own unclipped 5' position with its mate's from `MC`, scored by `TOTAL_MAPPED_REFERENCE_LENGTH` with the mate's length or `RANDOM`; records without `MC` passed through; `MINIMUM_DISTANCE` window, held records spilled past `MAX_RECORDS_IN_RAM`; a `@PG` per leaf of the input's `@PG` chains; SAM, BAM or CRAM by the name of `OUTPUT`; a chain transform, stream `marked`) | | `mark_duplicates_with_mate_cigar()` |
+| SimpleMarkDuplicatesWithMateCigar (every record sorted in htsjdk's duplicate order, scored by `SUM_OF_BASE_QUALITIES` (default), `TOTAL_MAPPED_REFERENCE_LENGTH` or `RANDOM`, cut into duplicate sets and flagged set by set, then sorted back to coordinate order; unmapped and secondary records keep their input duplicate flag; optical duplicates per set; no `@PG` line, `PG` tags removed unless `PROGRAM_RECORD_ID=null`; SAM, BAM or CRAM by the name of `OUTPUT`; a chain barrier, stream `marked`) | | `simple_mark_duplicates_with_mate_cigar()` |
+| UmiAwareMarkDuplicatesWithMateCigar (SimpleMarkDuplicatesWithMateCigar with each duplicate set cut into UMI families: `RX` by default on every record, UMIs joined at Hamming distance `MAX_EDIT_DISTANCE_TO_JOIN` (default 1), each family flagged as its own set; `MOLECULAR_IDENTIFIER_TAG` gets `contig:position/UMI`, `/A` or `/B` under `DUPLEX_UMI`; `UMI_METRICS_FILE` the `UmiMetrics` rows per library; a chain barrier, stream `marked`) | | `umi_aware_mark_duplicates_with_mate_cigar()` |
+| CollectIndependentReplicateMetrics (the rate of independent replicates among reads that look like duplicates, from sets of two and three over the VCF's heterozygous SNP sites; UMI agreement, the allele-balance histogram, `MATRIX_OUTPUT` the UMI confusion matrix; an index beside the input, as Picard queries it; a chain tap; Picard marks it experimental) | | `collect_independent_replicate_metrics()` |
+| ConvertHaplotypeDatabaseToVcf (a haplotype map, text or VCF form, written as Picard's VCF form against `REFERENCE_SEQUENCE`: one record per SNP, ALT the allele that matches the reference, blocks of two SNPs or more phased with `PS`; an `.idx` beside a `.vcf` (from the reference's `.dict`), a `.tbi` beside a `.vcf.gz`; a `.bcf` refused; not a chain step) | | `convert_haplotype_database_to_vcf()` |
+| LiftOverHaplotypeMap (a haplotype map, text or VCF form, lifted SNP by SNP through a UCSC chain file onto the dictionary of `SEQUENCE_DICTIONARY` and written as the text form: alleles, MAF and panels kept, each block's anchor its lowest lifted SNP; a `.gz` name written block-compressed; exit 101 once `OUTPUT` is written when a SNP did not lift; not a chain step) | | `lift_over_haplotype_map()` |
+| CheckFingerprint (the identity check of a SAM, BAM or CRAM, read group by read group, or of one VCF sample, against the expected sample of `GENOTYPES` over the haplotype blocks of `HAPLOTYPE_MAP`: `FingerprintingSummaryMetrics` with the LOD of the expected sample and `FingerprintingDetailMetrics` per block, under the prefix `OUTPUT` or `SUMMARY_OUTPUT` and `DETAIL_OUTPUT`; exit 1 with no file when the expected sample is missing, 2 after both files when every LOD is 0; a chain tap whose exit code is the chain's) | | `check_fingerprint()` |
+| CrosscheckFingerprints (the identity crosscheck of every read group of SAM, BAM and CRAM files and every sample of VCFs over the haplotype blocks of `HAPLOTYPE_MAP`, grouped by `CROSSCHECK_BY` (`READGROUP`, `LIBRARY`, `SAMPLE`, `FILE`): one `CrosscheckMetric` row per pair with the LOD and the two tumor-aware LODs, against `SECOND_INPUT` by sample or all against all, the LODs as a matrix in `MATRIX_OUTPUT`; exit 1 with no file when every LOD is 0, 1 after the files when a pair did not relate as expected; a chain tap on one BAM stream) | | `crosscheck_fingerprints()` |
+| CrosscheckReadGroupFingerprints (Picard's deprecated subclass of CrosscheckFingerprints: read groups crosschecked by default; with `CROSSCHECK_SAMPLES` or `CROSSCHECK_LIBRARIES` the sample or library LOD matrix is the `OUTPUT` file and no metrics file is written; `EXPECT_ALL_READ_GROUPS_TO_MATCH`; refuses `CROSSCHECK_BY`, `MATRIX_OUTPUT` and `SECOND_INPUT`; a chain tap on one BAM stream) | | `crosscheck_read_group_fingerprints()` |
+| ClusterCrosscheckMetrics (the groups of a CrosscheckFingerprints metrics file clustered by the pairs with `LOD_SCORE` above `LOD_THRESHOLD`: every input row whose two groups share a cluster, with `CLUSTER` and `CLUSTER_SIZE`, in Picard's order; `OUTPUT` required; not a chain step) | | `cluster_crosscheck_metrics()` |
+| ExtractFingerprint (the fingerprint of the one sample of a SAM, BAM or CRAM over the haplotype blocks of `HAPLOTYPE_MAP` as a VCF: one record per block (every SNP with `EXTRACT_NON_REPRESENTATIVES_TOO`) with `AD`, `DP` and `PL`, the contaminated person's genotype likelihoods at the contamination `CONTAMINATION` (the contaminant's with `EXTRACT_CONTAMINATION`); at most `LOCUS_MAX_READS` bases per locus drawn from `java.util.Random(42)` as Picard draws them; an `.idx` beside a `.vcf`, a `.tbi` beside a `.vcf.gz`; the writer failures Picard logs and exits 0 on refused before the read; a chain tap on a BAM stream that needs the chain's `-R`) | | `extract_fingerprint()` |
+| IdentifyContaminant (ExtractFingerprint for the contaminant: `EXTRACT_CONTAMINATED` in place of `EXTRACT_CONTAMINATION`, `LOCUS_MAX_READS` 200, sample `<SM>-contaminant`; a CRAM `INPUT` refused, where Picard fails without its reference; a chain tap on a BAM stream that needs the chain's `-R`) | | `identify_contaminant()` |
+| CalculateFingerprintMetrics (statistics of each fingerprint on its own over the haplotype blocks of `HAPLOTYPE_MAP`, grouped by `CALCULATE_BY` (`READGROUP`, `LIBRARY`, `SAMPLE`, `FILE`): one `FingerprintMetrics` row per group with the genotype counts against the map's expectation as chi-squared p-values and cross entropies, `LOD_SELF_CHECK` and `DISCRIMINATORY_POWER` from 100 permutations drawn from `MersenneTwister(42)` as Picard draws them; SAM, BAM and VCF inputs, a CRAM refused; a chain tap on one BAM stream) | | `calculate_fingerprint_metrics()` |
 | the first four in one pass | | `collect()` |
 | CRAM input (3.0, 3.1) for every tool above that reads a BAM, with `R=` the reference | | `reference_sequence=` |
 | CRAM output (3.0) for an `OUTPUT` ending in `.cram`, with `R=` the reference: SortSam, MarkDuplicates, the record-editing tools that rewrite their records, and the chain `write` step with `-R` | | `reference_sequence=` |
@@ -285,6 +387,9 @@ the sizes and a Chrome recipe for a build without the feature.
 Levels are `METRIC_ACCUMULATION_LEVEL`: `ALL_READS`, `SAMPLE`, `LIBRARY`, `READ_GROUP`.
 A CRAM is told by its magic bytes, not its name, and gives the same files as the BAM of the
 same data: `bammetrics CollectQualityYieldMetrics I=sample.cram O=out.txt R=ref.fa`.
+A BCF 2.1 is told the same way: every VCF tool reads one, and every tool that writes a VCF
+writes a BCF for an `OUTPUT` ending `.bcf`, byte for byte Picard's. `MakeVcfSampleNameMap`
+fails on a BCF, and a BCF 2.2 or a BGZF BCF (bcftools output) fails, as in Picard.
 The capture tools complete only when at most the last unit in file order has a counted
 base, as Picard 3.5.0 does; see KNOWN_DIFFERENCES.md.
 Every tool also has a Python function named after the Picard class in snake case, taking
@@ -324,6 +429,7 @@ crates/verdict, crates/report   presets and verdicts; the HTML pages and the ind
 crates/formats   one typed table per metrics class; JSON, CSV, Markdown, JUnit, MultiQC, Parquet, XLSX, DOCX, SQL
 crates/cli    the bammetrics command
 crates/py     the bammetrics Python module (PyO3)
+crates/embed  libbammetrics, the C library (JSON in, JSON out; C and C++ headers)
 tests/        concordance/ (Picard harness), harness/ (tests of that harness), corpus/ (generator), python/, data/
 tools/        spec_agent.py: a Picard tool's --help option table as a starting spec
 deny.toml     cargo-deny configuration (make deny)

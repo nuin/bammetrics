@@ -6,7 +6,7 @@ CORPUS := tests/corpus/out
 
 .PHONY: all test lint release corpus reference-metrics concordance golden golden-update budgets a11y python-test wheel wheel-check clean-corpus bench-bam bench bench-wgs fuzz picard-fields
 .PHONY: harness-test deny deflater-spike
-.PHONY: memgate
+.PHONY: memgate wrappers-check fork-check
 
 all: test lint concordance
 
@@ -109,16 +109,23 @@ python-test: corpus release
 wheel:
 	.venv/bin/maturin build --release
 
+# tests/python/test_fork.py on this machine, then in the Python images on linux/arm64
+# (scripts/fork-check-linux.sh: needs docker, zig and .venv/bin/maturin).
+fork-check:
+	.venv/bin/pytest tests/python/test_fork.py -q
+	scripts/fork-check-linux.sh
+
 # The wheel as a user installs it: maturin build, a fresh venv with only the
 # wheel and pytest, an import that must resolve inside that venv, then the
 # tests that compare bammetrics.pyi with dir(bammetrics) both ways, and the
 # stub the wheel ships against bammetrics.pyi, then mypy over the stub and the
 # calls in tests/python/stub_types.py. Catches a stale wheel or stub.
 WHEEL_CHECK := target/wheel-check
+PYTHON ?= python3
 wheel-check:
 	rm -rf $(WHEEL_CHECK)
-	.venv/bin/maturin build --release -i python3 --out $(WHEEL_CHECK)/dist
-	python3 -m venv $(WHEEL_CHECK)/venv
+	.venv/bin/maturin build --release -i $(PYTHON) --out $(WHEEL_CHECK)/dist
+	$(PYTHON) -m venv $(WHEEL_CHECK)/venv
 	$(WHEEL_CHECK)/venv/bin/pip install -q pytest mypy $(WHEEL_CHECK)/dist/*.whl
 	$(WHEEL_CHECK)/venv/bin/mypy --cache-dir=$(WHEEL_CHECK)/mypy-cache bammetrics.pyi tests/python/stub_types.py
 	cd $(WHEEL_CHECK) && venv/bin/python -c "import bammetrics, sys; f = bammetrics.__file__; \
@@ -165,4 +172,55 @@ deflater-spike: release
 # MEMGATE_ARGS="--out-root DIR --markdown" passes further options.
 TIER ?= fixture
 memgate: release
+	cargo build --release -p bammetrics-core --example validate_sam
 	python3 benches/memgate.py --tier $(TIER) $(MEMGATE_ARGS)
+
+# integrations/tools.json is the release binary's `tools --format json` (the commit
+# field aside); the wrappers regenerate from it with no diff. See integrations/README.md.
+wrappers-check: release
+	python3 tools/gen_wrappers.py --check-listing target/release/bammetrics
+	python3 tools/gen_wrappers.py --check
+
+# The C header of bammetrics-embed (crates/embed/include/bammetrics.h) from
+# the source with cbindgen 0.29.4, installed under target/tools when absent
+# (cbindgen is MPL-2.0: a tool, never a dependency). The file is committed.
+CBINDGEN := target/tools/bin/cbindgen
+.PHONY: header embed-check embed-gnu
+header:
+	@[ "`$(CBINDGEN) --version 2>/dev/null`" = "cbindgen 0.29.4" ] || cargo install --locked cbindgen@0.29.4 --root target/tools
+	$(CBINDGEN) --config crates/embed/cbindgen.toml --output crates/embed/include/bammetrics.h crates/embed
+
+# The header equals the source, then the C and C++ programs against the
+# static library (crates/embed/tests/c_programs.rs).
+embed-check: header
+	git diff --exit-code crates/embed/include/bammetrics.h
+	cargo test --release -p bammetrics-embed --test c_programs
+
+# The glibc libraries of bammetrics-embed for Linux (scripts/embed-gnu.sh, zig as the linker,
+# glibc 2.17): target/embed/<triple>/libbammetrics.so and libbammetrics.a for both gnu triples.
+embed-gnu:
+	scripts/embed-gnu.sh
+
+# The five language bindings under bindings/ (docs/embedding.md), each built and tested on
+# this host, then on linux/arm64 in Docker (images pinned in scripts/release.env). Nothing
+# is published. Local gates only: none runs in .github/workflows/ci.yml.
+.PHONY: embed-release embed-go embed-java embed-nim embed-r embed-elixir embed-langs
+embed-release:
+	cargo build --release --locked -p bammetrics-cli -p bammetrics-embed
+
+embed-go: embed-release
+	BAMMETRICS_PREBUILT=1 scripts/embed-go.sh
+
+embed-java: embed-release embed-gnu
+	scripts/embed-java.sh
+
+embed-nim: embed-release
+	scripts/embed-nim.sh
+
+embed-r: embed-release
+	scripts/embed-r.sh
+
+embed-elixir: embed-release
+	scripts/embed-elixir.sh
+
+embed-langs: embed-go embed-java embed-nim embed-r embed-elixir

@@ -504,6 +504,18 @@ impl RawRecord {
         name.strip_suffix(&[0]).unwrap_or(name)
     }
 
+    /// htsjdk `setReadName`: every other field stays.
+    pub fn set_name(&mut self, name: &[u8]) -> io::Result<()> {
+        let length =
+            u8::try_from(name.len() + 1).map_err(|_| invalid("read name over 254 bytes"))?;
+        let old = usize::from(self.buf[8]);
+        let mut bytes = name.to_vec();
+        bytes.push(0);
+        self.buf.splice(FIXED..FIXED + old, bytes);
+        self.buf[8] = length;
+        Ok(())
+    }
+
     fn cigar_start(&self) -> usize {
         FIXED + usize::from(self.buf[8])
     }

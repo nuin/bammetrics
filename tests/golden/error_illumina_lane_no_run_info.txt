@@ -1,0 +1,10 @@
+## argv
+CollectIlluminaLaneMetrics
+RUN_DIRECTORY=tests/data/illumina/25T8B25T
+OUTPUT_DIRECTORY=OUT
+O=x
+## exit
+1
+## stdout
+## stderr
+bammetrics: Cannot read non-existent file: file://ROOT/tests/data/illumina/25T8B25T/RunInfo.xml

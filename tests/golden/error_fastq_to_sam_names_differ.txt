@@ -1,0 +1,11 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/pair_1.fastq
+F2=tests/data/fastq/names_differ_2.fastq
+O=OUT/u.bam
+SM=s1
+## exit
+1
+## stdout
+## stderr
+bammetrics: In paired mode, read name 1 (M1:7:FC1:1:1102:1000:2000) does not match read name 2 (renamed)

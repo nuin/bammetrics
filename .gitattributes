@@ -1,0 +1,4 @@
+# Left out of `git archive`, so out of the release source tarball: plans that name
+# the author's checkout, and a CRAM fixture whose @SQ UR field names the build host.
+docs/superpowers export-ignore
+tests/data/doctor/ref.cram export-ignore

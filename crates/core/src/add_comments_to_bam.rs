@@ -50,6 +50,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `COMMENT`, each as the text after `@CO` and a tab.

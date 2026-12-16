@@ -1,0 +1,130 @@
+## argv
+chain
+/tmp/bammetrics-golden-crosscheck/p0.bam
+-o
+OUT/c
++
+calculate-fingerprint
+-H
+tests/data/fingerprint/map.haplotype_map.txt
++
+insert-size
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: 2 steps finished, 2 files written
+## file c.fingerprint_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CalculateFingerprintMetrics INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam OUTPUT=OUT/c.fingerprint_metrics HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.FingerprintMetrics
+SAMPLE_ALIAS	SOURCE	INFO	HAPLOTYPES	HAPLOTYPES_WITH_EVIDENCE	DEFINITE_GENOTYPES	NUM_HOM_ALLELE1	NUM_HOM_ALLELE2	NUM_HOM_ANY	NUM_HET	EXPECTED_HOM_ALLELE1	EXPECTED_HOM_ALLELE2	EXPECTED_HET	CHI_SQUARED_PVALUE	LOG10_CHI_SQUARED_PVALUE	CROSS_ENTROPY_LOD	HET_CHI_SQUARED_PVALUE	LOG10_HET_CHI_SQUARED_PVALUE	HET_CROSS_ENTROPY_LOD	HOM_CHI_SQUARED_PVALUE	LOG10_HOM_CHI_SQUARED_PVALUE	HOM_CROSS_ENTROPY_LOD	LOD_SELF_CHECK	DISCRIMINATORY_POWER
+P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC1.2	12	12	5	7	1	4	4	5.777257	1.338971	4.883772	0.777038	-0.109558	0.021859	0.603543	-0.219292	0.021328	0.647629	-0.188674	0.000766	3.985803	30.470182
+P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC1.1.ACGT	12	12	5	6	1	4	4	5.777257	1.338971	4.883772	0.910947	-0.040507	0.006835	0.603543	-0.219292	0.005966	0.759105	-0.119698	0.001345	3.67782	31.709034
+
+
+## file c.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectInsertSizeMetrics INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam OUTPUT=OUT/c.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.InsertSizeMetrics
+MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MAX_INSERT_SIZE	MEAN_INSERT_SIZE	STANDARD_DEVIATION	READ_PAIRS	PAIR_ORIENTATION	WIDTH_OF_10_PERCENT	WIDTH_OF_20_PERCENT	WIDTH_OF_30_PERCENT	WIDTH_OF_40_PERCENT	WIDTH_OF_50_PERCENT	WIDTH_OF_60_PERCENT	WIDTH_OF_70_PERCENT	WIDTH_OF_80_PERCENT	WIDTH_OF_90_PERCENT	WIDTH_OF_95_PERCENT	WIDTH_OF_99_PERCENT	SAMPLE	LIBRARY	READ_GROUP
+167	128	27	120	220	168.071038	30.592148	183	FR	11	23	35	45	55	65	75	85	93	101	105			
+
+## HISTOGRAM	java.lang.Integer
+insert_size	All_Reads.fr_count
+120	2
+121	1
+122	4
+123	3
+124	2
+125	3
+126	1
+127	1
+128	5
+129	1
+130	1
+131	3
+132	2
+133	3
+135	3
+136	2
+138	4
+139	2
+140	3
+141	4
+142	1
+143	2
+144	2
+145	2
+146	3
+147	1
+148	2
+149	1
+150	1
+151	2
+152	2
+153	2
+155	1
+156	2
+157	2
+158	1
+159	1
+160	1
+161	2
+162	2
+163	4
+164	2
+166	2
+167	2
+168	2
+170	1
+171	3
+172	1
+173	2
+174	2
+175	1
+176	2
+177	2
+178	2
+179	1
+180	1
+181	1
+182	2
+184	3
+185	3
+186	2
+187	3
+189	4
+190	1
+191	1
+192	1
+193	1
+195	3
+196	2
+197	2
+199	1
+200	3
+201	3
+202	3
+204	2
+205	2
+206	2
+207	1
+208	1
+209	1
+210	1
+211	2
+213	3
+214	2
+216	4
+217	1
+218	4
+219	4
+220	1
+

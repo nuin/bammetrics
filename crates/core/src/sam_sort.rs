@@ -25,7 +25,8 @@ use crate::bam_raw::RawRecord;
 use crate::error::{Error, Result};
 use crate::header_merge::{HeaderTag, set_header_tag};
 use crate::sam_order::{
-    DuplicateKey, Libraries, Order, QuerynameKey, Scoring, coordinate_order, hit_index,
+    DuplicateKey, Libraries, Order, QuerynameKey, Scoring, ScoringStrategy, coordinate_order,
+    hit_index,
 };
 use crate::spill::{
     SortStats, Sorted, Sorter, Spill, TempDir, get_u64, need_bytes, need_i64, need_u64, put_bytes,
@@ -72,10 +73,25 @@ impl Keyed {
     /// while it reads the key: an `HI` that is no number, a paired record
     /// with a mapped mate and no `MC` under `duplicate`.
     pub fn new(record: RawRecord, order: Order, libraries: &Libraries) -> Result<Self> {
+        Self::scored(
+            record,
+            order,
+            libraries,
+            ScoringStrategy::TotalMappedReferenceLength,
+        )
+    }
+
+    /// [`Keyed::new`] with the duplicate order's score by `strategy`.
+    pub fn scored(
+        record: RawRecord,
+        order: Order,
+        libraries: &Libraries,
+        strategy: ScoringStrategy,
+    ) -> Result<Self> {
         let (hit, duplicate) = match order {
             Order::Queryname => (hit_index(&record)?, None),
             Order::Duplicate => {
-                let key = DuplicateKey::of(&record, libraries)?.into_owned();
+                let key = DuplicateKey::of_scored(&record, libraries, strategy)?.into_owned();
                 (None, Some(Box::new(key)))
             }
             Order::Coordinate | Order::Unsorted => (None, None),
@@ -86,6 +102,13 @@ impl Keyed {
             hit,
             duplicate,
         })
+    }
+
+    /// The record and its key, for a duplicate sort; `None` for another
+    /// order.
+    pub fn into_duplicate(self) -> Option<(RawRecord, DuplicateKey<'static>)> {
+        let key = self.duplicate?;
+        Some((self.record, *key))
     }
 
     fn queryname_key(&self) -> QuerynameKey<'_> {
@@ -280,6 +303,9 @@ pub struct RecordSorter<'d> {
     order: Order,
     libraries: Libraries,
     sorter: Sorter<'d, Keyed>,
+    /// The duplicate order's scoring; `None` for `SortSam`'s
+    /// `TOTAL_MAPPED_REFERENCE_LENGTH` with its failure words.
+    strategy: Option<ScoringStrategy>,
 }
 
 impl<'d> RecordSorter<'d> {
@@ -296,12 +322,35 @@ impl<'d> RecordSorter<'d> {
             sorter: Sorter::new(dir, "sort", limits.records)
                 .byte_limit(limits.bytes)
                 .compressed(SPILL_LEVEL, limits.threads),
+            strategy: None,
+        }
+    }
+
+    /// A duplicate-order sort scored by `strategy`, as
+    /// `SimpleMarkDuplicatesWithMateCigar` sorts: a record htsjdk cannot
+    /// score fails naming the strategy.
+    pub fn scored(
+        header: &sam::Header,
+        dir: &'d TempDir,
+        limits: Limits,
+        strategy: ScoringStrategy,
+    ) -> Self {
+        Self {
+            strategy: Some(strategy),
+            ..Self::new(Order::Duplicate, header, dir, limits)
         }
     }
 
     pub fn push(&mut self, record: RawRecord) -> Result<()> {
-        self.sorter
-            .push(Keyed::new(record, self.order, &self.libraries)?)
+        let strategy = self
+            .strategy
+            .unwrap_or(ScoringStrategy::TotalMappedReferenceLength);
+        self.sorter.push(Keyed::scored(
+            record,
+            self.order,
+            &self.libraries,
+            strategy,
+        )?)
     }
 
     pub fn stats(&self) -> SortStats {
@@ -311,7 +360,10 @@ impl<'d> RecordSorter<'d> {
     /// Every record in order, and what the sort did.
     pub fn finish(self) -> Result<(SortedRecords<'d>, SortStats)> {
         let (sorted, stats) = self.sorter.finish_with_stats()?;
-        let scoring = Scoring::default();
+        let scoring = match self.strategy {
+            Some(_) => Scoring::naming_strategy(),
+            None => Scoring::default(),
+        };
         Ok((SortedRecords { sorted, scoring }, stats))
     }
 }
@@ -325,13 +377,18 @@ pub struct SortedRecords<'d> {
 
 impl SortedRecords<'_> {
     pub fn next_record(&mut self) -> Result<Option<RawRecord>> {
+        Ok(self.next_keyed()?.map(|keyed| keyed.record))
+    }
+
+    /// The next record with its key.
+    pub fn next_keyed(&mut self) -> Result<Option<Keyed>> {
         let Some(keyed) = self.sorted.next_item()? else {
             return Ok(None);
         };
         if let Some(key) = &keyed.duplicate {
             self.scoring.next(key)?;
         }
-        Ok(Some(keyed.record))
+        Ok(Some(keyed))
     }
 }
 

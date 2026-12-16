@@ -1,0 +1,11 @@
+## argv
+ExtractSequences
+INTERVAL_LIST=tests/data/extract_sequences_short_dict.interval_list
+R=tests/data/n_runs.fa
+O=OUT/e.fa
+## exit
+1
+## stdout
+## stderr
+bammetrics: picard.PicardException: Sequence dictionary for (ROOT/tests/data/extract_sequences_short_dict.interval_list) does not match sequence dictionary for (ROOT/tests/data/n_runs.fa)
+Caused by: Sequence dictionaries are not the same size (1, 3)

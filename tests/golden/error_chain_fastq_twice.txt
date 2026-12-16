@@ -1,0 +1,19 @@
+## argv
+chain
+tests/data/fastq/single.fastq
+-o
+OUT/q
++
+fastq-to-sam
+--sample-name
+s1
++
+fastq-to-sam
+--sample-name
+s1
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 2 (fastq-to-sam): FastqToSam reads the chain's FASTQ source, so it is step 1 and comes once
+  bammetrics chain R1.fastq fastq-to-sam --fastq2 R2.fastq --sample-name S + STEP ...

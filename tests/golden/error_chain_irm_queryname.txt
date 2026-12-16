@@ -1,0 +1,20 @@
+## argv
+chain
+tests/data/replicates/sets.bam
+-o
+OUT/s
++
+sort-sam
+--sort-order
+queryname
++
+independent-replicate
+--vcf
+tests/data/replicates/sets.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics chain: step 1 (sort-sam): 62 records in, 62 out, 0 changed
+bammetrics chain: step 2 (independent-replicate): failed alone: CollectIndependentReplicateMetrics reads a coordinate-sorted stream: Picard queries it through an index, and this stream's header says the sort order is queryname
+bammetrics chain: 1 of 2 steps finished, 1 failed; 0 files written

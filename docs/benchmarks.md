@@ -1057,6 +1057,205 @@ Of the rows of earlier waves at 0.34.0, `mark-duplicates slice` peaks at 665.0 /
 1,978.1 / 3072, `rrbs exome` at 532.5 / 1024, `chain short form resumed slice` at 676.3 /
 2048 and `chain write cram exome` at 418.1 / 1024.
 
+Wave W25 rows (0.42.0, 2026-12-07, one run each, the fuzz of the same wave running beside
+the scale rows, so the seconds are an upper bound; `make memgate` fixture limits are 8
+times the measured peak, scale limits 1.5 times the measured peak and spill rounded up to
+64 MiB). The three scale rows read the chr20 to 22 exome slice after `samtools fixmate
+-m`, 8,421,967 records and 645 MB, with an `RX` on every record and the 23,266 records
+that have a mapped mate and no `MC` dropped (`benches/make_umi_slice.py`; the commands
+are in the comment above the rows in `benches/memgate.toml`; the file stays under
+`~/data/bammetrics-scale/waves/w25/`). These are the first scale rows of the W24 tools
+(D398 had none):
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB / limit |
+|---|---|---|---:|---:|
+| `umi-aware-mark-duplicates-with-mate-cigar` | fixture | 10.7 / 96 | 0.01 | |
+| `umi-aware-mark-duplicates-with-mate-cigar` `--max-records-in-ram 5` | fixture | 12.6 / 128 | 0.01 | 0.0 / 1 |
+| `umi-aware-mark-duplicates-with-mate-cigar` 40,000 records, 5,000 in memory | fixture | 32.6 / 320 | 0.35 | 0.0 |
+| `chain umi-aware-mark-duplicates-with-mate-cigar insert-size` | fixture | 10.7 / 96 | 0.04 | |
+| `independent-replicate` | fixture | 9.4 / 96 | 0.01 | |
+| `mark-duplicates-with-mate-cigar slice` | scale | 51.4 / 128 | 14.65 | 0.0 |
+| `simple-mark-duplicates-with-mate-cigar slice` | scale | 411.3 / 640 | 32.89 | 1,383.1 / 2,080 |
+| `umi-aware-mark-duplicates-with-mate-cigar slice` | scale | 414.1 / 640 | 53.43 | 1,381.7 / 2,080 |
+
+The two Simple-based tools hold two duplicate-order sorts of 500,000 records, so they
+peak at 411 and 414 MiB and spill 1.4 GB; the UMI graph adds 3 MiB and 20 s over Simple.
+`mark-duplicates-with-mate-cigar` peaks at 51 MiB and writes no spill file.
+
+Wave W26 rows (0.43.0, 2026-12-08, three runs each, the largest peak shown; fixture limits
+are 8 times the peak, rounded up to a multiple of 32 MiB; no scale row, R8). The first five
+rows read `tests/data/fingerprint` (a haplotype map of 25 SNPs, P0's BAM, the people VCFs).
+The last row writes a 100,000-SNP map and P0's genotypes over every SNP
+(`tests/data/make_fingerprint_fixtures.py --map-only 100000`) and checks the BAM against
+them: the map and the genotypes stay in memory (about 1.4 KB per SNP), the read pass adds
+nothing that grows with the BAM. The generator itself peaks at 121 MiB, which `/usr/bin/time`
+counts in the `sh -c` row, so the row's measured 147 MiB is the larger of the two
+processes; `check-fingerprint` alone peaks at 145 MiB:
+
+| command | tier | peak RSS MiB / limit | wall s |
+|---|---|---|---:|
+| `check-fingerprint` | fixture | 10.2 / 96 | 0.01 |
+| `check-fingerprint` (VCF input, `--observed-sample-alias`) | fixture | 9.1 / 96 | 0.00 |
+| `chain check-fingerprint insert-size` | fixture | 11.2 / 96 | 0.04 |
+| `convert-haplotype-database-to-vcf` | fixture | 9.7 / 96 | 0.01 |
+| `lift-over-haplotype-map` | fixture | 8.6 / 96 | 0.01 |
+| `check-fingerprint` 100,000-SNP map | fixture | 147.0 / 1,184 | 1.06 |
+
+Wave W27 rows (0.44.0, 2026-12-09, three runs each, the largest peak shown; limits are 8
+times the peak, rounded up to a multiple of 32 MiB; no scale row, R8 and R30). The first
+four and the last row read `tests/data/fingerprint`: `rg20.bam` holds 20 read groups in 4
+libraries (400 pairs by read group). The 100,000-SNP row fingerprints the 20 read groups
+over the map of the W26 row, so it holds 20 fingerprints of 100,000 blocks each (about
+12 s of matching, 243 MiB; `--num-threads` changes nothing in the output and the peak
+follows the files in flight, one here). The cluster row writes 10,000 rows (100 groups,
+every pair) with `crosscheck_inputs.big_rows` and clusters them: the three maps of the
+union-find and the cluster row sets:
+
+| command | tier | peak RSS MiB / limit | wall s |
+|---|---|---|---:|
+| `crosscheck-fingerprints rg20.bam` (with `--matrix-output`) | fixture | 11.3 / 96 | 0.03 |
+| `crosscheck-fingerprints` four BAMs, `--crosscheck-by LIBRARY --num-threads 4` | fixture | 11.6 / 96 | 0.02 |
+| `crosscheck-fingerprints rg20.bam` 100,000-SNP map | fixture | 242.8 / 1,952 | 12.24 |
+| `crosscheck-read-group-fingerprints rg20.bam` | fixture | 11.1 / 96 | 0.02 |
+| `cluster-crosscheck` 10,000 rows | fixture | 28.8 / 256 | 0.13 |
+| `chain crosscheck-fingerprints insert-size` | fixture | 12.6 / 96 | 0.02 |
+
+Wave W28 rows (0.45.0, 2026-12-09, three runs each through `benches/memgate.py`, the largest
+peak shown; limits are 8 times the peak, rounded up to a multiple of 32 MiB; no scale row,
+R8 and R29). The rows read `tests/data/fingerprint` (`p0.bam`, `deep.bam` with 60 to 250
+reads per locus, `mix_rate.bam`, `rg20.bam`, `people.vcf`). The two 100,000-SNP rows write
+the map of the W26 row: `extract-fingerprint` writes 100,000 blocks to a VCF (the map, the
+blocks and the 1.8 MB VCF in memory, 0.9 s), `calculate-fingerprint` with
+`--calculate-by SAMPLE` merges the 20 read groups of `rg20.bam` into one fingerprint and
+runs its 100 permutations over the 100,000 blocks (2.7 s, far under the 60 s a row may
+take, so no limit was raised for time). The sampling draws of `--locus-max-reads` add no
+memory: one `java.util.Random` per run:
+
+| command | tier | peak RSS MiB / limit | wall s |
+|---|---|---|---:|
+| `extract-fingerprint p0.bam` | fixture | 11.2 / 96 | 0.01 |
+| `extract-fingerprint deep.bam` | fixture | 11.9 / 96 | 0.01 |
+| `extract-fingerprint p0.bam` 100,000-SNP map | fixture | 123.5 / 992 | 0.91 |
+| `identify-contaminant mix_rate.bam` | fixture | 11.4 / 96 | 0.01 |
+| `calculate-fingerprint rg20.bam` | fixture | 10.3 / 96 | 0.03 |
+| `calculate-fingerprint people.vcf` | fixture | 9.1 / 96 | 0.01 |
+| `calculate-fingerprint rg20.bam` 100,000-SNP map, `--calculate-by SAMPLE` | fixture | 311.1 / 2,496 | 2.71 |
+| `chain extract-fingerprint insert-size` | fixture | 12.1 / 128 | 0.01 |
+
+Wave W29 rows (0.46.0, 2026-12-10, `ValidateSamFile` part 1, four runs each through
+`benches/memgate.py`, the largest peak shown; no scale row, R10). Each row runs
+`tests/data/make_validate_sam_fixtures.py --many 200000` and the core example
+`validate_sam` (`MODE=SUMMARY`) in one shell, so the Python generator is in the peak (135
+to 154 MiB). The example alone, three runs under `/usr/bin/time -l`: `many_unsorted.bam`
+29.3 MiB in 0.20 s, `many_coordinate.bam` 38.0 MiB in 0.27 s. Each limit is 8 times the
+example's own peak, rounded up (256 and 320 MiB), not 8 times the shell's, which would
+leave the example no gate. Both files give 100,000 `MATE_NOT_FOUND` and exit 2; the
+unsorted file keeps the pending mates in one `HashMap`, the coordinate file spills them
+into 4 to 5 files of the `validate-sam` temporary directory (3.7 MiB sampled):
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `validate-sam example many unsorted fixture` | fixture | 145.2 / 256 | 2.55 | |
+| `validate-sam example many coordinate fixture` | fixture | 154.0 / 320 | 2.44 | 3.7 |
+
+Wave W30 rows (0.47.0, 2026-12-10, `ValidateSamFile` part 2, three runs through
+`benches/memgate.py`, the largest peak shown; no scale row). The row runs
+`tests/data/make_validate_sam_fixtures.py --many 200000` and the core example
+`validate_sam` (`MODE=SUMMARY`) on `many_unsorted.sam`, the 200,000 records of the W29
+unsorted row as SAM text, in one shell, so the Python generator is in the peak (173.0 to
+181.2 MiB). The example alone, three runs under `/usr/bin/time -l`: 28.9, 28.1 and 28.8 MiB
+in 0.21 s, the same 28.9 MiB peak and report as `many_unsorted.bam` (the text reader holds
+one line, the pending mates sit in one `HashMap` as for the BAM). The limit is 8 times the
+example's peak (231.5 MiB) rounded up to 256 MiB. The report is the BAM's: 100,000
+`MATE_NOT_FOUND`, exit 2.
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `validate-sam example many sam text fixture` | fixture | 181.2 / 256 | 3.18 | |
+
+Wave W31 rows (0.48.0, 2026-12-10, `ValidateSamFile` part 3, two runs through
+`benches/memgate.py`, the largest peak shown; no scale row). The row writes
+`many_coordinate.bam` with `tests/data/make_validate_sam_fixtures.py --many 200000`, indexes
+it with `samtools index` and runs the core example `validate_sam` (`MODE=SUMMARY`) with the
+index beside it, in one shell, so the Python generator is in the peak (170.9 and 171.0 MiB).
+The example alone, three runs under `/usr/bin/time -l`: 38.1, 38.5 and 38.8 MiB in 0.36 s,
+against 38.0 MiB without the index: the `.bai` of 200,000 records is read whole (a few
+hundred KiB) and each chunk is decoded one record at a time, so the exhaustive check adds
+under 1 MiB. The limit is 8 times the example's peak (310.4 MiB) rounded up to 320 MiB. The
+report is the unindexed row's: 100,000 `MATE_NOT_FOUND`, exit 2, with no index line (the
+index is clean); the mate map spills 1.6 to 2.6 MiB into `{out}/tmp`.
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `validate-sam example many coordinate indexed fixture` | fixture | 171.0 / 320 | 3.22 | 2.6 |
+
+Wave W33 rows (0.50.0, 2026-12-11, `CollectSamErrorMetrics` as tool 115, three runs
+through `benches/memgate.py`, the largest peak shown). The fixture row runs the Picard face
+with the 26 default directives on `tests/data/oxog.bam` (120 records) against
+`tests/data/validate_sam/w31/ref_100k.fa`, which has its `.dict`: 9.6 to 9.8 MiB in 0.04 s;
+the limit is 8 times the peak, rounded up to 80 MiB. The scale row runs the verb with the
+same 26 defaults on the exome slice of `tests/data/make_exome.py` (18,898 records on 500 kb),
+copied with its reference to `~/data/bammetrics-scale/waves/w33/exome`: a generated input,
+small for the tier, skipped when absent. 13.2 to 13.3 MiB in 3.6 s; the limit is 8 times the
+largest peak measured under `/usr/bin/time -l` (13.5 MiB), rounded up to 112 MiB, and 15 s.
+The locus walk holds one pileup window and the strata of each directive; the peak follows
+the number of distinct keys more than the input size (probably; one input measured).
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `sam-error defaults fixture` | fixture | 9.8 / 80 | 0.04 | |
+| `sam-error exome slice` | scale | 13.3 / 112 | 3.57 | |
+
+Wave W34 adds two fixture rows, no scale row. `bait-designer fixture` runs the Picard face on
+`tests/data/bait_designer` (the soft-masked reference, its targets, the default pool size):
+8.30, 8.38 and 8.30 MiB in 0.07 s over three runs. `quality-yield-flow fixture` runs the verb
+on `tests/data/flow/flow.bam` with `--include-bq-histogram`: 9.27, 9.25 and 9.20 MiB in
+0.02 s. The limit is 8 times the largest peak, rounded up (67.0 to 68 MiB, 74.2 to 76 MiB).
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `bait-designer fixture` | fixture | 8.4 / 68 | 0.07 | |
+| `quality-yield-flow fixture` | fixture | 9.3 / 76 | 0.02 | |
+
+Wave W35 adds three fixture rows and two scale rows for the run-folder tools.
+`illumina-lane fixture` reads `tests/data/illumina/tileRuns/H7BATADXX` with `76T8B76T`
+(8.73, 8.75 and 8.66 MiB in 0.01 s), `check-illumina-directory fixture` checks lane 1 of
+`25T8B8B25T_hiseqx` (9.61, 9.61 and 9.58 MiB in 0.02 s), and `hi-seq-x-pf-fail fixture` writes
+both files of the same folder at `--prob-explicit-reads 1` (10.48, 10.53 and 10.53 MiB in
+0.02 s). The scale rows read copies under `~/data/bammetrics-scale/waves/w35`: Picard's
+`151T8B8B151T_cbcl` test folder, whose `s.locs` holds 32.7 MB, checked with `1S1T` (104.19,
+104.17 and 104.20 MiB in 0.15 s), and the nf-core NovaSeq run `200624_A00834_0183_BHMTFYDRXX`,
+3,405,706 CBCL clusters on one tile, through `hi-seq-x-pf-fail --lane 1` (235.25, 232.56 and
+233.30 MiB in 0.62 s). Both scale peaks follow `s.locs`, which is read whole (16 bytes per
+position), and the CBCL tile, which is held inflated. Each limit is 8 times the largest peak,
+rounded up to a multiple of 4 MiB; a scale row gets 10 s.
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `illumina-lane fixture` | fixture | 8.8 / 72 | 0.01 | |
+| `check-illumina-directory fixture` | fixture | 9.6 / 80 | 0.02 | |
+| `hi-seq-x-pf-fail fixture` | fixture | 10.5 / 88 | 0.02 | |
+| `check-illumina-directory cbcl scale` | scale | 104.2 / 836 | 0.15 | |
+| `hi-seq-x-pf-fail novaseq scale` | scale | 235.3 / 1884 | 0.62 | |
+
+Wave W36 adds two fixture rows and two scale rows for the barcode tools.
+`extract-illumina-barcodes fixture` matches `25T8B25T` against Picard's `barcodeData.1` and
+writes its three tile files into `{out}` (10.55, 10.48 and 10.50 MiB in 0.04 s);
+`illumina-basecalling fixture` reads `CollectIlluminaBasecallingMetrics/25T8B25T` with that list
+as `--input` (9.88, 9.83 and 9.84 MiB in 0.01 s). The scale rows read the `151T8B8B151T_cbcl`
+copy under `~/data/bammetrics-scale/waves/w35/cbcl` with its `barcodeData.1`:
+`extract-illumina-barcodes` (105.38, 105.52 and 105.19 MiB in 0.25 s) and
+`illumina-basecalling`, which decodes every CBCL cycle (105.12, 105.39 and 104.95 MiB in
+0.21 s). Both scale peaks follow `s.locs`, read whole. Each limit is 8 times the largest peak,
+rounded up to a multiple of 4 MiB; a scale row gets 10 s.
+
+| command | tier | peak RSS MiB / limit | wall s | spill MiB |
+|---|---|---|---:|---:|
+| `extract-illumina-barcodes fixture` | fixture | 10.6 / 88 | 0.04 | |
+| `illumina-basecalling fixture` | fixture | 9.9 / 80 | 0.01 | |
+| `extract-illumina-barcodes cbcl scale` | scale | 105.5 / 848 | 0.25 | |
+| `illumina-basecalling cbcl scale` | scale | 105.4 / 844 | 0.21 | |
+
 To add a scale row:
 
 1. Keep the data under `~/data/bammetrics-scale`, never in the repository. Write nothing
@@ -1435,6 +1634,91 @@ and open. Tab reaches every summary, link and table scroll box outside a closed
 721 px wide at a 320 px viewport (the hidden status words escaped the table's scroll
 box) and a sample page with its tables open was 556 px (an unbroken Picard class name in
 a heading). `make a11y` needs node and npm and is not run in CI.
+
+## musl against glibc (wave E2)
+
+The static musl release binaries were slower than a glibc build of the same commit, so
+the musl build links mimalloc (`crates/cli/src/main.rs`, `cfg(target_env = "musl")`).
+Decision rule: an arm64 geometric mean of musl/glibc over 1.20 adds the allocator.
+Measured 1.36 before, so it was added; 0.93 after.
+
+Setup. `benches/musl_speed.sh ARCH MUSL_BIN GLIBC_BIN` runs six commands on
+`target/bench_wgs` (`make bench-wgs`: 200,000 pairs, 2 Mb): the four of
+`benches/wgs_bench.py`, `MarkDuplicates` and `CollectMultipleMetrics`. Each runs 5 times,
+wall time from `/usr/bin/time -f %e`, the median is kept. The musl binary runs in
+`alpine:3.22` and the glibc binary in `rust:1.100-bookworm`, one container per libc,
+inputs read-only, outputs in the container. Both binaries are `--features pdf`, built with
+rustc 1.100.0 (0ef1bc386 2026-11-09). The musl binary is the one inside the release
+tarball. The glibc binary is `cargo build --release --locked` of commit 60ae080 in
+`RUST_GLIBC_IMAGE` (the allocator change does not touch glibc builds). Host: Apple
+silicon, Docker Desktop 29.9.2.
+
+The amd64 rows are emulated (Docker Desktop, linux/amd64 on Apple silicon). Their
+absolute seconds say nothing about real x86-64 hardware; only the ratio is read.
+
+Images (from `scripts/release.env`):
+
+| Role | Image |
+|---|---|
+| musl build | `rust:1.100-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33` |
+| glibc build and run | `rust:1.100-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94` |
+| musl run | `alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f` |
+
+### Before mimalloc (musl from commit 60ae080)
+
+arm64, native:
+
+| command | glibc s | musl s | musl/glibc |
+|---|---:|---:|---:|
+| CollectWgsMetrics | 2.46 | 2.94 | 1.20 |
+| CollectWgsMetrics USE_FAST_ALGORITHM=true | 1.58 | 1.83 | 1.16 |
+| CollectRawWgsMetrics | 5.26 | 5.75 | 1.09 |
+| CollectWgsMetricsWithNonZeroCoverage | 3.36 | 3.84 | 1.14 |
+| MarkDuplicates | 1.24 | 2.50 | 2.02 |
+| CollectMultipleMetrics | 0.52 | 0.96 | 1.85 |
+| geometric mean | | | 1.36 |
+
+amd64, emulated:
+
+| command | glibc s | musl s | musl/glibc |
+|---|---:|---:|---:|
+| CollectWgsMetrics | 3.15 | 4.05 | 1.29 |
+| CollectWgsMetrics USE_FAST_ALGORITHM=true | 2.50 | 2.73 | 1.09 |
+| CollectRawWgsMetrics | 7.62 | 8.57 | 1.12 |
+| CollectWgsMetricsWithNonZeroCoverage | 4.60 | 5.52 | 1.20 |
+| MarkDuplicates | 1.16 | 2.95 | 2.54 |
+| CollectMultipleMetrics | 0.92 | 1.34 | 1.46 |
+| geometric mean | | | 1.38 |
+
+### With mimalloc (musl from commit e5c1d6e)
+
+arm64, native:
+
+| command | glibc s | musl s | musl/glibc |
+|---|---:|---:|---:|
+| CollectWgsMetrics | 2.46 | 2.23 | 0.91 |
+| CollectWgsMetrics USE_FAST_ALGORITHM=true | 1.58 | 1.63 | 1.03 |
+| CollectRawWgsMetrics | 5.29 | 5.08 | 0.96 |
+| CollectWgsMetricsWithNonZeroCoverage | 3.40 | 3.16 | 0.93 |
+| MarkDuplicates | 1.27 | 0.99 | 0.78 |
+| CollectMultipleMetrics | 0.54 | 0.55 | 1.02 |
+| geometric mean | | | 0.93 |
+
+amd64, emulated:
+
+| command | glibc s | musl s | musl/glibc |
+|---|---:|---:|---:|
+| CollectWgsMetrics | 3.15 | 3.10 | 0.98 |
+| CollectWgsMetrics USE_FAST_ALGORITHM=true | 2.49 | 2.41 | 0.97 |
+| CollectRawWgsMetrics | 7.61 | 7.60 | 1.00 |
+| CollectWgsMetricsWithNonZeroCoverage | 4.62 | 4.57 | 0.99 |
+| MarkDuplicates | 1.16 | 1.18 | 1.02 |
+| CollectMultipleMetrics | 0.92 | 0.82 | 0.89 |
+| geometric mean | | | 0.97 |
+
+Checks after the change: `make golden` passes (33 tests). `cargo deny check`: licenses
+and sources ok, mimalloc (MIT) adds no finding; the two failures (rustybuzz unmaintained,
+two versions of `syn`) are the ones docs/release.md already lists.
 
 ## Reproduce
 

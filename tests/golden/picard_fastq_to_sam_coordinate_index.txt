@@ -1,0 +1,23 @@
+## argv
+FastqToSam
+FASTQ=tests/data/fastq/single.fastq
+OUTPUT=OUT/u.bam
+SAMPLE_NAME=s1
+SORT_ORDER=coordinate
+CREATE_INDEX=true
+CREATE_MD5_FILE=true
+## exit
+0
+## stdout
+## stderr
+## file u.bai
+<index not recorded>
+## file u.bam
+@HD	VN:1.6	SO:coordinate
+@RG	ID:A	SM:s1
+M1:7:FC1:1:1101:9000:9000	4	-1	0	RG:Z:A
+M1:7:FC1:1:1101:9001:9000	4	-1	0	RG:Z:A
+single0	4	-1	0	RG:Z:A
+single1	4	-1	0	RG:Z:A
+## file u.bam.md5
+b91e4d53a58548033d4d28f13b89cad1

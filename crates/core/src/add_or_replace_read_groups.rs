@@ -102,6 +102,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// htsjdk's `SAMReadGroupRecord` fields after `ID`, in the order `doWork`

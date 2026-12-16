@@ -1,0 +1,13 @@
+## argv
+SamToFastq
+I=tests/data/ubam_tags.bam
+F=OUT/r.fastq
+FU=OUT/u.fastq
+CLIPPING_ACTION=x
+## exit
+1
+## stdout
+## stderr
+bammetrics: UNPAIRED_FASTQ may only be set when also emitting read1 and read2 fastqs (so SECOND_END_FASTQ must also be set).
+Both or neither of CLIPPING_ATTRIBUTE and CLIPPING_ACTION should be set.
+CLIPPING ACTION must be one of: N, X, or an integer

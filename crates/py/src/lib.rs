@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use bammetrics_cli::chain::keywords::KwValue;
 use bammetrics_core::alignment_summary::{self, DEFAULT_MAX_INSERT_SIZE};
 use bammetrics_core::collect::{self, Outputs, Request};
 use bammetrics_core::histogram::Histogram;
@@ -20,6 +21,7 @@ use pyo3::types::{PyCFunction, PyDict, PyList, PyTuple};
 
 mod chain;
 mod doctor;
+mod fresh_thread;
 mod verbs;
 
 use verbs::{input_error, usage_error};
@@ -149,8 +151,11 @@ fn py_insert_size(
         include_duplicates,
         levels: levels.map_err(|e| py_error(&e))?,
     };
+    let path = path.to_owned();
     let rows = py
-        .detach(|| insert_size::run_over_bam(path, reference.as_deref(), &opts))
+        .detach(move || {
+            fresh_thread::run(move || insert_size::run_over_bam(&path, reference.as_deref(), &opts))
+        })
         .map_err(|e| py_error(&e))?;
     Ok(rows.into_iter().map(Into::into).collect())
 }
@@ -274,8 +279,9 @@ fn py_alignment_summary(
         collect_alignment_information,
         ..defaults
     };
+    let path = path.to_owned();
     let report = py
-        .detach(|| alignment_summary::run_over_bam(path, &opts))
+        .detach(move || fresh_thread::run(move || alignment_summary::run_over_bam(&path, &opts)))
         .map_err(|e| py_error(&e))?;
     Ok(report.rows.into_iter().map(Into::into).collect())
 }
@@ -338,9 +344,12 @@ fn py_quality_yield(
         include_secondary_alignments,
         include_supplemental_alignments,
     };
-    py.detach(|| quality_yield::run_over_bam(path, reference.as_deref(), &opts))
-        .map(Into::into)
-        .map_err(|e| py_error(&e))
+    let path = path.to_owned();
+    py.detach(move || {
+        fresh_thread::run(move || quality_yield::run_over_bam(&path, reference.as_deref(), &opts))
+    })
+    .map(Into::into)
+    .map_err(|e| py_error(&e))
 }
 
 /// The `HsMetrics` row. Every Picard column is an attribute in lower case
@@ -477,7 +486,8 @@ fn py_hs_metrics(
         per_base_coverage,
         ..hs_metrics::Options::default()
     };
-    py.detach(|| hs_metrics::run_over_bam(path, &opts))
+    let path = path.to_owned();
+    py.detach(move || fresh_thread::run(move || hs_metrics::run_over_bam(&path, &opts)))
         .map(Into::into)
         .map_err(|e| py_error(&e))
 }
@@ -680,13 +690,15 @@ fn collect_dict<'py>(
         }
     }
     let threads = threads.unwrap_or_else(pass::default_threads);
-    let results = py
-        .detach(|| {
-            let results = collect::run_over_bam(&path, &request, threads)?;
-            if let Some(outputs) = &outputs {
-                collect::write_files(&request, &results, &path, outputs)?;
-            }
-            Ok::<_, bammetrics_core::Error>(results)
+    let (results, request) = py
+        .detach(move || {
+            fresh_thread::run(move || {
+                let results = collect::run_over_bam(&path, &request, threads)?;
+                if let Some(outputs) = &outputs {
+                    collect::write_files(&request, &results, &path, outputs)?;
+                }
+                Ok::<_, bammetrics_core::Error>((results, request))
+            })
         })
         .map_err(|e| py_error(&e))?;
     if let Some((tool, e)) = results.errors().first() {
@@ -746,51 +758,37 @@ fn rows_as_dicts<'py>(py: Python<'py>, output: &MetricsOutput) -> PyResult<Bound
     table_as_dicts(py, output.records())
 }
 
-/// One keyword value as Picard text: bools as true/false.
-fn picard_text(value: &Bound<'_, PyAny>) -> PyResult<String> {
-    match value.extract::<bool>() {
-        Ok(flag) if value.is_instance_of::<pyo3::types::PyBool>() => Ok(flag.to_string()),
-        _ => Ok(value.str()?.to_string()),
+/// One keyword value as the Picard text the module always gave it: a
+/// bool as `true` or `false`, anything else as Python's `str`; a list or
+/// tuple as its items, each the same way.
+fn picard_value(value: &Bound<'_, PyAny>) -> PyResult<KwValue> {
+    let one = |item: &Bound<'_, PyAny>| -> PyResult<KwValue> {
+        if item.is_instance_of::<pyo3::types::PyBool>() {
+            return Ok(KwValue::Bool(item.extract()?));
+        }
+        Ok(KwValue::Text(item.str()?.to_string()))
+    };
+    if value.is_none() {
+        return Ok(KwValue::Null);
     }
+    if value.is_instance_of::<PyList>() || value.is_instance_of::<PyTuple>() {
+        let items = value
+            .try_iter()?
+            .map(|item| one(&item?))
+            .collect::<PyResult<_>>()?;
+        return Ok(KwValue::List(items));
+    }
+    one(value)
 }
 
-/// Python keyword arguments as Picard `KEY=VALUE` arguments. A keyword is
-/// the snake-case name of an option row (`minimum_pct`, or a short name
-/// such as `m`), which gives its Picard name; a name no row has is passed
-/// upper-cased, so the parser rejects it with the Picard face's message.
-/// Lists and tuples are repeated options, `None` is skipped, and `output`
-/// names the tool's metrics file option (`METRICS_FILE` for
-/// `CollectDuplicateMetrics`), except in `mark_duplicates`, where `output`
-/// is the BAM and `metrics_file` the metrics.
+/// Python keyword arguments as Picard `KEY=VALUE` arguments, through
+/// [`bammetrics_cli::python::picard_argv`].
 fn keyword_arguments(tool: &Tool, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<String>> {
-    let mut args = Vec::new();
-    let Some(kwargs) = kwargs else {
-        return Ok(args);
-    };
-    let metrics_kwarg = tool.metrics_kwarg();
-    for (key, value) in kwargs.iter() {
-        let key = key.extract::<String>()?;
-        let name = if key == metrics_kwarg {
-            tool.output_name().to_owned()
-        } else {
-            tool.option(&key)
-                .map_or_else(|| key.to_uppercase(), |opt| opt.picard().to_owned())
-        };
-        if value.is_none() {
-            continue;
-        }
-        let texts: Vec<String> =
-            if value.is_instance_of::<PyList>() || value.is_instance_of::<PyTuple>() {
-                value
-                    .try_iter()?
-                    .map(|item| picard_text(&item?))
-                    .collect::<PyResult<_>>()?
-            } else {
-                vec![picard_text(&value)?]
-            };
-        args.extend(texts.into_iter().map(|t| format!("{name}={t}")));
+    let mut options = Vec::new();
+    for (key, value) in kwargs.into_iter().flat_map(|k| k.iter()) {
+        options.push((key.extract::<String>()?, picard_value(&value)?));
     }
-    Ok(args)
+    Ok(bammetrics_cli::python::picard_argv(tool, &options))
 }
 
 /// Run a registered tool: the input path plus Picard options as keyword
@@ -799,30 +797,40 @@ fn keyword_arguments(tool: &Tool, kwargs: Option<&Bound<'_, PyDict>>) -> PyResul
 /// With `output=` the Picard metrics file is written as well, and a tool
 /// with further files (`CollectGcBiasMetrics` `summary_output=`) writes them
 /// too. A tool with no `OUTPUT` file of its own (`CollectMultipleMetrics`)
-/// returns one dict per file written: `file` and `rows`.
+/// returns one dict per file written: `file` and `rows`. The list is a
+/// `Rows`, whose `exit_code` is `ToolOutput::status`, the code the command
+/// line exits with (`CheckFingerprint` 1 or 2, `LiftOverHaplotypeMap` 101);
+/// a status is not raised (docs/07 D460).
 fn run_registered<'py>(
     py: Python<'py>,
     tool: &'static Tool,
     args: &Bound<'py, PyTuple>,
     kwargs: Option<&Bound<'py, PyDict>>,
-) -> PyResult<Bound<'py, PyList>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let mut options: Vec<String> = Vec::new();
     if tool.takes_input() {
         // A list of paths is several INPUT options
         // (`accumulate_quality_yield_metrics([a, b])`).
         let first = args.get_item(0)?;
-        let inputs: Vec<String> = match first.extract::<Vec<String>>() {
-            Ok(paths) if !first.is_instance_of::<pyo3::types::PyString>() => paths,
-            _ => vec![first.str()?.to_string()],
-        };
+        // Each item goes through `str()`, so a list of `pathlib.Path` works too.
+        let inputs: Vec<String> =
+            if first.is_instance_of::<PyList>() || first.is_instance_of::<PyTuple>() {
+                first
+                    .try_iter()?
+                    .map(|item| Ok(item?.str()?.to_string()))
+                    .collect::<PyResult<_>>()?
+            } else {
+                vec![first.str()?.to_string()]
+            };
         options.extend(inputs.iter().map(|i| format!("INPUT={i}")));
     } else {
         // A tool without INPUT (`genotype_concordance(truth_vcf, call_vcf)`)
-        // takes its first value options by position.
-        for (value, name) in args.iter().zip(tool.value_options()) {
+        // takes its required value options by position, in the stub's order.
+        let positional = tool.positional_options();
+        for (value, name) in args.iter().zip(&positional) {
             options.push(format!("{name}={}", value.str()?));
         }
-        if args.len() > tool.value_options().count() {
+        if args.len() > positional.len() {
             return Err(usage_error(format!(
                 "{}: too many positional arguments",
                 tool.name
@@ -831,28 +839,33 @@ fn run_registered<'py>(
     }
     options.extend(keyword_arguments(tool, kwargs)?);
     // A tool's own notes stay off standard error, as `Invocation::notes` do.
-    let (invocation, output) = py
-        .detach(|| {
-            let mut invocation = tool.parse(&options)?;
-            invocation.quiet = true;
-            (tool.run)(&invocation).map(|output| (invocation, output))
+    let output = py
+        .detach(move || {
+            fresh_thread::run(move || {
+                let mut invocation = tool.parse(&options)?;
+                invocation.quiet = true;
+                let output = (tool.run)(&invocation)?;
+                if invocation.output.is_some() || !output.extra.is_empty() {
+                    registry::write_files(&invocation, &output)?;
+                }
+                Ok::<_, bammetrics_core::Error>(output)
+            })
         })
         .map_err(|e| py_error(&e))?;
-    if invocation.output.is_some() || !output.extra.is_empty() {
-        py.detach(|| registry::write_files(&invocation, &output))
-            .map_err(|e| py_error(&e))?;
-    }
-    if let Some(main) = &output.main {
-        return rows_as_dicts(py, main);
-    }
-    let files = PyList::empty(py);
-    for (path, file) in &output.extra {
-        let dict = PyDict::new(py);
-        dict.set_item("file", path.to_string_lossy())?;
-        dict.set_item("rows", rows_as_dicts(py, file)?)?;
-        files.append(dict)?;
-    }
-    Ok(files)
+    let rows = match &output.main {
+        Some(main) => rows_as_dicts(py, main)?,
+        None => {
+            let files = PyList::empty(py);
+            for (path, file) in &output.extra {
+                let dict = PyDict::new(py);
+                dict.set_item("file", path.to_string_lossy())?;
+                dict.set_item("rows", rows_as_dicts(py, file)?)?;
+                files.append(dict)?;
+            }
+            files
+        }
+    };
+    verbs::rows_class(py).call1((rows, output.status))
 }
 
 /// Add one function per registered tool, named after its Picard class in
@@ -903,7 +916,7 @@ fn read_metrics<'py>(py: Python<'py>, path: PathBuf) -> PyResult<Bound<'py, PyDi
         )));
     }
     let doc = py
-        .detach(|| MetricsDoc::read(&path))
+        .detach(move || fresh_thread::run(move || MetricsDoc::read(&path)))
         .map_err(|e| py_error(&e))?;
     doc_dict(py, &doc)
 }
@@ -993,11 +1006,16 @@ fn read_table<'py>(
     table: Option<&str>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let doc = py
-        .detach(|| {
-            bammetrics_formats::read_path(&path).map_err(|e| match e {
-                bammetrics_formats::Error::Io(message) => message,
-                e => format!("{}: {e}", path.display()),
-            })
+        .detach({
+            let path = path.clone();
+            move || {
+                fresh_thread::run(move || {
+                    bammetrics_formats::read_path(&path).map_err(|e| match e {
+                        bammetrics_formats::Error::Io(message) => message,
+                        e => format!("{}: {e}", path.display()),
+                    })
+                })
+            }
         })
         .map_err(input_error)?;
     let picked = match table {
@@ -1045,10 +1063,12 @@ fn evaluate<'py>(
     sample: Option<String>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let text = py
-        .detach(|| {
-            let preset = Preset::resolve(&preset.to_string_lossy())?;
-            let paths: Vec<&std::path::Path> = paths.iter().map(PathBuf::as_path).collect();
-            evaluate_files(&preset, &paths, sample.as_deref()).map(|v| v.to_json())
+        .detach(move || {
+            fresh_thread::run(move || {
+                let preset = Preset::resolve(&preset.to_string_lossy())?;
+                let paths: Vec<&std::path::Path> = paths.iter().map(PathBuf::as_path).collect();
+                evaluate_files(&preset, &paths, sample.as_deref()).map(|v| v.to_json())
+            })
         })
         .map_err(|e| verdict_error(&e))?;
     py.import("json")?.call_method1("loads", (text,))

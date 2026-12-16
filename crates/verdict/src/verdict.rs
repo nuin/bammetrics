@@ -30,13 +30,13 @@ impl Input {
     }
 }
 
-/// The status of one check.
+/// The status of one check, ordered by severity to match [`Band::of`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Status {
     Pass,
+    Warn,
     /// The metrics file, row, column or value is absent; never a pass.
     NotMeasured,
-    Warn,
     Fail,
 }
 
@@ -391,8 +391,8 @@ fn judge_row(rule: &Rule, block: &ClassBlock, row: usize) -> Outcome {
             Value::Bool(_) => Err(format!("{column} is a yes/no field")),
             Value::Int(_) | Value::Float(_) => {
                 let v = cell.as_float().expect("a number");
-                if v.is_nan() {
-                    Err(format!("{column} is ?"))
+                if !v.is_finite() {
+                    Err(format!("{column} is {}", cell.picard_text()))
                 } else {
                     Ok(v)
                 }
@@ -406,7 +406,12 @@ fn judge_row(rule: &Rule, block: &ClassBlock, row: usize) -> Outcome {
             if d == 0.0 {
                 Err(format!("{divisor} is 0"))
             } else {
-                Ok(v / d)
+                let ratio = v / d;
+                if ratio.is_finite() {
+                    Ok(ratio)
+                } else {
+                    Err(format!("{} / {divisor} is not finite", rule.metric))
+                }
             }
         }
     });
@@ -646,4 +651,41 @@ fn array<'a>(json: &'a Json, key: &str) -> Result<&'a [Json]> {
     json.get(key)
         .and_then(Json::as_array)
         .ok_or_else(|| missing(key))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::preset::Preset;
+
+    #[test]
+    fn status_ordering_matches_band_precedence() {
+        assert!(Status::Pass < Status::Warn);
+        assert!(Status::Warn < Status::NotMeasured);
+        assert!(Status::NotMeasured < Status::Fail);
+    }
+
+    #[test]
+    fn non_finite_value_and_ratio_are_not_measured() {
+        let preset = Preset::parse(
+            "[preset]\nname = \"t\"\nversion = 1\n\n\
+             [[rule]]\nid = \"r\"\nclass = \"X\"\nmetric = \"A\"\nwarn = \"< 0.5\"\nfail = \"< 0.1\"\n\n\
+             [[rule]]\nid = \"q\"\nclass = \"X\"\nmetric = \"A / B\"\nwarn = \"< 0.5\"\nfail = \"< 0.1\"\n",
+            "t.toml",
+        )
+        .expect("preset");
+        assert!(Preset::parse("[preset]\nname = \"t\"\nversion = -1\n", "bad.toml").is_err());
+        let doc = MetricsDoc::parse("## METRICS CLASS\tX\nA\tB\n1e308\t1e-10\n").expect("doc");
+        let verdict = evaluate(
+            &preset,
+            &[Input {
+                path: "x.txt".to_owned(),
+                doc,
+            }],
+            Some("S"),
+        );
+        assert_eq!(verdict.checks[0].status, Status::Pass);
+        assert_eq!(verdict.checks[1].status, Status::NotMeasured);
+        assert_eq!(verdict.status, Band::Incomplete);
+    }
 }

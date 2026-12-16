@@ -1,0 +1,13 @@
+## argv
+chain
+tests/data/vcf_writer/calls.vcf
+combine-genotyping-array-vcfs
+-o
+OUT/r
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (combine-genotyping-array-vcfs): CombineGenotypingArrayVcfs reads several arrays VCFs in lock step, and a chain hands on the records of one stream: it cannot be a step
+  run it on the VCF files: bammetrics combine-genotyping-array-vcfs a.vcf.gz b.vcf.gz -o all.vcf.gz
+  the steps: bammetrics chain --help

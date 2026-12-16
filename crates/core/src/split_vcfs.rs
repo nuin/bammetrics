@@ -14,11 +14,9 @@
 //!   or an interval list), which only the index reads. Without one the run
 //!   fails before any record, as Picard's does, even when no output takes
 //!   an index.
-//! - A `.vcf.gz` output (any name htsjdk writes as BGZF) gets its `.tbi`.
-//!   A plain `.vcf` gets no index: Picard writes tribble's `.idx` there,
-//!   which this writer does not (docs/07 decision D238). `CREATE_INDEX`
-//!   left at its default then writes the VCF alone with a note on standard
-//!   error; `CREATE_INDEX=true` given on the command line is refused.
+//! - A `.vcf.gz` output (any name htsjdk writes as BGZF) gets its `.tbi`,
+//!   a plain `.vcf` tribble's `.idx` (docs/07 decision D238, as amended in
+//!   wave W17), each with the dictionary's contigs.
 //! - Both outputs and their companions are written under temporary names
 //!   and renamed into place as one set after the last record: a failed run
 //!   leaves none of them (Picard leaves both files written so far).
@@ -79,12 +77,20 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `CREATE_INDEX` of a Picard VCF writer, default true.
 pub(crate) const INDEX_OPTION: Opt = Opt::bool(
     &["CREATE_INDEX"],
     "Write a .tbi beside each .vcf.gz output (default true; a plain .vcf gets no index, and \
+     true given for one is refused).",
+);
+/// `CREATE_INDEX` of a Picard VCF tool whose default is false
+/// ([`WriterOptions::from_invocation_with`] with `false`).
+pub const INDEX_OPTION_FALSE: Opt = Opt::bool(
+    &["CREATE_INDEX"],
+    "Write a .tbi beside a .vcf.gz output (default false; a plain .vcf gets no index, and \
      true given for one is refused).",
 );
 /// `CREATE_MD5_FILE`, which Picard's VCF writers do not read: no `.md5` is
@@ -105,8 +111,8 @@ const VERBOSITY_OPTION: Opt = Opt::text(
 /// The columns of the one row the tool returns.
 pub const COLUMNS: [&str; 3] = ["snp_records", "indel_records", "other_records"];
 
-/// The writer options of a Picard VCF tool: `CREATE_INDEX` (default true),
-/// `COMPRESSION_LEVEL`.
+/// The writer options of a Picard VCF tool: `CREATE_INDEX` (default true
+/// unless the tool says otherwise), `COMPRESSION_LEVEL`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WriterOptions {
     pub create_index: bool,
@@ -117,14 +123,23 @@ pub struct WriterOptions {
 }
 
 impl WriterOptions {
+    /// The options of a tool whose `CREATE_INDEX` defaults to true.
     pub fn from_invocation(inv: &Invocation) -> Result<Self> {
+        Self::from_invocation_with(inv, true)
+    }
+
+    /// The options of a tool whose `CREATE_INDEX` defaults to
+    /// `index_default` (false for `RenameSampleInVcf` and
+    /// `UpdateVcfSequenceDictionary`, whose writer keeps Picard's common
+    /// default).
+    pub fn from_invocation_with(inv: &Invocation, index_default: bool) -> Result<Self> {
         let level: i64 = inv.parse("COMPRESSION_LEVEL", 5)?;
         let compression_level = u8::try_from(level)
             .ok()
             .filter(|level| *level <= 9)
             .ok_or_else(|| Error::Usage(format!("COMPRESSION_LEVEL={level}: expected 0 to 9")))?;
         Ok(Self {
-            create_index: inv.flag("CREATE_INDEX", true)?,
+            create_index: inv.flag("CREATE_INDEX", index_default)?,
             index_given: inv.get("CREATE_INDEX").is_some(),
             compression_level,
             threads: inv.threads.max(1),
@@ -132,53 +147,23 @@ impl WriterOptions {
     }
 
     /// The options of the VCF written to `path` (named `option` in
-    /// messages): a `.tbi` for a block-compressed name when the index is
-    /// asked for. A plain name with `CREATE_INDEX` given true is refused
-    /// (decision D238); with the default it gets no index and a note.
-    pub fn for_output(&self, option: &str, path: &Path) -> Result<(VcfOptions, Option<String>)> {
-        let plain = VcfFormat::of(path)? == VcfFormat::Plain;
-        if plain && self.create_index && self.index_given {
-            return Err(Error::Usage(format!(
-                "{option}={}: CREATE_INDEX=true asks for tribble's .idx beside a plain VCF, \
-                 which bammetrics does not write (docs/07 decision D238): name the output \
-                 .vcf.gz for its .tbi, or give CREATE_INDEX=false",
-                path.display()
-            )));
-        }
-        let note = (plain && self.create_index).then(|| {
-            format!(
-                "{option}={}: no .idx is written beside a plain VCF (docs/07 decision D238); \
-                 Picard writes one. A .vcf.gz name gets its .tbi",
-                path.display()
-            )
-        });
-        let options = VcfOptions {
+    /// messages): with `CREATE_INDEX`, a `.tbi` beside a block-compressed
+    /// name and an `.idx` beside a plain one. A name htsjdk cannot write is
+    /// a usage error.
+    pub fn for_output(&self, _option: &str, path: &Path) -> Result<VcfOptions> {
+        VcfFormat::of(path)?;
+        Ok(VcfOptions {
             compression_level: self.compression_level,
             threads: self.threads,
-            index: self.create_index && !plain,
+            index: self.create_index,
             md5: false,
-        };
-        Ok((options, note))
+        })
     }
 
     /// The files written for `path`, named `option` in messages.
     pub fn files(&self, option: &str, path: &Path) -> Result<Vec<PathBuf>> {
-        Ok(self.for_output(option, path)?.0.files(path))
+        Ok(self.for_output(option, path)?.files(path))
     }
-}
-
-/// A BCF input is refused before it is opened: the reader takes VCF text.
-pub(crate) fn refuse_bcf(input: &Path) -> Result<()> {
-    if input
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("bcf"))
-    {
-        return Err(Error::Usage(format!(
-            "{}: a BCF is not read; convert it with bcftools view -Ov first",
-            input.display()
-        )));
-    }
-    Ok(())
 }
 
 /// The `A sequence dictionary must be available` refusal of a Picard VCF
@@ -280,8 +265,7 @@ pub struct Writers {
 
 impl Writers {
     /// Check the outputs against each other and the inputs, and start both
-    /// under `header`. `notes` gets the note of each plain output that
-    /// takes no index.
+    /// under `header`.
     pub fn create(
         snp: &Path,
         indel: &Path,
@@ -289,10 +273,9 @@ impl Writers {
         writer: &WriterOptions,
         dictionary: Option<vcf::Dictionary>,
         strict: bool,
-        notes: &mut Vec<String>,
     ) -> Result<Self> {
-        let (snp_options, snp_note) = writer.for_output("SNP_OUTPUT", snp)?;
-        let (indel_options, indel_note) = writer.for_output("INDEL_OUTPUT", indel)?;
+        let snp_options = writer.for_output("SNP_OUTPUT", snp)?;
+        let indel_options = writer.for_output("INDEL_OUTPUT", indel)?;
         refuse_shared_files(&snp_options.files(snp), &indel_options.files(indel))?;
         if dictionary.is_none() {
             header.check_contig_names().map_err(Error::Metric)?;
@@ -308,8 +291,6 @@ impl Writers {
                 header.minor()
             )));
         }
-        notes.extend(snp_note);
-        notes.extend(indel_note);
         // One dictionary for both indexes: it may hold millions of contigs.
         let dictionary = dictionary.map(Arc::new);
         let snp =
@@ -326,6 +307,16 @@ impl Writers {
 
     /// Write `line`, whose type `encoder` reads, to its output.
     pub fn write(&mut self, encoder: &Encoder, line: &str) -> Result<()> {
+        self.write_with(encoder, line, None)
+    }
+
+    /// [`Writers::write`] of a line read from a BCF with its side record.
+    pub fn write_with(
+        &mut self,
+        encoder: &Encoder,
+        line: &str,
+        side: Option<&crate::bcf::SideRecord>,
+    ) -> Result<()> {
         let read = encoder.read_type(line).map_err(|message| {
             Error::Metric(format!(
                 "record {}: {message}",
@@ -338,11 +329,11 @@ impl Writers {
         match route(kind) {
             Route::Indel => {
                 self.counts.indels += 1;
-                self.indel.write_line(line)
+                self.indel.write_line_with(line, side)
             }
             Route::Snp => {
                 self.counts.snps += 1;
-                self.snp.write_line(line)
+                self.snp.write_line_with(line, side)
             }
             Route::Other(kind) if self.strict => Err(strict_failure(kind)),
             Route::Other(_) => {
@@ -498,7 +489,7 @@ fn read_text_dictionary(path: &Path) -> Result<vcf::Dictionary> {
 /// byte occurs inside a UTF-8 sequence, so these cuts are the cuts of the
 /// decoded text. `after_cr` carries a `\r` that ended the last line. Gives
 /// the bytes consumed, 0 at the end.
-fn read_any_line(
+pub(crate) fn read_any_line(
     reader: &mut impl std::io::BufRead,
     line: &mut Vec<u8>,
     after_cr: &mut bool,
@@ -580,7 +571,6 @@ fn refuse_repeated_names(dictionary: &vcf::Dictionary) -> std::result::Result<()
 
 /// Run the tool: every record of `opts.input` to its output.
 pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
-    refuse_bcf(&opts.input)?;
     let mut inputs = vec![opts.input.clone()];
     inputs.extend(opts.sequence_dictionary.iter().cloned());
     for input in &inputs {
@@ -600,7 +590,6 @@ pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
         Error::Metric(message) => Error::Metric(format!("{}: {message}", opts.input.display())),
         other => other,
     };
-    let mut notes = Vec::new();
     let mut writers = Writers::create(
         &opts.snp_output,
         &opts.indel_output,
@@ -608,22 +597,19 @@ pub fn split(opts: &Options) -> Result<(Counts, Vec<PathBuf>)> {
         &opts.writer,
         dictionary,
         opts.strict,
-        &mut notes,
     )
     .map_err(place)?;
-    if !opts.quiet {
-        for note in &notes {
-            eprintln!("bammetrics: {note}");
-        }
-    }
     let encoder = Encoder::new(&header);
     let mut line = String::new();
-    while lines.next_line(&mut line)? {
-        writers.write(&encoder, &line).map_err(place)?;
+    let mut side = None;
+    while lines.next_line_with_side(&mut line, &mut side)? {
+        writers
+            .write_with(&encoder, &line, side.as_deref())
+            .map_err(place)?;
     }
     let counts = writers.counts();
     if opts.debug && counts.others > 0 {
-        eprintln!("{}", debug_line(counts.others));
+        crate::note!("{}", debug_line(counts.others));
     }
     let written = writers.finish()?;
     Ok((counts, written))
@@ -656,7 +642,6 @@ pub fn variant_split(inv: &Invocation) -> Result<BuildVariantSink> {
             .as_deref()
             .map(read_sequence_dictionary)
             .transpose()?;
-        let mut notes = Vec::new();
         let writers = Writers::create(
             &opts.snp_output,
             &opts.indel_output,
@@ -664,12 +649,10 @@ pub fn variant_split(inv: &Invocation) -> Result<BuildVariantSink> {
             &opts.writer,
             dictionary,
             opts.strict,
-            &mut notes,
         )?;
         Ok(Box::new(SplitSink {
             encoder: Encoder::new(header),
             writers,
-            notes,
         }) as Box<dyn VariantSink>)
     }))
 }
@@ -678,19 +661,19 @@ pub fn variant_split(inv: &Invocation) -> Result<BuildVariantSink> {
 struct SplitSink {
     encoder: Encoder,
     writers: Writers,
-    notes: Vec<String>,
 }
 
 impl VariantSink for SplitSink {
     fn accept_batch(&mut self, _header: &vcf::VcfHeader, batch: &[VcfLine]) -> Result<()> {
-        batch
-            .iter()
-            .try_for_each(|line| self.writers.write(&self.encoder, &line.text))
+        batch.iter().try_for_each(|line| {
+            self.writers
+                .write_with(&self.encoder, &line.text, line.side.as_deref())
+        })
     }
 
     fn finish(self: Box<Self>) -> Result<Products> {
         let counts = self.writers.counts();
-        let mut notes = self.notes;
+        let mut notes = Vec::new();
         if counts.others > 0 {
             notes.push(format!(
                 "{} records neither SNP nor indel were dropped (STRICT false)",

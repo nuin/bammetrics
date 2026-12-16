@@ -1,0 +1,11 @@
+## argv
+SamToFastq
+I=tests/data/ubam_tags.bam
+F=OUT/r.fastq
+F2=OUT/r2.fastq
+FU=OUT/r.fastq
+## exit
+1
+## stdout
+## stderr
+bammetrics: FASTQ and UNPAIRED_FASTQ both name the file OUT/r.fastq: Picard writes one over the other; give each its own name

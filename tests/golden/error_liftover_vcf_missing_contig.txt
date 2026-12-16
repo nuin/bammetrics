@@ -1,0 +1,16 @@
+## argv
+LiftoverVcf
+I=tests/data/liftover/missing.vcf
+O=OUT/lifted.vcf
+REJECT=OUT/rejected.vcf
+C=tests/data/liftover/chain_missing.txt
+R=tests/data/liftover/tgt.fa
+## exit
+1
+## stdout
+## stderr
+INFO	LiftoverVcf	Loading up the target reference genome.
+INFO	LiftoverVcf	Lifting variants over and sorting (not yet writing the output file.)
+INFO	LiftOver	Interval s1:995-1015 failed to match chain 1 because intersection length 11 < minMatchSize 21.0 (0.52380955 < 1.0)
+INFO	LiftOver	Interval s2:2390-2409 failed to match chain 4 because intersection length 11 < minMatchSize 20.0 (0.55 < 1.0)
+bammetrics: Encountered a contig, t9 that is not part of the target reference.

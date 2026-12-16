@@ -75,6 +75,51 @@ impl Histogram {
         (squares / (count - 1.0)).sqrt()
     }
 
+    /// `Histogram.getSumOfValues`: the counts added in ascending key order.
+    pub fn sum_of_values(&self) -> f64 {
+        self.bins.values().fold(0.0, |s, &c| s + c)
+    }
+
+    /// `Histogram.getMeanBinSize`: the sum of the counts over the number of
+    /// bins; NaN with no bin.
+    pub fn mean_bin_size(&self) -> f64 {
+        self.sum_of_values() / self.bins.len() as f64
+    }
+
+    /// `Histogram.getStandardDeviationBinSize(mean)`: the counts' spread
+    /// around `mean`, `Math.pow(count - mean, 2)` summed in key order over
+    /// `max(1, bins - 1)`.
+    pub fn standard_deviation_bin_size(&self, mean: f64) -> f64 {
+        let total = self.bins.values().fold(0.0, |s, &c| {
+            let d = c - mean;
+            s + d * d
+        });
+        (total / (self.bins.len().saturating_sub(1).max(1)) as f64).sqrt()
+    }
+
+    /// `Histogram.addHistogram`: every bin of `other` added to this one.
+    pub fn add_histogram(&mut self, other: &Histogram) {
+        for (&key, &count) in &other.bins {
+            self.increment_by(key, count);
+        }
+    }
+
+    /// `Histogram.divideByHistogram`: bin by bin `this / divisor`, `None`
+    /// where the key sets differ (Picard's `Attempting to divide Histograms
+    /// with non-identical bins`).
+    pub fn divide_by(&self, divisor: &Histogram) -> Option<Histogram> {
+        if !self.bins.keys().eq(divisor.bins.keys()) {
+            return None;
+        }
+        let bins = self
+            .bins
+            .iter()
+            .zip(divisor.bins.values())
+            .map(|((&key, &a), &b)| (key, a / b))
+            .collect();
+        Some(Histogram { bins })
+    }
+
     /// `Histogram.getMode`: key of the largest count. A bin replaces the
     /// current mode only when strictly greater, so ties keep the lowest key.
     pub fn mode(&self) -> Option<i64> {
@@ -192,6 +237,36 @@ impl Histogram {
 
 #[cfg(test)]
 mod tests {
+    /// htsjdk `getMeanBinSize`, `getStandardDeviationBinSize` and
+    /// `divideByHistogram` on the per-tile counts of the basecalling probe:
+    /// tiles of 1 and 2 PF clusters out of 2 and 4.
+    #[test]
+    fn histogram_mean_sd() {
+        let mut total = super::Histogram::new();
+        let mut pf = super::Histogram::new();
+        total.increment_by(1101, 2.0);
+        total.increment_by(1102, 4.0);
+        pf.increment_by(1101, 1.0);
+        pf.increment_by(1102, 2.0);
+        pf.increment_by(1102, 1.0);
+        assert_eq!(total.mean_bin_size(), 3.0);
+        assert_eq!(total.standard_deviation_bin_size(3.0), 2f64.sqrt());
+        let pct = pf.divide_by(&total).expect("same keys");
+        assert_eq!(pct.mean_bin_size(), 0.625);
+        assert_eq!(pct.standard_deviation_bin_size(0.625), (0.03125f64).sqrt());
+        let mut one = super::Histogram::new();
+        one.increment_by(7, 5.0);
+        assert_eq!(one.standard_deviation_bin_size(one.mean_bin_size()), 0.0);
+        assert!(super::Histogram::new().mean_bin_size().is_nan());
+        assert_eq!(
+            super::Histogram::new().standard_deviation_bin_size(f64::NAN),
+            0.0
+        );
+        one.add_histogram(&total);
+        assert_eq!(one.keys().collect::<Vec<_>>(), [7, 1101, 1102]);
+        assert!(one.divide_by(&total).is_none());
+    }
+
     use super::*;
 
     fn hist(items: &[(i64, f64)]) -> Histogram {

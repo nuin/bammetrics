@@ -1,0 +1,137 @@
+## argv
+revert-sam
+tests/data/oxog.bam
+-o
+OUT/reverted.bam
+--sort-order
+queryname
+--max-records-in-ram
+7
+## exit
+0
+## stdout
+## stderr
+## file reverted.bam
+@HD	VN:1.6	SO:queryname
+@RG	ID:rgA	SM:S1	LB:L1
+@RG	ID:rgB	SM:S1	LB:L2
+p0	77	-1	0	RG:Z:rgA
+p0	141	-1	0	RG:Z:rgA
+p1	77	-1	0	RG:Z:rgB
+p1	141	-1	0	RG:Z:rgB
+p10	77	-1	0	RG:Z:rgA
+p10	141	-1	0	RG:Z:rgA
+p11	77	-1	0	RG:Z:rgB
+p11	141	-1	0	RG:Z:rgB
+p12	77	-1	0	RG:Z:rgA
+p12	141	-1	0	RG:Z:rgA
+p13	77	-1	0	RG:Z:rgB
+p13	141	-1	0	RG:Z:rgB
+p14	77	-1	0	RG:Z:rgA
+p14	141	-1	0	RG:Z:rgA
+p15	77	-1	0	RG:Z:rgB
+p15	141	-1	0	RG:Z:rgB
+p16	77	-1	0	RG:Z:rgA
+p16	141	-1	0	RG:Z:rgA
+p17	77	-1	0	RG:Z:rgB
+p17	141	-1	0	RG:Z:rgB
+p18	77	-1	0	RG:Z:rgA
+p18	141	-1	0	RG:Z:rgA
+p19	77	-1	0	RG:Z:rgB
+p19	141	-1	0	RG:Z:rgB
+p2	77	-1	0	RG:Z:rgA
+p2	141	-1	0	RG:Z:rgA
+p20	77	-1	0	RG:Z:rgA
+p20	141	-1	0	RG:Z:rgA
+p21	77	-1	0	RG:Z:rgB
+p21	141	-1	0	RG:Z:rgB
+p22	77	-1	0	RG:Z:rgA
+p22	141	-1	0	RG:Z:rgA
+p23	77	-1	0	RG:Z:rgB
+p23	141	-1	0	RG:Z:rgB
+p24	77	-1	0	RG:Z:rgA
+p24	141	-1	0	RG:Z:rgA
+p25	77	-1	0	RG:Z:rgB
+p25	141	-1	0	RG:Z:rgB
+p26	77	-1	0	RG:Z:rgA
+p26	141	-1	0	RG:Z:rgA
+p27	77	-1	0	RG:Z:rgB
+p27	141	-1	0	RG:Z:rgB
+p28	77	-1	0	RG:Z:rgA
+p28	141	-1	0	RG:Z:rgA
+p29	77	-1	0	RG:Z:rgB
+p29	141	-1	0	RG:Z:rgB
+p3	77	-1	0	RG:Z:rgB
+p3	141	-1	0	RG:Z:rgB
+p30	77	-1	0	RG:Z:rgA
+p30	141	-1	0	RG:Z:rgA
+p31	77	-1	0	RG:Z:rgB
+p31	141	-1	0	RG:Z:rgB
+p32	77	-1	0	RG:Z:rgA
+p32	141	-1	0	RG:Z:rgA
+p33	77	-1	0	RG:Z:rgB
+p33	141	-1	0	RG:Z:rgB
+p34	77	-1	0	RG:Z:rgA
+p34	141	-1	0	RG:Z:rgA
+p35	77	-1	0	RG:Z:rgB
+p35	141	-1	0	RG:Z:rgB
+p36	77	-1	0	RG:Z:rgA
+p36	141	-1	0	RG:Z:rgA
+p37	77	-1	0	RG:Z:rgB
+p37	141	-1	0	RG:Z:rgB
+p38	77	-1	0	RG:Z:rgA
+p38	141	-1	0	RG:Z:rgA
+p39	77	-1	0	RG:Z:rgB
+p39	141	-1	0	RG:Z:rgB
+p4	77	-1	0	RG:Z:rgA
+p4	141	-1	0	RG:Z:rgA
+p40	77	-1	0	RG:Z:rgA
+p40	141	-1	0	RG:Z:rgA
+p41	77	-1	0	RG:Z:rgB
+p41	141	-1	0	RG:Z:rgB
+p42	77	-1	0	RG:Z:rgA
+p42	141	-1	0	RG:Z:rgA
+p43	77	-1	0	RG:Z:rgB
+p43	141	-1	0	RG:Z:rgB
+p44	77	-1	0	RG:Z:rgA
+p44	141	-1	0	RG:Z:rgA
+p45	77	-1	0	RG:Z:rgB
+p45	141	-1	0	RG:Z:rgB
+p46	77	-1	0	RG:Z:rgA
+p46	141	-1	0	RG:Z:rgA
+p47	77	-1	0	RG:Z:rgB
+p47	141	-1	0	RG:Z:rgB
+p48	77	-1	0	RG:Z:rgA
+p48	141	-1	0	RG:Z:rgA
+p49	77	-1	0	RG:Z:rgB
+p49	141	-1	0	RG:Z:rgB
+p5	77	-1	0	RG:Z:rgB
+p5	141	-1	0	RG:Z:rgB
+p50	77	-1	0	RG:Z:rgA
+p50	141	-1	0	RG:Z:rgA
+p51	77	-1	0	RG:Z:rgB
+p51	141	-1	0	RG:Z:rgB
+p52	77	-1	0	RG:Z:rgA
+p52	141	-1	0	RG:Z:rgA
+p53	77	-1	0	RG:Z:rgB
+p53	141	-1	0	RG:Z:rgB
+p54	77	-1	0	RG:Z:rgA
+p54	141	-1	0	RG:Z:rgA
+p55	77	-1	0	RG:Z:rgB
+p55	141	-1	0	RG:Z:rgB
+p56	77	-1	0	RG:Z:rgA
+p56	141	-1	0	RG:Z:rgA
+p57	77	-1	0	RG:Z:rgB
+p57	141	-1	0	RG:Z:rgB
+p58	77	-1	0	RG:Z:rgA
+p58	141	-1	0	RG:Z:rgA
+p59	77	-1	0	RG:Z:rgB
+p59	141	-1	0	RG:Z:rgB
+p6	77	-1	0	RG:Z:rgA
+p6	141	-1	0	RG:Z:rgA
+p7	77	-1	0	RG:Z:rgB
+p7	141	-1	0	RG:Z:rgB
+p8	77	-1	0	RG:Z:rgA
+p8	141	-1	0	RG:Z:rgA
+p9	77	-1	0	RG:Z:rgB
+p9	141	-1	0	RG:Z:rgB

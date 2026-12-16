@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+WARNING:REF_SEQ_TOO_LONG_FOR_BAI	1
+

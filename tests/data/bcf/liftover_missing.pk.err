@@ -1,0 +1,1 @@
+Cannot invoke "java.lang.Integer.intValue()" because the return value of "htsjdk.variant.bcf2.BCF2Decoder.decodeTypedValue()" is null

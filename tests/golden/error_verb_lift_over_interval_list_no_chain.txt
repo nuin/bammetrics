@@ -1,0 +1,13 @@
+## argv
+lift-over-interval-list
+tests/data/liftover/in.interval_list
+-o
+OUT/lifted.interval_list
+--sd
+tests/data/liftover/tgt.dict
+## exit
+2
+## stdout
+## stderr
+bammetrics lift-over-interval-list: missing --chain (Picard: CHAIN)
+  every option: bammetrics help lift-over-interval-list

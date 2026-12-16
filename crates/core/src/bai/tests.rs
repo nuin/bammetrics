@@ -374,3 +374,37 @@ fn a_reference_starts_without_the_chunks_of_the_one_before() {
     assert_eq!(counts.references[999], (1, 0));
     assert_eq!(counts.references.iter().filter(|c| c.0 > 0).count(), 2);
 }
+
+#[test]
+fn an_end_past_the_java_int_range_wraps_and_is_indexed_at_the_start() {
+    use crate::bam_raw::{Fields, RawRecord, Tags};
+    // Nine deletions of 2^28 - 1 bases: 2,415,919,095 reference bases.
+    let cigar = [(0x0FFF_FFFF_u32, 2_u8); 9];
+    let tags = Tags::default();
+    let record = RawRecord::from_fields(&Fields {
+        name: b"wrap",
+        flags: 0,
+        reference_id: 0,
+        alignment_start: 1,
+        mapping_quality: 60,
+        cigar: &cigar,
+        mate_reference_id: -1,
+        mate_alignment_start: 0,
+        template_length: 0,
+        bases: b"",
+        qualities: None,
+        tags: &tags,
+    })
+    .expect("a record");
+    let chunk = Chunk {
+        start: offset(3, 0),
+        end: offset(3, 80),
+    };
+    let alignment = Alignment::of(&record, chunk);
+    // htsjdk's `start + refLen - 1` in Java `int`.
+    assert_eq!(alignment.end, (1_i64 + 9 * 0x0FFF_FFFF - 1) as i32);
+    assert!(alignment.end < 0);
+    let (index, counts) = build(&[100_000], &[alignment]);
+    assert_eq!(index.references[0].bins, [(4681, vec![chunk])]);
+    assert_eq!(counts.references[0], (1, 0));
+}

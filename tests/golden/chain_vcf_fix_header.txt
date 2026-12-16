@@ -1,0 +1,17 @@
+## argv
+chain
+tests/data/vcf_tools/types.vcf
+fix-vcf-header
+--header
+tests/data/vcf_writer/truth.vcf
+--enforce-same-samples
+false
+-o
+OUT/r.vcf.gz
+## exit
+1
+## stdout
+## stderr
+bammetrics chain: step 1 (fix-vcf-header): failed and stopped its segment: record 1: Key AC found in VariantContext field INFO at c1:10 but this key isn't defined in the VCFHeader.  We require all VCFs to have complete VCF headers by default.
+bammetrics chain: step 2 (write): stopped: step 1 (fix-vcf-header) failed: record 1: Key AC found in VariantContext field INFO at c1:10 but this key isn't defined in the VCFHeader.  We require all VCFs to have complete VCF headers by default.
+bammetrics chain: 0 of 2 steps finished, 1 failed, 1 stopped; 0 files written

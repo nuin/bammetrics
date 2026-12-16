@@ -1,0 +1,10 @@
+## argv
+CollectSamErrorMetrics
+I=tests/data/oxog.bam
+R=tests/data/ref_100k.fa
+O=OUT/x
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.NullPointerException: Cannot invoke "htsjdk.samtools.SAMSequenceDictionary.assertSameDictionary(htsjdk.samtools.SAMSequenceDictionary)" because "this.sequenceDictionary" is null

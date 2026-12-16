@@ -1,0 +1,10 @@
+## argv
+NormalizeFasta
+I=tests/data/n_runs.fa
+O=OUT/z.fa
+LINE_LENGTH=0
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.ArithmeticException: / by zero

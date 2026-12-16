@@ -1,0 +1,6 @@
+
+
+## HISTOGRAM	java.lang.String
+Error Type	Count
+WARNING:BAM_FILE_MISSING_TERMINATOR_BLOCK	1
+

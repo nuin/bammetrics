@@ -2,6 +2,543 @@
 
 ## Unreleased
 
+## 0.53.0
+
+Wave W36: the barcode matcher (`crates/core/src/illumina/matcher.rs`) and `ExtractIlluminaBarcodes` and `CollectIlluminaBasecallingMetrics`, registry tools 121 and 122. 122 tools. Decisions D692 to D742 in docs/07.
+
+### Added
+
+- `ExtractIlluminaBarcodes` is registry tool 121 (tier A). `METRICS_FILE` (class `picard.illumina.BarcodeMetric`, one row per barcode in the order given, then the no-match row) and `OUTPUT_DIR/s_<lane>_<tile>_barcode.txt[.gz]`, one line per cluster (CBCL: PF clusters only). `DISTANCE_MODE` `HAMMING`, `LENIENT_HAMMING` and `FREE`, `MAX_MISMATCHES`, `MIN_MISMATCH_DELTA`, `MAX_NO_CALLS`, `MINIMUM_BASE_QUALITY`, `COMPRESS_OUTPUTS`, `NUM_PROCESSORS`, `BARCODE` or `BARCODE_FILE`, several lanes; exit 0, 1 or 4 with Picard's ERROR lines, and no file on a failed run. The verb is `extract-illumina-barcodes` (`-o` is `METRICS_FILE`), the Python function `extract_illumina_barcodes`.
+- `CollectIlluminaBasecallingMetrics` is registry tool 122 (tier A). `OUTPUT` (class `picard.illumina.IlluminaBasecallingMetrics`): one row per barcode key in `TreeMap` order (the `INPUT` rows, barcodes found only in the tile files, the unmatched `N` key), then the lane row. A BCL lane reads no BCL; a CBCL lane decodes every output cycle. The Picard face without `OUTPUT` writes `BASECALLS_DIR/LANE<lane>_basecalling_metrics`; the verb is `illumina-basecalling` (`-o` required, `-o -` prints), the Python function `collect_illumina_basecalling_metrics` (`input=` takes the barcode list).
+- The matcher and its parsers: `illumina/matcher.rs` (`BarcodeExtractor`, `DistanceMetric` and `SingleBarcodeDistanceMetric` with both early exits, the JVM `HashSet<ByteString>` order pinned by 400 seeded JVM lists), `illumina/barcode_params.rs` (`TabbedTextFileWithHeaderParser` and `parseInputFile`), `illumina/barcode_file.rs` (`BarcodeFileReader`, line by line) and `illumina/provider.rs` (the data provider factory and both providers; CollectHiSeqXPfFailMetrics now reads through it, its golden records and concordance unchanged, each CBCL header read once per lane: 48 reads where W35 made 144 on the synthetic lane). `Opt::secondary()` marks an `INPUT` row that is not the main input. `DecimalFormat("#.##")` in `java/number_format.rs` (3,000 JVM rows) and histogram mean and SD in `histogram.rs`.
+- Neither tool is a chain step (`chain_positions.rs` 69 steps, 53 refusals, `reads no BAM`). Wrappers: both verbs are in `[excluded]` of `tools/wrappers/verbs.toml` (116 of the 122 tools are wrapped); R bindings regenerated; `integrations/tools.json` regenerated (it lacked tool 121 until this release).
+- Concordance against Picard 3.5.0 (queue, `-Duser.language=en -Duser.country=US`): `test_extract_illumina_barcodes.py` (90 tests, 92 Picard runs: 65 identical over 227 files, every tile file inflated and whole, 24 failure runs with equal exit code and Picard's text, 2 departures) and `test_collect_illumina_basecalling_metrics.py` (45 tests, about 60 Picard runs: 36 metrics files identical after the header lines, 12 failure runs, 3 departures). Inputs: the Picard 3.5.0 run folders (`25T8B25T`, `25T8B8B25T`, `125T125T`, `151T8B8B151T_cbcl`, `CollectIlluminaBasecallingMetrics/25T8B25T`), the real nf-core NovaSeq and MiSeq runs from `~/.cache/bammetrics/` (skipped when absent) and synthetic folders from `tests/concordance/run_folder.py`.
+- Golden `EXTRACT_BARCODES_CASES` (14) and `BASECALLING_CASES` (11), 1,551 record files; memgate rows `extract-illumina-barcodes fixture` (10.55 MiB), `illumina-basecalling fixture` (9.88 MiB), and two scale rows on the W35 CBCL copy (105.52 and 105.39 MiB).
+
+### Changed
+
+- Version 0.53.0 (122 tools). `illumina.rs` and `illumina/` are 5,225 lines apart from tests (2,727; W35: 3,155 and 1,576), `extract_illumina_barcodes.rs` 955 (507), `illumina_basecalling_metrics.rs` 476 (320), `hiseqx_pf_fail_metrics.rs` 576 (364; 843 before the provider moved out). `tests/data/illumina` holds 1,584 files, 383,553 bytes (W35: 743 files, 251,192 bytes; +132,361 bytes).
+- `ExtractIlluminaBarcodes` and the HiSeqX tool share `illumina::provider::run_tiles`, which caps its pool at 256 threads and survives a refused thread spawn.
+- Differences from Picard in KNOWN_DIFFERENCES.md: no barcode file on a failed run, stale `_barcode.txt` files never opened by ExtractIlluminaBarcodes, lane recount reproduced, `.bz2` barcode files refused, a barcode of non-ASCII text refused, a barcode longer than its B read refused, no log lines, named errors for Java runtime exceptions, gzip tile files equal inflated only, a dense CBCL tile refused above the 1 GiB cap.
+
+## 0.52.0
+
+Wave W35: the Illumina run-folder readers (`crates/core/src/illumina/`) and `CollectIlluminaLaneMetrics`, `CheckIlluminaDirectory` and `CollectHiSeqXPfFailMetrics`, registry tools 118 to 120. 120 tools. Decisions D654 to D691 in docs/07.
+
+### Added
+
+- `CollectIlluminaLaneMetrics` is registry tool 118 (tier A). `OUTPUT_DIRECTORY/<OUTPUT_PREFIX>.illumina_lane_metrics<FILE_EXTENSION>` (one `CLUSTER_DENSITY`, `LANE` row per lane) and `.illumina_phasing_metrics` (per lane `FIRST` and `SECOND` with `PHASING_APPLIED` and `PREPHASING_APPLIED`) from `InterOp/TileMetricsOut.bin` (version 2 or 3) and, for version 3, the `EmpiricalPhasingMetricsOut.bin` files; `READ_STRUCTURE` or `RunInfo.xml`. Lanes and tiles come out in Java `HashMap` order, the arithmetic is Java `float` with `Math.ulp`, and the two files are written as one set. The verb is `illumina-lane` (`-o DIR`, `--output-prefix`), the Python function `collect_illumina_lane_metrics`.
+- `CheckIlluminaDirectory` is registry tool 119 (tier A). Picard's log lines (no timestamp), exit 0 or 1, and `./errors.count` after a failed BCL-path check; a CBCL lane is checked against the sizes in its headers. One classless `LANE`, `ERRORS` row per lane for Python. `FAKE_FILES=true` and `LINK_LOCS=true` are refused. The verb is `check-illumina-directory`, the Python function `check_illumina_directory`.
+- `CollectHiSeqXPfFailMetrics` is registry tool 120 (tier A for `PROB_EXPLICIT_READS` 0 and 1, best effort between). `OUTPUT.pffail_summary_metrics` (the `All` row, then each tile) and, with `PROB_EXPLICIT_READS` above 0, `OUTPUT.pffail_detailed_metrics`; read 0 of `24T` decoded from BCL (with EAMSS), gzip BCL or CBCL (every cluster PF), positions from `s.locs`, per-tile `.locs`, `.clocs` or `_pos.txt`; exit 4 with Picard's ERROR line when a tile fails. The verb is `hi-seq-x-pf-fail`, the Python function `collect_hi_seq_x_pf_fail_metrics`.
+- The readers: `illumina.rs` and `illumina/` (BCL, gzip BCL, CBCL, `.filter`, `.locs`, `.clocs`, `_pos.txt`, RunInfo.xml by a hand XML reader, TileMetricsOut and EmpiricalPhasing, the file-name utilities that choose a format as `IlluminaFileUtil` does, multi-tile layouts detected and refused), each count checked against the file or a constant before it allocates (22 caps; 21 have a forged-header test, the directory listing cap needs a million files).
+- None of the three is a chain step (`chain_positions.rs` 69 steps, 51 refusals, `reads no BAM`). Wrappers: the three verbs are in `[excluded]` of `tools/wrappers/verbs.toml` (116 of the 120 tools are wrapped); R bindings regenerated.
+- Concordance against Picard 3.5.0 (queue, `-Duser.language=en -Duser.country=US`): `test_collect_illumina_lane_metrics.py` (27 tests, 25 Picard runs, 9 error runs), `test_check_illumina_directory.py` (43 tests, 44 Picard runs) and `test_collect_hi_seq_x_pf_fail_metrics.py` (39 tests, 40 Picard runs, 16 error runs); every file whole, the check's log lines and both `errors.count` files. Inputs: the Picard 3.5.0 and nf-core run folders (`tests/data/illumina`, 743 files, 251,192 bytes, pinned by SHA-256 in `tests/data/make_illumina_fixtures.py`; the real NovaSeq CBCL run and the nf-core MiSeq run from `~/.cache/bammetrics/`, skipped when absent) and synthetic folders from `tests/concordance/run_folder.py` written by `tests/concordance/illumina_inputs.py`.
+- Golden `ILLUMINA_LANE_CASES` (9), `CHECK_ILLUMINA_CASES` (11) and `HISEQX_PF_FAIL_CASES` (10), 1,526 record files; memgate rows `illumina-lane fixture` (8.75 MiB), `check-illumina-directory fixture` (9.61 MiB), `hi-seq-x-pf-fail fixture` (10.53 MiB), `check-illumina-directory cbcl scale` (104.20 MiB) and `hi-seq-x-pf-fail novaseq scale` (235.25 MiB, 3,405,706 clusters).
+
+### Changed
+
+- Version 0.52.0 (120 tools). `illumina.rs` and `illumina/` are 3,155 lines apart from tests (1,576), `illumina_lane_metrics.rs` 591 (370), `check_illumina_directory.rs` 550 (300), `hiseqx_pf_fail_metrics.rs` 843 (362).
+- The verb short `-O` is dropped from any row `-o` already spells whenever the verb's `-o` fills an option other than `OUTPUT` (`illumina-lane`, `bam-to-bfq`, `bait-designer`, the split tools): the golden listings did not change for the others.
+- Differences from Picard in KNOWN_DIFFERENCES.md: multi-tile (NextSeq) layouts refused, `./errors.count` on every face, `FAKE_FILES` and `LINK_LOCS` refused, no log lines from the lane and HiSeqX tools, named errors for Java runtime exceptions, DOCTYPE and XML error texts, seeded sampling between 0 and 1, exit 2 unreachable, sorted directory listings and enum-ordered identity-hash sets.
+
+## 0.51.0
+
+Wave W34: `BaitDesigner` and `CollectQualityYieldMetricsFlow`, registry tools 116 and 117. 117 tools. Decisions D615 to D653 in docs/07.
+
+### Added
+
+- `BaitDesigner` is registry tool 116 (tier A). The Picard face (`bammetrics BaitDesigner T=targets.interval_list DESIGN_NAME=d R=ref.fa O=dir`) writes `D.targets.interval_list`, `D.baits.interval_list`, `D.design_parameters.txt` (25 lines), `D.design.fasta` and, while `POOL_SIZE` is above 0 and a bait was kept, `D.poolN.design.fasta` and `.txt` into `OUTPUT_DIRECTORY` (default `DESIGN_NAME` in the current directory). The three strategies (`CenteredConstrained`, `FixedOffset`, `Simple`) run in Java `int` arithmetic with Picard's end-of-contig behaviour and exception texts; the reference is read forward from a soft-masked FASTA with no `.fai`. The verb is `bait-designer` (`-o DIR`), the Python function `bait_designer` returns one classless row of the 7 statistics. A chain refuses it (it reads no BAM; `chain_positions.rs` 68 steps, 48 refusals).
+- `CollectQualityYieldMetricsFlow` is registry tool 117 (tier D, best effort). One `QualityYieldMetricsFlow` row of 9 columns and, with `INCLUDE_BQ_HISTOGRAM=true`, the `KEY`-keyed histogram of flow qualities and per-cycle mean, median, 25th and 75th percentile. Options `FLOW_IGNORE_T0_TAG` (`IGNORET0TAG`, `--flow-ignore-t0-tag`), `FLOW_FILL_EMPTY_BINS_VALUE` (`FILLINGVALUE`, `--flow-fill-empty-bins-value`), `INCLUDE_SECONDARY_ALIGNMENTS`, `INCLUDE_SUPPLEMENTAL_ALIGNMENTS`, `STOP_AFTER`. The verb is `quality-yield-flow`, the Python function `collect_quality_yield_metrics_flow`. It is a chain tap (`chain_positions.rs` 69 steps, 48 refusals; `.quality_yield_flow_metrics` in `qc`'s file table).
+- `flow/` (`FlowBasedRead`, `baseArrayToKey`, `SeriesStats`, the read group `FO` and `mc`), `java::java_round` (Java 8+ `Math.round`), `fasta_reader` and `extract_sequences::check_dictionary_pair` reused by BaitDesigner.
+- Concordance against Picard 3.5.0 (queue, `-Duser.language=en -Duser.country=US`): `test_bait_designer.py` (36 tests: 21 cases, 14 error cases, 35 Picard runs, 210 files equal whole, no normalization) and `test_collect_quality_yield_metrics_flow.py` (63 passed, 1 skipped: Picard's own test SAM is optional and never downloaded; about 60 Picard JVMs, one per case, exceptions equal on 12 error cases). Inputs from `tests/concordance/bait_inputs.py` and `flow_bams.py` into `tests/corpus/out/{bait,flow}/`, regenerated when a stamp (the script and each corpus file it reads) differs; fixtures `tests/data/bait_designer/` and `tests/data/flow/`.
+- Golden `BAIT_DESIGNER_CASES` (10) and `FLOW_CASES` (9), memgate rows `bait-designer fixture` (8.4 MiB) and `quality-yield-flow fixture` (9.3 MiB), wrappers for 117 tools (261 files, CWL 123), generated R bindings.
+
+### Changed
+
+- Version 0.51.0 (117 tools). `bait_designer.rs` and `bait_designer/` are 1,221 lines apart from tests (735), `quality_yield_flow.rs` and `flow/` 1,149 lines apart from tests (737).
+- W33 parked finding (R9a): the difference for a repeated `NM`, `aD`, `bD`, `cD` or `SA` tag is in KNOWN_DIFFERENCES.md.
+- Differences from Picard in KNOWN_DIFFERENCES.md: a failed BaitDesigner run leaves no file and no made directory, no log lines, `BAIT_OFFSET` below 1 is refused, the en_US locale, `FLOW_IGNORE_T0_TAG=` accepted, Flow is best effort, CRAM flow input unprobed, no static read group cache.
+
+## 0.50.0
+
+Wave W33: CollectSamErrorMetrics part 2 (all 32 stratifiers, `FILE_EXTENSION`, the 26 default directives) and registration as tool 115 (verb `sam-error`, Python `collect_sam_error_metrics`). 115 tools. Decisions D594 to D614 in docs/07.
+
+### Added
+
+- `CollectSamErrorMetrics` is registry tool 115. The Picard face (`bammetrics CollectSamErrorMetrics I=in.bam R=ref.fa O=prefix`) writes the files `PREFIX.<head>_by_<stratifier><FILE_EXTENSION>`: the 26 defaults when `ERROR_METRICS` is absent, else one file per directive. The verb `sam-error` takes `-o PREFIX`; the Python function returns one row per file (file, rows). It is a materialized chain step (`chain_positions.rs` 68 steps, 47 refusals).
+- The 27 stratifiers of part 2: `MAPPING_QUALITY`, `INSERT_LENGTH`, `MISMATCHES_IN_READ`, `PAIR_PROPERNESS`, `CONSENSUS`, `READ_GROUP`, `GC_CONTENT`, `READ_BASE`, `READ_DIRECTION`, `PAIR_ORIENTATION`, `PRE_DINUC`, `POST_DINUC`, `HOMOPOLYMER_LENGTH`, `HOMOPOLYMER`, `BINNED_HOMOPOLYMER`, `FLOWCELL_TILE`, `FLOWCELL_Y`, `FLOWCELL_X`, `BINNED_CYCLE`, `SOFT_CLIPS`, `ONE_BASE_PADDED_CONTEXT`, `TWO_BASE_PADDED_CONTEXT`, `NS_IN_READ`, `INSERTIONS_IN_READ`, `DELETIONS_IN_READ`, `INDELS_IN_READ` and `INDEL_LENGTH`, with Picard's error texts for the throwing ones (D599) and `LONG_HOMOPOLYMER` and `LOCATION_BIN_SIZE`.
+- `locus.rs`: `TagInt` (htsjdk's `getIntegerAttribute` texts, raised only when read), the `ReadDetail` fields for MAPQ, TLEN, `SA`, `NM`, `aD`, `bD`, `cD` and a per-read cache; `read_groups` is built under `Setup::SamError`; `raw` only when the CIGAR has a `D`. The change is 123 lines added and 8 removed and WGS, OxoG and fingerprint output is unchanged. A CRAM gets the `NM` htsjdk rebuilds under this tool.
+- Concordance against Picard 3.5.0: `test_collect_sam_error_metrics.py` (72 tests): 37 cases (82 directives each, 80 for a BAM with an unpaired read, 68 on `fwd_lead_del.bam`) and 34 error cases, 71 Picard runs, 2,722 files equal after the `StringHeader` lines. Inputs from `tests/concordance/sam_error_inputs.py`.
+- Golden `SAM_ERROR_CASES` (10 forms), memgate rows `sam-error defaults fixture` (9.8 MiB) and `sam-error exome slice` (13.5 MiB), wrappers for 115 tools (259 files, CWL 121), generated R bindings.
+
+### Changed
+
+- Version 0.50.0 (115 tools). `crates/core/src/sam_error_metrics.rs` and `sam_error_metrics/` are 2,676 lines apart from tests.
+- W32 parked findings fixed (R9a): `raw` only with a `D`, three error cases carry Picard's text, `test_inputs_reach_every_counter` asserts a check ran, the inputs fixture regenerates on a stamp.
+- Differences from Picard in KNOWN_DIFFERENCES.md: the `FILE_EXTENSION` writability check names the written path (Picard checks it without the dot), a failed write leaves no file, SAM text with lower-case bases, non-ASCII `@RG` on SAM and CRAM and `EXT=null` are not probed.
+
+## 0.49.0
+
+Wave W32: CollectSamErrorMetrics part 1 (pileup sink, error core, five stratifiers, through a core example). Tool count stays 114. Decisions D566 to D593 in docs/07.
+
+### Added
+
+- `crates/core/src/sam_error_metrics/` (2,118 lines apart from `tests.rs`): the pileup walk (`walk.rs`: `Random(42)` draw per locus, VCF skip, deletion map, `MAX_LOCI`), the three calculators (`calculators.rs`: base error, overlapping error, indel error), the five stratifiers `ALL`, `READ_ORDINALITY`, `CYCLE`, `BASE_QUALITY`, `REFERENCE_BASE` and the left fold (`stratify.rs`), the directive parser with Picard's texts (`directive.rs`), the options and Picard's validation messages (`options.rs`) and the 18 files of the W32 directive set. `sam_error_metrics::TOOL` is outside `TOOLS`; registration as tool 115 is W33.
+- The core example `crates/core/examples/sam_error_metrics.rs` (`cargo run --release -p bammetrics-core --example sam_error_metrics -- I=in.bam R=ref.fa O=prefix`): Picard's `KEY=VALUE` arguments, files `OUTPUT.<suffix>`.
+- `locus.rs` `Setup::SamError { min_base_quality }`, `EntryKind` (`Match`, `Deletion`, `Insertion`), insertion and deletion entries, position 0 with reference `-` and `ReadDetail`. The change is additive: golden in both builds, `test_wgs_metrics.py` and `test_oxog_metrics.py` are unchanged.
+- Concordance against Picard 3.5.0: `tests/concordance/test_collect_sam_error_metrics.py` (48 tests): 24 cases with 18 files each (432 files equal after the `StringHeader` lines), 20 error cases (exit, no file and Picard's text), 3 W33 refusals, 44 Picard runs; inputs from `tests/concordance/sam_error_inputs.py` into `tests/corpus/out/sam_error/`.
+
+### Changed
+
+- Version 0.49.0 (114 tools); golden and report records change in their version lines only.
+- Differences from Picard, in KNOWN_DIFFERENCES.md: `PRIOR_Q` above 100 is refused before the read, an adjacent `D I D` CIGAR is counted where Picard fails at `STRICT`, `assertSameDictionary` compares names in place of `M5`, the reference needs its `.fai`, `INTERVAL_ITERATOR=true` caps its interval list, two candidate mates take the first in pileup order.
+
+## 0.48.0
+
+Wave W31: ValidateSamFile part 3, CRAM input and its rules, the index check, the remaining options and registration as tool 114 (verb `validate-sam-file`, Python `validate_sam_file`, Picard exit codes 0 to 3 and 255). 114 tools. Decisions D549 to D565 in docs/07.
+
+### Added
+
+- `ValidateSamFile` is registry tool 114: the Picard face (`bammetrics ValidateSamFile I=in.bam MODE=SUMMARY`) streams Picard's report and returns Picard's `doWork` status (0 nothing counted, 1 warnings only, 2 errors and warnings, 3 errors only, 255 for an exception, 1 for a usage error); the verb `validate-sam-file FILE` takes `-o` and `--format picard` only; Python `validate_sam_file` returns rows `type, severity, count`; the embed API returns the status. Not a chain step (a chain refuses it with a reason). `chain_positions.rs` counts 67 steps and 47 refusals.
+- CRAM 3.0 and 3.1 input (`validate_sam/cram_input.rs`, 744 lines): header via `cram::read_header_text` and `header::decode`, records via `cram::decode_restoring`, NM and MD restored under htsjdk's slice condition (`md_nm::restore_with`, vendor patch 12 `Record::reference_bases`), the CRAM index looked up at open (`x.crai`, `x.cram.crai`, `x.cram.bai`, `x.cram.csi`, never checked), the crashes at the places Picard crashes (no `R=` where a slice needs bases, a cut or flipped container, a missing EOF container, a slice MD5 mismatch, a record out of order). Plain SAM text with `<input>.bai` or `.csi` exits 255 at open.
+- The index check (`validate_sam/index.rs`, 318 lines): `VALIDATE_INDEX` (default true) and `INDEX_VALIDATION_STRINGENCY` (default EXHAUSTIVE; the pairs (true, EXHAUSTIVE), (true, LESS_EXHAUSTIVE), (false, NONE), any other exits 1); after the pair sweep, `exhaustivelyTestIndex` over the `.bai` or `.csi` (`Bgzf::seek` and `decode_at` with htsjdk's messages), one `INVALID_INDEX_FILE_POINTER` line in ten message forms; `bai/csi.rs` `read_csi_full`.
+- Corpus: `tests/data/validate_sam/w31/` holds 82 inputs (BAMs with a broken index, CRAMs, SAM texts) and 3 references, `cases.tsv` 370 rows (100 at wave 31), Picard 3.5.0's report per case and mode in `expected/` (741 files with `codes.tsv`), `make_validate_sam_w31.py`, `departures.tsv`.
+- Concordance against Picard 3.5.0: `test_validate_sam_file.py` (959 tests): on all 370 cases, in VERBOSE and SUMMARY, the example and the Picard face of the release binary print Picard's `OUTPUT` bytes and exit with Picard's status; `SITES31` 37 sites (24 fixtured, 13 in `UNREACHABLE31`); 68 types, 60 with a fixture and 8 no input reaches. Golden `VALIDATE_SAM_CASES` (19 forms), `crates/cli/tests/validate_sam_file.rs`.
+- Memgate row `validate-sam example many coordinate indexed fixture` (the example alone peaks at 38.8 MiB, limit 320).
+- Wrappers: `validate-sam-file.cwl` and the tool in every generated wrapper (258 files).
+
+### Changed
+
+- `validate_sam/` grows to 6,989 lines apart from tests (5,531 at 0.47.0). `cram.rs`, `md_nm.rs` and `bai/csi.rs` changes are additive: golden both builds is unchanged apart from the 19 new forms and `verb_tools*.txt`.
+- The embed API treats a `Status` code of 2 as usage for every tool except `ValidateSamFile`, where 2 is the report of errors and warnings. `crates/cli/tests/golden.rs` has `#![recursion_limit = "256"]`.
+- Measured by the last task: a small CRAM with both EOF containers of `insert_size.cram` cut (`c_no_eof_small`) exits 255 after its last record, as `c_no_eof` does; a samtools `.crai` over unmapped reads (`c_crai_unmapped`) is never read and the report is clean.
+- Differences from Picard, in KNOWN_DIFFERENCES.md: CRAM 2.1 exits 1, a CRAM header that repeats an `@RG` ID exits 1, an index over 1 GiB exits 255, `Premature EOF` is printed where a small Picard heap throws `OutOfMemoryError`, an index cut past its magic prints `null` before any chunk.
+
+## 0.47.0
+
+Wave W30: ValidateSamFile part 2, the header, read-group, program-record, sort-order and tag rules, SAM text input, `REFERENCE_SEQUENCE` with the NM check and `IS_BISULFITE_SEQUENCED`, as the library `validate_sam` and a core example. No registry tool until W31 (R1): 113 tools, as at 0.46.0. Decisions D532 to D548 in docs/07.
+
+### Added
+
+- `validate_sam/` grows to 5,531 lines apart from tests (3,987 at 0.46.0): `header.rs` (`validateHeader`: version, `MISMATCH_FILE_SEQ_DICT` through `is_same_dictionary` with `BigInteger` M5, `REF_SEQ_TOO_LONG_FOR_BAI`, read groups and platforms, the header codec errors in line and field order), `rules/sort.rs` (`SAMSortOrderChecker` over the `sam_order` keys), `rules/nm.rs`, `rules/secondary.rs` (E2 and U2), `rules/tags.rs` (`TAG_VALUE_TOO_LARGE`, `CG_TAG_FOUND_IN_ATTRIBUTES`), `reference.rs` (`ReferenceSequenceFileWalker` over `indexed_fasta`), `sam_input.rs` (SAM text, gzip and BGZF, one record at a time, no read-ahead) and the `ValidatorRecord` trait, so one copy of the record steps serves BAM and SAM text.
+- `sam_text/read.rs` `decode_collecting` (codec errors kept at SILENT, `DT` through `java_date::decode_date`), `interval_ops::Header::decode_validating` (a duplicate `@RG` kept), `java::absolute_path`, `set_nm_md_and_uq_tags::sam_nm` (`calculateSamNmTag`, `bisulfite_nm` over it), `sam_order::Libraries::from_read_groups`, `sam_text/parse.rs` `TextRecord`, `LineParser::parse_fields` and `from_dictionary`.
+- The example reads SAM text (plain, gzip, BGZF) and takes `R=` and `IS_BISULFITE_SEQUENCED`. `VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY` and CRAM exit 1 naming W31.
+- Corpus: `tests/data/validate_sam/` holds 215 BAMs, 30 SAM texts, 3 gzip SAM texts, 4 references with `.fai` and 3 `.dict`, `cases.tsv` (270 rows: `case, wave, input, args, rules, note`; 124 at wave 29, 146 at wave 30) and Picard 3.5.0's report per case and mode in `expected/` (540 files and `codes.tsv`; the file path as `<path>`, the URI as `<uri>`, an array hash as `[I@<hash>`).
+- Concordance against Picard 3.5.0: `test_validate_sam_file.py` (556 tests). On all 270 cases, in VERBOSE and SUMMARY, the example's standard output equals Picard's `OUTPUT` file byte for byte and its status Picard's return (540 case runs through one `picard_batch` JVM per mode, 28 option runs, one direct 255 run). `SITES30` lists 32 sites of 29 types: 27 reached by a fixture, 5 in `UNREACHABLE30` with the reason; with the 61 sites of W29 (54 fixtured, 7 unreachable). `crates/core/tests/validate_sam.rs` holds the 270 cases without a JVM (`every_wave_30_case`: 146 rows).
+- Memgate row `validate-sam example many sam text fixture` (200,000 records as SAM text; the example alone peaks at 28.9 MiB, limit 256).
+
+### Changed
+
+- The header is read by one htsjdk-shaped decoder (`decode_collecting`); noodles no longer reads a header in `validate_sam`. `clean` and `clean_header_line` give the other tools the same lines as before: golden both builds and `test_view_sam.py` are unchanged.
+- The `wave = 30` fixtures W29 generated and skipped now run; `IGNORED_UNTIL` of the Rust gate is empty.
+- Differences from Picard, in KNOWN_DIFFERENCES.md: an array tag value prints `[I@0` (Picard prints an identity hash), a FASTA with no `.fai` exits 1, an exit 255 at open leaves no `OUTPUT` file.
+
+## 0.46.0
+
+Wave W29: ValidateSamFile part 1, the lenient BAM reader, the rule framework, the raw-bytes BAM writer and the record, flag, CIGAR, mate and quality rules, as the library `validate_sam` and a core example. No registry tool until W31 (R2): 113 tools, as at 0.45.0. Decisions D513 to D531 in docs/07.
+
+### Added
+
+- `crates/core/src/validate_sam/` (3,987 lines apart from its tests): `reader.rs` and `reader/bgzf.rs` (a lenient BAM reader that owns its BGZF and hands each record on as bytes, one record ahead as htsjdk's `BAMFileIterator` does, a crash where Picard crashes), `types.rs` (the 68 `SAMValidationError.Type` values with severity), `report.rs` (VERBOSE and SUMMARY, `MAX_OUTPUT`, `IGNORE`, `IGNORE_WARNINGS`, exit 0 to 3 and 255), `options.rs`, `mod.rs` (`TOOL`, `run_cli`), `rules/` (`SAMRecord.isValid`, `Cigar.isValid` and `validateCigar`, `validateMateCigar`, the quality detector), `mates.rs` (the pending-mate maps: in memory, and `CoordinateSortedPairInfoMap` with per-reference spill) and `testing.rs` (the raw-bytes BAM writer).
+- The core example `validate_sam` (`cargo run --release -p bammetrics-core --example validate_sam -- I=in.bam MODE=SUMMARY`): Picard's arguments, Picard's report bytes and exit status. It reads a BAM; SAM text, CRAM and the keys of W30 and W31 (`R`, `IS_BISULFITE_SEQUENCED`, `VALIDATE_INDEX`, `INDEX_VALIDATION_STRINGENCY`) exit 1 naming the wave.
+- `java/hash_map.rs`: `JavaHashMap`, `StringHashMapOrder` (put, remove, peak capacity, a tree bin refused) and `integer_hash_set_order`, held to OpenJDK 27 by `java/hash_map_order.tsv`.
+- `tests/concordance/raw_bam.py` (a raw-bytes BAM writer with every fixed field free), `tests/data/make_validate_sam_fixtures.py` and `tests/data/validate_sam/` (129 broken BAMs, `cases.tsv`, Picard 3.5.0's report per case and mode in `expected/`).
+- Concordance against Picard 3.5.0: `test_validate_sam_file.py` (260 tests). On the 124 `wave = 29` cases, in VERBOSE and SUMMARY, the example's standard output equals Picard's `OUTPUT` file byte for byte and its status equals Picard's return. 61 message sites of 38 types: 49 reached by a fixture, 12 listed with the reason none can be (5 need SAM text, 7 htsjdk 5.0.0 never raises). 28 option runs, one direct 255 run. `crates/core/tests/validate_sam.rs` holds the same cases without a JVM.
+- Two memgate rows (`validate-sam example many unsorted fixture`, `many coordinate fixture`, 200,000 records each).
+
+### Changed
+
+- `sam_text/parse.rs` and `CigarUtil.isValidCigar` call the one `Cigar.isValid` of `validate_sam::rules`. The start-padding error htsjdk 5.0.0 removed is gone (`1P10M` passes at `STRICT`) and the off-reference test uses Java `int` arithmetic (D526). Golden records and `test_view_sam.py` are unchanged.
+- `make memgate` builds the example first.
+
+## 0.45.0
+
+Wave W28: Picard's seeded fingerprint tools, the Picard tools ExtractFingerprint, IdentifyContaminant and CalculateFingerprintMetrics. 113 registry tools (110 at 0.44.0). Decisions D488 to D512 in docs/07. `chain_positions.rs` lists 67 steps and 46 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 82 names. `picard_fields.tsv` is unchanged: it already held `FingerprintMetrics`.
+
+### Added
+
+- `ExtractFingerprint` (verb `extract-fingerprint`, tool 111): the fingerprint of the one sample of a SAM, BAM or CRAM over the haplotype blocks of `HAPLOTYPE_MAP`, written as a VCF with `AD:DP:PL` and its `.idx` or `.tbi`. `LOCUS_MAX_READS` samples a locus from one `Random(42)` per run, equal to Picard's draw (D498); `CONTAMINATION` is flipped to `1 - C` unless `EXTRACT_CONTAMINATION` (D494); `EXTRACT_NON_REPRESENTATIVES_TOO`, `SAMPLE_ALIAS`, every option of Picard 3.5.0.
+- `IdentifyContaminant` (verb `identify-contaminant`, tool 112): the same VCF from the contaminant model (`HaplotypeProbabilitiesFromContaminatorSequence`), `LOCUS_MAX_READS` 200, `EXTRACT_CONTAMINATED`.
+- `CalculateFingerprintMetrics` (verb `calculate-fingerprint`, tool 113): one `FingerprintMetrics` row (24 columns) per read group, library, sample or file of `CALCULATE_BY`, from a fresh `MersenneTwister(42)`: three chi-squared tests, three cross entropies and 100 randomized matches per row (D512). SAM, BAM, VCF and list inputs.
+- The three are chain taps on a BAM stream. The two VCF taps need the chain's `-R` and take `-o FILE` for the VCF; `calculate-fingerprint` refuses a further `INPUT`; a VCF stream refuses all three. docs/chaining.md section 44 (D488, D509, D510).
+- `commons_math/` (from `commons_math.rs`): `MersenneTwister(int)`, `nextInt(n)`, `nextDouble`, `nextLong`, `UniformIntegerDistribution`, `MathArrays.shuffle`, `nextPermutation`, `FastMath.exp` and `log` over 6,074 generated `u64` constants, `regularizedGammaP` and `Q`, `Precision.equals`, `chiSquare` and `chiSquareTest`, each held bit for bit to JVM tables (`commons_math/jvm/`, 52,000 rows and 20 MD5s of 10,000 draws, D489). `java_math::log` (fdlibm) is public and held to 20,000 JVM rows. `picard_math.rs` gains the slice forms, `kl_divergence` and `RunningStat`.
+- `fingerprint/vcf_out.rs` (the fingerprint VCF writer), `Probs::FromContaminator`, `fingerprint/matching.rs` `randomize`, `Fingerprint::try_merge`, `fingerprint/crosscheck.rs` `merge_by_origins`.
+- Concordance against Picard 3.5.0: `test_extract_fingerprint.py` (86 cases), `test_identify_contaminant.py` (67), `test_calculate_fingerprint_metrics.py` (137) and `test_seeded_fingerprint_tier_c.py` (11 gates, D501): the draw fixture equal at caps 0, 1, 7, 10 and 50; 250 runs over 50 seeded mixes (rates 0 to 0.5) with exit codes equal in 250, every VCF equal apart from `##fileDate` and every metrics cell and row equal as printed; 41 of 50 seeds sample a locus (4,249 and 4,053 loci in all); the planted contaminant recovered at 85.2 percent and the main person at 96.9 percent. All three tools join `tests/concordance/fuzz.py` (`make fuzz SEED=1 N=200 JOBS=8`: 0 mismatches, D504). `PicardBatch --reset-fingerprint-random` gives each batch line a fresh `Random(42)` (D502).
+- Golden `EXTRACT_FINGERPRINT_CASES` (27 forms) and `CALCULATE_FINGERPRINT_CASES` (19), 46 more records, 1,448 record files; `tests/embed/parity_cases.txt` gains 41 cases (922 to 963); `benches/memgate.toml` eight fixture rows (D505); wrappers for the three tools (112 of 113 tools wrapped, 119 CWL files, D506); the Python functions `extract_fingerprint`, `identify_contaminant` and `calculate_fingerprint_metrics`.
+
+### Changed
+
+- Picard's swallowed writer failures exit 1 with no file and Picard's message (D490); `LOCUS_MAX_READS` below 0, an expected count of 0 and a CRAM `INPUT` of two tools are refused with a sentence (D491 to D493). Owner question: a pipeline that relied on exit 0 after a writer failure sees a failure.
+- `commons_math.rs` is `commons_math/mod.rs`; `Well19937c::next` is `next_bits`; `RunningStat` moved from `vcf_writer/tribble.rs` to `picard_math.rs`.
+
+### Fixed
+
+- A fingerprint tap took no `output` keyword in Python and `-o` was filtered from its chain help; both now name the VCF (D510).
+
+## 0.44.0
+
+Wave W27: Picard's crosscheck family, the Picard tools CrosscheckFingerprints, CrosscheckReadGroupFingerprints and ClusterCrosscheckMetrics. 110 registry tools (107 at 0.43.0). Decisions D461 to D487 in docs/07. `chain_positions.rs` lists 64 steps and 46 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 79 names. `picard_fields.tsv` is unchanged: it already held both classes.
+
+### Added
+
+- `CrosscheckFingerprints` (verb `crosscheck-fingerprints`, tool 108): do the read groups, libraries, samples or files of SAM, BAM, CRAM and VCF inputs come from the same person? One `CrosscheckMetric` row per pair (19 columns, `RESULT` from `LOD_THRESHOLD`, tumor-aware LODs), grouped by `CROSSCHECK_BY` (`READGROUP`, `LIBRARY`, `SAMPLE`, `FILE`), `CROSSCHECK_MODE` `CHECK_SAME_SAMPLE` or `CHECK_ALL_OTHERS`, `SECOND_INPUT`, `INPUT` as a list file, the sample, index and individual maps, `MATRIX_OUTPUT`, `NUM_THREADS`, every option of Picard 3.5.0. Rows in Picard's `ConcurrentHashMap` and `HashMap` order. Exit codes `EXIT_CODE_WHEN_MISMATCH` (after the files) and `EXIT_CODE_WHEN_NO_VALID_CHECKS` (no file), default 1 (D461, D462).
+- `CrosscheckReadGroupFingerprints` (verb `crosscheck-read-group-fingerprints`, tool 109): the deprecated subclass, read groups by default, with `CROSSCHECK_SAMPLES` and `CROSSCHECK_LIBRARIES` writing the LOD matrix as `OUTPUT` (D470). `ClusterCrosscheckMetrics` (verb `cluster-crosscheck`, tool 110): the groups of a crosscheck metrics file clustered by the pairs above `LOD_THRESHOLD`, as `ClusteredCrosscheckMetric` rows with Picard's union-find ids and hash order (D471 to D473).
+- Both crosscheck tools are chain taps on a BAM stream that is their one `INPUT`, with Picard's exit code as the chain's (D461). `ClusterCrosscheckMetrics` is refused. docs/chaining.md section 43.
+- `java/chm.rs` (the `ConcurrentHashMap` order for one inserting thread, held to 1,663 JVM rows, D463), `java/number_format.rs` (`NumberFormat` in `en_US`, 5,000 JVM rows, D467), `fingerprint/crosscheck.rs` (the maps, capping, merging, the matrix, `FingerprintResult`), `fingerprint/tsv.rs` (the map file parser, D478), `IdDetails` with nullable fields, `Probs::Capped`, `calculate_pair`, `Setup::Fingerprint { allow_duplicates }` in `locus.rs`.
+- Concordance against Picard 3.5.0: `test_crosscheck_fingerprints.py` (131 cases), `test_crosscheck_read_group_fingerprints.py` (46), `test_cluster_crosscheck_metrics.py` (14) and `test_crosscheck_tier_c.py`: row order equal in 24 of 24 configurations (1, 2 and 3 libraries, 13, 20 and 40 read groups, the four `CROSSCHECK_BY`); 60 configurations at `NUM_THREADS=1` with 68,311 of 68,311 cells equal as printed, exit codes equal in 60; the same 60 at `NUM_THREADS=4` within 1e-5 relative, 68,311 exact; 145 cluster runs byte equal (D474). All three tools join `tests/concordance/fuzz.py` (`make fuzz SEED=1 N=200 JOBS=8`: 0 mismatches, 3,534 templates; D484).
+- Golden `CROSSCHECK_CASES` (35 forms), `CROSSCHECK_RG_CASES` (10) and `CLUSTER_CROSSCHECK_CASES` (15), 60 more records, 1,402 record files; `tests/embed/parity_cases.txt` gains 58 cases (868 to 926); `benches/memgate.toml` six fixture rows (D476); wrappers for the three tools (109 of 110 tools wrapped, 116 CWL files, D477); the Python functions `crosscheck_fingerprints`, `crosscheck_read_group_fingerprints` and `cluster_crosscheck_metrics`, with `Run.exit_code` for the two taps.
+
+### Changed
+
+- `check_fingerprint.rs` exposes `given`, `exit_code`, `assert_readable` and `check_dictionaries`; `compare_metrics::reader` is `pub(crate)`; `IdDetails` fields `run_barcode`, `run_lane` and `molecular_barcode` are optional (hash 0). The `CheckFingerprint` records did not change.
+- `fingerprint_inputs.stamp()` hashes the fixtures writer, so the W26 tier C corpus rewrites once with equal bytes (D475).
+
+### Fixed
+
+- A registry function in Python given a list of `pathlib.Path` read the list as one path (`entity not found`); each item now goes through `str()` (D487).
+
+### Known differences
+
+- `NUM_THREADS` below 1 exits 1; the matrix is written in `en_US`; a group of three or more files merges in map order; a `HashMap` tree bin is refused; an `@RG` without `SM` under `LENIENT` or `SILENT` exits 1 before the read; the alias's matrix mode writes no metrics file and never opens `/dev/null`; three Java exceptions of `ClusterCrosscheckMetrics` have sentences. See KNOWN_DIFFERENCES.md, section "Crosscheck family (wave W27)".
+
+## 0.43.0
+
+Wave W26: Picard's haplotype map and fingerprint model, the Picard tools ConvertHaplotypeDatabaseToVcf, LiftOverHaplotypeMap and CheckFingerprint. 107 registry tools (104 at 0.42.0). Decisions D427 to D459 in docs/07. `chain_positions.rs` lists 62 steps and 45 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 77 names. `picard_fields.tsv` is unchanged: it already held both Fingerprinting classes.
+
+### Added
+
+- `CheckFingerprint` (verb `check-fingerprint`, tool 107): is the input the person the genotypes say it is? One `FingerprintingSummaryMetrics` row per read group (or one under `IGNORE_READ_GROUPS`, or for a VCF sample) and one `FingerprintingDetailMetrics` row per haplotype block, from a BAM, SAM, CRAM or one VCF sample against `GENOTYPES` and `HAPLOTYPE_MAP`. `OUTPUT` is a prefix, or `SUMMARY_OUTPUT` and `DETAIL_OUTPUT` name the two files. Exit codes 1 (expected sample not found, no file) and 2 (no valid checks, both files) as Picard's options set them. A chain tap on a BAM stream (D441); refused on a VCF stream (D442).
+- `ConvertHaplotypeDatabaseToVcf` (verb `convert-haplotype-database-to-vcf`, tool 105): a text or VCF-form haplotype map written as Picard's VCF form against `REFERENCE_SEQUENCE`, plain, bgzip or gzip, with the `.idx` or `.tbi` (D433 to D435). `LiftOverHaplotypeMap` (verb `lift-over-haplotype-map`, tool 106): the map lifted through a UCSC chain onto a dictionary, exit 101 when a SNP does not lift (D436). Neither is a chain step.
+- `java_math.rs` (StrictMath `log10` and `pow` from fdlibm, held bit for bit to a 20,000-input JVM table, D427), `picard_math.rs` (Picard's `QualityUtil` table, `setLogLikelihoods`, the normalizers and the clamp in Picard's evaluation order, D428), `haplotype_map.rs` and `haplotype_map/` (the text and VCF map readers, the text writer, the VCF form), `fingerprint.rs` and `fingerprint/` (the probabilities, `Fingerprint`, the VCF loader with the index-order emulation, the read sink over `locus.rs` as a third `Setup`, the match), `check_fingerprint.rs`, `convert_haplotype_database_to_vcf.rs`, `lift_over_haplotype_map.rs`.
+- `ToolOutput::status`: the Picard face, the verb and the embed API exit with a tool's status after its files are written, and a chain exits with the largest status of its taps when no step failed (D438). Manifest 2 records a non-zero step `exit` and `--resume` keeps it (D452).
+- Concordance against Picard 3.5.0: `test_check_fingerprint.py` (67 cases), `test_check_fingerprint_tier_c.py` (100 seeded cases through one JVM: exit codes equal in 100, 147,378 cells equal as printed, 0 near; 18 map-tool cases whole files; D444), `test_convert_haplotype_database_to_vcf.py` and `test_lift_over_haplotype_map.py` on `tests/data/fingerprint/` and the probe inputs. `CheckFingerprint` joins `tests/concordance/fuzz.py` (`make fuzz SEED=1 N=200 JOBS=8`: 200 examples, 0 mismatches; 109 agree, 91 both-err; D455). Unit tests: `java_math` (the JVM table), `picard_math`, `haplotype_map/tests.rs`, `fingerprint/tests.rs` (33), `check_fingerprint/tests.rs` (10).
+- Golden `HAPLOTYPE_MAP_CASES` (17 forms) and `FINGERPRINT_CASES` (25), 42 more records, 1,342 record files; `tests/embed/parity_cases.txt` gains 38 cases (830 to 868); `benches/memgate.toml` six fixture rows (D456); wrappers for the three tools (106 of 107 tools wrapped, 113 CWL files, D457); the Python functions `check_fingerprint`, `convert_haplotype_database_to_vcf` and `lift_over_haplotype_map`.
+
+### Changed
+
+- `locus.rs` gains `Setup::Fingerprint` and `Engine::with_reference(.., Option<Reference>, ..)`; `check_sort_order` takes an optional refusal text. The WGS and OxoG records did not change.
+- `PicardBatch.java` takes a fully qualified class when the first field holds a dot; `picard_batch` moved to `run_picard.py`. A tool whose `OTHER_FILES` rows are all written value options may name them first.
+
+### Known differences
+
+- Failures that are Java exceptions in Picard are sentences at Picard's point: an empty allele field, a base quality above 100, a read with no base qualities, a sample with neither `GT` nor `PL`, a VCF without `##contig` lines (D429 to D431, D449 to D451). A failed `ConvertHaplotypeDatabaseToVcf` leaves no file and a `.bcf` `OUTPUT` is refused (D433, D434). `LiftOverHaplotypeMap` prints no WARN lines.
+- `CheckFingerprint` reads the BAM in one coordinate pass and never opens an index; a record out of order fails where Picard loses reads (D439, D440). A `HashMap` tree bin in a map, a read-group set or a sample set is refused (D445). A chain exits with a tap's status (D438). Picard's INFO, WARN and ERROR lines are not printed. See KNOWN_DIFFERENCES.md, section "Haplotype maps and CheckFingerprint (wave W26)".
+
+
+## 0.42.0
+
+Wave W25: Picard's UMI-aware mate-CIGAR duplicate marking and the replicate metrics, the Picard tools UmiAwareMarkDuplicatesWithMateCigar and CollectIndependentReplicateMetrics. 104 registry tools (102 at 0.41.0). Decisions D403 to D426 in docs/07 (D398 rewritten with the scale rows). `chain_positions.rs` lists 61 steps and 43 refusals, `stage::STAGES` holds 20 rows, Python's `_StepVerb` holds 76 names.
+
+### Added
+
+- `UmiAwareMarkDuplicatesWithMateCigar` (verb `umi-aware-mark-duplicates-with-mate-cigar`, tool 103): `SimpleMarkDuplicatesWithMateCigar` with each duplicate set cut into UMI families (`umi_graph.rs`: the `GraphUtils` union-find in Java's order, the assigned UMI, `MOLECULAR_IDENTIFIER_TAG`, `DUPLEX_UMI`, `ALLOW_MISSING_UMIS`), the `UmiMetrics` file per library (`umi_metrics.rs`), `UMI_METRICS_FILE` required. A holding barrier of a chain with stream `marked`, planned as two sorts (D403).
+- `CollectIndependentReplicateMetrics` (verb `independent-replicate`, tool 104): the independent-replicate row, the three histograms and `MATRIX_OUTPUT` from a BAM and the heterozygous sites of a VCF. A chain tap that needs no index and a coordinate-sorted stream; `STOP_AFTER` counts duplicate sets (D409 to D411). Picard marks the tool experimental; two Picard runs gave equal files, so it is compared as tier A (D416).
+- `Split`, `NoSplit`, `run_with` and `stage_with` in `simple_mark_duplicates_with_mate_cigar.rs`: the set hook both tools share; Simple's output did not change (D403, D420). `KeyClass::Tuple` for `htsjdk.samtools.util.ComparableTuple` keys (D417), `vcf::assert_dictionaries_equal_or_absent` (D423), `bam_index_stats::find_any_index`, `stage::tap_limits`.
+- Concordance against Picard 3.5.0: `test_umi_aware_mark_duplicates_with_mate_cigar.py` (154 cases) on 19 probe fixtures in `tests/data/umi_aware/`, the corpora of `umi_aware_bams.py` and `tests/data/umi_aware.bam`; `test_collect_independent_replicate_metrics.py` (72 cases, `test_picard_twice` among them) on `tests/data/replicates/` and `replicate_bams.py`. Unit tests: `umi_graph/tests.rs` (37, six graphs against OpenJDK), `umi_metrics.rs` (4), `independent_replicate/tests.rs` (18, the hand answers of two fixtures). Both tools join `tests/concordance/fuzz.py` (`make fuzz SEED=1 N=200 JOBS=8`: 200 examples, 3,534 templates, 1,400 commands, 0 mismatches).
+- Golden `UMI_AWARE_CASES` (22 forms) and `REPLICATE_CASES` (18), 40 more records, 1,300 record files; `tests/embed/parity_cases.txt` gains 36 cases (794 to 830); `benches/memgate.toml` fixture rows for both tools and a chain, and three scale rows for the mate-cigar tools on the chr20 to 22 slice (peak RSS 51.4, 411.3 and 414.1 MiB, D398); wrappers for both tools (103 of 104 tools wrapped).
+
+### Changed
+
+- D398 is rewritten: the mate-cigar tools have scale rows (docs/benchmarks.md, W25 table).
+- `glossary::histogram_lookup` falls back to the first program that has the key and a row for the label (D426). The verb of a tool with its own `SAMPLE` option leaves the shared `--sample` out (D424).
+
+### Known differences
+
+- A failed run of `UmiAwareMarkDuplicatesWithMateCigar` leaves none of its three files (D406). A record with no read group or an unknown `RG`, and `UMI_TAG_NAME=null`, fail with sentences that name the read, where Picard throws `NullPointerException` (D404, D405). `MINIMUM_DISTANCE`, `BLOCK_SIZE`, `SKIP_PAIRS_WITH_NO_MATE_CIGAR` and `ASSIGNED_UMI_TAG` are unknown options (D422).
+- `CollectIndependentReplicateMetrics` reads the BAM once in place of Picard's index query and, stand-alone, still refuses an input without an index beside it (D408). Failures that are Java exceptions in Picard are sentences at Picard's point: a kept site on a contig the VCF header lacks, a read with QUAL `*` over a site, `PROGRESS_STEP_INTERVAL=0` and an Integer option given `null` (D412 to D415). Picard's INFO, WARN and progress lines are not printed. See KNOWN_DIFFERENCES.md, section "UMI-aware marking and replicate metrics (wave W25)".
+
+## 0.41.0
+
+Wave W24: Picard's mate-CIGAR duplicate marking, the Picard tools MarkDuplicatesWithMateCigar and SimpleMarkDuplicatesWithMateCigar, and the Q8 site-set note. 102 registry tools (100 at 0.40.0). Decisions D386 to D402 in docs/07. `chain_positions.rs` lists 59 steps and 43 refusals, `stage::STAGES` holds 19 rows, Python's `_StepVerb` holds 74 names.
+
+### Added
+
+- `crates/core/src/mate_cigar.rs` and `mate_cigar/`: Picard's `MarkDuplicatesWithMateCigarIterator`, `MarkQueue`, `ReadEndsForMateCigar` and htsjdk's `SamRecordTrackingBuffer` as a push engine (`Marker::push`, `Marker::finish`). Held records spill in files of `BLOCK_SIZE` records past `MAX_RECORDS_IN_RAM`; output does not depend on either size. 31 unit tests hold the flags to Picard's output on 21 probe fixtures.
+- `MarkDuplicatesWithMateCigar` (verb `mark-duplicates-with-mate-cigar`): every option, several inputs, BAM, SAM or CRAM output, the metrics file. A streaming transform of a chain with stream `marked`; `--metrics-file` is required on the step (D387).
+- `SimpleMarkDuplicatesWithMateCigar` (verb `simple-mark-duplicates-with-mate-cigar`): records sorted in duplicate order and flagged by set, `SUM_OF_BASE_QUALITIES`, `RANDOM` and `TOTAL_MAPPED_REFERENCE_LENGTH`, no `@PG` line. A holding barrier of a chain with stream `marked`, planned as two sorts (D388).
+- `sam_order::ScoringStrategy` and `DuplicateKey::of_scored`; `sam_sort::RecordSorter::scored`. `DuplicateKey::of` still scores by total mapped reference length, so `SortSam` and `CompareSAMs` are unchanged.
+- Concordance against Picard 3.5.0: `test_mark_duplicates_with_mate_cigar.py` (139 cases) and `test_simple_mark_duplicates_with_mate_cigar.py` (135 cases) on the markdup BAMs, the corpora (`mate_cigar_bams.py`) and 18 probe fixtures in `tests/data/mate_cigar/`; both tools in `tests/concordance/fuzz.py` on inputs with every `MC` tag right (`make fuzz SEED=1 N=200 JOBS=8`: 200 examples, 3,534 templates, 0 failures; Simple 200 compared, `MarkDuplicatesWithMateCigar` 125 compared and 75 failing in both with Picard's message).
+- Golden `MATE_CIGAR_CASES` (39 forms), 39 more records, 1,260 record files; `benches/memgate.toml` fixture rows for both tools and a chain; wrappers for both tools (101 of 102 tools wrapped); `tests/embed/parity_cases.txt` gains 36 cases.
+- docs/07 D386 answers Q8: site lists for W43 come from gnomAD (CC0 terms page), GRCh38 from v4.1 and GRCh37 from v2.1.1, derived offline with only the output committed; 1000 Genomes is the fallback with citation; somalier's sites files are not copied. No code.
+
+### Changed
+
+- Shared lifts, byte equal for their old callers: `duplicate_sets.rs` (`DuplicateSets`, from `CompareSAMs` and `CollectUmiPrevalenceMetrics`), `mark_duplicates/optical_sets.rs` (`track_optical_duplicates` with an optional keeper, `SetHistograms`) and `mark_duplicates::write::finalize_metrics` (D402). `mark_duplicates::{build, read_ends, optical_sets, write}` are `pub mod`.
+
+### Known differences
+
+- A failed run of either tool leaves no file (D392). Picard's INFO and WARN lines are not printed (D394). `BLOCK_SIZE` and `MAX_RECORDS_IN_RAM` out of range fail before the input opens (D395, D401).
+- Java exceptions without a sentence are bammetrics sentences that name the record: a malformed or non-string `MC` (D390), an end that is never resolved in place of `StackOverflowError` (D391), a mapped mate without `MC` under `TOTAL_MAPPED_REFERENCE_LENGTH` (D396).
+- `MINIMUM_DISTANCE=-1` follows Picard's code (`max(2 * read length, 100)`), not its help text (D389). A CRAM `OUTPUT` holds Picard's records with the tags in bammetrics' CRAM writer order (D399). See KNOWN_DIFFERENCES.md, section "Mate-CIGAR duplicate marking (wave W24)".
+
+
+## 0.40.0
+
+Wave W23: Picard's adapter clipping (`ClippingUtility`, `AdapterMarker`, the nine `IlluminaAdapterPair` values) and the Picard tools MarkIlluminaAdapters and MergeBamAlignment. 100 registry tools (98 at 0.39.0). Decisions D370 to D384 in docs/07. `chain_positions.rs` lists 57 steps and 43 refusals (56 and 42). Python's `step` keeps 72 names (71).
+
+### Added
+
+- `crates/core/src/adapter_clip.rs`: `ClippingUtility.findIndexOfClipSequence`, the nine `IlluminaAdapterPair` values, a custom 5' and 3' pair, and `AdapterMarker` (the per-pair tally, `PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN`, `NUM_ADAPTERS_TO_KEEP`, the tie in `HashMap` order).
+- `MarkIlluminaAdapters` (verb `mark-illumina-adapters`): `XT:i` on each read from the first adapter base in sequencing order, the `clipped_bases` histogram in `METRICS`, every option. A streaming transform of a chain with stream `adapters` (D379).
+- `MergeBamAlignment` (verb `merge-bam-alignment`): `UNMAPPED_BAM` with `ALIGNED_BAM` or `READ1_ALIGNED_BAM` and `READ2_ALIGNED_BAM`, every option, the four `PRIMARY_ALIGNMENT_STRATEGY` values with `Random(1)`, reverse-strand transfer, adapter and overlap clipping, contaminants, mate information, `NM`, `MD` and `UQ` on coordinate output, and Picard's retry on an aligned input out of query-name order (D376). Not a chain step (D380).
+- `crates/core/src/cigar_util.rs` (htsjdk `CigarUtil`, moved from `clean_sam.rs` and extended) and `crates/core/src/sam_pair.rs` (`SamPairUtil`, moved from `RevertOriginalBaseQualitiesAndAddMateCigar`); `CleanSam` and the reverting tool call them and their records are unchanged.
+- Concordance against Picard 3.5.0: `test_mark_illumina_adapters.py` (128 tests; `XT` equal on every record of t1, t2 and t3) and `test_merge_bam_alignment.py` (287 tests: default, unsorted, queryname and coordinate output on three aligned inputs, 26 option sets, contaminants, the R1 and R2 split, 19 error cases). Golden suite 39 records (1,221 record files). Wrappers regenerated (106 CWL files; both tools in `sort-and-edit`).
+- `benches/memgate.toml`: fixture rows for both tools and the chain, and scale rows (not run: the exome through RevertSam, `MarkIlluminaAdapters` and bwa needs data and disk the machine lacks).
+
+### Changed
+
+- Python: a tool without `INPUT` takes its required value rows as positional arguments in table order, the order of the stub (`merge_bam_alignment(unmapped_bam, output, reference_sequence, ...)`); before, the order of all value rows (D381).
+- `verbs.rs`: a BAM verb without `-o` no longer compares its metrics file with itself.
+
+### Known differences
+
+- A failed run of either tool leaves no file; `NUM_ADAPTERS_TO_KEEP <= 0` fails before the input opens (D373). Picard's INFO and WARN lines are not printed (D374). Java exceptions are bammetrics sentences that name the record (D375).
+- CRAM `OUTPUT` of `MarkIlluminaAdapters` keeps `XT` on the records Picard's CRAM writer still holds in its open container; SAM and BAM output equal Picard's (D370).
+- `MergeBamAlignment` needs the `.fai` of `R` as well as its `.dict` (D377), and refuses a trim past the read on every `SORT_ORDER` where Picard writes an invalid record on the presorted ones (D378). See KNOWN_DIFFERENCES.md, section "Adapter clipping and MergeBamAlignment".
+
+
+## 0.39.0
+
+Wave W22: FASTQ read and written as htsjdk 5.0.0 does, and the Picard tools FastqToSam, SamToFastq, RevertSam, SamToFastqWithTags and BamToBfq. 98 registry tools (93 at 0.38.0). Decisions D324 to D368 in docs/07. `chain_positions.rs` lists 56 steps and 42 refusals (53 and 40). Python's `step` keeps 71 names (67).
+
+### Added
+
+- FASTQ reader and writer (`crates/core/src/fastq.rs`, `fastq/`): htsjdk's `FastqReader` (line ends `\n`, `\r`, `\r\n`, a last line without one, `ALLOW_AND_IGNORE_EMPTY_LINES`, one record read ahead), gzip told by its first byte (D325), plain and gzip writers with Java's header (D324), the quality-format detector over the first 10,000 records and the Solexa table.
+- `FastqToSam` (verb `fastq-to-sam`): one or two FASTQ files, or `USE_SEQUENTIAL_FASTQS` series, as unaligned records in any `SORT_ORDER`, every option, SAM, BAM or CRAM by the name of `OUTPUT`.
+- `SamToFastq` and `SamToFastqWithTags` (verbs `sam-to-fastq`, `sam-to-fastq-with-tags`): pairs, single reads, `OUTPUT_PER_RG`, clipping and trimming, `INCLUDE_NON_PF_READS`, tag groups; FASTQ plain or gzip.
+- `RevertSam` (verbs `revert-sam`): every option, `SANITIZE`, `OUTPUT_BY_READGROUP` with `OUTPUT_MAP`, `RESTORE_HARDCLIPS`.
+- `BamToBfq` (verb `bam-to-bfq`): binary fastq in gzip chunks into `ANALYSIS_DIR`.
+- `chain`: a source named `.fastq`, `.fq`, `.fastq.gz` or `.fq.gz` starts with `fastq-to-sam` and feeds the four read-level collectors (D361); `revert-sam` is a transform with stream `reverted` (D363); `sam-to-fastq` and `sam-to-fastq-with-tags` are sinks (D364).
+- Concordance against Picard 3.5.0: `test_fastq_to_sam.py` (91 cases and the collector gate), `test_sam_to_fastq.py` (125), `test_sam_to_fastq_with_tags.py` (26), `test_revert_sam.py` (45), `test_bam_to_bfq.py` (78). Golden suite 84 records (1,182 record files). Wrappers regenerated (104 CWL files; `fastq-to-sam` and `revert-sam` in `sort-and-edit`, the other three in `split-and-merge`).
+- `benches/memgate.toml`: fixture rows for the five tools and the chain, and scale rows (not run: `~/data` has 12 GiB free and the rows need about 60 GiB).
+
+### Changed
+
+- `write r.fastq` and `OUTPUT=x.fastq` of `SortSam`, the record-editing tools, `GatherBamFiles` and `FixMateInformation` exit 2 with a sentence that names `sam-to-fastq` (D365, D366). The wave number of the old sentence is gone.
+
+### Known differences
+
+- `.fastq.gz`, `.gzip` and `.bfq` outputs equal Picard's after inflation, not byte for byte (D324); a C zlib would change that, an owner question.
+- Java exception texts are bammetrics sentences; Picard's INFO lines are not printed (D335, D341, D350, D356).
+- `OUTPUT_BY_READGROUP` refuses an `@RG` `ID` that holds `/` or NUL or is `.` or `..` (D353).
+- A failed run leaves no file (D333, D339, D354). See KNOWN_DIFFERENCES.md, section "FASTQ and uBAM tools".
+
+## 0.38.0
+
+Wave W20: BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool, and the tool `VcfFormatConverter`. 93 registry tools (92 at 0.37.0). `VcfFormatConverter` is refused on both stream kinds (`chain_positions.rs`: 53 steps, 40 refusals); Python's `step` keeps 67 names. Decisions D301 to D322 in docs/07. No change in metric output of earlier tools.
+
+### Added
+
+- BCF reader (`crates/core/src/bcf`): a port of htsjdk's `BCF2Codec`, uncompressed BCF 2.1, told by its magic whatever its name (D301, D302). Each record is handed on as the line Picard prints when it converts the BCF to VCF, with a side record of the stored floats, the uncapped `GQ`, the ploidy-0 samples and the raw genotype block (D304).
+- BCF writer: a port of `BCF2Writer` behind every VCF-writing tool and the variant `write` step for an `OUTPUT` ending `.bcf`, byte for byte Picard's on 31 fixtures; `CREATE_INDEX` writes a tribble `x.bcf.idx` (D308 to D310). A line from a BCF is written from its stored values (D312).
+- Every VCF tool reads a BCF: the name refusals of W16 to W19 are gone (D100, D110, D263, D268, D277 amended). `FilterVcf`, `LiftoverVcf` and the `GQ` of `VcfReader` compute on the stored values (D314).
+- A BCF is a chain source; `write r.bcf` and `-o r.bcf` write one (docs/chaining.md section 37).
+- `VcfFormatConverter` (verb `vcf-format-converter`): a VCF, bgzip VCF or BCF written in the format of `OUTPUT`'s name, `REQUIRE_INDEX` by the index file's existence, `CREATE_INDEX` a `.idx` or `.tbi` (D317, D318). Not a chain step (D319).
+- `tests/data/bcf` (`tests/data/make_bcf_fixtures.py`): 31 Picard BCFs with their `.bcf.idx` and Picard's decode, 21 damaged files with Picard's error, two bcftools files. Concordance: `test_vcf_format_converter.py` (194 cases) and `test_bcf_inputs.py` (54 cases) against Picard 3.5.0; golden suite 10 records (1,098 record files). Wrappers regenerated (99 CWL files; the `vcf` group holds 21 verbs).
+
+### Changed
+
+- A `.bcf` input, source or `OUTPUT` no longer exits 2 in any VCF tool or chain.
+- `MakeVcfSampleNameMap` fails on a BCF with Picard's exit 1 and sentence, as Picard forces the text codec (D313).
+
+### Known differences
+
+- A BCF 2.2 or a BGZF BCF (bcftools output) fails with Picard's sentences; reading it is an owner question (D303).
+- A failed run that writes a `.bcf` leaves no file; Picard leaves a partial one (D311). `MergePedIntoVcf` and `CombineGenotypingArrayVcfs` to `.bcf` fail as Picard's writer does and leave no file (D316).
+- A value count longer than its block fails before any allocation (D307); with two corrupt records the first error named can differ from Picard's (D306).
+- `REQUIRE_INDEX` checks the index file exists and reads the input whole (D318).
+
+## 0.37.0
+
+Wave W19: five Picard tools and the shared pieces sorting collection, FASTA reader and writer, chain-reader and gff-io. 92 registry tools (87 at 0.36.0). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 39 refusals); on a VCF stream `liftover-vcf` is a transform, so Python's `step` takes 67 names. Decisions D282 to D300 in docs/07. No change in metric output of earlier tools.
+
+### Added
+
+- `LiftOverIntervalList` (verb `lift-over-interval-list`): intervals lifted through a UCSC chain file, `MIN_LIFTOVER_PCT`, `OUTPUT` sorted under `SEQUENCE_DICTIONARY` and `REJECT` in input order written as one set, Picard's log lines, exit 1 when any interval was rejected (D283). Not a chain step.
+- `LiftoverVcf` (verb `liftover-vcf`): records lifted onto the target `REFERENCE_SEQUENCE`, reverse-complemented and left-aligned on a minus chain, `RECOVER_SWAPPED_REF_ALT`, `TAGS_TO_REVERSE`, `TAGS_TO_DROP`, `WRITE_ORIGINAL_POSITION`, `WRITE_ORIGINAL_ALLELES`, `REJECT` with Picard's filters, sorted output in Picard's tie order or `DISABLE_SORT`. A transform of a VCF chain (stream `lifted`, D282); the target is read one contig at a time through its `.fai` (D285).
+- `ExtractSequences` (verb `extract-sequences`): each interval of `INTERVAL_LIST` as a FASTA record of `REFERENCE_SEQUENCE`, a negative-strand interval reverse-complemented and read backward one piece at a time. Not a chain step.
+- `NormalizeFasta` (verb `normalize-fasta`): a FASTA rewritten in lines of `LINE_LENGTH`, `TRUNCATE_SEQUENCE_NAMES_AT_WHITESPACE`, `.dict` lengths as Picard reads them, streamed. Not a chain step.
+- `SortGff` (verb `sort-gff`, input kind `GFF`): GFF3 features sorted by contig and start, ties in Picard's `SortingCollection` order, the spill round trip of `nRecordsInMemory`, `###` where no later feature links back. Not a chain step.
+- Shared pieces: `sorting_collection.rs` (the run order of `SortVcf`, now shared), `fasta_reader.rs` (htsjdk's FASTA reader, moved out of `CreateSequenceDictionary`), `fasta_writer.rs` (Picard's FASTA loop, the JVM's UTF-8 bytes, D287), `liftover/` (the chain reader and lifter), `gff3/` (the SHALLOW GFF3 codec, writer and URL coding), `java::format_general`, `text_input::LineReader`, `interval_ops::write_lists`.
+- Concordance modules for each tool against Picard 3.5.0 (598 cases), golden suite 41 records (1,088 record files), `tests/data/liftover` and `tests/data/sort_gff` (Picard's own 25 SortGff test files with Picard's outputs), memgate row `extract-sequences negative interval`. Wrappers regenerated (98 CWL files; the `intervals` group holds 11 verbs, the `vcf` group 20).
+
+### Changed
+
+- `CreateSequenceDictionary` trims trailing whitespace at each 131,072-byte buffer end as htsjdk does, so a line over 131,072 bytes with whitespace there gives Picard's length (D290).
+- `update_vcf_sequence_dictionary::extract_dictionary` keeps every `@SQ` field and takes a `.fai` where the caller allows it.
+- The chain refusals on a VCF stream name `liftover-vcf`; `sort-gff` is refused naming its input kind `GFF`.
+
+### Known differences
+
+- An `OUTPUT` or `REJECT` that names an input, a side file or the other output is refused before any byte, and a failed run keeps an earlier `OUTPUT`, in all five tools; Picard overwrites or leaves partial files, and `SortGff` sorts in place (D288). A gzip output name is BGZF (D289).
+- `LiftoverVcf` on a contig the target lacks exits 1 with no file; Picard leaves both files at 0 bytes (D284).
+- `SortGff` never prints htsjdk's debug `hi` (D286); errors inside a spilled run name other lines (D298).
+
+## 0.36.0
+
+Wave W18: five Picard VCF tools and the shared pieces vcf-sort-merge and ped-reader. 87 registry tools (82 at 0.35.0). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 34 refusals); on a VCF stream two are transforms and one a tap, so Python's `step` takes 66 names. Decisions D269 to D281 in docs/07. No change in metric output of earlier tools.
+
+### Added
+
+- `SortVcf` (verb `sort-vcf`, tool 83): one or more VCFs sorted under the merged header, the samples in sorted order; `SEQUENCE_DICTIONARY`, `MAX_RECORDS_IN_RAM` (Picard's two write regimes, D274), `CREATE_INDEX` default true. Records of one place in the order JDK `Arrays.parallelSort` gives Picard on the same machine (D275). A transform of a VCF chain on one input (stream `sorted`). 10,000,000 records sort at 99.1 and 110.7 MiB peak RSS in two runs, 27 s.
+- `MergeVcfs` (verb `merge-vcfs`, tool 84): sorted VCFs merged by contig and start in Picard's `PriorityQueue` order, list files, `COMMENT`, `SEQUENCE_DICTIONARY`. Not a chain step.
+- `FindMendelianViolations` (verb `find-mendelian-violations`, tool 85): `MendelianViolationMetrics` per trio of the PED, every option; the input needs no index (D273); `VCF_DIR` family VCFs without the 3.5.0 founder-row failure (D270). A tap of a VCF chain.
+- `CombineGenotypingArrayVcfs` (verb `combine-genotyping-array-vcfs`, tool 86): arrays VCFs combined site by site, genotypes pooled, headers merged in input order (D272). Not a chain step.
+- `MergePedIntoVcf` (verb `merge-ped-into-vcf`, tool 87): zCall genotypes from a PED and MAP as `GT` and `GTZ`, the original as `GTA`, thresholds from the zCall file. A transform of a VCF chain (stream `zcalled`); a failure exits 1 with no file (D271).
+- Shared pieces: the VCF record order (`vcf/order.rs`), `smartMergeHeaders` (`vcf/merge_header.rs`), a Java `PriorityQueue` and the merging reader (`java_priority_queue.rs`, `vcf/merging.rs`), the spilling VCF sort (`vcf/sort.rs`, `java_parallel_sort.rs`), the PED, MAP and zCall readers (`pedigree.rs`, `text_input.rs`), `Genotype.pl`, `SampleSubset::with_picks`, `java::compute_if_absent_order`.
+- Concordance modules for each tool against Picard 3.5.0 (510 cases), golden suite 46 records (1,047 record files), `tests/python/test_vcf_tools.py` covers the five functions, memgate rows `sort-vcf-10m` and `merge-vcfs 2 x 200,000 records`. Wrappers regenerated (93 CWL files, the `vcf` group holds 19 verbs).
+
+### Changed
+
+- `VariantTransform::finish` is called until it leaves its output empty, so a transform may hold lines and hand them on in batches.
+- A record of an input with no samples written under a header with samples gets `GT` and `./.` per sample in the encoder, as htsjdk's `VCFEncoder`.
+- A header built from lines with `GL` and no `PL` gains htsjdk's standard `PL` line.
+- The chain refusals on a VCF stream name the three new steps.
+
+### Known differences
+
+- An `OUTPUT` that names an input or side file is refused before any byte, and a failed run keeps an earlier `OUTPUT`, in all five tools; Picard truncates or leaves partial files (D276).
+- `VCFv4.3` merges with any other version, as Picard 3.5.0 does; the specs said it fails (D280).
+- `CombineGenotypingArrayVcfs` keeps the first input's line of a key the inputs disagree on (D272).
+
+## 0.35.0
+
+Wave W17: five Picard VCF tools and the tribble `.idx` of a plain VCF. 82 registry tools (77 at 0.34.7). On a BAM stream the five are refused (`chain_positions.rs`: 53 steps, 29 refusals); four are transforms of a VCF stream. Decisions D257 to D268 in docs/07; D238 and D246 amended. No change in metric output.
+
+### Added
+
+- `RenameSampleInVcf` (verb `rename-sample-in-vcf`, tool 78): the one sample renamed, the records as read, `CREATE_INDEX` default false. A transform of a VCF chain (stream `renamed`).
+- `UpdateVcfSequenceDictionary` (verb `update-vcf-sequence-dictionary`, tool 79): the `##contig` lines of a `SEQUENCE_DICTIONARY` (`.dict`, FASTA, SAM, BAM, CRAM, VCF, interval list), `CREATE_INDEX` default false. A transform of a VCF chain (stream `dictionary`).
+- `FilterVcf` (verb `filter-vcf`, tool 80): `MIN_AB`, `MIN_DP`, `MIN_GQ`, `MAX_FS`, `MIN_QD`, `AllGtsFiltered`; `JAVASCRIPT_FILE` rejected (D16). A transform of a VCF chain (stream `vcf-filtered`).
+- `FixVcfHeader` (verb `fix-vcf-header`, tool 81): the header of `HEADER`, or the input's header with the FILTER, INFO and FORMAT lines it lacks; the index always written. A transform of a VCF chain with `--header` (stream `header-fixed`); without it the step exits 2 (D258).
+- `GatherVcfs` (verb `gather-vcfs`, tool 82): the conventional gather and the BGZF block copy, `REORDER_INPUT_BY_FIRST_VARIANT`, list files. Not a chain step (D259).
+- The tribble `.idx` beside a plain `.vcf` (`vcf_writer/tribble.rs`, htsjdk's `DynamicIndexCreator`): written by every VCF tool that indexes a plain output and by `write out.vcf --index`; equal to Picard's with the URI, size and time masked. `SplitVcfs` and `MakeSitesOnlyVcf` write it at their default `CREATE_INDEX`, with no note.
+- A `.tbi` without `##contig` lines lists the record contigs in file order at length 0, as htsjdk's `TabixIndexCreator` without a dictionary.
+- Header edits (`VcfHeader::set_sequence_dictionary`, `add_if_absent`, `with_added`) and `Encoder::new_for`, which reads a record under one header and writes it under another.
+- `tests/concordance/vcf_shards.py`: the calls3 shards by contig and two 200,000-record shards. Concordance modules for each tool against Picard 3.5.0, `test_tribble_index.py`.
+- Golden suite: 36 records (991 in all). Python: `tests/python/test_vcf_tools.py` covers the five functions. Wrappers regenerated (88 CWL files, the `vcf` group holds 14 verbs).
+
+### Changed
+
+- `CREATE_INDEX=true` with a plain `.vcf` output of `SplitVcfs` or `MakeSitesOnlyVcf` writes an `.idx` (it exited 1).
+- The chain refusals on a VCF stream name the five transforms.
+
+### Known differences
+
+- An `OUTPUT` that is an input is refused before any byte, and a failed run keeps an earlier `OUTPUT`, in all five tools; Picard truncates, empties or deletes (D257, D262, D265, D266, D268).
+- A chain's `write --index` after `filter-vcf` lists the header's contigs in its `.tbi`; the tool alone lists the record contigs (D264).
+- After `fix-vcf-header` in a chain a bare INFO flag reads back as `FLG=.` (D260).
+- `GatherVcfs` block copy: the one re-deflated block per later input holds zlib-rs bytes (D268).
+
+## 0.34.7
+
+Wave E7: language bindings over `bammetrics-embed` (Go, Java, Nim, R, Elixir), built and tested locally, none published (EQ9). No registry tool (77 tools). No change in metric output. The C ABI stays `BM_ABI_VERSION` 1 with 13 exports.
+
+### Added
+
+- `bindings/go`: module `github.com/nuin/bammetrics/bindings/go`, cgo over the static library, no Go dependency. `Job.Free` waits for `Wait` and `Cancel` in flight. `scripts/embed-go.sh`, `make embed-go`.
+- `bindings/java`: `io.github.nuin:bammetrics:0.34.7`, Java 25 FFM with 13 hand-written downcalls (no jextract, no JNI), four natives in the jar (macOS aarch64 and x86_64, glibc Linux aarch64 and x86_64), no runtime dependency. `Job` is `AutoCloseable`; a `Cleaner` frees a job never closed. `scripts/embed-java.sh`, `make embed-java`.
+- `bindings/nim`: nimble package over `importc` and the static library; `Job` shared across threads under `--mm:atomicArc`. `scripts/embed-nim.sh`, `make embed-nim`.
+- `bindings/r`: extendr package over the Rust job API; `bm_chain`, `bm_run_tool`, `bm_read_table` (data.frames from metrics-1 types, an integer column past 2^31-1 widened to double), jobs, and 77 tool functions generated by `registry::r_functions` (`UPDATE_R=1 cargo test -p bammetrics-core r_functions`). An R interrupt cancels the call. `scripts/r-package.sh` builds a 17 MB source tarball with vendored crates (r-universe only); `scripts/embed-r.sh`, `make embed-r`.
+- `bindings/elixir`: Rustler NIF over the Rust job API (await on a dirty CPU scheduler, the job a resource whose destructor cancels it and hands the join to `Job::release`) and `Bammetrics.Port` over the CLI. `scripts/embed-elixir.sh`, `make embed-elixir`.
+- `bammetrics_embed::api`: a public Rust job API (`Call`, `Job::start`, `cancel`, `wait`, `wait_timeout`, `is_finished`, `release`; `Drop` cancels and joins, `release` joins on a thread of its own) under the C job exports.
+- glibc libraries for Linux: `libbammetrics.so` (SONAME `libbammetrics.so`, glibc 2.17) and `.a` for x86_64 and aarch64 through zig (`scripts/embed-gnu.sh`, `make embed-gnu`), and their release tarballs.
+- `bindings/fixture`: the language contract (fixture chain, `read_table`, cancel from another thread) and `make_big_sam.py`; `tests/harness/test_embed_fixture.py` holds it in Python `ctypes`.
+- `make embed-langs` runs the five languages on macOS and on linux/arm64 in Docker (`GO_IMAGE`, `JAVA_IMAGE`, `R_IMAGE`, `ELIXIR_IMAGE` pinned in `scripts/release.env`). No CI job.
+- `docs/embedding.md` "Language bindings": build, load, one example, the threading and job-lifetime rule and the Linux route per language.
+
+### Fixed
+
+- `run_tool` lists the BAM, `.bai` and `.md5` of a tool whose `OUTPUT` is a value option (`MarkDuplicates`, `BuildBamIndex`).
+- A cancelled chain removes a `.bai` companion only beside a `.bam` or `.cram` it planned, so a metrics path keeps another writer's `.bai`.
+- A cancel that arrives after a step failed keeps the step's kind and files; only an error from the cancel itself becomes `cancelled`.
+- `bammetrics.hpp`: `ok()` reads the reply's fixed prefix, so a `rows` holding `"ok":true` cannot fool it; a surrogate pair decodes to one UTF-8 character.
+
+## 0.34.6
+
+Wave E6: native library, `bammetrics-embed`. No registry tool (77 tools). No change in metric output.
+
+### Added
+
+- `crates/embed` (`bammetrics-embed`): a C ABI with JSON in and JSON out, schema `bammetrics.embed/1` ([embed-1.json](docs/schema/embed-1.json)). Thirteen exports: `bm_version`, `bm_tools`, `bm_run_tool`, `bm_chain`, `bm_qc`, `bm_check`, `bm_report`, `bm_read_table`, `bm_start`, `bm_wait`, `bm_cancel`, `bm_job_free`, `bm_free`. `bm_wait` joins a job and `bm_job_free` frees it, so a host may cancel from one thread while another waits. A reply holds `ok`, `exit_code`, `error`, `files`, `rows`, `stdout` and `log`; nothing is written to standard output or standard error, no signal handler is installed, a panic returns `kind: internal`.
+- A per-call cancel flag (`crates/core/src/cancel.rs`) read at every input read, per 4,096-record batch in `pass.rs` and per batch in `stage/exec.rs` and `stage/variant.rs`: exit code 130, `kind: cancelled`, no metrics file, no manifest, the files the plan listed removed. `crates/core/src/log.rs` carries the notes the CLI prints on standard error.
+- `crates/embed/include/bammetrics.h` (cbindgen 0.29.4, `make header`) and `bammetrics.hpp` (C++17, header only: `bammetrics::Result`, `Job`, `Error`). `make embed-check` compiles and runs a C and a C++ program against the static library.
+- `scripts/release.sh` builds `libbammetrics-<version>-<target>.tar.gz` for the two musl targets and the macOS universal target: headers, `libbammetrics.a`, on macOS `libbammetrics.dylib` (install name `@rpath/libbammetrics.dylib`) and `lib/pkgconfig/libbammetrics.pc`. Each is listed in `SHA256SUMS`.
+- `docs/embedding.md` "Native library": the functions, the reply, the cancel points, the rules for a host, C and C++ examples and link lines.
+
+### Changed
+
+- The chain result builder and the keyword-to-argv builders live in `bammetrics_cli`; `crates/py` calls them.
+
+## 0.34.5
+
+Wave E5: fork-safe Python calls, a fork test, in-process rules and shell examples. No registry tool (77 tools). No change in metric output.
+
+### Fixed
+
+- A child forked after the parent used the Python module aborted with SIGTRAP on macOS (libdispatch, `std::thread::park`), and a `fork` pool hung. The 16 GIL-releasing call sites in `crates/py` now run their body on a new thread joined with `pthread_join` (`fresh_thread.rs`).
+
+### Added
+
+- `tests/python/test_fork.py`: `fork`, `spawn` and `forkserver`, child after import and after use, a pool of 4, import starts no thread. `scripts/fork-check-linux.sh` and `make fork-check` run it on linux/arm64 Python 3.11 and 3.14.
+- `docs/embedding.md`: "In-process use" (the five rules, `PanicException` is a `BaseException`, no signal handler) and "Shell examples" (`jq` over the version, tool list, `help`, manifest 2 status, verdict, metrics JSON and events). `docs/examples/embedding.sh` runs them; `tests/harness/test_embedding_examples.py` keeps the doc equal to the script.
+
+## 0.34.4
+
+Wave E4: generated workflow wrappers, no registry tool (77 tools). No change in metric output.
+
+### Added
+
+- `tools/gen_wrappers.py` and `tools/wrappers/`: Nextflow (nf-core module style, one process per tool group, nf-test snapshots), Snakemake wrappers, Galaxy tools (one XML per group), WDL 1.1 tasks and CWL v1.2 tools, written into `integrations/` from `integrations/tools.json` and `tools/wrappers/verbs.toml`. 76 of 77 tools are wrapped; `fifo-buffer` is not.
+- `scripts/wrapper-validators.sh`: pinned validators under `target/validators/` (Nextflow, nf-core tools, nf-test, Snakemake, planemo, miniwdl, Sprocket, womtool, cwltool), `run` and `smoke`.
+- `make wrappers-check`; `tests/harness/smoke_equal.py`; `docs/integrations.md` with the results.
+- Nothing is submitted to nf-core, Snakemake, Galaxy or a WDL or CWL registry.
+
+## 0.34.3
+
+Wave E3: Python wheels, sdist, conda recipe and container image, no registry tool (77 tools).
+No change in metric output. The release also ships the source tarball and the recipe files.
+
+### Added
+
+- `scripts/release.sh` builds three `cp311-abi3` wheels (macOS universal2, manylinux x86_64 and
+  aarch64) and the sdist with maturin 1.16.0, features `pdf` and `parquet`, and lists them in
+  `SHA256SUMS`. `requires-python` is `>=3.11`; Pythons 3.11 to 3.14 are checked.
+- The bioconda recipe (`bioconda/meta.yaml`, `build.sh`) and the source tarball
+  `bammetrics-<ver>-src.tar.gz`; `scripts/conda-build.sh` builds it on linux/arm64 and linux/amd64.
+- `Dockerfile` and `scripts/build-image.sh`: the image `bammetrics:<ver>-<arch>` from the musl
+  binaries; an Apptainer SIF builds from it.
+- `scripts/wheel-check.sh WHEEL PYTHON`: a fresh venv, the tool count, the stub and `tests/python`.
+- `BLOCKED_ARTIFACTS` in `scripts/release.env`; `PYTHON_311_IMAGE` and `PYTHON_314_IMAGE` pins.
+- `docs/release.md` results for each artifact.
+- `scripts/release.sh` keeps `MATURIN_PYPI_TOKEN` out of every build, installs maturin with `--require-hashes`, pins zig (`ZIG_VERSION`), checks `gh auth status` under `--publish` and uploads every file `SHA256SUMS` lists.
+
+## 0.34.2
+
+Wave E2: release artifacts, no registry tool (77 tools). No change in metric output.
+
+### Added
+
+- `scripts/release.sh`: static x86_64 and aarch64 musl binaries (Docker, pinned images), a
+  macOS universal binary (rustup toolchain 1.100.0), one tarball each, a CycloneDX 1.5 SBOM
+  with a timestamp and serial number fixed by the commit, `SHA256SUMS`, `BUILDINFO` and the
+  Homebrew formula `bammetrics.rb`. `--snapshot`, `--tag`, `--dry-run`, `--publish`, `--clean`.
+- `scripts/linux-bammetrics` and `scripts/rosetta-bammetrics`, shims that run the Linux and the
+  x86_64 macOS binary for the harnesses through `BAMMETRICS_BIN`.
+- `docs/release.md`.
+
+## 0.34.1
+
+Wave E1: the machine contract, no registry tool (77 tools).
+
+### Added
+
+- `bammetrics tools --format json` (schema `bammetrics.tools/1`, `docs/schema/tools-1.json`):
+  every tool and verb, its options, chain role and the exit code table. `help VERB --format json`
+  prints one tool's entry and `--version --json` the `bammetrics` member.
+- Exit codes 100, 129, 130 and 143 in the `docs/cli.md` table, held to `EXIT_CODES` by a test.
+- `docs/embedding.md`: what a workflow engine reads, exit codes by engine, frozen schemas.
+
 ## 0.34.0
 
 Wave W16 of docs/07, 77 tools: the VCF writer, the variant stream of `chain`, the VCF header inventory, and `SplitVcfs`, `MakeSitesOnlyVcf` and `MakeVcfSampleNameMap` (tools 75 to 77); decisions D236 to D254.

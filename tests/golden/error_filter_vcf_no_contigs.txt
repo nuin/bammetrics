@@ -1,0 +1,10 @@
+## argv
+FilterVcf
+I=tests/data/vcf_tools/filter_nocontig.vcf
+O=OUT/f.vcf
+CREATE_INDEX=false
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/vcf_tools/filter_nocontig.vcf: The input vcf must have a sequence dictionary in order to create indexed vcf or bcfs.

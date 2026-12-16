@@ -1,0 +1,11 @@
+## argv
+combine-genotyping-array-vcfs
+tests/data/vcf_combine/well_0.vcf
+tests/data/vcf_combine/short.vcf
+-o
+OUT/all.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics combine-genotyping-array-vcfs: Input file ROOT/tests/data/vcf_combine/short.vcf contains a sample entry (A1) that appears in another input file.

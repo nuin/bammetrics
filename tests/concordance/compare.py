@@ -48,6 +48,16 @@ keys in `drop`), in order, and every record line.
 
 Both split text at `\n` only (`text_lines`), and both require the 28-byte
 end-of-file block of a BGZF file, a BAM or a bgzip VCF (`missing_bgzf_eof`).
+
+`compare_fastq` is for a tool that writes FASTQ files (SamToFastq,
+SamToFastqWithTags, BamToBfq): each side writes into a directory of its own
+and every file either side wrote there is compared by its path under that
+directory. A file one side wrote and the other did not is a difference. A
+name ending `.gz`, `.gzip` or `.bfq` is inflated first (every gzip member),
+since zlib-rs deflates other bytes than Java's zlib (tier B); every other
+file is compared byte for byte (tier A). The `.md5` of a gzip file holds the
+MD5 of the text it inflates to (htsjdk digests above the gzip stream), so it
+is compared byte for byte too.
 """
 import gzip
 import os
@@ -55,7 +65,8 @@ import re
 import struct
 import subprocess
 import tempfile
-from dataclasses import dataclass
+import zlib
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from cases import BAMMETRICS
@@ -63,7 +74,7 @@ from picard_metrics import parse_picard_metrics
 from run_picard import picard_env
 
 # Columns that name a row in failure messages when the file has them.
-KEY_COLUMNS = ("CATEGORY", "PAIR_ORIENTATION", "SAMPLE", "LIBRARY", "READ_GROUP")
+KEY_COLUMNS = ("CATEGORY", "PAIR_ORIENTATION", "SAMPLE", "LIBRARY", "READ_GROUP", "COVARIATE")
 
 
 def run_picard_tool(tool, bam, out, args, output_key="O"):
@@ -533,3 +544,310 @@ def compare_vcf(tool, inputs, picard_args=(), bam_args=None, workdir=None, outco
     assert not problems, f"{what}:\n  " + "\n  ".join(problems[:20])
     return Written("equal", vcf_header_lines(lines, drop), vcf_records(lines))
 
+
+FASTQ_GZIP_SUFFIXES = (".gz", ".gzip", ".bfq")
+
+
+def fastq_bytes(path):
+    """The bytes of a FASTQ output as compared: inflated for a gzip name."""
+    data = path.read_bytes()
+    if path.name.endswith(FASTQ_GZIP_SUFFIXES):
+        return gzip.decompress(data)
+    return data
+
+
+def written_files(directory):
+    """The files under `directory`, by their path relative to it."""
+    return {p.relative_to(directory).as_posix(): p for p in sorted(directory.rglob("*")) if p.is_file()}
+
+
+def diff_fastq_dirs(picard_dir, ours_dir):
+    """The differences between the files two tools wrote into their directories."""
+    picard, ours = written_files(picard_dir), written_files(ours_dir)
+    problems = [f"{name}: written by {who} only"
+                for who, mine, theirs in (("Picard", picard, ours), ("bammetrics", ours, picard))
+                for name in mine if name not in theirs]
+    for name in sorted(set(picard) & set(ours)):
+        try:
+            a, b = fastq_bytes(picard[name]), fastq_bytes(ours[name])
+        except (OSError, EOFError, zlib.error) as error:
+            problems.append(f"{name}: not gzip as its name says: {error}")
+            continue
+        if a != b:
+            problems.append(f"{name}: " + first_difference(a, b))
+    return problems
+
+
+def compare_fastq(tool, inputs, picard_args=(), bam_args=None, workdir=None, outcome="equal",
+                  outputs=(("F", "r.fastq"),), input_key="I", label=None):
+    """Run both tools on `inputs` (each as `I=`) with each `(KEY, NAME)` of
+    `outputs` as `KEY=<dir>/<side>/NAME` (an empty NAME is the directory
+    itself, for `OUTPUT_DIR` or `ANALYSIS_DIR`), then compare every file each
+    side wrote there as the module doc says. `outcome` as in `compare_bam`;
+    for "fail" bammetrics must leave its directory empty. Returns a `Written`
+    whose `records` are the names of the files Picard wrote."""
+    inputs, picard_args = as_list(inputs), list(picard_args)
+    bam_args = picard_args if bam_args is None else list(bam_args)
+    what = f"{tool} {label if label is not None else ' '.join(picard_args)}"
+    with tempfile.TemporaryDirectory(dir=workdir) as tmp:
+        dirs, done = {}, {}
+        for side, cmd, args, quiet in (("picard", ["picard"], picard_args, ["VERBOSITY=ERROR", "QUIET=true"]),
+                                       ("bammetrics", [str(BAMMETRICS)], bam_args, [])):
+            dirs[side] = Path(tmp) / side
+            dirs[side].mkdir()
+            files = [f"{key}={dirs[side] / name}" if name else f"{key}={dirs[side]}"
+                     for key, name in outputs]
+            done[side] = subprocess.run([*cmd, tool, *(f"{input_key}={i}" for i in inputs), *files,
+                                         *args, *quiet],
+                                        env=picard_env() if side == "picard" else None,
+                                        capture_output=True, text=True)
+        picard_failed = done["picard"].returncode != 0
+        if outcome == "fail" or (outcome == "same" and picard_failed):
+            assert picard_failed, f"{what}: Picard succeeded"
+            assert done["bammetrics"].returncode != 0, f"{what}: Picard failed, bammetrics succeeded"
+            left = sorted(written_files(dirs["bammetrics"]))
+            assert not left, f"{what}: bammetrics failed and left {left}"
+            return Written("fail", [], [])
+        assert not picard_failed, f"{what}: Picard failed:\n{done['picard'].stderr[-2000:]}"
+        assert done["bammetrics"].returncode == 0, f"{what}: bammetrics failed: {done['bammetrics'].stderr}"
+        problems = diff_fastq_dirs(dirs["picard"], dirs["bammetrics"])
+        names = sorted(written_files(dirs["picard"]))
+    assert not problems, f"{what}:\n  " + "\n  ".join(problems[:20])
+    return Written("equal", [], names)
+
+
+def idx_header(data):
+    """The fields of a tribble .idx header (htsjdk AbstractIndex.writeHeader) and the
+    offset where the URI, size and time end: magic, type, version, URI, size, time."""
+    if data[:4] != b"TIDX":
+        raise ValueError("not a tribble index: no TIDX magic")
+    end = data.index(b"\0", 12)
+    size, time = struct.unpack_from("<qq", data, end + 1)
+    kind, version = struct.unpack_from("<ii", data, 4)
+    return {"type": kind, "version": version, "uri": data[12:end].decode("latin-1"),
+            "size": size, "time": time, "rest": end + 17}
+
+
+def compare_idx(picard_idx, ours_idx):
+    """The tribble .idx of each side with its URI, file size and time masked (they name
+    each side's own file), every other byte equal. Returns the problems, and checks the
+    size and URI ours names are its own VCF's."""
+    picard_bytes, ours_bytes = Path(picard_idx).read_bytes(), Path(ours_idx).read_bytes()
+    problems = []
+    try:
+        p, o = idx_header(picard_bytes), idx_header(ours_bytes)
+    except ValueError as error:
+        return [f"{ours_idx}: {error}"]
+    vcf = Path(str(ours_idx)[:-len(".idx")])
+    if o["size"] != vcf.stat().st_size:
+        problems.append(f"size {o['size']} is not the VCF's {vcf.stat().st_size}")
+    if o["uri"] != vcf.resolve().as_uri() and o["uri"] != vcf.absolute().as_uri():
+        problems.append(f"URI {o['uri']} is not the VCF's")
+    if (p["type"], p["version"]) != (o["type"], o["version"]):
+        problems.append(f"type and version {o['type']}, {o['version']}: Picard's are "
+                        f"{p['type']}, {p['version']}")
+    if picard_bytes[p["rest"]:] != ours_bytes[o["rest"]:]:
+        a, b = picard_bytes[p["rest"]:], ours_bytes[o["rest"]:]
+        at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        problems.append(f"the index differs after the header at byte {at} "
+                        f"(Picard {len(a)} bytes, ours {len(b)})")
+    return problems
+
+
+# --- tier C: numeric columns equal at the 6th digit --------------------------------
+
+@dataclass
+class TierC:
+    """Cell counts of `compare_metrics_tier_c`: cells equal as printed, Doubles one
+    unit apart in the last printed digit (`near_cells`: row key, column, Picard's text,
+    bammetrics' text), and cells that differ more (`bad_cells`, same shape; an empty
+    list is a pass). `problems` holds structure differences (class, columns, row
+    counts, row order)."""
+    exact_cells: int = 0
+    near_cells: list = field(default_factory=list)
+    bad_cells: list = field(default_factory=list)
+    problems: list = field(default_factory=list)
+
+
+_DOUBLE_TEXT = re.compile(r"-?\d+\.\d+(?:[eE][-+]?\d+)?")
+_INTEGER_TEXT = re.compile(r"-?\d+")
+
+
+def tier_c_cell(picard, ours):
+    """"exact", "near" or "bad" for one printed cell. Strings, integers and `?` must
+    be equal. A Double (a printed fraction on either side) is "near" when the two
+    values are one unit of the 6th fraction digit apart, the last digit Picard prints."""
+    if picard == ours:
+        return "exact"
+    if _INTEGER_TEXT.fullmatch(picard) and _INTEGER_TEXT.fullmatch(ours):
+        return "bad"
+    if not ((_DOUBLE_TEXT.fullmatch(picard) or _INTEGER_TEXT.fullmatch(picard))
+            and (_DOUBLE_TEXT.fullmatch(ours) or _INTEGER_TEXT.fullmatch(ours))):
+        return "bad"
+    return "near" if abs(float(picard) - float(ours)) <= 1.5e-6 else "bad"
+
+
+def compare_metrics_tier_c(picard_path, ours_path, key_columns):
+    """Two Picard-format metrics files cell by cell under the tier C rule (R24): class,
+    columns, row count and row order equal; strings and integers equal; Doubles equal as
+    printed or one unit apart in the last printed digit. Rows are named by the values of
+    `key_columns`. Returns `TierC`."""
+    picard, ours = parse_picard_metrics(picard_path), parse_picard_metrics(ours_path)
+    result = TierC()
+    if picard.metrics_class != ours.metrics_class:
+        result.problems.append(f"class: Picard {picard.metrics_class!r}, "
+                               f"bammetrics {ours.metrics_class!r}")
+    if picard.columns != ours.columns:
+        result.problems.append(f"columns: Picard {picard.columns}, bammetrics {ours.columns}")
+        return result
+    if len(picard.rows) != len(ours.rows):
+        result.problems.append(f"row count: Picard {len(picard.rows)}, "
+                               f"bammetrics {len(ours.rows)}")
+        return result
+    for p, o in zip(picard.rows, ours.rows):
+        key = tuple(p.get(c, "") for c in key_columns)
+        if key != tuple(o.get(c, "") for c in key_columns):
+            result.problems.append(f"row order: Picard row {key}, "
+                                   f"bammetrics row {tuple(o.get(c, '') for c in key_columns)}")
+            continue
+        for column in picard.columns:
+            verdict = tier_c_cell(p[column], o[column])
+            if verdict == "exact":
+                result.exact_cells += 1
+            elif verdict == "near":
+                result.near_cells.append((key, column, p[column], o[column]))
+            else:
+                result.bad_cells.append((key, column, p[column], o[column]))
+    return result
+
+
+# --- tier C of the crosscheck family (wave W27): NUM_THREADS above 1 --------------------
+
+def tier_c_cell_relative(picard, ours, rel=1e-5, floor=1.5e-6):
+    """"exact", "near" or "differ" for one printed cell under the R27 rule for
+    `NUM_THREADS` above 1: strings, enums, integers and `?` must be equal; two numbers
+    are "near" within `rel` of the larger, or within `floor` (one unit of the 6th printed
+    digit, which a LOD near 0 needs, since a relative bound there is printing noise)."""
+    if picard == ours:
+        return "exact"
+    if _INTEGER_TEXT.fullmatch(picard) and _INTEGER_TEXT.fullmatch(ours):
+        return "differ"
+    numeric = [t for t in (picard, ours)
+               if _DOUBLE_TEXT.fullmatch(t) or _INTEGER_TEXT.fullmatch(t)]
+    if len(numeric) < 2:
+        return "differ"
+    a, b = float(picard), float(ours)
+    return "near" if abs(a - b) <= max(rel * max(abs(a), abs(b)), floor) else "differ"
+
+
+def matrix_rule(picard, ours):
+    """`tier_c_cell_relative` for a matrix cell, printed with 4 fraction digits: the floor is
+    one unit of the 4th digit."""
+    return tier_c_cell_relative(picard, ours, floor=1.5e-4)
+
+
+def _tier_c_rows(result, key, p, o, columns, rule):
+    for column in columns:
+        verdict = rule(p[column], o[column])
+        if verdict == "exact":
+            result.exact_cells += 1
+        elif verdict == "near":
+            result.near_cells.append((key, column, p[column], o[column]))
+        else:
+            result.bad_cells.append((key, column, p[column], o[column]))
+
+
+def compare_crosscheck_tier_c(picard_path, ours_path, by_key, rule):
+    """Two crosscheck metrics files cell by cell under `rule` (`tier_c_cell` or
+    `tier_c_cell_relative`): class, columns and row count equal. `by_key` False: the rows
+    are in the same order (NUM_THREADS 1); True: rows are matched on
+    (LEFT_GROUP_VALUE, RIGHT_GROUP_VALUE), the order of rows being Picard's thread timing.
+    Returns `TierC`."""
+    picard, ours = parse_picard_metrics(picard_path), parse_picard_metrics(ours_path)
+    result = TierC()
+    if picard.metrics_class != ours.metrics_class:
+        result.problems.append(f"class: Picard {picard.metrics_class!r}, "
+                               f"bammetrics {ours.metrics_class!r}")
+    if picard.columns != ours.columns:
+        result.problems.append(f"columns: Picard {picard.columns}, bammetrics {ours.columns}")
+        return result
+    if len(picard.rows) != len(ours.rows):
+        result.problems.append(f"row count: Picard {len(picard.rows)}, "
+                               f"bammetrics {len(ours.rows)}")
+        return result
+    keys = ("LEFT_GROUP_VALUE", "RIGHT_GROUP_VALUE")
+    key_of = lambda row: tuple(row.get(c, "") for c in keys)  # noqa: E731
+    if not by_key:
+        for p, o in zip(picard.rows, ours.rows):
+            if key_of(p) != key_of(o):
+                result.problems.append(f"row order: Picard row {key_of(p)}, "
+                                       f"bammetrics row {key_of(o)}")
+                continue
+            _tier_c_rows(result, key_of(p), p, o, picard.columns, rule)
+        return result
+    waiting = {}
+    for o in ours.rows:
+        waiting.setdefault(key_of(o), []).append(o)
+    for p in picard.rows:
+        found = waiting.get(key_of(p))
+        if not found:
+            result.problems.append(f"row {key_of(p)} is in Picard's file only")
+            continue
+        _tier_c_rows(result, key_of(p), p, found.pop(0), picard.columns, rule)
+    for key, left in waiting.items():
+        if left:
+            result.problems.append(f"row {key} is in bammetrics' file only")
+    return result
+
+
+def compare_matrix(picard_path, ours_path, rule, ordered=True):
+    """Two `MATRIX_OUTPUT` files (a header row of group names, then one row per group)
+    cell by cell under `rule`. `ordered` False matches rows and columns by their names."""
+    def read(path):
+        lines = [l.split("\t") for l in Path(path).read_text().splitlines() if l]
+        return lines[0] if lines else [], lines[1:]
+    result = TierC()
+    (ph, pr), (oh, orows) = read(picard_path), read(ours_path)
+    if ordered and (ph != oh or [r[0] for r in pr] != [r[0] for r in orows]):
+        result.problems.append(f"row order: Picard columns {ph[1:4]}..., bammetrics {oh[1:4]}...")
+        return result
+    if sorted(ph) != sorted(oh) or sorted(r[0] for r in pr) != sorted(r[0] for r in orows):
+        result.problems.append(f"groups: Picard {len(pr)} rows, bammetrics {len(orows)}")
+        return result
+    ours_cell = {(r[0], c): v for r in orows for c, v in zip(oh[1:], r[1:])}
+    for r in pr:
+        for c, v in zip(ph[1:], r[1:]):
+            mine = ours_cell[(r[0], c)]
+            verdict = rule(v, mine)
+            if verdict == "exact":
+                result.exact_cells += 1
+            elif verdict == "near":
+                result.near_cells.append(((r[0], c), "matrix", v, mine))
+            else:
+                result.bad_cells.append(((r[0], c), "matrix", v, mine))
+    return result
+
+
+def compare_fingerprint_vcf(picard_path, ours_path, drop=("fileDate",)):
+    """Assert two fingerprint VCFs (ExtractFingerprint, IdentifyContaminant) are equal: every
+    header line but the date and command lines and the keys in `drop`, and every record line
+    (docs/07 W28: `##fileDate` is the one header line that differs)."""
+    problems = diff_vcf(picard_path, ours_path, drop=drop)
+    assert not problems, "\n  ".join(problems[:20])
+
+
+def lowest_pl_genotypes(vcf_path):
+    """{(contig, position): alternate-allele count} of the lowest `PL` of the one sample of a
+    fingerprint VCF, over the records that hold a read (`DP` over 0). The `PL` order is the
+    VCF's (REF/REF, REF/ALT, ALT/ALT), so the index is the count of ALT alleles; the first
+    lowest value wins a tie."""
+    found = {}
+    for line in vcf_records(vcf_lines(vcf_path)):
+        fields = line.split("\t")
+        keys, values = fields[8].split(":"), fields[9].split(":")
+        cell = dict(zip(keys, values))
+        if int(cell.get("DP", "0")) <= 0:
+            continue
+        pls = [int(p) for p in cell["PL"].split(",")]
+        found[(fields[0], int(fields[1]))] = pls.index(min(pls))
+    return found

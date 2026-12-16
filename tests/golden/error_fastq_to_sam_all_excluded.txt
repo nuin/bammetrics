@@ -1,0 +1,10 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/all_excluded.fastq
+O=OUT/u.bam
+SM=s1
+## exit
+1
+## stdout
+## stderr
+bammetrics: The quality format cannot be determined: all formats were excluded.

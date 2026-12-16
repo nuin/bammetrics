@@ -1,0 +1,3 @@
+##gff-version 3
+##sequence-region my contig 1 10
+c1	src	gene	1	5	.	+	.	ID=a

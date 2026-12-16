@@ -71,6 +71,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
@@ -85,6 +86,7 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
             output_path(&prefix, EXTENSION),
             MetricsOutput::from_rows(&rows, None),
         )],
+        status: 0,
     })
 }
 

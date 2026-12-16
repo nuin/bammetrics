@@ -8,7 +8,7 @@ crates.io releases. `exclude = ["vendor"]` keeps them out of the workspace, so
 
 The crates.io tarball (`noodles-cram-0.102.0.crate`), unpacked, with
 `Cargo.lock` dropped, an empty `[workspace]` table added to `Cargo.toml`, and
-eleven changes marked `bammetrics patch`: six in the reader, three in the writer,
+twelve changes marked `bammetrics patch`: seven in the reader, three in the writer,
 two in the rANS codec. The first is in
 `src/io/reader/container/slice.rs`:
 
@@ -133,6 +133,15 @@ container of one read of 1 to 3 bases, or a tail container of such reads,
 failed the whole file with `invalid input parameter`. The order is the first
 byte of the block, so every reader decodes either. An empty block is never
 encoded.
+
+The twelfth is in `src/record.rs`: `Record::reference_bases`, the reference
+bases a decoded record was read against (a whole contig of the reference, or a
+slice's embedded bases with the slice's start) and `None` when the slice holds
+none (`no_ref`). htsjdk 5.0.0 rebuilds `MD` and `NM` at decode only when such
+bases are at hand; `crates/core/src/cram.rs` (`decode_restoring`, for
+`ValidateSamFile`) rebuilds them from these bytes, embedded ones included.
+`cargo test -p bammetrics-core validate_sam` holds it (`c_nm_no_ref`,
+`c_nm_embed_ref` of `tests/data/validate_sam/w31`).
 
 `cargo test --manifest-path vendor/noodles-cram/Cargo.toml` runs 318 tests, one
 of them for the third change, one for the fifth, two for the sixth, one for the

@@ -1,0 +1,14 @@
+## argv
+rename-sample-in-vcf
+tests/data/vcf_tools/u.vcf
+-o
+OUT/renamed.vcf
+--new-sample-name
+X
+--old-sample-name
+T
+## exit
+1
+## stdout
+## stderr
+bammetrics rename-sample-in-vcf: Input VCF did not contain expected sample. Contained: U

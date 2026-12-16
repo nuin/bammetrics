@@ -1,0 +1,14 @@
+## argv
+fix-vcf-header
+tests/data/vcf_tools/fix_header.vcf
+--header
+tests/data/vcf_writer/calls.vcf
+-N
+1
+-o
+OUT/fixed.vcf.gz
+## exit
+2
+## stdout
+## stderr
+bammetrics fix-vcf-header: CHECK_FIRST_N_RECORDS should no be specified when HEADER is specified

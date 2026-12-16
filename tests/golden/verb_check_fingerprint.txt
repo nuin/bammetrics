@@ -1,0 +1,45 @@
+## argv
+check-fingerprint
+tests/data/fingerprint/p1.bam
+--genotypes
+tests/data/fingerprint/people.vcf
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+-o
+OUT/p1
+## exit
+0
+## stdout
+## stderr
+## file p1.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt SUMMARY_OUTPUT=OUT/p1.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/p1.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingDetailMetrics
+READ_GROUP	SAMPLE	SNP	SNP_ALLELES	CHROM	POSITION	EXPECTED_GENOTYPE	OBSERVED_GENOTYPE	LOD	OBS_A	OBS_B
+FC2.1	P1	rs1	Ta	chr1	2427	AA	AA	1.442851	0	7
+FC2.1	P1	rs2	Ga	chr1	10529	GG	GG	4.316087	14	0
+FC2.1	P1	rs4	Ga	chr1	18647	GG	GG	7.171933	22	0
+FC2.1	P1	rs8	Cg	chr1	30923	CG	CG	27.751252	18	9
+FC2.1	P1	rs12	Ct	chr1	35797	TT	TT	2.522214	0	11
+FC2.1	P1	rs14	Ga	chr1	50284	GG	GG	1.903744	7	0
+FC2.1	P1	rs15	Ca	chr1	57950	AC	AC	26.136669	12	8
+FC2.1	P1	rs18	Cg	chr1	62412	CG	CG	20.033965	6	9
+FC2.1	P1	rs20	Gt	chr1	75750	GT	GT	2.799293	1	5
+FC2.1	P1	rs21	Ag	chr1	89899	AA	AA	6.616152	20	0
+FC2.1	P1	rs24	Ga	chr1	96153	AG	AG	11.701714	11	4
+
+
+## file p1.fingerprinting_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt SUMMARY_OUTPUT=OUT/p1.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/p1.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingSummaryMetrics
+READ_GROUP	SAMPLE	LL_EXPECTED_SAMPLE	LL_RANDOM_SAMPLE	LOD_EXPECTED_SAMPLE	HAPLOTYPES_WITH_GENOTYPES	HAPLOTYPES_CONFIDENTLY_CHECKED	HAPLOTYPES_CONFIDENTLY_MATCHING	HET_AS_HOM	HOM_AS_HET	HOM_AS_OTHER_HOM
+FC2.1	P1	-5.040697	-9.925535	4.884837	11	6	6	0	0	0
+
+

@@ -1,0 +1,11 @@
+## argv
+validate-sam-file
+tests/data/insert_size.bam
+--format
+json
+## exit
+2
+## stdout
+## stderr
+bammetrics validate-sam-file: --format json is not a form of a validation report (from --format)
+  the report is Picard's text: --format picard, or leave --format out

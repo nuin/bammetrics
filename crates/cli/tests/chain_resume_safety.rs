@@ -418,7 +418,11 @@ fn a_linked_or_group_writable_manifest_is_not_read() {
         ),
         (
             "writable",
-            "group or others may write it, so it is not read: every step runs",
+            "has mode 664: group or others may write it, so it is not read: every step runs",
+        ),
+        (
+            "world",
+            "has mode 666: group or others may write it, so it is not read: every step runs",
         ),
     ] {
         let dir = fresh_dir(name);
@@ -428,7 +432,8 @@ fn a_linked_or_group_writable_manifest_is_not_read() {
             fs::rename(&manifest, dir.join("o/real.json")).expect("move");
             std::os::unix::fs::symlink("real.json", &manifest).expect("link");
         } else {
-            fs::set_permissions(&manifest, fs::Permissions::from_mode(0o664)).expect("mode");
+            let bits = if name == "world" { 0o666 } else { 0o664 };
+            fs::set_permissions(&manifest, fs::Permissions::from_mode(bits)).expect("mode");
         }
         let stderr = run_in(&dir, &one);
         assert!(stderr.contains(says), "{name}: {stderr}");
@@ -439,6 +444,54 @@ fn a_linked_or_group_writable_manifest_is_not_read() {
         );
         let _ = fs::remove_dir_all(&dir);
     }
+}
+
+/// Under umask 002 a chain writes its manifest at mode 0644, so
+/// `--resume` reads it: the file of the dropped step is removed. The
+/// metrics file the chain writes beside it keeps the umask's 0664.
+#[cfg(unix)]
+#[test]
+fn a_manifest_written_under_umask_002_is_read() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::os::unix::process::CommandExt as _;
+    let source = root().join(MARKDUP).display().to_string();
+    let dir = fresh_dir("umask");
+    let run = |args: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_bammetrics"));
+        command.args(args).current_dir(&dir);
+        // SAFETY: umask is async-signal-safe and touches no memory.
+        unsafe {
+            command.pre_exec(|| {
+                libc::umask(0o002);
+                Ok(())
+            });
+        }
+        let output = command.output().expect("run bammetrics");
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(output.status.success(), "{args:?}: {stderr}");
+        stderr
+    };
+    let mode = |path: &Path| fs::metadata(path).expect("metadata").permissions().mode() & 0o777;
+    let base = [
+        "chain",
+        &source,
+        "-o",
+        "o/s",
+        "--resume",
+        "+",
+        "quality-yield",
+    ];
+    let mut both = base.to_vec();
+    both.extend(["+", "insert-size"]);
+    run(&both);
+    assert_eq!(mode(&dir.join("o/s.manifest.json")), 0o644);
+    assert_eq!(mode(&dir.join("o/s.insert_size_metrics")), 0o664);
+    let stderr = run(&base);
+    assert!(!stderr.contains("so it is not read"), "{stderr}");
+    assert!(stderr.contains("--resume: removed"), "{stderr}");
+    assert!(!dir.join("o/s.insert_size_metrics").exists(), "{stderr}");
+    assert_eq!(mode(&dir.join("o/s.manifest.json")), 0o644);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 /// A manifest that links to a file another user owns (`/etc/hosts`,

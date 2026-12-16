@@ -1,0 +1,3 @@
+ERROR::MISMATCH_READ_LENGTH_AND_E2_LENGTH:Record 1, Read name r0, E2 tag length (3) != read length (100)
+WARNING::E2_BASE_EQUALS_PRIMARY_BASE:Record 1, Read name r0, Secondary base call  (A) == primary base call (A)
+ERROR::INVALID_INDEX_FILE_POINTER:Invalid record length: 0

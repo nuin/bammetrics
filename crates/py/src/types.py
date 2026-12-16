@@ -1,7 +1,8 @@
 """Classes of the bammetrics module that need Python's multiple inheritance or
-a str base: the errors and the rows of tools() and presets(). The Rust module
-runs this file once at import and re-exports every class. Every class copies
-and pickles: __getnewargs__ and __reduce__ give the arguments that rebuild it."""
+a str or list base: the errors, the Rows of a registered tool and the rows of
+tools() and presets(). The Rust module runs this file once at import and
+re-exports every class. Every class copies and pickles: __getnewargs__ and
+__reduce__ give the arguments that rebuild it."""
 
 
 class BammetricsError(Exception):
@@ -32,6 +33,22 @@ class VerdictError(BammetricsError):
 
     def __reduce__(self):
         return (type(self), (str(self), self.verdicts, self.run))
+
+
+class Rows(list):
+    """What a function of a registered tool returns: its rows, or one {file, rows}
+    entry per file written. .exit_code is the code the command line exits with once
+    the files are written: 0, or the tool's own status (CheckFingerprint
+    EXIT_CODE_WHEN_EXPECTED_SAMPLE_NOT_FOUND with no row and no file, or
+    EXIT_CODE_WHEN_NO_VALID_CHECKS with both files; LiftOverHaplotypeMap 101 when a
+    SNP did not lift). A status is not raised: check .exit_code."""
+
+    def __init__(self, rows=(), exit_code=0):
+        super().__init__(rows)
+        self.exit_code = exit_code
+
+    def __reduce__(self):
+        return (type(self), (list(self), self.exit_code))
 
 
 class Tool(str):

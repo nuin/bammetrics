@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use bammetrics_core::Error;
 use bammetrics_core::multiple_metrics::{self, file_extensions};
 use bammetrics_core::registry::{Invocation, Kind, Tool};
+use bammetrics_core::sam_error_metrics;
 use bammetrics_core::stage::materialize::{self, Run};
 
 use super::PlannedFile;
@@ -145,20 +146,26 @@ fn unusable_tmp_dir(dir: &Path) -> Option<String> {
     Some(format!("{}: {cause}", existing.display()))
 }
 
-/// The metrics files `CollectMultipleMetrics` names under its prefix
-/// before it reads ([`multiple_metrics::planned_files`]), each with a
-/// sibling per further format, so a tap that writes one of them is a
-/// usage error before the first read.
+/// The metrics files `CollectMultipleMetrics` and `CollectSamErrorMetrics`
+/// name under their prefix before they read
+/// ([`multiple_metrics::planned_files`],
+/// [`sam_error_metrics::planned_files`]), each with a sibling per further
+/// format, so a tap that writes one of them is a usage error before the
+/// first read.
 pub(super) fn program_files(
     tool: &Tool,
     inv: &Invocation,
     formats: &[Format],
 ) -> Result<Vec<PlannedFile>, Error> {
-    if tool.name != multiple_metrics::TOOL.name {
+    let planned = if tool.name == multiple_metrics::TOOL.name {
+        multiple_metrics::planned_files(inv)?
+    } else if tool.name == sam_error_metrics::TOOL.name {
+        sam_error_metrics::planned_files(inv)?
+    } else {
         return Ok(Vec::new());
-    }
+    };
     let mut files = Vec::new();
-    for path in multiple_metrics::planned_files(inv)? {
+    for path in planned {
         let siblings: Vec<PlannedFile> = formats[1..]
             .iter()
             .flat_map(|f| {

@@ -1,0 +1,13 @@
+## argv
+merge-bam-alignment
+--unmapped-bam
+tests/data/merge_alignment/ubam.bam
+-R
+tests/data/merge_alignment/ref.fa
+-o
+OUT/merged.bam
+## exit
+2
+## stdout
+## stderr
+bammetrics merge-bam-alignment: Either ALIGNED_BAM or the combination of READ1_ALIGNED_BAM and READ2_ALIGNED_BAM must be supplied.

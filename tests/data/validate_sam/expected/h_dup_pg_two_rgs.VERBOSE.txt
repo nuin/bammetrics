@@ -1,0 +1,4 @@
+ERROR::MISSING_PLATFORM_VALUE:Read name b, A platform (PL) attribute was not found for read group 
+ERROR::INVALID_PLATFORM_VALUE:Read name a, The platform (PL) attribute (FOO) + was not one of the valid values for read group 
+ERROR::DUPLICATE_READ_GROUP_ID:Duplicate read group id: b
+ERROR::INVALID_PLATFORM_VALUE:Read name b, The platform (PL) attribute (x) + was not one of the valid values for read group 

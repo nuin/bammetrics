@@ -32,14 +32,33 @@ impl SampleSummary {
     }
 }
 
+/// Sanitize a sample name into a single safe filename stem (no path
+/// separators, NUL/control characters, or `.`/`..` components).
+pub fn safe_stem(sample: &str) -> String {
+    let cleaned: String = sample
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | '\0' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        "sample".to_owned()
+    } else {
+        cleaned
+    }
+}
+
 /// `SAMPLE.report.html`: the page name `report` writes beside the index.
 pub fn page_name(sample: &str) -> String {
-    format!("{sample}.report.html")
+    format!("{}.report.html", safe_stem(sample))
 }
 
 /// `SAMPLE.verdict.json`, written beside the page.
 pub fn verdict_name(sample: &str) -> String {
-    format!("{sample}.verdict.json")
+    format!("{}.verdict.json", safe_stem(sample))
 }
 
 /// The index order of a band: fail first, then incomplete, warn, pass.
@@ -293,13 +312,13 @@ fn cell(out: &mut String, check: &Check) {
     );
 }
 
-/// [`render_index`] written to `path`.
+/// [`render_index`] written atomically to `path`.
 pub fn write_index(
     path: &Path,
     samples: &[SampleSummary],
     options: &Options,
 ) -> std::io::Result<()> {
-    std::fs::write(path, render_index(samples, options))
+    crate::page::write_atomic(path, &render_index(samples, options))
 }
 
 #[cfg(test)]
@@ -324,5 +343,15 @@ mod tests {
             );
             assert!(CSS.contains(&rule), "{rule}");
         }
+    }
+
+    #[test]
+    fn sample_filenames_cannot_escape_directory() {
+        assert_eq!(page_name("NA12878"), "NA12878.report.html");
+        assert_eq!(page_name("/"), "_.report.html");
+        assert_eq!(page_name("../evil"), ".._evil.report.html");
+        assert_eq!(verdict_name("a/b\\c\0d"), "a_b_c_d.verdict.json");
+        assert_eq!(page_name(".."), "sample.report.html");
+        assert_eq!(page_name(""), "sample.report.html");
     }
 }

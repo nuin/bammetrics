@@ -280,7 +280,7 @@ impl<'r, 'f> Report<'r, 'f> {
             return;
         };
         let bed = format!("{}.bed", input.path);
-        let Ok(text) = std::fs::read_to_string(&bed) else {
+        let Ok(text) = gaps::read_file(std::path::Path::new(&bed)) else {
             let line = format!(
                 "Coverage gaps not listed: no gaps file at {}.",
                 file_name(&bed)
@@ -297,11 +297,11 @@ impl<'r, 'f> Report<'r, 'f> {
         self.flow.open(Tag::Section);
         self.heading(4, &format!("Coverage gaps, {what}"), NO_LEAD, None);
         let row = |gap: &&gaps::Gap| {
-            let (start, end) = (thousands(gap.start + 1), thousands(gap.end));
+            let (start, end) = (thousands(gap.start.saturating_add(1)), thousands(gap.end));
             vec![
                 Cell::new(gap.target.clone(), body()),
                 Cell::new(format!("{}:{start}-{end}", gap.chrom), body()),
-                Cell::new(thousands(gap.end - gap.start), body()).right(),
+                Cell::new(thousands(gap.end.saturating_sub(gap.start)), body()).right(),
                 Cell::new(gap.mean_depth.clone(), body()).right(),
                 Cell::new(gap.min_depth.clone(), body()).right(),
             ]

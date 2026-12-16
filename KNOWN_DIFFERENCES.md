@@ -1819,9 +1819,9 @@ lines on 13 bafRegress runs, 9 VerifyIDIntensity runs and 39 arrays VCF runs; 22
   lists of 4,000 nested intervals peak at 4.3 GB. Picard has none of these bounds.
 - An error message that quotes a malformed line is cut to 300 bytes; Picard prints the
   whole line.
-- `IntervalListTools` refuses an `INPUT` named exactly `.bcf`, which Picard reads as BCF.
-  It reads a file named exactly `.vcf`, `.vcf.gz` or `.vcf.bgz` as a VCF, as Picard does;
-  every other name is an interval list in both.
+- `IntervalListTools` reads a file named exactly `.vcf`, `.vcf.gz`, `.vcf.bgz` or `.bcf` as a
+  VCF or BCF, as Picard does; every other name is an interval list in both (D100 as
+  amended in W20).
 - `IntervalListTools` checks `OUTPUT` and `COUNT_OUTPUT` before it writes either: a
   `COUNT_OUTPUT` in a missing directory, naming `OUTPUT`, or inside a list directory of
   the scatter under `OUTPUT`, fails with no file written. Picard writes `OUTPUT` first
@@ -1831,8 +1831,8 @@ lines on 13 bafRegress runs, 9 VerifyIDIntensity runs and 39 arrays VCF runs; 22
 - `IntervalListToBed` on more than 500,000 intervals refuses a name with a character whose
   low byte is 0 (U+0000, U+0100, ...). Picard's sort spill cuts the name there and misreads
   the records after it.
-- `VcfToIntervalList` refuses a `.bcf` `INPUT`. It reads a gzip VCF by its first bytes
-  whatever its name, where Picard goes by the `.gz` name.
+- `VcfToIntervalList` reads a gzip VCF or a BCF by its first bytes whatever its name,
+  where Picard goes by the `.gz` or `.bcf` name (D110 as amended in W20).
 - A boolean option of `IntervalListTools`, `IntervalListToBed` or `VcfToIntervalList`
   given another word than `true` or `false` (`UNIQUE=T`, `SORT=maybe`,
   `INCLUDE_FILTERED=yes`) is a usage error, as on every BAMmetrics tool; Picard's legacy
@@ -2040,24 +2040,29 @@ The writer (`crates/core/src/vcf_writer.rs`, docs/chaining.md section 33) is hel
 Picard `VcfFormatConverter` line for line (`tests/concordance/test_vcf_writer.py`).
 Where it differs:
 
-- A plain `.vcf` gets no index. Picard writes tribble's `.idx` beside it
-  (`CREATE_INDEX`); `write out.vcf --index` exits 2 (docs/07 D238).
+- A plain `.vcf` gets tribble's `.idx` beside it, as Picard's does (`write out.vcf
+  --index`, `CREATE_INDEX`). It differs from Picard's only in the file URI, size and time
+  it names, which are each side's own; `-o r.vcf` writes no index (docs/07 D238 as
+  amended in W17). When the two index kinds score the same, htsjdk picks one by a
+  `HashMap` order that changes between runs; BAMmetrics picks the interval tree.
 - The `.tbi` of a `.vcf.gz` differs from Picard's in its bytes: its offsets are those
   of this writer's BGZF blocks. Every whole-contig and 200-base `tabix` query returns
   the same records (D240).
 - A header over 64 MiB or a line over 16 MiB fails the read with exit 1 and no file;
   htsjdk reads any length (D245).
-- A BCF is neither read nor written: a `.bcf` output exits 2, a BCF source is named as
-  one.
+- A BCF 2.1 source is read and `write r.bcf` writes one since W20; see the BCF section
+  below.
 - Standard input is never a VCF source: a chain reads alignments from `-` (D241).
 - A record that starts or ends past 536,903,680 fails the `.tbi` in both tools; Picard
   with an `ArrayIndexOutOfBoundsException`, BAMmetrics naming the record. Neither writes
   a CSI index.
-- `SplitVcfs` and `MakeSitesOnlyVcf` write no `.idx` beside a plain output. With
-  `CREATE_INDEX` at its default (true) a note says so; `CREATE_INDEX=true` given for a
-  plain name exits 1 (docs/07 D246). The VCFs are Picard's byte for byte.
+- `SplitVcfs` and `MakeSitesOnlyVcf` write the `.idx` beside a plain output as Picard
+  does (docs/07 D246 as amended in W17). The VCFs are Picard's byte for byte.
 - A failed `SplitVcfs` or `MakeSitesOnlyVcf` leaves no file; Picard leaves the VCFs it
   began (D249). `SNP_OUTPUT` and `INDEL_OUTPUT` naming one file exits 1.
+- `RenameSampleInVcf` refuses an `OUTPUT` that is the `INPUT` (Picard truncates it) and a
+  failed run leaves no file (D257). A chain step refuses a `NEW_SAMPLE_NAME` with a tab or
+  a carriage return, which the Picard face and the verb write verbatim as Picard does.
 - `MakeVcfSampleNameMap` exits 1 when more than 8 inputs fall into one bin of Picard's
   `HashMap` of 64 slots or more, whose order BAMmetrics does not model (D250); no real
   set of paths is known to do so.
@@ -2067,6 +2072,597 @@ Where it differs:
   exits 2 (D254). The tool alone writes keys the header lacks there, as Picard does.
 - The verb `make-sites-only-vcf` exits 2 for an output name htsjdk cannot type (`o.txt`,
   `o.VCF`); the Picard face exits 1, as Picard does.
+- `UpdateVcfSequenceDictionary`, `FilterVcf`, `FixVcfHeader` and `GatherVcfs` refuse an
+  `OUTPUT` that is an input by device and inode before any byte (Picard truncates or
+  empties it), and a failed run leaves no file and keeps an earlier `OUTPUT` (Picard
+  leaves a partial VCF, a partial `.idx` or 0 bytes; `GatherVcfs` deletes the earlier
+  file) (D262, D265, D266, D268). `FixVcfHeader` also refuses `HEADER` as `OUTPUT`.
+- `UpdateVcfSequenceDictionary SEQUENCE_DICTIONARY` holds at most 256 MiB of text and
+  4,000,000 `@SQ` lines (D263); a BCF dictionary is read by its `##contig` lines since W20.
+- `FilterVcf` rejects `JAVASCRIPT_FILE` (`JS`) as an unknown option (D16).
+- After `filter-vcf` in a chain, `write r.vcf.gz --index` writes a `.tbi` that lists the
+  header's contigs; the tool alone lists only the contigs with records, as Picard (D264).
+  The VCF text is the same.
+- After `fix-vcf-header` in a chain, a bare INFO flag reads back as `FLG=.` in the next
+  step (D260). `fix-vcf-header` without `--header` is not a chain step (D258), and the
+  verb refuses standard input.
+- `FixVcfHeader` on a `.vcf.gz` with a record on a contig the new dictionary lacks exits
+  1 with its own message; Picard throws a `NullPointerException` (D266). Its log lines
+  are not printed.
+- `GatherVcfs` in block-copy mode deflates again the one block of each later input that
+  holds both header and records; its bytes are zlib-rs bytes, Picard's are the JDK's.
+  Every other block is copied as Picard copies it, and the file inflates to the same
+  text (D268). A non-numeric `##contig` `length` matches any length; Picard throws.
+  `gather-vcfs` is not a chain step (D259).
+
+## VCF sort, merge and PED tools (wave W18)
+
+- `SortVcf`, `MergeVcfs`, `FindMendelianViolations`, `CombineGenotypingArrayVcfs` and
+  `MergePedIntoVcf` refuse an `OUTPUT` (or its index) that names an input, a list file
+  or a side file (`TRIOS`, `PED_FILE`, `MAP_FILE`, `ZCALL_THRESHOLDS_FILE`) by device and
+  inode before any byte; Picard truncates it. A failed run leaves no new file and keeps
+  an earlier `OUTPUT`; Picard leaves a header-only, partial or empty file (D276). A BCF
+  input is read and a `.bcf` output written since W20 (D277 as amended).
+- `SortVcf` puts records of one place in the order of JDK `Arrays.parallelSort` for the
+  processor count of the host, as Picard on the same machine; Picard on a machine of
+  another size orders them differently (D275). The sort spills at 500,000 records or
+  256 MiB whatever `MAX_RECORDS_IN_RAM` says; that option sets only Picard's write regime
+  and run boundaries (D274). At common-pool parallelism over 1 a run of over 8,192 records
+  waits in a plain temporary file (109 bytes a record) until its order is known; at
+  parallelism 1, or runs of 8,192 or fewer, none waits (D275). A missing input names the
+  system's error (D278).
+- `MergeVcfs` and `CombineGenotypingArrayVcfs` take at most 1,000 inputs and read each
+  by its first bytes, so plain text named `.vcf.gz` reads (Picard fails). Repeated
+  `##contig` lines are not detected (D279). A `VCFv4.3` header merges with any other
+  version, as in Picard 3.5.0 (D280).
+- `CombineGenotypingArrayVcfs` keeps the first input's line where two inputs differ on
+  one header key; Picard's choice follows identity-hash order and varies between runs
+  (D272).
+- `FindMendelianViolations` reads its input whole and needs no index; Picard fails on a
+  plain VCF without `.idx` (D273). `THREAD_COUNT` runs one pass. Genotypes are decoded on
+  every record, so a malformed genotype on a filtered or non-variant record fails here
+  alone. `VCF_DIR` writes a family VCF only for PED rows whose three samples are in the
+  VCF and differ; Picard 3.5.0 fails on a founder row after the metrics file and leaves
+  an empty family file, and writes header-only files for absent trios (D270). In a
+  chain `--vcf-dir` exits 2.
+- `MergePedIntoVcf` exits 1 with the exception's class and message on one line and no
+  file; Picard prints the stack trace, exits 0 and leaves a partial VCF (D271).
+- A header read from a file with `GL` and no `PL` is written without the `PL` line
+  htsjdk adds; a merged header gains it (D281).
+
+## Chain files, FASTA and GFF tools (wave W19)
+
+- `LiftOverIntervalList`, `LiftoverVcf`, `ExtractSequences`, `NormalizeFasta` and
+  `SortGff` refuse an `OUTPUT` or `REJECT` that names an input (`INPUT`, `CHAIN`,
+  `SEQUENCE_DICTIONARY`, `INTERVAL_LIST`, the reference and its index files) or the other
+  output, by device and inode, before any file is opened; Picard overwrites it, and
+  `SortGff` sorts in place. A failed run leaves no new file and keeps an earlier
+  `OUTPUT`; Picard leaves an empty, header-only or partial file (D288). A `.gz`, `.gzip`
+  or `.bfq` output is BGZF where Picard writes plain gzip; the inflated bytes are equal
+  (D289).
+- `LiftOverIntervalList` exits 1 after writing both files when any interval was rejected,
+  as Picard does; Python returns the lifted rows and does not raise (D283). A VCF
+  `SEQUENCE_DICTIONARY` with no `##contig` line fails with `NullPointerException`, a text
+  inferred from the source (D293).
+- `LiftoverVcf` without `WARN_ON_MISSING_CONTIG` exits 1 with no file on a lift to a
+  contig the target lacks; Picard leaves `OUTPUT` and `REJECT` at 0 bytes (D284). The
+  target is read one contig at a time through its `.fai`, two held at most (D285). The
+  warning of a reversed value outside 0 to 1 names the variant as `<contig>:<start>`
+  (D294). A key the header lacks past `MAX_RECORDS_IN_RAM` is named at the final write,
+  the first in sorted order (D295). In a chain the target is the step's own
+  `--reference-sequence`; the chain's `-R` exits 2 (D282).
+- `NormalizeFasta` and `ExtractSequences` write the JVM's UTF-8 bytes for a byte over
+  0x7F (2 for a name byte, 3 for a base byte). `LINE_LENGTH=0` exits 1 with Picard's
+  `ArithmeticException` text and no file (D287). Both stream: no sequence or interval is
+  held whole, so a sequence of 2^30 bases or more is written where Picard fails (D296).
+  `NormalizeFasta` refuses a plain-gzip FASTA read through its `.fai` (D297).
+- `ExtractSequences` compares contig names of the list and the `.dict` even when both
+  hold equal `M5` values (D299).
+- `SortGff` never prints htsjdk's debug `hi` on standard output (D286). Inside a spilled
+  run a column-count error names line 2, a parent miss prints the bare
+  `NullPointerException`, and the first error is the first in sorted order (D298).
+- The chain reader and the GFF3 codec stop at a line over 64 MiB (D291). A chain
+  `HashSet` bin of 9 or more colliding chains keeps list order (D292).
+- `CreateSequenceDictionary` ignores a `.dict` beside the FASTA; Picard cuts each
+  sequence at that dictionary's length (D290).
+
+## BCF and VcfFormatConverter (wave W20)
+
+- A file whose first bytes are `BCF` is read as a BCF whatever its name, and a `.bcf` that
+  holds VCF text is read as text. Picard goes by the `.bcf` name (case-sensitive): it reads
+  a BCF named `.vcf` as text and fails (D302).
+- A BCF 2.2 or a BGZF BCF (what bcftools writes) fails with Picard's sentences, as Picard
+  fails; a BCF inside gzip fails with the magic sentence (D303).
+- A value count longer than the bytes left in its block fails with BAMmetrics' own
+  sentence before anything is allocated; htsjdk allocates first and runs out of memory or
+  throws `Illegal Capacity` (D307). A record is decoded whole before the next is read, so a
+  file with a genotype error in one record and a site error in the next names the first,
+  where Picard names the second (D306).
+- A failed run that writes a `.bcf` leaves no file and keeps an earlier `OUTPUT`; Picard
+  leaves a partial `.bcf`. A header with no `##contig` line, or a `Flag` line whose
+  `Number` is not 0, fails before any file is made (D311).
+- `MergePedIntoVcf` with a `.bcf` `OUTPUT` exits 1 at the first record with a threshold
+  row, with the `ClassCastException` Picard prints; Picard prints the trace, exits 0 and
+  leaves a header-only file. `CombineGenotypingArrayVcfs` with a `.bcf` `OUTPUT` fails with
+  `GTWriter`'s `Couldn't find allele offset` sentence, as Picard, and leaves no file (D316).
+- The INFO map order of a line a tool changed is computed through htsjdk's `HashMap`
+  copies; a bucket that Java turns into a tree (9 keys in one bucket of a table of 64
+  slots or more) keeps the order before the tree, where Picard's could differ (D312).
+- `VcfFormatConverter REQUIRE_INDEX` checks that the index file exists and reads the input
+  whole; Picard opens the index (D318). The `.bcf.idx` and `.vcf.idx` equal Picard's with
+  the URI, size and time masked.
+- A ploidy-0 sample beside called samples is copied into a `.bcf` and fails a VCF output
+  with htsjdk's `GTs cannot be missing` sentence, as in Picard. A tool that reads
+  genotypes from the printed line sees that sample as a no-call `.`; htsjdk sees no
+  alleles (D305).
+- `VcfFormatConverter` is not a chain step; `write r.bcf` and `-o r.bcf` write the same
+  file (D319).
+- `BedToIntervalList SD` as a VCF or a BCF is still read as SAM text with no `@SQ` (D322).
+
+## FASTQ and uBAM tools (wave W22)
+
+Decision numbers are the rows of docs/07 (D324 to D368).
+
+- A FASTQ input is gzip when its first byte is 0x1f, whatever its name; Picard goes by the
+  name (`.gz`, `.gzip`, `.bfq`) and fails on a gzip file under another name (D325).
+- `.fastq.gz`, `.gzip` and `.bfq` outputs are one gzip member with Java's header deflated by
+  zlib-rs. The inflated bytes equal Picard's; the compressed bytes and the `.md5` of a gzip
+  file do not (D324). Plain FASTQ equals Picard's byte for byte.
+- Java exceptions (`NullPointerException`, `ClassCastException`,
+  `StringIndexOutOfBoundsException`, `ArrayIndexOutOfBoundsException`) become sentences that
+  name the record or the line; both tools fail on the same inputs (D327, D330, D341, D350,
+  D356). Picard's INFO log lines are not printed (D335).
+- A failed run leaves no file and the files of a run commit as one set; Picard leaves the
+  headers and FASTQ files it had opened (D333, D339, D354).
+- `FastqToSam` refuses before any file is made: `SORT_ORDER=unknown` (D331), a read name
+  with a tab (D328), `USE_SEQUENTIAL_FASTQS` on a pipe (D332). A base outside the BAM table,
+  a `*` sequence and a name over 254 bytes fail for SAM text output too (D329). A FASTQ line
+  over 16 MiB fails (D326). `RUN_DATE` is written in UTC (D334).
+- `SamToFastq` holds records waiting for their mate in memory, at most 4 GiB, then fails
+  naming `sort-sam --sort-order queryname` (D340). Two outputs on one file are refused
+  (D338). SAM text names beyond Latin-1 are written as their low byte (D342).
+- `RevertSam` refuses `SORT_ORDER=unknown` on an input of another order, an `OUTPUT_MAP`
+  read group the header lacks, a `SEQ *` record with `XB` and `XQ`, a CRAM per read group and
+  an `@RG` ID that leaves `OUTPUT` (D344 to D349, D353). Lengths that differ after the `OQ`
+  restore fail for SAM text too (D347). `SANITIZE` over `MAX_DISCARD_FRACTION` leaves no file
+  (D348). Quality detection reads the input once, so a pipe works (D351).
+- `BamToBfq` reads a CRAM with `REFERENCE_SEQUENCE`; Picard fails without a reference
+  (D355).
+- In `chain`, a `.fastq` source needs `fastq-to-sam` as step 1; `qc` is refused on it
+  (D361, D362). `revert-sam` refuses `OUTPUT_BY_READGROUP`, `OUTPUT_MAP`, `SANITIZE`,
+  `MAX_DISCARD_FRACTION` and `KEEP_FIRST_DUPLICATE` (D363). `write r.fastq` and
+  `bam-to-bfq` are refused (D365). `SortSam`, the record-editing tools, `GatherBamFiles`
+  and `FixMateInformation` refuse `OUTPUT=x.fastq`, where Picard writes BAM bytes (D366).
+
+## Adapter clipping and MergeBamAlignment (wave W23)
+
+Decision numbers are the rows of docs/07 (D370 to D384).
+
+- `MarkIlluminaAdapters` to a CRAM `OUTPUT` strips `XT` only from the record or pair of the
+  threshold call, as on the BAM path. Picard's CRAM writer still holds the records of its
+  open container and strips those too. SAM and BAM output equal Picard's (D370).
+- The marker holds no record. Picard keeps every tagged record before the threshold, for ever
+  with `PRUNE_ADAPTER_LIST_AFTER_THIS_MANY_ADAPTERS_SEEN` under 1; the output is equal (D371).
+- At the threshold the stripped record has its tags set again as htsjdk does: `B:C`, `B:S` and
+  `B:I` become `B:c`, `B:s` and `B:i` over the same bytes. Equal to Picard (D372).
+- A failed run of either tool leaves no file. Picard leaves a partial `MarkIlluminaAdapters`
+  `OUTPUT` and a 0-byte `MergeBamAlignment` `OUTPUT`. `NUM_ADAPTERS_TO_KEEP <= 0` and a
+  negative `ADAPTER_TRUNCATION_LENGTH` fail before the input opens (D373).
+- Picard's INFO and WARN lines (`Processing SAM file(s)`, `Wrote N alignment records ...`,
+  the retry warning, the dictionary-tag warning) are not printed (D374).
+- Java exceptions without a Picard sentence are bammetrics sentences that name the record:
+  `Inappropriate call if not paired read`, a uBAM that ends after the first of a pair,
+  `ALIGNED_BAM` dictionaries that differ, a hit with no fragment alignment, a hard clip on a
+  record without qualities, an `MC` whose mate reference is not in the dictionary (D375).
+- `MergeBamAlignment` sorts an aligned input that is out of query-name order and walks it
+  again with the same `Random(1)`, as Picard does; the input is read twice. A uBAM that is not
+  a regular file fails with Picard's sentence and the first error (D376).
+- `R` needs its `.fai` as well as its `.dict`; Picard reads an unindexed FASTA (D377).
+- `READ1_TRIM` or `READ2_TRIM` past the read fails on every `SORT_ORDER`; Picard fails only on
+  coordinate output and writes an invalid record on the others (D378).
+- The output header is built before the first aligned group is read, and a negative
+  `MIN_UNCLIPPED_BASES` fails before the files are checked: a run with two errors can report
+  the other one first (D382).
+- `mark-illumina-adapters` is a chain transform (stream `adapters`, `--metrics` required);
+  `merge-bam-alignment` is refused as a step (D379, D380).
+
+## Mate-CIGAR duplicate marking (wave W24)
+
+Decision numbers are the rows of docs/07 (D386 to D402).
+
+- A failed `MarkDuplicatesWithMateCigar` or `SimpleMarkDuplicatesWithMateCigar` leaves no
+  file: `OUTPUT`, its `.bai` and `.md5` and `METRICS_FILE` are written through `AtomicFile`.
+  Picard leaves a partial `OUTPUT` (D392).
+- Picard's INFO and WARN lines (`Processed N records`, `Found N records with no mate cigar
+  optional tag.`, `Marking N records as duplicates.`, `Found N optical duplicate clusters.`,
+  the `PG` warnings, `Skipped optical duplicate cluster discovery`) are not printed. The
+  window error carries the held record as SAM text; Picard prints both records on standard
+  error (D394).
+- A malformed `MC` fails `Read NAME has a mate cigar ("MC") tag that is not a CIGAR: TEXT`,
+  a non-string `MC` `Read NAME has a mate cigar ("MC") tag that is not a string`, where
+  Picard throws `IllegalArgumentException` and `SAMException`. `SimpleMarkDuplicatesWithMateCigar`
+  keeps Picard's words (D390).
+- An end that never gets a result and has no unmapped tail fails `Read NAME was never
+  resolved as a duplicate or not: its other end never reached the mark queue`. Picard 3.5.0
+  dies with a `StackOverflowError` (D391).
+- Under `DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH`, an unmapped record with
+  a mapped mate and no `MC` that a tie scores fails `Read NAME has a mapped mate but no mate
+  cigar ("MC") tag, which DUPLICATE_SCORING_STRATEGY=TOTAL_MAPPED_REFERENCE_LENGTH needs`;
+  Picard throws a `NullPointerException` (D396).
+- `BLOCK_SIZE` below 0 fails `maxRecordsInRamQueue must be >= 0` before the input opens;
+  Picard fails at the first buffered record, so a run whose records all lie in the unmapped
+  tail succeeds there. `MAX_RECORDS_IN_RAM` below 0 (`MarkDuplicatesWithMateCigar`) and
+  below 1 (`SimpleMarkDuplicatesWithMateCigar`) are refused the same way (D395, D401).
+- `MINIMUM_DISTANCE=-1` is `max(2 * read length, 100)`, as Picard's code has it; its help
+  text says "smaller" (D389).
+- `SimpleMarkDuplicatesWithMateCigar` writes no `@PG` line and removes every record's `PG`
+  tag unless `PROGRAM_RECORD_ID=null`, as Picard does. It accepts and ignores the options
+  `MarkDuplicates` has and it never reads (D393, D397).
+- Every record is written with its tags in htsjdk's order, as Picard writes them. A CRAM
+  `OUTPUT` holds Picard's records with the tags in bammetrics' CRAM writer order (D399).
+- As chain steps, `mark-duplicates-with-mate-cigar` streams, spills held records outside
+  the plan's disk estimate and refuses `MAX_RECORDS_IN_RAM`, since it holds `--sort-memory`
+  bytes (D387); `simple-mark-duplicates-with-mate-cigar` holds the stream
+  in two sorts (D388). A stream that is not coordinate sorted fails when the step's segment
+  starts, not at plan time (D400).
+- `SimpleMarkDuplicatesWithMateCigar` fails in both tools on the foundation and exome
+  corpora with `Mate CIGAR (Tag MC) not found`: they hold secondary records with a mapped
+  mate and no `MC` that `samtools fixmate -m` skips (D396). `MarkDuplicatesWithMateCigar`
+  equals Picard on the exome corpus and fails in both tools on the foundation corpus with
+  `Records out of order: -1 < 3`: an unmapped record at the end of the file with a mapped
+  mate and no `MC` is buffered as Picard buffers it, and its reference -1 is out of order.
+
+## UMI-aware marking and replicate metrics (wave W25)
+
+Decision numbers are the rows of docs/07 (D403 to D426).
+
+- A failed `UmiAwareMarkDuplicatesWithMateCigar` leaves no file: `OUTPUT`, its `.bai` and
+  `.md5`, `METRICS_FILE` and `UMI_METRICS_FILE` are written through `AtomicFile`. Picard
+  leaves a partial `OUTPUT` (D406). `UMI_METRICS_FILE` is required, as in Picard.
+- A record with no read group, or an `RG` the header lacks, fails `Read NAME has no read
+  group in the header, so its library is unknown`, NAME the first record of its duplicate
+  set. `UMI_TAG_NAME=null` fails `UMI_TAG_NAME is null, so read NAME has no UMI to read`.
+  Picard throws a `NullPointerException` at the same record; an empty input passes in both
+  (D404, D405).
+- htsjdk's and Picard's own messages are kept: `UMIs of differing lengths were found.`,
+  `Inappropriate call if not paired read`, the edit-distance and tag-length sentences
+  (D419). A second library with `N`-free UMIs fails as it does in Picard, so a
+  multi-library BAM passes only when every UMI of the later libraries is `N` only.
+- `MINIMUM_DISTANCE`, `BLOCK_SIZE`, `SKIP_PAIRS_WITH_NO_MATE_CIGAR` and `ASSIGNED_UMI_TAG`
+  are unknown options. The sentence is the registry's, not Picard's `Unrecognized option`
+  (D422).
+- The rows of `UMI_METRICS_FILE` come out in the order of Picard's `HashMap`. A bin that
+  would turn into a tree (8 libraries in one bin of a table of 64 or more slots) falls back
+  to insertion order; no input in the tests forms one (D418).
+- Picard's INFO and WARN lines are not printed (D394).
+- As a chain step the tool holds the stream in two sorts (D403) and requires
+  `--umi-metrics-file`; a stream that is not coordinate sorted fails when the step's segment
+  starts (D400).
+- `CollectIndependentReplicateMetrics` reads the BAM once and keeps the records that overlap
+  a het site, where Picard queries an index. The stand-alone tool still fails `INPUT file
+  must have an index.` for an input with no `.bai`, `.csi` or CRAM `.crai` beside it (SAM
+  text and standard input included), and never opens the index (D408).
+- As a chain tap it needs no index (D409) and refuses a stream whose header lacks
+  `SO:coordinate` (D410); a record that starts before the previous one fails naming both.
+  `--stop-after` counts duplicate sets after the sort, not records (D411).
+- Where Picard throws an exception with no sentence, the tool fails at Picard's point with a
+  sentence: a kept site on a contig the VCF header lacks (`VCF record at CONTIG:POS names a
+  contig with no ##contig line`), a read with QUAL `*` over a site (`Read NAME has no base
+  qualities (QUAL *) at a het site`), `PROGRESS_STEP_INTERVAL=0` (at the first duplicate
+  set), and an Integer option given `null` (`OPTION=null: Picard fails here with a
+  NullPointerException`) (D412 to D415). A VCF without `##contig` lines passes the dictionary
+  check, as Picard's does (D423).
+- Picard's progress lines of the replicate tool are not printed. The tool is experimental in
+  Picard, but two Picard runs on one input gave equal files, so no output of ours is held
+  to a looser tier (D416).
+- `--sample` of the verb is the VCF sample (`SAMPLE=` on the Picard face), not the label of
+  the `json` forms (D424).
+
+## Haplotype maps and CheckFingerprint (wave W26)
+
+Decision numbers are the rows of docs/07 (D427 to D459).
+
+- Java exceptions with no Picard sentence print a bammetrics sentence at Picard's point:
+  an empty allele field of a map line (`Haplotype map record has an empty allele field:
+  LINE`, D429), a base quality above 100 at a SNP (`Read NAME has base quality Q at
+  CHROM:POS; Picard's error table stops at 100`, D431), a read with no base qualities, a
+  VCF sample with neither `GT` nor `PL` at a SNP and a multi-allelic `PL` shorter than its
+  alleles need (D450), `GENOTYPES` or a VCF `INPUT` without `##contig` lines (`PATH has no
+  ##contig lines, so its dictionary cannot be checked against the haplotype map`, D430) and a
+  VCF `SEQUENCE_DICTIONARY` without them for `LiftOverHaplotypeMap` (D449). A `.bcf` `OUTPUT`
+  of `ConvertHaplotypeDatabaseToVcf` is refused (Picard fails with a `ClassCastException`,
+  D434). Messages Picard or htsjdk throw on purpose print as they are, including
+  `For input string: "x"` (D446).
+- Messages that quote `vc.toString()` in the VCF form of the map end in `CONTIG:POS` after
+  Picard's text up to its colon; the two without a colon end `(PS) at CONTIG:POS` and `HET at
+  CONTIG:POS` (D432). A VCF-form record with no `GT` allele and an `AF` flag with no value
+  have sentences of their own (D447). A position below 1 reads a byte that matches no allele
+  (D448).
+- `ConvertHaplotypeDatabaseToVcf` leaves no file on a failure: the map is read and every SNP
+  checked against `R` before the VCF opens. Picard leaves a header-only VCF and its `.idx`
+  after a reference mismatch (D433). A plain `.vcf` `OUTPUT` with no `.dict` beside `R` is
+  refused before any file with htsjdk's `A reference dictionary is required for creating
+  Tribble indices on the fly` (D435). `CREATE_INDEX` and `CREATE_MD5_FILE` are accepted and
+  ignored.
+- `LiftOverHaplotypeMap` exits 101 after `OUTPUT` is written when a SNP does not lift, as
+  Picard does. Picard's `WARN Liftover failed for` lines are not printed, and a `.gz`
+  `OUTPUT` is BGZF (a gzip reader reads it), where Picard writes plain gzip (D436).
+- Block, SNP, read-group and VCF-sample orders come from Java `HashMap` orders ported in
+  `java.rs`. A bin that Java would turn into a tree is refused with a sentence that names
+  the count (a map with 11 anchor names in one bin of 64 slots; D437, D445).
+- `CheckFingerprint` reads the BAM in one coordinate pass and never opens an index. A record
+  out of order fails `record NAME is out of order: the input must be coordinate sorted`;
+  Picard reads an unsorted header and loses reads (D439). A VCF `INPUT` or `GENOTYPES`
+  never opens its `.tbi` or `.idx`; the presence of one makes the records come in
+  `TreeSet<Snp>` order as Picard's query gives them (D440).
+- A read with no `RG`, or an unknown `RG`, at a SNP fails `Found read with no readgroup:
+  NAME in file: INPUT`, whatever `VALIDATION_STRINGENCY` says.
+- A dictionary mismatch prints `Dictionary in INPUT does not match dictionary in OTHER:` and
+  htsjdk's cause on the same line (D443). On a VCF the check compares names and lengths; a
+  `##contig` `md5` and `assembly` are neither compared nor printed (D451).
+- `TEST_EXPECTED_SAMPLE_ALIAS` is an unknown option, as in Picard 3.5.0. The two
+  `EXIT_CODE_WHEN_*` options act as `System.exit(int)`: the low 8 bits (300 exits 44). Barclay's
+  usage sentences print as they are and exit 2 on the verb and 1 on the Picard face, as
+  every usage error on that face does (D453, D458). The default exit 2 for no valid checks
+  equals bammetrics' usage-error code.
+- Picard's ERROR line for no valid checks and its INFO and WARN lines are not printed
+  (D374).
+- The order of the read-group rows hashes the input's file URI. In a chain the URI is the
+  source as typed, and standard input is `/dev/stdin`, so a staged run from another path can
+  print the same rows in another order (D441). The tap is refused on a VCF stream (D442).
+- A chain exits with the largest status of its taps when no step failed, and `--resume`
+  keeps it in manifest 2 (D438, D452). No other chain behaves so.
+- `StrictMath.log10` and `pow` are ported from fdlibm and held bit for bit to a JVM table
+  (D427); Picard's evaluation order of the probabilities is kept (D428). The 100 seeded
+  tier C cases give every cell equal as printed (D444).
+- The wrapper of `check-fingerprint` has no input for a CRAM reference, and Python
+  `check_fingerprint` without `genotypes` or `haplotype_map` raises `InputError`, as the
+  Picard face does for a missing file (D457, D459).
+
+## Crosscheck family (wave W27)
+
+Decision numbers are the rows of docs/07 (D461 to D487).
+
+- `NUM_THREADS` below 1 exits 1 before any file is read, with the cause Picard 3.5.0 throws
+  (`maximumPoolSize must be positive` at 0, `corePoolSize must be non-negative` below 0).
+  Files are fingerprinted on `min(N, files, 256)` threads and put into the first map in file
+  order, so every `NUM_THREADS` gives the same rows (D462). At 4 threads Picard's own order
+  can vary; the tier C gate compares by key within 1e-5 relative (D474).
+- The row order follows Picard's chain of Java maps: a `ConcurrentHashMap` of the first map
+  ported for one inserting thread and held to a JVM table (D463), then the capped map, the
+  `groupingBy` map and the by-sample maps. A bin Java would turn into a tree is refused
+  with a sentence that names the count (D464).
+- A group of three or more files merges in map order, the first member deep-copied and
+  capped again; Picard merges into an identity-hashed set whose order cannot be matched. The
+  last printed digit may differ for such a group; none did in the 60 configurations (D465).
+  Picard's operation order of the capped sums is kept and its `-0` residues print as Picard
+  prints them (D466).
+- `MATRIX_OUTPUT` is written in the `en_US` locale: grouping, up to 4 fraction digits,
+  `HALF_EVEN`. Picard uses the JVM's default locale (D467).
+- An `@RG` without `SM` fails at `STRICT` with htsjdk's sentence. Under `LENIENT` and
+  `SILENT` Picard fails with a `NullPointerException` when it compares the group; bammetrics
+  exits 1 before the read with `Read group ID in FILE has no SM tag` (D468).
+  `TEST_INPUT_READABILITY=false` with a missing input fails with htsjdk's `Cannot read
+  non-existent file: URI`, where Picard prints the JDK's `FileNotFoundException` (D469).
+  `REQUIRE_INDEX_FILES=true` on a VCF without an index prints tribble's sentence, the one
+  Picard reaches (D481).
+- A line of a sample, index or individual map with an empty column is refused: Picard reads
+  it as null and fails with a `NullPointerException`; a line shorter than the first is
+  refused where Picard pads it with null. Comment lines and empty lines are skipped, as in
+  Picard (D478). Two groups that merge to equal details are refused (D480).
+- `CrosscheckReadGroupFingerprints` with `CROSSCHECK_SAMPLES` or `CROSSCHECK_LIBRARIES`
+  writes the matrix as `OUTPUT` and no metrics file; Picard writes its metrics to
+  `/dev/null`, which bammetrics never opens. With `--format json` the verb writes an empty
+  document beside the matrix (D470, D485).
+- `ClusterCrosscheckMetrics` has three sentences for Java exceptions: a row with no
+  `LOD_SCORE` (`NullPointerException`, D471), rows of another metrics class
+  (`ClassCastException`, D472) and no `OUTPUT` (Picard clusters, then throws; bammetrics
+  refuses before the read, D473). The reader's messages are htsjdk's. The header prints
+  `LOD_THRESHOLD=5` where Picard prints `5.0` (D486).
+- As chain taps the two crosscheck tools read the stream as their one `INPUT`. A further
+  `INPUT`, `SECOND_INPUT`, a sample or index map of files, `INPUT_INDEX_MAP` and
+  `REQUIRE_INDEX_FILES=true` exit 2 before the first read; both are refused on a VCF stream;
+  `LEFT_FILE` is the chain source as typed, so the row order of a chain can differ from a
+  staged run from another path (D461). `ClusterCrosscheckMetrics` reads a metrics file and is
+  not a step.
+- Picard's INFO, WARN and ERROR lines are not printed (D374). The exit codes are kept: the
+  low 8 bits of `EXIT_CODE_WHEN_MISMATCH` after the files are written, of
+  `EXIT_CODE_WHEN_NO_VALID_CHECKS` with no file (both default 1).
+- The wrappers carry no `ok_codes` for the two exit codes (D477). `picard_fields.tsv` is
+  unchanged: it already held both classes.
+
+## Seeded fingerprint tools (wave W28)
+
+Decision numbers are the rows of docs/07 (D488 to D512). `ExtractFingerprint`,
+`IdentifyContaminant` and `CalculateFingerprintMetrics` equal Picard 3.5.0 in every
+record and cell on the 250 runs of tier C (D501); the differences below are failures,
+refusals and header lines.
+
+- Picard catches every exception of its VCF writer, logs it and exits 0, leaving a
+  header-only VCF, a 0-byte file or nothing. BAMmetrics exits 1 with no file, before the
+  first record, with Picard's message and `: Picard 3.5.0 logs this and exits 0`. Six causes:
+  a written SNP whose alleles both differ from the reference base, a SNP name twice, a
+  reference without `.fai`, a reference without `.dict`, an `OUTPUT` with no VCF extension
+  and a SNP on a contig the FASTA lacks or past its end (D490). Owner question.
+- Three Java crashes are refused with a sentence and exit 1: `LOCUS_MAX_READS` below 0
+  (`Illegal Capacity`, D491), a chi-squared test with an expected count of 0
+  (`NotStrictlyPositiveException`, D492) and a CRAM `INPUT` of `IdentifyContaminant` or
+  `CalculateFingerprintMetrics`, which Picard never passes `REFERENCE_SEQUENCE` for
+  (D493). A chain tap on a CRAM source runs on the decoded records.
+- `##fileDate` prints the date in UTC where Picard prints the JVM's zone (D496).
+  `##reference` is the absolute path of `R` as given, `##source` holds `INPUT` as typed
+  and the flipped `CONTAMINATION` through `Double.toString` (D494). Tier C drops `fileDate`
+  alone.
+- Picard's sublist draw uses a static `Random(42)` that runs on across runs of one JVM.
+  BAMmetrics draws from a fresh `Random(42)` per run, which equals Picard in a fresh JVM
+  (D498).
+- `NUM_HOM_ANY` prints the het count, as Picard 3.5.0 does (D497). `NUMBER_OF_SAMPLING` and
+  `GENOTYPE_LOD_THRESHOLD` are parsed with Java's grammar and change nothing (D495).
+  `INPUT` of `CalculateFingerprintMetrics` is required: Picard writes the header and three
+  empty lines, BAMmetrics exits 1 on the Picard face and 2 on the verb.
+- `.bcf` and a non-regular `OUTPUT` (`/dev/stdout`) are refused where Picard writes them
+  (D500). No `.md5` is written, as in Picard.
+- A merged group of mixed evidence (reads with VCF genotypes, `GT` with `PL` blocks) fails
+  with Picard's `Can only merge` sentence for the pair in map order; Picard's outcome
+  follows an identity-hashed set (D511). Three or more read groups of one sample merge in
+  `fingerprintSamFile`'s `HashMap` order, the first member deep-copied; a last-bit PL flip
+  is possible and did not occur in 50 seeds (D499).
+- `CALCULATE_BY=null` fails after the files are fingerprinted with a sentence for Picard's
+  `NullPointerException` (D495).
+- `nextGaussian` of `MersenneTwister` is not ported: no tool draws it (D489).
+
+## ValidateSamFile part 1 (wave W29)
+
+Decision numbers are the rows of docs/07 (D513 to D531). The core example `validate_sam`
+equals Picard 3.5.0 byte for byte in the report and in the exit status on the 124 BAMs of
+`tests/data/validate_sam` tagged `wave = 29`, in `MODE=VERBOSE` and `MODE=SUMMARY` (D528).
+ValidateSamFile is not a registry tool before W31; what the example does not read or check
+yet is listed here.
+
+- An exception out of Picard's `doWork` exits 255 with the lines printed so far; the
+  example does the same, but writes `OUTPUT` through an `AtomicFile`, so a run that exits
+  255 leaves no file and an earlier file at that path whole, where Picard leaves the partial
+  file (D515). Owner question. `OUTPUT` naming `INPUT` exits 1 before anything is written;
+  Picard truncates the input and fails reading it.
+- BAM only. SAM text and CRAM exit 1 naming W30 and W31. The five message sites a BAM cannot
+  hold (`INVALID_REFERENCE_INDEX` twice, `INVALID_MAPPING_QUALITY` at 256 and up,
+  `MISMATCH_READ_LENGTH_AND_QUALS_LENGTH`, `MISMATCH_SEQ_QUAL_LENGTH`) are ported and unit
+  tested; their concordance waits for W30 (D517). No header, read-group, program-record,
+  sort-order, tag or index rule runs yet, so the example prints `No errors found` for a file
+  that only those rules reject.
+- `REFERENCE_SEQUENCE` (`R`) and `IS_BISULFITE_SEQUENCED` exit 1 naming W30,
+  `VALIDATE_INDEX` and `INDEX_VALIDATION_STRINGENCY` exit 1 naming W31, where Picard takes
+  them. `MAX_OPEN_TEMP_FILES` and `VALIDATION_STRINGENCY` are accepted and change nothing.
+  `MAX_OUTPUT=null` exits 1; Picard exits 255 in VERBOSE with nothing printed (D518).
+- A run whose pending mates would fill a `HashMap` bin past 8 names (a table of 64 slots or
+  more, which Picard iterates as a tree) exits 1 with a sentence. Picard prints the
+  `MATE_NOT_FOUND` lines in tree order, which BAMmetrics does not model. The `--many`
+  fixtures of 200,000 records make no tree bin (D525). Owner question.
+- The mate-spill file of `SO:coordinate` input is BAMmetrics' own format in `TMP_DIR`
+  (`validate-sam`); at most 64 files are open at once where Picard opens up to
+  `MAX_OPEN_TEMP_FILES`. Output does not depend on it (D524).
+- Picard's INFO and WARN log lines and the stack trace of a crash are not printed; standard
+  error carries `validate_sam: <message>` (D514).
+- `ADJACENT_INDEL_IN_CIGAR` of a CIGAR with a quadratic number of pairs is added one step
+  per element in SUMMARY and one line per pair in VERBOSE until `MAX_OUTPUT`; the counts and
+  lines equal Picard's (D530).
+- The SAM text parser of the other tools no longer reports `Padding operator not valid at
+  start of CIGAR`, which htsjdk 5.0.0 removed (D526).
+
+## ValidateSamFile part 2 (wave W30)
+
+Decision numbers are the rows of docs/07 (D532 to D548). The core example `validate_sam`
+now equals Picard 3.5.0 byte for byte in the report and in the exit status on all 270
+cases of `tests/data/validate_sam` (146 tagged `wave = 30`), in `MODE=VERBOSE` and
+`MODE=SUMMARY` (D545), with the header, read-group, program-record, sort-order and tag
+rules, SAM text, `R=` and `IS_BISULFITE_SEQUENCED`. The three bullets about input kinds and
+options in the W29 section above are superseded by this section: SAM text, `R` and
+`IS_BISULFITE_SEQUENCED` are read (D543); CRAM, `VALIDATE_INDEX` and
+`INDEX_VALIDATION_STRINGENCY` exit 1 naming W31. Still not registered: W31 makes it tool 114.
+
+- An array tag value prints `[I@0` (or `[B@0`, `[S@0`, `[F@0`) where Picard prints the
+  identity hash of the Java array (`CG:B:I` raises `CG_TAG_FOUND_IN_ATTRIBUTES` with such a
+  value). The expected files hold `[I@<hash>` and the gates rewrite both sides to it
+  (D539).
+- `REFERENCE_SEQUENCE` needs the `.fai` beside the FASTA (and the `.gzi` of a BGZF FASTA),
+  as every reference-reading tool here does. A FASTA with no index exits 1 with a sentence;
+  Picard reads it in order and checks NM (D542). Owner question 1.
+- An exit 255 at open (a duplicate `@PG` ID, a non-numeric `@SQ` `LN`, a text dictionary
+  that differs from the binary one) leaves no `OUTPUT` file, as an exit 255 in the loop does
+  (D515, D533); Picard leaves an empty file at that path. Owner question 2.
+- The `File <path>, ` slot is written for BAM header codec errors only, as Picard writes it;
+  the corpus holds `<path>` for the path of the probe machine (D534).
+- Picard's stderr text for the walker's `SAMException`s, a cut gzip member and the other
+  crashes is not printed, as in W29; the lines printed before the exception and the exit
+  status are equal (D514, D547).
+- The header decoder caps a header at 8,000,000 lines and fields and keeps at most
+  1,000,000 codec errors; the next one exits 255. Picard has no cap (D532).
+- `DUPLICATE_SAM_TAG`, `DUPLICATE_PROGRAM_GROUP_ID`, `MISSING_VERSION_NUMBER`, the `SO`
+  site of `HEADER_TAG_NON_CONFORMING_VALUE` and `READ_GROUP_NOT_FOUND` at
+  `SamFileValidator` 393 cannot be raised by htsjdk 5.0.0 and are listed with their reason
+  in `UNREACHABLE30` (D544).
+- A mapped first-of-pair record with a mapped mate and no `MC` under `SO:duplicate` exits
+  255 at its first comparison, as Picard does; a `CG` sentinel record under `SO:duplicate`
+  compares the stored CIGAR where htsjdk compares the `CG` one (no fixture).
+
+## ValidateSamFile part 3 (wave W31)
+
+- A gzip CRAI beside a CRAM (`x.crai`, `x.cram.crai`) is inflated to at most 1 GiB
+  (`bai::MAX_INDEX_BYTES`, the cap of a BAM index). Past it the open exits 255 with nothing
+  printed; Picard inflates on until its heap runs out.
+- CRAM 2.1 exits 1 with `ValidateSamFile reads CRAM 3.0 and 3.1: <path> is CRAM 2.1`; Picard
+  reads it (`c_21`, `departures.tsv`, D555). Accepted by the owner on 2026-12-10. Another CRAM version exits 255
+  at open, as Picard does.
+- A CRAM header that repeats an `@RG` ID exits 1 (`ValidateSamFile cannot decode a CRAM whose
+  header repeats @RG ID <id>`): the decoder's header cannot hold it (D555). Accepted by the owner on 2026-12-10.
+- A BAM index over 1 GiB exits 255 with nothing printed (`bai::MAX_INDEX_BYTES`); Picard reads
+  it a reference at a time (D553).
+- An index chunk that points at a record claiming `block_size` bytes the file does not hold
+  prints `Premature EOF. Expected <n> but only received <m>` with the bytes the stream gives;
+  Picard allocates `block_size - 32` bytes first and a small heap ends in
+  `OutOfMemoryError`. The record's variable part is read and dropped 1 MiB at a time
+  (D554).
+- The `.bai` or `.csi` is read whole before the walk. A failure past the magic (a cut file, a
+  negative count, two metadata bins, a metadata bin without 2 chunks) prints `null` before any
+  chunk is checked; htsjdk reads one reference at a time and checks the earlier references
+  first. samtools writes none of those shapes (D553).
+- A CSI index is walked for the bins below `getMaxBins()` only; the `ArrayIndexOutOfBounds`
+  of a `.bai` bin past the array is ported, the CSI form is not.
+- CRAM bases: htsjdk's `CRAMReferenceRegion` outlives a slice, so a `no_ref` slice after a
+  slice that held bases would restore NM and MD from the stale region. Here a `no_ref` slice
+  has no bases (D556). No fixture reaches it.
+- A CRAM header `@SQ` with `LN` of 0 or below is given length 1 for the decoder
+  (noodles needs `NonZero`); htsjdk validates it as written (D556).
+- `LESS_EXHAUSTIVE` runs the exhaustive check, as Picard 3.5.0 does (ValidateSamFile passes
+  EXHAUSTIVE whenever `VALIDATE_INDEX` is true); the two messages of
+  `lessExhaustivelyTestIndex` cannot print (`UNREACHABLE31`).
+- Measured in the last task of W31, equal to Picard and so no difference: a small CRAM with
+  every EOF container cut (`c_no_eof_small`: `insert_size.cram` ends in two, both removed)
+  ends with exit 255 after its last record, as `c_no_eof` does, and prints no
+  `TRUNCATED_FILE`; a samtools `.crai` for a CRAM whose last
+  slice holds unmapped reads (`c_crai_unmapped`) is never read and the report is
+  `No errors found` (D564). The infra probe `cram_cut` cut one of the two containers and
+  printed a clean report.
+- The verb `validate-sam-file`, Python `validate_sam_file` and the embed API hold the report as
+  text (at most `MAX_OUTPUT` lines); the Picard face streams it. A crash (exit 255) is an
+  error with no `OUTPUT` file on the verb, an exception in Python, `Status` code 255 in the
+  embed API; embed treats a code of 2 as the report of errors and warnings for this tool only
+  (D565).
+
+## CollectSamErrorMetrics part 1 (wave W32)
+
+These hold for the tool, registered as tool 115 in 0.50.0 (wave W33).
+
+- `PRIOR_Q` above 100 exits 1 before the read with `PRIOR_Q must be 100 or less. found value:
+  N`. Picard reads the whole file, fails at the end with an `ArrayIndexOutOfBoundsException`
+  and writes no file; both exit 1 with no file (D569, D593). Owner question 1.
+- A CIGAR with two `D` operators and no `M` or `N` between them (`10M1D2I3D20M`) is counted.
+  Picard fails it at the default `VALIDATION_STRINGENCY=STRICT` with `ADJACENT_INDEL_IN_CIGAR`;
+  the tool runs no htsjdk CIGAR validation. The two concordance cases for the shape run at
+  `SILENT` (D590).
+- When two candidate mates match one read in the overlap set, the first in pileup order is
+  taken. This is a departure from Picard's order; no fixture holds two candidates
+  (D573).
+- `assertSameDictionary` compares names, lengths and `AN` of the reference dictionary, the BAM
+  and each interval list. htsjdk
+  compares `M5` in place of the names when both records carry one. No W32 input has a name
+  and `M5` that disagree (D584).
+- The reference needs its `.fai`; Picard's walker reads a FASTA without one. A missing `.dict`
+  fails with the JVM's helpful `NullPointerException` text for `this.sequenceDictionary`
+  (D584).
+- `INTERVAL_ITERATOR=true` merges the intervals of the unfiltered VCF records as it reads them
+  and holds at most 50,000,000 runs; more than 25,000,000 disjoint runs exit 1 naming
+  `INTERVAL_ITERATOR=false`. Picard holds every interval in a list (D583).
+- `ERROR_VALUE` and `STRATIFIER_VALUE` take any text other than `null`; Picard's parser
+  refuses a value outside its enum with its own usage text. `PROGRESS_STEP_INTERVAL` is parsed
+  and unused (D586).
+- Writability of the real output names is checked before the read. Picard checks
+  `OUTPUT + suffix` without the dot, so it checks a name no file has. Same outcome on an
+  unwritable directory: exit 1, no file (D575).
+- A `.vcf.gz` with no `.tbi` gets the `.idx` index text (htsjdk's `isTabix` needs the `.tbi`
+  to exist), and under `INTERVAL_ITERATOR=true` with no index Picard prints a
+  `NullPointerException` from `VCFFileReader.close()`, which the example prints too (D578,
+  D592).
 
 ## Not in Picard
 
@@ -2166,3 +2762,279 @@ lengths. Picard 3.5.0 exits with `Cannot figure out type of file ... from extens
 chain step `reorder-sam` gets the reference's `.fai` as its dictionary when no `.dict`
 is beside the reference (docs/chaining.md section 24). Every other file type is read as
 Picard reads it.
+
+## CollectSamErrorMetrics part 2 (wave W33)
+
+The tool is registry tool 115 in 0.50.0. All 32 stratifiers, `FILE_EXTENSION` and the 26
+default directives run; the W32 refusals of the 27 stratifiers and of `FILE_EXTENSION` are
+gone (D594 to D614). These hold on top of the part 1 section.
+
+- `FILE_EXTENSION` is appended as given (`.txt`, `txt` and `.` probed). Writability of each
+  written path is checked before the read. Picard checks `OUTPUT + suffix + FILE_EXTENSION`
+  without the dot, so with a `/` in the extension (`EXT=/x`) the message names `<O>.error_by_all/x`
+  where Picard names `<O>error_by_all/x`. Both exit 1 and write no file (D600). Owner
+  question 2.
+- `FILE_EXTENSION=null` was not probed; the registry's reading of `null` is used.
+- A run that fails while writing leaves no file. Picard leaves the files it wrote before the
+  failure. No test reaches it (D608).
+- `READ_GROUP` prints the `@RG` ID with one Java char per byte for every input kind. Only a BAM
+  header is probed. In SAM text an ID character above U+00FF keeps its low byte, and a
+  non-ASCII `RG` value in a CRAM may not match the one-byte-per-char header ID (D602).
+- A non-string `RG` tag gives the text of a missing read group. Picard's `(String)` cast would
+  throw `ClassCastException`; this was read in the source and not probed (D610).
+- `MISMATCHES_IN_READ` and `HOMOPOLYMER_LENGTH` compare raw bytes. SAM text with lower-case
+  bases was not probed (D601).
+- `fwd_lead_del.bam` (`0 3D20M`) runs 68 directives: Picard throws `Index -1 out of bounds for
+  length 20` under every `BASE_QUALITY` stratifier and under `OVERLAPPING_ERROR`, and so does
+  the tool (D614).
+- The Picard run with `EXT=/x` is compared by exit code and absent files only.
+- A repeated `NM`, `aD`, `bD`, `cD` or `SA` tag in one record: the tool takes the first. htsjdk
+  5.0.0 may keep another occurrence, so a record with a repeated tag can count differently. No
+  input of the corpus repeats one (D636).
+
+## BaitDesigner and CollectQualityYieldMetricsFlow (wave W34)
+
+`BaitDesigner` is registry tool 116 and `CollectQualityYieldMetricsFlow` tool 117 in 0.51.0
+(D615 to D653). These hold on top of the line above.
+
+### BaitDesigner (tier A)
+
+- A failed run writes no file and removes the directory it made: the files are one set renamed
+  into place at the end. Picard makes the directory before it reads the targets and leaves it,
+  with the files it wrote before the failure (D623, D637). Owner question 5.
+- No log lines. Picard prints `Starting with N targets.`, `After uniquing`, `Designed and kept`
+  and a `WARN` for a bait with non-synthesizable bases; none is part of a file (D638).
+- Bait numbers in names are grouped as en_US (`#1,000`), and the harness runs Picard under
+  `-Duser.language=en -Duser.country=US`. Picard under another JVM locale groups by that locale
+  (D621, D639).
+- A path that cannot be opened for the first file gives htsjdk's `Error opening file for
+  writing: <uri>`. A later file gives bammetrics' output error where Picard wraps it in its own
+  text. Once the first file opened, the later ones are not reached in practice (D640).
+- `BAIT_OFFSET` below 1 is refused before the read. Picard lays baits at one place forever
+  under `Simple`, `FixedOffset` and `CenteredConstrained` (0), and under `CenteredConstrained`
+  (negative), until the JVM runs out of memory. A negative offset under `FixedOffset` or
+  `Simple`, which Picard may complete, is refused too (D642).
+- No bait kept, or `POOL_SIZE=0`: no pool file and no loop. Picard with zero baits spins 2^31
+  empty iterations before it ends, and writes no pool file either (D622).
+- The verb's `-O` is `-o`: the `O` short belongs to the output flag. `OUTPUT_DIRECTORY` keeps
+  `--output-directory` and `OUTPUT_DIRECTORY=`; the Picard face keeps `O=` (D641).
+- `BaitDesigner` is refused in a chain (it reads an interval list and a FASTA, no BAM, D625).
+
+### CollectQualityYieldMetricsFlow (tier D, best effort)
+
+- Picard marks the tool experimental and no public Ultima BAM exists. The tool is held to
+  Picard 3.5.0 on hand-built flow BAMs (13 in `tests/concordance/flow_bams.py`, the fixture
+  `tests/data/flow/flow.bam`), not to a real instrument run. README and
+  `docs/parity_status.md` say "best effort (tier D)" (D632, D643). Owner question 4.
+- A CRAM flow input reaches the tool with `tp` signed, as htsjdk decodes it. No CRAM flow
+  input was probed (D628).
+- Picard's own `insert_size_metrics_test_flow.sam` is compared only when it is present at
+  `tests/corpus/out/flow/picard_test_flow.sam`; the harness never downloads it, and none is
+  committed (D632). Owner question 3.
+- `FLOW_IGNORE_T0_TAG=` and `FLOW_FILL_EMPTY_BINS_VALUE=` are accepted on the Picard face, with
+  the undashed `flow-ignore-t0-tag=` and `flow-fill-empty-bins-value=`; Picard takes the field
+  names `IGNORET0TAG=` and `FILLINGVALUE=` and its kebab flags. The `StringHeader` line prints
+  the first spelling where Picard prints its field name (D627, D644). Header lines are not
+  compared.
+- `mc` below 0 is refused with a bammetrics sentence at the first PF read of that group, and a
+  flow matrix over 2^27 cells (`(mc + 1) x flows`) is refused naming the record and while the
+  key is built. Picard fails deep in the matrix with a `NegativeArraySizeException` or an index
+  error, or allocates until its heap runs out (D645).
+- Flow read groups are decided once per run from the header. Picard keeps them in a static map,
+  so in one JVM a later file reuses the `FO` of an earlier file's read group of the same ID
+  (D646).
+- A non-string `RG` tag gives `java.lang.ClassCastException: the RG tag is not a String`;
+  Picard prints the JVM's longer cast text (D647).
+- `ASSUME_SORTED=false` on an unsorted header: both fail, and the sentences differ (the generic
+  one-pass refusal). The concordance checks the exit code only.
+- No `WARN` lines (D629).
+
+## Illumina run-folder tools (wave W35)
+
+`CollectIlluminaLaneMetrics` is registry tool 118, `CheckIlluminaDirectory` tool 119 and
+`CollectHiSeqXPfFailMetrics` tool 120 in 0.52.0 (D654 to D691). These hold on top of the lines
+above. The tools are tier A on the fetched Picard 3.5.0 and nf-core run folders and on synthetic
+folders, except where a line says best effort.
+
+### Best effort
+
+- Multi-tile (NextSeq, iSeq `.bcl.bgzf`, `.bci`) layouts are detected as Picard detects them and
+  verified with Picard's texts, and a lane whose chosen format is multi-tile fails with
+  `bammetrics: multi-tile (NextSeq) run folders are not supported: <lane dir>`. No fixture
+  exists and no record is decoded (D656, D677). Owner question 5.
+- `PROB_EXPLICIT_READS` strictly between 0 and 1 draws from a `java.util.Random` seeded with the
+  tile number, one draw per PF-fail read. Picard's generator is unseeded, so the detailed file
+  holds a different subset of the same rows. The summary file, and the detailed file at 0 and 1,
+  equal Picard's (D665). Owner question 4.
+
+### All three tools
+
+- Directory listings are sorted by file name bytes before use; Picard takes the order the file
+  system gives. The unmatched-types set and the parser map that names a failing parser take enum
+  order; Picard's follow identity hashes. A message that lists two or more missing data types, or
+  names the failing parser of a folder with two faults, can differ in order (D667).
+- Where Picard throws a `NullPointerException`, `BufferUnderflowException`,
+  `NegativeArraySizeException`, `ArrayIndexOutOfBoundsException` or `NoSuchElementException` on a
+  hostile or odd input (a TileMetricsOut version other than 2 or 3, a short CBCL header, a filter
+  or position file shorter than the BCL clusters, a v3 tile with no phasing entry), bammetrics
+  fails with a `bammetrics: ` sentence and the same exit code. The JDK's own texts are kept only
+  for the RunInfo attribute and `B=BaseCalls`, which a probe read (D664, D679).
+- `RunInfo.xml` is read by a hand reader under 16 MiB and 1,000 `Read` elements. A `<!DOCTYPE`
+  is refused, where Picard's parser would load an external DTD, and malformed XML gets one
+  sentence with its line number (D662).
+- Every count in a header is checked against the file or a constant before it allocates: 22
+  caps (D671), each a `bammetrics: ` error. A forged header that Picard would try to allocate for
+  fails here at once.
+- `.bz2` position files are refused. `_pos.txt` is a whitespace split with blank lines skipped;
+  htsjdk's comment handling and the file name in its messages were not read from source (D678).
+- The CBCL readers keep the order of Picard's faults except where two meet: the headers, then
+  the filter and `s.locs`, then each cycle. A gzip BCL that inflates past its header count fails;
+  Picard reads that first cycle whole (D680).
+
+### CollectIlluminaLaneMetrics
+
+- Both files are computed before either is written; a failure while the phasing file is made
+  leaves no lane file. Picard writes the lane file first and leaves it (D660).
+- No log lines: not `Writing N lane metrics to ...`, not the LENIENT warning, not the
+  version-mismatch error (D663). Owner question 6.
+- A bad `READ_STRUCTURE` prints the `ReadStructure` message; Picard's argument parser prints
+  `Problem constructing ReadStructure from the string`. Both exit 1 (D684).
+- Three template reads, a v3 tile in no phasing file and a TileMetricsOut version 4 are
+  bammetrics sentences where Picard throws (`Expected a single element in [TilePhasingValue@...]`
+  with identity hashes, two null-pointer exceptions); exit 1 in both (D664).
+- The verb spells `OUTPUT_PREFIX` as `--output-prefix`; its `-O` is the output directory. The
+  Picard face keeps `O=` as the prefix (D682).
+
+### CheckIlluminaDirectory
+
+- `FAKE_FILES=true` and `LINK_LOCS=true` write into the run folder and are refused before any
+  read. `L=0` and an unknown `DT` are usage errors. The exit code is 1 on the Picard face, as in
+  Picard, and 2 on the verb (D659, D683). Owner question 2.
+- `./errors.count` is written in the working directory by the verb and Python faces too, through
+  a temporary file and a rename. A write failure logs Picard's ERROR line and keeps exit 1
+  (D658). Owner question 3.
+- A CBCL lane's headers are read once and reused for every tile; Picard reads them per tile. The
+  log lines repeat per tile as Picard prints them (D685).
+- The verb prints `bammetrics check-illumina-directory: <message>` lines; the Picard face prints
+  Picard's lines without the timestamp.
+- Picard's size check of a CBCL lane uses the size of the last header it read for every file, so a
+  valid folder whose surfaces hold unequal tile counts fails with `is not the expected size`.
+  The check copies this (D675).
+
+### CollectHiSeqXPfFailMetrics
+
+- No `Processing with`, `Extracting` or `Processed` lines. When a tile fails, the output is
+  Picard's `Error processing tile N` line, one `bammetrics: tile N: <cause>` line in place of
+  the stack trace, and Picard's `Abandoning metrics calculation` line, then exit 4 and no file.
+  Python raises with the causes (D688).
+- Exit 2 (a pool failure) is unreachable here.
+- A gzip BCL cycle shorter than the first fails the tile with `<file> holds N clusters, the first
+  cycle holds M`. Picard reuses the stale bytes and exits 0 (D666).
+- `N_CYCLES` is validated (`< 0` fails) and otherwise ignored: the read structure is always
+  `24T`, as in Picard. `NUM_PROCESSORS` runs at most one thread per tile, and a pool of 0 or less
+  is a named error where Picard throws with no message. The verb's `--threads` is ignored with a
+  note (D689).
+- A CBCL lane's `s.locs` is read once for the lane; Picard reads it per tile (D687).
+- `MISALIGNED` is unreachable, as in Picard: the decoder writes `N` and the tool counts `.`.
+
+## Illumina barcode tools (wave W36)
+
+`ExtractIlluminaBarcodes` is registry tool 121 and `CollectIlluminaBasecallingMetrics` tool 122 in
+0.53.0 (D692 to D742). These hold on top of the lines above and on top of the W35 section. Both
+tools are tier A on the fetched Picard 3.5.0 and nf-core run folders and on synthetic folders;
+nothing here is best effort.
+
+### Both tools
+
+- No `Processing with`, `Extracting barcodes for tile`, `Processed N tiles.` or `Observed low
+  quality of Q N times.` lines. An exit 4 prints Picard's `Error processing tile N` line, one
+  `bammetrics: tile N: <cause>` line in place of the stack trace, and the `Abandoning metrics
+  calculation` line (D704). Owner question 6 of W35 keeps its default.
+- Where Picard throws a JDK exception on odd input (`StringIndexOutOfBoundsException`,
+  `ArrayIndexOutOfBoundsException`, `IndexOutOfBoundsException`, `NullPointerException`,
+  `NoSuchElementException`, `IllegalArgumentException`), bammetrics fails with a `bammetrics: `
+  sentence that keeps Picard's text after the class name and the same exit code (D705).
+- Barcode text outside ASCII is refused at parse, exit 1, in a barcode list cell and in a tile
+  barcode file. Picard runs it: the barcode never matches, and a six-character value compares its
+  six-byte prefix (D705, D732).
+- A barcode longer than its B read is refused in every distance mode, exit 1. Picard fails on it
+  at startup under `HAMMING` only (D724).
+- `BARCODE_FILE` and `INPUT` are read line by line under 1 MiB lines, 1,000 columns and 100,000
+  barcodes; a tile barcode file is read up to the tile's clusters plus one line; at most 100,000
+  basecalling keys of at most 4,096 bytes. A forged file that Picard would read whole fails here
+  at the cap (D711, D725).
+- A dense CBCL tile above the 1 GiB inflated-tile cap (about 6.7 million clusters at 322 cycles)
+  fails with W35's named error; there is no streaming count. Each CBCL `(surface, cycle)` header
+  is read once per lane where W35 and Picard read it per tile (D693, D721). Owner question 6.
+- A `.bz2` barcode file is refused with `bzip2 barcode files are not supported: <path>`. Picard's
+  reader opens the bytes as text and fails with a `NullPointerException` on a BCL folder (D702,
+  D719). Owner question 5.
+- The pool: `NUM_PROCESSORS` 0 is every core and a negative value cores plus the value; a negative
+  pool fails with `IllegalArgumentException: corePoolSize must be non-negative` and a pool of 0
+  with `maximumPoolSize must be positive`, exit 1 as Picard. A pool above 256 runs 256 threads;
+  rows and files do not depend on the pool (D706, D733).
+- The unordered sets of Picard that print in a message (`Could not find a format ... data types:`
+  lists `Position, PF` or `PF, Position` by JVM run) are compared as sets; ours takes enum order
+  (D667 of W35).
+
+### ExtractIlluminaBarcodes
+
+- No file is written on a failed run. Every tile file is staged and renamed as one set after all
+  tiles and the quality check pass, then `METRICS_FILE`. Picard keeps the tile files of finished
+  tiles on exit 4, the files of the low-quality error (exit 1) and every tile file before a
+  `NullPointerException` of a long `BARCODE`, an `RS` without a B read or a `-` in a barcode cell
+  (D696, D729). Owner question 1.
+- An existing read-only `s_<lane>_<tile>_barcode.txt` in `OUTPUT_DIR` is found before the first
+  read: exit 1, no file, the old file whole. Picard fails that tile (exit 4,
+  `AccessDeniedException`) and writes the others (D729).
+- Existing `_barcode.txt` files are never opened. Picard's CBCL provider opens them, and a file
+  shorter than the tile fails the tile; here the run goes on (D697). Owner question 3.
+- Lane `i` of `n` given lanes counts `n - i + 1` times in the metrics and the low-quality tally,
+  as Picard's shared extractor list does, and each tile file is written once. A lane given twice
+  is read once with the summed multiplier and ERROR lines name each failed tile once. With
+  `NUM_PROCESSORS` above 1 Picard's two writers race on one file (D698, D734). Owner question 2.
+- gzip tile files (`COMPRESS_OUTPUTS=true`) equal Picard's after inflation; the deflated bytes
+  differ (level 5 here, Picard's deflater there; D701).
+- A `BARCODE` longer than its B cycles and a `-` in a barcode cell are refused before any read,
+  exit 1. Picard writes every tile file and then throws a `NullPointerException` in the final
+  merge (`metric is null`). A `BARCODE` shorter than its B cycles gives Picard's
+  `StringIndexOutOfBoundsException` text (D705, D730).
+- A missing `BARCODE_FILE` prints htsjdk's `Error opening file: <path as given>`; a file barcode
+  longer than its B read prints `ArrayIndexOutOfBoundsException: Index 8 out of bounds for length
+  8: barcode CAACTCTCA is longer than its 8 barcode cycles` before `Matcher::new`, in every mode
+  (D735).
+- The Barclay mutex and validation messages keep Picard's texts, subclass list first, one error.
+  The exit code is 1 on the Picard face, as Picard, and 2 on the verb (D695, D731).
+- `MINIMUM_QUALITY` and `INPUT_PARAMS_FILE` are accepted and ignored (the BCL threshold is always
+  2, as in Picard 3.5.0). A missing `METRICS_FILE` exits 1 with `Cannot check readability of null
+  file.` `OUTPUT_DIR` defaults to `BASECALLS_DIR` on every face, which writes into the input tree
+  (D695). Owner question 4.
+- The BCL low-quality tally counts raw bytes 1 to 3 as quality 0 and 4 to 7 as quality 1 across
+  every tile, with a threshold of 2 whatever `MINIMUM_QUALITY`; the exit-1 sentence lists the keys
+  seen, 0 then 1 (D703).
+- `NUM_PROCESSORS` runs at most one thread per tile; the verb's `--threads` is ignored with a note.
+  Exit 2 is unreachable.
+
+### CollectIlluminaBasecallingMetrics
+
+- A tile without a barcode file is refused with Picard's `Formats do not have the same number
+  of tiles!` text when `INPUT` is given, on BCL and CBCL; a CBCL lane without `INPUT` still reads the barcode files
+  of `BASECALLS_DIR` and counts a tile without a file unmatched, as Picard (D742).
+- A BCL barcode file 5 lines short fails with `tile N: <abs> holds 15 lines, ...` where Picard
+  throws `NoSuchElementException`; one 5 lines long fails with `... holds more lines than the
+  tile's 20 clusters` where Picard prints `Unequal length Illumina files ... Failing parser:
+  picard.illumina.parser.BarcodeParser` (a parser named in identity-hash order). Both exit 1
+  (D741).
+- More than 100,000 barcode keys, or a key over 4,096 bytes, is refused, exit 1 (D711, D738).
+- The verb needs `-o`; `-o -` prints. The Picard face without `OUTPUT` writes
+  `BASECALLS_DIR/LANE<lane>_basecalling_metrics`, as Picard does, and prints nothing; Python
+  without `output` returns rows (D707, D740). Owner question 4.
+- The `INPUT` option is the barcode list, not the main input: the verb spells it `--input` and
+  `-I`, Python `input=`, and the directory is positional (D736).
+- The error list `Could not find a format ... data types:` names `Position, PF` in either order
+  by JVM run; the concordance compares the sets (D742).
+
+### Wrappers
+
+- Both verbs are excluded from the generated wrappers (no `directory` input role); 116 of the 122
+  tools are wrapped (D714). Owner question 7.

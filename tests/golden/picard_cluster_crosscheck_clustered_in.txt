@@ -1,0 +1,21 @@
+## argv
+ClusterCrosscheckMetrics
+I=tests/data/fingerprint/cluster_clustered_in.txt
+O=OUT/cl.txt
+## exit
+0
+## stdout
+## stderr
+## file cl.txt
+## htsjdk.samtools.metrics.StringHeader
+# ClusterCrosscheckMetrics INPUT=tests/data/fingerprint/cluster_clustered_in.txt OUTPUT=OUT/cl.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.ClusteredCrosscheckMetric
+CLUSTER	CLUSTER_SIZE	LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+0	2	P00	P00	EXPECTED_MATCH	SAMPLE	30	1.5	-2					P00						P00	
+0	2	P00	P01	UNEXPECTED_MATCH	SAMPLE	4.5	1.5	-2					P00						P01	
+2	1	P03	P03	EXPECTED_MATCH	SAMPLE	28	1.5	-2					P03						P03	
+
+

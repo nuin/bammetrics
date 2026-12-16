@@ -1,0 +1,13 @@
+## argv
+MergePedIntoVcf
+ORIGINAL_VCF=tests/data/zcall/sample.vcf
+PED_FILE=tests/data/zcall/none.ped
+MAP_FILE=tests/data/zcall/z.map
+ZCALL_THRESHOLDS_FILE=tests/data/zcall/z.thresholds
+ZCALL_VERSION=1.0
+O=OUT/z.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: Cannot read non-existent file: file://ROOT/tests/data/zcall/none.ped

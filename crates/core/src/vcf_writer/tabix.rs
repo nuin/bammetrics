@@ -12,6 +12,8 @@
 //!   starts in the block that one ends in, or the block after.
 //! - With `##contig` lines a reference takes its length from its line, and
 //!   a reference the lines lack fails (htsjdk's `NullPointerException`).
+//!   Without any (`TabixIndexCreator` with no dictionary) each reference
+//!   is of length 0: every bin is allowed.
 //! - A record that starts or ends past 536,903,680 (32,770 windows of 16
 //!   kb) fails, as htsjdk fails there (`ArrayIndexOutOfBoundsException`):
 //!   a TBI covers 2^29 bases. A CSI index would hold it; none is written.

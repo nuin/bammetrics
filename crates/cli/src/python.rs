@@ -11,8 +11,10 @@ use std::any::TypeId;
 use std::path::{Path, PathBuf};
 
 use bammetrics_core::multiple_metrics::file_extensions;
+use bammetrics_core::registry::Tool;
 use clap::{ArgAction, Args, Command, FromArgMatches};
 
+use crate::chain::keywords::{self, KwValue};
 use crate::check::CheckArgs;
 use crate::doctor::DoctorArgs;
 use crate::error::VerbError;
@@ -373,6 +375,42 @@ pub fn metric_key(record: &StepRecord, output: &Output) -> String {
         key.push_str(&further);
     }
     key
+}
+
+/// One keyword value as Picard text: `true` or `false`, Python's `str` of
+/// a number, a text as it is. A list inside a list gives its items.
+fn picard_texts(value: &KwValue, out: &mut Vec<String>) {
+    match value {
+        KwValue::Null | KwValue::Other(_) => {}
+        KwValue::List(items) => items.iter().for_each(|item| picard_texts(item, out)),
+        other => out.push(keywords::plain_text(other)),
+    }
+}
+
+/// Keyword arguments of a registry tool's Python function as Picard
+/// `KEY=VALUE` arguments. A keyword is the snake-case name of an option
+/// row (`minimum_pct`, or a short name such as `m`), which gives its
+/// Picard name; a name no row has is passed upper-cased, so the parser
+/// rejects it with the Picard face's message. A list is a repeated option,
+/// `Null` is skipped, and `output` names the tool's metrics file option
+/// (`METRICS_FILE` for `CollectDuplicateMetrics`), except in
+/// `MarkDuplicates`, where `output` is the BAM and `metrics_file` the
+/// metrics.
+pub fn picard_argv(tool: &Tool, kwargs: &[(String, KwValue)]) -> Vec<String> {
+    let metrics_kwarg = tool.metrics_kwarg();
+    let mut args = Vec::new();
+    for (key, value) in kwargs {
+        let name = if *key == metrics_kwarg {
+            tool.output_name().to_owned()
+        } else {
+            tool.option(key)
+                .map_or_else(|| key.to_uppercase(), |opt| opt.picard().to_owned())
+        };
+        let mut texts = Vec::new();
+        picard_texts(value, &mut texts);
+        args.extend(texts.into_iter().map(|text| format!("{name}={text}")));
+    }
+    args
 }
 
 /// The name of a tool's further file at `path` (`summary` for the

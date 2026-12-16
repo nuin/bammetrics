@@ -1,0 +1,39 @@
+## argv
+CollectIndependentReplicateMetrics
+I=tests/data/replicates/sets.bam
+V=tests/data/replicates/sets.vcf
+O=OUT/irm.txt
+MO=OUT/matrix.txt
+## exit
+0
+## stdout
+## stderr
+## file irm.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectIndependentReplicateMetrics INPUT=tests/data/replicates/sets.bam VCF=tests/data/replicates/sets.vcf OUTPUT=OUT/irm.txt MATRIX_OUTPUT=OUT/matrix.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.replicates.IndependentReplicateMetric
+nSites	nThreeAllelesSites	nTotalReads	nDuplicateSets	nExactlyTriple	nExactlyDouble	nReadsInBigSets	nDifferentAllelesBiDups	nReferenceAllelesBiDups	nAlternateAllelesBiDups	nDifferentAllelesTriDups	nMismatchingAllelesBiDups	nReferenceAllelesTriDups	nAlternateAllelesTriDups	nMismatchingAllelesTriDups	nReferenceReads	nAlternateReads	nMismatchingUMIsInDiffBiDups	nMatchingUMIsInDiffBiDups	nMismatchingUMIsInSameBiDups	nMatchingUMIsInSameBiDups	nMismatchingUMIsInCoOrientedBiDups	nMismatchingUMIsInContraOrientedBiDups	nBadBarcodes	nGoodBarcodes	biSiteHeterogeneityRate	triSiteHeterogeneityRate	biSiteHomogeneityRate	triSiteHomogeneityRate	independentReplicationRateFromBiDups	independentReplicationRateFromTriDups	pSameUmiInIndependentBiDup	pSameAlleleWhenMismatchingUmi	independentReplicationRateFromUmi	replicationRateFromReplicateSets
+2	1	23	9	2	6	4	2	2	1	1	0	0	1	0	13	8	1	1	1	1	1	1	1	4	0.4	0.5	0.6	0.5	0.8	0.585786	0.5	0.5	0.333333	0.73913
+
+## HISTOGRAM	java.lang.Byte
+alleleBalance	alleleBalanceCount	diffAllelesCount	sameAllelesCount
+0	0	1	2
+1	0	1	0
+2	0	0	1
+38	1	0	0
+
+## file matrix.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectIndependentReplicateMetrics INPUT=tests/data/replicates/sets.bam VCF=tests/data/replicates/sets.vcf OUTPUT=OUT/irm.txt MATRIX_OUTPUT=OUT/matrix.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+## HISTOGRAM	htsjdk.samtools.util.ComparableTuple
+ConfusionUMI	Count	EditDistance
+[AAAA, AAAA]	2	0
+[CCCC, CCGG]	1	2
+

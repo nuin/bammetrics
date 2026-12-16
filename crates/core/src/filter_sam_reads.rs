@@ -142,6 +142,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 const PAIRED: u16 = 0x1;

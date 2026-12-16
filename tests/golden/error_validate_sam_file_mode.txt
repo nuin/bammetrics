@@ -1,0 +1,9 @@
+## argv
+ValidateSamFile
+I=tests/data/insert_size.bam
+MODE=LOUD
+## exit
+1
+## stdout
+## stderr
+bammetrics ValidateSamFile: 'LOUD' is not a valid value for Mode.

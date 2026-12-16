@@ -1,0 +1,10 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/p1.bam
+G=tests/data/fingerprint/people.vcf
+H=tests/data/fingerprint/map.haplotype_map.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Option 'OUTPUT' is required unless any of [SUMMARY_OUTPUT, DETAIL_OUTPUT] are specified.

@@ -1,0 +1,11 @@
+## argv
+chain
+tests/data/insert_size.bam
+validate-sam-file
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (validate-sam-file): ValidateSamFile checks a whole file: its header, records, pairs and index, and a chain hands on records: it cannot be a step
+  write the stream, then validate it: bammetrics chain BAM + ... + write out.bam; bammetrics validate-sam-file out.bam
+  the steps: bammetrics chain --help

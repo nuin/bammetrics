@@ -1,0 +1,11 @@
+## argv
+CrosscheckFingerprints
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+INPUT_SAMPLE_MAP=tests/data/fingerprint/sample_map_dup.tsv
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Strings in first column of the INPUT_SAMPLE_MAP must be unique. found [P0] twice. Right before [P0	B] in ROOT/tests/data/fingerprint/sample_map_dup.tsv

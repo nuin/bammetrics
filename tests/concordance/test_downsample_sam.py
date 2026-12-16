@@ -20,24 +20,17 @@ for the strategies that check it, a RANDOM_SEED that is no int, ASSUME_SORTED, a
 input and a missing output directory. The step in a chain against Picard's file. The
 distinct-value gate wants three kept counts per strategy.
 """
-import os
-import shlex
 import subprocess
-from pathlib import Path
 
 import pytest
 
-import picard_lock
 from cases import BAMMETRICS, CORPUS, FIXTURES
 from compare import diff_bam, diff_metrics_files
 from conftest import RESULTS
+from run_picard import picard_batch
 from test_add_comments_to_bam import chain_against_picard, compare, index_and_md5, records_of
 
 TOOL = "DownsampleSam"
-HERE = Path(__file__).parent
-PICARD_JAR = os.environ.get("PICARD_JAR",
-                            "/opt/homebrew/Cellar/picard-tools/3.5.0/libexec/picard.jar")
-JAVA = os.environ.get("JAVA", "/opt/homebrew/opt/openjdk/bin/java")
 REF = FIXTURES / "ref_100k.fa"
 STRATEGIES = ("ConstantMemory", "HighAccuracy", "Chained")
 PROBABILITIES = ("0.01", "0.1", "0.5", "0.9", "1.0")
@@ -55,21 +48,6 @@ def source_path(name, corpus, exome):
 # Picard's default STRICT refuses records of the foundation corpus (BuildBamIndex runs
 # the corpora with SILENT too); bammetrics checks no BAM record.
 SILENT = "VALIDATION_STRINGENCY=SILENT"
-
-
-def picard_batch(lines, tmp_path):
-    """Run each Picard command line of `lines` (a class of picard.sam, then its
-    arguments) in one JVM under the queue lock; return the exit codes."""
-    batch = tmp_path / "batch.txt"
-    batch.write_text("".join("\t".join(map(str, line)) + "\n" for line in lines))
-    opts = shlex.split(os.environ.get("JAVA_OPTS", "-Xmx8g"))
-    with picard_lock.held(["PicardBatch", str(batch)]):
-        done = subprocess.run([JAVA, *opts, "-cp", PICARD_JAR, str(HERE / "PicardBatch.java"),
-                               str(batch)], capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr[-2000:]
-    codes = [int(code) for code in done.stdout.split()]
-    assert len(codes) == len(lines), done.stderr[-2000:]
-    return codes
 
 
 def sweep(source, cases, tmp_path, label):
@@ -101,6 +79,22 @@ def sweep(source, cases, tmp_path, label):
     assert not problems, f"{label}: {len(problems)} of {len(cases)} differ:\n  " + "\n  ".join(
         problems[:10])
     RESULTS.append((f"{TOOL} sweep {label}", len(cases), len(cases), "records equal"))
+
+
+def test_batch_one_seed(tmp_path):
+    """One seed through `picard_batch`, the class named short (`picard.sam`) and fully
+    qualified: both Picard files equal each other and bammetrics'."""
+    source = FIXTURES / "markdup.bam"
+    args = ["P=0.5", "RANDOM_SEED=7"]
+    lines = [[name, f"I={source}", f"O={tmp_path / f'p{at}.bam'}", *args, "VERBOSITY=ERROR",
+              "QUIET=true"] for at, name in enumerate((TOOL, f"picard.sam.{TOOL}"))]
+    assert picard_batch(lines, tmp_path) == [0, 0]
+    assert diff_bam(tmp_path / "p0.bam", tmp_path / "p1.bam") == []
+    ours = tmp_path / "b.bam"
+    done = subprocess.run([str(BAMMETRICS), TOOL, f"I={source}", f"O={ours}", *args],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert diff_bam(tmp_path / "p0.bam", ours) == []
 
 
 @pytest.mark.parametrize("name", ["foundation", "t1"])

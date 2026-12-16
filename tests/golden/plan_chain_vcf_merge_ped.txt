@@ -1,0 +1,22 @@
+## argv
+chain
+tests/data/zcall/sample.vcf
+merge-ped-into-vcf
+--ped-file
+tests/data/zcall/z.ped
+--map-file
+tests/data/zcall/z.map
+--zcall-thresholds-file
+tests/data/zcall/z.thresholds
+--zcall-version
+1.0
+variant-calling
+-o
+OUT/r
+--dry-run
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 2 (variant-calling): missing --dbsnp (Picard: DBSNP)
+  every option: bammetrics help variant-calling

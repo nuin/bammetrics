@@ -1,0 +1,24 @@
+## argv
+chain
+tests/data/markdup.bam
+-o
+OUT/s
++
+sort-sam
+--sort-order
+queryname
++
+mark-duplicates-with-mate-cigar
+--metrics-file
+OUT/dup.txt
++
+write
+OUT/marked.bam
+## exit
+1
+## stdout
+## stderr
+bammetrics chain: step 1 (sort-sam): 36 records in, 36 out, 0 changed
+bammetrics chain: step 2 (mark-duplicates-with-mate-cigar): failed and stopped its segment: This program requires inputs in coordinate SortOrder
+bammetrics chain: step 3 (write): not run: step 2 (mark-duplicates-with-mate-cigar) failed: This program requires inputs in coordinate SortOrder
+bammetrics chain: 1 of 3 steps finished, 1 failed, 1 not run; 0 files written

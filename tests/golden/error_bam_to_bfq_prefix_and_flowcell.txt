@@ -1,0 +1,12 @@
+## argv
+BamToBfq
+I=tests/data/markdup.bam
+ANALYSIS_DIR=OUT
+F=FC
+OUTPUT_FILE_PREFIX=x
+PE=false
+## exit
+1
+## stdout
+## stderr
+bammetrics: ERROR: Option 'FLOWCELL_BARCODE' cannot be used in conjunction with option(s) OUTPUT_FILE_PREFIX

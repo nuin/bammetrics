@@ -1,0 +1,10 @@
+## argv
+RevertSam
+I=tests/data/revert.bam
+O=OUT/reverted.bam
+OBR=true
+## exit
+1
+## stdout
+## stderr
+bammetrics: When OUTPUT_BY_READGROUP=true and OUTPUT is provided, it must be a directory: OUT/reverted.bam

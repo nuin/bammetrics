@@ -41,6 +41,7 @@ use crate::grammar::{self, Flag, Key, Parsed};
 use crate::qc::with_suffix;
 use crate::verbs::{self, Files, Verb};
 
+mod fastq;
 pub(super) mod materialize;
 mod split;
 pub(crate) mod variant;
@@ -159,6 +160,9 @@ pub struct Planned {
 pub struct Chain {
     /// What the stream holds: alignments, or the records of a VCF source.
     pub stream: stage::Kind,
+    /// The source is a FASTQ (by its name): step 1 is `fastq-to-sam`,
+    /// which reads it (docs/chaining.md section 38).
+    pub fastq: bool,
     /// The source as given: a path, or `-`.
     pub source: String,
     /// The file the source is read from (`/dev/stdin` for `-`).
@@ -345,20 +349,33 @@ fn tool_role(
     if let Some(role) = variant_role {
         return Ok((verb, role));
     }
-    if is_transform(verb) {
-        return Ok((verb, Role::Transform));
-    }
-    if is_split(verb) {
-        return Ok((verb, Role::Split));
-    }
-    if verb.tool().collector.is_some() {
-        return Ok((verb, Role::Tap));
-    }
-    if is_materialized(verb) {
-        return Ok((verb, Role::Materialize));
+    if let Some(role) = alignment_role(verb) {
+        return Ok((verb, role));
     }
     let label = format!("step {number} ({})", verb.name);
     Err(not_a_step(verb, &place(spec, &label)).hint(STEPS_HINT))
+}
+
+/// The role of a verb on an alignment stream: transform, split, tap or
+/// materialize; `None` for a verb that is no step of one.
+fn alignment_role(verb: &Verb) -> Option<Role> {
+    if is_transform(verb) {
+        Some(Role::Transform)
+    } else if is_split(verb) {
+        Some(Role::Split)
+    } else if verb.tool().collector.is_some() {
+        Some(Role::Tap)
+    } else if is_materialized(verb) {
+        Some(Role::Materialize)
+    } else {
+        None
+    }
+}
+
+/// The role a verb has as a chain step on either stream kind (variant
+/// role first); `None` for a tool that is refused as a step.
+pub(crate) fn role_of(verb: &Verb) -> Option<Role> {
+    variant::role_of(verb).or_else(|| alignment_role(verb))
 }
 
 /// The spelling of a file a step names by an empty value (`-o ''`, a
@@ -760,6 +777,16 @@ fn tap_names(
         files => files,
     };
     let base = match (own_output.map(|given| given.values[0].as_str()), files) {
+        // A fingerprint VCF: the step's -o names the file, its index beside it.
+        (Some("-"), _) if writes_fingerprint_vcf(tool) => {
+            return Err(draft
+                .usage("the VCF and its index are files: standard output holds neither")
+                .hint("give the step -o FILE.vcf"));
+        }
+        (Some(path), _) if writes_fingerprint_vcf(tool) => {
+            named.args.push(format!("{output}={path}"));
+            return Ok(named);
+        }
         (Some("-"), Files::Single) => {
             named.stdout = true;
             return Ok(named);
@@ -844,9 +871,30 @@ fn file_kind(tool: &Tool, option: &str) -> &'static str {
         .any(|(name, _)| *name == option);
     match option {
         "GAPS_FILE" => "gaps",
-        _ if in_table || option == tool.output_name() => "metrics",
+        // The fingerprint VCF of ExtractFingerprint and IdentifyContaminant.
+        "OUTPUT" if writes_fingerprint_vcf(tool) => "vcf",
+        // CrosscheckFingerprints' matrix is text, not a metrics file.
+        "MATRIX_OUTPUT"
+            if tool.name == bammetrics_core::crosscheck_fingerprints::TOOL.name
+                || tool.name == bammetrics_core::crosscheck_read_group_fingerprints::TOOL.name =>
+        {
+            "file"
+        }
+        _ if in_table
+            || option == tool.output_name()
+            || matches!(option, "UMI_METRICS_FILE" | "MATRIX_OUTPUT") =>
+        {
+            "metrics"
+        }
         _ => "file",
     }
+}
+
+/// True for ExtractFingerprint and IdentifyContaminant: taps whose
+/// `OUTPUT` is a VCF they write with its index.
+pub(super) fn writes_fingerprint_vcf(tool: &Tool) -> bool {
+    tool.name == bammetrics_core::extract_fingerprint::TOOL.name
+        || tool.name == bammetrics_core::extract_fingerprint::IDENTIFY.name
 }
 
 /// True for a tool whose `OUTPUT` (or own output option) is a prefix: it
@@ -889,6 +937,15 @@ pub(super) fn planned_files(tool: &Tool, argv: &[String], formats: &[Format]) ->
                     })
             })
             .collect::<Vec<_>>();
+        if kind == "vcf" {
+            let index = bammetrics_core::vcf_writer::index_path(&path);
+            files.push(PlannedFile { path, kind });
+            files.push(PlannedFile {
+                path: index,
+                kind: "index",
+            });
+            continue;
+        }
         files.push(PlannedFile { path, kind });
         files.extend(siblings);
     }
@@ -952,6 +1009,22 @@ fn tool_step(
         .picard_arguments(&draft.parsed, &draft.flags)
         .map_err(|e| draft.error(e))?;
     let (input, own) = picard.split_first().expect("the source is the first input");
+    if writes_fingerprint_vcf(tool)
+        && let Some(given) = draft.parsed.last(Key::Format)
+        && format::parse_list(VERB, &given.values[0], &given.spelled)
+            .map_or(true, |list| list != [Format::Picard])
+    {
+        return Err(draft
+            .usage(format!("--format {} has nothing to write", given.values[0]))
+            .from(given.spelled.clone())
+            .hint(format!("{} writes the VCF and no metrics file", verb.name)));
+    }
+    if writes_fingerprint_vcf(tool) && cx.reference.is_none() && !sets(own, "REFERENCE_SEQUENCE") {
+        return Err(draft.usage(format!(
+            "{} as a chain step needs the chain's -R: it writes REF from the reference",
+            verb.name
+        )));
+    }
     let named = match role {
         Role::Transform => transform_names(cx, tool, &position, own),
         Role::Materialize if materialize_leaves(verb) => Named::default(),
@@ -993,8 +1066,7 @@ fn tool_step(
                 tmp_dir: cx.tmp_dir,
             },
         ),
-        _ => inv
-            .limits()
+        _ => stage::tap_limits(tool, &inv)
             .and_then(|_| bammetrics_core::tap_options::check(tool, &inv)),
     }
     .map_err(|e| draft.core(verb, &e))?;
@@ -1054,7 +1126,7 @@ fn write_kinds(options: &WriteOptions) -> Vec<&'static str> {
 }
 
 /// The `write` step: its path (its own, `-`, or `PREFIX.<stream>.bam`) and
-/// its options, with a name of a later wave refused.
+/// its options, with a FASTQ name refused.
 fn write_step(
     cx: &Context,
     draft: &Draft,
@@ -1251,7 +1323,7 @@ fn step_prefix(drafts: &[Draft], source: &str) -> Option<(PathBuf, PrefixOrigin)
         return Some((PathBuf::from(stem), PrefixOrigin::WritePath));
     }
     drafts.iter().rev().find_map(|draft| match draft.what {
-        What::Tool(_, Role::Split) => {
+        What::Tool(verb, Role::Split) if !fastq::is_sink(verb) => {
             let dir = &draft.parsed.last(Key::Output)?.values[0];
             named(dir).then(|| {
                 (
@@ -1336,6 +1408,8 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
         stage::Kind::Alignments
     };
     let variants = stream == stage::Kind::Variants;
+    let fastq = !variants && source != "-" && fastq::is_source(&source_path);
+    fastq::check_steps(spec, &source, fastq)?;
     let reads_vcf = spec
         .steps
         .iter()
@@ -1435,6 +1509,10 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
                 variant::split_step(&cx, draft, verb, position)?
             }
             What::Qc if variants => return Err(variant::qc_refusal(&draft)),
+            What::Qc if fastq => return Err(fastq::qc_refusal(&draft)),
+            What::Tool(verb, Role::Split) if fastq::is_sink(verb) => {
+                fastq::sink_step(&cx, draft, verb, position)?
+            }
             What::Tool(verb, Role::Split) => split::split_step(&cx, draft, verb, position)?,
             What::Tool(verb, role) => tool_step(&cx, draft, (verb, role), position)?,
             What::Write => write_step(&cx, &draft, position)?,
@@ -1477,6 +1555,9 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
         .contains(&Also::Markdown)
         .then(|| with_suffix(&prefix, Also::Markdown.run_suffix()));
     prefix_used |= report.is_some();
+    if variants {
+        variant::refuse_index_on_unsorted(&steps)?;
+    }
     keep::refuse_a_write_on_the_kept_file(&steps, &kept)?;
     check_one_stdout(&steps)?;
     refuse_unresolved(&steps, report.as_deref())?;
@@ -1510,6 +1591,7 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
     }
     Ok(Chain {
         stream,
+        fastq,
         source,
         source_path,
         reference,

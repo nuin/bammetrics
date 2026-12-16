@@ -1,0 +1,3 @@
+ERROR::MISSING_READ_GROUP:Read groups is empty
+ERROR::READ_GROUP_NOT_FOUND:Record 1, Read name r1, RG ID on SAMRecord not found in header: rg1
+WARNING::RECORD_MISSING_READ_GROUP:Read name r1, A record is missing a read group

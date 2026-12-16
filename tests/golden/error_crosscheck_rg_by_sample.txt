@@ -1,0 +1,12 @@
+## argv
+CrosscheckReadGroupFingerprints
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+CROSSCHECK_BY=SAMPLE
+O=OUT/cc.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: When calling CrosscheckReadGroupFingerprints, please refrain from supplying a CROSSCHECK_BY argument. (Found value SAMPLE
+Use CrosscheckFingerprints if you would like to do that.

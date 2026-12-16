@@ -1,0 +1,7 @@
+##gff-version 3.1.25
+# first
+#
+#mid
+c1	src	gene	1	3	.	+	.	ID=b
+###
+c1	src	gene	5	9	.	+	.	ID=a

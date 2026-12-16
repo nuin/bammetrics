@@ -1,0 +1,9 @@
+## argv
+SamToFastq
+I=tests/data/ubam_tags.bam
+F=OUT/r.fastq
+## exit
+1
+## stdout
+## stderr
+bammetrics: Input contains paired reads but no SECOND_END_FASTQ specified.

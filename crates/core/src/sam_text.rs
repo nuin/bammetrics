@@ -48,9 +48,12 @@ mod parse;
 mod read;
 mod write;
 
-pub use parse::{LineParser, parse_cigar};
+pub use parse::{LineError, LineParser, SamView, TextRecord, parse_cigar};
+#[cfg(test)]
+pub(crate) use read::MAX_CODEC_ERRORS;
+pub use read::{CodecError, CodecKind};
+pub(crate) use read::{LineReader, clean_header_line, decode_collecting, held_bytes};
 pub use read::{Reader, RecordStream, Records, WideNames};
-pub(crate) use read::{clean_header_line, held_bytes};
 pub use write::{SamWriter, header_text, write_record};
 
 use std::io;
@@ -83,7 +86,7 @@ fn invalid(message: String) -> io::Error {
 /// The bytes htsjdk holds for `text`: decoded as UTF-8 (a malformed
 /// sequence becomes U+FFFD), then the low byte of each UTF-16 code unit.
 /// ASCII text is returned as it is.
-fn java_bytes(text: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+pub(crate) fn java_bytes(text: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     if text.is_ascii() {
         return std::borrow::Cow::Borrowed(text);
     }

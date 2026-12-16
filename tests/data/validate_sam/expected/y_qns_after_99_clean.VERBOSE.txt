@@ -1,0 +1,1 @@
+WARNING::QUALITY_NOT_STORED:Record 100, Read name m, QUAL field is set to * (unspecified quality scores), this is allowed by the SAM specification but many tools expect reads to include qualities 

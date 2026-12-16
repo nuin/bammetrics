@@ -1,0 +1,15 @@
+## argv
+fastq-to-sam
+tests/data/fastq/pair_1.fastq
+tests/data/fastq/pair_2.fastq
+tests/data/fastq/single.fastq
+-o
+OUT/u.bam
+--sample-name
+s1
+## exit
+2
+## stdout
+## stderr
+bammetrics fastq-to-sam: 3 positional arguments, at most 2
+  they are FASTQ, FASTQ2

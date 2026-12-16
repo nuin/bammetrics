@@ -1,0 +1,11 @@
+## argv
+MarkIlluminaAdapters
+I=tests/data/illumina_adapters/single.sam
+O=OUT/marked.bam
+M=OUT/adapters.txt
+NUM_ADAPTERS_TO_KEEP=0
+## exit
+1
+## stdout
+## stderr
+bammetrics: numAdaptersToKeep should be positive: 0

@@ -1,0 +1,1 @@
+ERROR::MISSING_PLATFORM_VALUE:Read name rg1, A platform (PL) attribute was not found for read group 

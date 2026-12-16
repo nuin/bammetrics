@@ -218,3 +218,45 @@ pub fn write_text(
     dirs.keep();
     Ok(())
 }
+
+/// One file of [`write_lists`]: a header, its intervals and the path.
+pub struct ListFile<'a> {
+    pub header: &'a Header,
+    pub intervals: &'a [Interval],
+    pub path: &'a Path,
+}
+
+/// Several interval lists written as one set: every file under a temporary
+/// name first, then all renamed into place, so a failure leaves none of
+/// them and an earlier file under any name whole. No path is one of
+/// `inputs` or another path of the set.
+pub fn write_lists(files: &[ListFile<'_>], inputs: &[PathBuf]) -> Result<Vec<PathBuf>> {
+    for (i, file) in files.iter().enumerate() {
+        check_target(file.path, inputs)?;
+        if let Some(other) = files[..i]
+            .iter()
+            .find(|o| crate::mark_duplicates::same_file(o.path, file.path))
+        {
+            return Err(Error::Usage(format!(
+                "{} is {} too; one file cannot hold both",
+                file.path.display(),
+                other.path.display()
+            )));
+        }
+    }
+    let mut dirs = MadeDirs::default();
+    let mut staged = Vec::with_capacity(files.len());
+    for file in files {
+        dirs.create_parent(file.path)
+            .map_err(|source| Error::Output {
+                path: file.path.to_path_buf(),
+                source,
+            })?;
+        let target = AtomicFile::new(file.path);
+        stage(file.header, file.intervals, &target)?;
+        staged.push(target);
+    }
+    let written = crate::split_sam::commit_all(staged)?;
+    dirs.keep();
+    Ok(written)
+}

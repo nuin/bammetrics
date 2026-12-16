@@ -1,0 +1,33 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##FILTER=<ID=lowdp,Description="Low depth">
+##FILTER=<ID=q10,Description="Quality below 10">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="AD">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="DP">
+##FORMAT=<ID=FF,Number=.,Type=Float,Description="float vec">
+##FORMAT=<ID=FI,Number=.,Type=Integer,Description="int vec">
+##FORMAT=<ID=FT,Number=.,Type=String,Description="Genotype-level filter">
+##FORMAT=<ID=FX,Number=1,Type=String,Description="string">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="GQ">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=HQ,Number=2,Type=Float,Description="two floats">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="PL">
+##INFO=<ID=AF,Number=A,Type=Float,Description="AF">
+##INFO=<ID=CH,Number=1,Type=Character,Description="char">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End">
+##INFO=<ID=F1,Number=1,Type=Float,Description="one float">
+##INFO=<ID=FLG,Number=0,Type=Flag,Description="flag">
+##INFO=<ID=FS,Number=1,Type=Float,Description="strand bias">
+##INFO=<ID=FV,Number=.,Type=Float,Description="float vector">
+##INFO=<ID=IV,Number=.,Type=Integer,Description="int vector">
+##INFO=<ID=QD,Number=1,Type=Float,Description="quality by depth">
+##INFO=<ID=STR,Number=1,Type=String,Description="string">
+##INFO=<ID=SV,Number=.,Type=String,Description="string vector">
+##contig=<ID=chr1,length=1000>
+##contig=<ID=chr2,length=1000>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr1	1	.	A	C	.	.	FV=1.000e-10,0.500,3.00,123456.70
+chr1	2	.	A	C	.	.	FV=.
+chr1	3	.	A	C	.	.	FV=0.100,0.200
+chr1	4	.	A	C	.	.	FV=1.000e-05,123456.70

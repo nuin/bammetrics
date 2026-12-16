@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nuin/bammetrics/blob/main/docs/schema/embed-1.json",
+  "title": "bammetrics.embed/1",
+  "description": "The reply of every call of the C library libbammetrics (crates/embed): bm_version, bm_tools, bm_run_tool, bm_chain, bm_qc, bm_check, bm_report, bm_read_table and bm_wait. ok is false exactly when error is set. A completed call whose exit code is an answer (qc and check 10 or 11, CompareMetrics 1, CheckTerminatorBlock 100) keeps ok true. Frozen: until 1.0.0 the schema changes only by adding members (docs/formats.md, Frozen schemas), and an added member keeps abi 1.",
+  "type": "object",
+  "required": ["schema", "abi", "ok", "exit_code", "error", "files", "rows", "stdout", "log"],
+  "properties": {
+    "schema": {"const": "bammetrics.embed/1"},
+    "abi": {"description": "BM_ABI_VERSION of the library.", "const": 1},
+    "ok": {"type": "boolean"},
+    "exit_code": {"description": "The exit code the command gives the same call: 0, 1, 2, 10, 11, 100, or 130 for a cancelled call.", "type": "integer", "minimum": 0},
+    "error": {
+      "description": "Why the call has no answer; null for a call that completed.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["kind", "message"],
+          "properties": {
+            "kind": {"description": "usage (exit 2: nothing ran), input (exit 1: the call or a step of it failed), internal (exit 1: a panic in the library), cancelled (exit 130: bm_cancel stopped it).", "enum": ["usage", "input", "internal", "cancelled"]},
+            "message": {"description": "What the command prints on standard error for the same call.", "type": "string"}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "files": {
+      "description": "The files the call wrote, in write order.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "kind"],
+        "properties": {
+          "path": {"type": "string"},
+          "kind": {"description": "metrics, bam, index, md5, verdict, report, page, index, manifest, check, output, ...", "type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "rows": {"description": "The call's data: the --version --json object (bm_version), the tools-1 listing (bm_tools), a metrics-1 document (bm_read_table), one {path, metrics} per metrics file (bm_run_tool), the verdict-1 object (bm_qc), the steps and metrics files of a chain (bm_chain); null for the rest."},
+    "stdout": {"description": "The text the command prints on standard output for the same call; null when it prints none.", "type": ["string", "null"]},
+    "log": {"description": "The note lines the command prints on standard error, in order. Progress lines and run summaries are not produced.", "type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

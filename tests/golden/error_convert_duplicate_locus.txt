@@ -1,0 +1,10 @@
+## argv
+ConvertHaplotypeDatabaseToVcf
+I=tests/data/fingerprint/err/duplocus.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/map.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: Same snp name cannot be used twicechr1:1101

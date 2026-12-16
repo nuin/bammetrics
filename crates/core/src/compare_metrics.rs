@@ -40,13 +40,13 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-mod reader;
+pub(crate) mod reader;
 
 use crate::error::{Error, Result};
 use crate::java::{self, StringHashSet};
 use crate::metric::{MetricRow, MetricsOutput, ToolOutput, Value};
 use crate::picard_classes::MetricClass;
-use crate::registry::{Invocation, Opt, Tool, write_files};
+use crate::registry::{Invocation, Opt, Status, Tool, write_files};
 use reader::{Cell, CellKey, Doc, java_split, read_doc};
 
 pub const TOOL: Tool = Tool {
@@ -100,6 +100,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: Some(status),
 };
 
 /// The columns of the rows [`TOOL`] returns.
@@ -116,32 +117,48 @@ fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     Ok(compare(inv)?.output)
 }
 
-/// The Picard face: parse, compare, print the log lines on standard error,
-/// write the files. The status is Picard's exit code: 0 equal, 1 NOT equal.
+/// The Picard face: parse, then [`status`]. The status is Picard's exit
+/// code: 0 equal, 1 NOT equal.
 pub fn run_cli(args: &[String]) -> Result<u8> {
-    let inv = TOOL.parse(args)?;
+    let status = status(&TOOL.parse(args)?)?;
+    status.print();
+    Ok(status.code)
+}
+
+/// The Picard face without printing: compare, send the log lines through
+/// [`crate::log::note`], write the files. Without `OUTPUT` the empty
+/// `OUTPUT` text is the standard output.
+fn status(inv: &Invocation) -> Result<Status> {
     for note in &inv.notes {
-        eprintln!("bammetrics: {note}");
+        crate::note!("bammetrics: {note}");
     }
-    let comparison = compare(&inv)?;
+    let comparison = compare(inv)?;
     comparison.print_log();
-    let status = comparison.status();
-    let ToolOutput { main, extra } = comparison.output;
-    write_files(
-        &inv,
-        &ToolOutput {
-            main,
-            extra: Vec::new(),
-        },
-    )?;
-    for (path, table) in extra {
+    let code = comparison.status();
+    let ToolOutput { main, extra, .. } = comparison.output;
+    let main = ToolOutput {
+        main,
+        extra: Vec::new(),
+        status: 0,
+    };
+    let stdout = crate::registry::render_files(inv, &main)?;
+    for (path, table) in &extra {
         let one = ToolOutput {
             main: None,
-            extra: vec![(path.clone(), table)],
+            extra: vec![(path.clone(), table.clone())],
+            status: 0,
         };
-        write_files(&inv, &one).map_err(|_| table_write_error(&path))?;
+        write_files(inv, &one).map_err(|_| table_write_error(path))?;
     }
-    Ok(status)
+    Ok(Status {
+        code,
+        output: ToolOutput {
+            main: main.main,
+            extra,
+            status: 0,
+        },
+        stdout,
+    })
 }
 
 /// `MetricsFile.write`'s message when `OUTPUT_TABLE` cannot be written.
@@ -180,7 +197,7 @@ impl Comparison {
     /// `INFO\tCompareMetrics\t<message>`.
     pub fn print_log(&self) {
         for (level, message) in &self.log {
-            eprintln!("{level}\tCompareMetrics\t{message}");
+            crate::note!("{level}\tCompareMetrics\t{message}");
         }
     }
 }
@@ -318,6 +335,12 @@ impl JavaFile {
         Self { given, absolute }
     }
 
+    /// `File.toString`: the path as given, repeated `/` collapsed and a
+    /// trailing `/` dropped.
+    pub(crate) fn given(&self) -> &str {
+        &self.given
+    }
+
     /// `Path.toUri`: `file://`, the absolute path percent-encoded, `/` after
     /// a directory.
     pub(crate) fn uri(&self) -> String {
@@ -358,7 +381,7 @@ pub(crate) fn check_writable(output: &str) -> Result<()> {
 
 /// `IOUtil.assertFileIsReadable` on an `INPUT`, then its text (bytes that
 /// are not UTF-8 read as U+FFFD, as `FileReader` reads them).
-fn read_text(file: &JavaFile) -> Result<String> {
+pub(crate) fn read_text(file: &JavaFile) -> Result<String> {
     let path = Path::new(&file.absolute);
     if !path.exists() {
         return Err(Error::Metric(format!(

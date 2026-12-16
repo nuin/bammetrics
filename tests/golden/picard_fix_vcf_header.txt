@@ -1,0 +1,31 @@
+## argv
+FixVcfHeader
+I=tests/data/vcf_tools/fix_header.vcf
+O=OUT/fixed.vcf.gz
+## exit
+0
+## stdout
+## stderr
+## file fixed.vcf.gz
+##fileformat=VCFv4.2
+##FILTER=<ID=f1,Description="Missing description: this FILTER line was added by Picard's FixVCFHeader">
+##FILTER=<ID=f2,Description="Missing description: this FILTER line was added by Picard's FixVCFHeader">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths for the ref and alt alleles in the order listed">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Approximate read depth (reads with MQ=255 or with bad mates are filtered)">
+##FORMAT=<ID=FT,Number=.,Type=String,Description="Genotype-level filter">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype Quality">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Normalized, Phred-scaled likelihoods for genotypes as defined in the VCF specification">
+##FORMAT=<ID=PS,Number=.,Type=String,Description="Missing description: this FORMAT line was added by Picard's FixVCFHeader">
+##INFO=<ID=,Number=.,Type=String,Description="Missing description: this INFO line was added by Picard's FixVCFHeader">
+##INFO=<ID=A,Number=.,Type=String,Description="Missing description: this INFO line was added by Picard's FixVCFHeader">
+##INFO=<ID=B,Number=.,Type=String,Description="Missing description: this INFO line was added by Picard's FixVCFHeader">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=FLG,Number=.,Type=String,Description="Missing description: this INFO line was added by Picard's FixVCFHeader">
+##INFO=<ID=NEWK,Number=.,Type=String,Description="Missing description: this INFO line was added by Picard's FixVCFHeader">
+##contig=<ID=c1,length=5000>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2
+c1	100	.	A	C	30	f1;f2	DP=10;FLG;NEWK=3	GT:GQ:PS	1/1:30	0/1:20:7
+c1	200	.	A	G	.	PASS	;A=0;B=.	GT:GQ	0/0:5	./.
+## file fixed.vcf.gz.tbi
+<index not recorded>

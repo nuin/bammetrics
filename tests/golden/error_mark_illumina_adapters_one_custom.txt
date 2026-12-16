@@ -1,0 +1,10 @@
+## argv
+MarkIlluminaAdapters
+I=tests/data/illumina_adapters/single.sam
+M=OUT/adapters.txt
+THREE_PRIME_ADAPTER=AGATCGGAAGAG
+## exit
+1
+## stdout
+## stderr
+bammetrics: THREE_PRIME_ADAPTER and FIVE_PRIME_ADAPTER must either both be null or both be set.

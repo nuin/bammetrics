@@ -1,0 +1,14 @@
+## argv
+chain
+tests/data/markdup.bam
+-o
+OUT/s
++
+fastq-to-sam
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (fastq-to-sam): FastqToSam reads FASTQ files and makes the records of a BAM, and this chain's source holds alignments: it cannot be a step here
+  it is step 1 of a chain whose source is a FASTQ (.fastq, .fq, .fastq.gz, .fq.gz): bammetrics chain R1.fastq fastq-to-sam --fastq2 R2.fastq --sample-name S + STEP ...
+  the steps: bammetrics chain --help

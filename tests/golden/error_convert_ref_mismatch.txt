@@ -1,0 +1,10 @@
+## argv
+ConvertHaplotypeDatabaseToVcf
+I=tests/data/fingerprint/err/refmismatch.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/map.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: One of the two alleles should agree with the reference: chr1:1101

@@ -1,0 +1,279 @@
+## argv
+crosscheck-fingerprints
+/tmp/bammetrics-golden-crosscheck/p0.bam
+/tmp/bammetrics-golden-crosscheck/p1.bam
+--haplotype-map
+tests/data/fingerprint/map.haplotype_map.txt
+--format
+picard,json
+-o
+OUT/cc.txt
+## exit
+0
+## stdout
+## stderr
+## file cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam INPUT=/tmp/bammetrics-golden-crosscheck/p1.bam HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.CrosscheckMetric
+LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+FC1.2	FC1.2	EXPECTED_MATCH	READGROUP	3.97822	3.240737	3.240737	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC1.2	FC2.1	EXPECTED_MISMATCH	READGROUP	-12.738489	-6.446091	-7.580324	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+FC1.2	FC1.1.ACGT	EXPECTED_MATCH	READGROUP	3.45985	2.777429	2.843976	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC2.1	FC1.2	EXPECTED_MISMATCH	READGROUP	-12.738489	-7.580324	-6.446091	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC2.1	FC2.1	EXPECTED_MATCH	READGROUP	5.605061	4.409002	4.409002	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+FC2.1	FC1.1.ACGT	EXPECTED_MISMATCH	READGROUP	-9.184267	-4.956745	-4.451777	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC1.1.ACGT	FC1.2	EXPECTED_MATCH	READGROUP	3.45985	2.843976	2.777429	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC1.1.ACGT	FC2.1	EXPECTED_MISMATCH	READGROUP	-9.184267	-4.451777	-4.956745	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+FC1.1.ACGT	FC1.1.ACGT	EXPECTED_MATCH	READGROUP	3.668342	3.080418	3.080418	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+
+
+## file cc.txt.json
+{
+  "schema": "bammetrics.metrics/1",
+  "tool": "CrosscheckFingerprints",
+  "sample": "p0",
+  "headers": [
+    "CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam INPUT=/tmp/bammetrics-golden-crosscheck/p1.bam HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT=OUT/cc.txt",
+    "Started on: <time>"
+  ],
+  "class": "picard.fingerprint.CrosscheckMetric",
+  "columns": [
+    "LEFT_GROUP_VALUE",
+    "RIGHT_GROUP_VALUE",
+    "RESULT",
+    "DATA_TYPE",
+    "LOD_SCORE",
+    "LOD_SCORE_TUMOR_NORMAL",
+    "LOD_SCORE_NORMAL_TUMOR",
+    "LEFT_RUN_BARCODE",
+    "LEFT_LANE",
+    "LEFT_MOLECULAR_BARCODE_SEQUENCE",
+    "LEFT_LIBRARY",
+    "LEFT_SAMPLE",
+    "LEFT_FILE",
+    "RIGHT_RUN_BARCODE",
+    "RIGHT_LANE",
+    "RIGHT_MOLECULAR_BARCODE_SEQUENCE",
+    "RIGHT_LIBRARY",
+    "RIGHT_SAMPLE",
+    "RIGHT_FILE"
+  ],
+  "types": [
+    "string",
+    "string",
+    "string",
+    "string",
+    "float",
+    "float",
+    "float",
+    "string",
+    "int",
+    "string",
+    "string",
+    "string",
+    "string",
+    "string",
+    "int",
+    "string",
+    "string",
+    "string",
+    "string"
+  ],
+  "metrics": [
+    {
+      "LEFT_GROUP_VALUE": "FC1.2",
+      "RIGHT_GROUP_VALUE": "FC1.2",
+      "RESULT": "EXPECTED_MATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": 3.9782197679957116,
+      "LOD_SCORE_TUMOR_NORMAL": 3.2407369154141312,
+      "LOD_SCORE_NORMAL_TUMOR": 3.2407369154141312,
+      "LEFT_RUN_BARCODE": "FC1",
+      "LEFT_LANE": 2,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "LEFT_LIBRARY": "lib0",
+      "LEFT_SAMPLE": "P0",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam",
+      "RIGHT_RUN_BARCODE": "FC1",
+      "RIGHT_LANE": 2,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "RIGHT_LIBRARY": "lib0",
+      "RIGHT_SAMPLE": "P0",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam"
+    },
+    {
+      "LEFT_GROUP_VALUE": "FC1.2",
+      "RIGHT_GROUP_VALUE": "FC2.1",
+      "RESULT": "EXPECTED_MISMATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": -12.738488862630827,
+      "LOD_SCORE_TUMOR_NORMAL": -6.446090502692985,
+      "LOD_SCORE_NORMAL_TUMOR": -7.580324288502645,
+      "LEFT_RUN_BARCODE": "FC1",
+      "LEFT_LANE": 2,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "LEFT_LIBRARY": "lib0",
+      "LEFT_SAMPLE": "P0",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam",
+      "RIGHT_RUN_BARCODE": "FC2",
+      "RIGHT_LANE": 1,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "RIGHT_LIBRARY": "lib1",
+      "RIGHT_SAMPLE": "P1",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p1.bam"
+    },
+    {
+      "LEFT_GROUP_VALUE": "FC1.2",
+      "RIGHT_GROUP_VALUE": "FC1.1.ACGT",
+      "RESULT": "EXPECTED_MATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": 3.459850074831622,
+      "LOD_SCORE_TUMOR_NORMAL": 2.7774285100129066,
+      "LOD_SCORE_NORMAL_TUMOR": 2.8439759459563563,
+      "LEFT_RUN_BARCODE": "FC1",
+      "LEFT_LANE": 2,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "LEFT_LIBRARY": "lib0",
+      "LEFT_SAMPLE": "P0",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam",
+      "RIGHT_RUN_BARCODE": "FC1",
+      "RIGHT_LANE": 1,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "ACGT",
+      "RIGHT_LIBRARY": "lib0",
+      "RIGHT_SAMPLE": "P0",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam"
+    },
+    {
+      "LEFT_GROUP_VALUE": "FC2.1",
+      "RIGHT_GROUP_VALUE": "FC1.2",
+      "RESULT": "EXPECTED_MISMATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": -12.738488862630827,
+      "LOD_SCORE_TUMOR_NORMAL": -7.580324288502645,
+      "LOD_SCORE_NORMAL_TUMOR": -6.446090502692985,
+      "LEFT_RUN_BARCODE": "FC2",
+      "LEFT_LANE": 1,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "LEFT_LIBRARY": "lib1",
+      "LEFT_SAMPLE": "P1",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p1.bam",
+      "RIGHT_RUN_BARCODE": "FC1",
+      "RIGHT_LANE": 2,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "RIGHT_LIBRARY": "lib0",
+      "RIGHT_SAMPLE": "P0",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam"
+    },
+    {
+      "LEFT_GROUP_VALUE": "FC2.1",
+      "RIGHT_GROUP_VALUE": "FC2.1",
+      "RESULT": "EXPECTED_MATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": 5.605060762065816,
+      "LOD_SCORE_TUMOR_NORMAL": 4.409002042332909,
+      "LOD_SCORE_NORMAL_TUMOR": 4.409002042332909,
+      "LEFT_RUN_BARCODE": "FC2",
+      "LEFT_LANE": 1,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "LEFT_LIBRARY": "lib1",
+      "LEFT_SAMPLE": "P1",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p1.bam",
+      "RIGHT_RUN_BARCODE": "FC2",
+      "RIGHT_LANE": 1,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "RIGHT_LIBRARY": "lib1",
+      "RIGHT_SAMPLE": "P1",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p1.bam"
+    },
+    {
+      "LEFT_GROUP_VALUE": "FC2.1",
+      "RIGHT_GROUP_VALUE": "FC1.1.ACGT",
+      "RESULT": "EXPECTED_MISMATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": -9.184266849071308,
+      "LOD_SCORE_TUMOR_NORMAL": -4.95674483614635,
+      "LOD_SCORE_NORMAL_TUMOR": -4.451777252267276,
+      "LEFT_RUN_BARCODE": "FC2",
+      "LEFT_LANE": 1,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "LEFT_LIBRARY": "lib1",
+      "LEFT_SAMPLE": "P1",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p1.bam",
+      "RIGHT_RUN_BARCODE": "FC1",
+      "RIGHT_LANE": 1,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "ACGT",
+      "RIGHT_LIBRARY": "lib0",
+      "RIGHT_SAMPLE": "P0",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam"
+    },
+    {
+      "LEFT_GROUP_VALUE": "FC1.1.ACGT",
+      "RIGHT_GROUP_VALUE": "FC1.2",
+      "RESULT": "EXPECTED_MATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": 3.459850074831622,
+      "LOD_SCORE_TUMOR_NORMAL": 2.8439759459563563,
+      "LOD_SCORE_NORMAL_TUMOR": 2.7774285100129066,
+      "LEFT_RUN_BARCODE": "FC1",
+      "LEFT_LANE": 1,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "ACGT",
+      "LEFT_LIBRARY": "lib0",
+      "LEFT_SAMPLE": "P0",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam",
+      "RIGHT_RUN_BARCODE": "FC1",
+      "RIGHT_LANE": 2,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "RIGHT_LIBRARY": "lib0",
+      "RIGHT_SAMPLE": "P0",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam"
+    },
+    {
+      "LEFT_GROUP_VALUE": "FC1.1.ACGT",
+      "RIGHT_GROUP_VALUE": "FC2.1",
+      "RESULT": "EXPECTED_MISMATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": -9.184266849071308,
+      "LOD_SCORE_TUMOR_NORMAL": -4.451777252267276,
+      "LOD_SCORE_NORMAL_TUMOR": -4.95674483614635,
+      "LEFT_RUN_BARCODE": "FC1",
+      "LEFT_LANE": 1,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "ACGT",
+      "LEFT_LIBRARY": "lib0",
+      "LEFT_SAMPLE": "P0",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam",
+      "RIGHT_RUN_BARCODE": "FC2",
+      "RIGHT_LANE": 1,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "",
+      "RIGHT_LIBRARY": "lib1",
+      "RIGHT_SAMPLE": "P1",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p1.bam"
+    },
+    {
+      "LEFT_GROUP_VALUE": "FC1.1.ACGT",
+      "RIGHT_GROUP_VALUE": "FC1.1.ACGT",
+      "RESULT": "EXPECTED_MATCH",
+      "DATA_TYPE": "READGROUP",
+      "LOD_SCORE": 3.6683419240630757,
+      "LOD_SCORE_TUMOR_NORMAL": 3.0804179424039173,
+      "LOD_SCORE_NORMAL_TUMOR": 3.0804179424039173,
+      "LEFT_RUN_BARCODE": "FC1",
+      "LEFT_LANE": 1,
+      "LEFT_MOLECULAR_BARCODE_SEQUENCE": "ACGT",
+      "LEFT_LIBRARY": "lib0",
+      "LEFT_SAMPLE": "P0",
+      "LEFT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam",
+      "RIGHT_RUN_BARCODE": "FC1",
+      "RIGHT_LANE": 1,
+      "RIGHT_MOLECULAR_BARCODE_SEQUENCE": "ACGT",
+      "RIGHT_LIBRARY": "lib0",
+      "RIGHT_SAMPLE": "P0",
+      "RIGHT_FILE": "file:///tmp/bammetrics-golden-crosscheck/p0.bam"
+    }
+  ],
+  "non_finite": [],
+  "histogram": null
+}

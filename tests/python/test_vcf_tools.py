@@ -1,5 +1,5 @@
-"""SplitVcfs, MakeSitesOnlyVcf and MakeVcfSampleNameMap from Python (wave W16): the
-registry functions, their rows, and the two steps of a variant chain."""
+"""The VCF tools of waves W16, W17 and W18 from Python: the registry functions, their rows,
+and the steps of a variant chain."""
 from pathlib import Path
 
 import pytest
@@ -61,3 +61,137 @@ def test_the_steps_of_a_variant_chain(tmp_path):
         "r.snp.vcf.gz", "r.snp.vcf.gz.tbi", "r.indel.vcf.gz", "r.indel.vcf.gz.tbi"]
     with pytest.raises(bm.UsageError, match="sample map"):
         bm.chain(CALLS, ["make_vcf_sample_name_map"], output=tmp_path / "x")
+
+
+def test_rename_sample_in_vcf_returns_its_count_and_renames(tmp_path):
+    truth = DATA / "vcf_writer" / "truth.vcf"
+    rows = bm.rename_sample_in_vcf(truth, output=tmp_path / "r.vcf", new_sample_name="X",
+                                   old_sample_name="T")
+    assert rows == [{"records": len(records(truth))}]
+    header = [line for line in (tmp_path / "r.vcf").read_text().splitlines()
+              if line.startswith("#CHROM")][0]
+    assert header.endswith("\tFORMAT\tX")
+    assert not (tmp_path / "r.vcf.idx").exists()
+    with pytest.raises(bm.BammetricsError, match="single-sample"):
+        bm.rename_sample_in_vcf(CALLS, output=tmp_path / "b.vcf", new_sample_name="X")
+    assert not (tmp_path / "b.vcf").exists()
+
+
+def test_rename_is_a_transform_of_a_variant_chain(tmp_path):
+    truth = DATA / "vcf_writer" / "truth.vcf"
+    run = bm.chain(truth, [bm.step("rename_sample_in_vcf", new_sample_name="X")],
+                   output=tmp_path / "r.vcf")
+    assert [(s.verb, s.role, s.status) for s in run.stages][0] == (
+        "rename-sample-in-vcf", "transform", "ok")
+    assert (tmp_path / "r.vcf").read_text().count("\tX\n") == 1
+
+
+def test_update_vcf_sequence_dictionary_takes_the_dictionary_lines(tmp_path):
+    rows = bm.update_vcf_sequence_dictionary(
+        CALLS, output=tmp_path / "u.vcf", sequence_dictionary=DATA / "vcf_tools" / "updated.dict")
+    assert rows == [{"records": len(records(CALLS))}]
+    contigs = [line for line in (tmp_path / "u.vcf").read_text().splitlines()
+               if line.startswith("##contig")]
+    assert [c.split(",")[0] for c in contigs] == [
+        "##contig=<ID=c1", "##contig=<ID=c2", "##contig=<ID=c3", "##contig=<ID=c4"]
+    assert "length=6000" in contigs[0]
+    assert not (tmp_path / "u.vcf.idx").exists()
+
+
+def test_filter_vcf_sets_filters_and_writes_an_index(tmp_path):
+    edges = DATA / "vcf_tools" / "filter_edges.vcf"
+    rows = bm.filter_vcf(edges, output=tmp_path / "f.vcf.gz", min_gq=10)
+    assert rows == [{"records": len(records(edges))}]
+    filters = {line.split("\t")[6] for line in records(tmp_path / "f.vcf.gz")}
+    assert "AllGtsFiltered" in filters
+    assert (tmp_path / "f.vcf.gz.tbi").exists()
+    # JAVASCRIPT_FILE is rejected (D16): no JavaScript filter runs.
+    with pytest.raises(bm.UsageError, match="JAVASCRIPT_FILE"):
+        bm.filter_vcf(edges, output=tmp_path / "j.vcf", javascript_file="x.js")
+
+
+def test_fix_vcf_header_adds_the_missing_lines(tmp_path):
+    fix = DATA / "vcf_tools" / "fix_header.vcf"
+    rows = bm.fix_vcf_header(fix, output=tmp_path / "x.vcf")
+    assert rows == [{"records": len(records(fix))}]
+    text = (tmp_path / "x.vcf").read_text()
+    assert "##INFO=<ID=NEWK," in text and "added by Picard's FixVCFHeader" in text
+    assert (tmp_path / "x.vcf.idx").exists()
+
+
+def test_gather_vcfs_writes_every_input_in_order(tmp_path):
+    shards = [DATA / "vcf_gather" / name for name in ("c1.vcf", "c2.vcf")]
+    rows = bm.gather_vcfs([str(s) for s in shards], output=tmp_path / "g.vcf")
+    assert rows == []
+    assert records(tmp_path / "g.vcf") == records(shards[0]) + records(shards[1])
+    assert (tmp_path / "g.vcf.idx").exists()
+    with pytest.raises(bm.UsageError, match="several VCFs"):
+        bm.chain(shards[0], ["gather_vcfs"], output=tmp_path / "x")
+
+
+def positions(path):
+    return [(line.split("\t")[0], int(line.split("\t")[1])) for line in records(path)]
+
+
+def test_sort_vcf_sorts_and_is_a_transform_of_a_variant_chain(tmp_path):
+    shuffled = DATA / "vcf_sort" / "shuffled.vcf"
+    rows = bm.sort_vcf([str(shuffled)], output=tmp_path / "s.vcf.gz")
+    assert rows == []
+    got = positions(tmp_path / "s.vcf.gz")
+    assert len(got) == len(records(shuffled)) == 300
+    contigs = [c for c, _ in got]
+    order = list(dict.fromkeys(contigs))
+    assert got == sorted(got, key=lambda p: (order.index(p[0]), p[1]))
+    assert (tmp_path / "s.vcf.gz.tbi").exists()
+    run = bm.chain(shuffled, [bm.step("sort_vcf"), bm.step("write", output=str(tmp_path / "c.vcf.gz"))],
+                   output=tmp_path / "r")
+    assert [(s.verb, s.role, s.status) for s in run.stages][0] == ("sort-vcf", "transform", "ok")
+    assert records(tmp_path / "c.vcf.gz") == records(tmp_path / "s.vcf.gz")
+
+
+def test_merge_vcfs_merges_by_place_and_is_no_step(tmp_path):
+    shards = [DATA / "vcf_gather" / name for name in ("c2.vcf", "c1.vcf")]
+    rows = bm.merge_vcfs([str(s) for s in shards], output=tmp_path / "m.vcf")
+    assert rows == []
+    assert records(tmp_path / "m.vcf") == records(shards[1]) + records(shards[0])
+    assert (tmp_path / "m.vcf.idx").exists()
+    with pytest.raises(bm.UsageError, match="several VCFs"):
+        bm.chain(shards[0], ["merge_vcfs"], output=tmp_path / "x")
+
+
+def test_find_mendelian_violations_rows_and_tap(tmp_path):
+    trio = DATA / "mendelian" / "trio.vcf.gz"
+    ped = DATA / "mendelian" / "present.ped"
+    rows = bm.find_mendelian_violations(trio, trios=ped, output=tmp_path / "mv.txt")
+    assert [(r["FAMILY_ID"], r["OFFSPRING"], r["TOTAL_MENDELIAN_VIOLATIONS"]) for r in rows] == [
+        ("F2", "sib1", 1), ("F1", "kid", 46), ("F2", "sib2", 11)]
+    run = bm.chain(trio, [bm.step("find_mendelian_violations", trios=str(ped))],
+                   output=tmp_path / "r")
+    assert [(s.verb, s.role, s.status) for s in run.stages] == [
+        ("find-mendelian-violations", "tap", "ok")]
+    with pytest.raises(bm.UsageError, match="VCF_DIR|vcf-dir"):
+        bm.chain(trio, [bm.step("find_mendelian_violations", trios=str(ped),
+                                vcf_dir=str(tmp_path))], output=tmp_path / "y")
+
+
+def test_combine_genotyping_array_vcfs_pools_the_samples(tmp_path):
+    wells = [DATA / "vcf_combine" / name for name in ("well_0.vcf.gz", "well_1.vcf.gz")]
+    rows = bm.combine_genotyping_array_vcfs([str(w) for w in wells], output=tmp_path / "c.vcf.gz")
+    assert rows == []
+    assert len(records(tmp_path / "c.vcf.gz")) == len(records(wells[0]))
+    assert (tmp_path / "c.vcf.gz.tbi").exists()
+    with pytest.raises(bm.UsageError):
+        bm.chain(wells[0], ["combine_genotyping_array_vcfs"], output=tmp_path / "x")
+
+
+def test_merge_ped_into_vcf_sets_the_zcall_genotypes(tmp_path):
+    z = DATA / "zcall"
+    rows = bm.merge_ped_into_vcf(z / "sample.vcf", z / "z.ped", z / "z.map", z / "z.thresholds",
+                                 "1.0", tmp_path / "z.vcf.gz")
+    text = records(tmp_path / "z.vcf.gz")
+    assert rows == [{"records": len(text)}] and len(text) == len(records(z / "sample.vcf"))
+    assert all("GTA" in line.split("\t")[8] for line in text)
+    with pytest.raises(bm.BammetricsError, match="IllegalArgument|allele"):
+        bm.merge_ped_into_vcf(z / "sample.vcf", z / "bad.ped", z / "z.map", z / "z.thresholds",
+                              "1.0", tmp_path / "bad.vcf")
+    assert not (tmp_path / "bad.vcf").exists()

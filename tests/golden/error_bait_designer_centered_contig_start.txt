@@ -1,0 +1,14 @@
+## argv
+BaitDesigner
+T=tests/data/bait_designer/targets.interval_list
+R=tests/data/bait_designer/ref.fa
+DESIGN_NAME=d
+O=OUT/d
+DESIGN_STRATEGY=CenteredConstrained
+DESIGN_ON_TARGET_STRAND=true
+POOL_SIZE=0
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.ArrayIndexOutOfBoundsException: arraycopy: source index -6 out of bounds for byte[1500]

@@ -201,7 +201,12 @@ fn table_section(out: &mut String, heading: &str, table: &Table) -> Result<()> {
             .collect();
         let lines = table.names().enumerate().map(|(j, name)| {
             std::iter::once(name.to_owned())
-                .chain(table.rows.iter().map(|row| text(&row[j])))
+                .chain(
+                    table
+                        .rows
+                        .iter()
+                        .map(|row| row.get(j).map_or_else(String::new, text)),
+                )
                 .collect()
         });
         let right = |j: usize, k: usize| k > 0 && numeric(table.columns[j].1);
@@ -223,10 +228,11 @@ fn table_section(out: &mut String, heading: &str, table: &Table) -> Result<()> {
             );
         }
         let header = table.names().skip(first).take(last - first);
-        let lines = table
-            .rows
-            .iter()
-            .map(|row| row[first..last].iter().map(text).collect());
+        let lines = table.rows.iter().map(|row| {
+            (first..last)
+                .map(|j| row.get(j).map_or_else(String::new, text))
+                .collect()
+        });
         let right = |_: usize, j: usize| numeric(table.columns[first + j].1);
         table_xml(
             out,

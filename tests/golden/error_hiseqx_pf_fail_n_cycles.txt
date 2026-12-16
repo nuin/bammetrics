@@ -1,0 +1,11 @@
+## argv
+CollectHiSeqXPfFailMetrics
+B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls
+L=1
+O=OUT/x
+N_CYCLES=-1
+## exit
+1
+## stdout
+## stderr
+bammetrics: Number of Cycles to look at must be greater than 0

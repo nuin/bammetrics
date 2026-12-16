@@ -1,0 +1,18 @@
+## argv
+chain
+tests/data/fingerprint/people.vcf
+-o
+OUT/c
++
+check-fingerprint
+--genotypes
+tests/data/fingerprint/people.vcf
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (check-fingerprint): CheckFingerprint reads a BAM stream; on a VCF it queries an index: it cannot be a step of this chain
+  run it on its own: bammetrics check-fingerprint calls.vcf --genotypes G -H MAP
+  the steps: bammetrics chain --help

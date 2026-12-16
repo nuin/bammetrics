@@ -250,9 +250,13 @@ pub fn compute_md5(
                 .insert(entry.name.clone(), digest);
         }
     };
+    let notes = crate::log::current();
     std::thread::scope(|scope| {
         for _ in 0..threads.max(1) {
-            scope.spawn(|| {
+            let handed = notes.clone();
+            let (work, next, failed) = (&work, &next, &failed);
+            scope.spawn(move || {
+                let _notes = crate::log::enter(handed);
                 if let Err(e) = work() {
                     // A failed worker stops the others at their next contig.
                     next.store(entries.len(), Ordering::Relaxed);

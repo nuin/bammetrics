@@ -25,8 +25,9 @@ use bammetrics_core::multiple_metrics::file_extensions;
 use bammetrics_core::registry::{self, Invocation, Kind, Tool, Ty, normalize};
 use bammetrics_core::view_sam;
 use bammetrics_core::{
-    bam_index_stats, build_bam_index, check_duplicate_marking, check_terminator_block,
-    compare_metrics, compare_sams, cram, index_depth, pass, split_sam,
+    bam_index_stats, build_bam_index, check_duplicate_marking, check_illumina_directory,
+    check_terminator_block, compare_metrics, compare_sams, cram, extract_illumina_barcodes,
+    hiseqx_pf_fail_metrics, index_depth, lift_over_interval_list, pass, split_sam,
 };
 
 use crate::error::VerbError;
@@ -95,10 +96,20 @@ pub struct Verb {
     /// A [`Files::Bam`] verb whose `-o` may be left out with nothing
     /// written in its place (`interval-list-tools` then prints a count).
     pub optional_output: bool,
+    /// A [`Files::Single`] verb that refuses to run without `-o`
+    /// (`illumina-basecalling`, ruling R26): `-o -` still prints.
+    pub requires_output: bool,
+    /// The Picard option `-o` fills for a [`Files::Bam`] verb whose output
+    /// is not `OUTPUT` (`bam-to-bfq`: `ANALYSIS_DIR`).
+    pub output_option: &'static str,
     /// The arguments of the two usage lines of `--help`, the verb's and
     /// the Picard face's, for a tool whose inputs are not one `I=`
     /// (`compare-s-a-ms`: two files, positional on the Picard face).
     pub usage: Option<(&'static str, &'static str)>,
+    /// For a tool without `INPUT`, the options its positional arguments
+    /// fill, in order, when they are not its required options
+    /// (`fastq-to-sam FASTQ [FASTQ2]`).
+    pub positional: &'static [&'static str],
 }
 
 const fn verb(name: &'static str, class: &'static str, files: Files) -> Verb {
@@ -119,7 +130,10 @@ const fn verb(name: &'static str, class: &'static str, files: Files) -> Verb {
         default_output: None,
         directory: false,
         optional_output: false,
+        requires_output: false,
+        output_option: "OUTPUT",
         usage: None,
+        positional: &[],
     }
 }
 
@@ -505,6 +519,313 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         about: Some(
+            "unaligns a SAM, BAM or CRAM as Picard's RevertSam does: -o gets every primary \
+             record with QUAL restored from OQ, no duplicate flag, no placement, CIGAR or mate, \
+             reverse-strand reads reverse complemented and hard clips restored, in --sort-order \
+             (default queryname). With --output-by-readgroup, -o is a directory that gets one \
+             file per read group, or --output-map names each file and -o is left out.",
+        ),
+        writes: "BAM",
+        reads: &["OUTPUT_MAP"],
+        optional_output: true,
+        ..verb("revert-sam", "RevertSam", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "marks adapter read-through as Picard's MarkIlluminaAdapters does: each read gets \
+             XT:i, the 1-based position of the first adapter base in sequencing order; \
+             --metrics gets the histogram of clipped bases. Pairs must be adjacent in a \
+             queryname-sorted input. -o, when given, gets every record in input order.",
+        ),
+        writes: "BAM",
+        optional_output: true,
+        ..verb("mark-illumina-adapters", "MarkIlluminaAdapters", Files::Bam)
+    },
+    Verb {
+        input: "unmapped BAM",
+        about: Some(
+            "merges an unmapped BAM with its alignments as Picard's MergeBamAlignment does: \
+             each read of --unmapped-bam (query-name order) takes the hits of --aligned-bam \
+             (or --read1-aligned-bam and --read2-aligned-bam) with its name, keeps its own \
+             tags and read group, is clipped at its XT adapter position and where it overlaps \
+             its mate, and gets its mate fields; -o is sorted by --sort-order (default \
+             coordinate, where NM, MD and UQ are computed again from -R).",
+        ),
+        writes: "BAM",
+        reads: &["ALIGNED_BAM", "READ1_ALIGNED_BAM", "READ2_ALIGNED_BAM"],
+        usage: Some((
+            "--unmapped-bam U.bam --aligned-bam A.bam -R REF.fa -o OUT.bam",
+            "UNMAPPED_BAM=... ALIGNED_BAM=... R=... OUTPUT=... [KEY=VALUE ...]",
+        )),
+        ..verb("merge-bam-alignment", "MergeBamAlignment", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "marks duplicate reads in one pass as Picard's MarkDuplicatesWithMateCigar does: \
+             each end is decided at its own 5' position with its mate's from MC; -o gets every \
+             record in input order with the duplicate flag (0x400) set or cleared, \
+             --metrics-file the DuplicationMetrics rows per library and the set_size \
+             histograms. The input must be coordinate sorted; several inputs are merged.",
+        ),
+        writes: "marked BAM",
+        aliases: &[("METRICS", "METRICS_FILE")],
+        ..verb(
+            "mark-duplicates-with-mate-cigar",
+            "MarkDuplicatesWithMateCigar",
+            Files::Bam,
+        )
+    },
+    Verb {
+        about: Some(
+            "marks duplicate reads as Picard's SimpleMarkDuplicatesWithMateCigar does: every \
+             record sorted in duplicate order (scored by DUPLICATE_SCORING_STRATEGY, \
+             SUM_OF_BASE_QUALITIES by default), cut into duplicate sets, each set flagged, then \
+             sorted back; -o gets every record in coordinate order with the duplicate flag \
+             (0x400) of its set, --metrics-file the DuplicationMetrics rows per library and the \
+             set_size histograms. The input must be coordinate sorted; several inputs are \
+             merged.",
+        ),
+        writes: "marked BAM",
+        aliases: &[("METRICS", "METRICS_FILE")],
+        ..verb(
+            "simple-mark-duplicates-with-mate-cigar",
+            "SimpleMarkDuplicatesWithMateCigar",
+            Files::Bam,
+        )
+    },
+    Verb {
+        about: Some(
+            "marks duplicate reads as Picard's UmiAwareMarkDuplicatesWithMateCigar does: the \
+             duplicate sets of simple-mark-duplicates-with-mate-cigar cut into UMI families \
+             (the UMI tag, RX by default, joined at Hamming distance MAX_EDIT_DISTANCE_TO_JOIN), \
+             each family flagged; -o gets every record in coordinate order with the duplicate \
+             flag (0x400) of its family, --metrics-file the DuplicationMetrics rows per library \
+             and the set_size histograms, --umi-metrics-file the UmiMetrics rows per library. \
+             Every record needs the UMI tag unless --allow-missing-umis.",
+        ),
+        writes: "BAM",
+        aliases: &[("METRICS", "METRICS_FILE")],
+        also_writes: &["UMI_METRICS_FILE"],
+        ..verb(
+            "umi-aware-mark-duplicates-with-mate-cigar",
+            "UmiAwareMarkDuplicatesWithMateCigar",
+            Files::Bam,
+        )
+    },
+    Verb {
+        about: Some(
+            "estimates as Picard's CollectIndependentReplicateMetrics does how many reads that \
+             look like duplicates are independent replicates: the reads over the heterozygous \
+             SNP sites of --vcf (GQ, filters, the sample's genotype) sorted into duplicate \
+             sets, sets of two and three classed by the alleles they carry; -o gets one \
+             IndependentReplicateMetric row and three histograms, --matrix-output the UMI \
+             confusion matrix. The input needs an index beside it (.bai, .csi, .crai), as \
+             Picard queries it. Picard 3.5.0 marks this tool experimental.",
+        ),
+        reads: &["VCF"],
+        also_writes: &["MATRIX_OUTPUT"],
+        ..verb(
+            "independent-replicate",
+            "CollectIndependentReplicateMetrics",
+            Files::Single,
+        )
+    },
+    Verb {
+        input: "MAP",
+        about: Some(
+            "writes a haplotype map (text, or the VCF form for a .vcf, .vcf.gz or .bcf name) as \
+             the VCF form against -R, as Picard's ConvertHaplotypeDatabaseToVcf does: one \
+             record per SNP, ALT the allele that matches the reference, blocks of two SNPs or \
+             more phased with PS the block's first position; -o gets a .tbi beside a .vcf.gz \
+             and an .idx beside a .vcf (which needs the .dict beside -R). A .bcf is refused.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["REFERENCE_SEQUENCE"],
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "the VCF's one sample is HetGenotypeForPhasing"),
+        ],
+        ..verb(
+            "convert-haplotype-database-to-vcf",
+            "ConvertHaplotypeDatabaseToVcf",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "MAP",
+        about: Some(
+            "lifts a haplotype map (text, or the VCF form for a .vcf, .vcf.gz or .bcf name) \
+             through a UCSC chain file onto the dictionary of --sequence-dictionary, as \
+             Picard's LiftOverHaplotypeMap does: each SNP lifted as one base, alleles, MAF and \
+             panels kept (a minus-strand chain complements nothing), each block's anchor its \
+             lowest lifted SNP. -o gets the lifted map as text, block-compressed for a .gz \
+             name. Exits 101 once -o is written when any SNP did not lift.",
+        ),
+        writes: "MAP",
+        reads_stdin: false,
+        reads: &["SEQUENCE_DICTIONARY", "CHAIN"],
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "a haplotype map has no sample"),
+        ],
+        ..verb(
+            "lift-over-haplotype-map",
+            "LiftOverHaplotypeMap",
+            Files::Bam,
+        )
+    },
+    Verb {
+        about: Some(
+            "checks the identity of the input against the expected sample of --genotypes, as \
+             Picard's CheckFingerprint does: the reads of each read group (or one sample of a \
+             VCF input, a name not ending .bam, .sam or .cram) over the haplotype blocks of \
+             --haplotype-map; PREFIX.fingerprinting_summary_metrics gets one row per read \
+             group with the LOD of the expected sample, PREFIX.fingerprinting_detail_metrics \
+             one row per block. Exits 1 with no file when the expected sample is not in \
+             --genotypes, and 2 after both files when every LOD is 0.",
+        ),
+        reads: &["GENOTYPES", "HAPLOTYPE_MAP"],
+        ..with_input(
+            verb("check-fingerprint", "CheckFingerprint", Files::Prefix),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        about: Some(
+            "crosschecks the identity of read groups and samples as Picard's \
+             CrosscheckFingerprints does: every read group of each SAM, BAM or CRAM input and \
+             every sample of each VCF input is fingerprinted over the haplotype blocks of \
+             --haplotype-map, grouped by --crosscheck-by (READGROUP, LIBRARY, SAMPLE or FILE), \
+             and each group matched against every other, or against the groups of \
+             --second-input; one CrosscheckMetric row per pair to -o or standard output, the \
+             LODs as a matrix to --matrix-output. Exits 1 with no file when every LOD is 0, \
+             and 1 after the files when some pair did not relate as expected.",
+        ),
+        reads: &[
+            "HAPLOTYPE_MAP",
+            "INPUT_INDEX_MAP",
+            "INPUT_SAMPLE_MAP",
+            "INPUT_SAMPLE_FILE_MAP",
+            "SECOND_INPUT",
+            "SECOND_INPUT_INDEX_MAP",
+            "SECOND_INPUT_SAMPLE_MAP",
+            "SAMPLE_INDIVIDUAL_MAP",
+        ],
+        also_writes: &["MATRIX_OUTPUT"],
+        ..with_input(
+            verb(
+                "crosscheck-fingerprints",
+                "CrosscheckFingerprints",
+                Files::Single,
+            ),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        about: Some(
+            "crosschecks read groups as Picard's CrosscheckReadGroupFingerprints does, the \
+             deprecated form of crosscheck-fingerprints grouped by READGROUP: one \
+             CrosscheckMetric row per pair of read groups to -o or standard output. With \
+             --crosscheck-samples or --crosscheck-libraries the sample or library LOD matrix \
+             is the -o file and no metrics file is written; without -o nothing is written. \
+             Exits 1 with no file when every LOD is 0, and 1 after the files when some pair \
+             did not relate as expected.",
+        ),
+        reads: &[
+            "HAPLOTYPE_MAP",
+            "INPUT_INDEX_MAP",
+            "INPUT_SAMPLE_MAP",
+            "INPUT_SAMPLE_FILE_MAP",
+            "SECOND_INPUT",
+            "SECOND_INPUT_INDEX_MAP",
+            "SECOND_INPUT_SAMPLE_MAP",
+            "SAMPLE_INDIVIDUAL_MAP",
+        ],
+        also_writes: &["MATRIX_OUTPUT"],
+        ..with_input(
+            verb(
+                "crosscheck-read-group-fingerprints",
+                "CrosscheckReadGroupFingerprints",
+                Files::Single,
+            ),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        input: "FILE",
+        about: Some(
+            "clusters the groups of a CrosscheckFingerprints metrics file as Picard's \
+             ClusterCrosscheckMetrics does: the pairs with LOD_SCORE above --lod-threshold link \
+             their groups, and every input row whose two groups fall in one cluster is written \
+             with CLUSTER and CLUSTER_SIZE to -o, which is required.",
+        ),
+        writes: "clustered crosscheck metrics",
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (
+                Key::Sample,
+                "a crosscheck metrics file names its own samples",
+            ),
+        ],
+        ..verb(
+            "cluster-crosscheck",
+            "ClusterCrosscheckMetrics",
+            Files::Single,
+        )
+    },
+    Verb {
+        about: Some(
+            "writes the fingerprint of the one sample of a SAM, BAM or CRAM as a VCF, as \
+             Picard's ExtractFingerprint does: one record per haplotype block of \
+             --haplotype-map (every SNP with --extract-non-representatives-too) with AD, DP \
+             and PL, the genotype likelihoods of the contaminated person at the contamination \
+             --contamination (of the contaminant with --extract-contamination), REF from -R; \
+             at most --locus-max-reads bases per locus, drawn at random with seed 42. -o gets \
+             an .idx beside a .vcf and a .tbi beside a .vcf.gz; a .bcf is refused.",
+        ),
+        writes: "VCF",
+        reads: &["REFERENCE_SEQUENCE", "HAPLOTYPE_MAP"],
+        ignores: &[(Key::Sample, "--sample-alias names the VCF's sample")],
+        ..verb("extract-fingerprint", "ExtractFingerprint", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the fingerprint of the contaminant in a SAM or BAM as a VCF, as Picard's \
+             IdentifyContaminant does: one record per haplotype block of --haplotype-map with \
+             AD, DP and PL, the genotype likelihoods of the contaminant at the contamination \
+             --contamination (of the contaminated person with --extract-contaminated), REF \
+             from -R; at most --locus-max-reads bases per locus, drawn at random with seed 42. \
+             -o gets an .idx beside a .vcf and a .tbi beside a .vcf.gz; a CRAM and a .bcf are \
+             refused.",
+        ),
+        writes: "VCF",
+        reads: &["REFERENCE_SEQUENCE", "HAPLOTYPE_MAP"],
+        ignores: &[(Key::Sample, "--sample-alias names the VCF's sample")],
+        ..verb("identify-contaminant", "IdentifyContaminant", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "calculates statistics of each fingerprint on its own, as Picard's \
+             CalculateFingerprintMetrics does: the reads of each read group of every SAM or BAM \
+             input and every sample of each VCF input over the haplotype blocks of \
+             --haplotype-map, grouped by --calculate-by (READGROUP, LIBRARY, SAMPLE or FILE); \
+             one FingerprintMetrics row per group with the genotype counts against the map's \
+             expectation (chi-squared p-values and cross entropies), the LOD against itself and \
+             the discriminatory power against 100 permutations of itself. A CRAM is refused.",
+        ),
+        reads: &["HAPLOTYPE_MAP"],
+        ..with_input(
+            verb(
+                "calculate-fingerprint",
+                "CalculateFingerprintMetrics",
+                Files::Single,
+            ),
+            "BAM or VCF",
+        )
+    },
+    Verb {
+        about: Some(
             "writes one file per library of a SAM, BAM or CRAM header into the directory -o \
              (made when missing; the current directory without -o), as Picard's \
              SplitSamByLibrary does: LIBRARY.bam (SAM text for SAM input) with that library's \
@@ -675,6 +996,19 @@ pub const VERBS: &[Verb] = &[
         ..verb("non-n-fasta-size", "NonNFastaSize", Files::Single)
     },
     Verb {
+        input: "FASTA",
+        about: Some(
+            "rewrites a FASTA with every sequence in lines of --line-length bases (default \
+             100), as Picard's NormalizeFasta does: case kept, -o gzip under .gz, .gzip or \
+             .bfq. --truncate-sequence-names-at-whitespace cuts each name at its first \
+             whitespace (with a .fai beside the FASTA, the .fai's names and sequences). A \
+             .dict beside the FASTA sets each sequence's length as Picard reads it.",
+        ),
+        writes: "FASTA",
+        ignores: &[(Key::Threads, "no record is read")],
+        ..verb("normalize-fasta", "NormalizeFasta", Files::Bam)
+    },
+    Verb {
         about: Some(
             "merges the records of several SAM, BAM or CRAM files under one header, as \
              Picard's MergeSamFiles does: read group and program IDs that collide renamed, \
@@ -818,6 +1152,24 @@ pub const VERBS: &[Verb] = &[
     Verb {
         input: "VCF",
         about: Some(
+            "writes a VCF as Picard's UpdateVcfSequenceDictionary does: every record as read \
+             under a header whose ##contig lines are those of --sequence-dictionary (a .dict, \
+             a FASTA with its .dict, a SAM, BAM or CRAM, a VCF or an interval list); -o gets a \
+             .tbi beside a .vcf.gz with --create-index.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        reads: &["SEQUENCE_DICTIONARY"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb(
+            "update-vcf-sequence-dictionary",
+            "UpdateVcfSequenceDictionary",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
             "writes a sample map as Picard's MakeVcfSampleNameMap does: one line per input VCF, \
              the input as given, a tab, and the one sample its header names, in Picard's \
              order.",
@@ -832,6 +1184,454 @@ pub const VERBS: &[Verb] = &[
             "make-vcf-sample-name-map",
             "MakeVcfSampleNameMap",
             Files::Bam,
+        )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes the one-sample VCF with its sample renamed as Picard's RenameSampleInVcf \
+             does: the header's sample column changes, the records are as read.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        ignores: &[(Key::Sample, "--new-sample-name names the sample")],
+        ..verb("rename-sample-in-vcf", "RenameSampleInVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes a VCF as Picard's FilterVcf does: every record kept, its FILTER set from \
+             the allele balance (--min-ab), strand bias (--max-fs) and QD (--min-qd) filters, \
+             each genotype filtered LowGQ or LowDP (--min-gq, --min-dp) in FT, and \
+             AllGtsFiltered when every variant genotype is; -o gets a .tbi beside a .vcf.gz, \
+             an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: true,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("filter-vcf", "FilterVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes a VCF as Picard's FixVcfHeader does: every record under the header of \
+             --header, or under its own header with a line added for each FILTER, INFO and \
+             FORMAT key it lacks; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["HEADER"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("fix-vcf-header", "FixVcfHeader", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "gathers several VCFs, in the order given, under the header of the first, as \
+             Picard's GatherVcfs does: their contigs, samples and first records checked, then \
+             BGZF blocks copied when every name ends in .gz, else every record written again \
+             with a .tbi or .idx. A text file of paths, one per line, is read as Picard reads \
+             it.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("gather-vcfs", "GatherVcfs", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "sorts one or more VCFs as Picard's SortVcf does: every record by contig, then \
+             position, records of one place in Picard's order, under the merged header with \
+             the samples in sorted order; the inputs share their ##contig lines or take \
+             --sequence-dictionary; -o gets a .tbi beside a .vcf.gz and an .idx beside a .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["SEQUENCE_DICTIONARY"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("sort-vcf", "SortVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "lifts a VCF over a UCSC chain file onto the target --reference-sequence, as \
+             Picard's LiftoverVcf does: each record moved (reverse-complemented and left-aligned \
+             on a minus-strand chain), its REF checked against the target, the lifted records \
+             sorted by the target dictionary into -o with a .tbi or .idx, the others into \
+             --reject, each with its reason as a filter.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["CHAIN", "REFERENCE_SEQUENCE"],
+        also_writes: &["REJECT"],
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("liftover-vcf", "LiftoverVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes a VCF, bgzip VCF or BCF as Picard's VcfFormatConverter does: every record \
+             of the input in the format of -o (a name ending .bcf is a BCF 2.1, .vcf and \
+             .vcf.gz are VCF text), with an .idx beside a .vcf or .bcf and a .tbi beside a \
+             .vcf.gz. The input needs an index beside it unless --require-index is false.",
+        ),
+        writes: "VCF or BCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("vcf-format-converter", "VcfFormatConverter", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "merges several sorted VCFs by contig and start into one, as Picard's MergeVcfs \
+             does: the headers merged (the first line of a key kept, a differing Number made \
+             `.`), the sample columns sorted by name, each record written under the merged \
+             header, with a .tbi beside a .vcf.gz and an .idx beside a .vcf. A text file of \
+             paths, one per line, is read as Picard reads it.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb("merge-vcfs", "MergeVcfs", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "counts, per trio of --trios (a PED file), the variant sites of a VCF where the \
+             trio could be judged and the Mendelian violations by type, as Picard's \
+             FindMendelianViolations does; --vcf-dir gets one VCF of violations per family. \
+             The VCF needs no index.",
+        ),
+        reads: &["TRIOS"],
+        ignores: &[(Key::Sample, "the trios come from --trios")],
+        ..verb(
+            "find-mendelian-violations",
+            "FindMendelianViolations",
+            Files::Single,
+        )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "combines arrays VCFs of different samples and one site list, as Picard's \
+             CombineGenotypingArrayVcfs does: the records read in lock step, the headers merged \
+             less the sample-specific lines, the genotypes pooled and AC, AF and AN counted \
+             anew, with a .tbi or .idx always. A text file of paths, one per line, is read as \
+             Picard reads it.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "a VCF keeps its own sample columns")],
+        ..verb(
+            "combine-genotyping-array-vcfs",
+            "CombineGenotypingArrayVcfs",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "writes the single-sample VCF with each genotype replaced by the zCall alleles of \
+             --ped-file (GT and GTZ), the original genotype kept as GTA, AN, AC and AF \
+             recomputed and zthresh_X and zthresh_Y set from --zcall-thresholds-file, as \
+             Picard's MergePedIntoVcf does; -o gets a .tbi beside a .vcf.gz, an .idx beside a \
+             .vcf.",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        reads: &["PED_FILE", "MAP_FILE", "ZCALL_THRESHOLDS_FILE"],
+        ignores: &[(Key::Sample, "the VCF keeps its one sample column")],
+        ..verb("merge-ped-into-vcf", "MergePedIntoVcf", Files::Bam)
+    },
+    Verb {
+        input: "LIST",
+        about: Some(
+            "lifts the intervals of an interval list through a UCSC chain file, as Picard's \
+             LiftOverIntervalList does: an interval is lifted when exactly one chain maps at \
+             least --min-liftover-pct of its bases (default 0.95, a fraction), the span \
+             covering the gaps inside it and the strand flipped on a minus chain. -o gets the \
+             lifted list, sorted under the dictionary of --sequence-dictionary; --reject gets \
+             the intervals no chain lifted, in input order. Exits 1 when any was rejected.",
+        ),
+        writes: "interval list",
+        reads: &["CHAIN", "SEQUENCE_DICTIONARY"],
+        also_writes: &["REJECT"],
+        reads_stdin: false,
+        ignores: &[
+            (Key::Threads, "no record is read"),
+            (Key::Sample, "an interval list has no sample"),
+        ],
+        ..verb(
+            "lift-over-interval-list",
+            "LiftOverIntervalList",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "LIST",
+        about: Some(
+            "writes the bases of each interval of --interval-list as a FASTA record, as \
+             Picard's ExtractSequences does: the interval's name as the header, the bases of \
+             -R wrapped every --line-length (default 80), a negative-strand interval \
+             reverse-complemented (A, C, G and T only; case and other codes kept), in file \
+             order. The FASTA needs its .fai; with a .dict beside it the list's dictionary \
+             must equal it.",
+        ),
+        writes: "FASTA",
+        reads_stdin: false,
+        reads: &["INTERVAL_LIST"],
+        ignores: &[
+            (Key::Threads, "no record is read"),
+            (Key::Sample, "a FASTA has no sample"),
+        ],
+        ..verb("extract-sequences", "ExtractSequences", Files::Bam)
+    },
+    Verb {
+        input: "GFF",
+        about: Some(
+            "sorts the features of a GFF3 by contig and start as Picard's SortGff does: \
+             contigs in --sequence-dictionary order, else by name, ties in Picard's order; \
+             -o gets the comments, the sequence regions, then the features with ### where no \
+             later feature links to an earlier one.",
+        ),
+        writes: "GFF3",
+        reads_stdin: false,
+        reads: &["SEQUENCE_DICTIONARY"],
+        ignores: &[
+            (Key::Threads, "no record is read"),
+            (Key::Sample, "a GFF3 has no sample"),
+        ],
+        ..verb("sort-gff", "SortGff", Files::Bam)
+    },
+    Verb {
+        input: "FASTQ",
+        about: Some(
+            "writes unaligned records from a FASTQ, or two of a pair, as Picard's FastqToSam \
+             does: -o gets @HD, one @RG line (--sample-name, --read-group-name and the other \
+             read group options) and the --comment lines, then one record per FASTQ record \
+             (flags 77 and 141 for a pair) in --sort-order (default queryname). Qualities are \
+             read as --quality-format, else as the format the first 10,000 records show.",
+        ),
+        writes: "BAM",
+        reads: &["FASTQ2"],
+        ignores: &[(Key::Sample, "--sample-name names the read group's sample")],
+        positional: &["FASTQ", "FASTQ2"],
+        usage: Some((
+            "FASTQ [FASTQ2]",
+            "FASTQ=... SAMPLE_NAME=... OUTPUT=... [KEY=VALUE ...]",
+        )),
+        ..verb("fastq-to-sam", "FastqToSam", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the reads of a SAM, BAM or CRAM as FASTQ, as Picard's SamToFastq does: \
+             single-end reads and first ends to -o, second ends to --second-end-fastq, as /1 \
+             and /2, a pair when its second record comes; or with --output-per-rg a FASTQ per \
+             read group in --output-dir. A name ending in .gz is gzip. The files are renamed \
+             into place after the last record; a run that fails leaves none.",
+        ),
+        writes: "FASTQ",
+        optional_output: true,
+        also_writes: &["SECOND_END_FASTQ", "UNPAIRED_FASTQ"],
+        ..verb("sam-to-fastq", "SamToFastq", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the FASTQ files of sam-to-fastq, and one more FASTQ per \
+             --sequence-tag-group whose bases are the values of those tags, as Picard's \
+             SamToFastqWithTags does: CR_UR.fastq for --sequence-tag-group CR,UR beside -o, \
+             qualities from --quality-tag-group or ~ per base.",
+        ),
+        writes: "FASTQ",
+        optional_output: true,
+        also_writes: &["SECOND_END_FASTQ", "UNPAIRED_FASTQ"],
+        ..verb("sam-to-fastq-with-tags", "SamToFastqWithTags", Files::Bam)
+    },
+    Verb {
+        about: Some(
+            "writes the reads of a SAM, BAM or CRAM as binary fastq (bfq) files into the \
+             directory -o (Picard: ANALYSIS_DIR; made when missing), as Picard's BamToBfq does: \
+             PREFIX.CHUNK.END.bfq, each a gzip file of records (name, base count, one byte \
+             per base). --flowcell-barcode (--lane) or --output-file-prefix names the files, \
+             --paired-run true or false is required. Every file is renamed into place after \
+             the last record; a run that fails leaves none.",
+        ),
+        writes: "bfq files",
+        directory: true,
+        optional_output: true,
+        output_option: "ANALYSIS_DIR",
+        ..verb("bam-to-bfq", "BamToBfq", Files::Bam)
+    },
+    Verb {
+        input: "FILE",
+        about: Some(
+            "checks a SAM, BAM or CRAM as Picard's ValidateSamFile does: its header, read              groups, records, flags, CIGARs, mates, sort order, tags and, for a BAM, the index              beside it. --mode VERBOSE writes one line per error, SUMMARY a count per type;              the report goes to -o or standard output, with one row per type counted for              --format-free readers. Exit 0 clean, 1 warnings only, 2 errors and warnings, 3              errors only, 255 when Picard throws (no file is written). --reference names the              FASTA a CRAM is decoded against and the NM tags are checked against.",
+        ),
+        writes: "report",
+        reads: &["REFERENCE_SEQUENCE"],
+        ignores: &[
+            (
+                Key::Threads,
+                "the file is read by one thread, as Picard reads it",
+            ),
+            (Key::Sample, "a validation has no sample"),
+        ],
+        ..verb("validate-sam-file", "ValidateSamFile", Files::Single)
+    },
+    Verb {
+        about: Some(
+            "error rates of the bases of a coordinate-sorted BAM against --reference (its \
+             .fai and .dict beside it), as Picard's CollectSamErrorMetrics writes them: one \
+             file per --error-metrics directive, PREFIX.<error>_by_<stratifiers> plus \
+             --file-extension, rows in the order of their key. Without --error-metrics the 26 \
+             default files; null clears them. --vcf skips the loci its variants cover, \
+             --intervals keeps the loci inside every list.",
+        ),
+        reads: &["VCF", "INTERVALS"],
+        ..verb("sam-error", "CollectSamErrorMetrics", Files::Prefix)
+    },
+    Verb {
+        input: "LIST",
+        about: Some(
+            "designs hybrid-selection baits over the targets of an interval list as Picard's \
+             BaitDesigner does: --design-name names every file, -R is read start to end (a \
+             .dict beside it must equal the list's), --design-strategy FixedOffset (default), \
+             CenteredConstrained or Simple. -o DIR gets NAME.targets.interval_list, \
+             .baits.interval_list, .design_parameters.txt, .design.fasta and \
+             .poolN.design.fasta and .txt per --pool-size baits (0 writes none); without -o the \
+             directory is NAME in the current directory. Every file is renamed into place \
+             after the last; a run that fails leaves none.",
+        ),
+        writes: "bait files",
+        reads: &["TARGETS", "REFERENCE_SEQUENCE"],
+        reads_stdin: false,
+        directory: true,
+        optional_output: true,
+        output_option: "OUTPUT_DIRECTORY",
+        positional: &["TARGETS"],
+        ignores: &[(Key::Threads, "no record is read")],
+        ..verb("bait-designer", "BaitDesigner", Files::Bam)
+    },
+    verb(
+        "quality-yield-flow",
+        "CollectQualityYieldMetricsFlow",
+        Files::Single,
+    ),
+    Verb {
+        input: "DIR",
+        about: Some(
+            "writes the lane and phasing metrics of an Illumina run folder as Picard's \
+             CollectIlluminaLaneMetrics does: PREFIX.illumina_lane_metrics (the cluster \
+             density per lane) and PREFIX.illumina_phasing_metrics (the median phasing and \
+             prephasing of the first and second template read per lane) into the directory -o, \
+             from InterOp/TileMetricsOut.bin (versions 2 and 3) and, for version 3, the \
+             EmpiricalPhasingMetricsOut.bin files. --output-prefix is required; \
+             --read-structure defaults to the Read elements of RunInfo.xml; \
+             --file-extension is added to both names with no dot.",
+        ),
+        writes: "metrics files",
+        reads_stdin: false,
+        directory: true,
+        output_option: "OUTPUT_DIRECTORY",
+        positional: &["RUN_DIRECTORY"],
+        ignores: &[
+            (Key::Threads, "the InterOp files are read by one thread"),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb("illumina-lane", "CollectIlluminaLaneMetrics", Files::Bam)
+    },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "checks the BaseCalls directory of an Illumina run folder as Picard's \
+             CheckIlluminaDirectory does: for each --lanes, the BCL, filter and position files \
+             of every expected tile and cycle (or the CBCL headers against their sizes), each \
+             missing or odd file a log line on standard error. A failed check writes the count \
+             to ./errors.count in the working directory and exits 1. --fake-files and \
+             --link-locs true are refused: they write into the run folder.",
+        ),
+        writes: "rows",
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (
+                Key::Threads,
+                "the files are listed and their headers read by one thread",
+            ),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb(
+            "check-illumina-directory",
+            "CheckIlluminaDirectory",
+            Files::Single,
+        )
+    },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "classifies the clusters of one lane of an Illumina BaseCalls directory that failed \
+             the filter, as Picard's CollectHiSeqXPfFailMetrics does: read 0 of 24T as EMPTY, \
+             POLYCLONAL, MISALIGNED or UNKNOWN. -o is the basename of PREFIX.pffail_summary_metrics \
+             and, with --prob-explicit-reads above 0, PREFIX.pffail_detailed_metrics. A tile that \
+             fails while it is read exits 4 with no file.",
+        ),
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (Key::Threads, "--num-processors sets the tiles read at once"),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb(
+            "hi-seq-x-pf-fail",
+            "CollectHiSeqXPfFailMetrics",
+            Files::Prefix,
+        )
+    },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "matches the barcode reads of every cluster of the given lanes of an Illumina \
+             BaseCalls directory against --barcode or --barcode-file, as Picard's \
+             ExtractIlluminaBarcodes does: one s_<lane>_<tile>_barcode.txt per tile in \
+             --output-dir (default the BaseCalls directory) and the BarcodeMetric rows in -o. A \
+             tile that fails while it is read exits 4 with no file.",
+        ),
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (Key::Threads, "--num-processors sets the tiles read at once"),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb(
+            "extract-illumina-barcodes",
+            "ExtractIlluminaBarcodes",
+            Files::Single,
+        )
+    },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "counts the clusters and PF clusters of one lane of an Illumina BaseCalls \
+             directory per barcode of its s_<lane>_<tile>_barcode.txt files, as Picard's \
+             CollectIlluminaBasecallingMetrics does: one IlluminaBasecallingMetrics row per \
+             barcode of --input (the barcode list) or of the tile files, then the lane row. \
+             Without --input every cluster counts in one row.",
+        ),
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (
+                Key::Threads,
+                "the tiles are read one after another, as in Picard",
+            ),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        requires_output: true,
+        ..verb(
+            "illumina-basecalling",
+            "CollectIlluminaBasecallingMetrics",
+            Files::Single,
         )
     },
 ];
@@ -894,6 +1694,23 @@ impl Verb {
         registry::find(self.class).expect("every verb names a registered tool")
     }
 
+    /// The Picard option `-o` names for a [`Files::Bam`] verb: `OUTPUT`, or
+    /// the file row of a tool that has no `OUTPUT` (`sam-to-fastq` writes
+    /// `FASTQ`). A verb whose `-o` fills a value option (`bam-to-bfq`:
+    /// `ANALYSIS_DIR`) names it in `output_option`.
+    fn bam_output(&self) -> &'static str {
+        let tool = self.tool();
+        let rejects_output = tool
+            .table_with_rejected()
+            .iter()
+            .any(|o| o.picard() == "OUTPUT" && o.kind == Kind::Rejected);
+        if rejects_output {
+            tool.output_name()
+        } else {
+            "OUTPUT"
+        }
+    }
+
     /// The help of `-o` for a verb whose one file is a BAM: what else the
     /// name of the file can ask for.
     fn bam_output_help(&self) -> &'static str {
@@ -936,7 +1753,9 @@ impl Verb {
         let tool = self.tool();
         let table = tool.table();
         let mut flags = Vec::new();
-        if let Some(input) = table.iter().find(|o| o.picard() == "INPUT") {
+        // A secondary `INPUT` (`illumina-basecalling`: the barcode list) is
+        // an ordinary `--input` value flag below, not the positional input.
+        if let Some(input) = table.iter().find(|o| o.picard() == "INPUT" && !o.secondary) {
             let stdin = if self.input == "FASTA" {
                 ". Standard input and pipes are refused: the FASTA is read through its .fai."
             } else if self.reads_stdin {
@@ -958,22 +1777,32 @@ impl Verb {
             flag.repeated = input.repeated;
             flags.push(flag);
         }
+        let bam_output = self.bam_output();
         let output_names: Vec<&'static str> = table
             .iter()
-            .filter(|o| o.kind == Kind::Output && self.files != Files::Bam)
+            .filter(|o| {
+                o.kind == Kind::Output && (self.files != Files::Bam || o.picard() == bam_output)
+            })
             .flat_map(|o| o.names.iter().copied())
             .chain(["OUTPUT", "O"])
             .collect();
         let (placeholder, help) = match self.files {
             Files::Bam if self.directory => (
                 "DIR",
-                if self.default_output.is_some() {
+                if self.output_option != "OUTPUT" {
+                    format!(
+                        "The directory the files go to, made when missing (Picard: {}; --{} \
+                         spells it too).",
+                        self.output_option,
+                        self.output_option.to_lowercase().replace('_', "-")
+                    )
+                } else if self.default_output.is_some() {
                     "The directory the files go to, made when missing; the current directory \
                      without -o."
+                        .to_owned()
                 } else {
-                    "The directory the files go to, made when missing. Required."
-                }
-                .to_owned(),
+                    "The directory the files go to, made when missing. Required.".to_owned()
+                },
             ),
             Files::Bam if self.default_output.is_some() => (
                 "FILE",
@@ -1005,6 +1834,10 @@ impl Verb {
                 ),
             ),
             Files::Bam => ("BAM", self.bam_output_help().to_owned()),
+            Files::Single if self.requires_output => (
+                "FILE",
+                format!("The {}; - writes standard output. Required.", self.writes),
+            ),
             Files::Single => (
                 "FILE",
                 format!(
@@ -1049,7 +1882,11 @@ impl Verb {
         flags.push(
             Flag::new(Key::Format, "format", &[], Ty::Text, &format_help).placeholder("FORMAT"),
         );
-        if self.files == Files::Single {
+        // A tool with its own `SAMPLE` option (`independent-replicate`: the
+        // VCF sample) keeps `--sample` for it; the json and jsonl forms then
+        // name the sample from `@RG SM`, else the input name.
+        let own_sample = tool.options.iter().any(|opt| opt.picard() == "SAMPLE");
+        if self.files == Files::Single && !own_sample {
             flags.push(
                 Flag::new(
                     Key::Sample,
@@ -1080,13 +1917,20 @@ impl Verb {
             let is_shared = shared.iter().any(|f| f.long == opt.kebab());
             // A BAM verb's `-o` is its `OUTPUT`; its metrics file row stays a flag.
             let output_row = match self.files {
-                Files::Bam => opt.picard() == "OUTPUT",
+                Files::Bam => opt.picard() == bam_output,
                 _ => opt.kind == Kind::Output,
             };
-            if opt.picard() == "INPUT" || output_row || is_shared {
+            if (opt.picard() == "INPUT" && !opt.secondary) || output_row || is_shared {
                 continue;
             }
             let mut names: Vec<&'static str> = opt.names.to_vec();
+            // The row `-o` fills (`bait-designer`: `OUTPUT_DIRECTORY`, short
+            // `O`) leaves the names `-o` spells to it, and so does a row whose
+            // Picard short is `O` though `-o` fills another (`illumina-lane`:
+            // `OUTPUT_PREFIX`, which the verb spells `--output-prefix`).
+            if self.output_option != "OUTPUT" {
+                names.retain(|n| *n == opt.picard() || !output_names.contains(n));
+            }
             names.extend(
                 self.aliases
                     .iter()
@@ -1135,6 +1979,72 @@ impl Verb {
             }
         }
         flags
+    }
+
+    /// The suffixes the verb appends to the `-o` prefix, one per file it
+    /// writes, the dot included; empty for a verb with no prefix naming.
+    /// `qc` and the Picard face take the same names from
+    /// `multiple_metrics::file_extensions`; a tool that names its own
+    /// files has its constants here. The listing and its test read this.
+    pub fn extensions(&self) -> Vec<String> {
+        use bammetrics_core::{
+            arrays, artifact_to_oxog, genotype_concordance as gc, multiple_metrics, rrbs_metrics,
+            sequencing_artifact as artifact, variant_calling_metrics as calling,
+        };
+        let dotted = |names: &[&str]| names.iter().map(|n| format!(".{n}")).collect();
+        const ARTIFACT: [&str; 5] = [
+            artifact::PRE_ADAPTER_DETAILS_EXT,
+            artifact::PRE_ADAPTER_SUMMARY_EXT,
+            artifact::BAIT_BIAS_DETAILS_EXT,
+            artifact::BAIT_BIAS_SUMMARY_EXT,
+            artifact::ERROR_SUMMARY_EXT,
+        ];
+        match self.class {
+            // The artifact program names its own five files.
+            "CollectMultipleMetrics" => multiple_metrics::program_extensions()
+                .into_iter()
+                .chain(ARTIFACT)
+                .map(str::to_owned)
+                .collect(),
+            "CollectVariantCallingMetrics" | "AccumulateVariantCallingMetrics" => {
+                dotted(&[calling::DETAIL_EXTENSION, calling::SUMMARY_EXTENSION])
+            }
+            "GenotypeConcordance" => dotted(&[
+                gc::SUMMARY_EXTENSION,
+                gc::DETAIL_EXTENSION,
+                gc::CONTINGENCY_EXTENSION,
+            ]),
+            "CollectSequencingArtifactMetrics" => ARTIFACT.map(str::to_owned).to_vec(),
+            // The 26 default directives; ERROR_METRICS changes the set.
+            "CollectSamErrorMetrics" => {
+                bammetrics_core::sam_error_metrics::directive::default_suffixes()
+            }
+            "ConvertSequencingArtifactToOxoG" => {
+                vec![artifact_to_oxog::OXOG_METRICS_EXT.to_owned()]
+            }
+            "CollectRrbsMetrics" => dotted(&[
+                rrbs_metrics::SUMMARY_EXTENSION,
+                rrbs_metrics::DETAIL_EXTENSION,
+            ]),
+            "CollectHiSeqXPfFailMetrics" => vec![
+                hiseqx_pf_fail_metrics::SUMMARY_EXTENSION.to_owned(),
+                hiseqx_pf_fail_metrics::DETAIL_EXTENSION.to_owned(),
+            ],
+            "CreateBafRegressMetricsFile" => dotted(&[arrays::baf_regress::EXTENSION]),
+            "CreateVerifyIDIntensityContaminationMetricsFile" => {
+                dotted(&[arrays::verify_id_intensity::EXTENSION])
+            }
+            "CollectArraysVariantCallingMetrics" => dotted(&[
+                arrays::variant_calling::DETAIL_EXTENSION,
+                arrays::variant_calling::SUMMARY_EXTENSION,
+                arrays::variant_calling::CONTROL_EXTENSION,
+            ]),
+            class => multiple_metrics::file_extensions(class)
+                .unwrap_or(&[])
+                .iter()
+                .map(|(_, extension)| (*extension).to_owned())
+                .collect(),
+        }
     }
 
     fn ignored(&self, key: Key) -> bool {
@@ -1233,6 +2143,20 @@ impl Verb {
             Some(given) => format::parse_list(self.name, &given.values[0], &given.spelled)?,
         };
         let format = formats[0];
+        if tool.name == bammetrics_core::validate_sam::TOOL.name
+            && formats != [Format::Picard]
+            && let Some(given) = parsed.last(Key::Format)
+        {
+            return Err(VerbError::usage(
+                self.name,
+                format!(
+                    "--format {} is not a form of a validation report",
+                    given.values[0]
+                ),
+            )
+            .from(given.spelled.clone())
+            .hint("the report is Picard's text: --format picard, or leave --format out"));
+        }
         if self.files == Files::Bam
             && !self.writes_metrics()
             && formats != [Format::Picard]
@@ -1380,7 +2304,9 @@ impl Verb {
                 status.map_err(core)?,
             )
         } else {
-            ((tool.run)(&inv).map_err(core)?, 0)
+            let output = (tool.run)(&inv).map_err(core)?;
+            let status = output.status;
+            (output, status)
         };
         if !quiet {
             for note in &inv.notes {
@@ -1437,8 +2363,10 @@ impl Verb {
         Ok(status)
     }
 
-    /// `compare-s-a-ms` and `check-terminator-block`: the tool's output and
-    /// Picard's exit code (1 when the files differ, 100 for `DEFECTIVE`).
+    /// `compare-s-a-ms`, `check-terminator-block`, `lift-over-interval-list` and
+    /// `validate-sam-file`:
+    /// the tool's output and Picard's exit code (1 when the files differ, 100
+    /// for `DEFECTIVE`, 1 when an interval was rejected).
     /// The lines Picard's CompareSAMs prints on standard output go to
     /// standard error here, where `-q` drops them. `None` for another tool.
     fn with_picard_status(
@@ -1458,11 +2386,83 @@ impl Verb {
                 let status = comparison.status();
                 (comparison.output, status)
             }))
+        } else if tool.name == lift_over_interval_list::TOOL.name {
+            let mut say = |level: lift_over_interval_list::Level, _: &str, line: &str| {
+                if !quiet {
+                    match level {
+                        lift_over_interval_list::Level::Info => {
+                            eprintln!("bammetrics {}: {line}", self.name);
+                        }
+                        other => eprintln!("bammetrics {}: {}: {line}", self.name, other.name()),
+                    }
+                }
+            };
+            Some(lift_over_interval_list::lift(inv, &mut say).map(|lift| {
+                let status = lift.status();
+                (lift.output, status)
+            }))
+        } else if tool.name == bammetrics_core::validate_sam::TOOL.name {
+            Some(bammetrics_core::validate_sam::check(inv).map(|checked| {
+                if let Some(message) = &checked.outcome.crash {
+                    eprintln!("bammetrics {}: {message}", self.name);
+                }
+                let status = checked.status();
+                (checked.output, status)
+            }))
         } else if tool.name == check_terminator_block::TOOL.name {
             Some(check_terminator_block::check(inv).map(|check| {
                 let status = check.status();
                 (check.output, status)
             }))
+        } else if tool.name == check_illumina_directory::TOOL.name {
+            let mut say = |level: check_illumina_directory::Level, _: &str, line: &str| {
+                if !quiet {
+                    match level {
+                        check_illumina_directory::Level::Info => {
+                            eprintln!("bammetrics {}: {line}", self.name);
+                        }
+                        other => eprintln!("bammetrics {}: {}: {line}", self.name, other.name()),
+                    }
+                }
+            };
+            Some(check_illumina_directory::check(inv, &mut say).map(|check| {
+                let status = check.status();
+                (check.output, status)
+            }))
+        } else if tool.name == hiseqx_pf_fail_metrics::TOOL.name {
+            Some(
+                hiseqx_pf_fail_metrics::collect(inv).map(|outcome| match outcome {
+                    hiseqx_pf_fail_metrics::Outcome::Done(output) => (output, 0),
+                    hiseqx_pf_fail_metrics::Outcome::Failed(failed) => {
+                        if !quiet {
+                            for (picard_line, line) in
+                                hiseqx_pf_fail_metrics::failure_lines(&failed)
+                            {
+                                let level = if picard_line { "ERROR: " } else { "" };
+                                eprintln!("bammetrics {}: {level}{line}", self.name);
+                            }
+                        }
+                        (bammetrics_core::metric::ToolOutput::NONE, 4)
+                    }
+                }),
+            )
+        } else if tool.name == extract_illumina_barcodes::TOOL.name {
+            Some(
+                extract_illumina_barcodes::collect(inv).map(|outcome| match outcome {
+                    hiseqx_pf_fail_metrics::Outcome::Done(output) => (output, 0),
+                    hiseqx_pf_fail_metrics::Outcome::Failed(failed) => {
+                        if !quiet {
+                            for (picard_line, line) in
+                                extract_illumina_barcodes::failure_lines(&failed)
+                            {
+                                let level = if picard_line { "ERROR: " } else { "" };
+                                eprintln!("bammetrics {}: {level}{line}", self.name);
+                            }
+                        }
+                        (bammetrics_core::metric::ToolOutput::NONE, 4)
+                    }
+                }),
+            )
         } else {
             None
         }
@@ -1579,11 +2579,15 @@ impl Verb {
             }
             picard.extend(inputs.iter().map(|i| format!("INPUT={i}")));
         } else {
-            let mut slots: Vec<&str> = flags
-                .iter()
-                .filter(|f| f.required)
-                .filter_map(Flag::picard)
-                .collect();
+            let mut slots: Vec<&str> = if self.positional.is_empty() {
+                flags
+                    .iter()
+                    .filter(|f| f.required)
+                    .filter_map(Flag::picard)
+                    .collect()
+            } else {
+                self.positional.to_vec()
+            };
             if slots.is_empty() {
                 // No required option (`INPUT_BASE` of the OxoG converter is
                 // optional): the first value option takes the argument.
@@ -1640,6 +2644,14 @@ impl Verb {
     ) -> Result<Option<PathBuf>, VerbError> {
         let given = parsed.last(Key::Output);
         match self.files {
+            Files::Single if self.requires_output && given.is_none() => Err(VerbError::usage(
+                self.name,
+                format!("missing -o FILE (Picard: OUTPUT), the {}", self.writes),
+            )
+            .hint(format!(
+                "-o - writes the {} to standard output",
+                self.writes
+            ))),
             Files::Single => Ok(given
                 .map(|g| PathBuf::from(&g.values[0]))
                 .filter(|p| p != Path::new("-"))),
@@ -1655,9 +2667,13 @@ impl Verb {
                 // input has one too.
                 None => match self.default_output {
                     Some(default) => Ok(Some(default(Path::new("-")))),
+                    None if self.optional_output => Ok(None),
                     None => Err(VerbError::usage(
                         self.name,
-                        "missing -o DIR (Picard: OUTPUT), the directory the files go to",
+                        format!(
+                            "missing -o DIR (Picard: {}), the directory the files go to",
+                            self.output_option
+                        ),
                     )),
                 },
             },
@@ -1709,9 +2725,14 @@ impl Verb {
                     }
                     (None, Some(stem)) => {
                         let path = Path::new(".").join(&stem);
-                        // SplitVcfs writes no file of its own under the
-                        // prefix: with both outputs named it uses none.
-                        let every_file_named = self.class == bammetrics_core::split_vcfs::TOOL.name
+                        // SplitVcfs and CheckFingerprint write no file of
+                        // their own under the prefix: with both outputs
+                        // named they use none.
+                        let every_file_named = [
+                            bammetrics_core::split_vcfs::TOOL.name,
+                            bammetrics_core::check_fingerprint::TOOL.name,
+                        ]
+                        .contains(&self.class)
                             && file_extensions(self.class).unwrap_or_default().iter().all(
                                 |(option, _)| {
                                     picard.iter().any(|a| {
@@ -1774,7 +2795,11 @@ impl Verb {
     /// (`mark-duplicates --metrics-file`); false for a verb whose only
     /// file is the one `-o` names (`build-bam-index`).
     fn writes_metrics(&self) -> bool {
-        self.tool().table().iter().any(|o| o.kind == Kind::Output)
+        let bam_output = self.bam_output();
+        self.tool()
+            .table()
+            .iter()
+            .any(|o| o.kind == Kind::Output && o.picard() != bam_output)
     }
 
     /// The tool's file options for output `path`: `OUTPUT` for a
@@ -1796,7 +2821,12 @@ impl Verb {
         let tool = self.tool();
         let output = tool.output_name();
         if self.files == Files::Bam {
-            picard.push(format!("OUTPUT={}", path.display()));
+            let option = if self.output_option == "OUTPUT" {
+                self.bam_output()
+            } else {
+                self.output_option
+            };
+            picard.push(format!("{option}={}", path.display()));
             return;
         }
         if self.files == Files::Single {
@@ -1934,7 +2964,9 @@ impl Verb {
             names.extend(
                 tool.table()
                     .iter()
-                    .filter(|o| o.required && o.kind == Kind::Value)
+                    .filter(|o| {
+                        o.required && o.kind == Kind::Value && !o.written && o.ty == Ty::Path
+                    })
                     .map(|o| o.picard()),
             );
         }
@@ -1998,10 +3030,15 @@ impl Verb {
             return Ok(());
         };
         let main_path = same_file_key(&main);
+        // A BAM verb's metrics file, beside a `-o` given; a verb whose `-o`
+        // is the tool's own file row (`sam-to-fastq`) has none, and without
+        // `-o` (`mark-illumina-adapters`) the metrics file is the main one.
         let metrics = inv
             .output
             .iter()
-            .filter(|_| self.files == Files::Bam)
+            .filter(|_| {
+                output.is_some() && self.files == Files::Bam && self.bam_output() == "OUTPUT"
+            })
             .cloned();
         let copies: Vec<PathBuf> = siblings.iter().map(|s| same_file_key(s)).collect();
         for further in self.further_outputs(inv).into_iter().chain(metrics) {
@@ -2165,7 +3202,9 @@ pub fn stem(input: &str) -> String {
         .file_name()
         .map_or_else(|| input.to_owned(), |n| n.to_string_lossy().into_owned());
     let name = name.strip_suffix(".gz").unwrap_or(&name);
-    for extension in [".bam", ".sam", ".cram", ".vcf", ".bcf", ".bed"] {
+    for extension in [
+        ".bam", ".sam", ".cram", ".vcf", ".bcf", ".bed", ".fastq", ".fq",
+    ] {
         if let Some(stem) = name.strip_suffix(extension) {
             return stem.to_owned();
         }
@@ -2441,6 +3480,67 @@ mod tests {
                 assert_eq!(same, 1, "{}: --{}", verb.name, flag.long);
             }
         }
+    }
+
+    /// Ruling R26: `illumina-basecalling` refuses to run without `-o`;
+    /// `-o -` names standard output.
+    #[test]
+    fn illumina_basecalling_requires_output() {
+        let verb = find("illumina-basecalling").expect("registered");
+        let flags = verb.flags();
+        let parse = |extra: &[&str]| {
+            let mut args: Vec<String> = ["dir", "--lane", "1", "--read-structure", "8B"]
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect();
+            args.extend(extra.iter().map(|s| (*s).to_owned()));
+            grammar::parse(verb.name, &flags, &args).expect("parses")
+        };
+        let error = verb
+            .output_path(&parse(&[]), &[])
+            .expect_err("no -o is a usage error");
+        let text = error.to_string();
+        assert!(text.contains("missing -o FILE"), "{text}");
+        assert_eq!(verb.output_path(&parse(&["-o", "-"]), &[]).ok(), Some(None));
+        assert_eq!(
+            verb.output_path(&parse(&["-o", "m"]), &[]).ok(),
+            Some(Some(PathBuf::from("m")))
+        );
+        let extract = find("extract-illumina-barcodes").expect("registered");
+        assert!(!extract.requires_output);
+    }
+
+    /// The barcode list of `illumina-basecalling` is `--input`, a value
+    /// flag spelled `INPUT=` and `I=` too; the run folder is positional.
+    #[test]
+    fn secondary_input_is_a_value_flag() {
+        let verb = find("illumina-basecalling").expect("registered");
+        let flags = verb.flags();
+        assert!(flags.iter().all(|f| f.key != Key::Input));
+        let input = flags.iter().find(|f| f.long == "input").expect("--input");
+        assert_eq!(input.key, Key::Picard("INPUT"));
+        assert!(input.names.contains(&"I") && input.names.contains(&"INPUT"));
+        let args: Vec<String> = [
+            "dir",
+            "--input",
+            "list.txt",
+            "--lane",
+            "1",
+            "--read-structure",
+            "8B",
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+        let parsed = grammar::parse(verb.name, &flags, &args).expect("parses");
+        let picard = verb.picard_arguments(&parsed, &flags).expect("arguments");
+        assert!(
+            picard.contains(&"BASECALLS_DIR=dir".to_owned()),
+            "{picard:?}"
+        );
+        assert!(picard.contains(&"INPUT=list.txt".to_owned()), "{picard:?}");
+        let insert_size = find("insert-size").expect("registered").flags();
+        assert!(insert_size.iter().any(|f| f.key == Key::Input));
     }
 
     #[test]

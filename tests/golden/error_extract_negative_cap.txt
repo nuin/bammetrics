@@ -1,0 +1,12 @@
+## argv
+ExtractFingerprint
+I=tests/data/fingerprint/p0.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+LOCUS_MAX_READS=-5
+O=OUT/fp.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: LOCUS_MAX_READS must be at least 0: Picard 3.5.0 fails with IllegalArgumentException (Illegal Capacity: -5) at the first locus

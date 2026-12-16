@@ -1,0 +1,25 @@
+## argv
+mark-illumina-adapters
+tests/data/illumina_adapters/paired.sam
+--metrics
+OUT/adapters.txt
+## exit
+0
+## stdout
+## stderr
+## file adapters.txt
+## htsjdk.samtools.metrics.StringHeader
+# MarkIlluminaAdapters INPUT=tests/data/illumina_adapters/paired.sam METRICS=OUT/adapters.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+
+## HISTOGRAM	java.lang.Integer
+clipped_bases	read_count
+6	2
+12	2
+20	4
+25	2
+30	5
+40	2
+

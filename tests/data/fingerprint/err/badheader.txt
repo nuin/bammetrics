@@ -1,0 +1,4 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:abc
+@SQ	SN:chr2	LN:100
+chr2	5	rs5	C	T	0.3

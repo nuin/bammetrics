@@ -1,0 +1,10 @@
+## argv
+FastqToSam
+F1=tests/data/fastq/cut_record.fastq
+O=OUT/u.bam
+SM=s1
+## exit
+1
+## stdout
+## stderr
+bammetrics: File is too short - missing Quality Line at line 13 in fastq 

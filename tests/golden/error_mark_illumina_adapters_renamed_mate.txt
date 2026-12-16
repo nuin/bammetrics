@@ -1,0 +1,10 @@
+## argv
+MarkIlluminaAdapters
+I=tests/data/illumina_adapters/renamed_mate.sam
+O=OUT/marked.bam
+M=OUT/adapters.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: Adjacent reads expected to be mate-pairs have different names: pe_both_off10, zz

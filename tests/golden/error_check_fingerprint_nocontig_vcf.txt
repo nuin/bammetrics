@@ -1,0 +1,11 @@
+## argv
+CheckFingerprint
+I=tests/data/fingerprint/probe/in.sam
+G=tests/data/fingerprint/probe/nocontig.vcf
+H=tests/data/fingerprint/probe/map.txt
+O=OUT/p
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/fingerprint/probe/nocontig.vcf has no ##contig lines, so its dictionary cannot be checked against the haplotype map

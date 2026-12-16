@@ -65,6 +65,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The edit: the header and every record as they are. `create_index`

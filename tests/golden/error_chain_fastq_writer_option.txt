@@ -1,0 +1,16 @@
+## argv
+chain
+tests/data/fastq/single.fastq
+-o
+OUT/q
++
+fastq-to-sam
+--sample-name
+s1
+--compression-level
+1
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (fastq-to-sam): COMPRESSION_LEVEL belongs to the write step in a chain; this step hands its records to the next step

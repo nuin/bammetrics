@@ -1,0 +1,11 @@
+## argv
+CalculateFingerprintMetrics
+I=tests/data/fingerprint/p0.cram
+H=tests/data/fingerprint/map.haplotype_map.txt
+R=tests/data/fingerprint/ref.fa
+O=OUT/m.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: CalculateFingerprintMetrics reads no CRAM: Picard 3.5.0 never passes REFERENCE_SEQUENCE to its reader and fails with Failure getting reference bases for sequence chr1

@@ -10,6 +10,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+use bammetrics_core::cleanup::AtomicFile;
 use bammetrics_verdict::bytes_hash;
 use bammetrics_verdict::json::Json;
 
@@ -305,20 +306,119 @@ impl Manifest {
 
     /// The manifest at `path`: `Ok(None)` when there is none, `Err` with
     /// the reason when it cannot be used (a killed run can leave it cut
-    /// short).
+    /// short). [`read_manifest_text`] says what is refused.
     pub fn read(path: &Path) -> std::result::Result<Option<Self>, String> {
-        match fs::read_to_string(path) {
-            Ok(text) => Self::parse(&text)
-                .map(Some)
-                .ok_or_else(|| format!("{} is not a whole manifest", path.display())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(format!("{}: {e}", path.display())),
-        }
+        let Some(text) = read_manifest_text(path)? else {
+            return Ok(None);
+        };
+        Self::parse(&text)
+            .map(Some)
+            .ok_or_else(|| format!("{} is not a whole manifest", path.display()))
     }
 
     pub fn step(&self, id: &str) -> Option<&StepRecord> {
         self.steps.iter().find(|s| s.id == id)
     }
+}
+
+/// Write manifest `text` to `path` through an [`AtomicFile`] whose
+/// temporary file is opened at mode 0644 ([`AtomicFile::create_with_mode`]):
+/// the readers refuse a manifest group or others may write, and under umask
+/// 002 a plain create would make it 0664. A replaced 0600 file stays 0600.
+pub(crate) fn write_manifest_file(path: &Path, text: &str) -> Result<()> {
+    use std::io::Write as _;
+    let file = AtomicFile::new(path);
+    let mut out = file
+        .create_with_mode(0o644)
+        .map_err(|e| Error::io(file.writing(), e))?;
+    out.write_all(text.as_bytes())
+        .and_then(|()| out.sync_all())
+        .map_err(|e| Error::io(file.path(), e))?;
+    drop(out);
+    let path = file.path().to_path_buf();
+    file.commit().map_err(|e| Error::io(&path, e))
+}
+
+/// The text of the manifest at `path`, for the readers of both schemas
+/// (`qc --resume` and `chain --resume`, which removes the files a manifest
+/// lists): `Ok(None)` when there is none. The file is opened once without
+/// following a link, and the checks and the read use that descriptor. A
+/// symbolic link, a file that is not regular, another user's file, a file
+/// group or others may write and more than [`v2::CAP`] bytes are refused.
+#[cfg(unix)]
+pub(crate) fn read_manifest_text(path: &Path) -> std::result::Result<Option<String>, String> {
+    use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
+    let refused = |why: String| format!("{} {why}, so it is not read", path.display());
+    let file = match fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+    {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.raw_os_error() == Some(libc::ELOOP) => {
+            return Err(refused("is a symbolic link".to_owned()));
+        }
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    let meta = file
+        .metadata()
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    // SAFETY: geteuid has no preconditions and cannot fail.
+    let me = unsafe { libc::geteuid() };
+    if !meta.file_type().is_file() {
+        return Err(refused("is not a regular file".to_owned()));
+    }
+    if meta.uid() != me {
+        return Err(refused(format!(
+            "is owned by user {}, not by this user",
+            meta.uid()
+        )));
+    }
+    if meta.mode() & 0o022 != 0 {
+        return Err(refused(format!(
+            "has mode {:o}: group or others may write it",
+            meta.mode() & 0o777
+        )));
+    }
+    let mut bytes = Vec::new();
+    file.take(v2::CAP.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    if bytes.len() as u64 > v2::CAP {
+        return Err(format!(
+            "{}: larger than {} MiB",
+            path.display(),
+            v2::CAP >> 20
+        ));
+    }
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_| format!("{}: not UTF-8 text", path.display()))
+}
+
+/// [`read_manifest_text`] where no link, owner or mode can be checked.
+#[cfg(not(unix))]
+pub(crate) fn read_manifest_text(path: &Path) -> std::result::Result<Option<String>, String> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    let mut bytes = Vec::new();
+    file.take(v2::CAP.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    if bytes.len() as u64 > v2::CAP {
+        return Err(format!(
+            "{}: larger than {} MiB",
+            path.display(),
+            v2::CAP >> 20
+        ));
+    }
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_| format!("{}: not UTF-8 text", path.display()))
 }
 
 #[cfg(test)]
@@ -434,6 +534,27 @@ mod tests {
         bytes[last] = 8;
         fs::write(&path, &bytes).expect("write tail");
         assert_ne!(Fingerprint::of(&path).expect("print").edges, first.edges);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_refuses_symlinks_and_group_writable_manifests() {
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
+        let dir =
+            std::env::temp_dir().join(format!("bammetrics-manifest-sec-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("dir");
+        let real = dir.join("real.json");
+        fs::write(&real, "{}").expect("write");
+        let link = dir.join("link.json");
+        symlink(&real, &link).expect("symlink");
+        let err = Manifest::read(&link).expect_err("symlink refused");
+        assert!(err.contains("symbolic link"), "{err}");
+
+        fs::set_permissions(&real, fs::Permissions::from_mode(0o664)).expect("chmod");
+        let err = Manifest::read(&real).expect_err("group-writable refused");
+        assert!(err.contains("group or others may write"), "{err}");
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -1,0 +1,18 @@
+##fileformat=VCFv4.2
+##contig=<ID=c1,length=5000>
+##contig=<ID=c2,length=3000>
+##FILTER=<ID=DUPE,Description="Duplicate assays at position">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=IGC,Number=1,Type=Float,Description="Illumina GenCall Confidence Score">
+##INFO=<ID=AC,Number=A,Type=Integer,Description="Allele count">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##INFO=<ID=AN,Number=1,Type=Integer,Description="Allele number">
+##INFO=<ID=ALLELE_A,Number=1,Type=String,Description="A allele">
+##INFO=<ID=ALLELE_B,Number=1,Type=String,Description="B allele">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S
+c1	100	rs1	C	A	.	PASS	ALLELE_A=C*;ALLELE_B=A	GT:IGC	0/1:0.9
+c1	200	rs2	G	T	.	DUPE	ALLELE_A=G*;ALLELE_B=T	GT:IGC	1/1:0.8
+c1	300	rs3	A	C,G	.	.	ALLELE_A=A*;ALLELE_B=G	GT:IGC:GTA	1/2:0.7:1/2
+c1	400	rs4	T	.	.	.	ALLELE_A=T*;ALLELE_B=T*	GT:IGC	0/0:0.6
+c2	50	rs5	AC	A	.	PASS	ALLELE_A=AC*;ALLELE_B=A	GT:IGC	./.:0.1
+c2	60	.	G	T	.	PASS	ALLELE_A=G*;ALLELE_B=T	GT:IGC	0|1:0.5

@@ -1,0 +1,22 @@
+# Builds src/rust (the Rust library over bammetrics-embed) and links it.
+# BM_CARGO_FLAGS adds cargo flags: the source tarball sets --offline.
+TARGET_DIR = $(CURDIR)/rust/target
+LIBDIR = $(TARGET_DIR)/release
+STATLIB = $(LIBDIR)/libbammetrics.a
+PKG_LIBS = -L$(LIBDIR) -lbammetrics -lpthread -ldl -lm
+
+all: $(SHLIB) clean_target
+
+$(SHLIB): $(STATLIB)
+
+# cargo decides what is stale, so its rule always runs.
+$(STATLIB): FORCE
+	rustc --version && cargo --version
+	cargo build --lib --release --locked --manifest-path=./rust/Cargo.toml --target-dir $(TARGET_DIR) $(BM_CARGO_FLAGS)
+
+clean_target: $(SHLIB)
+	@if [ -n "$(BM_KEEP_TARGET)" ]; then :; else rm -rf $(TARGET_DIR); fi
+
+FORCE:
+
+.PHONY: all clean_target FORCE

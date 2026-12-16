@@ -1,0 +1,4 @@
+@HD	VN:1.0	SO:unsorted
+@SQ	SN:chr1	LN:60000	M5:eb5e0b10d1bed9decdd62904a5ab3d15	UR:file:ref.fa
+@SQ	SN:chr2	LN:60000	M5:cd51e4be2a46e5229060bd1e74e50cbc	UR:file:ref.fa
+@SQ	SN:chr3	LN:1000	M5:10ebb96bd8ac448ccaf1528171c4e429	UR:file:ref.fa

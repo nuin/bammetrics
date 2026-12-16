@@ -1,0 +1,9 @@
+## argv
+CombineGenotypingArrayVcfs
+I=tests/data/vcf_combine/nocontigs.vcf
+O=OUT/all.vcf.gz
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/vcf_combine/nocontigs.vcf: A sequence dictionary must be available (either through the input file or by setting it explicitly) when creating indexed output.

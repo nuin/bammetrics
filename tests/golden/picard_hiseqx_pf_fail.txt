@@ -1,0 +1,22 @@
+## argv
+CollectHiSeqXPfFailMetrics
+B=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls
+L=1
+O=OUT/x
+## exit
+0
+## stdout
+## stderr
+## file x.pffail_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectHiSeqXPfFailMetrics BASECALLS_DIR=tests/data/illumina/25T8B8B25T_hiseqx/Data/Intensities/BaseCalls LANE=1 OUTPUT=OUT/x
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.illumina.quality.CollectHiSeqXPfFailMetrics$PFFailSummaryMetric
+TILE	READS	PF_FAIL_READS	PCT_PF_FAIL_READS	PF_FAIL_EMPTY	PCT_PF_FAIL_EMPTY	PF_FAIL_POLYCLONAL	PCT_PF_FAIL_POLYCLONAL	PF_FAIL_MISALIGNED	PCT_PF_FAIL_MISALIGNED	PF_FAIL_UNKNOWN	PCT_PF_FAIL_UNKNOWN
+All	120	120	1	4	0.033333	116	0.966667	0	0	0	0
+1101	60	60	1	2	0.033333	58	0.966667	0	0	0	0
+1102	60	60	1	2	0.033333	58	0.966667	0	0	0	0
+
+

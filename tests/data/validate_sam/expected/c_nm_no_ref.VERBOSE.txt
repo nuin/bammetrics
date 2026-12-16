@@ -1,0 +1,2 @@
+WARNING::MISSING_TAG_NM:Record 1, Read name r0, NM tag (nucleotide differences) is missing
+ERROR::INVALID_TAG_NM:Record 2, Read name r1, NM tag (nucleotide differences) in file [5] does not match reality [0]

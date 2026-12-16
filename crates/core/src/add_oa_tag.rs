@@ -64,6 +64,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 const OA: [u8; 2] = *b"OA";

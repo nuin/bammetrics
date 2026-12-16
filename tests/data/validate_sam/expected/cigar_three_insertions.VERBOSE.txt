@@ -1,0 +1,3 @@
+WARNING::ADJACENT_INDEL_IN_CIGAR:Record 1, Read name r1, No M or N operator between pair of I operators in CIGAR
+WARNING::ADJACENT_INDEL_IN_CIGAR:Record 1, Read name r1, No M or N operator between pair of I operators in CIGAR
+WARNING::ADJACENT_INDEL_IN_CIGAR:Record 1, Read name r1, No M or N operator between pair of I operators in CIGAR

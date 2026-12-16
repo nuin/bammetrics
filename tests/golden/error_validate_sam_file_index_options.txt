@@ -1,0 +1,9 @@
+## argv
+ValidateSamFile
+I=tests/data/insert_size.bam
+VALIDATE_INDEX=false
+## exit
+1
+## stdout
+## stderr
+bammetrics ValidateSamFile: VALIDATE_INDEX and INDEX_VALIDATION_STRINGENCY must be consistent: VALIDATE_INDEX is false and INDEX_VALIDATION_STRINGENCY is EXHAUSTIVE

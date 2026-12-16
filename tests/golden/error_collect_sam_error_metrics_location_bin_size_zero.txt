@@ -1,0 +1,13 @@
+## argv
+CollectSamErrorMetrics
+I=tests/data/oxog.bam
+R=tests/data/validate_sam/w31/ref_100k.fa
+O=OUT/x
+ERROR_METRICS=null
+ERROR_METRICS=ERROR:FLOWCELL_X
+LOCATION_BIN_SIZE=0
+## exit
+1
+## stdout
+## stderr
+bammetrics: java.lang.ArithmeticException: / by zero

@@ -1,0 +1,29 @@
+## argv
+CrosscheckFingerprints
+I=/tmp/bammetrics-golden-crosscheck/p0.bam
+I=/tmp/bammetrics-golden-crosscheck/p1.bam
+SI=/tmp/bammetrics-golden-crosscheck/people_pl.vcf.gz
+H=tests/data/fingerprint/map.haplotype_map.txt
+CROSSCHECK_MODE=CHECK_ALL_OTHERS
+CROSSCHECK_BY=SAMPLE
+O=OUT/cc.txt
+## exit
+0
+## stdout
+## stderr
+## file cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam INPUT=/tmp/bammetrics-golden-crosscheck/p1.bam SECOND_INPUT=/tmp/bammetrics-golden-crosscheck/people_pl.vcf.gz HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt CROSSCHECK_MODE=CHECK_ALL_OTHERS CROSSCHECK_BY=SAMPLE OUTPUT=OUT/cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.CrosscheckMetric
+LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+P1	P1	EXPECTED_MATCH	SAMPLE	4.933972	3.935154	3.927127	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam					P1	file:///tmp/bammetrics-golden-crosscheck/people_pl.vcf.gz
+P1	P0	EXPECTED_MISMATCH	SAMPLE	-14.794832	-9.957613	-6.280746	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam					P0	file:///tmp/bammetrics-golden-crosscheck/people_pl.vcf.gz
+P1	P2	EXPECTED_MISMATCH	SAMPLE	-15.746031	-10.113657	-7.317307	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam					P2	file:///tmp/bammetrics-golden-crosscheck/people_pl.vcf.gz
+P0	P1	EXPECTED_MISMATCH	SAMPLE	-14.555668	-6.421828	-7.653044	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam					P1	file:///tmp/bammetrics-golden-crosscheck/people_pl.vcf.gz
+P0	P0	EXPECTED_MATCH	SAMPLE	4.172846	3.394286	3.391305	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam					P0	file:///tmp/bammetrics-golden-crosscheck/people_pl.vcf.gz
+P0	P2	EXPECTED_MISMATCH	SAMPLE	-9.755246	-6.281437	-4.765773	FC1	-2147483648	<MULTIPLE_VALUES>	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam					P2	file:///tmp/bammetrics-golden-crosscheck/people_pl.vcf.gz
+
+

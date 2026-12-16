@@ -1,0 +1,2 @@
+ERROR::UNRECOGNIZED_HEADER_TYPE:File <path>, Error parsing SAM header. Unrecognized header record type. Line:
+@XY	AB:cd

@@ -79,6 +79,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The column of the one row the tool returns.
@@ -342,7 +343,7 @@ fn report_date(value: &str, line: &[u16], stringency: Stringency) -> Result<()> 
     match stringency {
         Stringency::Strict => Err(Error::Metric(message)),
         Stringency::Lenient => {
-            eprintln!("Ignoring SAM validation error: {message}");
+            crate::note!("Ignoring SAM validation error: {message}");
             Ok(())
         }
         Stringency::Silent => Ok(()),

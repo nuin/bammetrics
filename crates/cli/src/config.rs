@@ -85,9 +85,55 @@ impl Config {
     }
 }
 
+/// Whether the calls on a thread read the user's settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    /// The config file, its `recipes/` directory and [`REFERENCE_ENV`],
+    /// as the command reads them.
+    #[default]
+    Read,
+    /// None of them: no config directory and no [`REFERENCE_ENV`]. An
+    /// embedding host whose call says nothing of a config file runs so,
+    /// whatever the process's environment holds.
+    Ignore,
+}
+
+thread_local! {
+    static MODE: std::cell::Cell<Mode> = const { std::cell::Cell::new(Mode::Read) };
+}
+
+/// The [`Mode`] of this thread.
+pub fn mode() -> Mode {
+    MODE.with(std::cell::Cell::get)
+}
+
+/// Set this thread's [`Mode`] until the returned scope drops, which puts
+/// the previous mode back.
+pub fn enter(mode: Mode) -> ModeScope {
+    ModeScope {
+        previous: MODE.with(|cell| cell.replace(mode)),
+    }
+}
+
+/// The scope of [`enter`].
+#[must_use = "the mode holds only while the scope lives"]
+pub struct ModeScope {
+    previous: Mode,
+}
+
+impl Drop for ModeScope {
+    fn drop(&mut self) {
+        MODE.with(|cell| cell.set(self.previous));
+    }
+}
+
 /// The directory of the user's bammetrics files: `$XDG_CONFIG_HOME/bammetrics`
 /// when the variable holds an absolute path, else `$HOME/.config/bammetrics`.
+/// None under [`Mode::Ignore`].
 pub fn dir() -> Option<PathBuf> {
+    if mode() == Mode::Ignore {
+        return None;
+    }
     let xdg = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute());
@@ -248,7 +294,9 @@ pub fn load(use_file: bool) -> Result<Config, VerbError> {
         parse(&text, &file, &mut config)?;
         config.read = true;
     }
-    if let Some(value) = std::env::var_os(REFERENCE_ENV).filter(|v| !v.is_empty()) {
+    if let Some(value) =
+        std::env::var_os(REFERENCE_ENV).filter(|v| !v.is_empty() && mode() == Mode::Read)
+    {
         config.reference = Some(Sourced {
             value: value.to_string_lossy().into_owned(),
             origin: Origin::Env,
@@ -309,7 +357,7 @@ pub fn optional_reference_for(verb: &str, use_file: bool) -> Result<Option<Strin
     match checked(verb, &reference) {
         Ok(path) => Ok(Some(path)),
         Err(error) => {
-            eprintln!("bammetrics {verb}: note: {}: not used", error.what);
+            bammetrics_core::note!("bammetrics {verb}: note: {}: not used", error.what);
             Ok(None)
         }
     }

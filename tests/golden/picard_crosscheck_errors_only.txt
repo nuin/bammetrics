@@ -1,0 +1,41 @@
+## argv
+CrosscheckFingerprints
+I=/tmp/bammetrics-golden-crosscheck/p0.bam
+I=/tmp/bammetrics-golden-crosscheck/p1.bam
+I=/tmp/bammetrics-golden-crosscheck/mix.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+OUTPUT_ERRORS_ONLY=true
+EXPECT_ALL_GROUPS_TO_MATCH=true
+EXIT_CODE_WHEN_MISMATCH=7
+O=OUT/cc.txt
+MO=OUT/cc.matrix
+## exit
+7
+## stdout
+## stderr
+## file cc.matrix
+READGROUP	FC3.1	FC1.2	FC2.1	FC1.1.ACGT
+FC3.1	3.6108	-6.4158	-2.744	-4.1488
+FC1.2	-6.4158	3.9782	-12.7385	3.4599
+FC2.1	-2.744	-12.7385	5.6051	-9.1843
+FC1.1.ACGT	-4.1488	3.4599	-9.1843	3.6683
+## file cc.txt
+## htsjdk.samtools.metrics.StringHeader
+# CrosscheckFingerprints INPUT=/tmp/bammetrics-golden-crosscheck/p0.bam INPUT=/tmp/bammetrics-golden-crosscheck/p1.bam INPUT=/tmp/bammetrics-golden-crosscheck/mix.bam HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt OUTPUT_ERRORS_ONLY=true EXPECT_ALL_GROUPS_TO_MATCH=true EXIT_CODE_WHEN_MISMATCH=7 OUTPUT=OUT/cc.txt MATRIX_OUTPUT=OUT/cc.matrix
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.fingerprint.CrosscheckMetric
+LEFT_GROUP_VALUE	RIGHT_GROUP_VALUE	RESULT	DATA_TYPE	LOD_SCORE	LOD_SCORE_TUMOR_NORMAL	LOD_SCORE_NORMAL_TUMOR	LEFT_RUN_BARCODE	LEFT_LANE	LEFT_MOLECULAR_BARCODE_SEQUENCE	LEFT_LIBRARY	LEFT_SAMPLE	LEFT_FILE	RIGHT_RUN_BARCODE	RIGHT_LANE	RIGHT_MOLECULAR_BARCODE_SEQUENCE	RIGHT_LIBRARY	RIGHT_SAMPLE	RIGHT_FILE
+FC3.1	FC1.2	UNEXPECTED_MISMATCH	READGROUP	-6.415825	-6.212518	0.19728	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC3.1	FC2.1	UNEXPECTED_MISMATCH	READGROUP	-2.744049	-2.543179	2.088755	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+FC3.1	FC1.1.ACGT	UNEXPECTED_MISMATCH	READGROUP	-4.148773	-3.986661	0.526835	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC1.2	FC3.1	UNEXPECTED_MISMATCH	READGROUP	-6.415825	0.19728	-6.212518	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+FC1.2	FC2.1	UNEXPECTED_MISMATCH	READGROUP	-12.738489	-6.446091	-7.580324	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+FC2.1	FC3.1	UNEXPECTED_MISMATCH	READGROUP	-2.744049	2.088755	-2.543179	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+FC2.1	FC1.2	UNEXPECTED_MISMATCH	READGROUP	-12.738489	-7.580324	-6.446091	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC1	2		lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC2.1	FC1.1.ACGT	UNEXPECTED_MISMATCH	READGROUP	-9.184267	-4.956745	-4.451777	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam
+FC1.1.ACGT	FC3.1	UNEXPECTED_MISMATCH	READGROUP	-4.148773	0.526835	-3.986661	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC3	1		libmix	P0	file:///tmp/bammetrics-golden-crosscheck/mix.bam
+FC1.1.ACGT	FC2.1	UNEXPECTED_MISMATCH	READGROUP	-9.184267	-4.451777	-4.956745	FC1	1	ACGT	lib0	P0	file:///tmp/bammetrics-golden-crosscheck/p0.bam	FC2	1		lib1	P1	file:///tmp/bammetrics-golden-crosscheck/p1.bam
+
+

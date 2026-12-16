@@ -1,0 +1,147 @@
+## argv
+chain
+tests/data/fingerprint/p1.bam
+-o
+OUT/c
++
+check-fingerprint
+--genotypes
+tests/data/fingerprint/people.vcf
+-H
+tests/data/fingerprint/map.haplotype_map.txt
++
+insert-size
+## exit
+0
+## stdout
+## stderr
+bammetrics chain: 2 steps finished, 3 files written
+## file c.fingerprinting_detail_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam SUMMARY_OUTPUT=OUT/c.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/c.fingerprinting_detail_metrics GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingDetailMetrics
+READ_GROUP	SAMPLE	SNP	SNP_ALLELES	CHROM	POSITION	EXPECTED_GENOTYPE	OBSERVED_GENOTYPE	LOD	OBS_A	OBS_B
+FC2.1	P1	rs1	Ta	chr1	2427	AA	AA	1.442851	0	7
+FC2.1	P1	rs2	Ga	chr1	10529	GG	GG	4.316087	14	0
+FC2.1	P1	rs4	Ga	chr1	18647	GG	GG	7.171933	22	0
+FC2.1	P1	rs8	Cg	chr1	30923	CG	CG	27.751252	18	9
+FC2.1	P1	rs12	Ct	chr1	35797	TT	TT	2.522214	0	11
+FC2.1	P1	rs14	Ga	chr1	50284	GG	GG	1.903744	7	0
+FC2.1	P1	rs15	Ca	chr1	57950	AC	AC	26.136669	12	8
+FC2.1	P1	rs18	Cg	chr1	62412	CG	CG	20.033965	6	9
+FC2.1	P1	rs20	Gt	chr1	75750	GT	GT	2.799293	1	5
+FC2.1	P1	rs21	Ag	chr1	89899	AA	AA	6.616152	20	0
+FC2.1	P1	rs24	Ga	chr1	96153	AG	AG	11.701714	11	4
+
+
+## file c.fingerprinting_summary_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CheckFingerprint INPUT=tests/data/fingerprint/p1.bam SUMMARY_OUTPUT=OUT/c.fingerprinting_summary_metrics DETAIL_OUTPUT=OUT/c.fingerprinting_detail_metrics GENOTYPES=tests/data/fingerprint/people.vcf HAPLOTYPE_MAP=tests/data/fingerprint/map.haplotype_map.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.FingerprintingSummaryMetrics
+READ_GROUP	SAMPLE	LL_EXPECTED_SAMPLE	LL_RANDOM_SAMPLE	LOD_EXPECTED_SAMPLE	HAPLOTYPES_WITH_GENOTYPES	HAPLOTYPES_CONFIDENTLY_CHECKED	HAPLOTYPES_CONFIDENTLY_MATCHING	HET_AS_HOM	HOM_AS_HET	HOM_AS_OTHER_HOM
+FC2.1	P1	-5.040697	-9.925535	4.884837	11	6	6	0	0	0
+
+
+## file c.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectInsertSizeMetrics INPUT=tests/data/fingerprint/p1.bam OUTPUT=OUT/c.insert_size_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.analysis.InsertSizeMetrics
+MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MAX_INSERT_SIZE	MEAN_INSERT_SIZE	STANDARD_DEVIATION	READ_PAIRS	PAIR_ORIENTATION	WIDTH_OF_10_PERCENT	WIDTH_OF_20_PERCENT	WIDTH_OF_30_PERCENT	WIDTH_OF_40_PERCENT	WIDTH_OF_50_PERCENT	WIDTH_OF_60_PERCENT	WIDTH_OF_70_PERCENT	WIDTH_OF_80_PERCENT	WIDTH_OF_90_PERCENT	WIDTH_OF_95_PERCENT	WIDTH_OF_99_PERCENT	SAMPLE	LIBRARY	READ_GROUP
+169.5	121	26.5	120	220	168.820652	29.986434	184	FR	11	19	31	43	53	63	73	85	97	99	103			
+
+## HISTOGRAM	java.lang.Integer
+insert_size	All_Reads.fr_count
+120	6
+121	7
+122	3
+123	1
+125	1
+126	1
+127	1
+128	1
+129	3
+130	3
+131	1
+133	1
+136	5
+137	2
+139	2
+140	1
+141	4
+142	4
+143	3
+144	2
+145	2
+147	4
+149	1
+150	1
+153	4
+155	1
+156	2
+157	1
+158	2
+159	2
+160	1
+161	1
+162	3
+163	2
+164	5
+165	1
+166	1
+167	2
+168	3
+169	1
+170	2
+171	1
+172	1
+173	2
+174	1
+175	4
+176	1
+177	3
+178	3
+179	3
+181	2
+182	1
+183	2
+184	2
+185	2
+186	1
+187	3
+188	3
+189	1
+190	2
+191	1
+192	3
+193	1
+194	2
+195	1
+197	3
+198	1
+199	1
+200	2
+201	6
+202	1
+203	1
+204	2
+205	2
+206	1
+207	2
+208	4
+211	1
+212	3
+214	4
+215	2
+216	1
+217	3
+220	4
+

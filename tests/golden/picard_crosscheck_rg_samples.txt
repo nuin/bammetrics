@@ -1,0 +1,16 @@
+## argv
+CrosscheckReadGroupFingerprints
+I=/tmp/bammetrics-golden-crosscheck/p0.bam
+I=/tmp/bammetrics-golden-crosscheck/p1.bam
+I=/tmp/bammetrics-golden-crosscheck/mix.bam
+H=tests/data/fingerprint/map.haplotype_map.txt
+CROSSCHECK_SAMPLES=true
+O=OUT/cc.txt
+## exit
+0
+## stdout
+## stderr
+## file cc.txt
+SAMPLE	P1	P0
+P1	5.6051	-9.0345
+P0	-9.0345	3.7062

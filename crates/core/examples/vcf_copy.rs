@@ -1,4 +1,5 @@
-//! Copy a VCF through the VCF writer: `vcf_copy IN OUT [--index] [--md5]`.
+//! Copy a VCF or BCF through the VCF writer: `vcf_copy IN OUT [--index]
+//! [--md5]`, a BCF when `OUT` ends in `.bcf`.
 //! The header and every record are written as htsjdk's `VCFWriter`
 //! writes them (`tests/concordance/test_vcf_writer.py` holds the copy to
 //! Picard's `VcfFormatConverter`).
@@ -6,6 +7,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use bammetrics_core::stage::variant::VcfLine;
 use bammetrics_core::vcf::VcfLines;
 use bammetrics_core::vcf_writer::{VcfOptions, VcfWriter};
 
@@ -25,8 +27,12 @@ fn main() -> ExitCode {
         let mut lines = VcfLines::open(Path::new(input))?;
         let mut writer = VcfWriter::create(Path::new(output), lines.header(), options)?;
         let mut line = String::new();
-        while lines.next_line(&mut line)? {
-            writer.write_line(&line)?;
+        let mut side = None;
+        while lines.next_line_with_side(&mut line, &mut side)? {
+            writer.write_record(&VcfLine {
+                text: line.clone(),
+                side: side.clone(),
+            })?;
         }
         writer.finish().map(|_| ())
     };

@@ -1,0 +1,13 @@
+## argv
+chain
+tests/data/vcf_writer/calls.vcf
+merge-vcfs
+-o
+OUT/r
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (merge-vcfs): MergeVcfs reads several VCFs and merges their records, and a chain hands on the records of one stream: it cannot be a step
+  run it on the VCF files: bammetrics merge-vcfs a.vcf.gz b.vcf.gz -o merged.vcf.gz
+  the steps: bammetrics chain --help

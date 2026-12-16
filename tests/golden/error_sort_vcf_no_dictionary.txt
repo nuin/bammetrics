@@ -1,0 +1,9 @@
+## argv
+SortVcf
+I=tests/data/vcf_sort/nocontigs.vcf
+O=OUT/sorted.vcf
+## exit
+1
+## stdout
+## stderr
+bammetrics: Sequence dictionary was missing or empty for the VCF: ROOT/tests/data/vcf_sort/nocontigs.vcf Please add a sequence dictionary to this VCF or specify SEQUENCE_DICTIONARY.

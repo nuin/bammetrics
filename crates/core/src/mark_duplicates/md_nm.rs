@@ -59,11 +59,46 @@ pub fn restore(record: &RawRecord, tags: &mut Tags, cache: &mut ContigCache) -> 
         return Ok(());
     };
     let reference = cache.contig(id)?;
+    add(record, tags, (need_md, need_nm), &bases, reference, 0)
+}
+
+/// [`restore`] over bases the caller holds: `reference` starts at 0-based
+/// position `start` of the record's contig (a whole contig at 0, a CRAM
+/// slice's embedded bases at the slice start). `suppress` is the `cF` tag's
+/// bits of htslib's `embed_ref=2` (1: no `MD`, 2: no `NM`), which
+/// `CRAMCompressionRecord.restoreBasesAndTags` reads. The caller decides
+/// whether reference bases are at hand; a record unmapped, without bases or
+/// with both tags gets nothing.
+pub(crate) fn restore_with(
+    record: &RawRecord,
+    tags: &mut Tags,
+    reference: &[u8],
+    start: usize,
+    suppress: u8,
+) -> Result<()> {
+    let need_md = tags.get(*b"MD").is_none() && suppress & 1 == 0;
+    let need_nm = tags.get(*b"NM").is_none() && suppress & 2 == 0;
+    let bases = record.bases();
+    if !(need_md || need_nm) || record.flags() & 0x4 != 0 || bases.is_empty() {
+        return Ok(());
+    }
+    add(record, tags, (need_md, need_nm), &bases, reference, start)
+}
+
+/// Compute and set the tags `need` names.
+fn add(
+    record: &RawRecord,
+    tags: &mut Tags,
+    (need_md, need_nm): (bool, bool),
+    bases: &[u8],
+    reference: &[u8],
+    start: usize,
+) -> Result<()> {
     // htsjdk's CRAM decoder rebuilds both on the CIGAR the CRAM holds, which
     // a BAM record over 65,535 operators keeps in its `CG` tag.
     let (md, nm) = match crate::bam_raw::long_cigar(record, tags)? {
-        Some(cigar) => compute(record, cigar.into_iter(), &bases, reference),
-        None => compute(record, record.cigar(), &bases, reference),
+        Some(cigar) => compute(record, cigar.into_iter(), bases, reference, start),
+        None => compute(record, record.cigar(), bases, reference, start),
     };
     if need_md {
         tags.set(*b"MD", TagValue::String(md));
@@ -79,13 +114,16 @@ fn compute(
     cigar: impl Iterator<Item = (u32, u8)>,
     bases: &[u8],
     reference: &[u8],
+    start: usize,
 ) -> (Vec<u8>, i64) {
     let mut md = Vec::new();
     let mut nm = 0i64;
     let mut run = 0u32;
     let mut active = true;
     let mut read = 0usize;
-    let mut position = usize::try_from(record.alignment_start() - 1).unwrap_or(0);
+    let mut position = usize::try_from(record.alignment_start() - 1)
+        .unwrap_or(0)
+        .saturating_sub(start);
     let flush = |md: &mut Vec<u8>, run: &mut u32| {
         md.extend_from_slice(run.to_string().as_bytes());
         *run = 0;
@@ -170,7 +208,7 @@ mod tests {
             b"",
         );
         let reference = b"ACGTACGTACGT";
-        let (md, nm) = compute(&record, record.cigar(), &record.bases(), reference);
+        let (md, nm) = compute(&record, record.cigar(), &record.bases(), reference, 0);
         // Aligned reference C G T, A C, deleted G T, then A C G, against
         // reads of A: 3 + 1 + 2 mismatches, 1 inserted and 2 deleted bases.
         assert_eq!(String::from_utf8(md).expect("ascii"), "0C0G0T1C0^GT1C0G0");
@@ -181,7 +219,7 @@ mod tests {
     fn an_insertion_at_the_contig_end_adds_nothing() {
         // 4M2I2M at position 1 of ACGT: the insertion starts at the end.
         let record = build("r", 0, 0, 0, &[(4, 0), (2, 1), (2, 0)], &[30; 8], b"");
-        let (md, nm) = compute(&record, record.cigar(), &record.bases(), b"ACGT");
+        let (md, nm) = compute(&record, record.cigar(), &record.bases(), b"ACGT", 0);
         assert_eq!(String::from_utf8(md).expect("ascii"), "1C0G0T0");
         assert_eq!(nm, 3);
     }
@@ -190,8 +228,32 @@ mod tests {
     fn md_holds_upper_case_reference_bases() {
         // 2M1D2M at position 1 of a soft-masked reference, reads of A.
         let record = build("r", 0, 0, 0, &[(2, 0), (1, 2), (2, 0)], &[30; 4], b"");
-        let (md, nm) = compute(&record, record.cigar(), &record.bases(), b"acgtn");
+        let (md, nm) = compute(&record, record.cigar(), &record.bases(), b"acgtn", 0);
         assert_eq!(String::from_utf8(md).expect("ascii"), "1C0^G0T0N0");
         assert_eq!(nm, 4);
+    }
+
+    #[test]
+    fn restore_with_reads_bases_from_their_start() {
+        // 4M at 1-based position 5, reads of A, against bases held from
+        // 0-based position 4: the record's bases A C G T.
+        let record = build("r", 0, 0, 4, &[(4, 0)], &[30; 4], b"");
+        let mut tags = Tags::default();
+        restore_with(&record, &mut tags, b"ACGTAC", 4, 0).expect("restored");
+        assert_eq!(
+            tags.get(*b"MD"),
+            Some(&TagValue::String(b"1C0G0T0".to_vec()))
+        );
+        assert_eq!(tags.get(*b"NM"), Some(&TagValue::Int(3)));
+        // The `cF` bits suppress each tag.
+        let mut tags = Tags::default();
+        restore_with(&record, &mut tags, b"ACGTAC", 4, 3).expect("nothing");
+        assert_eq!((tags.get(*b"MD"), tags.get(*b"NM")), (None, None));
+        let mut tags = Tags::default();
+        restore_with(&record, &mut tags, b"ACGTAC", 4, 1).expect("NM only");
+        assert_eq!(
+            (tags.get(*b"MD"), tags.get(*b"NM")),
+            (None, Some(&TagValue::Int(3)))
+        );
     }
 }

@@ -1,0 +1,16 @@
+## argv
+chain
+tests/data/fingerprint/p0.bam
+-o
+OUT/c
++
+calculate-fingerprint
+-H
+tests/data/fingerprint/map.haplotype_map.txt
+--input
+tests/data/fingerprint/p1.bam
+## exit
+2
+## stdout
+## stderr
+bammetrics chain: step 1 (calculate-fingerprint): --input belongs to the chain: give it before the first + (from --input)

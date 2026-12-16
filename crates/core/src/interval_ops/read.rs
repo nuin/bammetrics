@@ -117,15 +117,6 @@ pub(super) fn cut(mut message: String) -> String {
     message
 }
 
-/// `String.split("\t")`: trailing empty fields dropped.
-fn java_split_tab(line: &str) -> Vec<&str> {
-    let mut fields: Vec<&str> = line.split('\t').collect();
-    while fields.last().is_some_and(|f| f.is_empty()) {
-        fields.pop();
-    }
-    fields
-}
-
 fn parse_int(text: &str) -> std::result::Result<i32, String> {
     crate::java::parse_integer(text, 32)
         .map(|v| v as i32)
@@ -324,7 +315,7 @@ fn decode_record(
     if line.starts_with('@') || crate::java::trim(line).is_empty() {
         return Ok(None);
     }
-    let fields = java_split_tab(line);
+    let fields = crate::text_input::split_java_tab(line);
     let [contig, start, end, strand, name] = fields[..] else {
         return Err(format!(
             "Invalid interval record contains {} fields: {}",

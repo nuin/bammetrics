@@ -63,6 +63,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// The statistics of one reference of the header.
@@ -133,6 +134,30 @@ pub fn find_index(bam: &Path) -> Option<PathBuf> {
     look_for_index(bam).or_else(|| {
         let real = bam.canonicalize().ok()?;
         (real != bam).then(|| look_for_index(&real)).flatten()
+    })
+}
+
+/// [`find_index`], then for a CRAM the `.crai` names htsjdk's
+/// `SamFiles.findIndex` also tries (`x.cram.crai`, `x.crai`): whether
+/// `SamReader.hasIndex` is true for `path`. `BamIndexStats` keeps
+/// [`find_index`], which reads only a `.bai` or a `.csi`.
+pub fn find_any_index(path: &Path) -> Option<PathBuf> {
+    find_index(path).or_else(|| {
+        let crai = |file: &Path| {
+            let name = file.file_name()?.to_str()?;
+            let mut candidates = vec![format!("{name}.crai")];
+            if let Some(stem) = name.strip_suffix(".cram") {
+                candidates.push(format!("{stem}.crai"));
+            }
+            candidates
+                .into_iter()
+                .map(|candidate| file.with_file_name(candidate))
+                .find(|candidate| candidate.is_file())
+        };
+        crai(path).or_else(|| {
+            let real = path.canonicalize().ok()?;
+            (real != path).then(|| crai(&real)).flatten()
+        })
     })
 }
 

@@ -1,0 +1,12 @@
+## argv
+LiftoverVcf
+I=tests/data/liftover/calls.vcf
+O=OUT/lifted.vcf
+REJECT=OUT/lifted.vcf
+C=tests/data/liftover/chain.txt
+R=tests/data/liftover/tgt.fa
+## exit
+1
+## stdout
+## stderr
+bammetrics: OUTPUT and REJECT both write OUT/lifted.vcf (OUT/lifted.vcf): give each its own file

@@ -1,0 +1,3 @@
+ERROR::HEADER_TAG_NON_CONFORMING_VALUE:File <path>, Error parsing SAM header. @HD line has non-conforming GO tag value: bogus.. Line:
+@HD	VN:1.6	GO:bogus
+ERROR::INVALID_FLAG_PROPER_PAIR:Record 1, Read name r1, Proper pair flag should not be set for unpaired read.

@@ -1,0 +1,8 @@
+## argv
+ClusterCrosscheckMetrics
+I=tests/data/fingerprint/cluster_ties.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: ClusterCrosscheckMetrics needs OUTPUT: Picard 3.5.0 reads and clusters, then fails with a NullPointerException

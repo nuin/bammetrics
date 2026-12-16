@@ -1,0 +1,41 @@
+## argv
+sam-error
+tests/data/oxog.bam
+-R
+tests/data/validate_sam/w31/ref_100k.fa
+-o
+OUT/x
+--error-metrics
+null
+--error-metrics
+ERROR:PAIR_ORIENTATION
+--error-metrics
+OVERLAPPING_ERROR:READ_ORDINALITY
+## exit
+0
+## stdout
+## stderr
+## file x.error_by_pair_orientation
+## htsjdk.samtools.metrics.StringHeader
+# CollectSamErrorMetrics INPUT=tests/data/oxog.bam REFERENCE_SEQUENCE=tests/data/validate_sam/w31/ref_100k.fa ERROR_METRICS=null ERROR_METRICS=ERROR:PAIR_ORIENTATION ERROR_METRICS=OVERLAPPING_ERROR:READ_ORDINALITY OUTPUT=OUT/x
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.SamErrorMetric.BaseErrorMetric
+ERROR_BASES	Q_SCORE	COVARIATE	TOTAL_BASES
+80	18	F1R2	4927
+99	18	F2R1	6464
+
+
+## file x.overlapping_error_by_read_ordinality
+## htsjdk.samtools.metrics.StringHeader
+# CollectSamErrorMetrics INPUT=tests/data/oxog.bam REFERENCE_SEQUENCE=tests/data/validate_sam/w31/ref_100k.fa ERROR_METRICS=null ERROR_METRICS=ERROR:PAIR_ORIENTATION ERROR_METRICS=OVERLAPPING_ERROR:READ_ORDINALITY OUTPUT=OUT/x
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.sam.SamErrorMetric.OverlappingErrorMetric
+NUM_BASES_WITH_OVERLAPPING_READS	NUM_DISAGREES_WITH_REFERENCE_ONLY	DISAGREES_WITH_REFERENCE_ONLY_Q	NUM_DISAGREES_WITH_REF_AND_MATE	DISAGREES_WITH_REF_AND_MATE_ONLY_Q	NUM_THREE_WAYS_DISAGREEMENT	THREE_WAYS_DISAGREEMENT_ONLY_Q	COVARIATE	TOTAL_BASES
+184	0	53	1	23	0	53	FIRST	5683
+184	0	53	3	18	0	53	SECOND	5708
+
+

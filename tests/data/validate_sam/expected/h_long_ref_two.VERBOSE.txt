@@ -1,0 +1,1 @@
+WARNING::REF_SEQ_TOO_LONG_FOR_BAI:Reference sequences are too long for BAI indexing: SAMSequenceRecord(name=chr1,length=536870913,dict_index=0,assembly=b37,alternate_names=[]), SAMSequenceRecord(name=chr3,length=600000000,dict_index=2,assembly=null,alternate_names=[x, y])

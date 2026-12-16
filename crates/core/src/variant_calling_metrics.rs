@@ -467,6 +467,7 @@ pub const TOOL: Tool = Tool {
     ],
     run: run_tool,
     collector: None,
+    status: None,
 };
 
 /// `AccumulateVariantCallingMetrics` in the tool registry.
@@ -488,6 +489,7 @@ pub const ACCUMULATE_TOOL: Tool = Tool {
     ],
     run: run_accumulate,
     collector: None,
+    status: None,
 };
 
 #[derive(Clone, Debug)]
@@ -552,6 +554,7 @@ fn files(prefix: &Path, summary: &SummaryRow, details: &[DetailRow]) -> ToolOutp
                 MetricsOutput::from_rows(std::slice::from_ref(summary), None),
             ),
         ],
+        status: 0,
     }
 }
 
@@ -678,12 +681,11 @@ impl crate::stage::variant::VariantSink for CallingTap {
             if line.text.starts_with('#') {
                 continue;
             }
-            let vc = vcf::variant_from_line(&line.text, self.samples).map_err(|message| {
-                Error::Intervals {
+            let vc = vcf::variant_from_stream_line(&line.text, line.side.as_deref(), self.samples)
+                .map_err(|message| Error::Intervals {
                     path: self.source.clone(),
                     message: format!("record {}: {message}", self.lines),
-                }
-            })?;
+                })?;
             self.calling.accept(&vc);
         }
         Ok(())
@@ -864,6 +866,7 @@ mod tests {
             gq,
             dp: -1,
             ad,
+            pl: None,
             filtered: false,
         }
     }
