@@ -1,0 +1,14 @@
+## argv
+IlluminaBasecallsToSam
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+L=1
+RS=25T8B25T
+O=OUT/out.sam
+RUN_BARCODE=run15
+SAMPLE_ALIAS=S1
+SEQUENCING_CENTER=BI
+## exit
+1
+## stdout
+## stderr
+bammetrics: BARCODE_PARAMS or LIBRARY_PARAMS is missing.  If READ_STRUCTURE contains a B (barcode) then either LIBRARY_PARAMS or BARCODE_PARAMS(deprecated) must be provided!

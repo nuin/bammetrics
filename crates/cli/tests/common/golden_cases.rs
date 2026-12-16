@@ -2538,6 +2538,30 @@ pub const BASECALLING_CASES: &[Case] = &[
     case!("error_basecalling_lane", "CollectIlluminaBasecallingMetrics", "B=tests/data/illumina/CollectIlluminaBasecallingMetrics/25T8B25T/Data/Intensities/BaseCalls", "L=3", "RS=25T8B25T", "O=OUT/m"),
 ];
 
+/// `IlluminaBasecallsToFastq` (wave W37): Picard face, verb, CASAVA 1.8,
+/// Illumina names, CBCL, and validation errors.
+#[rustfmt::skip]
+pub const BASECALLS_TO_FASTQ_CASES: &[Case] = &[
+    case!("picard_basecalls_to_fastq_casava", "IlluminaBasecallsToFastq", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "O=OUT/s", "RUN_BARCODE=run15", "MACHINE_NAME=M1", "FLOWCELL_BARCODE=FC1"),
+    case!("picard_basecalls_to_fastq_illumina", "IlluminaBasecallsToFastq", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "O=OUT/s", "RUN_BARCODE=run15", "READ_NAME_FORMAT=ILLUMINA", "TILE_LIMIT=1"),
+    case!("picard_basecalls_to_fastq_cbcl", "IlluminaBasecallsToFastq", "B=tests/data/illumina/151T8B8B151T_cbcl/Data/Intensities/BaseCalls", "L=1", "RS=151T8B8B151T", "O=OUT/s", "RUN_BARCODE=run15", "READ_NAME_FORMAT=ILLUMINA"),
+    case!("verb_illumina_basecalls_to_fastq", "illumina-basecalls-to-fastq", "tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "-o", "OUT/s", "--lane", "1", "--read-structure", "25T8B25T", "--run-barcode", "run15", "--read-name-format", "ILLUMINA", "--tile-limit", "1"),
+    case!("error_basecalls_to_fastq_no_machine", "IlluminaBasecallsToFastq", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "O=OUT/s", "RUN_BARCODE=run15"),
+    case!("error_basecalls_to_fastq_bad_tile", "IlluminaBasecallsToFastq", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "O=OUT/s", "RUN_BARCODE=run15", "READ_NAME_FORMAT=ILLUMINA", "FIRST_TILE=9999"),
+];
+
+/// `IlluminaBasecallsToSam` (wave W37): Picard face, verb, SAM/BAM, molecular
+/// indexes, and validation errors.
+#[rustfmt::skip]
+pub const BASECALLS_TO_SAM_CASES: &[Case] = &[
+    case!("picard_basecalls_to_sam", "IlluminaBasecallsToSam", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8S25T", "O=OUT/out.sam", "RUN_BARCODE=run15", "SAMPLE_ALIAS=S1", "SEQUENCING_CENTER=BI", "TILE_LIMIT=1"),
+    case!("picard_basecalls_to_sam_mol", "IlluminaBasecallsToSam", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=20T5S4M4M25T", "O=OUT/out.sam", "RUN_BARCODE=run15", "SAMPLE_ALIAS=S1", "SEQUENCING_CENTER=BI", "TILE_LIMIT=1"),
+    case!("picard_basecalls_to_sam_unsorted", "IlluminaBasecallsToSam", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8S25T", "O=OUT/out.sam", "RUN_BARCODE=run15", "SAMPLE_ALIAS=S1", "SEQUENCING_CENTER=BI", "SORT=false", "TILE_LIMIT=1"),
+    case!("verb_illumina_basecalls_to_sam", "illumina-basecalls-to-sam", "tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "-o", "OUT/out.sam", "--lane", "1", "--read-structure", "25T8S25T", "--run-barcode", "run15", "--sample-alias", "S1", "--sequencing-center", "BI", "--tile-limit", "1"),
+    case!("error_basecalls_to_sam_needs_params", "IlluminaBasecallsToSam", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8B25T", "O=OUT/out.sam", "RUN_BARCODE=run15", "SAMPLE_ALIAS=S1", "SEQUENCING_CENTER=BI"),
+    case!("error_basecalls_to_sam_bad_tile", "IlluminaBasecallsToSam", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8S25T", "O=OUT/out.sam", "RUN_BARCODE=run15", "SAMPLE_ALIAS=S1", "SEQUENCING_CENTER=BI", "FIRST_TILE=9999"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3469,6 +3493,8 @@ pub fn all_cases() -> Vec<&'static Case> {
         HISEQX_PF_FAIL_CASES,
         EXTRACT_BARCODES_CASES,
         BASECALLING_CASES,
+        BASECALLS_TO_FASTQ_CASES,
+        BASECALLS_TO_SAM_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

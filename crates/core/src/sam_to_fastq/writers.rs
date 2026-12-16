@@ -41,7 +41,7 @@ struct Slot {
 }
 
 /// The files of a run, by index.
-pub(super) struct Files {
+pub(crate) struct Files {
     slots: Vec<Slot>,
     level: u32,
     md5: bool,
@@ -68,7 +68,7 @@ fn key(path: &Path) -> PathBuf {
 }
 
 impl Files {
-    pub(super) fn new(level: u32, md5: bool) -> Self {
+    pub(crate) fn new(level: u32, md5: bool) -> Self {
         Self {
             slots: Vec::new(),
             level,
@@ -81,7 +81,7 @@ impl Files {
     /// Plan `path` for `role`. Two roles on one file are refused before any
     /// file is made: Picard opens two writers on it and the second
     /// truncates what the first wrote (docs/07).
-    pub(super) fn plan(&mut self, path: PathBuf, role: String) -> Result<usize> {
+    pub(crate) fn plan(&mut self, path: PathBuf, role: String) -> Result<usize> {
         let wanted = key(&path);
         if let Some(other) = self.slots.iter().find(|s| key(&s.path) == wanted) {
             return Err(Error::Usage(format!(
@@ -102,13 +102,13 @@ impl Files {
     }
 
     /// Every planned path, for the checks before the read.
-    pub(super) fn paths(&self) -> impl Iterator<Item = &Path> {
+    pub(crate) fn paths(&self) -> impl Iterator<Item = &Path> {
         self.slots.iter().map(|s| s.path.as_path())
     }
 
     /// Make the file of `slot` now: Picard creates it before the first
     /// record, so it exists, empty, after a run with none for it.
-    pub(super) fn open(&mut self, slot: usize) -> Result<()> {
+    pub(crate) fn open(&mut self, slot: usize) -> Result<()> {
         if !self.slots[slot]
             .writer
             .as_ref()
@@ -151,7 +151,7 @@ impl Files {
     }
 
     /// Write `record` to `slot`, making its file first when it is lazy.
-    pub(super) fn write(&mut self, slot: usize, record: &FastqRecord) -> Result<()> {
+    pub(crate) fn write(&mut self, slot: usize, record: &FastqRecord) -> Result<()> {
         self.open(slot)?;
         self.slots[slot]
             .writer
@@ -162,7 +162,7 @@ impl Files {
 
     /// Finish every file made and rename the set into place. Returns their
     /// paths, MD5 files included, in the order they were planned.
-    pub(super) fn finish(self) -> Result<Vec<PathBuf>> {
+    pub(crate) fn finish(self) -> Result<Vec<PathBuf>> {
         let mut staged = Vec::new();
         for slot in self.slots {
             if let Some(writer) = slot.writer {

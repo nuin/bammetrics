@@ -397,6 +397,8 @@ table.
 | `hi-seq-x-pf-fail` | CollectHiSeqXPfFailMetrics (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` required, `--prob-explicit-reads`, `--num-processors`, `--n-cycles`) | `PREFIX.pffail_summary_metrics`, and with `--prob-explicit-reads` above 0 `PREFIX.pffail_detailed_metrics`; exit 4 and no file when a tile fails while it is read |
 | `extract-illumina-barcodes` | ExtractIlluminaBarcodes (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` (repeatable) and `--read-structure` required; `--barcode` (repeatable) or `--barcode-file`; `--output-dir`, `--max-mismatches`, `--min-mismatch-delta`, `--max-no-calls`, `--minimum-base-quality`, `--compress-outputs`, `--num-processors`, `--distance-mode`) | the `BarcodeMetric` file and one `s_<lane>_<tile>_barcode.txt[.gz]` per tile in `--output-dir`; exit 4 and no file when a tile fails while it is read |
 | `illumina-basecalling` | CollectIlluminaBasecallingMetrics (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` and `--read-structure` required; `--input` (the barcode list), `--barcodes-dir`) | one `IlluminaBasecallingMetrics` row per barcode, then the lane row |
+| `illumina-basecalls-to-fastq` | IlluminaBasecallsToFastq (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane`, `--read-structure` and `--run-barcode` required; `-o` (`OUTPUT_PREFIX`) or `--multiplex-params`; `--machine-name`, `--flowcell-barcode`, `--read-name-format`, `--compress-outputs`, `--match-barcodes-inline`, `--trimming-quality`, `--adapters-to-check`) | `{prefix}.{n}.fastq[.gz]`, `.barcode_{n}` and `.index_{n}` per sample, plus optional `--metrics-file` |
+| `illumina-basecalls-to-sam` | IlluminaBasecallsToSam (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane`, `--read-structure` and `--run-barcode` required; `-o` (`OUTPUT`) with `--sample-alias` or `--library-params` / `--barcode-params`; `--sequencing-center`, `--match-barcodes-inline`, `--barcode-population-strategy`, `--include-barcode-quality`, `--process-single-tile`) | unaligned SAM, BAM or CRAM per sample, plus optional `--metrics-file` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -4150,6 +4152,34 @@ barcode and for the lane.
   refused. Exit 0 or 1.
 - Python `collect_illumina_basecalling_metrics("run/Data/Intensities/BaseCalls", 1,
   "25T8B25T", input="barcodeData.1", output="out/m")` returns the rows.
+- Not a chain step: it reads no BAM.
+
+### illumina-basecalls-to-fastq
+
+```bash
+bammetrics illumina-basecalls-to-fastq run/Data/Intensities/BaseCalls -o out/s --lane 1 --read-structure 25T8B25T --run-barcode run15 --machine-name M1 --flowcell-barcode FC1
+bammetrics IlluminaBasecallsToFastq B=run/Data/Intensities/BaseCalls L=1 RS=25T8B25T MULTIPLEX_PARAMS=mp.txt RUN_BARCODE=run15 READ_NAME_FORMAT=ILLUMINA MATCH_BARCODES_INLINE=true
+```
+
+Picard 3.5.0's `IlluminaBasecallsToFastq`: converts one or more lanes of an Illumina BaseCalls
+directory (BCL or CBCL) into FASTQ files per template, sample barcode and molecular index read.
+
+- Every file is planned before reading and staged through bounded-open-file writers, then committed
+  together; a failed run leaves no files.
+- Not a chain step: it reads no BAM.
+
+### illumina-basecalls-to-sam
+
+```bash
+bammetrics illumina-basecalls-to-sam run/Data/Intensities/BaseCalls -o out.bam --lane 1 --read-structure 25T8S25T --run-barcode run15 --sample-alias S1 --sequencing-center BI
+bammetrics IlluminaBasecallsToSam B=run/Data/Intensities/BaseCalls L=1 RS=25T8B25T LIBRARY_PARAMS=lp.txt RUN_BARCODE=run15 SEQUENCING_CENTER=BI MATCH_BARCODES_INLINE=true
+```
+
+Picard 3.5.0's `IlluminaBasecallsToSam`: converts one or more lanes of an Illumina BaseCalls
+directory (BCL or CBCL) into unaligned SAM, BAM or CRAM files with `@RG` headers, `XN`/`BC`/`QT`/
+`RX`/`QX` tags and `XT` adapter marks.
+
+- BAM and SAM outputs stream through bounded-open-file writers and commit atomically.
 - Not a chain step: it reads no BAM.
 
 ### report

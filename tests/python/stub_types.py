@@ -66,6 +66,12 @@ def forms(names: list[str]) -> None:
     assert_type(bm.collect_illumina_basecalling_metrics("run/Data/Intensities/BaseCalls", 1, "25T8B25T",
                                                         input="barcodeData.1", output="out/m"),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.illumina_basecalls_to_fastq("run/Data/Intensities/BaseCalls", [1], "25T8B25T", "run15",
+                                               output_prefix="out/s", read_name_format="ILLUMINA"),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.illumina_basecalls_to_sam("run/Data/Intensities/BaseCalls", [1], "25T8S25T", "run15",
+                                             output="out.bam", sample_alias="S1", sequencing_center="BI"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

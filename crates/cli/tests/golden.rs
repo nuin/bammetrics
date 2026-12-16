@@ -435,6 +435,16 @@ fn documented_basecalling_commands_on_the_fixtures() {
     check(BASECALLING_CASES);
 }
 
+#[test]
+fn documented_basecalls_to_fastq_commands_on_the_fixtures() {
+    check(BASECALLS_TO_FASTQ_CASES);
+}
+
+#[test]
+fn documented_basecalls_to_sam_commands_on_the_fixtures() {
+    check(BASECALLS_TO_SAM_CASES);
+}
+
 /// `make golden` runs this with `--features pdf` and the test below without.
 #[cfg(feature = "pdf")]
 #[test]
@@ -574,6 +584,8 @@ fn case_names_are_unique() {
         .chain(HISEQX_PF_FAIL_CASES)
         .chain(EXTRACT_BARCODES_CASES)
         .chain(BASECALLING_CASES)
+        .chain(BASECALLS_TO_FASTQ_CASES)
+        .chain(BASECALLS_TO_SAM_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

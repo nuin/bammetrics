@@ -1,0 +1,15 @@
+## argv
+IlluminaBasecallsToSam
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+L=1
+RS=25T8S25T
+O=OUT/out.sam
+RUN_BARCODE=run15
+SAMPLE_ALIAS=S1
+SEQUENCING_CENTER=BI
+FIRST_TILE=9999
+## exit
+1
+## stdout
+## stderr
+bammetrics: firstTile=9999, but that tile was not found.

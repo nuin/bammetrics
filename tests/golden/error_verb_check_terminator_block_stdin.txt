@@ -2,7 +2,7 @@
 check-terminator-block
 -
 ## exit
-2
+1
 ## stdout
 ## stderr
-bammetrics check-terminator-block: INPUT /dev/stdin is not a regular file: CheckTerminatorBlock reads the last bytes of a file, and a pipe or a device has none to seek to
+bammetrics check-terminator-block: Cannot read non-existent file: file:///dev/stdin

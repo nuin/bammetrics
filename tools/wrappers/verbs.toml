@@ -19,6 +19,8 @@ check-illumina-directory = "reads an Illumina run folder; no directory input rol
 hi-seq-x-pf-fail = "reads an Illumina run folder; no directory input role"
 extract-illumina-barcodes = "reads an Illumina run folder; no directory input role"
 illumina-basecalling = "reads an Illumina run folder; no directory input role"
+illumina-basecalls-to-fastq = "reads an Illumina run folder; no directory input role"
+illumina-basecalls-to-sam = "reads an Illumina run folder; no directory input role"
 
 [input_roles]
 ALT_NAMES = "text"

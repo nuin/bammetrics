@@ -31,6 +31,7 @@
 
 pub mod barcode_file;
 pub mod barcode_params;
+pub mod basecalls_converter;
 pub mod bcl;
 pub mod bytes;
 pub mod cbcl;

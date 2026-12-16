@@ -86,6 +86,8 @@ pub mod histogram;
 pub mod hs_metrics;
 pub mod illumina;
 pub mod illumina_basecalling_metrics;
+pub mod illumina_basecalls_to_fastq;
+pub mod illumina_basecalls_to_sam;
 pub mod illumina_lane_metrics;
 pub mod independent_replicate;
 pub mod index_depth;

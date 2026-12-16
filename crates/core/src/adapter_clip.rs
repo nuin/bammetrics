@@ -320,6 +320,17 @@ pub struct MarkerOptions {
     pub keep: i32,
 }
 
+/// Default options of `new AdapterMarker(AdapterPair...)`.
+pub const DEFAULT_MARKER_OPTIONS: MarkerOptions = MarkerOptions {
+    adapter_length: DEFAULT_ADAPTER_LENGTH,
+    min_match_se: MIN_MATCH_BASES,
+    min_match_pe: MIN_MATCH_PE_BASES,
+    max_error_se: MAX_ERROR_RATE,
+    max_error_pe: MAX_PE_ERROR_RATE,
+    prune_after: DEFAULT_PRUNE_AFTER,
+    keep: DEFAULT_NUM_ADAPTERS_TO_KEEP,
+};
+
 /// `AdapterMarker`: truncated pairs, the tally before the threshold, the kept
 /// pairs after it.
 #[derive(Debug)]
@@ -424,6 +435,39 @@ impl AdapterMarker {
             &self.adapters,
         )?;
         self.tally(pair).then_some(value)
+    }
+
+    /// `AdapterMarker.findAdapterPairAndIndexForSingleRead(read, templateIndex)`:
+    /// 0-based trim index for template read 1 (3' adapter) or 2 (5' adapter in
+    /// read order), tallying without retroactive pruning (`fixAlreadySeenReads = false`).
+    pub fn mark_single_indexed(
+        &mut self,
+        bases: &[u8],
+        template_index: usize,
+    ) -> Result<Option<usize>> {
+        self.dropped = false;
+        let mut found = None;
+        for (i, pair) in self.adapters.iter().enumerate() {
+            let adapter = match template_index {
+                1 => &pair.three_prime,
+                2 => &pair.five_prime_read_order,
+                _ => return Err(Error::Metric("Read template index must be 1 or 2".into())),
+            };
+            if let Some(index) = find_index_of_clip_sequence(
+                bases,
+                adapter,
+                self.opts.min_match_se,
+                self.opts.max_error_se,
+            ) {
+                found = Some((i, index));
+                break;
+            }
+        }
+        if let Some((pair, index)) = found {
+            let _ = self.tally(pair);
+            return Ok(Some(index));
+        }
+        Ok(None)
     }
 
     /// `adapterTrimIlluminaPairedReads` with the tally: the final `XT` of read 1 and

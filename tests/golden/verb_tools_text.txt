@@ -128,6 +128,8 @@ check-illumina-directory                           CheckIlluminaDirectory
 hi-seq-x-pf-fail                                   CollectHiSeqXPfFailMetrics
 extract-illumina-barcodes                          ExtractIlluminaBarcodes
 illumina-basecalling                               CollectIlluminaBasecallingMetrics
+illumina-basecalls-to-fastq                        IlluminaBasecallsToFastq
+illumina-basecalls-to-sam                          IlluminaBasecallsToSam
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

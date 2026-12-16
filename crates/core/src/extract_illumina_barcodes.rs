@@ -150,7 +150,7 @@ pub struct Counts {
 
 impl Counts {
     /// `updateMetrics` for a matched read.
-    fn add_match(&mut self, mismatches: i32, pf: bool) {
+    pub(crate) fn add_match(&mut self, mismatches: i32, pf: bool) {
         self.reads += 1;
         self.pf_reads += i64::from(pf);
         if mismatches == 0 {
@@ -163,7 +163,7 @@ impl Counts {
     }
 
     /// `BarcodeMetric.merge`, `times` times.
-    fn merge(&mut self, other: &Counts, times: i64) {
+    pub(crate) fn merge(&mut self, other: &Counts, times: i64) {
         self.reads = self.reads.wrapping_add(other.reads.wrapping_mul(times));
         self.pf_reads = self
             .pf_reads
@@ -219,7 +219,7 @@ pub struct Row {
 }
 
 impl Row {
-    fn new(barcode: &Barcode, counts: Counts) -> Self {
+    pub(crate) fn new(barcode: &Barcode, counts: Counts) -> Self {
         Self {
             barcode: barcode.display.clone(),
             barcode_without_delimiter: barcode.without_delimiter(),
@@ -353,25 +353,25 @@ pub struct Options {
     pub num_processors: i32,
 }
 
-fn int(name: &str, text: &str) -> Result<i32> {
+pub(crate) fn int(name: &str, text: &str) -> Result<i32> {
     crate::java::parse_integer(text, 32)
         .map(|v| v as i32)
         .map_err(|_| Error::Usage(format!("{name}={text}: not an integer")))
 }
 
-fn int_or(inv: &Invocation, name: &str, default: i32) -> Result<i32> {
+pub(crate) fn int_or(inv: &Invocation, name: &str, default: i32) -> Result<i32> {
     inv.get(name).map_or(Ok(default), |v| int(name, v))
 }
 
 /// An option given with a value other than `null`.
-fn given(inv: &Invocation, name: &str) -> bool {
+pub(crate) fn given(inv: &Invocation, name: &str) -> bool {
     inv.given
         .iter()
         .any(|(key, value)| *key == name && value != "null")
 }
 
 /// The lengths of the B reads.
-fn barcode_lengths(rs: &ReadStructure) -> Vec<usize> {
+pub(crate) fn barcode_lengths(rs: &ReadStructure) -> Vec<usize> {
     rs.descriptors
         .iter()
         .filter(|&&(_, kind)| kind == Kind::Barcode)
@@ -438,7 +438,7 @@ fn barcodes_from_values(
 }
 
 /// The barcodes of `BARCODE_FILE` (`parseInputFile`).
-fn barcodes_from_file(
+pub(crate) fn barcodes_from_file(
     path: &Path,
     lengths: &[usize],
     messages: &mut Vec<String>,
@@ -554,28 +554,34 @@ impl Options {
     /// The pool size of `doWork`: 0 is the available cores, a negative
     /// value the cores less that many; `ThreadPoolExecutor`'s texts below 1.
     fn pool_size(&self) -> Result<usize> {
-        let cores = std::thread::available_parallelism().map_or(1, usize::from) as i64;
-        let size = match self.num_processors {
-            0 => cores,
-            n if n < 0 => cores + i64::from(n),
-            n => i64::from(n),
-        };
-        if size < 0 {
-            return Err(named(
-                "IllegalArgumentException: corePoolSize must be non-negative",
-            ));
-        }
-        if size == 0 {
-            return Err(named(
-                "IllegalArgumentException: maximumPoolSize must be positive",
-            ));
-        }
-        Ok(usize::try_from(size).unwrap_or(usize::MAX))
+        pool_size_of(self.num_processors)
     }
 }
 
+/// `NUM_PROCESSORS` to thread pool size: 0 is the available cores, negative
+/// is cores plus `num_processors`, below 1 gives `ThreadPoolExecutor`'s texts.
+pub(crate) fn pool_size_of(num_processors: i32) -> Result<usize> {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from) as i64;
+    let size = match num_processors {
+        0 => cores,
+        n if n < 0 => cores + i64::from(n),
+        n => i64::from(n),
+    };
+    if size < 0 {
+        return Err(named(
+            "IllegalArgumentException: corePoolSize must be non-negative",
+        ));
+    }
+    if size == 0 {
+        return Err(named(
+            "IllegalArgumentException: maximumPoolSize must be positive",
+        ));
+    }
+    Ok(usize::try_from(size).unwrap_or(usize::MAX))
+}
+
 /// htsjdk `IOUtil.assertDirectoryIsWritable`.
-fn assert_directory_is_writable(dir: &Path) -> Result<()> {
+pub(crate) fn assert_directory_is_writable(dir: &Path) -> Result<()> {
     use std::os::unix::ffi::OsStrExt;
     let message = if !dir.exists() {
         "Directory does not exist"

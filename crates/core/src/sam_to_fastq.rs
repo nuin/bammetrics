@@ -61,7 +61,7 @@ mod clip;
 pub mod tags;
 #[cfg(test)]
 mod tests;
-mod writers;
+pub(crate) mod writers;
 
 pub use tags::{WITH_TAGS_TOOL, WithTagsOptions, tag_paths};
 use writers::Files;

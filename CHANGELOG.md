@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.54.0
+
+Wave W37: basecalls converters (`crates/core/src/illumina/basecalls_converter.rs`) and `IlluminaBasecallsToFastq` and `IlluminaBasecallsToSam`, registry tools 123 and 124. 124 tools (116 of 121 Picard tools; 5 remaining). Decisions D743 to D748 in docs/07.
+
+### Added
+
+- `IlluminaBasecallsToFastq` is registry tool 123 (tier A). Converts one or more lanes of an Illumina `BaseCalls` directory (BCL with optional EAMSS or CBCL) into per-read FASTQ files (`{prefix}.{n}.fastq[.gz]`, `.barcode_{n}`, `.index_{n}`) with CASAVA 1.8 or Illumina read names, quality trimming (`TRIMMING_QUALITY`, `MIN_TRIMMED_LENGTH`), single-read adapter trimming (`ADAPTERS_TO_CHECK`, `FIVE_PRIME_ADAPTER`/`THREE_PRIME_ADAPTER`), per-tile read-name sorting (`SORT=true`), `MULTIPLEX_PARAMS` demultiplexing, optional `MATCH_BARCODES_INLINE=true` with `METRICS_FILE`, and `CREATE_MD5_FILE`. Bounded open files via `sam_to_fastq::writers::Files` and atomic commit. Verb `illumina-basecalls-to-fastq`, Python `illumina_basecalls_to_fastq`.
+- `IlluminaBasecallsToSam` is registry tool 124 (tier A). Converts one or more lanes of an Illumina `BaseCalls` directory (BCL or CBCL) into unaligned SAM, BAM or CRAM files for `OUTPUT` or demultiplexed via `LIBRARY_PARAMS`/`BARCODE_PARAMS`, with `@RG` headers (`PU`, `PL`, `CN`, `DT`, optional `BC`, extra 2-letter RG columns), `SolexaNoiseFilter` (`XN:i:1`), `BC`/`QT` (`ORPHANS_ONLY`, `INEXACT_MATCH`, `ALWAYS`), `RX`/`QX` and `TAG_PER_MOLECULAR_INDEX`, `AdapterMarker` (`XT:i:`), `PROCESS_SINGLE_TILE`, and optional `MATCH_BARCODES_INLINE=true` with `METRICS_FILE`. Bounded open files via `split_sam::Fanout` and atomic commit. Verb `illumina-basecalls-to-sam`, Python `illumina_basecalls_to_sam`.
+- Shared engine `crates/core/src/illumina/basecalls_converter.rs` (`BasecallsPlan`, `ReadNameEncoder`, `InlineMatcher`, `find_quality_trim_point`, `is_solexa_noise`), `provider::Factory::apply_eamss(bool)` and `adapter_clip::AdapterMarker::mark_single_indexed`.
+- Neither tool is a chain step (`chain_positions.rs` 69 steps, 55 refusals). Both verbs excluded from wrappers (116 of 124 wrapped); `integrations/tools.json`, Python stubs, R bindings and workflow wrappers regenerated.
+- Concordance against Picard 3.5.0: `test_illumina_basecalls_to_fastq.py` (20 tests) and `test_illumina_basecalls_to_sam.py` (17 tests) — 37/37 passed byte-for-byte (gzip inflated) across BCL, CBCL, dual barcodes, inline matching, trimming, adapter marking, and error parity.
+- Golden `BASECALLS_TO_FASTQ_CASES` (6) and `BASECALLS_TO_SAM_CASES` (6); memgate rows `illumina-basecalls-to-fastq fixture` and `illumina-basecalls-to-sam fixture`; 96-barcode bounded-FD unit tests for both tools.
+
 ## 0.53.0
 
 Wave W36: the barcode matcher (`crates/core/src/illumina/matcher.rs`) and `ExtractIlluminaBarcodes` and `CollectIlluminaBasecallingMetrics`, registry tools 121 and 122. 122 tools. Decisions D692 to D742 in docs/07.
