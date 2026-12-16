@@ -3245,6 +3245,7 @@ def report(
     date: str | None = None,
     pdf: bool = False,
     pdf_only: bool = False,
+    cohort: bool = False,
     pdf_font: _Path | None = None,
     page_size: Literal["a4", "letter"] | None = None,
 ) -> list[str]:

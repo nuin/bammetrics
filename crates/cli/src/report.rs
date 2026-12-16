@@ -61,6 +61,11 @@ pub struct ReportArgs {
     /// no index.html.
     #[arg(long)]
     pub pdf_only: bool,
+    /// Write a single stateless cohort report (OUT/cohort.html, and OUT/cohort.pdf
+    /// with --pdf or --pdf-only) over the explicit directories passed in, with
+    /// strip plots, MAD outliers, heat table, and non-passing sample details.
+    #[arg(long)]
+    pub cohort: bool,
     #[command(flatten)]
     pub pdf_options: PdfArgs,
 }
@@ -142,7 +147,7 @@ pub fn run(args: ReportArgs) -> Result<u8> {
             &written.samples,
             &written.out,
             written.files.len(),
-            !args.pdf_only
+            !args.pdf_only && !args.cohort
         )
     );
     Ok(0)
@@ -218,6 +223,48 @@ fn write_samples(
         .iter()
         .map(|sample| evaluate(preset, &sample.inputs, Some(&sample.name)))
         .collect();
+    if args.cohort {
+        let cohort_samples: Vec<bammetrics_report::CohortSample<'_>> = samples
+            .iter()
+            .zip(&verdicts)
+            .map(|(s, v)| bammetrics_report::CohortSample {
+                verdict: v,
+                inputs: &s.inputs,
+            })
+            .collect();
+        let cohort_pdf = match pdf {
+            Some(pdf) => Some(pdf.render_cohort(&cohort_samples, &date, args.all_plots)?),
+            None => None,
+        };
+        let mut files = Vec::with_capacity(2);
+        if html {
+            let page = bammetrics_report::render_cohort(&cohort_samples, &options);
+            let cohort_file = out.join("cohort.html");
+            write_atomic(&cohort_file, &page)?;
+            files.push(cohort_file);
+        }
+        if let (Some(pdf), Some(bytes)) = (pdf, cohort_pdf) {
+            let pdf_file = out.join("cohort.pdf");
+            let all_inputs: Vec<_> = samples
+                .iter()
+                .flat_map(|s| s.inputs.iter().cloned())
+                .collect();
+            pdf.save(&pdf_file, &bytes, &all_inputs)?;
+            files.push(pdf_file);
+        }
+        let summaries = verdicts
+            .into_iter()
+            .map(|v| {
+                let href = format!(
+                    "cohort.html#detail-{}",
+                    bammetrics_report::index::safe_stem(&v.sample)
+                );
+                SampleSummary::new(v, href)
+            })
+            .collect();
+        return Ok((out, files, summaries));
+    }
+
     // Every PDF is rendered before the first file is written: a sample name
     // the fonts cannot set fails the run with nothing written.
     let pdfs = match pdf {

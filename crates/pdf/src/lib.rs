@@ -23,12 +23,16 @@ use std::fmt;
 use std::path::PathBuf;
 
 #[cfg(feature = "pdf")]
+mod cohort;
+#[cfg(feature = "pdf")]
 mod content;
 #[cfg(feature = "pdf")]
 mod fonts;
 #[cfg(feature = "pdf")]
 mod layout;
 
+#[cfg(feature = "pdf")]
+pub use cohort::render_cohort;
 #[cfg(feature = "pdf")]
 pub use fonts::{FONT_LIMIT, read_font, validate};
 

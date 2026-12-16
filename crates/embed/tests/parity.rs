@@ -123,7 +123,7 @@ fn fresh(name: &str, side: &str) -> PathBuf {
 /// What one side did: exit code, standard output, written files.
 fn text(code: i32, stdout: &str, dir: &std::path::Path, case: &Case) -> String {
     let out = dir.to_str().expect("utf-8 temp dir");
-    let stdout = if case.argv.first() == Some(&"qc") {
+    let stdout = if matches!(case.argv.first().copied(), Some("qc" | "report")) {
         ""
     } else {
         stdout

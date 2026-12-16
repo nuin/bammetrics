@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.5.0
+
+Wave W45: stateless cohort HTML and PDF reports (`bammetrics report DIR... --cohort [--pdf | --pdf-only]`).
+
+### Added
+
+- `crates/report/src/cohort.rs` (`render_cohort`): self-contained stateless cohort HTML report built solely from explicit input directories with inline SVG strip plots per key metric, MAD outlier detection (> 3 robust SD), worst-first sample-by-rule heat table, and inline detail fragments for non-passing samples only (< 1.5 MB verified on 100 synthetic samples).
+- `crates/pdf/src/cohort.rs` (`render_cohort`, behind `--features pdf`): tagged PDF/UA-1 cohort report with page 1 sorted index, page 2 vector strip plots and MAD outliers, dedicated section per non-passing sample, and PDF outline bookmarks per sample.
+- CLI `--cohort` flag on `bammetrics report` (and `cohort: bool = False` in `bammetrics.pyi`), plus end-to-end 100-sample HTML/PDF verification (`tests/concordance/test_cohort_report.py`).
+
 ## 1.4.0
 
 Wave W44: pairwise relatedness (`CollectRelatednessMetrics`, verb `relatedness`, registry tool 135) and cfDNA fragmentomics (`CollectFragmentMetrics`, verb `fragment`, registry tool 136). **136 tools total** (121 Picard 3.5.0 tools + 15 beyond-Picard analyses).

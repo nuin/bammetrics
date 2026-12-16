@@ -3143,3 +3143,13 @@ nothing here is best effort.
   orientation (reverse-complementing the last 4 bases of reverse-strand BAM records) without
   requiring a reference FASTA. Normalized Shannon entropy (`END_MOTIF_ENTROPY`) is `H / log2(256)`
   in `[0, 1]`. `CollectFragmentMetrics` runs as a single-pass chain tap.
+
+## Stateless cohort report (wave W45)
+
+- **Stateless boundary (docs/05 section 4.9 / Q7)**: `bammetrics report DIR... --cohort` renders
+  `OUT/cohort.html` (and `OUT/cohort.pdf` with `--pdf` / `--pdf-only`) strictly from the explicit
+  directories passed on the command line — no database, no run history, no external scripts.
+- **Size and layout budgets**: Cohort HTML includes inline detail fragments only for non-passing
+  samples so 100-sample reports stay well under 1.5 MB; cohort PDF places the sorted index on page
+  1, vector strip plots and MAD outliers on page 2, one section per non-passing sample, and PDF
+  outline bookmarks per sample.

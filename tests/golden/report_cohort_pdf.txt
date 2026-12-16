@@ -1,0 +1,20 @@
+## argv
+report
+tests/data/picard
+-o
+OUT
+--cohort
+--pdf
+--date
+2026-01-02 03:04:05 UTC
+## exit
+0
+## stdout
+1 sample, preset generic v1 (6dd89e), bammetrics 1.5.0
+PASS        NA12878  6 pass
+wrote 2 files to OUT
+## stderr
+## file cohort.html
+<page not recorded>
+## file cohort.pdf
+<pdf not recorded: 2 pages, 23678 bytes>
