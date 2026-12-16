@@ -56,10 +56,12 @@ pub struct Factory {
     tiles: Vec<i32>,
     cycles: Vec<u32>,
     lengths: Vec<u32>,
+    output_descriptors: Vec<(u32, super::read_structure::Kind)>,
     files: Mutex<LaneFiles>,
     cbcl: Mutex<Option<bool>>,
     cbcl_lane: Mutex<Option<Arc<CbclLane>>>,
     read_cbcl_barcodes: bool,
+    apply_eamss: bool,
 }
 
 /// `sortCbcls` of a lane: per surface, the CBCL file of each cycle.
@@ -157,6 +159,7 @@ impl TileSource {
                         k: 0,
                         basecalls: factory.basecalls.clone(),
                         lane: factory.lane,
+                        apply_eamss: factory.apply_eamss,
                         done: false,
                     })),
                     cluster,
@@ -247,6 +250,7 @@ struct BclState {
     k: usize,
     basecalls: String,
     lane: i32,
+    apply_eamss: bool,
     done: bool,
 }
 
@@ -304,11 +308,13 @@ fn next_bcl(
         };
         match next {
             Some(mut cluster) => {
-                let mut start = 0;
-                for pair in out.bounds.windows(2) {
-                    let end = start + (pair[1] - pair[0]);
-                    eamss_in_place(&cluster.bases[start..end], &mut cluster.quals[start..end]);
-                    start = end;
+                if state.apply_eamss {
+                    let mut start = 0;
+                    for pair in out.bounds.windows(2) {
+                        let end = start + (pair[1] - pair[0]);
+                        eamss_in_place(&cluster.bases[start..end], &mut cluster.quals[start..end]);
+                        start = end;
+                    }
                 }
                 out.bases = std::mem::take(&mut cluster.bases);
                 out.quals = std::mem::take(&mut cluster.quals);
@@ -459,10 +465,12 @@ impl Factory {
             tiles,
             cycles: rs.output_cycles(),
             lengths: rs.output_lengths(),
+            output_descriptors: rs.output_descriptors(),
             files: Mutex::new(files),
             cbcl: Mutex::new(None),
             cbcl_lane: Mutex::new(None),
             read_cbcl_barcodes: false,
+            apply_eamss: true,
         })
     }
 
@@ -472,6 +480,18 @@ impl Factory {
     pub fn read_cbcl_barcodes(mut self, read: bool) -> Self {
         self.read_cbcl_barcodes = read;
         self
+    }
+
+    /// Whether a BCL tile runs Picard's EAMSS quality filter on each output
+    /// read (default true; CBCL never runs EAMSS).
+    pub fn apply_eamss(mut self, apply: bool) -> Self {
+        self.apply_eamss = apply;
+        self
+    }
+
+    /// The non-skip descriptors (`getOutputReadStructure`).
+    pub fn output_descriptors(&self) -> &[(u32, super::read_structure::Kind)] {
+        &self.output_descriptors
     }
 
     /// `getAvailableTiles`, in `TILE_NUMBER_COMPARATOR` order.

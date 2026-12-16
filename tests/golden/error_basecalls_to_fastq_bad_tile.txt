@@ -1,0 +1,14 @@
+## argv
+IlluminaBasecallsToFastq
+B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls
+L=1
+RS=25T8B25T
+O=OUT/s
+RUN_BARCODE=run15
+READ_NAME_FORMAT=ILLUMINA
+FIRST_TILE=9999
+## exit
+1
+## stdout
+## stderr
+bammetrics: firstTile=9999, but that tile was not found.

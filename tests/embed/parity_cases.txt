@@ -1,4 +1,4 @@
-# 1048 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# 1058 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
 # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
@@ -162,6 +162,10 @@ error_bam_to_bfq_reads_to_align
 error_basecalling_lane
 error_basecalling_no_barcode_files
 error_basecalling_no_barcode_name
+error_basecalls_to_fastq_bad_tile
+error_basecalls_to_fastq_no_machine
+error_basecalls_to_sam_bad_tile
+error_basecalls_to_sam_needs_params
 error_build_bam_index_assume_sorted
 error_build_bam_index_queryname
 error_calculate_fingerprint_bad_by
@@ -650,6 +654,12 @@ picard_basecalling_barcode_txt
 picard_basecalling_barcodes_dir
 picard_basecalling_cbcl
 picard_basecalling_no_input
+picard_basecalls_to_fastq_casava
+picard_basecalls_to_fastq_cbcl
+picard_basecalls_to_fastq_illumina
+picard_basecalls_to_sam
+picard_basecalls_to_sam_mol
+picard_basecalls_to_sam_unsorted
 picard_bed_to_interval_list
 picard_bed_to_interval_list_cram
 picard_bed_to_interval_list_gzip

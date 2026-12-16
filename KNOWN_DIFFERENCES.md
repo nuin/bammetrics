@@ -3038,3 +3038,21 @@ nothing here is best effort.
 
 - Both verbs are excluded from the generated wrappers (no `directory` input role); 116 of the 122
   tools are wrapped (D714). Owner question 7.
+
+## Illumina basecalls converters (wave W37)
+
+- **Atomic outputs**: Every output FASTQ, SAM, BAM and CRAM file is staged under a temporary name
+  and committed as one set after the last tile; a failed run leaves no partial files, where Picard
+  leaves every file it opened (D747).
+- **Bounded open files**: At most 64 output files are held open at once (`sam_to_fastq::writers::Files`
+  and `split_sam::Fanout`); compressed FASTQ files reopened after suspension hold multiple gzip
+  members, byte-identical to Picard after decompression (D747).
+- **`CREATE_MD5_FILE` on `IlluminaBasecallsToFastq`**: Picard's `ClusterToFastqWriter` inspects
+  `Defaults.CREATE_MD5` rather than `CREATE_MD5_FILE`; bammetrics honors `CREATE_MD5_FILE` directly
+  and writes valid `.md5` digests alongside every output FASTQ (D746).
+- **Inline `METRICS_FILE` no-match row**: Picard 3.5.0's `BarcodeExtractor` constructor discards
+  the caller's `noMatchMetric` reference, leaving the no-match row at 0 counts in `METRICS_FILE`;
+  bammetrics reproduces this for byte-equal output (D745).
+- **No INFO/WARN progress log lines**: `bammetrics` omits Picard's per-tile executor progress logs.
+- **Wrappers**: Both verbs are excluded from the generated wrappers (no `directory` input role);
+  116 of the 124 tools are wrapped (D747).

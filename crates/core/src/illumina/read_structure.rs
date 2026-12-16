@@ -155,6 +155,38 @@ impl ReadStructure {
         }
         Ok(())
     }
+
+    /// Non-skip descriptors in declaration order (`getOutputReadStructure`).
+    pub fn output_descriptors(&self) -> Vec<(u32, Kind)> {
+        self.descriptors
+            .iter()
+            .copied()
+            .filter(|&(_, kind)| kind != Kind::Skip)
+            .collect()
+    }
+
+    /// `hasSampleBarcode`: at least one `B` descriptor.
+    pub fn has_sample_barcode(&self) -> bool {
+        self.descriptors
+            .iter()
+            .any(|&(_, kind)| kind == Kind::Barcode)
+    }
+
+    /// Count of descriptors of `kind`.
+    pub fn count(&self, kind: Kind) -> usize {
+        self.descriptors.iter().filter(|&&(_, k)| k == kind).count()
+    }
+
+    /// 0-based indices of `kind` among the non-skip (output) reads.
+    pub fn output_indices(&self, kind: Kind) -> Vec<usize> {
+        self.descriptors
+            .iter()
+            .filter(|&&(_, k)| k != Kind::Skip)
+            .enumerate()
+            .filter(|(_, (_, k))| *k == kind)
+            .map(|(i, _)| i)
+            .collect()
+    }
 }
 
 impl std::fmt::Display for ReadStructure {

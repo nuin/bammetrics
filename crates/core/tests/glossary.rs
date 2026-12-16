@@ -55,6 +55,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes FASTQ files: no metrics file, no row, no column",
     ),
     (
+        "IlluminaBasecallsToFastq",
+        "writes FASTQ files; optional METRICS_FILE reuses ExtractIlluminaBarcodes BarcodeMetric",
+    ),
+    (
+        "IlluminaBasecallsToSam",
+        "writes SAM, BAM or CRAM files; optional METRICS_FILE reuses ExtractIlluminaBarcodes BarcodeMetric",
+    ),
+    (
         "SamToFastqWithTags",
         "writes FASTQ files: no metrics file, no row, no column",
     ),

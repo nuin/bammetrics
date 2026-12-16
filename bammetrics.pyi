@@ -2765,6 +2765,107 @@ def collect_illumina_basecalling_metrics(
     SDs; writes OUTPUT (one IlluminaBasecallingMetrics row per barcode, then the lane
     row) and returns the rows."""
 
+def illumina_basecalls_to_fastq(
+    basecalls_dir: _Path,
+    lane: int | Sequence[int],
+    read_structure: str,
+    run_barcode: str,
+    *,
+    barcodes_dir: _Path | None = None,
+    output_prefix: _Path | None = None,
+    multiplex_params: _Path | None = None,
+    machine_name: str | None = None,
+    flowcell_barcode: str | None = None,
+    read_name_format: str | None = None,
+    compress_outputs: bool | None = None,
+    adapters_to_check: str | Sequence[str] | None = None,
+    five_prime_adapter: str | None = None,
+    three_prime_adapter: str | None = None,
+    trimming_quality: int | None = None,
+    min_trimmed_length: int | None = None,
+    num_processors: int | None = None,
+    first_tile: int | None = None,
+    tile_limit: int | None = None,
+    apply_eamss_filter: bool | None = None,
+    sort: bool | None = None,
+    max_reads_in_ram_per_tile: int | None = None,
+    max_records_in_ram: int | None = None,
+    include_non_pf_reads: bool | None = None,
+    ignore_unexpected_barcodes: bool | None = None,
+    match_barcodes_inline: bool | None = None,
+    metrics_file: _Path | None = None,
+    input_params_file: _Path | None = None,
+    distance_mode: str | None = None,
+    max_mismatches: int | None = None,
+    min_mismatch_delta: int | None = None,
+    max_no_calls: int | None = None,
+    minimum_base_quality: int | None = None,
+    compression_level: int | None = None,
+    create_md5_file: bool | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """IlluminaBasecallsToFastq: no rows; reads an Illumina BaseCalls directory for one or
+    more lanes and writes FASTQ files per template ({prefix}.{n}.fastq[.gz]), sample
+    barcode ({prefix}.barcode_{n}.fastq[.gz]) and molecular index
+    ({prefix}.index_{n}.fastq[.gz]) read, either for OUTPUT_PREFIX or demultiplexed by
+    MULTIPLEX_PARAMS."""
+
+def illumina_basecalls_to_sam(
+    basecalls_dir: _Path,
+    lane: int | Sequence[int],
+    read_structure: str,
+    run_barcode: str,
+    *,
+    barcodes_dir: _Path | None = None,
+    output: _Path | None = None,
+    sample_alias: str | None = None,
+    read_group_id: str | None = None,
+    library_name: str | None = None,
+    sequencing_center: str | None = None,
+    run_start_date: str | None = None,
+    platform: str | None = None,
+    include_bc_in_rg_tag: bool | None = None,
+    barcode_params: _Path | None = None,
+    library_params: _Path | None = None,
+    adapters_to_check: str | Sequence[str] | None = None,
+    five_prime_adapter: str | None = None,
+    three_prime_adapter: str | None = None,
+    num_processors: int | None = None,
+    first_tile: int | None = None,
+    tile_limit: int | None = None,
+    process_single_tile: int | None = None,
+    apply_eamss_filter: bool | None = None,
+    max_reads_in_ram_per_tile: int | None = None,
+    max_records_in_ram: int | None = None,
+    include_non_pf_reads: bool | None = None,
+    ignore_unexpected_barcodes: bool | None = None,
+    molecular_index_tag: str | None = None,
+    molecular_index_base_quality_tag: str | None = None,
+    tag_per_molecular_index: str | Sequence[str] | None = None,
+    barcode_population_strategy: str | None = None,
+    include_barcode_quality: bool | None = None,
+    sort: bool | None = None,
+    match_barcodes_inline: bool | None = None,
+    metrics_file: _Path | None = None,
+    input_params_file: _Path | None = None,
+    distance_mode: str | None = None,
+    max_mismatches: int | None = None,
+    min_mismatch_delta: int | None = None,
+    max_no_calls: int | None = None,
+    minimum_base_quality: int | None = None,
+    compression_level: int | None = None,
+    create_md5_file: bool | None = None,
+    create_index: bool | None = None,
+    reference_sequence: _Path | None = None,
+    tmp_dir: _Path | Sequence[_Path] | None = None,
+    validation_stringency: str | None = None,
+) -> Rows[dict[str, Any]]:
+    """IlluminaBasecallsToSam: no rows; reads an Illumina BaseCalls directory for one or
+    more lanes and writes unaligned SAM, BAM or CRAM files for OUTPUT or demultiplexed
+    by LIBRARY_PARAMS / BARCODE_PARAMS, with @RG headers, XN/BC/QT/RX/QX tags and XT
+    adapter marks."""
+
 # END registry tools
 
 def alignment_summary(

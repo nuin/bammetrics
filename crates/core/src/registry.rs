@@ -494,6 +494,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::hiseqx_pf_fail_metrics::TOOL,
     &crate::extract_illumina_barcodes::TOOL,
     &crate::illumina_basecalling_metrics::TOOL,
+    &crate::illumina_basecalls_to_fastq::TOOL,
+    &crate::illumina_basecalls_to_sam::TOOL,
 ];
 
 /// The tool named `name`.

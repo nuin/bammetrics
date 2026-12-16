@@ -2527,3 +2527,108 @@ extract_illumina_barcodes <- function(basecalls_dir, lane, read_structure, barco
 collect_illumina_basecalling_metrics <- function(basecalls_dir, lane, read_structure, barcodes_dir = NULL, input = NULL, output = NULL, validation_stringency = NULL) {
   .bm_tool("CollectIlluminaBasecallingMetrics", list(BASECALLS_DIR = basecalls_dir, LANE = lane, READ_STRUCTURE = read_structure, BARCODES_DIR = barcodes_dir, INPUT = input, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' IlluminaBasecallsToFastq: no rows; reads an Illumina BaseCalls directory for one or
+#' more lanes and writes FASTQ files per template ({prefix}.{n}.fastq[.gz]), sample
+#' barcode ({prefix}.barcode_{n}.fastq[.gz]) and molecular index
+#' ({prefix}.index_{n}.fastq[.gz]) read, either for OUTPUT_PREFIX or demultiplexed by
+#' MULTIPLEX_PARAMS.
+#' @param basecalls_dir character (Picard BASECALLS_DIR)
+#' @param lane integer vector (Picard LANE)
+#' @param read_structure character (Picard READ_STRUCTURE)
+#' @param run_barcode character (Picard RUN_BARCODE)
+#' @param barcodes_dir character (Picard BARCODES_DIR)
+#' @param output_prefix character (Picard OUTPUT_PREFIX)
+#' @param multiplex_params character (Picard MULTIPLEX_PARAMS)
+#' @param machine_name character (Picard MACHINE_NAME)
+#' @param flowcell_barcode character (Picard FLOWCELL_BARCODE)
+#' @param read_name_format character (Picard READ_NAME_FORMAT)
+#' @param compress_outputs logical (Picard COMPRESS_OUTPUTS)
+#' @param adapters_to_check character vector (Picard ADAPTERS_TO_CHECK)
+#' @param five_prime_adapter character (Picard FIVE_PRIME_ADAPTER)
+#' @param three_prime_adapter character (Picard THREE_PRIME_ADAPTER)
+#' @param trimming_quality integer (Picard TRIMMING_QUALITY)
+#' @param min_trimmed_length integer (Picard MIN_TRIMMED_LENGTH)
+#' @param num_processors integer (Picard NUM_PROCESSORS)
+#' @param first_tile integer (Picard FIRST_TILE)
+#' @param tile_limit integer (Picard TILE_LIMIT)
+#' @param apply_eamss_filter logical (Picard APPLY_EAMSS_FILTER)
+#' @param sort logical (Picard SORT)
+#' @param max_reads_in_ram_per_tile integer (Picard MAX_READS_IN_RAM_PER_TILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param ignore_unexpected_barcodes logical (Picard IGNORE_UNEXPECTED_BARCODES)
+#' @param match_barcodes_inline logical (Picard MATCH_BARCODES_INLINE)
+#' @param metrics_file character (Picard METRICS_FILE)
+#' @param input_params_file character (Picard INPUT_PARAMS_FILE)
+#' @param distance_mode character (Picard DISTANCE_MODE)
+#' @param max_mismatches integer (Picard MAX_MISMATCHES)
+#' @param min_mismatch_delta integer (Picard MIN_MISMATCH_DELTA)
+#' @param max_no_calls integer (Picard MAX_NO_CALLS)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+illumina_basecalls_to_fastq <- function(basecalls_dir, lane, read_structure, run_barcode, barcodes_dir = NULL, output_prefix = NULL, multiplex_params = NULL, machine_name = NULL, flowcell_barcode = NULL, read_name_format = NULL, compress_outputs = NULL, adapters_to_check = NULL, five_prime_adapter = NULL, three_prime_adapter = NULL, trimming_quality = NULL, min_trimmed_length = NULL, num_processors = NULL, first_tile = NULL, tile_limit = NULL, apply_eamss_filter = NULL, sort = NULL, max_reads_in_ram_per_tile = NULL, max_records_in_ram = NULL, include_non_pf_reads = NULL, ignore_unexpected_barcodes = NULL, match_barcodes_inline = NULL, metrics_file = NULL, input_params_file = NULL, distance_mode = NULL, max_mismatches = NULL, min_mismatch_delta = NULL, max_no_calls = NULL, minimum_base_quality = NULL, compression_level = NULL, create_md5_file = NULL, tmp_dir = NULL, validation_stringency = NULL) {
+  .bm_tool("IlluminaBasecallsToFastq", list(BASECALLS_DIR = basecalls_dir, LANE = lane, READ_STRUCTURE = read_structure, RUN_BARCODE = run_barcode, BARCODES_DIR = barcodes_dir, OUTPUT_PREFIX = output_prefix, MULTIPLEX_PARAMS = multiplex_params, MACHINE_NAME = machine_name, FLOWCELL_BARCODE = flowcell_barcode, READ_NAME_FORMAT = read_name_format, COMPRESS_OUTPUTS = compress_outputs, ADAPTERS_TO_CHECK = adapters_to_check, FIVE_PRIME_ADAPTER = five_prime_adapter, THREE_PRIME_ADAPTER = three_prime_adapter, TRIMMING_QUALITY = trimming_quality, MIN_TRIMMED_LENGTH = min_trimmed_length, NUM_PROCESSORS = num_processors, FIRST_TILE = first_tile, TILE_LIMIT = tile_limit, APPLY_EAMSS_FILTER = apply_eamss_filter, SORT = sort, MAX_READS_IN_RAM_PER_TILE = max_reads_in_ram_per_tile, MAX_RECORDS_IN_RAM = max_records_in_ram, INCLUDE_NON_PF_READS = include_non_pf_reads, IGNORE_UNEXPECTED_BARCODES = ignore_unexpected_barcodes, MATCH_BARCODES_INLINE = match_barcodes_inline, METRICS_FILE = metrics_file, INPUT_PARAMS_FILE = input_params_file, DISTANCE_MODE = distance_mode, MAX_MISMATCHES = max_mismatches, MIN_MISMATCH_DELTA = min_mismatch_delta, MAX_NO_CALLS = max_no_calls, MINIMUM_BASE_QUALITY = minimum_base_quality, COMPRESSION_LEVEL = compression_level, CREATE_MD5_FILE = create_md5_file, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' IlluminaBasecallsToSam: no rows; reads an Illumina BaseCalls directory for one or more
+#' lanes and writes unaligned SAM, BAM or CRAM files for OUTPUT or demultiplexed by
+#' LIBRARY_PARAMS / BARCODE_PARAMS, with @RG headers, XN/BC/QT/RX/QX tags and XT adapter
+#' marks.
+#' @param basecalls_dir character (Picard BASECALLS_DIR)
+#' @param lane integer vector (Picard LANE)
+#' @param read_structure character (Picard READ_STRUCTURE)
+#' @param run_barcode character (Picard RUN_BARCODE)
+#' @param barcodes_dir character (Picard BARCODES_DIR)
+#' @param output character (Picard OUTPUT)
+#' @param sample_alias character (Picard SAMPLE_ALIAS)
+#' @param read_group_id character (Picard READ_GROUP_ID)
+#' @param library_name character (Picard LIBRARY_NAME)
+#' @param sequencing_center character (Picard SEQUENCING_CENTER)
+#' @param run_start_date character (Picard RUN_START_DATE)
+#' @param platform character (Picard PLATFORM)
+#' @param include_bc_in_rg_tag logical (Picard INCLUDE_BC_IN_RG_TAG)
+#' @param barcode_params character (Picard BARCODE_PARAMS)
+#' @param library_params character (Picard LIBRARY_PARAMS)
+#' @param adapters_to_check character vector (Picard ADAPTERS_TO_CHECK)
+#' @param five_prime_adapter character (Picard FIVE_PRIME_ADAPTER)
+#' @param three_prime_adapter character (Picard THREE_PRIME_ADAPTER)
+#' @param num_processors integer (Picard NUM_PROCESSORS)
+#' @param first_tile integer (Picard FIRST_TILE)
+#' @param tile_limit integer (Picard TILE_LIMIT)
+#' @param process_single_tile integer (Picard PROCESS_SINGLE_TILE)
+#' @param apply_eamss_filter logical (Picard APPLY_EAMSS_FILTER)
+#' @param max_reads_in_ram_per_tile integer (Picard MAX_READS_IN_RAM_PER_TILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param include_non_pf_reads logical (Picard INCLUDE_NON_PF_READS)
+#' @param ignore_unexpected_barcodes logical (Picard IGNORE_UNEXPECTED_BARCODES)
+#' @param molecular_index_tag character (Picard MOLECULAR_INDEX_TAG)
+#' @param molecular_index_base_quality_tag character (Picard MOLECULAR_INDEX_BASE_QUALITY_TAG)
+#' @param tag_per_molecular_index character vector (Picard TAG_PER_MOLECULAR_INDEX)
+#' @param barcode_population_strategy character (Picard BARCODE_POPULATION_STRATEGY)
+#' @param include_barcode_quality logical (Picard INCLUDE_BARCODE_QUALITY)
+#' @param sort logical (Picard SORT)
+#' @param match_barcodes_inline logical (Picard MATCH_BARCODES_INLINE)
+#' @param metrics_file character (Picard METRICS_FILE)
+#' @param input_params_file character (Picard INPUT_PARAMS_FILE)
+#' @param distance_mode character (Picard DISTANCE_MODE)
+#' @param max_mismatches integer (Picard MAX_MISMATCHES)
+#' @param min_mismatch_delta integer (Picard MIN_MISMATCH_DELTA)
+#' @param max_no_calls integer (Picard MAX_NO_CALLS)
+#' @param minimum_base_quality integer (Picard MINIMUM_BASE_QUALITY)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+illumina_basecalls_to_sam <- function(basecalls_dir, lane, read_structure, run_barcode, barcodes_dir = NULL, output = NULL, sample_alias = NULL, read_group_id = NULL, library_name = NULL, sequencing_center = NULL, run_start_date = NULL, platform = NULL, include_bc_in_rg_tag = NULL, barcode_params = NULL, library_params = NULL, adapters_to_check = NULL, five_prime_adapter = NULL, three_prime_adapter = NULL, num_processors = NULL, first_tile = NULL, tile_limit = NULL, process_single_tile = NULL, apply_eamss_filter = NULL, max_reads_in_ram_per_tile = NULL, max_records_in_ram = NULL, include_non_pf_reads = NULL, ignore_unexpected_barcodes = NULL, molecular_index_tag = NULL, molecular_index_base_quality_tag = NULL, tag_per_molecular_index = NULL, barcode_population_strategy = NULL, include_barcode_quality = NULL, sort = NULL, match_barcodes_inline = NULL, metrics_file = NULL, input_params_file = NULL, distance_mode = NULL, max_mismatches = NULL, min_mismatch_delta = NULL, max_no_calls = NULL, minimum_base_quality = NULL, compression_level = NULL, create_md5_file = NULL, create_index = NULL, reference_sequence = NULL, tmp_dir = NULL, validation_stringency = NULL) {
+  .bm_tool("IlluminaBasecallsToSam", list(BASECALLS_DIR = basecalls_dir, LANE = lane, READ_STRUCTURE = read_structure, RUN_BARCODE = run_barcode, BARCODES_DIR = barcodes_dir, OUTPUT = output, SAMPLE_ALIAS = sample_alias, READ_GROUP_ID = read_group_id, LIBRARY_NAME = library_name, SEQUENCING_CENTER = sequencing_center, RUN_START_DATE = run_start_date, PLATFORM = platform, INCLUDE_BC_IN_RG_TAG = include_bc_in_rg_tag, BARCODE_PARAMS = barcode_params, LIBRARY_PARAMS = library_params, ADAPTERS_TO_CHECK = adapters_to_check, FIVE_PRIME_ADAPTER = five_prime_adapter, THREE_PRIME_ADAPTER = three_prime_adapter, NUM_PROCESSORS = num_processors, FIRST_TILE = first_tile, TILE_LIMIT = tile_limit, PROCESS_SINGLE_TILE = process_single_tile, APPLY_EAMSS_FILTER = apply_eamss_filter, MAX_READS_IN_RAM_PER_TILE = max_reads_in_ram_per_tile, MAX_RECORDS_IN_RAM = max_records_in_ram, INCLUDE_NON_PF_READS = include_non_pf_reads, IGNORE_UNEXPECTED_BARCODES = ignore_unexpected_barcodes, MOLECULAR_INDEX_TAG = molecular_index_tag, MOLECULAR_INDEX_BASE_QUALITY_TAG = molecular_index_base_quality_tag, TAG_PER_MOLECULAR_INDEX = tag_per_molecular_index, BARCODE_POPULATION_STRATEGY = barcode_population_strategy, INCLUDE_BARCODE_QUALITY = include_barcode_quality, SORT = sort, MATCH_BARCODES_INLINE = match_barcodes_inline, METRICS_FILE = metrics_file, INPUT_PARAMS_FILE = input_params_file, DISTANCE_MODE = distance_mode, MAX_MISMATCHES = max_mismatches, MIN_MISMATCH_DELTA = min_mismatch_delta, MAX_NO_CALLS = max_no_calls, MINIMUM_BASE_QUALITY = minimum_base_quality, COMPRESSION_LEVEL = compression_level, CREATE_MD5_FILE = create_md5_file, CREATE_INDEX = create_index, REFERENCE_SEQUENCE = reference_sequence, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency))
+}

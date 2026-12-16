@@ -1634,6 +1634,52 @@ pub const VERBS: &[Verb] = &[
             Files::Single,
         )
     },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "converts one or more lanes of an Illumina BaseCalls directory (BCL or CBCL) into \
+             FASTQ files per template ({prefix}.{n}.fastq[.gz]), sample barcode \
+             ({prefix}.barcode_{n}.fastq[.gz]) and molecular index ({prefix}.index_{n}.fastq[.gz]) \
+             read, as Picard's IlluminaBasecallsToFastq does. Give -o (OUTPUT_PREFIX) for a \
+             non-demultiplexed run or --multiplex-params to demultiplex by barcode.",
+        ),
+        writes: "FASTQ",
+        optional_output: true,
+        output_option: "OUTPUT_PREFIX",
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (Key::Threads, "--num-processors sets the tile workers"),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb(
+            "illumina-basecalls-to-fastq",
+            "IlluminaBasecallsToFastq",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "DIR",
+        about: Some(
+            "converts one or more lanes of an Illumina BaseCalls directory (BCL or CBCL) into \
+             unaligned SAM, BAM or CRAM files with Picard's @RG headers, XN/BC/QT/RX/QX tags and \
+             XT adapter marks, as Picard's IlluminaBasecallsToSam does. Give -o (OUTPUT) with \
+             --sample-alias for a non-barcoded run or --library-params to demultiplex by barcode.",
+        ),
+        writes: "BAM",
+        optional_output: true,
+        reads_stdin: false,
+        positional: &["BASECALLS_DIR"],
+        ignores: &[
+            (Key::Threads, "--num-processors sets the tile workers"),
+            (Key::Sample, "a run folder has no sample"),
+        ],
+        ..verb(
+            "illumina-basecalls-to-sam",
+            "IlluminaBasecallsToSam",
+            Files::Bam,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
