@@ -36,6 +36,9 @@ DBSNP_FILE = "vcf"
 DB_SNP = "vcf"
 ILLUMINA_BEAD_POOL_MANIFEST_FILE = "text"
 EXCLUDE_INTERVALS = "interval"
+EXTENDED_ILLUMINA_MANIFEST = "text"
+FINGERPRINT_GENOTYPES_VCF_FILE = "vcf"
+GENDER_GTC = "text"
 GENE_LIST = "text"
 GENOTYPES = "vcf"
 HAPLOTYPE_MAP = "text"
@@ -65,6 +68,7 @@ TARGET_INTERVALS = "interval"
 TARGETS = "interval"
 TRIOS = "text"
 TRUTH_VCF = "vcf"
+VCF = "vcf"
 ZCALL_THRESHOLDS_FILE = "text"
 
 [verb.insert-size]
@@ -689,3 +693,14 @@ group = "vcf"
 out = ".extended.csv"
 input_roles = { INPUT = "text" }
 written_out = { REPORT_FILE = ".report.txt", BAD_ASSAYS_FILE = ".bad_assays.csv" }
+
+[verb.gtc-to-vcf]
+group = "vcf"
+out = ".vcf.gz"
+input_roles = { INPUT = "text" }
+
+[verb.vcf-to-adpc]
+group = "vcf"
+out = ".adpc.bin"
+input_roles = { VCF = "vcf" }
+written_out = { SAMPLES_FILE = ".samples.txt", NUM_MARKERS_FILE = ".num_markers.txt" }

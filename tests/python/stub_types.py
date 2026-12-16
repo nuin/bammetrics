@@ -82,6 +82,13 @@ def forms(names: list[str]) -> None:
                                                      reference_sequence="b37.fa",
                                                      flag_duplicates=False),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.gtc_to_vcf("s.gtc", output="s.vcf", extended_illumina_manifest="chip.extended.csv",
+                              cluster_file="chip.egt", illumina_bead_pool_manifest_file="chip.bpm",
+                              reference_sequence="b37.fa", sample_alias="S1"),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.vcf_to_adpc(["s.vcf"], output="s.adpc.bin", samples_file="s.samples.txt",
+                               num_markers_file="s.num_markers.txt"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

@@ -75,6 +75,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes an extended manifest (.extended.csv), report and optional bad assays CSV: no metrics file",
     ),
     (
+        "GtcToVcf",
+        "writes a genotyping-array VCF/VCF.GZ/BCF and index: no metrics file, no row, no column",
+    ),
+    (
+        "VcfToAdpc",
+        "writes an Illumina adpc.bin intensity file, samples file and marker count: no metrics file",
+    ),
+    (
         "SamToFastqWithTags",
         "writes FASTQ files: no metrics file, no row, no column",
     ),

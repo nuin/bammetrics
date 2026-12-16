@@ -402,6 +402,8 @@ table.
 | `bpm-to-normalization-manifest-csv` | BpmToNormalizationManifestCsv (a `.bpm` file; `--cluster-file` `.egt` and `-o` required; best effort, tier D) | Illumina `.bpm.csv` normalization manifest |
 | `compare-gtc-files` | CompareGtcFiles (two `.gtc` files; `--bpm-file` required; best effort, tier D) | differences table on stdout, warnings/errors on stderr; exit 1 when files differ |
 | `create-extended-illumina-manifest` | CreateExtendedIlluminaManifest (an Illumina `.csv` manifest; `-R` reference FASTA, `-o` and `--report-file` required; `--cluster-file`, `--dbsnp-file`, `--bad-assays-file`, `--flag-duplicates`, `--supported-build`/`--supported-reference-file`/`--supported-chain-file`; best effort, tier D) | extended manifest CSV, report file, and optional bad-assays CSV |
+| `gtc-to-vcf` | GtcToVcf (a `.gtc` file; `-o`, `--extended-illumina-manifest`, `--cluster-file`, `--bpm-file`, `-R` (GRCh37), and `--sample-alias` required; optional `--gender-gtc`, `--fp-vcf`, `--expected-gender`, `--pipeline-version`, `--analysis-version-number`, `--do-not-allow-calls-on-zeroed-out-assays`; best effort, tier D) | sorted, indexed VCF/VCF.GZ/BCF |
+| `vcf-to-adpc` | VcfToAdpc (one or more array VCFs or `.list` files; `-o`, `--samples-file`, and `--num-markers-file` required) | `.adpc.bin` binary intensity file, samples file, and marker-count file |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -4219,6 +4221,27 @@ extended manifest (`.extended.csv`), summary report (`--report-file`), and optio
 CSV (`--bad-assays-file`), with duplicate flagging from `--cluster-file`, rsID annotation from
 `--dbsnp-file`, and optional liftover via `--supported-build`/`--supported-reference-file`/
 `--supported-chain-file`. Not a chain step.
+
+### gtc-to-vcf
+
+```bash
+bammetrics gtc-to-vcf sample.gtc -o sample.vcf.gz --extended-illumina-manifest chip.extended.csv --cluster-file chip.egt --bpm-file chip.bpm -R b37.fa --sample-alias NA12878
+bammetrics GtcToVcf I=sample.gtc O=sample.vcf MANIFEST=chip.extended.csv CF=chip.egt BPM_FILE=chip.bpm R=b37.fa SAMPLE_ALIAS=NA12878
+```
+
+Picard 3.5.0's `GtcToVcf` (best effort, tier D): converts an Illumina `.gtc` file into a sorted,
+indexed VCF/VCF.GZ/BCF against a GRCh37 reference (`AS:GRCh37` in `.dict`). Not a chain step.
+
+### vcf-to-adpc
+
+```bash
+bammetrics vcf-to-adpc sample.vcf -o sample.adpc.bin --samples-file sample.samples.txt --num-markers-file sample.num_markers.txt
+bammetrics VcfToAdpc VCF=sample.vcf O=sample.adpc.bin SF=sample.samples.txt NMF=sample.num_markers.txt
+```
+
+Picard 3.5.0's `VcfToAdpc`: converts one or more genotyping-array VCFs into an Illumina `.adpc.bin`
+intensity file (16-byte header plus 18 bytes per sample-locus), sample-names file, and marker-count
+file atomically. Not a chain step.
 
 ### report
 

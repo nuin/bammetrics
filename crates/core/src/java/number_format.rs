@@ -21,6 +21,12 @@ pub fn decimal_format_two(value: f64) -> String {
     decimal_format(value, 2, false, true)
 }
 
+/// `DecimalFormat` with `setMaximumFractionDigits(3)` and `setGroupingSize(0)`
+/// (`GtcToVcf.formatFloatForVcf`, en-US symbols).
+pub fn decimal_format_three(value: f64) -> String {
+    decimal_format(value, 3, false, true)
+}
+
 /// `new DecimalFormat("0.0000").format(value)` (en-US symbols): as
 /// [`number_format_en_us`] with fixed 4 fraction digits (trailing zeros kept)
 /// and no grouping.

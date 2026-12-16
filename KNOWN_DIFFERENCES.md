@@ -3078,3 +3078,20 @@ nothing here is best effort.
 - **`REPORT_FILE` timestamp**: `CreateExtendedIlluminaManifest` formats `Generated on:` in UTC
   (`Thu Jan 01 00:00:00 UTC 1970`); all other report lines match Picard 3.5.0 verbatim.
 - **Wrappers**: All three W38 verbs are wrapped (119 of 127 tools wrapped; 8 excluded).
+
+## Genotyping array VCF and ADPC (wave W39)
+
+- **`GtcToVcf` (best effort, tier D)**: Verified against Picard 3.5.0 on synthetic `.gtc`/`.bpm`/
+  `.egt`/`.extended.csv` fixtures (all headers except `fileDate`/`picardVersion`, all variant lines,
+  `.vcf.gz` + `.tbi`, error parity, and `GtcToVcf` -> `VcfToAdpc` round-trip). Labelled best effort
+  (tier D) in `bammetrics tools` because no public binary `.gtc`/`.bpm`/`.egt` ships in Picard
+  testdata (D754).
+- **`VcfToAdpc` (tier A)**: Verified byte-for-byte against Picard 3.5.0 and Picard's five committed
+  `.adpc.bin`/`.samples.txt` binary fixtures (`TestVcfToAdpc`, `TestAdpc1`, `TestAdpc23`,
+  `TestAdpc1_23`, `TestAdpc23_1`), plus clamping and error parity (D755).
+- **Atomic outputs**: `GtcToVcf` commits VCF + index + optional MD5 atomically via `VcfWriter`;
+  `VcfToAdpc` stages and commits `OUTPUT`, `SAMPLES_FILE`, and `NUM_MARKERS_FILE` via `AtomicFile`
+  so failed runs leave no partial files (D756).
+- **`GtcToVcf` `##picardVersion` / `##fileDate`**: `##picardVersion` carries the `bammetrics`
+  version and `##fileDate` is formatted in UTC.
+- **Wrappers**: Both W39 verbs are wrapped (121 of 129 tools wrapped; 8 excluded).

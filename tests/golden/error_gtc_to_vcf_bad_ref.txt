@@ -1,0 +1,14 @@
+## argv
+GtcToVcf
+I=tests/data/arrays/w39/sample.gtc
+O=OUT/out.vcf
+MANIFEST=tests/data/arrays/w39/chip.extended.csv
+CF=tests/data/arrays/w39/chip.egt
+BPM_FILE=tests/data/arrays/w39/chip.bpm
+R=tests/data/arrays/w38/b37.fa
+SAMPLE_ALIAS=NA12878
+## exit
+1
+## stdout
+## stderr
+bammetrics: Assembly tag ('AS') is required in the sequence dictionary).

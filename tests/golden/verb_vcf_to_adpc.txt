@@ -1,0 +1,20 @@
+## argv
+vcf-to-adpc
+tests/data/arrays/w39/sample.vcf
+-o
+OUT/out.adpc.bin
+--samples-file
+OUT/samples.txt
+--num-markers-file
+OUT/markers.txt
+## exit
+0
+## stdout
+## stderr
+## file markers.txt
+3## file out.adpc.bin
+31323334353637383930313233343536e803b80b6666663f333333406666663f
+0000d007d0073333f33f3333f33f9a99593f0100f401f4010000c07f0000c07f
+000000000300
+## file samples.txt
+sample

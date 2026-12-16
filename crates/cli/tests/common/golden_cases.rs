@@ -2577,6 +2577,18 @@ pub const ARRAY_READERS_CASES: &[Case] = &[
     case!("error_create_extended_manifest_no_egt", "CreateExtendedIlluminaManifest", "I=tests/data/arrays/w38/manifest.csv", "O=OUT/ext.csv", "RF=OUT/report.txt", "R=tests/data/arrays/w38/b37.fa"),
 ];
 
+/// Wave W39 array VCF and ADPC: `GtcToVcf` and `VcfToAdpc` (Picard face, verb
+/// face, and errors).
+#[rustfmt::skip]
+pub const ARRAY_VCF_ADPC_CASES: &[Case] = &[
+    case!("picard_gtc_to_vcf", "GtcToVcf", "I=tests/data/arrays/w39/sample.gtc", "O=OUT/out.vcf", "MANIFEST=tests/data/arrays/w39/chip.extended.csv", "CF=tests/data/arrays/w39/chip.egt", "BPM_FILE=tests/data/arrays/w39/chip.bpm", "R=tests/data/arrays/w39/b37.fa", "SAMPLE_ALIAS=NA12878"),
+    case!("verb_gtc_to_vcf", "gtc-to-vcf", "tests/data/arrays/w39/sample.gtc", "-o", "OUT/out.vcf", "--extended-illumina-manifest", "tests/data/arrays/w39/chip.extended.csv", "--cluster-file", "tests/data/arrays/w39/chip.egt", "--bpm-file", "tests/data/arrays/w39/chip.bpm", "-R", "tests/data/arrays/w39/b37.fa", "--sample-alias", "NA12878"),
+    case!("picard_vcf_to_adpc", "VcfToAdpc", "VCF=tests/data/arrays/w39/sample.vcf", "O=OUT/out.adpc.bin", "SF=OUT/samples.txt", "NMF=OUT/markers.txt"),
+    case!("verb_vcf_to_adpc", "vcf-to-adpc", "tests/data/arrays/w39/sample.vcf", "-o", "OUT/out.adpc.bin", "--samples-file", "OUT/samples.txt", "--num-markers-file", "OUT/markers.txt"),
+    case!("error_gtc_to_vcf_bad_ref", "GtcToVcf", "I=tests/data/arrays/w39/sample.gtc", "O=OUT/out.vcf", "MANIFEST=tests/data/arrays/w39/chip.extended.csv", "CF=tests/data/arrays/w39/chip.egt", "BPM_FILE=tests/data/arrays/w39/chip.bpm", "R=tests/data/arrays/w38/b37.fa", "SAMPLE_ALIAS=NA12878"),
+    case!("error_vcf_to_adpc_missing_file", "VcfToAdpc", "VCF=tests/data/arrays/w39/nope.vcf", "O=OUT/out.adpc.bin", "SF=OUT/samples.txt", "NMF=OUT/markers.txt"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -2973,6 +2985,10 @@ pub fn files_text(out_dir: &Path, out: &str, first: Option<&str>) -> String {
             text.push_str(&hex_lines(&fs::read(path).expect("read the index")));
             continue;
         }
+        if name.ends_with(".adpc.bin") {
+            text.push_str(&hex_lines(&fs::read(path).expect("read the adpc file")));
+            continue;
+        }
         // A Parquet file is snappy-compressed; it is recorded decoded. Its
         // size is fixed for `convert` of a committed file; elsewhere the
         // command line and start time it carries vary in length.
@@ -3282,6 +3298,14 @@ pub fn normalize(text: &str, out: &str) -> String {
             normalized.push_str("Generated on: <time>\n");
             continue;
         }
+        if line.starts_with("##fileDate=") {
+            normalized.push_str("##fileDate=<time>\n");
+            continue;
+        }
+        if line.starts_with("##picardVersion=") {
+            normalized.push_str("##picardVersion=<version>\n");
+            continue;
+        }
         if line.starts_with("## ") {
             chain_manifest = false;
         } else if line.contains("\"schema\": \"bammetrics.manifest/2\"") {
@@ -3515,6 +3539,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         BASECALLS_TO_FASTQ_CASES,
         BASECALLS_TO_SAM_CASES,
         ARRAY_READERS_CASES,
+        ARRAY_VCF_ADPC_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

@@ -2907,6 +2907,40 @@ def create_extended_illumina_manifest(
     Illumina text manifest (.csv) for use by GtcToVcf, as Picard's
     CreateExtendedIlluminaManifest does. Best effort (tier D)."""
 
+def gtc_to_vcf(
+    input: _Path,
+    *,
+    output: _Path,
+    extended_illumina_manifest: _Path,
+    cluster_file: _Path,
+    illumina_bead_pool_manifest_file: _Path,
+    reference_sequence: _Path,
+    sample_alias: str,
+    expected_gender: str | None = None,
+    pipeline_version: str | None = None,
+    analysis_version_number: int | None = None,
+    gender_gtc: _Path | None = None,
+    fingerprint_genotypes_vcf_file: _Path | None = None,
+    do_not_allow_calls_on_zeroed_out_assays: bool | None = None,
+    compression_level: int | None = None,
+    create_index: bool | None = None,
+    create_md5_file: bool | None = None,
+) -> Rows[dict[str, Any]]:
+    """GtcToVcf: converts an Illumina GTC file into a sorted VCF/VCF.GZ/BCF using an
+    Extended Illumina Manifest (.extended.csv), cluster file (.egt), Bead Pool Manifest
+    (.bpm), and GRCh37 reference sequence, as Picard's GtcToVcf does. Best effort (tier
+    D)."""
+
+def vcf_to_adpc(
+    vcf: _Path | Sequence[_Path],
+    output: _Path,
+    samples_file: _Path,
+    num_markers_file: _Path,
+) -> Rows[dict[str, Any]]:
+    """VcfToAdpc: converts one or more genotyping-array VCFs into an Illumina adpc.bin
+    binary intensity file, a samples file, and a marker-count file, as Picard's
+    VcfToAdpc does."""
+
 # END registry tools
 
 def alignment_summary(
