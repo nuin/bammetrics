@@ -1760,6 +1760,28 @@ pub const VERBS: &[Verb] = &[
         ],
         ..verb("vcf-to-adpc", "VcfToAdpc", Files::Bam)
     },
+    Verb {
+        input: "FASTQ",
+        reads_stdin: false,
+        about: Some(
+            "single-pass FASTQ quality control without alignment: yield, Q20/Q30, GC/N content, \
+             per-cycle quality and base composition, FastQC cumulative adapter content by cycle, \
+             bounded overrepresented sequences (100,000-prefix cap), and per-tile Illumina \
+             quality drops (not a Picard tool).",
+        ),
+        reads: &["FASTQ2"],
+        also_writes: &["OVERREPRESENTED_OUTPUT", "TILE_QUALITY_OUTPUT"],
+        positional: &["FASTQ", "FASTQ2"],
+        usage: Some((
+            "FASTQ [FASTQ2]",
+            "FASTQ=... [FASTQ2=...] [O=...] [KEY=VALUE ...]",
+        )),
+        ignores: &[
+            (Key::Threads, "single-pass sequential FASTQ reader"),
+            (Key::Sample, "FASTQ records carry no @RG sample"),
+        ],
+        ..verb("fastq", "CollectFastqMetrics", Files::Single)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

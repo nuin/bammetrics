@@ -501,6 +501,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::arrays::create_extended_illumina_manifest::TOOL,
     &crate::arrays::gtc_to_vcf::TOOL,
     &crate::arrays::vcf_to_adpc::TOOL,
+    &crate::fastq_metrics::TOOL,
 ];
 
 /// The tool named `name`.

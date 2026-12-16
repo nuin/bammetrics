@@ -1105,3 +1105,36 @@ picard.illumina.IlluminaBasecallingMetrics	MEAN_PCT_PF_CLUSTERS_PER_TILE	float	T
 picard.illumina.IlluminaBasecallingMetrics	SD_PCT_PF_CLUSTERS_PER_TILE	float	The SD of that per-tile fraction, times 100, rounded half even to 2 decimals.
 picard.illumina.IlluminaBasecallingMetrics	MEAN_PF_CLUSTERS_PER_TILE	float	The mean of the PF clusters per tile, rounded half up.
 picard.illumina.IlluminaBasecallingMetrics	SD_PF_CLUSTERS_PER_TILE	float	The SD of the PF clusters per tile, rounded half up.
+bammetrics.qc.FastqMetrics	READ_END	string	Read end summarized: UNPAIRED (single-end), or FIRST, SECOND, and PAIR (paired-end).
+bammetrics.qc.FastqMetrics	TOTAL_READS	int	FASTQ records counted for this read end.
+bammetrics.qc.FastqMetrics	TOTAL_BASES	int	Bases across all counted FASTQ records.
+bammetrics.qc.FastqMetrics	MIN_READ_LENGTH	int	Shortest read length observed (0 when TOTAL_READS is 0).
+bammetrics.qc.FastqMetrics	MAX_READ_LENGTH	int	Longest read length observed (0 when TOTAL_READS is 0).
+bammetrics.qc.FastqMetrics	MEAN_READ_LENGTH	float	TOTAL_BASES / TOTAL_READS (0 without reads).
+bammetrics.qc.FastqMetrics	PCT_GC	float	Percent of A, C, G, and T bases that are G or C (0 to 100).
+bammetrics.qc.FastqMetrics	PCT_N	float	Percent of TOTAL_BASES that are N or ambiguous codes (0 to 100).
+bammetrics.qc.FastqMetrics	MEAN_QUALITY	float	Mean Phred base quality across TOTAL_BASES.
+bammetrics.qc.FastqMetrics	Q20_BASES	int	Bases with Phred quality of at least 20.
+bammetrics.qc.FastqMetrics	PCT_Q20_BASES	float	Fraction of TOTAL_BASES with Phred quality of at least 20 (0 to 1).
+bammetrics.qc.FastqMetrics	Q30_BASES	int	Bases with Phred quality of at least 30.
+bammetrics.qc.FastqMetrics	PCT_Q30_BASES	float	Fraction of TOTAL_BASES with Phred quality of at least 30 (0 to 1).
+bammetrics.qc.FastqMetrics	PCT_ADAPTER	float	Percent of reads containing at least one exact match to an adapter k-mer (0 to 100).
+bammetrics.qc.FastqMetrics	MAX_ADAPTER_CYCLE_PCT	float	Maximum cumulative percent across cycles and adapters (FastQC Adapter Content peak, 0 to 100).
+bammetrics.qc.FastqMetrics	DUPLICATION_ESTIMATE_PCT	float	FastQC-style percent duplicate estimate over the tracked read prefixes (up to 100,000 unique prefixes, 0 to 100).
+bammetrics.qc.FastqMetrics	OVERREPRESENTED_SEQUENCES	int	Number of tracked read prefixes appearing in at least OVERREPRESENTED_MIN_PCT percent of reads.
+bammetrics.qc.FastqMetrics	WORST_TILE_QUALITY_DROP	float	Maximum positive drop (lane-cycle median minus tile mean quality) across Illumina tiles and cycles (0 without Illumina tile names).
+bammetrics.qc.FastqOverrepresentedMetrics	READ_END	string	Read end in which the overrepresented prefix was observed.
+bammetrics.qc.FastqOverrepresentedMetrics	SEQUENCE	string	Upper-cased read prefix of up to OVERREPRESENTED_PREFIX_LENGTH bases.
+bammetrics.qc.FastqOverrepresentedMetrics	COUNT	int	Number of reads starting with SEQUENCE.
+bammetrics.qc.FastqOverrepresentedMetrics	PCT_READS	float	100 x COUNT / TOTAL_READS for the read end.
+bammetrics.qc.FastqOverrepresentedMetrics	POSSIBLE_SOURCE	string	First configured adapter matching SEQUENCE, or No Hit.
+bammetrics.qc.FastqTileQualityMetrics	READ_END	string	Read end of the tile observation.
+bammetrics.qc.FastqTileQualityMetrics	FLOWCELL	string	Flowcell ID from a 7-field Illumina read name (empty for 5-field names).
+bammetrics.qc.FastqTileQualityMetrics	LANE	string	Lane field from the Illumina read name.
+bammetrics.qc.FastqTileQualityMetrics	TILE	int	Tile number parsed from the Illumina read name.
+bammetrics.qc.FastqTileQualityMetrics	CYCLE	int	1-based sequencing cycle.
+bammetrics.qc.FastqTileQualityMetrics	READ_COUNT	int	Reads on this tile with a base at CYCLE.
+bammetrics.qc.FastqTileQualityMetrics	MEAN_QUALITY	float	Mean Phred base quality on this tile at CYCLE.
+bammetrics.qc.FastqTileQualityMetrics	DELTA_FROM_MEDIAN	float	Tile MEAN_QUALITY minus the median mean quality across all tiles of the lane at CYCLE.
+CollectFastqMetrics	READ_CYCLE	int	Histogram key: 1-based sequencing cycle (up to 1,000).
+CollectFastqMetrics	*	float	Per-cycle mean quality, base percentages (PCT_A/C/G/T/N), and cumulative adapter percentages per read end and adapter.

@@ -455,6 +455,11 @@ fn documented_array_vcf_adpc_commands_on_the_fixtures() {
     check(ARRAY_VCF_ADPC_CASES);
 }
 
+#[test]
+fn documented_fastq_metrics_commands_on_the_fixtures() {
+    check(FASTQ_METRICS_CASES);
+}
+
 /// `make golden` runs this with `--features pdf` and the test below without.
 #[cfg(feature = "pdf")]
 #[test]
@@ -598,6 +603,7 @@ fn case_names_are_unique() {
         .chain(BASECALLS_TO_SAM_CASES)
         .chain(ARRAY_READERS_CASES)
         .chain(ARRAY_VCF_ADPC_CASES)
+        .chain(FASTQ_METRICS_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

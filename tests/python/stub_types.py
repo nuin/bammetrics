@@ -89,6 +89,9 @@ def forms(names: list[str]) -> None:
     assert_type(bm.vcf_to_adpc(["s.vcf"], output="s.adpc.bin", samples_file="s.samples.txt",
                                num_markers_file="s.num_markers.txt"),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_fastq_metrics("r1.fastq", fastq2="r2.fastq",
+                                         output="o.fastq_metrics"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

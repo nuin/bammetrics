@@ -121,6 +121,7 @@ copy, and the verdict is not a release decision.
 | `clinical-panel` | 18 | hs metrics (9), alignment summary (3), insert size, quality yield, coverage gaps (2), sex check (2) | `qc BAM --panel FILE` (or `--hs BAITS TARGETS`); `-R` for `GC_DROPOUT`; `--sex male|female` for `sex.match` to judge a declaration |
 | `wgs` | 10 | `WgsMetrics` (4), alignment summary (3), insert size, quality yield, duplicate metrics | `qc BAM -R FASTA`; `CollectWgsMetrics` reads the BAM on its own |
 | `rna-seq` | 8 | `RnaSeqMetrics` (4), alignment summary (2), quality yield, duplicate metrics | `qc BAM --ref-flat FILE --strand S`; `PCT_RIBOSOMAL_BASES` prints empty without `--ribosomal-intervals`, so that rule reads not measured |
+| `fastq` | 5 | `FastqMetrics` (5) | `fastq FASTQ [FASTQ2] -o SAMPLE.fastq_metrics` then `check DIR --preset fastq` |
 
 The alignment rules select `CATEGORY=PAIR`; a single-end BAM has no such row, so they
 read not measured and the band is INCOMPLETE until the lab's preset selects `UNPAIRED`.
@@ -213,6 +214,20 @@ Version 1, 8 rules, note `starting values`, hash `2d1283287b120a2e` (the report 
 | `yield.q30` | Q30 fraction of PF bases | `QualityYieldMetrics.PF_Q30_BASES / PF_BASES` |  | `< 0.85` | `< 0.75` | `cycle-quality` |
 | `duplication.percent` | Duplicate reads | `DuplicationMetrics.PERCENT_DUPLICATION` | `LIBRARY` | `> 0.5` | `> 0.7` |  |
 <!-- end preset rna-seq -->
+
+### fastq
+
+<!-- preset fastq -->
+Version 1, 5 rules, note `starting values`, hash `e99c20bd729cd50c` (the report prints `e99c20`).
+
+| Rule | Label | Metric | Rows | Warn | Fail | Plot |
+|---|---|---|---|---|---|---|
+| `fastq.q30` | Q30 fraction of bases | `FastqMetrics.PCT_Q30_BASES` |  | `< 0.85` | `< 0.75` |  |
+| `fastq.n-content` | Ambiguous (N) bases (%) | `FastqMetrics.PCT_N` |  | `> 2` | `> 5` |  |
+| `fastq.adapter` | Max cumulative adapter content (%) | `FastqMetrics.MAX_ADAPTER_CYCLE_PCT` |  | `> 5` | `> 10` |  |
+| `fastq.overrepresented` | Overrepresented sequence prefixes | `FastqMetrics.OVERREPRESENTED_SEQUENCES` |  | `> 5` | `> 20` |  |
+| `fastq.tile-drop` | Worst per-tile quality drop | `FastqMetrics.WORST_TILE_QUALITY_DROP` |  | `> 5` | `> 10` |  |
+<!-- end preset fastq -->
 
 ## verdict.json
 

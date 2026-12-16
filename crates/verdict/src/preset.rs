@@ -28,6 +28,7 @@ const BUILTIN: &[(&str, &str)] = &[
     ),
     ("wgs", include_str!("../presets/wgs.toml")),
     ("rna-seq", include_str!("../presets/rna-seq.toml")),
+    ("fastq", include_str!("../presets/fastq.toml")),
 ];
 
 /// Names of the shipped presets, in the order they are listed.
@@ -912,7 +913,10 @@ mod tests {
 
     #[test]
     fn resolve_finds_builtins_and_files() {
-        assert_eq!(names(), ["generic", "clinical-panel", "wgs", "rna-seq"]);
+        assert_eq!(
+            names(),
+            ["generic", "clinical-panel", "wgs", "rna-seq", "fastq"]
+        );
         let generic = Preset::resolve("generic").expect("generic");
         assert_eq!(generic.source, "built-in");
         let error = Preset::resolve("no-such-preset")

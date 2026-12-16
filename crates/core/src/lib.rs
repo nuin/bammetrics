@@ -60,6 +60,7 @@ pub mod extract_sequences;
 pub mod fasta_reader;
 pub mod fasta_writer;
 pub mod fastq;
+pub mod fastq_metrics;
 pub mod fastq_to_sam;
 pub mod fifo_buffer;
 pub mod filter_sam_reads;

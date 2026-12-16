@@ -156,6 +156,7 @@ fn shipped_presets_parse_with_their_rule_counts_and_notes() {
         ),
         ("wgs", 10, 1, "starting values"),
         ("rna-seq", 8, 1, "starting values"),
+        ("fastq", 5, 1, "starting values"),
     ];
     assert_eq!(names(), counts.map(|(name, ..)| name));
     for (name, rules, version, note) in counts {

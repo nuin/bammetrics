@@ -2634,49 +2634,55 @@ illumina_basecalls_to_sam <- function(basecalls_dir, lane, read_structure, run_b
 }
 
 #' BpmToNormalizationManifestCsv: converts an Illumina Bead Pool Manifest (.bpm) and
-#' cluster file (.egt) into an Illumina normalization manifest (.bpm.csv).
+#' cluster file (.egt) into an Illumina normalization manifest (.bpm.csv) with GenTrain
+#' scores and normalization IDs, as Picard's BpmToNormalizationManifestCsv does. Best
+#' effort (tier D).
 #' @param input character (Picard INPUT)
 #' @param cluster_file character (Picard CLUSTER_FILE)
 #' @param output character (Picard OUTPUT)
-#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
 #' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
 #' @export
-bpm_to_normalization_manifest_csv <- function(input, cluster_file, output, validation_stringency = NULL) {
-  .bm_tool("BpmToNormalizationManifestCsv", list(INPUT = input, CLUSTER_FILE = cluster_file, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+bpm_to_normalization_manifest_csv <- function(input, cluster_file, output) {
+  .bm_tool("BpmToNormalizationManifestCsv", list(INPUT = input, CLUSTER_FILE = cluster_file, OUTPUT = output))
 }
 
-#' CompareGtcFiles: compares two Illumina GTC files on the same BPM chip manifest.
-#' @param input character vector of length 2 (Picard INPUT)
+#' CompareGtcFiles: compares two Illumina GTC files on the same BPM chip manifest,
+#' ignoring variable dates and sample metadata and comparing float arrays to 3 decimal
+#' places, as Picard's CompareGtcFiles does: exits 1 when they differ. Best effort (tier
+#' D).
+#' @param input character vector (Picard INPUT)
 #' @param illumina_bead_pool_manifest_file character (Picard ILLUMINA_BEAD_POOL_MANIFEST_FILE)
-#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
-#' @return the data.frame of differences; attribute `documents` holds every file, `reply` the call's reply.
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
 #' @export
-compare_gtc_files <- function(input, illumina_bead_pool_manifest_file, validation_stringency = NULL) {
-  .bm_tool("CompareGtcFiles", list(INPUT = input, ILLUMINA_BEAD_POOL_MANIFEST_FILE = illumina_bead_pool_manifest_file, VALIDATION_STRINGENCY = validation_stringency))
+compare_gtc_files <- function(input, illumina_bead_pool_manifest_file) {
+  .bm_tool("CompareGtcFiles", list(INPUT = input, ILLUMINA_BEAD_POOL_MANIFEST_FILE = illumina_bead_pool_manifest_file))
 }
 
 #' CreateExtendedIlluminaManifest: creates an Extended Illumina Manifest (.extended.csv),
-#' report file, and optional bad-assays file from a standard Illumina manifest (.csv).
+#' summary report, and optional bad-assays file from a standard Illumina text manifest
+#' (.csv) for use by GtcToVcf, as Picard's CreateExtendedIlluminaManifest does. Best
+#' effort (tier D).
 #' @param input character (Picard INPUT)
 #' @param output character (Picard OUTPUT)
 #' @param report_file character (Picard REPORT_FILE)
-#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
 #' @param bad_assays_file character (Picard BAD_ASSAYS_FILE)
 #' @param flag_duplicates logical (Picard FLAG_DUPLICATES)
 #' @param cluster_file character (Picard CLUSTER_FILE)
 #' @param dbsnp_file character (Picard DBSNP_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
 #' @param target_build character (Picard TARGET_BUILD)
 #' @param supported_build character vector (Picard SUPPORTED_BUILD)
 #' @param supported_reference_file character vector (Picard SUPPORTED_REFERENCE_FILE)
 #' @param supported_chain_file character vector (Picard SUPPORTED_CHAIN_FILE)
-#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
 #' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
 #' @export
-create_extended_illumina_manifest <- function(input, output, report_file, reference_sequence, bad_assays_file = NULL, flag_duplicates = NULL, cluster_file = NULL, dbsnp_file = NULL, target_build = NULL, supported_build = NULL, supported_reference_file = NULL, supported_chain_file = NULL, validation_stringency = NULL) {
-  .bm_tool("CreateExtendedIlluminaManifest", list(INPUT = input, OUTPUT = output, REPORT_FILE = report_file, REFERENCE_SEQUENCE = reference_sequence, BAD_ASSAYS_FILE = bad_assays_file, FLAG_DUPLICATES = flag_duplicates, CLUSTER_FILE = cluster_file, DBSNP_FILE = dbsnp_file, TARGET_BUILD = target_build, SUPPORTED_BUILD = supported_build, SUPPORTED_REFERENCE_FILE = supported_reference_file, SUPPORTED_CHAIN_FILE = supported_chain_file, VALIDATION_STRINGENCY = validation_stringency))
+create_extended_illumina_manifest <- function(input, output, report_file, bad_assays_file = NULL, flag_duplicates = NULL, cluster_file = NULL, dbsnp_file = NULL, reference_sequence, target_build = NULL, supported_build = NULL, supported_reference_file = NULL, supported_chain_file = NULL) {
+  .bm_tool("CreateExtendedIlluminaManifest", list(INPUT = input, OUTPUT = output, REPORT_FILE = report_file, BAD_ASSAYS_FILE = bad_assays_file, FLAG_DUPLICATES = flag_duplicates, CLUSTER_FILE = cluster_file, DBSNP_FILE = dbsnp_file, REFERENCE_SEQUENCE = reference_sequence, TARGET_BUILD = target_build, SUPPORTED_BUILD = supported_build, SUPPORTED_REFERENCE_FILE = supported_reference_file, SUPPORTED_CHAIN_FILE = supported_chain_file))
 }
 
-#' GtcToVcf: converts an Illumina GTC file into a sorted VCF/VCF.GZ/BCF.
+#' GtcToVcf: converts an Illumina GTC file into a sorted VCF/VCF.GZ/BCF using an Extended
+#' Illumina Manifest (.extended.csv), cluster file (.egt), Bead Pool Manifest (.bpm), and
+#' GRCh37 reference sequence, as Picard's GtcToVcf does. Best effort (tier D).
 #' @param input character (Picard INPUT)
 #' @param output character (Picard OUTPUT)
 #' @param extended_illumina_manifest character (Picard EXTENDED_ILLUMINA_MANIFEST)
@@ -2693,23 +2699,41 @@ create_extended_illumina_manifest <- function(input, output, report_file, refere
 #' @param compression_level integer (Picard COMPRESSION_LEVEL)
 #' @param create_index logical (Picard CREATE_INDEX)
 #' @param create_md5_file logical (Picard CREATE_MD5_FILE)
-#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
-#' @param tmp_dir character vector (Picard TMP_DIR)
-#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
 #' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
 #' @export
-gtc_to_vcf <- function(input, output, extended_illumina_manifest, cluster_file, illumina_bead_pool_manifest_file, reference_sequence, sample_alias, expected_gender = NULL, pipeline_version = NULL, analysis_version_number = NULL, gender_gtc = NULL, fingerprint_genotypes_vcf_file = NULL, do_not_allow_calls_on_zeroed_out_assays = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, validation_stringency = NULL) {
-  .bm_tool("GtcToVcf", list(INPUT = input, OUTPUT = output, EXTENDED_ILLUMINA_MANIFEST = extended_illumina_manifest, CLUSTER_FILE = cluster_file, ILLUMINA_BEAD_POOL_MANIFEST_FILE = illumina_bead_pool_manifest_file, REFERENCE_SEQUENCE = reference_sequence, SAMPLE_ALIAS = sample_alias, EXPECTED_GENDER = expected_gender, PIPELINE_VERSION = pipeline_version, ANALYSIS_VERSION_NUMBER = analysis_version_number, GENDER_GTC = gender_gtc, FINGERPRINT_GENOTYPES_VCF_FILE = fingerprint_genotypes_vcf_file, DO_NOT_ALLOW_CALLS_ON_ZEROED_OUT_ASSAYS = do_not_allow_calls_on_zeroed_out_assays, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency))
+gtc_to_vcf <- function(input, output, extended_illumina_manifest, cluster_file, illumina_bead_pool_manifest_file, reference_sequence, sample_alias, expected_gender = NULL, pipeline_version = NULL, analysis_version_number = NULL, gender_gtc = NULL, fingerprint_genotypes_vcf_file = NULL, do_not_allow_calls_on_zeroed_out_assays = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL) {
+  .bm_tool("GtcToVcf", list(INPUT = input, OUTPUT = output, EXTENDED_ILLUMINA_MANIFEST = extended_illumina_manifest, CLUSTER_FILE = cluster_file, ILLUMINA_BEAD_POOL_MANIFEST_FILE = illumina_bead_pool_manifest_file, REFERENCE_SEQUENCE = reference_sequence, SAMPLE_ALIAS = sample_alias, EXPECTED_GENDER = expected_gender, PIPELINE_VERSION = pipeline_version, ANALYSIS_VERSION_NUMBER = analysis_version_number, GENDER_GTC = gender_gtc, FINGERPRINT_GENOTYPES_VCF_FILE = fingerprint_genotypes_vcf_file, DO_NOT_ALLOW_CALLS_ON_ZEROED_OUT_ASSAYS = do_not_allow_calls_on_zeroed_out_assays, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file))
 }
 
-#' VcfToAdpc: converts one or more genotyping-array VCFs into an Illumina adpc.bin file.
+#' VcfToAdpc: converts one or more genotyping-array VCFs into an Illumina adpc.bin binary
+#' intensity file, a samples file, and a marker-count file, as Picard's VcfToAdpc does.
 #' @param vcf character vector (Picard VCF)
 #' @param output character (Picard OUTPUT)
 #' @param samples_file character (Picard SAMPLES_FILE)
 #' @param num_markers_file character (Picard NUM_MARKERS_FILE)
-#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
 #' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
 #' @export
-vcf_to_adpc <- function(vcf, output, samples_file, num_markers_file, validation_stringency = NULL) {
-  .bm_tool("VcfToAdpc", list(VCF = vcf, OUTPUT = output, SAMPLES_FILE = samples_file, NUM_MARKERS_FILE = num_markers_file, VALIDATION_STRINGENCY = validation_stringency))
+vcf_to_adpc <- function(vcf, output, samples_file, num_markers_file) {
+  .bm_tool("VcfToAdpc", list(VCF = vcf, OUTPUT = output, SAMPLES_FILE = samples_file, NUM_MARKERS_FILE = num_markers_file))
+}
+
+#' CollectFastqMetrics: single-pass FASTQ quality control: yield, Q20/Q30, GC/N content,
+#' per-cycle quality and base composition, FastQC cumulative adapter content by cycle,
+#' overrepresented sequences (capped at 100,000 prefixes), and per-tile quality drops (not
+#' a Picard tool).
+#' @param fastq character (Picard FASTQ)
+#' @param fastq2 character (Picard FASTQ2)
+#' @param output character (Picard OUTPUT)
+#' @param overrepresented_output character (Picard OVERREPRESENTED_OUTPUT)
+#' @param tile_quality_output character (Picard TILE_QUALITY_OUTPUT)
+#' @param adapter_sequence character vector (Picard ADAPTER_SEQUENCE)
+#' @param adapter_kmer integer (Picard ADAPTER_KMER)
+#' @param quality_format character (Picard QUALITY_FORMAT)
+#' @param overrepresented_prefix_length integer (Picard OVERREPRESENTED_PREFIX_LENGTH)
+#' @param overrepresented_min_pct numeric (Picard OVERREPRESENTED_MIN_PCT)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_fastq_metrics <- function(fastq, fastq2 = NULL, output = NULL, overrepresented_output = NULL, tile_quality_output = NULL, adapter_sequence = NULL, adapter_kmer = NULL, quality_format = NULL, overrepresented_prefix_length = NULL, overrepresented_min_pct = NULL, stop_after = NULL) {
+  .bm_tool("CollectFastqMetrics", list(FASTQ = fastq, FASTQ2 = fastq2, OUTPUT = output, OVERREPRESENTED_OUTPUT = overrepresented_output, TILE_QUALITY_OUTPUT = tile_quality_output, ADAPTER_SEQUENCE = adapter_sequence, ADAPTER_KMER = adapter_kmer, QUALITY_FORMAT = quality_format, OVERREPRESENTED_PREFIX_LENGTH = overrepresented_prefix_length, OVERREPRESENTED_MIN_PCT = overrepresented_min_pct, STOP_AFTER = stop_after))
 }

@@ -1,0 +1,9 @@
+## argv
+CollectFastqMetrics
+FASTQ=tests/data/fastq/w41/nope.fastq
+O=OUT/out.fastq_metrics
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/fastq/w41/nope.fastq: No such file or directory (os error 2)

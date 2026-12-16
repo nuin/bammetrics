@@ -2589,6 +2589,15 @@ pub const ARRAY_VCF_ADPC_CASES: &[Case] = &[
     case!("error_vcf_to_adpc_missing_file", "VcfToAdpc", "VCF=tests/data/arrays/w39/nope.vcf", "O=OUT/out.adpc.bin", "SF=OUT/samples.txt", "NMF=OUT/markers.txt"),
 ];
 
+/// Wave W41: `CollectFastqMetrics` (verb `fastq`) and preset `fastq`.
+#[rustfmt::skip]
+pub const FASTQ_METRICS_CASES: &[Case] = &[
+    case!("picard_fastq_metrics_single", "CollectFastqMetrics", "FASTQ=tests/data/fastq/w41/r1.fastq", "O=OUT/r1.fastq_metrics", "OVERREPRESENTED_PREFIX_LENGTH=40"),
+    case!("picard_fastq_metrics_paired", "CollectFastqMetrics", "FASTQ=tests/data/fastq/w41/r1.fastq", "FASTQ2=tests/data/fastq/w41/r2.fastq", "O=OUT/paired.fastq_metrics", "OVERREPRESENTED_OUTPUT=OUT/overrep.txt", "TILE_QUALITY_OUTPUT=OUT/tiles.txt", "OVERREPRESENTED_PREFIX_LENGTH=40"),
+    case!("verb_fastq_paired", "fastq", "tests/data/fastq/w41/r1.fastq", "tests/data/fastq/w41/r2.fastq", "-o", "OUT/paired.fastq_metrics", "--overrepresented-prefix-length", "40"),
+    case!("error_fastq_missing_file", "CollectFastqMetrics", "FASTQ=tests/data/fastq/w41/nope.fastq", "O=OUT/out.fastq_metrics"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3540,6 +3549,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         BASECALLS_TO_SAM_CASES,
         ARRAY_READERS_CASES,
         ARRAY_VCF_ADPC_CASES,
+        FASTQ_METRICS_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,
