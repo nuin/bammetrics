@@ -2,8 +2,8 @@
   "schema": "bammetrics.tools/1",
   "bammetrics": {
     "name": "bammetrics",
-    "version": "1.5.0",
-    "commit": "e3f19e09",
+    "version": "1.6.0",
+    "commit": "bb4b05f7",
     "features": [
       "parquet"
     ],
@@ -4096,7 +4096,7 @@
       "extensions": [
         ".wgs_metrics"
       ],
-      "chain_role": "materialize",
+      "chain_role": "tap",
       "options": [
         {
           "names": [
@@ -4485,7 +4485,7 @@
       "files": "single",
       "writes": "metrics file",
       "extensions": [],
-      "chain_role": "materialize",
+      "chain_role": "tap",
       "options": [
         {
           "names": [
@@ -4874,7 +4874,7 @@
       "files": "single",
       "writes": "metrics file",
       "extensions": [],
-      "chain_role": "materialize",
+      "chain_role": "tap",
       "options": [
         {
           "names": [
@@ -5277,7 +5277,7 @@
       "files": "single",
       "writes": "metrics file",
       "extensions": [],
-      "chain_role": "materialize",
+      "chain_role": "tap",
       "options": [
         {
           "names": [

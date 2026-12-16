@@ -113,6 +113,7 @@ def forms(names: list[str]) -> None:
                 bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
+    assert_type(table.to_arrow_ipc(), bytes)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])
     assert_type(bm.read_table("x.json", table="histogram").histogram, bm.Table | None)
     assert_type(bm.qc("x.bam", also=["json", "markdown"]), bm.Run[bm.Verdict])

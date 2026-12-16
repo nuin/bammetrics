@@ -13,6 +13,8 @@ name = "bammetrics_formats"
 # The Parquet form of a metrics file (docs/formats.md): the parquet crate
 # with snappy only, no arrow.
 parquet = ["dep:parquet", "dep:bytes"]
+# Native SQLite 3 database writer (docs/07 wave W46), linked against system libsqlite3.
+sqlite = []
 
 # The Parquet growth probe of `make budgets`: size_formats with the feature
 # parquet.

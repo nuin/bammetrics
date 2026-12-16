@@ -4103,7 +4103,7 @@ json
       "extensions": [
         ".wgs_metrics"
       ],
-      "chain_role": "materialize",
+      "chain_role": "tap",
       "options": [
         {
           "names": [
@@ -4492,7 +4492,7 @@ json
       "files": "single",
       "writes": "metrics file",
       "extensions": [],
-      "chain_role": "materialize",
+      "chain_role": "tap",
       "options": [
         {
           "names": [
@@ -4881,7 +4881,7 @@ json
       "files": "single",
       "writes": "metrics file",
       "extensions": [],
-      "chain_role": "materialize",
+      "chain_role": "tap",
       "options": [
         {
           "names": [
@@ -5284,7 +5284,7 @@ json
       "files": "single",
       "writes": "metrics file",
       "extensions": [],
-      "chain_role": "materialize",
+      "chain_role": "tap",
       "options": [
         {
           "names": [

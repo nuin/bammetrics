@@ -3153,3 +3153,17 @@ nothing here is best effort.
   samples so 100-sample reports stay well under 1.5 MB; cohort PDF places the sorted index on page
   1, vector strip plots and MAD outliers on page 2, one section per non-passing sample, and PDF
   outline bookmarks per sample.
+
+## Streaming WGS/HS sinks, Arrow IPC, and SQLite feature (wave W46)
+
+- **Streaming WGS and Targeted-PCR taps**: `CollectWgsMetrics`, `CollectRawWgsMetrics`,
+  `CollectWgsMetricsWithNonZeroCoverage`, and `CollectTargetedPcrMetrics` implement single-pass
+  `pass::Collector` sinks backed by `locus::Engine` and `hs_metrics::CaptureMetrics`, running
+  mid-chain with zero temporary BAM materialization and inside `qc --preset wgs` in one shared
+  BAM read.
+- **Arrow IPC stream & Python frames**: `crates/formats/src/arrow_ipc.rs` emits V5 FlatBuffers
+  Arrow IPC streams matching exact glossary dtypes (`Int64`, `Float64`, `Utf8`), exposed via
+  `Table.to_arrow_ipc()`, `Table.to_polars()`, and `Table.to_pandas()`.
+- **SQLite feature**: Building with `--features sqlite` enables `bammetrics_formats::sqlite::write_file`,
+  which executes the `crates/formats/src/sql.rs` DDL/INSERT script inside a single transaction
+  through system `libsqlite3` and commits atomically via `AtomicFile`.

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.6.0
+
+Wave W46: streaming `locus.rs` chain sinks for WGS and Targeted-PCR collectors, zero-dependency Apache Arrow IPC stream serialization for Python `Table`, and optional Cargo feature `sqlite`.
+
+### Added
+
+- Streaming `collector: Some(...)` implementations for `CollectWgsMetrics`, `CollectRawWgsMetrics`, `CollectWgsMetricsWithNonZeroCoverage` (`crates/core/src/wgs_metrics.rs`), and `CollectTargetedPcrMetrics` (`crates/core/src/hs_metrics.rs`): `wgs`, `raw-wgs`, `wgs-with-non-zero-coverage`, `hs-metrics`, and `targeted-pcr` all run mid-chain as zero-temp-BAM taps, and `bammetrics qc --preset wgs` now finishes in 1 shared BAM read with 0 own reads.
+- `crates/formats/src/arrow_ipc.rs`: zero-dependency Apache Arrow IPC Stream (V5 FlatBuffers) writer and round-trip reader preserving exact glossary dtypes (`Int64`, `Float64`, `Utf8`) and nulls, exposed via `Table.to_arrow_ipc()` in Python (`crates/py/src/types.py`, `bammetrics.pyi`) and consumed by `Table.to_polars()`.
+- Optional Cargo feature `sqlite` (`crates/formats/src/sqlite.rs`, forwarded by `bammetrics-cli/sqlite`): atomic native SQLite 3 database writer using the exact `sql.rs` schema via system `libsqlite3`.
+
 ## 1.5.0
 
 Wave W45: stateless cohort HTML and PDF reports (`bammetrics report DIR... --cohort [--pdf | --pdf-only]`).

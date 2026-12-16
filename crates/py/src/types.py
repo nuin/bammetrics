@@ -102,7 +102,15 @@ class Table:
     are set when the file names them."""
 
     def __init__(
-        self, name, columns, dtypes, histogram=None, headers=(), tool=None, sample=None
+        self,
+        name,
+        columns,
+        dtypes,
+        histogram=None,
+        headers=(),
+        tool=None,
+        sample=None,
+        arrow_ipc=None,
     ):
         self.name = name
         self.columns = columns
@@ -111,6 +119,7 @@ class Table:
         self.headers = list(headers)
         self.tool = tool
         self.sample = sample
+        self._arrow_ipc = arrow_ipc
 
     def __reduce__(self):
         return (
@@ -123,6 +132,7 @@ class Table:
                 self.headers,
                 self.tool,
                 self.sample,
+                self._arrow_ipc,
             ),
         )
 
@@ -151,11 +161,23 @@ class Table:
             }
         )
 
+    def to_arrow_ipc(self):
+        """Apache Arrow IPC stream bytes (V5 FlatBuffers) matching the glossary
+        dtypes (Int64, Float64, Utf8), readable by pyarrow.ipc.open_stream or
+        polars.read_ipc_stream."""
+        if self._arrow_ipc is None:
+            raise ValueError("Arrow IPC bytes are only attached by read_table()")
+        return bytes(self._arrow_ipc)
+
     def to_polars(self):
         """A polars DataFrame with Int64, Float64 and String columns. polars is
         imported here, on the first call. An empty cell is null, "?" is NaN."""
+        import io
+
         import polars
 
+        if self._arrow_ipc is not None:
+            return polars.read_ipc_stream(io.BytesIO(self._arrow_ipc))
         kinds = {"int": polars.Int64, "float": polars.Float64, "string": polars.String}
         return polars.DataFrame(
             self.columns,

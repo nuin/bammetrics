@@ -691,32 +691,30 @@ fn the_qc_step_measures_wgs_behind_a_transform() {
             String::from_utf8_lossy(&output.stdout).into_owned(),
         )
     };
-    // -o names a BAM: the tool reads it after the chain.
+    // W46: CollectWgsMetrics now streams mid-chain via locus.rs as a zero-temp-BAM tap!
+    // -o names a BAM: wgs taps the marked stream directly without an extra BAM read.
     let (_, plan) = chain(&[], &path("a.bam"), &["--dry-run"]);
-    assert!(
-        plan.contains("wgs                own read, after the chain"),
-        "{plan}"
-    );
+    assert!(plan.contains("wgs                tap on marked"), "{plan}");
+    assert!(!plan.contains("materialize"), "{plan}");
     chain(&[], &path("a.bam"), &[]);
-    // --keep: the tool reads the kept stream.
+    // --keep: wgs taps the marked stream directly.
     let (_, plan) = chain(&["--keep"], &path("b"), &["--dry-run"]);
-    assert!(plan.contains("own read, after the chain"), "{plan}");
+    assert!(plan.contains("wgs                tap on marked"), "{plan}");
+    assert!(!plan.contains("materialize"), "{plan}");
     chain(&["--keep"], &path("b"), &[]);
-    // No file holds the stream: a materialized step of the read.
+    // No file holds the stream: wgs still streams as a tap with zero temp BAM.
     let (_, plan) = chain(&[], &path("c"), &["--dry-run"]);
-    assert!(plan.contains("materialize on marked, for qc"), "{plan}");
-    assert!(
-        plan.contains("materialize step 7 wgs: writes its stream to a file"),
-        "{plan}"
-    );
+    assert!(plan.contains("wgs                tap on marked"), "{plan}");
+    assert!(!plan.contains("materialize"), "{plan}");
     chain(&[], &path("c"), &[]);
-    // A wgs step of the chain's own: qc adds none.
+    // A wgs step of the chain's own: qc adds none, and it runs as a streaming tap.
     let (_, plan) = chain(&["wgs"], &path("d"), &["--dry-run"]);
     assert_eq!(plan.matches(" wgs ").count(), 1, "{plan}");
     assert!(
-        plan.contains("step 2  wgs                materialize on marked"),
+        plan.contains("step 2  wgs                tap on marked"),
         "{plan}"
     );
+    assert!(!plan.contains("materialize"), "{plan}");
     chain(&["wgs"], &path("d"), &[]);
     // The staged run: wgs on the BAM the first chain wrote.
     ok(&run(
