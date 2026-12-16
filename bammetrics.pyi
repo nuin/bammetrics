@@ -2866,6 +2866,47 @@ def illumina_basecalls_to_sam(
     by LIBRARY_PARAMS / BARCODE_PARAMS, with @RG headers, XN/BC/QT/RX/QX tags and XT
     adapter marks."""
 
+def bpm_to_normalization_manifest_csv(
+    input: _Path,
+    *,
+    cluster_file: _Path,
+    output: _Path,
+) -> Rows[dict[str, Any]]:
+    """BpmToNormalizationManifestCsv: converts an Illumina Bead Pool Manifest (.bpm) and
+    cluster file (.egt) into an Illumina normalization manifest (.bpm.csv) with GenTrain
+    scores and normalization IDs, as Picard's BpmToNormalizationManifestCsv does. Best
+    effort (tier D)."""
+
+def compare_gtc_files(
+    input: _Paths,
+    *,
+    illumina_bead_pool_manifest_file: _Path,
+) -> Rows[dict[str, Any]]:
+    """CompareGtcFiles: compares two Illumina GTC files on the same BPM chip manifest,
+    ignoring variable dates and sample metadata and comparing float arrays to 3 decimal
+    places, as Picard's CompareGtcFiles does: exits 1 when they differ. Best effort
+    (tier D)."""
+
+def create_extended_illumina_manifest(
+    input: _Path,
+    *,
+    output: _Path,
+    report_file: _Path,
+    bad_assays_file: _Path | None = None,
+    flag_duplicates: bool | None = None,
+    cluster_file: _Path | None = None,
+    dbsnp_file: _Path | None = None,
+    reference_sequence: _Path,
+    target_build: str | None = None,
+    supported_build: str | Sequence[str] | None = None,
+    supported_reference_file: _Path | Sequence[_Path] | None = None,
+    supported_chain_file: _Path | Sequence[_Path] | None = None,
+) -> Rows[dict[str, Any]]:
+    """CreateExtendedIlluminaManifest: creates an Extended Illumina Manifest
+    (.extended.csv), summary report, and optional bad-assays file from a standard
+    Illumina text manifest (.csv) for use by GtcToVcf, as Picard's
+    CreateExtendedIlluminaManifest does. Best effort (tier D)."""
+
 # END registry tools
 
 def alignment_summary(

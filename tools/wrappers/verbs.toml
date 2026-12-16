@@ -29,9 +29,12 @@ ANNOTATION = "text"
 BAIT_BIAS_IN = "metrics"
 BAIT_INTERVALS = "interval"
 CHAIN = "text"
+CLUSTER_FILE = "text"
 CALL_VCF = "vcf"
 DBSNP = "vcf"
+DBSNP_FILE = "vcf"
 DB_SNP = "vcf"
+ILLUMINA_BEAD_POOL_MANIFEST_FILE = "text"
 EXCLUDE_INTERVALS = "interval"
 GENE_LIST = "text"
 GENOTYPES = "vcf"
@@ -56,6 +59,8 @@ REF_FLAT = "text"
 RIBOSOMAL_INTERVALS = "interval"
 SECOND_INPUT = "interval"
 SEQUENCE_DICTIONARY = "text"
+SUPPORTED_CHAIN_FILE = "text"
+SUPPORTED_REFERENCE_FILE = "fasta"
 TARGET_INTERVALS = "interval"
 TARGETS = "interval"
 TRIOS = "text"
@@ -667,3 +672,20 @@ out = ".d"
 
 [verb.quality-yield-flow]
 group = "metrics"
+
+[verb.bpm-to-normalization-manifest-csv]
+group = "vcf"
+out = ".bpm.csv"
+input_roles = { INPUT = "text" }
+
+[verb.compare-gtc-files]
+group = "checks"
+out = ".compare_gtc.txt"
+input_roles = { INPUT = "text" }
+ok_codes = [0, 1]
+
+[verb.create-extended-illumina-manifest]
+group = "vcf"
+out = ".extended.csv"
+input_roles = { INPUT = "text" }
+written_out = { REPORT_FILE = ".report.txt", BAD_ASSAYS_FILE = ".bad_assays.csv" }

@@ -310,6 +310,10 @@ pub fn run() -> error::Result<u8> {
             if tool.name == bammetrics_core::extract_illumina_barcodes::TOOL.name {
                 return Ok(bammetrics_core::extract_illumina_barcodes::run_cli(rest)?);
             }
+            // Picard's CompareGtcFiles: warnings/errors on standard error, exit 0 or 1.
+            if tool.name == bammetrics_core::arrays::compare_gtc_files::TOOL.name {
+                return Ok(bammetrics_core::arrays::compare_gtc_files::run_cli(rest)?);
+            }
             // Picard's CreateSequenceDictionary names its .dict when O= is absent;
             // the verb and Python write standard output and rows instead.
             if tool.name == create_sequence_dictionary::TOOL.name {

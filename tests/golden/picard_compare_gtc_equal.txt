@@ -1,0 +1,9 @@
+## argv
+CompareGtcFiles
+I=tests/data/arrays/w38/sample_a.gtc
+I=tests/data/arrays/w38/sample_b.gtc
+BPM_FILE=tests/data/arrays/w38/chip.bpm
+## exit
+0
+## stdout
+## stderr

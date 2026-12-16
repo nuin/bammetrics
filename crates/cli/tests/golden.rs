@@ -445,6 +445,11 @@ fn documented_basecalls_to_sam_commands_on_the_fixtures() {
     check(BASECALLS_TO_SAM_CASES);
 }
 
+#[test]
+fn documented_array_readers_commands_on_the_fixtures() {
+    check(ARRAY_READERS_CASES);
+}
+
 /// `make golden` runs this with `--features pdf` and the test below without.
 #[cfg(feature = "pdf")]
 #[test]
@@ -586,6 +591,7 @@ fn case_names_are_unique() {
         .chain(BASECALLING_CASES)
         .chain(BASECALLS_TO_FASTQ_CASES)
         .chain(BASECALLS_TO_SAM_CASES)
+        .chain(ARRAY_READERS_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

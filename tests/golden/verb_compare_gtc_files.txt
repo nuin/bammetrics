@@ -1,0 +1,21 @@
+## argv
+compare-gtc-files
+tests/data/arrays/w38/sample_a.gtc
+tests/data/arrays/w38/sample_diff.gtc
+--bpm-file
+tests/data/arrays/w38/chip.bpm
+## exit
+1
+## stdout
+## htsjdk.samtools.metrics.StringHeader
+# CompareGtcFiles INPUT=tests/data/arrays/w38/sample_a.gtc INPUT=tests/data/arrays/w38/sample_diff.gtc ILLUMINA_BEAD_POOL_MANIFEST_FILE=tests/data/arrays/w38/chip.bpm
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	picard.arrays.illumina.CompareGtcFiles
+FIELD	DIFFERENCE
+getGender	getGender does not match ( F vs M )
+
+
+## stderr
+bammetrics compare-gtc-files: ERROR: getGender does not match ( F vs M )

@@ -496,6 +496,9 @@ pub const TOOLS: &[&Tool] = &[
     &crate::illumina_basecalling_metrics::TOOL,
     &crate::illumina_basecalls_to_fastq::TOOL,
     &crate::illumina_basecalls_to_sam::TOOL,
+    &crate::arrays::bpm_to_normalization_manifest_csv::TOOL,
+    &crate::arrays::compare_gtc_files::TOOL,
+    &crate::arrays::create_extended_illumina_manifest::TOOL,
 ];
 
 /// The tool named `name`.

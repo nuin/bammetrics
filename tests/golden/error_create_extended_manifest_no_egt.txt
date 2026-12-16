@@ -1,0 +1,11 @@
+## argv
+CreateExtendedIlluminaManifest
+I=tests/data/arrays/w38/manifest.csv
+O=OUT/ext.csv
+RF=OUT/report.txt
+R=tests/data/arrays/w38/b37.fa
+## exit
+1
+## stdout
+## stderr
+bammetrics: In order to flag duplicates, a CLUSTER_FILE must be supplied

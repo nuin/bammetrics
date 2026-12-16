@@ -1506,13 +1506,16 @@ fn every_registry_tool_is_in_the_matrix() {
         "ExtractIlluminaBarcodes",
         "IlluminaBasecallsToFastq",
         "IlluminaBasecallsToSam",
+        "BpmToNormalizationManifestCsv",
+        "CompareGtcFiles",
+        "CreateExtendedIlluminaManifest",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 124);
+    assert_eq!(classes.len(), 127);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

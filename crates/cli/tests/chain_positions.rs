@@ -626,6 +626,17 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "illumina-basecalls-to-sam",
         "no BAM",
     ),
+    (
+        "BpmToNormalizationManifestCsv",
+        "bpm-to-normalization-manifest-csv",
+        "no BAM",
+    ),
+    ("CompareGtcFiles", "compare-gtc-files", "no BAM"),
+    (
+        "CreateExtendedIlluminaManifest",
+        "create-extended-illumina-manifest",
+        "no BAM",
+    ),
     ("BedToIntervalList", "bed-to-interval-list", "no BAM"),
     (
         "CollectVariantCallingMetrics",
@@ -1144,7 +1155,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (69, 55));
+    assert_eq!((CASES.len(), REFUSED.len()), (69, 58));
 }
 
 /// Every output a case names lands in the run's directory, where the

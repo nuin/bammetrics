@@ -1680,6 +1680,59 @@ pub const VERBS: &[Verb] = &[
             Files::Bam,
         )
     },
+    Verb {
+        input: "BPM",
+        about: Some(
+            "converts an Illumina Bead Pool Manifest (.bpm) and cluster file (.egt) into an \
+             Illumina normalization manifest (.bpm.csv), as Picard's \
+             BpmToNormalizationManifestCsv does. Best effort (tier D).",
+        ),
+        writes: "CSV",
+        reads_stdin: false,
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "a manifest has no sample"),
+        ],
+        ..verb(
+            "bpm-to-normalization-manifest-csv",
+            "BpmToNormalizationManifestCsv",
+            Files::Bam,
+        )
+    },
+    Verb {
+        input: "GTC",
+        about: Some(
+            "compares two Illumina GTC files on the same BPM chip manifest, ignoring variable \
+             dates and sample metadata and comparing float arrays to 3 decimal places, as \
+             Picard's CompareGtcFiles does: exits 1 when they differ. Best effort (tier D).",
+        ),
+        writes: "differences",
+        reads_stdin: false,
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "a comparison has no sample"),
+        ],
+        ..verb("compare-gtc-files", "CompareGtcFiles", Files::Single)
+    },
+    Verb {
+        input: "CSV",
+        about: Some(
+            "creates an Extended Illumina Manifest (.extended.csv), report file and optional bad \
+             assays file from a standard Illumina text manifest (.csv), as Picard's \
+             CreateExtendedIlluminaManifest does. Best effort (tier D).",
+        ),
+        writes: "CSV",
+        reads_stdin: false,
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "a manifest has no sample"),
+        ],
+        ..verb(
+            "create-extended-illumina-manifest",
+            "CreateExtendedIlluminaManifest",
+            Files::Bam,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the
@@ -2455,6 +2508,21 @@ impl Verb {
                 let status = checked.status();
                 (checked.output, status)
             }))
+        } else if tool.name == bammetrics_core::arrays::compare_gtc_files::TOOL.name {
+            Some(
+                bammetrics_core::arrays::compare_gtc_files::compare(inv).map(|cmp| {
+                    if !quiet {
+                        for w in &cmp.warnings {
+                            eprintln!("bammetrics {}: WARNING: {w}", self.name);
+                        }
+                        for (_, err) in &cmp.errors {
+                            eprintln!("bammetrics {}: ERROR: {err}", self.name);
+                        }
+                    }
+                    let status = cmp.status_code();
+                    (cmp.output, status)
+                }),
+            )
         } else if tool.name == check_terminator_block::TOOL.name {
             Some(check_terminator_block::check(inv).map(|check| {
                 let status = check.status();

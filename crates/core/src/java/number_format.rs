@@ -12,13 +12,20 @@ use std::cmp::Ordering;
 /// zeros, a `,` every 3 integer digits, `-` for any negative value or
 /// `-0.0` (so a tiny negative prints `-0`), `NaN`, `∞` and `-∞`.
 pub fn number_format_en_us(value: f64) -> String {
-    decimal_format(value, 4, true)
+    decimal_format(value, 4, true, true)
 }
 
 /// `new DecimalFormat("#.##").format(value)` (en-US symbols): as
 /// [`number_format_en_us`] with at most 2 fraction digits and no grouping.
 pub fn decimal_format_two(value: f64) -> String {
-    decimal_format(value, 2, false)
+    decimal_format(value, 2, false, true)
+}
+
+/// `new DecimalFormat("0.0000").format(value)` (en-US symbols): as
+/// [`number_format_en_us`] with fixed 4 fraction digits (trailing zeros kept)
+/// and no grouping.
+pub fn decimal_format_fixed_four(value: f64) -> String {
+    decimal_format(value, 4, false, false)
 }
 
 /// `Double.valueOf(new DecimalFormat("#.##").format(value))`: the value
@@ -38,7 +45,7 @@ pub fn decimal_format_two_value(value: f64) -> Option<f64> {
 /// The digits of `value` rounded `HALF_EVEN` to `places` fraction digits as
 /// `DecimalFormat` rounds them, with a `,` every 3 integer digits when
 /// `grouping`.
-fn decimal_format(value: f64, places: i64, grouping: bool) -> String {
+fn decimal_format(value: f64, places: i64, grouping: bool, strip_zeros: bool) -> String {
     if value.is_nan() {
         return "NaN".to_owned();
     }
@@ -103,8 +110,10 @@ fn decimal_format(value: f64, places: i64, grouping: bool) -> String {
     let mut fraction: String = (point..point + places)
         .map(|i| char::from(b'0' + digit(i)))
         .collect();
-    while fraction.ends_with('0') {
-        fraction.pop();
+    if strip_zeros {
+        while fraction.ends_with('0') {
+            fraction.pop();
+        }
     }
     let mut grouped = String::new();
     for (i, c) in whole.chars().enumerate() {

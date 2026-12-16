@@ -1,0 +1,10 @@
+## argv
+CompareGtcFiles
+I=tests/data/arrays/w38/sample_a.gtc
+I=tests/data/arrays/w38/sample_diff.gtc
+BPM_FILE=tests/data/arrays/w38/chip.bpm
+## exit
+1
+## stdout
+## stderr
+ERROR	CompareGtcFiles	getGender does not match ( F vs M )
