@@ -2632,3 +2632,46 @@ illumina_basecalls_to_fastq <- function(basecalls_dir, lane, read_structure, run
 illumina_basecalls_to_sam <- function(basecalls_dir, lane, read_structure, run_barcode, barcodes_dir = NULL, output = NULL, sample_alias = NULL, read_group_id = NULL, library_name = NULL, sequencing_center = NULL, run_start_date = NULL, platform = NULL, include_bc_in_rg_tag = NULL, barcode_params = NULL, library_params = NULL, adapters_to_check = NULL, five_prime_adapter = NULL, three_prime_adapter = NULL, num_processors = NULL, first_tile = NULL, tile_limit = NULL, process_single_tile = NULL, apply_eamss_filter = NULL, max_reads_in_ram_per_tile = NULL, max_records_in_ram = NULL, include_non_pf_reads = NULL, ignore_unexpected_barcodes = NULL, molecular_index_tag = NULL, molecular_index_base_quality_tag = NULL, tag_per_molecular_index = NULL, barcode_population_strategy = NULL, include_barcode_quality = NULL, sort = NULL, match_barcodes_inline = NULL, metrics_file = NULL, input_params_file = NULL, distance_mode = NULL, max_mismatches = NULL, min_mismatch_delta = NULL, max_no_calls = NULL, minimum_base_quality = NULL, compression_level = NULL, create_md5_file = NULL, create_index = NULL, reference_sequence = NULL, tmp_dir = NULL, validation_stringency = NULL) {
   .bm_tool("IlluminaBasecallsToSam", list(BASECALLS_DIR = basecalls_dir, LANE = lane, READ_STRUCTURE = read_structure, RUN_BARCODE = run_barcode, BARCODES_DIR = barcodes_dir, OUTPUT = output, SAMPLE_ALIAS = sample_alias, READ_GROUP_ID = read_group_id, LIBRARY_NAME = library_name, SEQUENCING_CENTER = sequencing_center, RUN_START_DATE = run_start_date, PLATFORM = platform, INCLUDE_BC_IN_RG_TAG = include_bc_in_rg_tag, BARCODE_PARAMS = barcode_params, LIBRARY_PARAMS = library_params, ADAPTERS_TO_CHECK = adapters_to_check, FIVE_PRIME_ADAPTER = five_prime_adapter, THREE_PRIME_ADAPTER = three_prime_adapter, NUM_PROCESSORS = num_processors, FIRST_TILE = first_tile, TILE_LIMIT = tile_limit, PROCESS_SINGLE_TILE = process_single_tile, APPLY_EAMSS_FILTER = apply_eamss_filter, MAX_READS_IN_RAM_PER_TILE = max_reads_in_ram_per_tile, MAX_RECORDS_IN_RAM = max_records_in_ram, INCLUDE_NON_PF_READS = include_non_pf_reads, IGNORE_UNEXPECTED_BARCODES = ignore_unexpected_barcodes, MOLECULAR_INDEX_TAG = molecular_index_tag, MOLECULAR_INDEX_BASE_QUALITY_TAG = molecular_index_base_quality_tag, TAG_PER_MOLECULAR_INDEX = tag_per_molecular_index, BARCODE_POPULATION_STRATEGY = barcode_population_strategy, INCLUDE_BARCODE_QUALITY = include_barcode_quality, SORT = sort, MATCH_BARCODES_INLINE = match_barcodes_inline, METRICS_FILE = metrics_file, INPUT_PARAMS_FILE = input_params_file, DISTANCE_MODE = distance_mode, MAX_MISMATCHES = max_mismatches, MIN_MISMATCH_DELTA = min_mismatch_delta, MAX_NO_CALLS = max_no_calls, MINIMUM_BASE_QUALITY = minimum_base_quality, COMPRESSION_LEVEL = compression_level, CREATE_MD5_FILE = create_md5_file, CREATE_INDEX = create_index, REFERENCE_SEQUENCE = reference_sequence, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' BpmToNormalizationManifestCsv: converts an Illumina Bead Pool Manifest (.bpm) and
+#' cluster file (.egt) into an Illumina normalization manifest (.bpm.csv).
+#' @param input character (Picard INPUT)
+#' @param cluster_file character (Picard CLUSTER_FILE)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+bpm_to_normalization_manifest_csv <- function(input, cluster_file, output, validation_stringency = NULL) {
+  .bm_tool("BpmToNormalizationManifestCsv", list(INPUT = input, CLUSTER_FILE = cluster_file, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CompareGtcFiles: compares two Illumina GTC files on the same BPM chip manifest.
+#' @param input character vector of length 2 (Picard INPUT)
+#' @param illumina_bead_pool_manifest_file character (Picard ILLUMINA_BEAD_POOL_MANIFEST_FILE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of differences; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+compare_gtc_files <- function(input, illumina_bead_pool_manifest_file, validation_stringency = NULL) {
+  .bm_tool("CompareGtcFiles", list(INPUT = input, ILLUMINA_BEAD_POOL_MANIFEST_FILE = illumina_bead_pool_manifest_file, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' CreateExtendedIlluminaManifest: creates an Extended Illumina Manifest (.extended.csv),
+#' report file, and optional bad-assays file from a standard Illumina manifest (.csv).
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param report_file character (Picard REPORT_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param bad_assays_file character (Picard BAD_ASSAYS_FILE)
+#' @param flag_duplicates logical (Picard FLAG_DUPLICATES)
+#' @param cluster_file character (Picard CLUSTER_FILE)
+#' @param dbsnp_file character (Picard DBSNP_FILE)
+#' @param target_build character (Picard TARGET_BUILD)
+#' @param supported_build character vector (Picard SUPPORTED_BUILD)
+#' @param supported_reference_file character vector (Picard SUPPORTED_REFERENCE_FILE)
+#' @param supported_chain_file character vector (Picard SUPPORTED_CHAIN_FILE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+create_extended_illumina_manifest <- function(input, output, report_file, reference_sequence, bad_assays_file = NULL, flag_duplicates = NULL, cluster_file = NULL, dbsnp_file = NULL, target_build = NULL, supported_build = NULL, supported_reference_file = NULL, supported_chain_file = NULL, validation_stringency = NULL) {
+  .bm_tool("CreateExtendedIlluminaManifest", list(INPUT = input, OUTPUT = output, REPORT_FILE = report_file, REFERENCE_SEQUENCE = reference_sequence, BAD_ASSAYS_FILE = bad_assays_file, FLAG_DUPLICATES = flag_duplicates, CLUSTER_FILE = cluster_file, DBSNP_FILE = dbsnp_file, TARGET_BUILD = target_build, SUPPORTED_BUILD = supported_build, SUPPORTED_REFERENCE_FILE = supported_reference_file, SUPPORTED_CHAIN_FILE = supported_chain_file, VALIDATION_STRINGENCY = validation_stringency))
+}

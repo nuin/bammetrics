@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.55.0
+
+Wave W38: Illumina array binary and manifest readers (`crates/core/src/arrays/{infinium,bpm,egt,gtc,manifest}.rs`) and `BpmToNormalizationManifestCsv`, `CompareGtcFiles`, and `CreateExtendedIlluminaManifest`, registry tools 125 to 127. 127 tools (119 of 121 Picard tools; 2 remaining). Decisions D749 to D753 in docs/07.
+
+### Added
+
+- `BpmToNormalizationManifestCsv` is registry tool 125 (best effort, tier D). Reads Illumina Bead Pool Manifest (`.bpm`, locus versions 6–8, assay types 0–2) and cluster (`.egt`, GenTrain v<=9) binary files and writes a normalization manifest (`.bpm.csv`) with OpenJDK-exact `DecimalFormat("0.0000")` GenTrain scores (`java::decimal_format_fixed_four`). Atomic output commit. Verb `bpm-to-normalization-manifest-csv`, Python `bpm_to_normalization_manifest_csv`.
+- `CompareGtcFiles` is registry tool 126 (best effort, tier D). Compares two `.gtc` files on a shared `.bpm` chip manifest (ignoring variable dates, sample metadata, and TOC entry count; warning on version or missing/zero-only field mismatches; comparing float arrays truncated toward zero to 3 decimal places via `BigDecimal.ROUND_DOWN` semantics; exiting 1 on differences and 0 when identical). Verb `compare-gtc-files`, Python `compare_gtc_files`.
+- `CreateExtendedIlluminaManifest` is registry tool 127 (best effort, tier D). Reads a standard Illumina text manifest (`.csv`), Build 37 reference FASTA (`.fai`/`.dict`), optional cluster file (`.egt`) for duplicate flagging (`FLAG_DUPLICATES`, keeping highest GenTrain score), optional `DBSNP_FILE` VCF for SNP/indel rsID lookup, and optional `SUPPORTED_BUILD`/`SUPPORTED_REFERENCE_FILE`/`SUPPORTED_CHAIN_FILE` liftover chains; writes the extended manifest (`OUTPUT`), summary report (`REPORT_FILE`), and optional `BAD_ASSAYS_FILE` atomically. Verb `create-extended-illumina-manifest`, Python `create_extended_illumina_manifest`.
+- Shared array readers in `crates/core/src/arrays/`: `infinium.rs` (little-endian .NET 7-bit string and bounded array primitives), `bpm.rs`, `egt.rs`, `gtc.rs` (all 31 GTC TOC tags, affine intensity normalization, `RIlmn`/`thetaIlmn`), and `manifest.rs` (standard and extended manifest CSV parser, Illumina indel left-shift, Build 37 record creator). Every binary and text reader caps counts and line lengths before allocating.
+- None of the three tools is a chain step (`chain_positions.rs` 69 steps, 58 refusals). All three verbs are wrapped (119 of 127 tools wrapped); `integrations/tools.json`, Python stubs, R bindings, and workflow wrappers regenerated.
+- Concordance against Picard 3.5.0: `test_bpm_to_normalization_manifest_csv.py`, `test_compare_gtc_files.py`, and `test_create_extended_illumina_manifest.py` (11/11 tests passing byte-for-byte on outputs and exit codes against Picard 3.5.0).
+- Golden `ARRAY_READERS_CASES` (9 cases); memgate rows `bpm-to-normalization-manifest-csv fixture`, `compare-gtc-files fixture`, and `create-extended-illumina-manifest fixture`.
+
 ## 0.54.0
 
 Wave W37: basecalls converters (`crates/core/src/illumina/basecalls_converter.rs`) and `IlluminaBasecallsToFastq` and `IlluminaBasecallsToSam`, registry tools 123 and 124. 124 tools (116 of 121 Picard tools; 5 remaining). Decisions D743 to D748 in docs/07.

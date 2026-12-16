@@ -2562,6 +2562,21 @@ pub const BASECALLS_TO_SAM_CASES: &[Case] = &[
     case!("error_basecalls_to_sam_bad_tile", "IlluminaBasecallsToSam", "B=tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls", "L=1", "RS=25T8S25T", "O=OUT/out.sam", "RUN_BARCODE=run15", "SAMPLE_ALIAS=S1", "SEQUENCING_CENTER=BI", "FIRST_TILE=9999"),
 ];
 
+/// Wave W38 array readers: `BpmToNormalizationManifestCsv`, `CompareGtcFiles`,
+/// and `CreateExtendedIlluminaManifest` (Picard face, verb face, and errors).
+#[rustfmt::skip]
+pub const ARRAY_READERS_CASES: &[Case] = &[
+    case!("picard_bpm_to_norm_csv", "BpmToNormalizationManifestCsv", "I=tests/data/arrays/w38/chip.bpm", "CF=tests/data/arrays/w38/chip.egt", "O=OUT/chip.bpm.csv"),
+    case!("verb_bpm_to_norm_csv", "bpm-to-normalization-manifest-csv", "tests/data/arrays/w38/chip.bpm", "--cluster-file", "tests/data/arrays/w38/chip.egt", "-o", "OUT/chip.bpm.csv"),
+    case!("picard_compare_gtc_equal", "CompareGtcFiles", "I=tests/data/arrays/w38/sample_a.gtc", "I=tests/data/arrays/w38/sample_b.gtc", "BPM_FILE=tests/data/arrays/w38/chip.bpm"),
+    case!("picard_compare_gtc_differ", "CompareGtcFiles", "I=tests/data/arrays/w38/sample_a.gtc", "I=tests/data/arrays/w38/sample_diff.gtc", "BPM_FILE=tests/data/arrays/w38/chip.bpm"),
+    case!("verb_compare_gtc_files", "compare-gtc-files", "tests/data/arrays/w38/sample_a.gtc", "tests/data/arrays/w38/sample_diff.gtc", "--bpm-file", "tests/data/arrays/w38/chip.bpm"),
+    case!("picard_create_extended_manifest", "CreateExtendedIlluminaManifest", "I=tests/data/arrays/w38/manifest.csv", "O=OUT/ext.csv", "RF=OUT/report.txt", "BAF=OUT/bad.csv", "CF=tests/data/arrays/w38/chip.egt", "R=tests/data/arrays/w38/b37.fa"),
+    case!("verb_create_extended_manifest", "create-extended-illumina-manifest", "tests/data/arrays/w38/manifest.csv", "-o", "OUT/ext.csv", "--report-file", "OUT/report.txt", "--cluster-file", "tests/data/arrays/w38/chip.egt", "-R", "tests/data/arrays/w38/b37.fa"),
+    case!("error_compare_gtc_one_input", "CompareGtcFiles", "I=tests/data/arrays/w38/sample_a.gtc", "BPM_FILE=tests/data/arrays/w38/chip.bpm"),
+    case!("error_create_extended_manifest_no_egt", "CreateExtendedIlluminaManifest", "I=tests/data/arrays/w38/manifest.csv", "O=OUT/ext.csv", "RF=OUT/report.txt", "R=tests/data/arrays/w38/b37.fa"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3263,6 +3278,10 @@ pub fn normalize(text: &str, out: &str) -> String {
                 continue;
             }
         }
+        if line.starts_with("Generated on: ") {
+            normalized.push_str("Generated on: <time>\n");
+            continue;
+        }
         if line.starts_with("## ") {
             chain_manifest = false;
         } else if line.contains("\"schema\": \"bammetrics.manifest/2\"") {
@@ -3495,6 +3514,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         BASECALLING_CASES,
         BASECALLS_TO_FASTQ_CASES,
         BASECALLS_TO_SAM_CASES,
+        ARRAY_READERS_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

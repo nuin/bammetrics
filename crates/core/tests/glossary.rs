@@ -63,6 +63,18 @@ const EXEMPT: &[(&str, &str)] = &[
         "writes SAM, BAM or CRAM files; optional METRICS_FILE reuses ExtractIlluminaBarcodes BarcodeMetric",
     ),
     (
+        "BpmToNormalizationManifestCsv",
+        "writes an Illumina normalization manifest (.bpm.csv): no metrics file, no row, no column",
+    ),
+    (
+        "CompareGtcFiles",
+        "compares two GTC files on stderr and exits 0/1; summary table holds FIELD and DIFFERENCE only",
+    ),
+    (
+        "CreateExtendedIlluminaManifest",
+        "writes an extended manifest (.extended.csv), report and optional bad assays CSV: no metrics file",
+    ),
+    (
         "SamToFastqWithTags",
         "writes FASTQ files: no metrics file, no row, no column",
     ),

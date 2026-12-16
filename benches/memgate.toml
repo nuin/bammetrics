@@ -2395,3 +2395,34 @@ argv = [
 needs = ["tests/data/illumina/25T8B25T/Data/Intensities/BaseCalls/L001/s_1_1101.filter"]
 max_rss_mib = 96
 max_seconds = 30
+
+[[command]]
+name = "bpm-to-normalization-manifest-csv fixture"
+argv = [
+    "{bin}", "bpm-to-normalization-manifest-csv", "tests/data/arrays/w38/chip.bpm",
+    "--cluster-file", "tests/data/arrays/w38/chip.egt", "-o", "{out}/chip.bpm.csv",
+]
+needs = ["tests/data/arrays/w38/chip.bpm"]
+max_rss_mib = 64
+max_seconds = 10
+
+[[command]]
+name = "compare-gtc-files fixture"
+argv = [
+    "{bin}", "compare-gtc-files", "tests/data/arrays/w38/sample_a.gtc",
+    "tests/data/arrays/w38/sample_b.gtc", "--bpm-file", "tests/data/arrays/w38/chip.bpm",
+]
+needs = ["tests/data/arrays/w38/sample_a.gtc"]
+max_rss_mib = 64
+max_seconds = 10
+
+[[command]]
+name = "create-extended-illumina-manifest fixture"
+argv = [
+    "{bin}", "create-extended-illumina-manifest", "tests/data/arrays/w38/manifest.csv",
+    "-o", "{out}/ext.csv", "--report-file", "{out}/report.txt",
+    "--cluster-file", "tests/data/arrays/w38/chip.egt", "-R", "tests/data/arrays/w38/b37.fa",
+]
+needs = ["tests/data/arrays/w38/manifest.csv"]
+max_rss_mib = 64
+max_seconds = 10

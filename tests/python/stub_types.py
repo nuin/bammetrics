@@ -72,6 +72,16 @@ def forms(names: list[str]) -> None:
     assert_type(bm.illumina_basecalls_to_sam("run/Data/Intensities/BaseCalls", [1], "25T8S25T", "run15",
                                              output="out.bam", sample_alias="S1", sequencing_center="BI"),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.bpm_to_normalization_manifest_csv("chip.bpm", cluster_file="chip.egt",
+                                                     output="chip.bpm.csv"),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.compare_gtc_files(["a.gtc", "b.gtc"], illumina_bead_pool_manifest_file="chip.bpm"),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.create_extended_illumina_manifest("chip.csv", output="chip.extended.csv",
+                                                     report_file="chip.report.txt",
+                                                     reference_sequence="b37.fa",
+                                                     flag_duplicates=False),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

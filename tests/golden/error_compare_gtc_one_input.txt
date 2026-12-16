@@ -1,0 +1,9 @@
+## argv
+CompareGtcFiles
+I=tests/data/arrays/w38/sample_a.gtc
+BPM_FILE=tests/data/arrays/w38/chip.bpm
+## exit
+1
+## stdout
+## stderr
+bammetrics: INPUT must be specified exactly twice (got 1)

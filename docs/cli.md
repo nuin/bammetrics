@@ -399,6 +399,9 @@ table.
 | `illumina-basecalling` | CollectIlluminaBasecallingMetrics (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane` and `--read-structure` required; `--input` (the barcode list), `--barcodes-dir`) | one `IlluminaBasecallingMetrics` row per barcode, then the lane row |
 | `illumina-basecalls-to-fastq` | IlluminaBasecallsToFastq (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane`, `--read-structure` and `--run-barcode` required; `-o` (`OUTPUT_PREFIX`) or `--multiplex-params`; `--machine-name`, `--flowcell-barcode`, `--read-name-format`, `--compress-outputs`, `--match-barcodes-inline`, `--trimming-quality`, `--adapters-to-check`) | `{prefix}.{n}.fastq[.gz]`, `.barcode_{n}` and `.index_{n}` per sample, plus optional `--metrics-file` |
 | `illumina-basecalls-to-sam` | IlluminaBasecallsToSam (a `BaseCalls` directory as the positional or `--basecalls-dir`; `--lane`, `--read-structure` and `--run-barcode` required; `-o` (`OUTPUT`) with `--sample-alias` or `--library-params` / `--barcode-params`; `--sequencing-center`, `--match-barcodes-inline`, `--barcode-population-strategy`, `--include-barcode-quality`, `--process-single-tile`) | unaligned SAM, BAM or CRAM per sample, plus optional `--metrics-file` |
+| `bpm-to-normalization-manifest-csv` | BpmToNormalizationManifestCsv (a `.bpm` file; `--cluster-file` `.egt` and `-o` required; best effort, tier D) | Illumina `.bpm.csv` normalization manifest |
+| `compare-gtc-files` | CompareGtcFiles (two `.gtc` files; `--bpm-file` required; best effort, tier D) | differences table on stdout, warnings/errors on stderr; exit 1 when files differ |
+| `create-extended-illumina-manifest` | CreateExtendedIlluminaManifest (an Illumina `.csv` manifest; `-R` reference FASTA, `-o` and `--report-file` required; `--cluster-file`, `--dbsnp-file`, `--bad-assays-file`, `--flag-duplicates`, `--supported-build`/`--supported-reference-file`/`--supported-chain-file`; best effort, tier D) | extended manifest CSV, report file, and optional bad-assays CSV |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -4181,6 +4184,41 @@ directory (BCL or CBCL) into unaligned SAM, BAM or CRAM files with `@RG` headers
 
 - BAM and SAM outputs stream through bounded-open-file writers and commit atomically.
 - Not a chain step: it reads no BAM.
+
+### bpm-to-normalization-manifest-csv
+
+```bash
+bammetrics bpm-to-normalization-manifest-csv chip.bpm --cluster-file chip.egt -o chip.bpm.csv
+bammetrics BpmToNormalizationManifestCsv I=chip.bpm CF=chip.egt O=chip.bpm.csv
+```
+
+Picard 3.5.0's `BpmToNormalizationManifestCsv` (best effort, tier D): converts an Illumina `.bpm`
+manifest and `.egt` cluster file into a `.bpm.csv` normalization manifest with 4-decimal GenTrain
+scores and computed normalization IDs. Not a chain step.
+
+### compare-gtc-files
+
+```bash
+bammetrics compare-gtc-files a.gtc b.gtc --bpm-file chip.bpm
+bammetrics CompareGtcFiles I=a.gtc I=b.gtc BPM_FILE=chip.bpm
+```
+
+Picard 3.5.0's `CompareGtcFiles` (best effort, tier D): compares two `.gtc` files on the same
+`.bpm` chip manifest, ignoring dates and sample metadata and comparing float arrays truncated to
+3 decimal places. Exits 0 when identical and 1 when differences are found. Not a chain step.
+
+### create-extended-illumina-manifest
+
+```bash
+bammetrics create-extended-illumina-manifest chip.csv -o chip.extended.csv --report-file chip.report.txt --cluster-file chip.egt -R b37.fa
+bammetrics CreateExtendedIlluminaManifest I=chip.csv O=chip.extended.csv RF=chip.report.txt CF=chip.egt R=b37.fa
+```
+
+Picard 3.5.0's `CreateExtendedIlluminaManifest` (best effort, tier D): produces a Build 37
+extended manifest (`.extended.csv`), summary report (`--report-file`), and optional bad-assays
+CSV (`--bad-assays-file`), with duplicate flagging from `--cluster-file`, rsID annotation from
+`--dbsnp-file`, and optional liftover via `--supported-build`/`--supported-reference-file`/
+`--supported-chain-file`. Not a chain step.
 
 ### report
 

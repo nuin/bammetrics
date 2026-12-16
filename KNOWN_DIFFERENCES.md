@@ -3056,3 +3056,25 @@ nothing here is best effort.
 - **No INFO/WARN progress log lines**: `bammetrics` omits Picard's per-tile executor progress logs.
 - **Wrappers**: Both verbs are excluded from the generated wrappers (no `directory` input role);
   116 of the 124 tools are wrapped (D747).
+
+## Genotyping array readers (wave W38)
+
+- **Best effort (tier D)**: No public binary `.bpm`, `.egt`, or `.gtc` fixture ships with Picard
+  3.5.0's `testdata/picard/arrays/illumina`. All three tools (`BpmToNormalizationManifestCsv`,
+  `CompareGtcFiles`, `CreateExtendedIlluminaManifest`) are verified byte-for-byte against Picard
+  3.5.0 on round-trip synthetic binary fixtures built from the public Infinium binary format specs
+  and on text manifest / dbSNP fixtures, and are labelled best effort (tier D) in `bammetrics tools`
+  (D749).
+- **Hostile-input caps**: Binary array counts (`numLoci`, `numCodes`, GTC arrays) are capped at
+  50,000,000 elements, GTC TOC entries at 4,096, binary files at 1 GiB, .NET 7-bit strings at
+  64 MiB, and manifest CSV lines at 4 MiB before allocation (D750).
+- **Atomic outputs**: `BpmToNormalizationManifestCsv` and `CreateExtendedIlluminaManifest` stage
+  `OUTPUT`, `REPORT_FILE`, and `BAD_ASSAYS_FILE` via `AtomicFile` and commit as one set; a failed
+  run leaves no partial files (D751).
+- **Unindexed `DBSNP_FILE` accepted**: `CreateExtendedIlluminaManifest` streams `DBSNP_FILE`
+  through `VcfLines` (plain, gzip/BGZF, or BCF) without requiring a `.tbi`/`.idx` index, while
+  producing identical SNP and indel rsID maps to Picard's `ByIntervalListVariantContextIterator`
+  (D752).
+- **`REPORT_FILE` timestamp**: `CreateExtendedIlluminaManifest` formats `Generated on:` in UTC
+  (`Thu Jan 01 00:00:00 UTC 1970`); all other report lines match Picard 3.5.0 verbatim.
+- **Wrappers**: All three W38 verbs are wrapped (119 of 127 tools wrapped; 8 excluded).

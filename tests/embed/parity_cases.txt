@@ -1,7 +1,7 @@
 # 1058 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
+# KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
-# KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
 chain_adapter_content
 chain_add_o_a_tag
 chain_add_or_replace_read_groups
@@ -358,6 +358,7 @@ error_collect_sam_error_metrics_no_read_group
 error_combine_genotyping_array_vcfs_contigs
 error_combine_genotyping_array_vcfs_count
 error_combine_genotyping_array_vcfs_output
+error_compare_gtc_one_input
 error_compare_metrics_classes
 error_compare_metrics_one_input
 error_compare_sams_input_by_name
@@ -369,6 +370,7 @@ error_convert_sequencing_artifact_no_input
 error_convert_vcf_map_indel
 error_cram_no_reference
 error_create_baf_regress_metrics_file_bad_row
+error_create_extended_manifest_no_egt
 error_create_sequence_dictionary_exists
 error_create_verify_id_intensity_contamination_metrics_file_bad_llk
 error_crosscheck_bad_by
@@ -663,6 +665,7 @@ picard_basecalls_to_sam_unsorted
 picard_bed_to_interval_list
 picard_bed_to_interval_list_cram
 picard_bed_to_interval_list_gzip
+picard_bpm_to_norm_csv
 picard_build_bam_index
 picard_build_bam_index_options
 picard_calculate_fingerprint_by_file
@@ -717,6 +720,8 @@ picard_collect_sam_error_metrics_directives
 picard_collect_sam_error_metrics_extension
 picard_combine_genotyping_array_vcfs
 picard_combine_genotyping_array_vcfs_one
+picard_compare_gtc_differ
+picard_compare_gtc_equal
 picard_compare_metrics_allowance
 picard_compare_metrics_differ
 picard_compare_metrics_equal
@@ -727,6 +732,7 @@ picard_convert_sequencing_artifact_to_oxog
 picard_coverage_gaps
 picard_coverage_gaps_stdout
 picard_create_baf_regress_metrics_file
+picard_create_extended_manifest
 picard_create_sequence_dictionary
 picard_create_sequence_dictionary_options
 picard_create_verify_id_intensity_contamination_metrics_file
