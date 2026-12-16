@@ -2609,6 +2609,17 @@ pub const VCF_QC_BENCH_CASES: &[Case] = &[
     case!("error_variant_qc_missing", "CollectVariantQcMetrics", "I=tests/data/vcf/w42/nope.vcf", "O=OUT/out.variant_qc"),
 ];
 
+/// Wave W43: `CollectIdentityMetrics` (`identity`) and
+/// `CollectContaminationMetrics` (`contamination`).
+#[rustfmt::skip]
+pub const IDENTITY_CONTAM_CASES: &[Case] = &[
+    case!("picard_identity_metrics", "CollectIdentityMetrics", "I=tests/data/identity/w43/sample_a.bam", "SITES=tests/data/identity/w43/sites.tsv", "SKETCH_OUTPUT=OUT/sample_a.sketch", "O=OUT/sample_a.identity_metrics"),
+    case!("verb_identity_metrics", "identity", "tests/data/identity/w43/sample_a.bam", "--sites", "tests/data/identity/w43/sites.tsv", "-o", "OUT/sample_a.identity_metrics"),
+    case!("picard_contamination_incomplete", "CollectContaminationMetrics", "I=tests/data/identity/w43/sample_a.bam", "SITES=tests/data/identity/w43/sites.tsv", "O=OUT/sample_a.contamination_metrics"),
+    case!("picard_contamination_ok", "CollectContaminationMetrics", "I=tests/data/identity/w43/sample_a.bam", "SITES=tests/data/identity/w43/sites.tsv", "MIN_SITES=10", "O=OUT/sample_a.contamination_metrics"),
+    case!("verb_contamination_ok", "contamination", "tests/data/identity/w43/sample_a.bam", "--sites", "tests/data/identity/w43/sites.tsv", "--min-sites", "10", "-o", "OUT/sample_a.contamination_metrics"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3562,6 +3573,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         ARRAY_VCF_ADPC_CASES,
         FASTQ_METRICS_CASES,
         VCF_QC_BENCH_CASES,
+        IDENTITY_CONTAM_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

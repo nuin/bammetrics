@@ -407,6 +407,8 @@ table.
 | `fastq` | CollectFastqMetrics (not a Picard tool: single-pass FASTQ QC on plain/gzip/bgzip `FASTQ` and optional `FASTQ2`; `--overrepresented-output`, `--tile-quality-output`, `--adapter-sequence`, `--adapter-kmer`, `--quality-format`, `--overrepresented-prefix-length`, `--overrepresented-min-pct`, `--stop-after`; preset `fastq`) | `FastqMetrics` + per-cycle quality/base/adapter histogram |
 | `variant-qc` | CollectVariantQcMetrics (not a Picard tool: single-pass VCF/BCF QC matching `bcftools stats` site and per-sample counts; `--pass-only`, `--sample`, `--intervals`) | `VariantQcMetrics` + signed indel-length histogram |
 | `stratified-concordance` | CollectStratifiedConcordanceMetrics (not a Picard tool: truth-vs-call VCF benchmarking with parsimonious left-alignment against `-R` and indel size-bin stratification; `--truth-sample`, `--call-sample`, `--confident-regions`, `--pass-only`, `--match-genotype`) | `StratifiedConcordanceMetrics` |
+| `identity` | CollectIdentityMetrics (not a Picard tool: single-pass sample SNP identity over common autosomal sites, portable `SiteCounts` sketch via `--sketch-output`, optional `--compare-sketch` IBS0/IBS2/LOD) | `IdentityMetrics` |
+| `contamination` | CollectContaminationMetrics (not a Picard tool: MLE DNA sample contamination `FREEMIX` over common autosomal SNPs with `STATUS=INCOMPLETE` below `--min-sites` default 5,000) | `ContaminationMetrics` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -4281,6 +4283,30 @@ Not a Picard tool (wave W42): truth-vs-call VCF benchmarking (`bammetrics.qc.Str
 stratified by variant type (`SNP`, `INDEL`, `ALL`) and indel size bin (`INS_1_5`, `INS_6_15`,
 `INS_16_50`, `INS_51_PLUS`, `DEL_1_5`, `DEL_6_15`, `DEL_16_50`, `DEL_51_PLUS`) after Tan et al. (2015)
 parsimonious left-alignment and trimming against `-R`. Not a chain step.
+
+### identity
+
+```bash
+bammetrics identity sample.bam --sketch-output sample.sketch -o sample.identity_metrics
+bammetrics CollectIdentityMetrics I=sample.bam SKETCH_OUTPUT=sample.sketch O=sample.identity_metrics
+```
+
+Not a Picard tool (wave W43): single-pass sample SNP identity (`bammetrics.qc.IdentityMetrics`) over
+embedded GRCh37/GRCh38 common biallelic autosomal SNP site sets (or `--sites TSV`). Writes a
+portable `bammetrics.sketch/1` `SiteCounts` sketch for downstream relatedness checks and optionally
+compares against `--compare-sketch` (IBS0/IBS2/concordance/identity LOD). Runs as a chain tap.
+
+### contamination
+
+```bash
+bammetrics contamination sample.bam -o sample.contamination_metrics
+bammetrics CollectContaminationMetrics I=sample.bam O=sample.contamination_metrics
+```
+
+Not a Picard tool (wave W43): single-pass VerifyBamID-model maximum-likelihood DNA contamination
+estimator (`bammetrics.qc.ContaminationMetrics`, `FREEMIX` in `[0, 0.5]` + Fisher SE) over common
+biallelic autosomal SNPs. Emits `STATUS=INCOMPLETE` when fewer than `--min-sites` (default 5,000)
+sites meet `--min-depth`. Runs as a chain tap.
 
 ### report
 

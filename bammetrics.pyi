@@ -2988,6 +2988,48 @@ def collect_stratified_concordance_metrics(
     stratified by variant type and indel size bin after parsimonious left-alignment and
     trimming (not a Picard tool)."""
 
+def collect_identity_metrics(
+    input: _Path,
+    *,
+    sites: _Path | None = None,
+    build: str | None = None,
+    sketch_output: _Path | None = None,
+    compare_sketch: _Path | None = None,
+    sample_name: str | None = None,
+    min_mapping_q: int | None = None,
+    min_base_q: int | None = None,
+    min_depth: int | None = None,
+    stop_after: int | None = None,
+    output: _Path | None = None,
+    validation_stringency: str | None = None,
+    assume_sorted: bool | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectIdentityMetrics: computes sample SNP identity counts over common autosomal
+    sites, writes a portable SiteCounts sketch for relatedness checks, and optionally
+    compares against another sketch (not a Picard tool)."""
+
+def collect_contamination_metrics(
+    input: _Path,
+    *,
+    sites: _Path | None = None,
+    build: str | None = None,
+    sample_name: str | None = None,
+    min_mapping_q: int | None = None,
+    min_base_q: int | None = None,
+    min_depth: int | None = None,
+    min_sites: int | None = None,
+    error_rate: float | None = None,
+    stop_after: int | None = None,
+    output: _Path | None = None,
+    validation_stringency: str | None = None,
+    assume_sorted: bool | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectContaminationMetrics: estimates DNA sample contamination (FREEMIX) via
+    maximum likelihood over common biallelic SNPs; reports INCOMPLETE under MIN_SITES
+    (default 5,000; not a Picard tool)."""
+
 # END registry tools
 
 def alignment_summary(

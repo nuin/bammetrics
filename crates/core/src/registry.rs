@@ -504,6 +504,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::fastq_metrics::TOOL,
     &crate::variant_qc::TOOL,
     &crate::stratified_concordance::TOOL,
+    &crate::identity_metrics::TOOL,
+    &crate::contamination_metrics::TOOL,
 ];
 
 /// The tool named `name`.

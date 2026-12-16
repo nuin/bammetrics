@@ -118,6 +118,18 @@ const NO_PICARD_ORACLE: &[(&str, &str)] = &[
          checks planted truth, Tan et al. (2015) indel left-alignment, size-bin stratification, \
          and confident-region filtering",
     ),
+    (
+        "CollectIdentityMetrics",
+        "not a Picard tool (docs/07 wave W43); tests/concordance/test_identity_contamination.py \
+         checks embedded GRCh37/GRCh38 site sets, SiteCounts sketch round-trip, and same-sample vs \
+         unrelated IBS0/IBS2/LOD discrimination",
+    ),
+    (
+        "CollectContaminationMetrics",
+        "not a Picard tool (docs/07 wave W43); tests/concordance/test_identity_contamination.py \
+         checks real samtools view -s BAM mixes at 0, 1, 2, 5, and 10 percent within 0.005 at 30x \
+         and STATUS=INCOMPLETE below 5,000 covered sites",
+    ),
 ];
 
 fn root() -> PathBuf {
@@ -601,5 +613,5 @@ fn all_121_picard_3_5_0_tools_are_registered() {
         .iter()
         .filter(|name| !PICARD_3_5_0.contains(name))
         .count();
-    assert_eq!(beyond_picard, 11);
+    assert_eq!(beyond_picard, 13);
 }

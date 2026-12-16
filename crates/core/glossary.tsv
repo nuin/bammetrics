@@ -1177,3 +1177,29 @@ bammetrics.qc.StratifiedConcordanceMetrics	GENOTYPE_CONCORDANCE	float	Fraction o
 bammetrics.qc.StratifiedConcordanceMetrics	TITV_TP	float	Transition/transversion ratio among true-positive SNPs.
 bammetrics.qc.StratifiedConcordanceMetrics	TITV_FP	float	Transition/transversion ratio among false-positive SNPs.
 bammetrics.qc.StratifiedConcordanceMetrics	HET_HOM_TP	float	Heterozygous to homozygous-alternate ratio among true-positive calls.
+bammetrics.qc.IdentityMetrics	SAMPLE	string	Sample name from @RG SM, --sample-name override, or unknown.
+bammetrics.qc.IdentityMetrics	BUILD	string	Reference genome build (GRCh37, GRCh38, or CUSTOM).
+bammetrics.qc.IdentityMetrics	SITES_TOTAL	int	Total biallelic autosomal SNP sites in the site set.
+bammetrics.qc.IdentityMetrics	SITES_COVERED	int	Sites meeting MIN_DEPTH with a called genotype.
+bammetrics.qc.IdentityMetrics	MEAN_DEPTH	float	Mean REF+ALT depth across all sites in the site set.
+bammetrics.qc.IdentityMetrics	N_HOM_REF	int	Sites called homozygous reference (0/0).
+bammetrics.qc.IdentityMetrics	N_HET	int	Sites called heterozygous (0/1).
+bammetrics.qc.IdentityMetrics	N_HOM_ALT	int	Sites called homozygous alternate (1/1).
+bammetrics.qc.IdentityMetrics	HET_RATE	float	Fraction of covered sites called heterozygous (N_HET / SITES_COVERED).
+bammetrics.qc.IdentityMetrics	COMPARE_SAMPLE	string	Sample name from COMPARE_SKETCH (empty when omitted).
+bammetrics.qc.IdentityMetrics	SHARED_SITES	int	Covered sites shared with COMPARE_SKETCH.
+bammetrics.qc.IdentityMetrics	IBS0	int	Shared sites with opposite homozygous genotypes (0/0 vs 1/1).
+bammetrics.qc.IdentityMetrics	IBS2	int	Shared sites with identical called genotypes.
+bammetrics.qc.IdentityMetrics	CONCORDANCE_RATE	float	Fraction of shared sites with identical called genotypes (IBS2 / SHARED_SITES).
+bammetrics.qc.IdentityMetrics	IDENTITY_LOD	float	Log10 likelihood ratio of same individual vs unrelated across shared sites.
+bammetrics.qc.ContaminationMetrics	SAMPLE	string	Sample name from @RG SM, --sample-name override, or unknown.
+bammetrics.qc.ContaminationMetrics	BUILD	string	Reference genome build (GRCh37, GRCh38, or CUSTOM).
+bammetrics.qc.ContaminationMetrics	SITES_TOTAL	int	Total biallelic autosomal SNP sites evaluated.
+bammetrics.qc.ContaminationMetrics	SITES_COVERED	int	Sites meeting MIN_DEPTH that entered the contamination likelihood.
+bammetrics.qc.ContaminationMetrics	MIN_SITES	int	Minimum covered sites required for STATUS=OK (default 5000).
+bammetrics.qc.ContaminationMetrics	MEAN_DEPTH	float	Mean REF+ALT depth across covered sites.
+bammetrics.qc.ContaminationMetrics	FREEMIX	float	Maximum-likelihood DNA contamination fraction alpha in [0, 0.5] (VerifyBamID mixture model).
+bammetrics.qc.ContaminationMetrics	FREEMIX_SE	float	Asymptotic standard error of FREEMIX from observed Fisher information.
+bammetrics.qc.ContaminationMetrics	LLK0	float	Log-likelihood of the observed site counts under zero contamination (alpha = 0).
+bammetrics.qc.ContaminationMetrics	LLK1	float	Log-likelihood of the observed site counts at the MLE alpha = FREEMIX.
+bammetrics.qc.ContaminationMetrics	STATUS	string	OK when SITES_COVERED >= MIN_SITES, else INCOMPLETE.

@@ -720,3 +720,14 @@ input_roles = { INPUT = "vcf" }
 group = "vcf"
 out = ".stratified_concordance_metrics"
 input_roles = { TRUTH_VCF = "vcf", CALL_VCF = "vcf", CONFIDENT_REGIONS = "interval" }
+
+[verb.identity]
+group = "metrics"
+out = ".identity_metrics"
+input_roles = { INPUT = "bam", SITES = "text", COMPARE_SKETCH = "text" }
+written_out = { SKETCH_OUTPUT = ".sketch" }
+
+[verb.contamination]
+group = "metrics"
+out = ".contamination_metrics"
+input_roles = { INPUT = "bam", SITES = "text" }

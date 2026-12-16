@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.3.0
+
+Wave W43: sample identity (`CollectIdentityMetrics`, verb `identity`, registry tool 133) and DNA contamination estimation (`CollectContaminationMetrics`, verb `contamination`, registry tool 134). **134 tools total** (121 Picard 3.5.0 tools + 13 beyond-Picard analyses).
+
+### Added
+
+- `CollectIdentityMetrics` (`crates/core/src/identity_metrics.rs`, verb `identity`, Python `collect_identity_metrics`, tier E): single-pass sample SNP identity fingerprint over embedded GRCh37/GRCh38 common biallelic autosomal SNP site sets (or custom `--sites TSV`), portable `bammetrics.sketch/1` `SiteCounts` sketch writer (`--sketch-output`), and optional pairwise comparison (`--compare-sketch`: shared sites, IBS0, IBS2, concordance rate, identity LOD).
+- `CollectContaminationMetrics` (`crates/core/src/contamination_metrics.rs`, verb `contamination`, Python `collect_contamination_metrics`, tier E): VerifyBamID-model maximum-likelihood DNA contamination estimator (`FREEMIX` in `[0, 0.5]`, Fisher SE, `LLK0`/`LLK1`) with `STATUS = INCOMPLETE` below `MIN_SITES` (default 5,000); verified on `samtools view -s` BAM mixes at 0, 1, 2, 5, and 10% within `<= 0.005` at 30x depth.
+- Shared `crates/core/src/site_counts.rs`, embedded `crates/core/data/sites_grch{37,38}.tsv`, `tools/make_site_sets.py`, and `docs/data_sources.md` (gnomAD CC0 1.0 attribution). Both tools run as single-pass chain taps.
+
 ## 1.2.0
 
 Wave W42: VCF quality control (`CollectVariantQcMetrics`, verb `variant-qc`, registry tool 131) and stratified variant benchmarking (`CollectStratifiedConcordanceMetrics`, verb `stratified-concordance`, registry tool 132). **132 tools total** (121 Picard 3.5.0 tools + 11 beyond-Picard analyses).

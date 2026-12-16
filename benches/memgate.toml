@@ -2479,3 +2479,25 @@ argv = [
 needs = ["tests/data/vcf/w42/truth.vcf", "tests/data/vcf/w42/calls.vcf", "tests/data/vcf/w42/ref.fa"]
 max_rss_mib = 64
 max_seconds = 10
+
+[[command]]
+name = "identity fixture"
+argv = [
+    "{bin}", "identity", "tests/data/identity/w43/sample_a.bam",
+    "--sites", "tests/data/identity/w43/sites.tsv",
+    "-o", "{out}/out.identity_metrics",
+]
+needs = ["tests/data/identity/w43/sample_a.bam", "tests/data/identity/w43/sites.tsv"]
+max_rss_mib = 64
+max_seconds = 10
+
+[[command]]
+name = "contamination fixture"
+argv = [
+    "{bin}", "contamination", "tests/data/identity/w43/sample_a.bam",
+    "--sites", "tests/data/identity/w43/sites.tsv",
+    "-o", "{out}/out.contamination_metrics",
+]
+needs = ["tests/data/identity/w43/sample_a.bam", "tests/data/identity/w43/sites.tsv"]
+max_rss_mib = 64
+max_seconds = 10

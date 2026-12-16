@@ -98,6 +98,12 @@ def forms(names: list[str]) -> None:
                                                           reference_sequence="r.fa",
                                                           output="o.conc"),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_identity_metrics("x.bam", sketch_output="x.sketch",
+                                            output="o.identity_metrics"),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_contamination_metrics("x.bam", min_sites=5000,
+                                                 output="o.contamination_metrics"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

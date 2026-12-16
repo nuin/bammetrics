@@ -2769,3 +2769,49 @@ collect_variant_qc_metrics <- function(input, output = NULL, pass_only = NULL, s
 collect_stratified_concordance_metrics <- function(truth_vcf, call_vcf, output = NULL, truth_sample = NULL, call_sample = NULL, reference_sequence = NULL, confident_regions = NULL, pass_only = NULL, match_genotype = NULL) {
   .bm_tool("CollectStratifiedConcordanceMetrics", list(TRUTH_VCF = truth_vcf, CALL_VCF = call_vcf, OUTPUT = output, TRUTH_SAMPLE = truth_sample, CALL_SAMPLE = call_sample, REFERENCE_SEQUENCE = reference_sequence, CONFIDENT_REGIONS = confident_regions, PASS_ONLY = pass_only, MATCH_GENOTYPE = match_genotype))
 }
+
+#' CollectIdentityMetrics: computes sample SNP identity counts over common autosomal
+#' sites, writes a portable SiteCounts sketch for relatedness checks, and optionally
+#' compares against another sketch (not a Picard tool).
+#' @param input character (Picard INPUT)
+#' @param sites character (Picard SITES)
+#' @param build character (Picard BUILD)
+#' @param sketch_output character (Picard SKETCH_OUTPUT)
+#' @param compare_sketch character (Picard COMPARE_SKETCH)
+#' @param sample_name character (Picard SAMPLE_NAME)
+#' @param min_mapping_q integer (Picard MIN_MAPPING_Q)
+#' @param min_base_q integer (Picard MIN_BASE_Q)
+#' @param min_depth integer (Picard MIN_DEPTH)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_identity_metrics <- function(input, sites = NULL, build = NULL, sketch_output = NULL, compare_sketch = NULL, sample_name = NULL, min_mapping_q = NULL, min_base_q = NULL, min_depth = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectIdentityMetrics", list(INPUT = input, SITES = sites, BUILD = build, SKETCH_OUTPUT = sketch_output, COMPARE_SKETCH = compare_sketch, SAMPLE_NAME = sample_name, MIN_MAPPING_Q = min_mapping_q, MIN_BASE_Q = min_base_q, MIN_DEPTH = min_depth, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}
+
+#' CollectContaminationMetrics: estimates DNA sample contamination (FREEMIX) via maximum
+#' likelihood over common biallelic SNPs; reports INCOMPLETE under MIN_SITES (default
+#' 5,000; not a Picard tool).
+#' @param input character (Picard INPUT)
+#' @param sites character (Picard SITES)
+#' @param build character (Picard BUILD)
+#' @param sample_name character (Picard SAMPLE_NAME)
+#' @param min_mapping_q integer (Picard MIN_MAPPING_Q)
+#' @param min_base_q integer (Picard MIN_BASE_Q)
+#' @param min_depth integer (Picard MIN_DEPTH)
+#' @param min_sites integer (Picard MIN_SITES)
+#' @param error_rate numeric (Picard ERROR_RATE)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_contamination_metrics <- function(input, sites = NULL, build = NULL, sample_name = NULL, min_mapping_q = NULL, min_base_q = NULL, min_depth = NULL, min_sites = NULL, error_rate = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectContaminationMetrics", list(INPUT = input, SITES = sites, BUILD = build, SAMPLE_NAME = sample_name, MIN_MAPPING_Q = min_mapping_q, MIN_BASE_Q = min_base_q, MIN_DEPTH = min_depth, MIN_SITES = min_sites, ERROR_RATE = error_rate, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}

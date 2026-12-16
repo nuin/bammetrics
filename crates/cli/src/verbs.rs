@@ -1824,6 +1824,29 @@ pub const VERBS: &[Verb] = &[
             Files::Single,
         )
     },
+    Verb {
+        about: Some(
+            "computes single-pass sample SNP identity counts over common autosomal sites, \
+             writes a portable SiteCounts sketch (bammetrics.sketch/1), and optionally compares \
+             against another sketch (not a Picard tool).",
+        ),
+        reads: &["SITES", "COMPARE_SKETCH"],
+        also_writes: &["SKETCH_OUTPUT"],
+        ..verb("identity", "CollectIdentityMetrics", Files::Single)
+    },
+    Verb {
+        about: Some(
+            "estimates DNA sample contamination (FREEMIX) via maximum likelihood over common \
+             biallelic autosomal SNPs; reports INCOMPLETE under MIN_SITES (default 5,000; not a \
+             Picard tool).",
+        ),
+        reads: &["SITES"],
+        ..verb(
+            "contamination",
+            "CollectContaminationMetrics",
+            Files::Single,
+        )
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

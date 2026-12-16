@@ -843,6 +843,22 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             out("sam_error"),
         ],
     );
+    args.insert(
+        "CollectIdentityMetrics",
+        vec![
+            format!("I={DATA}/identity/w43/sample_a.bam"),
+            format!("SITES={DATA}/identity/w43/sites.tsv"),
+            out("identity"),
+        ],
+    );
+    args.insert(
+        "CollectContaminationMetrics",
+        vec![
+            format!("I={DATA}/identity/w43/sample_a.bam"),
+            format!("SITES={DATA}/identity/w43/sites.tsv"),
+            out("contamination"),
+        ],
+    );
     args
 }
 

@@ -1,0 +1,21 @@
+## argv
+CollectContaminationMetrics
+I=tests/data/identity/w43/sample_a.bam
+SITES=tests/data/identity/w43/sites.tsv
+MIN_SITES=10
+O=OUT/sample_a.contamination_metrics
+## exit
+0
+## stdout
+## stderr
+## file sample_a.contamination_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectContaminationMetrics INPUT=tests/data/identity/w43/sample_a.bam SITES=tests/data/identity/w43/sites.tsv MIN_SITES=10 OUTPUT=OUT/sample_a.contamination_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	bammetrics.qc.ContaminationMetrics
+SAMPLE	BUILD	SITES_TOTAL	SITES_COVERED	MIN_SITES	MEAN_DEPTH	FREEMIX	FREEMIX_SE	LLK0	LLK1	STATUS
+SAMPLE_A	CUSTOM	20	20	10	20	0	0.111879	-122.584051	-122.584051	OK
+
+

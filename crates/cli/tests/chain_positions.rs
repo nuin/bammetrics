@@ -201,6 +201,20 @@ const CASES: &[Case] = &[
         Out::File,
     ),
     case(
+        "CollectIdentityMetrics",
+        "identity",
+        "tests/data/identity/w43/sample_a.bam",
+        &["--sites", "tests/data/identity/w43/sites.tsv"],
+        Out::File,
+    ),
+    case(
+        "CollectContaminationMetrics",
+        "contamination",
+        "tests/data/identity/w43/sample_a.bam",
+        &["--sites", "tests/data/identity/w43/sites.tsv"],
+        Out::File,
+    ),
+    case(
         "CollectQualityYieldMetricsSNVQ",
         "quality-yield-s-n-v-q",
         "tests/data/snvq.bam",
@@ -1164,7 +1178,7 @@ fn every_registered_tool_has_a_step_or_a_refusal() {
         "each tool needs one row in CASES or REFUSED: {missing:?}"
     );
     assert_eq!(CASES.len() + REFUSED.len(), TOOLS.len());
-    assert_eq!((CASES.len(), REFUSED.len()), (69, 63));
+    assert_eq!((CASES.len(), REFUSED.len()), (71, 63));
 }
 
 /// Every output a case names lands in the run's directory, where the
