@@ -2960,6 +2960,34 @@ def collect_fastq_metrics(
     by cycle, overrepresented sequences (capped at 100,000 prefixes), and per-tile
     quality drops (not a Picard tool)."""
 
+def collect_variant_qc_metrics(
+    input: _Path,
+    *,
+    output: _Path | None = None,
+    pass_only: bool | None = None,
+    sample: str | None = None,
+    intervals: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectVariantQcMetrics: single-pass VCF/BCF quality control matching bcftools stats
+    counts (records, SNPs, MNPs, indels, multiallelics, transitions/transversions,
+    indel-length distribution, and per-sample het/hom/missing/DP/GQ; not a Picard tool)."""
+
+def collect_stratified_concordance_metrics(
+    truth_vcf: _Path,
+    call_vcf: _Path,
+    *,
+    output: _Path | None = None,
+    truth_sample: str | None = None,
+    call_sample: str | None = None,
+    reference_sequence: _Path | None = None,
+    confident_regions: _Path | None = None,
+    pass_only: bool | None = None,
+    match_genotype: bool | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectStratifiedConcordanceMetrics: benchmarks a call VCF against a truth VCF
+    stratified by variant type and indel size bin after parsimonious left-alignment and
+    trimming (not a Picard tool)."""
+
 # END registry tools
 
 def alignment_summary(

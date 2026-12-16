@@ -2737,3 +2737,35 @@ vcf_to_adpc <- function(vcf, output, samples_file, num_markers_file) {
 collect_fastq_metrics <- function(fastq, fastq2 = NULL, output = NULL, overrepresented_output = NULL, tile_quality_output = NULL, adapter_sequence = NULL, adapter_kmer = NULL, quality_format = NULL, overrepresented_prefix_length = NULL, overrepresented_min_pct = NULL, stop_after = NULL) {
   .bm_tool("CollectFastqMetrics", list(FASTQ = fastq, FASTQ2 = fastq2, OUTPUT = output, OVERREPRESENTED_OUTPUT = overrepresented_output, TILE_QUALITY_OUTPUT = tile_quality_output, ADAPTER_SEQUENCE = adapter_sequence, ADAPTER_KMER = adapter_kmer, QUALITY_FORMAT = quality_format, OVERREPRESENTED_PREFIX_LENGTH = overrepresented_prefix_length, OVERREPRESENTED_MIN_PCT = overrepresented_min_pct, STOP_AFTER = stop_after))
 }
+
+#' CollectVariantQcMetrics: single-pass VCF/BCF quality control matching bcftools stats
+#' counts (records, SNPs, MNPs, indels, multiallelics, transitions/transversions,
+#' indel-length distribution, and per-sample het/hom/missing/DP/GQ; not a Picard tool).
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param pass_only logical (Picard PASS_ONLY)
+#' @param sample character (Picard SAMPLE)
+#' @param intervals character (Picard INTERVALS)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_variant_qc_metrics <- function(input, output = NULL, pass_only = NULL, sample = NULL, intervals = NULL) {
+  .bm_tool("CollectVariantQcMetrics", list(INPUT = input, OUTPUT = output, PASS_ONLY = pass_only, SAMPLE = sample, INTERVALS = intervals))
+}
+
+#' CollectStratifiedConcordanceMetrics: benchmarks a call VCF against a truth VCF
+#' stratified by variant type and indel size bin after parsimonious left-alignment and
+#' trimming (not a Picard tool).
+#' @param truth_vcf character (Picard TRUTH_VCF)
+#' @param call_vcf character (Picard CALL_VCF)
+#' @param output character (Picard OUTPUT)
+#' @param truth_sample character (Picard TRUTH_SAMPLE)
+#' @param call_sample character (Picard CALL_SAMPLE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param confident_regions character (Picard CONFIDENT_REGIONS)
+#' @param pass_only logical (Picard PASS_ONLY)
+#' @param match_genotype logical (Picard MATCH_GENOTYPE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_stratified_concordance_metrics <- function(truth_vcf, call_vcf, output = NULL, truth_sample = NULL, call_sample = NULL, reference_sequence = NULL, confident_regions = NULL, pass_only = NULL, match_genotype = NULL) {
+  .bm_tool("CollectStratifiedConcordanceMetrics", list(TRUTH_VCF = truth_vcf, CALL_VCF = call_vcf, OUTPUT = output, TRUTH_SAMPLE = truth_sample, CALL_SAMPLE = call_sample, REFERENCE_SEQUENCE = reference_sequence, CONFIDENT_REGIONS = confident_regions, PASS_ONLY = pass_only, MATCH_GENOTYPE = match_genotype))
+}

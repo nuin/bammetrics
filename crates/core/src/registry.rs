@@ -502,6 +502,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::arrays::gtc_to_vcf::TOOL,
     &crate::arrays::vcf_to_adpc::TOOL,
     &crate::fastq_metrics::TOOL,
+    &crate::variant_qc::TOOL,
+    &crate::stratified_concordance::TOOL,
 ];
 
 /// The tool named `name`.

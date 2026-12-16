@@ -1,0 +1,24 @@
+## argv
+CollectVariantQcMetrics
+I=tests/data/vcf/w42/truth.vcf
+O=OUT/truth.variant_qc
+## exit
+0
+## stdout
+## stderr
+## file truth.variant_qc
+## htsjdk.samtools.metrics.StringHeader
+# CollectVariantQcMetrics INPUT=tests/data/vcf/w42/truth.vcf OUTPUT=OUT/truth.variant_qc
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	bammetrics.qc.VariantQcMetrics
+SAMPLE	TOTAL_RECORDS	NO_ALTS	SNPS	MNPS	INDELS	OTHERS	MULTIALLELIC_SITES	MULTIALLELIC_SNP_SITES	TRANSITIONS	TRANSVERSIONS	TITV_RATIO	INSERTIONS	DELETIONS	INS_DEL_RATIO	N_REF_HOM	N_NON_REF_HOM	N_HETS	HET_HOMVAR_RATIO	N_MISSING	MEAN_DP	MEAN_GQ
+ALL_SITES	6	0	4	0	2	0	0	0	3	1	3	1	1	1	0	1	3	3	0	31.333333	62.5
+NA12878	6	0	4	0	2	0	0	0	3	1	3	1	1	1	0	1	3	3	0	31.333333	62.5
+
+## HISTOGRAM	java.lang.Integer
+INDEL_LENGTH	INDEL_COUNT
+-1	1
+8	1
+

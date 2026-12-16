@@ -92,6 +92,12 @@ def forms(names: list[str]) -> None:
     assert_type(bm.collect_fastq_metrics("r1.fastq", fastq2="r2.fastq",
                                          output="o.fastq_metrics"),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_variant_qc_metrics("calls.vcf", output="o.variant_qc"),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_stratified_concordance_metrics("truth.vcf", "calls.vcf",
+                                                          reference_sequence="r.fa",
+                                                          output="o.conc"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

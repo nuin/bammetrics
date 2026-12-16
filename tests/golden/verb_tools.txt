@@ -134,6 +134,8 @@ create-extended-illumina-manifest                  CreateExtendedIlluminaManifes
 gtc-to-vcf                                         GtcToVcf
 vcf-to-adpc                                        VcfToAdpc
 fastq                                              CollectFastqMetrics
+variant-qc                                         CollectVariantQcMetrics
+stratified-concordance                             CollectStratifiedConcordanceMetrics
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

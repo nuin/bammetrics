@@ -710,3 +710,13 @@ group = "metrics"
 out = ".fastq_metrics"
 input_roles = { FASTQ = "text", FASTQ2 = "text" }
 written_out = { OVERREPRESENTED_OUTPUT = ".overrep.txt", TILE_QUALITY_OUTPUT = ".tiles.txt" }
+
+[verb.variant-qc]
+group = "vcf"
+out = ".variant_qc_metrics"
+input_roles = { INPUT = "vcf" }
+
+[verb.stratified-concordance]
+group = "vcf"
+out = ".stratified_concordance_metrics"
+input_roles = { TRUTH_VCF = "vcf", CALL_VCF = "vcf", CONFIDENT_REGIONS = "interval" }

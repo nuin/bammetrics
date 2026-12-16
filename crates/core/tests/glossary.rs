@@ -608,6 +608,20 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
         ],
     );
     args.insert(
+        "CollectVariantQcMetrics",
+        vec![format!("I={DATA}/vcf/w42/truth.vcf"), out("variant_qc")],
+    );
+    args.insert(
+        "CollectStratifiedConcordanceMetrics",
+        vec![
+            format!("TV={DATA}/vcf/w42/truth.vcf"),
+            format!("CV={DATA}/vcf/w42/calls.vcf"),
+            format!("R={DATA}/vcf/w42/ref.fa"),
+            format!("L={DATA}/vcf/w42/confident.bed"),
+            out("strat_conc"),
+        ],
+    );
+    args.insert(
         "CreateVerifyIDIntensityContaminationMetricsFile",
         vec![format!("I={DATA}/arrays/verifyidintensity.txt"), out("vid")],
     );
