@@ -133,10 +133,13 @@ class Table:
         headers: Sequence[str] = (),
         tool: str | None = None,
         sample: str | None = None,
+        arrow_ipc: bytes | None = None,
     ) -> None: ...
     def __len__(self) -> int: ...
     def rows(self) -> list[dict[str, Any]]:
         """The rows as dicts keyed by column."""
+    def to_arrow_ipc(self) -> bytes:
+        """Apache Arrow IPC stream bytes (V5) matching the glossary dtypes."""
     def to_pandas(self) -> Any:
         """A pandas DataFrame with Int64, float64 and string columns; pandas is
         imported on the first call."""

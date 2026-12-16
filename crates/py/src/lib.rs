@@ -977,6 +977,7 @@ fn table_object<'py>(
         columns.set_item(key, cells)?;
         dtypes.set_item(key, ty.name())?;
     }
+    let ipc = pyo3::types::PyBytes::new(py, &bammetrics_formats::arrow_ipc::write(table));
     verbs::table_class(py).call1((
         &table.class,
         columns,
@@ -985,6 +986,7 @@ fn table_object<'py>(
         &doc.headers,
         &doc.tool,
         &doc.sample,
+        ipc,
     ))
 }
 

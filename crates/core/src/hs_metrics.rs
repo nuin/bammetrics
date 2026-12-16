@@ -387,7 +387,7 @@ pub const PCR_TOOL: Tool = Tool {
         )
     ),
     run: run_pcr,
-    collector: None,
+    collector: Some(pcr_collector),
     status: None,
 };
 
@@ -406,6 +406,18 @@ fn run_pcr(inv: &Invocation) -> Result<ToolOutput> {
 /// read.
 fn hs_collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Collector>> {
     let opts = Options::from_invocation(inv, Variant::Hs)?;
+    let capture = CaptureMetrics::new(&opts, header)?;
+    Ok(pass::boxed(capture, move |report| {
+        let mut output = ToolOutput::file(report.metrics_output());
+        if let Some(file) = sensitivity_file(&opts, &report)? {
+            output.extra.push(file);
+        }
+        Ok(output)
+    }))
+}
+
+fn pcr_collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Collector>> {
+    let opts = Options::from_invocation(inv, Variant::TargetedPcr)?;
     let capture = CaptureMetrics::new(&opts, header)?;
     Ok(pass::boxed(capture, move |report| {
         let mut output = ToolOutput::file(report.metrics_output());

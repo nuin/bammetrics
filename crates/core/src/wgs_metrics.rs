@@ -278,7 +278,7 @@ pub const TOOL: Tool = Tool {
               histogram.",
     options: OPTIONS,
     run: run_wgs,
-    collector: None,
+    collector: Some(wgs_collector),
     status: None,
 };
 
@@ -289,7 +289,7 @@ pub const RAW_TOOL: Tool = Tool {
               RawWgsMetrics class name.",
     options: OPTIONS,
     run: run_raw,
-    collector: None,
+    collector: Some(raw_collector),
     status: None,
 };
 
@@ -299,7 +299,7 @@ pub const NON_ZERO_TOOL: Tool = Tool {
               out), with the WgsMetrics columns.",
     options: NON_ZERO_OPTIONS,
     run: run_non_zero,
-    collector: None,
+    collector: Some(non_zero_collector),
     status: None,
 };
 
@@ -313,6 +313,107 @@ fn run_raw(inv: &Invocation) -> Result<ToolOutput> {
 
 fn run_non_zero(inv: &Invocation) -> Result<ToolOutput> {
     run_variant(inv, Variant::NonZero)
+}
+
+fn wgs_collector(
+    inv: &Invocation,
+    header: &sam::Header,
+) -> Result<Box<dyn crate::pass::Collector>> {
+    collector_variant(inv, header, Variant::Wgs)
+}
+
+fn raw_collector(
+    inv: &Invocation,
+    header: &sam::Header,
+) -> Result<Box<dyn crate::pass::Collector>> {
+    collector_variant(inv, header, Variant::Raw)
+}
+
+fn non_zero_collector(
+    inv: &Invocation,
+    header: &sam::Header,
+) -> Result<Box<dyn crate::pass::Collector>> {
+    collector_variant(inv, header, Variant::NonZero)
+}
+
+/// Streaming single-pass collector for all three WGS variants backed by
+/// `locus::Engine` (docs/07 wave W46): runs mid-chain or inside `qc --preset wgs`
+/// with zero temporary BAM materialization.
+fn collector_variant(
+    inv: &Invocation,
+    header: &sam::Header,
+    variant: Variant,
+) -> Result<Box<dyn crate::pass::Collector>> {
+    let opts = Options::from_invocation(inv, variant)?;
+    let reference = Reference::open(&opts.reference, header)?;
+    check_sort_order(header, None)?;
+    let unique = match &opts.intervals {
+        Some(path) => Some(uniqued(&intervals::read_files(&[path], header)?)),
+        None => None,
+    };
+    let settings = |locus_cap: Option<usize>| Settings {
+        minimum_mapping_quality: opts.minimum_mapping_quality,
+        setup: Setup::Wgs {
+            count_unpaired: opts.count_unpaired,
+        },
+        locus_accumulation_cap: locus_cap,
+        stop_after: opts.stop_after,
+    };
+    if opts.use_fast_algorithm && variant == Variant::NonZero {
+        let contigs = header.reference_sequences().len();
+        let engine = Engine::new(
+            Edge::new(unique.as_deref(), contigs),
+            NonZeroFastSink {
+                counts: Counts::new(&opts),
+            },
+            reference,
+            header,
+            unique.as_deref(),
+            settings(None),
+        );
+        Ok(crate::pass::boxed(
+            engine,
+            move |Finished { sink, filters }| Ok(output(&opts, sink.counts, &filters)?.into()),
+        ))
+    } else if opts.use_fast_algorithm {
+        let contigs = header.reference_sequences().len();
+        let engine = Engine::new(
+            Edge::new(unique.as_deref(), contigs),
+            FastSink {
+                counts: Counts::new(&opts),
+                stop_after: opts.stop_after,
+                previous_contig: None,
+                counters: CounterManager::new(opts.read_length)?,
+                names: HashMap::new(),
+            },
+            reference,
+            header,
+            unique.as_deref(),
+            settings(None),
+        );
+        Ok(crate::pass::boxed(
+            engine,
+            move |Finished { sink, filters }| Ok(output(&opts, sink.counts, &filters)?.into()),
+        ))
+    } else {
+        let engine = Engine::new(
+            Classic,
+            ClassicSink {
+                counts: Counts::new(&opts),
+                names: NameSet::default(),
+            },
+            reference,
+            header,
+            unique.as_deref(),
+            settings(Some(
+                usize::try_from(opts.locus_accumulation_cap).unwrap_or(0),
+            )),
+        );
+        Ok(crate::pass::boxed(
+            engine,
+            move |Finished { sink, filters }| Ok(output(&opts, sink.counts, &filters)?.into()),
+        ))
+    }
 }
 
 /// The per-base totals of `AbstractWgsMetricsCollector`.

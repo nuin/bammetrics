@@ -25,6 +25,7 @@
 //! `parquet`; Arrow comes behind a feature (docs/07 W46). All write from
 //! the same [`Table`].
 
+pub mod arrow_ipc;
 pub mod delimited;
 pub mod docx;
 pub mod error;
@@ -38,6 +39,8 @@ pub mod parquet;
 pub mod picard;
 pub mod sheet;
 pub mod sql;
+#[cfg(feature = "sqlite")]
+pub mod sqlite;
 pub mod table;
 pub mod verdict;
 pub mod xlsx;

@@ -401,18 +401,14 @@ fn plan_runs_nothing_and_names_what_resume_would_skip() {
     assert!(!dir.exists(), "plan wrote nothing");
     let text = stdout(&plan);
     assert!(
-        text.contains("pass      4 collectors, 1 shared BAM read\n"),
+        text.contains("pass      5 collectors, 1 shared BAM read\n"),
         "{text}"
     );
     assert!(
-        text.contains("  reads     2 BAM reads: 1 for the pass, 1 own read\n"),
+        text.contains("  reads     1 BAM read: 1 for the pass, 0 own reads\n"),
         "{text}"
     );
-    assert!(text.contains("own read  run CollectWgsMetrics"), "{text}");
-    assert!(
-        text.contains("not in the single pass, it walks reference loci"),
-        "{text}"
-    );
+    assert!(text.contains("  run   CollectWgsMetrics"), "{text}");
     assert!(text.ends_with("nothing ran: this is a plan\n"));
 
     assert_eq!(code(&qc(&dir, &["-R", REF, "--preset", "wgs"])), 0);
@@ -423,7 +419,7 @@ fn plan_runs_nothing_and_names_what_resume_would_skip() {
     let text = stdout(&plan);
     assert!(text.contains("--resume skips 4 of 5 collectors"), "{text}");
     assert!(
-        text.contains("pass      4 collectors, 3 skipped by --resume, 1 shared BAM read\n"),
+        text.contains("pass      5 collectors, 4 skipped by --resume, 1 shared BAM read\n"),
         "{text}"
     );
     assert!(
@@ -443,7 +439,7 @@ fn plan_runs_nothing_and_names_what_resume_would_skip() {
         .iter()
         .find(|e| e.get("id").and_then(Json::as_str) == Some("CollectWgsMetrics"))
         .expect("wgs step");
-    assert_eq!(wgs.get("read").and_then(Json::as_str), Some("own"));
+    assert_eq!(wgs.get("read").and_then(Json::as_str), Some("pass"));
     assert_eq!(wgs.get("resumable"), Some(&Json::Bool(true)));
     let _ = fs::remove_dir_all(&dir);
 }

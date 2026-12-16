@@ -15,12 +15,13 @@ Prints source release, retrieval date, and SHA-256 of inputs and outputs (D386).
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import gzip
 import hashlib
-from pathlib import Path
 import random
 import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
 
 AUTOSOMES_LEN_GRCH38 = [
     ("chr1", 248956422), ("chr2", 242193529), ("chr3", 198295559), ("chr4", 190214555),
@@ -69,8 +70,25 @@ def write_scaffold(build: str, out: Path, n_sites: int = 5500) -> None:
     print(f"{build}: wrote {written} sites to {out} ({out.stat().st_size} bytes) sha256={sha256_file(out)}")
 
 
-def extract_from_vcf(vcf: Path, build: str, out: Path, min_af: float, max_af: float,
-                     min_spacing: int, max_sites: int) -> None:
+@dataclass(frozen=True)
+class ExtractConfig:
+    vcf: Path
+    build: str
+    out: Path
+    min_af: float
+    max_af: float
+    min_spacing: int
+    max_sites: int
+
+
+def extract_from_vcf(cfg: ExtractConfig) -> None:
+    vcf = cfg.vcf
+    build = cfg.build
+    out = cfg.out
+    min_af = cfg.min_af
+    max_af = cfg.max_af
+    min_spacing = cfg.min_spacing
+    max_sites = cfg.max_sites
     opener = gzip.open if vcf.name.endswith((".gz", ".bgz")) else open
     af_re = re.compile(r"(?:^|;)AF=([0-9.eE+-]+)")
     last_pos: dict[str, int] = {}
@@ -126,8 +144,17 @@ def main() -> None:
         write_scaffold("GRCh37", root / "crates/core/data/sites_grch37.tsv")
         write_scaffold("GRCh38", root / "crates/core/data/sites_grch38.tsv")
     elif args.vcf and args.out:
-        extract_from_vcf(args.vcf, args.build, args.out, args.min_af, args.max_af,
-                         args.min_spacing, args.max_sites)
+        extract_from_vcf(
+            ExtractConfig(
+                vcf=args.vcf,
+                build=args.build,
+                out=args.out,
+                min_af=args.min_af,
+                max_af=args.max_af,
+                min_spacing=args.min_spacing,
+                max_sites=args.max_sites,
+            )
+        )
     else:
         ap.error("pass --scaffold, or --vcf and --out")
 
