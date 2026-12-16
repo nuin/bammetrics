@@ -1,10 +1,8 @@
-//! `CollectStratifiedConcordanceMetrics` (docs/07 wave W42): variant
+//! `CollectStratifiedConcordanceMetrics` (docs/07 waves W42 & W47): variant
 //! benchmarking stratified by variant type and indel size bin with
 //! Tan et al. (2015) parsimonious left-alignment and trimming against an
-//! optional indexed reference FASTA. Not a Picard tool.
-//!
-//! Wave W42 implements exact normalized allele matching (`MatchMode::Exact`);
-//! wave W47 extends this module with haplotype-aware variant-path matching.
+//! optional indexed reference FASTA, plus optional diploid haplotype
+//! variant-path matching (`MATCH_MODE=HAPLOTYPE`). Not a Picard tool.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -50,6 +48,14 @@ pub const TOOL: Tool = Tool {
         Opt::bool(
             &["MATCH_GENOTYPE"],
             "Require matching zygosity (HET vs HOM_ALT) for TP calls (default true).",
+        ),
+        Opt::text(
+            &["MATCH_MODE"],
+            "Variant matching mode: EXACT (default) or HAPLOTYPE (diploid variant-path matching; requires -R).",
+        ),
+        Opt::int(
+            &["HAPLOTYPE_WINDOW"],
+            "Max distance (bp) to cluster nearby unmatched variants in HAPLOTYPE mode (default 50).",
         ),
         crate::registry::STRINGENCY_NO_RECORDS,
         Opt::rejected(&["INPUT", "I"]),
@@ -381,6 +387,7 @@ fn skip_allele(alt: &Allele) -> bool {
 #[derive(Clone, Default)]
 struct BinStats {
     tp: u64,
+    call_tp: u64,
     fn_count: u64,
     fp: u64,
     gt_matched: u64,
@@ -394,10 +401,10 @@ struct BinStats {
 }
 
 impl BinStats {
-    fn record_tp(&mut self, gt_match: bool, snp_ts: Option<bool>, zyg: Zygosity) {
+    fn record_truth_tp(&mut self, gt_ok: bool, snp_ts: Option<bool>, zyg: Zygosity) {
         self.tp += 1;
         self.gt_total += 1;
-        if gt_match {
+        if gt_ok {
             self.gt_matched += 1;
         }
         if let Some(ts) = snp_ts {
@@ -412,6 +419,10 @@ impl BinStats {
             Zygosity::HomAlt => self.hom_tp += 1,
             Zygosity::Present => {}
         }
+    }
+
+    fn record_call_tp(&mut self) {
+        self.call_tp += 1;
     }
 
     fn record_fn(&mut self) {
@@ -431,11 +442,11 @@ impl BinStats {
 
     fn to_row(&self, kind: VarKind, bin: SizeBin, subset: &str) -> StratifiedConcordanceRow {
         let truth_total = self.tp + self.fn_count;
-        let query_total = self.tp + self.fp;
+        let query_total = self.call_tp + self.fp;
         let precision = if query_total == 0 {
             0.0
         } else {
-            (self.tp as f64) / (query_total as f64)
+            (self.call_tp as f64) / (query_total as f64)
         };
         let recall = if truth_total == 0 {
             0.0
@@ -574,6 +585,25 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
     let call_sample = inv.get("CALL_SAMPLE");
     let pass_only = inv.flag("PASS_ONLY", true)?;
     let match_gt = inv.flag("MATCH_GENOTYPE", true)?;
+    let match_mode = inv
+        .get("MATCH_MODE")
+        .unwrap_or("EXACT")
+        .to_ascii_uppercase();
+    let haplotype_mode = match match_mode.as_str() {
+        "EXACT" => false,
+        "HAPLOTYPE" => true,
+        other => {
+            return Err(Error::Usage(format!(
+                "MATCH_MODE={other}: expected EXACT or HAPLOTYPE"
+            )));
+        }
+    };
+    let hap_window: i64 = inv.parse("HAPLOTYPE_WINDOW", 50)?;
+    if !(0..=1_000).contains(&hap_window) {
+        return Err(Error::Usage(format!(
+            "HAPLOTYPE_WINDOW={hap_window}: expected 0 to 1000"
+        )));
+    }
     let regions = match inv.get("CONFIDENT_REGIONS") {
         Some(p) => Some(RegionFilter::load(Path::new(p))?),
         None => None,
@@ -585,6 +615,11 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
     };
 
     let mut fasta = open_optional_fasta(inv.get("REFERENCE_SEQUENCE"))?;
+    if haplotype_mode && fasta.is_none() {
+        return Err(Error::Usage(
+            "MATCH_MODE=HAPLOTYPE requires REFERENCE_SEQUENCE (-R) with .fai".to_owned(),
+        ));
+    }
     let truth_vars = read_normalized_variants(
         truth_path,
         truth_sample,
@@ -613,22 +648,32 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
     }
 
     let mut bins: BTreeMap<(VarKind, SizeBin), BinStats> = BTreeMap::new();
-    let record_tp = |bins: &mut BTreeMap<(VarKind, SizeBin), BinStats>,
-                     kind: VarKind,
-                     bin: SizeBin,
-                     gt_ok: bool,
-                     ts: Option<bool>,
-                     zyg: Zygosity| {
+    let record_truth_tp = |bins: &mut BTreeMap<(VarKind, SizeBin), BinStats>,
+                           kind: VarKind,
+                           bin: SizeBin,
+                           gt_ok: bool,
+                           ts: Option<bool>,
+                           zyg: Zygosity| {
         bins.entry((kind, bin))
             .or_default()
-            .record_tp(gt_ok, ts, zyg);
+            .record_truth_tp(gt_ok, ts, zyg);
         bins.entry((kind, SizeBin::All))
             .or_default()
-            .record_tp(gt_ok, ts, zyg);
+            .record_truth_tp(gt_ok, ts, zyg);
         bins.entry((VarKind::All, SizeBin::All))
             .or_default()
-            .record_tp(gt_ok, ts, zyg);
+            .record_truth_tp(gt_ok, ts, zyg);
     };
+    let record_call_tp =
+        |bins: &mut BTreeMap<(VarKind, SizeBin), BinStats>, kind: VarKind, bin: SizeBin| {
+            bins.entry((kind, bin)).or_default().record_call_tp();
+            bins.entry((kind, SizeBin::All))
+                .or_default()
+                .record_call_tp();
+            bins.entry((VarKind::All, SizeBin::All))
+                .or_default()
+                .record_call_tp();
+        };
     let record_fn =
         |bins: &mut BTreeMap<(VarKind, SizeBin), BinStats>, kind: VarKind, bin: SizeBin| {
             bins.entry((kind, bin)).or_default().record_fn();
@@ -648,25 +693,70 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
             .record_fp(ts);
     };
 
-    for (key, t_zyg) in &truth_map {
+    let mut unmatched_truth: Vec<(NormKey, Zygosity)> = Vec::new();
+    let mut unmatched_calls: Vec<(NormKey, Zygosity)> = Vec::new();
+    let mut exact_matched_keys: std::collections::HashSet<NormKey> =
+        std::collections::HashSet::new();
+
+    for (key, &t_zyg) in &truth_map {
         let (kind, bin, ts) = classify_norm(key);
         match call_map.get(key) {
             Some(&c_zyg) => {
                 let gt_ok =
-                    t_zyg == &c_zyg || *t_zyg == Zygosity::Present || c_zyg == Zygosity::Present;
+                    t_zyg == c_zyg || t_zyg == Zygosity::Present || c_zyg == Zygosity::Present;
                 if !match_gt || gt_ok {
-                    record_tp(&mut bins, kind, bin, gt_ok, ts, c_zyg);
+                    record_truth_tp(&mut bins, kind, bin, gt_ok, ts, c_zyg);
+                    record_call_tp(&mut bins, kind, bin);
+                    exact_matched_keys.insert(key.clone());
                 } else {
-                    record_fn(&mut bins, kind, bin);
-                    record_fp(&mut bins, kind, bin, ts);
+                    unmatched_truth.push((key.clone(), t_zyg));
+                    unmatched_calls.push((key.clone(), c_zyg));
                 }
             }
-            None => record_fn(&mut bins, kind, bin),
+            None => unmatched_truth.push((key.clone(), t_zyg)),
         }
     }
-    for key in call_map.keys() {
-        if !truth_map.contains_key(key) {
-            let (kind, bin, ts) = classify_norm(key);
+    for (key, &c_zyg) in &call_map {
+        if !truth_map.contains_key(key) && !exact_matched_keys.contains(key) {
+            unmatched_calls.push((key.clone(), c_zyg));
+        }
+    }
+
+    let (hap_truth_set, hap_call_set) = if haplotype_mode
+        && let Some(ref mut fa) = fasta
+        && !unmatched_truth.is_empty()
+        && !unmatched_calls.is_empty()
+    {
+        let (mt, mc) = crate::haplotype_match::match_unmatched(
+            &unmatched_truth,
+            &unmatched_calls,
+            match_gt,
+            hap_window,
+            fa,
+        )?;
+        let ts: std::collections::HashSet<usize> = mt.into_iter().collect();
+        let cs: std::collections::HashSet<usize> = mc.into_iter().collect();
+        (ts, cs)
+    } else {
+        (
+            std::collections::HashSet::new(),
+            std::collections::HashSet::new(),
+        )
+    };
+
+    for (idx, (key, t_zyg)) in unmatched_truth.iter().enumerate() {
+        let (kind, bin, ts) = classify_norm(key);
+        if hap_truth_set.contains(&idx) {
+            record_truth_tp(&mut bins, kind, bin, match_gt, ts, *t_zyg);
+        } else {
+            record_fn(&mut bins, kind, bin);
+        }
+    }
+    for (idx, (key, _)) in unmatched_calls.iter().enumerate() {
+        let (kind, bin, ts) = classify_norm(key);
+        if hap_call_set.contains(&idx) {
+            record_call_tp(&mut bins, kind, bin);
+        } else {
             record_fp(&mut bins, kind, bin, ts);
         }
     }

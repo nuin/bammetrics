@@ -406,7 +406,7 @@ table.
 | `vcf-to-adpc` | VcfToAdpc (one or more array VCFs or `.list` files; `-o`, `--samples-file`, and `--num-markers-file` required) | `.adpc.bin` binary intensity file, samples file, and marker-count file |
 | `fastq` | CollectFastqMetrics (not a Picard tool: single-pass FASTQ QC on plain/gzip/bgzip `FASTQ` and optional `FASTQ2`; `--overrepresented-output`, `--tile-quality-output`, `--adapter-sequence`, `--adapter-kmer`, `--quality-format`, `--overrepresented-prefix-length`, `--overrepresented-min-pct`, `--stop-after`; preset `fastq`) | `FastqMetrics` + per-cycle quality/base/adapter histogram |
 | `variant-qc` | CollectVariantQcMetrics (not a Picard tool: single-pass VCF/BCF QC matching `bcftools stats` site and per-sample counts; `--pass-only`, `--sample`, `--intervals`) | `VariantQcMetrics` + signed indel-length histogram |
-| `stratified-concordance` | CollectStratifiedConcordanceMetrics (not a Picard tool: truth-vs-call VCF benchmarking with parsimonious left-alignment against `-R` and indel size-bin stratification; `--truth-sample`, `--call-sample`, `--confident-regions`, `--pass-only`, `--match-genotype`) | `StratifiedConcordanceMetrics` |
+| `stratified-concordance` | CollectStratifiedConcordanceMetrics (not a Picard tool: truth-vs-call VCF benchmarking with parsimonious left-alignment against `-R`, indel size-bin stratification, and optional diploid haplotype variant-path matching `--match-mode HAPLOTYPE`; `--truth-sample`, `--call-sample`, `--confident-regions`, `--pass-only`, `--match-genotype`, `--haplotype-window`) | `StratifiedConcordanceMetrics` |
 | `identity` | CollectIdentityMetrics (not a Picard tool: single-pass sample SNP identity over common autosomal sites, portable `SiteCounts` sketch via `--sketch-output`, optional `--compare-sketch` IBS0/IBS2/LOD) | `IdentityMetrics` |
 | `contamination` | CollectContaminationMetrics (not a Picard tool: MLE DNA sample contamination `FREEMIX` over common autosomal SNPs with `STATUS=INCOMPLETE` below `--min-sites` default 5,000) | `ContaminationMetrics` |
 | `relatedness` | CollectRelatednessMetrics (not a Picard tool: pairwise KING-robust relatedness and relationship inference over explicitly passed `SiteCounts` sketch files; refuses directories) | `RelatednessMetrics` |
@@ -4281,10 +4281,11 @@ bammetrics stratified-concordance truth.vcf.gz calls.vcf.gz -R ref.fa -L confide
 bammetrics CollectStratifiedConcordanceMetrics TV=truth.vcf.gz CV=calls.vcf.gz R=ref.fa L=confident.bed O=sample.conc
 ```
 
-Not a Picard tool (wave W42): truth-vs-call VCF benchmarking (`bammetrics.qc.StratifiedConcordanceMetrics`)
+Not a Picard tool (waves W42 & W47): truth-vs-call VCF benchmarking (`bammetrics.qc.StratifiedConcordanceMetrics`)
 stratified by variant type (`SNP`, `INDEL`, `ALL`) and indel size bin (`INS_1_5`, `INS_6_15`,
 `INS_16_50`, `INS_51_PLUS`, `DEL_1_5`, `DEL_6_15`, `DEL_16_50`, `DEL_51_PLUS`) after Tan et al. (2015)
-parsimonious left-alignment and trimming against `-R`. Not a chain step.
+parsimonious left-alignment and trimming against `-R`. Pass `--match-mode HAPLOTYPE` (with `-R`) for
+diploid haplotype variant-path matching across complex/split/merged representations. Not a chain step.
 
 ### identity
 

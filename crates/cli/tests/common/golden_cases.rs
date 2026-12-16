@@ -2606,6 +2606,8 @@ pub const VCF_QC_BENCH_CASES: &[Case] = &[
     case!("verb_variant_qc", "variant-qc", "tests/data/vcf/w42/truth.vcf", "-o", "OUT/truth.variant_qc"),
     case!("picard_stratified_concordance", "CollectStratifiedConcordanceMetrics", "TV=tests/data/vcf/w42/truth.vcf", "CV=tests/data/vcf/w42/calls.vcf", "R=tests/data/vcf/w42/ref.fa", "L=tests/data/vcf/w42/confident.bed", "O=OUT/conc.txt"),
     case!("verb_stratified_concordance", "stratified-concordance", "tests/data/vcf/w42/truth.vcf", "tests/data/vcf/w42/calls.vcf", "-R", "tests/data/vcf/w42/ref.fa", "-L", "tests/data/vcf/w42/confident.bed", "-o", "OUT/conc.txt"),
+    case!("picard_stratified_concordance_haplotype", "CollectStratifiedConcordanceMetrics", "TV=tests/data/vcf/w42/truth.vcf", "CV=tests/data/vcf/w42/calls.vcf", "R=tests/data/vcf/w42/ref.fa", "MATCH_MODE=HAPLOTYPE", "O=OUT/conc_hap.txt"),
+    case!("verb_stratified_concordance_haplotype", "stratified-concordance", "tests/data/vcf/w42/truth.vcf", "tests/data/vcf/w42/calls.vcf", "-R", "tests/data/vcf/w42/ref.fa", "--match-mode", "HAPLOTYPE", "-o", "OUT/conc_hap.txt"),
     case!("error_variant_qc_missing", "CollectVariantQcMetrics", "I=tests/data/vcf/w42/nope.vcf", "O=OUT/out.variant_qc"),
 ];
 

@@ -3167,3 +3167,14 @@ nothing here is best effort.
 - **SQLite feature**: Building with `--features sqlite` enables `bammetrics_formats::sqlite::write_file`,
   which executes the `crates/formats/src/sql.rs` DDL/INSERT script inside a single transaction
   through system `libsqlite3` and commits atomically via `AtomicFile`.
+
+## Haplotype-aware variant-path benchmarking (wave W47)
+
+- **Diploid variant-path matching (`MATCH_MODE=HAPLOTYPE`)**: `CollectStratifiedConcordanceMetrics`
+  (`crates/core/src/haplotype_match.rs`) clusters remaining unmatched normalized variants within
+  `HAPLOTYPE_WINDOW` (default 50 bp, capped at 10 variants per side per cluster), replays
+  non-overlapping diploid haplotype subsets against `-R`, and matches subsets producing
+  sequence-identical canonical diploid haplotypes (`(h_lo, h_hi)`), recovering MNP-vs-SNP and
+  complex indel split/merge equivalences while preserving `MATCH_GENOTYPE` enforcement.
+- **Default compatibility**: `MATCH_MODE` defaults to `EXACT` so wave W42 behavior is unchanged
+  unless `--match-mode HAPLOTYPE` (with `-R`) is requested.

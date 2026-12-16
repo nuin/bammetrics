@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.7.0
+
+Wave W47: haplotype-aware diploid variant-path matching for `CollectStratifiedConcordanceMetrics` (completes all 48 waves W00–W47 of `docs/07_full_parity_program.md`).
+
+### Added
+
+- `crates/core/src/haplotype_match.rs`: diploid haplotype variant-path matcher (Cleary et al. 2015 / `rtg vcfeval` model) clustering unmatched variants within `HAPLOTYPE_WINDOW` (default 50 bp), replaying non-overlapping diploid haplotype paths against `-R`, and maximizing matched truth/call subsets with sequence-identical canonical diploid haplotypes.
+- `MATCH_MODE=HAPLOTYPE` (`--match-mode HAPLOTYPE`) and `HAPLOTYPE_WINDOW` (`--haplotype-window`) options on `CollectStratifiedConcordanceMetrics`, separating truth TP and call TP counts so split/merged representations (e.g., 2 adjacent SNPs vs 1 MNP, complex indel split/merge) achieve exact precision, recall, and F1 = 1.0 while enforcing `MATCH_GENOTYPE`.
+
 ## 1.6.0
 
 Wave W46: streaming `locus.rs` chain sinks for WGS and Targeted-PCR collectors, zero-dependency Apache Arrow IPC stream serialization for Python `Table`, and optional Cargo feature `sqlite`.

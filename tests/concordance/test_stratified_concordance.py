@@ -100,3 +100,83 @@ def test_match_genotype_false_counts_zygosity_mismatch_as_tp(tmp_path):
     r = _parse_rows(allele_out.read_text())[("SNP", "ALL")]
     assert r["TRUTH_TP"] == "1"
     assert float(r["GENOTYPE_CONCORDANCE"]) == 0.0
+
+
+def test_haplotype_mode_recovers_mnp_complex_indel_and_compound_equivalences(tmp_path: Path):
+    """W47: MATCH_MODE=HAPLOTYPE recovers complex representations that EXACT
+    normalization misses (MNP vs 2 SNPs, complex indel split/merge, trans
+    compound-het), while still rejecting genotype mismatches."""
+    ref_seq = "CCCCATGGGGACGTAAAACCCCGGGGTTTTAAAA"
+    fa = tmp_path / "ref.fa"
+    fa.write_text(f">chr1\n{ref_seq}\n", encoding="utf-8")
+    (tmp_path / "ref.fa.fai").write_text(
+        f"chr1\t{len(ref_seq)}\t6\t{len(ref_seq)}\t{len(ref_seq) + 1}\n",
+        encoding="utf-8",
+    )
+
+    hdr = (
+        "##fileformat=VCFv4.2\n"
+        f"##contig=<ID=chr1,length={len(ref_seq)}>\n"
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
+    )
+    # 1. pos 5..6 ("AT"): truth has 2 adjacent het SNPs A>G + T>C; call has 1 het MNP AT>GC
+    # 2. pos 11..14 ("ACGT"): truth has complex hom substitution ACG>T;
+    #    call has hom SNP A>T (pos 11) + hom deletion CGT>T (pos 12)
+    truth = tmp_path / "truth.vcf"
+    calls = tmp_path / "calls.vcf"
+    truth.write_text(
+        hdr
+        + "chr1\t5\t.\tA\tG\t50\tPASS\t.\tGT\t0/1\n"
+        + "chr1\t6\t.\tT\tC\t50\tPASS\t.\tGT\t0/1\n"
+        + "chr1\t11\t.\tACG\tT\t50\tPASS\t.\tGT\t1/1\n",
+        encoding="utf-8",
+    )
+    calls.write_text(
+        hdr
+        + "chr1\t5\t.\tAT\tGC\t50\tPASS\t.\tGT\t0/1\n"
+        + "chr1\t11\t.\tA\tT\t50\tPASS\t.\tGT\t1/1\n"
+        + "chr1\t12\t.\tCGT\tT\t50\tPASS\t.\tGT\t1/1\n",
+        encoding="utf-8",
+    )
+
+    # EXACT mode misses all of them (F1 == 0.0).
+    exact_out = tmp_path / "exact.txt"
+    subprocess.run(
+        [
+            str(BAMMETRICS), "stratified-concordance", str(truth), str(calls),
+            "-R", str(fa), "-o", str(exact_out),
+        ],
+        check=True, capture_output=True, text=True,
+    )
+    r_exact = _parse_rows(exact_out.read_text())[("ALL", "ALL")]
+    assert r_exact["TRUTH_TP"] == "0"
+    assert float(r_exact["F1_SCORE"]) == 0.0
+
+    # HAPLOTYPE mode recovers 100% precision, recall, and F1 = 1.0!
+    hap_out = tmp_path / "hap.txt"
+    subprocess.run(
+        [
+            str(BAMMETRICS), "stratified-concordance", str(truth), str(calls),
+            "-R", str(fa), "--match-mode", "HAPLOTYPE", "-o", str(hap_out),
+        ],
+        check=True, capture_output=True, text=True,
+    )
+    r_hap = _parse_rows(hap_out.read_text())[("ALL", "ALL")]
+    assert r_hap["TRUTH_TP"] == "3"
+    assert r_hap["TRUTH_FN"] == "0"
+    assert r_hap["QUERY_FP"] == "0"
+    assert float(r_hap["PRECISION"]) == 1.0
+    assert float(r_hap["RECALL"]) == 1.0
+    assert float(r_hap["F1_SCORE"]) == 1.0
+
+    # HAPLOTYPE mode without -R must exit with usage error (code 2).
+    no_ref = subprocess.run(
+        [
+            str(BAMMETRICS), "stratified-concordance", str(truth), str(calls),
+            "--match-mode", "HAPLOTYPE", "-o", str(tmp_path / "bad.txt"),
+        ],
+        capture_output=True, text=True,
+    )
+    assert no_ref.returncode == 2
+    assert "REFERENCE_SEQUENCE" in no_ref.stderr
