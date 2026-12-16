@@ -3127,3 +3127,19 @@ nothing here is best effort.
   reported as clean.
 - **Chain taps**: Both tools implement single-pass `SketchAcc` collectors and run mid-chain with
   identical output to staged runs.
+
+## Relatedness and cfDNA fragmentomics (wave W44)
+
+- **Tier E (beyond Picard)**: `CollectRelatednessMetrics` (verb `relatedness`) and
+  `CollectFragmentMetrics` (verb `fragment`) are beyond-Picard analyses verified against planted
+  truth (`tests/concordance/test_relatedness_fragment.py`).
+- **Explicit paths only**: `CollectRelatednessMetrics` accepts only explicitly passed
+  `bammetrics.sketch/1` file paths, refuses directory arguments, discovers nothing on disk, and
+  stores no persistent state.
+- **Insert-size histogram reuse (tier A)**: `CollectFragmentMetrics` delegates fragment-length
+  accumulation directly to `insert_size::InsertSize`, so its `FRAGMENT_LENGTH` / `FR_COUNT`
+  histogram matches `CollectInsertSizeMetrics` bin-for-bin.
+- **5' 4-mer end motifs**: Extracted from both mates of counted paired reads in sequenced 5'-to-3'
+  orientation (reverse-complementing the last 4 bases of reverse-strand BAM records) without
+  requiring a reference FASTA. Normalized Shannon entropy (`END_MOTIF_ENTROPY`) is `H / log2(256)`
+  in `[0, 1]`. `CollectFragmentMetrics` runs as a single-pass chain tap.

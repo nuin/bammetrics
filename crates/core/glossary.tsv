@@ -1203,3 +1203,35 @@ bammetrics.qc.ContaminationMetrics	FREEMIX_SE	float	Asymptotic standard error of
 bammetrics.qc.ContaminationMetrics	LLK0	float	Log-likelihood of the observed site counts under zero contamination (alpha = 0).
 bammetrics.qc.ContaminationMetrics	LLK1	float	Log-likelihood of the observed site counts at the MLE alpha = FREEMIX.
 bammetrics.qc.ContaminationMetrics	STATUS	string	OK when SITES_COVERED >= MIN_SITES, else INCOMPLETE.
+bammetrics.qc.RelatednessMetrics	SAMPLE_A	string	First sample name in the sketch pair.
+bammetrics.qc.RelatednessMetrics	SAMPLE_B	string	Second sample name in the sketch pair.
+bammetrics.qc.RelatednessMetrics	SHARED_SITES	int	Covered sites present at >= MIN_DEPTH in both sketches.
+bammetrics.qc.RelatednessMetrics	IBS0	int	Shared sites with opposite homozygous genotypes (0/0 vs 1/1).
+bammetrics.qc.RelatednessMetrics	IBS1	int	Shared sites sharing one allele (het vs hom).
+bammetrics.qc.RelatednessMetrics	IBS2	int	Shared sites with identical called genotypes.
+bammetrics.qc.RelatednessMetrics	IBS0_RATE	float	Fraction of shared sites that are IBS0 (IBS0 / SHARED_SITES).
+bammetrics.qc.RelatednessMetrics	CONCORDANCE_RATE	float	Fraction of shared sites with identical called genotypes (IBS2 / SHARED_SITES).
+bammetrics.qc.RelatednessMetrics	IDENTITY_LOD	float	Log10 likelihood ratio of same individual vs unrelated across shared sites.
+bammetrics.qc.RelatednessMetrics	RELATEDNESS	float	KING-robust relatedness coefficient 2 * (N_het_both - 2 * N_IBS0) / (N_het_a + N_het_b).
+bammetrics.qc.RelatednessMetrics	INFERRED_RELATIONSHIP	string	Inferred relationship class: SELF_OR_MZ, PARENT_OFFSPRING, FULL_SIB, SECOND_DEGREE, UNRELATED, or INSUFFICIENT_SITES.
+bammetrics.qc.FragmentMetrics	SAMPLE	string	Sample name from @RG SM, --sample-name override, or unknown.
+bammetrics.qc.FragmentMetrics	TOTAL_FRAGMENTS	int	Total counted paired-end fragments in the insert-size histogram.
+bammetrics.qc.FragmentMetrics	MEDIAN_FRAGMENT_LENGTH	float	Median fragment length (bp).
+bammetrics.qc.FragmentMetrics	MODAL_FRAGMENT_LENGTH	int	Modal (most frequent) fragment length (bp).
+bammetrics.qc.FragmentMetrics	MEAN_FRAGMENT_LENGTH	float	Mean fragment length (bp).
+bammetrics.qc.FragmentMetrics	SHORT_FRAGMENTS	int	Fragments with length in [SHORT_MIN, SHORT_MAX] (default 90-150 bp).
+bammetrics.qc.FragmentMetrics	MONONUCLEOSOME_FRAGMENTS	int	Fragments with length in [LONG_MIN, LONG_MAX] (default 151-220 bp).
+bammetrics.qc.FragmentMetrics	DINUCLEOSOME_FRAGMENTS	int	Fragments with length in [DINUC_MIN, DINUC_MAX] (default 300-400 bp).
+bammetrics.qc.FragmentMetrics	SHORT_FRACTION	float	Fraction of total fragments in the short window.
+bammetrics.qc.FragmentMetrics	MONONUCLEOSOME_FRACTION	float	Fraction of total fragments in the mononucleosome window.
+bammetrics.qc.FragmentMetrics	DINUCLEOSOME_FRACTION	float	Fraction of total fragments in the dinucleosome window.
+bammetrics.qc.FragmentMetrics	SHORT_TO_LONG_RATIO	float	Ratio SHORT_FRAGMENTS / MONONUCLEOSOME_FRAGMENTS (0 when mononucleosome count is 0).
+bammetrics.qc.FragmentMetrics	END_MOTIF_COUNT	int	Total 5-prime 4-mer read ends with unambiguous ACGT bases.
+bammetrics.qc.FragmentMetrics	END_MOTIF_ENTROPY	float	Normalized Shannon entropy (MDS = H / log2(256)) across all 256 5-prime 4-mers in [0, 1].
+bammetrics.qc.FragmentMetrics	TOP_END_MOTIF	string	Most frequent 5-prime 4-mer end motif.
+bammetrics.qc.FragmentMetrics	TOP_END_MOTIF_FRACTION	float	Fraction of all 5-prime 4-mer ends matching TOP_END_MOTIF.
+bammetrics.qc.FragmentEndMotifMetrics	MOTIF	string	Canonical uppercase 5-prime 4-mer sequence (AAAA through TTTT).
+bammetrics.qc.FragmentEndMotifMetrics	COUNT	int	Number of 5-prime read ends matching MOTIF.
+bammetrics.qc.FragmentEndMotifMetrics	FRACTION	float	Fraction of all counted 5-prime 4-mer ends matching MOTIF.
+CollectFragmentMetrics	FRAGMENT_LENGTH	int	Histogram key: fragment insert size in base pairs (identical to CollectInsertSizeMetrics FR bins).
+CollectFragmentMetrics	FR_COUNT	float	Number of FR-oriented read pairs at FRAGMENT_LENGTH.

@@ -3030,6 +3030,39 @@ def collect_contamination_metrics(
     maximum likelihood over common biallelic SNPs; reports INCOMPLETE under MIN_SITES
     (default 5,000; not a Picard tool)."""
 
+def collect_relatedness_metrics(
+    input: _Paths,
+    *,
+    output: _Path | None = None,
+    min_depth: int | None = None,
+    min_shared_sites: int | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectRelatednessMetrics: computes pairwise KING-robust relatedness,
+    IBS0/IBS1/IBS2, concordance, and identity LOD across explicitly listed SiteCounts
+    sketch files (never discovers directories or stores state; not a Picard tool)."""
+
+def collect_fragment_metrics(
+    input: _Path,
+    *,
+    end_motif_output: _Path | None = None,
+    sample_name: str | None = None,
+    include_duplicates: bool | None = None,
+    short_min: int | None = None,
+    short_max: int | None = None,
+    long_min: int | None = None,
+    long_max: int | None = None,
+    dinuc_min: int | None = None,
+    dinuc_max: int | None = None,
+    stop_after: int | None = None,
+    output: _Path | None = None,
+    validation_stringency: str | None = None,
+    assume_sorted: bool | None = None,
+    reference_sequence: _Path | None = None,
+) -> Rows[dict[str, Any]]:
+    """CollectFragmentMetrics: computes cfDNA fragmentomics metrics: fragment-length
+    distribution (reusing CollectInsertSizeMetrics), short/mononucleosome/dinucleosome
+    ratios, and 5' 4-mer end-motif diversity (not a Picard tool)."""
+
 # END registry tools
 
 def alignment_summary(

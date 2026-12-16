@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.4.0
+
+Wave W44: pairwise relatedness (`CollectRelatednessMetrics`, verb `relatedness`, registry tool 135) and cfDNA fragmentomics (`CollectFragmentMetrics`, verb `fragment`, registry tool 136). **136 tools total** (121 Picard 3.5.0 tools + 15 beyond-Picard analyses).
+
+### Added
+
+- `CollectRelatednessMetrics` (`crates/core/src/relatedness_metrics.rs`, verb `relatedness`, Python `collect_relatedness_metrics`, tier E): pairwise KING-robust relatedness, IBS0/IBS1/IBS2, concordance, identity LOD, and relationship classification over explicitly passed `bammetrics.sketch/1` files only (refuses directories, never discovers or stores state).
+- `CollectFragmentMetrics` (`crates/core/src/fragment_metrics.rs`, verb `fragment`, Python `collect_fragment_metrics`, tier E with tier A insert-size histogram reuse): single-pass cfDNA fragmentomics reusing `CollectInsertSizeMetrics` for `FRAGMENT_LENGTH`/`FR_COUNT` histograms, short (90-150 bp), mononucleosome (151-220 bp), and dinucleosome (300-400 bp) counts/fractions/ratios, 5' 4-mer end-motif diversity (`END_MOTIF_ENTROPY`), and optional 256-row `END_MOTIF_OUTPUT` (`bammetrics.qc.FragmentEndMotifMetrics`). Runs as a chain tap.
+
 ## 1.3.0
 
 Wave W43: sample identity (`CollectIdentityMetrics`, verb `identity`, registry tool 133) and DNA contamination estimation (`CollectContaminationMetrics`, verb `contamination`, registry tool 134). **134 tools total** (121 Picard 3.5.0 tools + 13 beyond-Picard analyses).

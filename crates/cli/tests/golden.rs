@@ -470,6 +470,11 @@ fn documented_identity_contamination_commands_on_the_fixtures() {
     check(IDENTITY_CONTAM_CASES);
 }
 
+#[test]
+fn documented_relatedness_fragment_commands_on_the_fixtures() {
+    check(RELATEDNESS_FRAGMENT_CASES);
+}
+
 /// `make golden` runs this with `--features pdf` and the test below without.
 #[cfg(feature = "pdf")]
 #[test]
@@ -616,6 +621,7 @@ fn case_names_are_unique() {
         .chain(FASTQ_METRICS_CASES)
         .chain(VCF_QC_BENCH_CASES)
         .chain(IDENTITY_CONTAM_CASES)
+        .chain(RELATEDNESS_FRAGMENT_CASES)
         .chain(VCF_WRITER_CASES)
         .chain(VCF_TOOLS_CASES)
         .chain(FILTER_VCF_CASES)

@@ -2815,3 +2815,40 @@ collect_identity_metrics <- function(input, sites = NULL, build = NULL, sketch_o
 collect_contamination_metrics <- function(input, sites = NULL, build = NULL, sample_name = NULL, min_mapping_q = NULL, min_base_q = NULL, min_depth = NULL, min_sites = NULL, error_rate = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
   .bm_tool("CollectContaminationMetrics", list(INPUT = input, SITES = sites, BUILD = build, SAMPLE_NAME = sample_name, MIN_MAPPING_Q = min_mapping_q, MIN_BASE_Q = min_base_q, MIN_DEPTH = min_depth, MIN_SITES = min_sites, ERROR_RATE = error_rate, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
 }
+
+#' CollectRelatednessMetrics: computes pairwise KING-robust relatedness, IBS0/IBS1/IBS2,
+#' concordance, and identity LOD across explicitly listed SiteCounts sketch files (never
+#' discovers directories or stores state; not a Picard tool).
+#' @param input character vector (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param min_depth integer (Picard MIN_DEPTH)
+#' @param min_shared_sites integer (Picard MIN_SHARED_SITES)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_relatedness_metrics <- function(input, output = NULL, min_depth = NULL, min_shared_sites = NULL) {
+  .bm_tool("CollectRelatednessMetrics", list(INPUT = input, OUTPUT = output, MIN_DEPTH = min_depth, MIN_SHARED_SITES = min_shared_sites))
+}
+
+#' CollectFragmentMetrics: computes cfDNA fragmentomics metrics: fragment-length
+#' distribution (reusing CollectInsertSizeMetrics), short/mononucleosome/dinucleosome
+#' ratios, and 5' 4-mer end-motif diversity (not a Picard tool).
+#' @param input character (Picard INPUT)
+#' @param end_motif_output character (Picard END_MOTIF_OUTPUT)
+#' @param sample_name character (Picard SAMPLE_NAME)
+#' @param include_duplicates logical (Picard INCLUDE_DUPLICATES)
+#' @param short_min integer (Picard SHORT_MIN)
+#' @param short_max integer (Picard SHORT_MAX)
+#' @param long_min integer (Picard LONG_MIN)
+#' @param long_max integer (Picard LONG_MAX)
+#' @param dinuc_min integer (Picard DINUC_MIN)
+#' @param dinuc_max integer (Picard DINUC_MAX)
+#' @param stop_after integer (Picard STOP_AFTER)
+#' @param output character (Picard OUTPUT)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @param assume_sorted logical (Picard ASSUME_SORTED)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+collect_fragment_metrics <- function(input, end_motif_output = NULL, sample_name = NULL, include_duplicates = NULL, short_min = NULL, short_max = NULL, long_min = NULL, long_max = NULL, dinuc_min = NULL, dinuc_max = NULL, stop_after = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectFragmentMetrics", list(INPUT = input, END_MOTIF_OUTPUT = end_motif_output, SAMPLE_NAME = sample_name, INCLUDE_DUPLICATES = include_duplicates, SHORT_MIN = short_min, SHORT_MAX = short_max, LONG_MIN = long_min, LONG_MAX = long_max, DINUC_MIN = dinuc_min, DINUC_MAX = dinuc_max, STOP_AFTER = stop_after, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+}

@@ -104,6 +104,12 @@ def forms(names: list[str]) -> None:
     assert_type(bm.collect_contamination_metrics("x.bam", min_sites=5000,
                                                  output="o.contamination_metrics"),
                 bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_relatedness_metrics(["a.sketch", "b.sketch"],
+                                               output="o.relatedness_metrics"),
+                bm.Rows[dict[str, Any]])
+    assert_type(bm.collect_fragment_metrics("x.bam", end_motif_output="o.motifs.txt",
+                                            output="o.fragment_metrics"),
+                bm.Rows[dict[str, Any]])
     table = bm.read_table("x.insert_size_metrics")
     assert_type(table, bm.Table)
     assert_type(table.dtypes["READ_PAIRS"], Literal["int", "float", "string"])

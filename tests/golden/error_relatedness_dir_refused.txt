@@ -1,0 +1,10 @@
+## argv
+CollectRelatednessMetrics
+I=tests/data/relatedness/w44
+I=tests/data/relatedness/w44/sample_a.sketch
+O=OUT/rel.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: INPUT=tests/data/relatedness/w44: directories are not accepted; pass explicit sketch file paths
