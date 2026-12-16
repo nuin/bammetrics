@@ -7,6 +7,21 @@ without a `## METRICS CLASS` block are covered too), and writes `PER_BASE_COVERA
 where it cannot match, and what is not implemented. Each item says which side
 behaves how.
 
+## Oracle tier summary (1.0.0 parity gate)
+
+At `1.0.0`, all **121 / 121 Picard 3.5.0 tools** and **8 beyond-Picard analyses** (129 registry tools, plus `doctor`) are implemented.
+
+| Tier | Count | Definition |
+|---|---:|---|
+| A | 68 | Picard 3.5.0 output byte-identical after `StringHeader` lines (or whole-file byte-identical for binary/text tools) |
+| B | 42 | Picard 3.5.0 output equal decoded record-by-record (BAM/CRAM/FASTQ.gz/VCF with inventoried header rule, `@PG` normalized) |
+| C | 6 | Picard 3.5.0 on seeded synthetic inputs within documented tolerance |
+| D | 5 | Best effort: Picard 3.5.0 oracle on synthetic/round-trip inputs only (no real instrument data compared) |
+| E | 8 | Beyond-Picard analyses: planted synthetic truth and/or named reference tool within stated tolerance |
+| **Total** | **129** | 121 Picard 3.5.0 tools (tiers A–D) + 8 beyond-Picard registry tools (tier E) |
+
+Tier D (`best effort`) tools (5): `CollectQualityYieldMetricsFlow` (W34), `BpmToNormalizationManifestCsv` (W38), `CompareGtcFiles` (W38), `CreateExtendedIlluminaManifest` (W38), and `GtcToVcf` (W39). Note that `CollectHiSeqXPfFailMetrics` (W35) is tier A on fetched BCL/CBCL fixtures and best effort only for `PROB_EXPLICIT_READS` strictly between 0 and 1 and refused multi-tile layouts.
+
 ## Output file
 
 - `# Started on:` prints UTC with the literal `UTC`. Picard prints the JVM time zone

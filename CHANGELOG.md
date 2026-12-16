@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 1.0.0
+
+Wave W40: Picard 3.5.0 121-tool parity gate. All **121 / 121 Picard 3.5.0 tools** and **8 beyond-Picard analyses** (129 registry tools + `doctor`) are implemented, registered, and verified. Decisions D758 to D760 in docs/07.
+
+### Verified & Changed
+
+- **121-tool Picard 3.5.0 registry gate**: `crates/cli/tests/registration.rs::all_121_picard_3_5_0_tools_are_registered` pins all 121 Picard 3.5.0 program names (0 missing) plus 8 beyond-Picard tools (129 total).
+- **Differential BAM-writer fuzz gate (`N=500`)**: `tests/concordance/fuzz_bam_writers.py --seed 1 --n 500 --jobs 8` ran 5,000 BAM-writer commands across 500 seeded random BAMs (9,130 templates) through Picard 3.5.0 (`PicardBatch.java`) and `bammetrics` across 10 BAM writers (`AddOrReplaceReadGroups`, `CleanSam`, `FixMateInformation`, `MarkDuplicates`, `MarkDuplicatesWithMateCigar`, `RevertSam`, `SetNmMdAndUqTags`, `SimpleMarkDuplicatesWithMateCigar`, `SortSam`, `UmiAwareMarkDuplicatesWithMateCigar`): **3,844 agree, 1,156 both-err, 0 mismatches**.
+- **Documentation parity edits (docs/07 section 7)**:
+  - `docs/04_picard_parity_plan.md` (D1): updated section 1.1 counts and section 1.2 rows to 121/121 shipped.
+  - `README.md` (D3): added Wave, Oracle Tier (A–E), and Covered elsewhere by columns for all 121 Picard tools (plus beyond-Picard analyses).
+  - `KNOWN_DIFFERENCES.md` (D18): added Oracle Tier summary table (68 tier A, 42 tier B, 6 tier C, 5 tier D best effort, 8 tier E beyond-Picard).
+  - `docs/parity_status.md`: updated snapshot to `1.0.0`.
+- Version bumped to `1.0.0` across workspace crates, language bindings, report templates, workflow wrappers (`integrations/`), and golden suite.
+
 ## 0.56.0
 
 Wave W39: array VCF and ADPC writers (`crates/core/src/arrays/{adpc,gtc_to_vcf,vcf_to_adpc}.rs`) and `GtcToVcf` and `VcfToAdpc`, registry tools 128 and 129. **129 tools total — all 121 Picard 3.5.0 tools ported (0 remaining)** plus 8 beyond-Picard tools. Decisions D754 to D757 in docs/07.

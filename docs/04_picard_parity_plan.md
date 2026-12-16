@@ -6,7 +6,7 @@ Sources: the per-tool inventory (49 tools, each run on Picard 3.5.0), a triage o
 
 ## 0. How to read this
 
-- Update 2026-11-09: every tool in this table is now scheduled. `docs/07_full_parity_program.md` is the program plan for all 121 Picard tools, in-process chaining, output formats, PDF reports and the analyses beyond Picard. The `out` rows below are scheduled there (see the note after section 1.2).
+- Update 2026-12-16 (1.0.0 parity gate, W40 of `docs/07_full_parity_program.md`): **all 121 Picard 3.5.0 tools are implemented, registered, and verified** (`121 shipped, 0 remaining`, plus 8 beyond-Picard analyses in the 129-tool registry). The historical 2026-10-29 triage counts (19 core, 37 later, 65 out) are superseded; every row below records its shipped version/wave while keeping its "Covered elsewhere by" note.
 - A "decision" is one of core (build for 1.0), later (build after 1.0 or as a cheap by-product), out (not built, with a reason).
 - Counts, from the 121 programs in Picard 3.5.0: **19 core, 37 later, 65 out**.
 - The inventory covered 49 tools: 17 core, 25 later, 7 out. The triage covered 74: 2 core, 12 later, 60 out. Two out tools were counted in both inputs, so 49 + 74 = 123 and the union is 121.
@@ -18,12 +18,12 @@ Sources: the per-tool inventory (49 tools, each run on Picard 3.5.0), a triage o
 
 ### 1.1 Decision counts
 
-| Decision | Inventory tools | Triage tools | Overlap counted twice | Total |
-|---|---:|---:|---:|---:|
-| core | 17 | 2 | 0 | 19 |
-| later | 25 | 12 | 0 | 37 |
-| out | 7 | 60 | 2 | 65 |
-| all | 49 | 74 | 2 | 121 |
+| Decision (2026-10-29) | Inventory tools | Triage tools | Overlap counted twice | Total | Status at 1.0.0 (W40) |
+|---|---:|---:|---:|---:|---|
+| core | 17 | 2 | 0 | 19 | 19 shipped |
+| later | 25 | 12 | 0 | 37 | 37 shipped |
+| out | 7 | 60 | 2 | 65 | 65 shipped |
+| all | 49 | 74 | 2 | 121 | **121 / 121 shipped (0 remaining)** |
 
 ### 1.2 Table of all tools
 
@@ -41,9 +41,9 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | CollectBaseDistributionByCycle | Metrics | core | About 150 lines of integer counts. S | FastQC (partial) |
 | CollectWgsMetrics | Metrics | core | Most-run coverage QC, owns the pileup engine. L | mosdepth, samtools coverage (partial) |
 | CollectRawWgsMetrics | Metrics | core | Preset of the WGS engine plus a class name. S | none |
-| CollectWgsMetricsWithNonZeroCoverage | Metrics | later | About 60 lines after WGS. Chart needs R, skipped. S | none |
+| CollectWgsMetricsWithNonZeroCoverage | Metrics | core | Shipped in 0.8.0 (baseline): WGS pileup over non-zero coverage bases. Chart needs R, skipped. S | none |
 | CollectHsMetrics | Metrics | core | Main clinical capture metric, 70 columns. XL | mosdepth plus scripts (partial) |
-| CollectTargetedPcrMetrics | Metrics | later | Same collector as Hs with other defaults. M | none |
+| CollectTargetedPcrMetrics | Metrics | core | Shipped in 0.9.0 (baseline): same collector as Hs with amplicon/PCR defaults. M | none |
 | MarkDuplicates | Duplicates | core | Most-used tool, writes BAMs, needs ReadEnds. Shipped in 0.18.0. XL | samtools markdup (different algorithm) |
 | MarkDuplicatesWithMateCigar | Duplicates | core | Shipped in wave W24 of docs/07 (0.41.0) over `mate_cigar.rs`: one pass over a coordinate-sorted input, each end decided at its own unclipped 5' position with the mate's from `MC`, every option, several inputs, a streaming chain transform with stream `marked`; equal on the markdup corpus and `make fuzz SEED=1 N=200`. L | none |
 | SimpleMarkDuplicatesWithMateCigar | Duplicates | core | Shipped in wave W24 of docs/07 (0.41.0): records sorted in htsjdk's duplicate order and flagged by set, `SUM_OF_BASE_QUALITIES`, `RANDOM` or `TOTAL_MAPPED_REFERENCE_LENGTH`, no `@PG` line; a holding chain barrier with stream `marked`. M | none |
@@ -71,8 +71,8 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | CalculateReadGroupChecksum | Diagnostics | core | Shipped in 0.28.0 (wave W10 of docs/07): the MD5 of the `@RG` records as htsjdk computes it, the header text decoded as htsjdk decodes it, `DT` written back in the process's time zone. S | none |
 | CheckTerminatorBlock | Diagnostics | core | Shipped in wave W15 of docs/07: htsjdk's `checkTermination` on the last 64 KiB, the name on standard error and exit 100 on `DEFECTIVE`, as Picard. S | noodles-bgzf, samtools quickcheck |
 | CollectVariantCallingMetrics | Variant | core | Variant-benchmarking pillar of the roadmap. M | bcftools stats (partial) |
-| AccumulateVariantCallingMetrics | Variant | later | Lossy shard merge, copy the inversion. S | none |
-| AccumulateQualityYieldMetrics | Metrics | later | Needs QualityYield first. S | none |
+| AccumulateVariantCallingMetrics | Variant | core | Shipped in 0.11.0 (baseline): lossy shard merge, matching Picard's ratio inversion. S | none |
+| AccumulateQualityYieldMetrics | Metrics | core | Shipped in 0.6.0 (baseline): merges QualityYieldMetrics files. S | none |
 | GenotypeConcordance | Variant | core | The benchmarking tool people cite. L | hap.py, vcfeval (different method) |
 | FindMendelianViolations | Variant | core | Shipped in wave W18 of docs/07 (0.36.0): `MendelianViolationMetrics` per trio of the PED, every option, the input read whole without an index (D273); `VCF_DIR` writes family VCFs only for trios in the VCF, the 3.5.0 founder-row failure rejected (D270); a tap of a VCF chain. M | bcftools +mendelian2 (partial) |
 | CollectArraysVariantCallingMetrics | Arrays | core | Shipped in 0.29.0 (wave W11 of docs/07): the detail, summary and control-code files of an arrays VCF with its index, header dates in the process's time zone, rows in Java `HashMap` order. M | none |
@@ -139,7 +139,7 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | GtcToVcf | Arrays | core | Shipped in wave W39 of docs/07 (0.56.0) as tool 128 (best effort, tier D): sorted, indexed VCF/VCF.GZ/BCF from `.gtc`/`.bpm`/`.egt`/`.extended.csv` + GRCh37 reference, polar-to-Euclidean cluster stats, 23 control-probe headers, corrected `gtcCallRate`, `DUPE`/`TRIALLELIC`/`ZEROED_OUT_ASSAY` filters; equal to Picard 3.5.0; not a chain step. | bcftools +gtc2vcf |
 | MergePedIntoVcf | Arrays | core | Shipped in wave W18 of docs/07 (0.36.0): the zCall genotypes of a PED and MAP set as `GT` and `GTZ`, the original kept as `GTA`, `zthresh_X` and `zthresh_Y` from the thresholds file; a failure exits 1 with no file (D271); a transform of a VCF chain. M | bcftools |
 | VcfToAdpc | Arrays | core | Shipped in wave W39 of docs/07 (0.56.0) as tool 129 (tier A): `.adpc.bin` (16-byte header + 18-byte records), `SAMPLES_FILE`, `NUM_MARKERS_FILE`, atomic commit; byte-equal to Picard 3.5.0 and all five committed `TestAdpc*` binary fixtures; not a chain step. | none |
-| FifoBuffer | Other | out | Stream buffer. Shipped in 0.22.0 (wave W04 of docs/07): standard input to standard output, Picard's log lines. S | mbuffer, pv |
+| FifoBuffer | Other | core | Stream buffer. Shipped in 0.22.0 (wave W04 of docs/07): standard input to standard output, Picard's log lines. S | mbuffer, pv |
 | SortGff | Other | core | Shipped in wave W19 of docs/07 (0.37.0): GFF3 features sorted by contig and start, ties in Picard's `SortingCollection` order, the spill round trip of `nRecordsInMemory` with htsjdk's decode and failure sentences, `###` where no later feature links back; not a chain step. M | gff3sort |
 | FilterVcf | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): `MIN_AB`, `MIN_DP`, `MIN_GQ`, `MAX_FS`, `MIN_QD`, `AllGtsFiltered`, the `.vcf.gz` `.tbi` without a dictionary; `JAVASCRIPT_FILE` rejected (D16); a transform of a VCF chain. M | bcftools filter |
 | FixVcfHeader | Variant | core | Shipped in wave W17 of docs/07 (0.35.0): the header of `HEADER` (`ENFORCE_SAME_SAMPLES`) or the input's header with the lines it lacks, the index always written; a transform of a VCF chain with `HEADER` only (D258). M | bcftools reheader |
@@ -155,11 +155,11 @@ The "Topic (ours)" column is our own grouping, not Picard's. Picard 3.5.0 has 10
 | VcfFormatConverter | Variant | core | Shipped in wave W20 of docs/07 (0.38.0) over a port of htsjdk's BCF 2.1 codec and writer: VCF, bgzip VCF or BCF in, `OUTPUT` by its name (`.bcf` byte for byte Picard's, `.vcf`, `.vcf.gz`), `REQUIRE_INDEX` by the index file's existence (D318), `CREATE_INDEX` a `.idx` or `.tbi`; every VCF tool reads a BCF since; not a chain step (D319). S | bcftools view |
 | VcfToIntervalList | Variant | core | Shipped in 0.30.0 (wave W12 of docs/07) over `interval_ops`: each record checked as htsjdk's codec checks its site, neighbours merged in file order, `INCLUDE_FILTERED`, `VARIANT_ID_METHOD`. S | bcftools query plus BedToIntervalList |
 
-Scheduling update (2026-11-09): the 65 `out` tools and the 26 unbuilt `later` tools are now scheduled. `docs/07_full_parity_program.md` places each of the 91 in a wave (section 5 there) with its oracle tier and acceptance line. The `out` decision in the table above records the 2026-10-29 reasoning and the covering tool; it no longer means "not built". The rows are rewritten to `build (docs/07 Wnn)` one wave at a time, closing at the 1.0.0 parity gate (docs/07 W40, change D1).
+Parity gate closed (1.0.0, W40 of `docs/07_full_parity_program.md`, change D1): all 121 Picard 3.5.0 tools (the original 19 `core`, 37 `later`, and 65 `out` rows) are implemented, registered in `crates/core/src/registry.rs`, and verified by `registration::all_121_picard_3_5_0_tools_are_registered`. Every row keeps its "Covered elsewhere by" column as a reference note.
 
 Rules that followed from the table, and their status:
-- "later" harness-prep tools (SortSam, BuildBamIndex, FixMateInformation, SetNmMdAndUqTags, AddOrReplaceReadGroups, CleanSam, DownsampleSam, FastqToSam) were never to be built as Rust ports. Reversed by docs/07 (change D2): they are built in waves W05, W09, W13 and W22. SortSam landed in W05 and FastqToSam in W22. Until each other one lands, the harness still calls samtools or Picard for it.
-- Out-of-scope tools got one line in the README. Replaced by docs/07 (change D3): the README lists all 121 tools with wave, oracle tier and covering tool at the 1.0.0 gate.
+- "later" harness-prep tools (SortSam, BuildBamIndex, FixMateInformation, SetNmMdAndUqTags, AddOrReplaceReadGroups, CleanSam, DownsampleSam, FastqToSam) were reversed by docs/07 (change D2) and all eight shipped in waves W05, W09, W13, and W22.
+- Out-of-scope tools got one line in the README. Replaced by docs/07 (change D3): `README.md` now lists all 121 Picard tools with wave, oracle tier (A–D), and covering tool (plus the 8 beyond-Picard tier E tools).
 
 ## 2. Feature inventory
 
