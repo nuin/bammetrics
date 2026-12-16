@@ -409,6 +409,8 @@ table.
 | `stratified-concordance` | CollectStratifiedConcordanceMetrics (not a Picard tool: truth-vs-call VCF benchmarking with parsimonious left-alignment against `-R` and indel size-bin stratification; `--truth-sample`, `--call-sample`, `--confident-regions`, `--pass-only`, `--match-genotype`) | `StratifiedConcordanceMetrics` |
 | `identity` | CollectIdentityMetrics (not a Picard tool: single-pass sample SNP identity over common autosomal sites, portable `SiteCounts` sketch via `--sketch-output`, optional `--compare-sketch` IBS0/IBS2/LOD) | `IdentityMetrics` |
 | `contamination` | CollectContaminationMetrics (not a Picard tool: MLE DNA sample contamination `FREEMIX` over common autosomal SNPs with `STATUS=INCOMPLETE` below `--min-sites` default 5,000) | `ContaminationMetrics` |
+| `relatedness` | CollectRelatednessMetrics (not a Picard tool: pairwise KING-robust relatedness and relationship inference over explicitly passed `SiteCounts` sketch files; refuses directories) | `RelatednessMetrics` |
+| `fragment` | CollectFragmentMetrics (not a Picard tool: cfDNA fragment-length distribution reusing `CollectInsertSizeMetrics`, short/mononucleosome/dinucleosome ratios, and 5' 4-mer end-motif diversity / `--end-motif-output`) | `FragmentMetrics` |
 | `split-vcfs` | SplitVcfs (a VCF, plain, gzip or BGZF; `--strict`, `--sequence-dictionary`, `--create-index`) | `PREFIX.snp.vcf.gz` and `PREFIX.indel.vcf.gz` with a `.tbi` each, or `--snp-output` and `--indel-output` |
 | `rename-sample-in-vcf` | RenameSampleInVcf (a one-sample VCF; `--new-sample-name`, `--old-sample-name`) | `-o` VCF, block-compressed for a name ending in `.gz`; `.tbi` only with `--create-index` |
 | `make-sites-only-vcf` | MakeSitesOnlyVcf (a VCF; `--sample` repeated) | `-o` VCF, block-compressed with a `.tbi` for a name ending in `.gz` |
@@ -4307,6 +4309,31 @@ Not a Picard tool (wave W43): single-pass VerifyBamID-model maximum-likelihood D
 estimator (`bammetrics.qc.ContaminationMetrics`, `FREEMIX` in `[0, 0.5]` + Fisher SE) over common
 biallelic autosomal SNPs. Emits `STATUS=INCOMPLETE` when fewer than `--min-sites` (default 5,000)
 sites meet `--min-depth`. Runs as a chain tap.
+
+### relatedness
+
+```bash
+bammetrics relatedness sample_a.sketch sample_b.sketch -o cohort.relatedness_metrics
+bammetrics CollectRelatednessMetrics I=sample_a.sketch I=sample_b.sketch O=cohort.relatedness_metrics
+```
+
+Not a Picard tool (wave W44): pairwise KING-robust relatedness (`bammetrics.qc.RelatednessMetrics`),
+IBS0/IBS1/IBS2, concordance, identity LOD, and relationship classification (`SELF_OR_MZ`,
+`PARENT_OFFSPRING`, `FULL_SIB`, `SECOND_DEGREE`, `UNRELATED`, `INSUFFICIENT_SITES`) over explicitly
+passed `bammetrics.sketch/1` files only. Refuses directories and stores no state. Not a chain step.
+
+### fragment
+
+```bash
+bammetrics fragment sample.bam --end-motif-output sample.end_motifs.txt -o sample.fragment_metrics
+bammetrics CollectFragmentMetrics I=sample.bam END_MOTIF_OUTPUT=sample.end_motifs.txt O=sample.fragment_metrics
+```
+
+Not a Picard tool (wave W44): single-pass cfDNA fragmentomics (`bammetrics.qc.FragmentMetrics`)
+combining the `FR` insert-size histogram reused directly from `CollectInsertSizeMetrics`, short
+(90–150 bp), mononucleosome (151–220 bp), and dinucleosome (300–400 bp) counts/fractions/ratios,
+and 5' 4-mer end-motif normalized Shannon entropy (`END_MOTIF_ENTROPY` / MDS) plus optional 256-row
+`FragmentEndMotifMetrics` sidecar table. Runs as a chain tap.
 
 ### report
 

@@ -130,6 +130,18 @@ const NO_PICARD_ORACLE: &[(&str, &str)] = &[
          checks real samtools view -s BAM mixes at 0, 1, 2, 5, and 10 percent within 0.005 at 30x \
          and STATUS=INCOMPLETE below 5,000 covered sites",
     ),
+    (
+        "CollectRelatednessMetrics",
+        "not a Picard tool (docs/07 wave W44); tests/concordance/test_relatedness_fragment.py \
+         checks explicit-path-only enforcement (directories refused) and KING-robust relatedness \
+         across planted self, parent-offspring, full-sib, and unrelated sketches",
+    ),
+    (
+        "CollectFragmentMetrics",
+        "not a Picard tool (docs/07 wave W44); tests/concordance/test_relatedness_fragment.py \
+         checks exact FR histogram parity with CollectInsertSizeMetrics (tier A by reuse), \
+         planted short/mononucleosome/dinucleosome ratios, and 5-prime 4-mer end-motif entropy",
+    ),
 ];
 
 fn root() -> PathBuf {
@@ -613,5 +625,5 @@ fn all_121_picard_3_5_0_tools_are_registered() {
         .iter()
         .filter(|name| !PICARD_3_5_0.contains(name))
         .count();
-    assert_eq!(beyond_picard, 13);
+    assert_eq!(beyond_picard, 15);
 }

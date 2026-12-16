@@ -149,7 +149,9 @@ def test_the_committed_table_parses_and_names_both_tiers():
                            "variant-qc fixture",
                            "stratified-concordance fixture",
                            "identity fixture",
-                           "contamination fixture"]
+                           "contamination fixture",
+                           "relatedness fixture",
+                           "fragment fixture"]
     for r in rows:
         # A row whose input a script writes first runs both in one `sh -c`.
         shell = r.argv[0] in ("sh", "/bin/sh") and r.argv[1:2] == ["-c"] and "{bin}" in r.argv[2]

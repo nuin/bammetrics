@@ -2501,3 +2501,26 @@ argv = [
 needs = ["tests/data/identity/w43/sample_a.bam", "tests/data/identity/w43/sites.tsv"]
 max_rss_mib = 64
 max_seconds = 10
+
+[[command]]
+name = "relatedness fixture"
+argv = [
+    "{bin}", "relatedness",
+    "tests/data/relatedness/w44/sample_a.sketch",
+    "tests/data/relatedness/w44/sample_b.sketch",
+    "-o", "{out}/out.relatedness_metrics",
+]
+needs = ["tests/data/relatedness/w44/sample_a.sketch", "tests/data/relatedness/w44/sample_b.sketch"]
+max_rss_mib = 64
+max_seconds = 10
+
+[[command]]
+name = "fragment fixture"
+argv = [
+    "{bin}", "fragment", "tests/data/insert_size.bam",
+    "--end-motif-output", "{out}/out.end_motifs.txt",
+    "-o", "{out}/out.fragment_metrics",
+]
+needs = ["tests/data/insert_size.bam"]
+max_rss_mib = 64
+max_seconds = 10

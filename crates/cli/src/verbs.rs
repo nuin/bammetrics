@@ -1847,6 +1847,29 @@ pub const VERBS: &[Verb] = &[
             Files::Single,
         )
     },
+    Verb {
+        input: "SKETCH",
+        reads_stdin: false,
+        about: Some(
+            "computes pairwise KING-robust relatedness, IBS0/IBS1/IBS2, concordance, and \
+             identity LOD across explicitly passed SiteCounts sketch files (bammetrics.sketch/1); \
+             never discovers directories or stores state (not a Picard tool).",
+        ),
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "each row names a sample pair"),
+        ],
+        ..verb("relatedness", "CollectRelatednessMetrics", Files::Single)
+    },
+    Verb {
+        about: Some(
+            "computes cfDNA fragmentomics metrics: fragment-length distribution (reusing \
+             CollectInsertSizeMetrics), short/mononucleosome/dinucleosome ratios, and 5-prime \
+             4-mer end-motif diversity (not a Picard tool).",
+        ),
+        also_writes: &["END_MOTIF_OUTPUT"],
+        ..verb("fragment", "CollectFragmentMetrics", Files::Single)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

@@ -2620,6 +2620,17 @@ pub const IDENTITY_CONTAM_CASES: &[Case] = &[
     case!("verb_contamination_ok", "contamination", "tests/data/identity/w43/sample_a.bam", "--sites", "tests/data/identity/w43/sites.tsv", "--min-sites", "10", "-o", "OUT/sample_a.contamination_metrics"),
 ];
 
+/// Wave W44: `CollectRelatednessMetrics` (`relatedness`) and
+/// `CollectFragmentMetrics` (`fragment`).
+#[rustfmt::skip]
+pub const RELATEDNESS_FRAGMENT_CASES: &[Case] = &[
+    case!("picard_relatedness_metrics", "CollectRelatednessMetrics", "I=tests/data/relatedness/w44/sample_a.sketch", "I=tests/data/relatedness/w44/sample_b.sketch", "O=OUT/rel.txt"),
+    case!("verb_relatedness_metrics", "relatedness", "tests/data/relatedness/w44/sample_a.sketch", "tests/data/relatedness/w44/sample_b.sketch", "-o", "OUT/rel.txt"),
+    case!("error_relatedness_dir_refused", "CollectRelatednessMetrics", "I=tests/data/relatedness/w44", "I=tests/data/relatedness/w44/sample_a.sketch", "O=OUT/rel.txt"),
+    case!("picard_fragment_metrics", "CollectFragmentMetrics", "I=IS", "END_MOTIF_OUTPUT=OUT/motifs.txt", "O=OUT/frag.txt"),
+    case!("verb_fragment_metrics", "fragment", "IS", "--end-motif-output", "OUT/motifs.txt", "-o", "OUT/frag.txt"),
+];
+
 /// The PDF report (docs/pdf.md) in a binary built with the feature `pdf`:
 /// `report --pdf` and `--pdf-only` on the Picard 3.5.0 directory, `qc
 /// --report`, both page sizes, and a `--pdf-font` that is no font or no
@@ -3574,6 +3585,7 @@ pub fn all_cases() -> Vec<&'static Case> {
         FASTQ_METRICS_CASES,
         VCF_QC_BENCH_CASES,
         IDENTITY_CONTAM_CASES,
+        RELATEDNESS_FRAGMENT_CASES,
         VCF_WRITER_CASES,
         VCF_TOOLS_CASES,
         FILTER_VCF_CASES,

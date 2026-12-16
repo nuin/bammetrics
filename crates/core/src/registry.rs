@@ -506,6 +506,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::stratified_concordance::TOOL,
     &crate::identity_metrics::TOOL,
     &crate::contamination_metrics::TOOL,
+    &crate::relatedness_metrics::TOOL,
+    &crate::fragment_metrics::TOOL,
 ];
 
 /// The tool named `name`.

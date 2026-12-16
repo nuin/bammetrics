@@ -1,0 +1,20 @@
+## argv
+CollectRelatednessMetrics
+I=tests/data/relatedness/w44/sample_a.sketch
+I=tests/data/relatedness/w44/sample_b.sketch
+O=OUT/rel.txt
+## exit
+0
+## stdout
+## stderr
+## file rel.txt
+## htsjdk.samtools.metrics.StringHeader
+# CollectRelatednessMetrics INPUT=tests/data/relatedness/w44/sample_a.sketch INPUT=tests/data/relatedness/w44/sample_b.sketch OUTPUT=OUT/rel.txt
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	bammetrics.qc.RelatednessMetrics
+SAMPLE_A	SAMPLE_B	SHARED_SITES	IBS0	IBS1	IBS2	IBS0_RATE	CONCORDANCE_RATE	IDENTITY_LOD	RELATEDNESS	INFERRED_RELATIONSHIP
+SAMPLE_A	SAMPLE_B	60	20	40	0	0.333333	0	-436.020796	-2	UNRELATED
+
+

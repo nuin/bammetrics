@@ -731,3 +731,14 @@ written_out = { SKETCH_OUTPUT = ".sketch" }
 group = "metrics"
 out = ".contamination_metrics"
 input_roles = { INPUT = "bam", SITES = "text" }
+
+[verb.relatedness]
+group = "metrics"
+out = ".relatedness_metrics"
+input_roles = { INPUT = "text" }
+
+[verb.fragment]
+group = "metrics"
+out = ".fragment_metrics"
+input_roles = { INPUT = "bam" }
+written_out = { END_MOTIF_OUTPUT = ".end_motifs.txt" }

@@ -535,6 +535,7 @@ error_quality_yield_snvq_secondary
 error_recipe_and_steps
 error_recipe_twice
 error_recipe_unknown
+error_relatedness_dir_refused
 error_rename_sample_in_vcf_two_samples
 error_reorder_sam_dropped
 error_reorder_sam_fasta_without_dict
@@ -816,6 +817,7 @@ picard_fix_mate_information_queryname
 picard_fix_mate_information_sam
 picard_fix_vcf_header
 picard_fix_vcf_header_replace
+picard_fragment_metrics
 picard_gather_bam_files
 picard_gather_bam_files_sam
 picard_gather_vcfs
@@ -946,6 +948,7 @@ picard_quality_yield_no_oq
 picard_quality_yield_snvq
 picard_quality_yield_snvq_histogram_stdout
 picard_quality_yield_stdout
+picard_relatedness_metrics
 picard_rename_sample_in_vcf
 picard_rename_sample_in_vcf_index
 picard_reorder_sam

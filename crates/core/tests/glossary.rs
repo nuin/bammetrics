@@ -859,6 +859,22 @@ fn args(dir: &Path) -> BTreeMap<&'static str, Vec<String>> {
             out("contamination"),
         ],
     );
+    args.insert(
+        "CollectRelatednessMetrics",
+        vec![
+            format!("I={DATA}/relatedness/w44/sample_a.sketch"),
+            format!("I={DATA}/relatedness/w44/sample_b.sketch"),
+            out("relatedness"),
+        ],
+    );
+    args.insert(
+        "CollectFragmentMetrics",
+        vec![
+            format!("I={DATA}/insert_size.bam"),
+            format!("END_MOTIF_OUTPUT={}", dir.join("end_motifs.txt").display()),
+            out("fragment"),
+        ],
+    );
     args
 }
 
