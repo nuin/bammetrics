@@ -32,7 +32,9 @@ class LocalContainer(SubprocessBase):
     def _pull(self, logger, cleanup):
         return "local"
 
-    def _run_invocation(self, logger: logging.Logger, cleanup: ExitStack, image: str) -> List[str]:
+    def _run_invocation(
+        self, logger: logging.Logger, cleanup: ExitStack, image: str
+    ) -> List[str]:
         return ["/bin/sh", "-c", 'cd "$0/work" && exec "$@"', self.host_dir]
 
     def _run(self, logger, terminating, command):

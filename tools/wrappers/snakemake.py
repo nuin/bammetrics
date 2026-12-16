@@ -9,7 +9,6 @@ layout needs a conda package and snakedeploy, so it is left out until the packag
 from __future__ import annotations
 
 import json
-from pprint import pformat
 
 from .common import Model, Verb, header
 from .nextflow import FIXTURES, PLAIN
@@ -44,7 +43,11 @@ def input_style(verb: Verb) -> tuple[str, str]:
 
 def spec_of(verb: Verb) -> dict:
     style, flag = input_style(verb)
-    skip = {i.flag for i in verb.inputs if i.positional or (style == "first_flag" and i.flag == flag)}
+    skip = {
+        i.flag
+        for i in verb.inputs
+        if i.positional or (style == "first_flag" and i.flag == flag)
+    }
     return {
         "style": style,
         "input_flag": flag,
@@ -92,7 +95,9 @@ TABLE = {table}
 
 verb = snakemake.params.get("verb", "")
 if verb not in VERBS:
-    raise ValueError(f"bammetrics {group}: verb {{verb!r}} is not in this group; one of: {{', '.join(VERBS)}}")
+    raise ValueError(
+        f"bammetrics {group}: verb {{verb!r}} is not in this group; one of: {{', '.join(VERBS)}}"
+    )
 spec = TABLE[verb]
 
 
@@ -129,18 +134,27 @@ if spec["no_config"]:
 if spec["threads"]:
     argv += ["--threads", str(snakemake.threads)]
 if spec["tmp_dir"]:
-    argv += ["--tmp-dir", shlex.quote(str(snakemake.resources.get("tmpdir", tempfile.gettempdir())))]
+    argv += [
+        "--tmp-dir",
+        shlex.quote(str(snakemake.resources.get("tmpdir", tempfile.gettempdir()))),
+    ]
 
 output = str(snakemake.output.get("main") or snakemake.output[0])
 redirect = ""
 if spec["mode"] == "prefix":
     prefix = snakemake.params.get("prefix", "")
-    named = [(str(snakemake.output.get(n)), s) for n, s in spec["suffixes"].items() if snakemake.output.get(n)]
+    named = [
+        (str(snakemake.output.get(n)), s)
+        for n, s in spec["suffixes"].items()
+        if snakemake.output.get(n)
+    ]
     for found, suffix in [*named, (output, snakemake.params.get("suffix", ""))]:
         if not prefix and suffix and found.endswith(suffix):
             prefix = found[: -len(suffix)]
     if not prefix:
-        raise ValueError(f"bammetrics {{verb}} writes several files: name an output after one of its suffixes, or set params.suffix or params.prefix")
+        raise ValueError(
+            f"bammetrics {{verb}} writes several files: name an output after one of its suffixes, or set params.suffix or params.prefix"
+        )
     argv += ["-o", shlex.quote(str(prefix))]
 elif spec["mode"] == "stdout":
     redirect = f"> {{shlex.quote(output)}}"
@@ -158,18 +172,72 @@ pre = "".join(f"export {{k}}={{shlex.quote(v)}}; " for k, v in spec["env"].items
 command = " ".join(argv)
 log = snakemake.log_fmt_shell(stdout=not redirect, stderr=True)
 
-shell("{{pre}}{{command}} {{redirect}} {{log}} || {{{{ rc=$?; case $rc in {{accepted}}) ;; *) exit $rc;; esac; }}}}")
+shell(
+    "{{pre}}{{command}} {{redirect}} {{log}} || {{{{ rc=$?; case $rc in {{accepted}}) ;; *) exit $rc;; esac; }}}}"
+)
 '''
+
+
+def _py_literal(val, indent: int = 0, prefix_len: int = 0) -> str:
+    if isinstance(val, str):
+        return json.dumps(val)
+    if isinstance(val, bool) or isinstance(val, int):
+        return repr(val)
+    if isinstance(val, tuple):
+        if len(val) == 1:
+            return f"({json.dumps(val[0])},)"
+        one = "(" + ", ".join(json.dumps(x) for x in val) + ")"
+        if prefix_len + len(one) <= 88:
+            return one
+        pad = " " * (indent + 4)
+        end = " " * indent
+        return "(\n" + "".join(f"{pad}{json.dumps(x)},\n" for x in val) + f"{end})"
+    if isinstance(val, list):
+        one = "[" + ", ".join(_py_literal(x) for x in val) + "]"
+        if prefix_len + len(one) <= 88:
+            return one
+        pad = " " * (indent + 4)
+        end = " " * indent
+        return (
+            "[\n"
+            + "".join(f"{pad}{_py_literal(x, indent + 4)},\n" for x in val)
+            + f"{end}]"
+        )
+    if isinstance(val, dict):
+        if not val:
+            return "{}"
+        if all(not isinstance(v, dict) for v in val.values()):
+            one = (
+                "{"
+                + ", ".join(
+                    f"{json.dumps(k)}: {_py_literal(v)}" for k, v in val.items()
+                )
+                + "}"
+            )
+            if prefix_len + len(one) + 1 <= 88:
+                return one
+        pad = " " * (indent + 4)
+        end = " " * indent
+        parts = []
+        for k, v in val.items():
+            key_s = f"{pad}{json.dumps(k)}: "
+            parts.append(f"{key_s}{_py_literal(v, indent + 4, len(key_s))},\n")
+        return "{\n" + "".join(parts) + f"{end}}}"
+    return repr(val)
 
 
 def wrapper_py(model: Model, group: str) -> str:
     names = model.groups[group]
     table = {n: spec_of(model.verbs[n]) for n in names}
-    return header(model, "#") + "\n" + WRAPPER.format(
-        group=group,
-        verbs=", ".join(names),
-        verbs_tuple=pformat(tuple(names), width=100),
-        table=pformat(table, width=100, sort_dicts=False).replace("\n", "\n"),
+    return (
+        header(model, "#")
+        + "\n"
+        + WRAPPER.format(
+            group=group,
+            verbs=", ".join(names),
+            verbs_tuple=_py_literal(tuple(names), prefix_len=len("VERBS = ")),
+            table=_py_literal(table, prefix_len=len("TABLE = ")),
+        )
     )
 
 
@@ -195,7 +263,11 @@ def meta_yaml(model: Model, group: str) -> str:
         "  - fail_on: value of --fail-on; with it exit codes 10 and 11 fail the rule, without it they pass",
         "  - prefix: output prefix of a verb that writes several files (else cut from an output; see wrapper.py)",
         "  - suffix: suffix of `main`, to cut the prefix of a verb whose files carry no fixed suffix (chain)",
-        *(["  - steps: the steps of a chain, in the short grammar"] if group == "chain" else []),
+        *(
+            ["  - steps: the steps of a chain, in the short grammar"]
+            if group == "chain"
+            else []
+        ),
         "notes: |",
         "  Each verb's options are in `bammetrics VERB --help`; pass them in `extra`.",
         "",
@@ -205,16 +277,18 @@ def meta_yaml(model: Model, group: str) -> str:
 
 def environment_yaml(model: Model) -> str:
     major_minor = ".".join(model.version.split(".")[:2])
-    return "\n".join([
-        header(model, "#"),
-        "channels:",
-        "  - conda-forge",
-        "  - bioconda",
-        "  - nodefaults",
-        "dependencies:",
-        f"  - bammetrics ={major_minor}",
-        "",
-    ])
+    return "\n".join(
+        [
+            header(model, "#"),
+            "channels:",
+            "  - conda-forge",
+            "  - bioconda",
+            "  - nodefaults",
+            "dependencies:",
+            f"  - bammetrics ={major_minor}",
+            "",
+        ]
+    )
 
 
 def fixture_inputs(model: Model, group: str) -> tuple[Verb, dict[str, list[str]], str]:
@@ -228,7 +302,9 @@ def fixture_inputs(model: Model, group: str) -> tuple[Verb, dict[str, list[str]]
     n = 0
     while n < len(tokens):
         if tokens[n] in flags and n + 1 < len(tokens):
-            inputs[flags[tokens[n]]] = [tokens[n + 1] if "/" in tokens[n + 1] else fx_path(fx, tokens[n + 1])]
+            inputs[flags[tokens[n]]] = [
+                tokens[n + 1] if "/" in tokens[n + 1] else fx_path(fx, tokens[n + 1])
+            ]
             n += 2
         else:
             rest.append(tokens[n])
@@ -261,9 +337,20 @@ def test_snakefile(model: Model, group: str) -> str:
     for o in verb.outputs:
         if o.optional:
             continue
-        path = o.pattern.replace("{prefix}", stem).replace("*", GLOB_FILE.get(verb.name, "stub"))
-        if verb.output_mode == "stdout" or (not o.flag and verb.output_mode in ("file", "dir")):
-            outs.append(("main", f'directory("{path}")' if verb.output_mode == "dir" else f'"{path}"'))
+        path = o.pattern.replace("{prefix}", stem).replace(
+            "*", GLOB_FILE.get(verb.name, "stub")
+        )
+        if verb.output_mode == "stdout" or (
+            not o.flag and verb.output_mode in ("file", "dir")
+        ):
+            outs.append(
+                (
+                    "main",
+                    f'directory("{path}")'
+                    if verb.output_mode == "dir"
+                    else f'"{path}"',
+                )
+            )
         else:
             outs.append((o.id, f'"{path}"'))
     lines = [
@@ -283,8 +370,19 @@ def test_snakefile(model: Model, group: str) -> str:
         f'        "logs/{group}.log",',
         "    params:",
         f'        verb="{verb.name}",',
-        *([f'        extra="{extra}",  # Optional: extra arguments.'] if extra else ['        extra="",  # Optional: extra arguments.']),
-        *([f'        steps="{fx["steps"]}",', f'        suffix=".{GLOB_FILE[verb.name]}",'] if group == "chain" else []),
+        *(
+            [f'        extra="{extra}",  # Optional: extra arguments.']
+            if extra
+            else ['        extra="",  # Optional: extra arguments.']
+        ),
+        *(
+            [
+                f'        steps="{fx["steps"]}",',
+                f'        suffix=".{GLOB_FILE[verb.name]}",',
+            ]
+            if group == "chain"
+            else []
+        ),
         "    threads: 2",
         "    wrapper:",
         '        f"file:{workflow.basedir}/.."',

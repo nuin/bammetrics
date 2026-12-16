@@ -80,7 +80,13 @@ def stale(out: Path, systems: list[str], keep: set[str]) -> list[str]:
             continue
         for p in sorted(base.rglob("*")):
             rel = p.relative_to(out).as_posix()
-            if p.is_file() and not p.is_symlink() and rel not in keep and rel not in elsewhere and is_generated(p):
+            if (
+                p.is_file()
+                and not p.is_symlink()
+                and rel not in keep
+                and rel not in elsewhere
+                and is_generated(p)
+            ):
                 found.append(rel)
     return found
 
@@ -114,7 +120,12 @@ def prune(out: Path, paths: list[str]) -> None:
             parent = parent.parent
 
 
-def first_difference(out: Path, files: dict[str, str], systems: list[str], links: dict[str, str] | None = None) -> str | None:
+def first_difference(
+    out: Path,
+    files: dict[str, str],
+    systems: list[str],
+    links: dict[str, str] | None = None,
+) -> str | None:
     for rel, target in sorted((links or {}).items()):
         path = out / rel
         if not path.is_symlink() or os.readlink(path) != target:
@@ -130,25 +141,41 @@ def first_difference(out: Path, files: dict[str, str], systems: list[str], links
 def same_listing(binary: Path, listing: Path) -> bool:
     """The binary's `tools --format json` equals the committed listing, byte for byte but the
     commit field: the commit that stores the file is always a later one than the build's."""
-    made = subprocess.run([str(binary), "tools", "--format", "json"], capture_output=True, check=True).stdout
+    made = subprocess.run(
+        [str(binary), "tools", "--format", "json"], capture_output=True, check=True
+    ).stdout
     blank = lambda b: re.sub(rb'"commit": "[0-9a-f]*"', b'"commit": null', b)  # noqa: E731
     return blank(made) == blank(listing.read_bytes())
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--listing", type=Path, default=ROOT / "integrations" / "tools.json")
+    ap.add_argument(
+        "--listing", type=Path, default=ROOT / "integrations" / "tools.json"
+    )
     ap.add_argument("--table", type=Path, default=HERE / "wrappers" / "verbs.toml")
     ap.add_argument("--out", type=Path, default=ROOT / "integrations")
     ap.add_argument("--system", choices=[*SYSTEMS, "all"], default="all")
-    ap.add_argument("--check", action="store_true", help="regenerate to a temporary directory and compare; exit 1 on a difference")
-    ap.add_argument("--check-listing", type=Path, metavar="BINARY", help="compare the listing with BINARY's `tools --format json` (the commit field aside) and exit")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="regenerate to a temporary directory and compare; exit 1 on a difference",
+    )
+    ap.add_argument(
+        "--check-listing",
+        type=Path,
+        metavar="BINARY",
+        help="compare the listing with BINARY's `tools --format json` (the commit field aside) and exit",
+    )
     args = ap.parse_args(argv)
     if args.check_listing:
         if same_listing(args.check_listing, args.listing):
             print("gen_wrappers: the listing matches the binary")
             return 0
-        print(f"gen_wrappers: {args.listing} differs from `{args.check_listing} tools --format json`", file=sys.stderr)
+        print(
+            f"gen_wrappers: {args.listing} differs from `{args.check_listing} tools --format json`",
+            file=sys.stderr,
+        )
         return 1
     systems = list(SYSTEMS) if args.system == "all" else [args.system]
     try:
@@ -163,7 +190,10 @@ def main(argv: list[str] | None = None) -> int:
             write_all(Path(tmp), files)
             diff = first_difference(args.out, files, systems, links)
         if diff:
-            print(f"gen_wrappers --check: {diff} differs from a fresh run", file=sys.stderr)
+            print(
+                f"gen_wrappers --check: {diff} differs from a fresh run",
+                file=sys.stderr,
+            )
             return 1
         print(f"gen_wrappers --check: {len(files)} files and {len(links)} links match")
         return 0
@@ -171,7 +201,9 @@ def main(argv: list[str] | None = None) -> int:
     write_all(args.out, files)
     write_links(args.out, links)
     prune(args.out, old)
-    print(f"gen_wrappers: wrote {len(files)} files and {len(links)} links, removed {len(old)}")
+    print(
+        f"gen_wrappers: wrote {len(files)} files and {len(links)} links, removed {len(old)}"
+    )
     return 0
 
 

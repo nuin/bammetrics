@@ -36,7 +36,7 @@ polars = ["polars"]
 
 [project.urls]
 Repository = "https://github.com/nuin/bammetrics"
-Changelog = "https://github.com/nuin/bammetrics/blob/main/CHANGELOG.md"
+Changelog = "https://github.com/nuin/bammetrics/blob/master/CHANGELOG.md"
 
 [tool.maturin]
 manifest-path = "crates/py/Cargo.toml"
@@ -57,3 +57,6 @@ rust = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
+
+[tool.ruff]
+builtins = ["snakemake"]

@@ -207,7 +207,7 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
     let manifest = IlluminaManifest::read(input)?;
     let mut creator = RecordCreator::new(target_build.to_owned(), ref_map, &chain_map)?;
 
-    // Phase 1: create records and collect SNP / indel intervals for dbSNP lookup.
+    // Create records and collect SNP / indel intervals for dbSNP lookup.
     let mut records: Vec<ExtendedManifestRecord> = Vec::with_capacity(manifest.records.len());
     let mut snp_intervals: HashMap<String, Vec<(i32, i32)>> = HashMap::new();
     let mut indel_intervals: HashMap<String, Vec<(i32, i32)>> = HashMap::new();
@@ -234,7 +234,7 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
         records.push(ext);
     }
 
-    // Phase 2: build SNP and indel locus -> rsId maps from dbSNP VCF if supplied.
+    // Build SNP and indel locus -> rsId maps from dbSNP VCF if supplied.
     let (snp_rsids, indel_rsids) = if let Some(dbsnp_path) = dbsnp_file {
         generate_locus_to_rsid_maps(dbsnp_path, &mut snp_intervals, &mut indel_intervals)?
     } else {
@@ -250,7 +250,7 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
         None
     };
 
-    // Phase 3: update records, accumulate statistics, and stage all outputs atomically.
+    // Update records, accumulate statistics, and stage all outputs atomically.
     let mut stats = ManifestStatistics::new(target_build);
     let mut bad_records: Vec<usize> = Vec::new();
 

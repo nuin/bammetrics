@@ -102,7 +102,6 @@ pub fn render_cohort(samples: &[CohortSample<'_>], options: &Options) -> Result<
             },
         );
 
-        // --- Page 1: Cohort header + sorted index ---
         flow.open(Tag::Section);
         flow.heading(
             1,
@@ -177,7 +176,6 @@ pub fn render_cohort(samples: &[CohortSample<'_>], options: &Options) -> Result<
         }
         flow.close();
 
-        // --- Page 2: Distribution plots & MAD outliers ---
         flow.new_page();
         flow.open(Tag::Section);
         flow.heading(
@@ -242,7 +240,6 @@ pub fn render_cohort(samples: &[CohortSample<'_>], options: &Options) -> Result<
         }
         flow.close();
 
-        // --- Following pages: one bookmarked section per non-passing sample ---
         let non_passing: Vec<&CohortSample<'_>> = ordered
             .iter()
             .copied()

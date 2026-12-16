@@ -15,13 +15,59 @@ from .common import Model, Option, Verb, header, quote_sh  # noqa: F401  (quote_
 BASE = "wdl"
 HOME = "https://github.com/nuin/bammetrics"
 RESERVED = {
-    "input", "output", "command", "runtime", "task", "workflow", "struct", "import", "as", "alias", "call",
-    "scatter", "if", "then", "else", "true", "false", "null", "None", "version", "meta", "parameter_meta",
-    "object", "in", "env", "requirements", "hints", "after", "left", "right", "Boolean", "Int", "Float",
-    "String", "File", "Array", "Map", "Pair", "Directory",
+    "input",
+    "output",
+    "command",
+    "runtime",
+    "task",
+    "workflow",
+    "struct",
+    "import",
+    "as",
+    "alias",
+    "call",
+    "scatter",
+    "if",
+    "then",
+    "else",
+    "true",
+    "false",
+    "null",
+    "None",
+    "version",
+    "meta",
+    "parameter_meta",
+    "object",
+    "in",
+    "env",
+    "requirements",
+    "hints",
+    "after",
+    "left",
+    "right",
+    "Boolean",
+    "Int",
+    "Float",
+    "String",
+    "File",
+    "Array",
+    "Map",
+    "Pair",
+    "Directory",
 }
 # The names the task itself declares; an option of a verb may not take one.
-OWN = {"prefix", "cpu", "memory", "reference", "reference_fai", "reference_dict", "fail_on", "steps", "manifest", "files"}
+OWN = {
+    "prefix",
+    "cpu",
+    "memory",
+    "reference",
+    "reference_fai",
+    "reference_dict",
+    "fail_on",
+    "steps",
+    "manifest",
+    "files",
+}
 # A verb whose input names the files another verb wrote under one prefix.
 # An option that takes two values at each use: `--hs BAITS TARGETS`. The input lists them in pairs.
 PAIRED = {("qc", "hs"), ("plan", "hs")}
@@ -31,7 +77,7 @@ PREFIX_SOURCE = {
 }
 CONTAINER_NOTE = [
     "# No `container` key: Sprocket refuses an optional one and WDL 1.1 does not need one.",
-    "# To run in a container, add `container: \"quay.io/biocontainers/bammetrics:{version}--hdfd78af_0\"`",
+    '# To run in a container, add `container: "quay.io/biocontainers/bammetrics:{version}--hdfd78af_0"`',
     "# to the `runtime` section of a task (or pass the same value through your engine's runtime defaults).",
 ]
 # One WDL string literal: the text `'"'"'`, which ends a shell quote, adds a quote and opens the quote again.
@@ -65,7 +111,9 @@ def string(text: str) -> str:
     return json.dumps(one, ensure_ascii=True)
 
 
-TASKS: set[str] = set()  # the task names of the file being written: an input may not share one
+TASKS: set[str] = (
+    set()
+)  # the task names of the file being written: an input may not share one
 
 
 def wid(name: str) -> str:
@@ -98,7 +146,11 @@ def trio_input(verb: Verb):
 
 def settable(verb: Verb) -> list[Option]:
     """The options an input carries: a chain resumes by its `manifest` input, not by `--resume`."""
-    return [o for o in [*verb.options, *verb.shared] if not (verb.name == "chain" and o.id == "resume")]
+    return [
+        o
+        for o in [*verb.options, *verb.shared]
+        if not (verb.name == "chain" and o.id == "resume")
+    ]
 
 
 def flag_lines(verb: Verb) -> list[str]:
@@ -108,15 +160,21 @@ def flag_lines(verb: Verb) -> list[str]:
         name = wid(o.id)
         flag = o.flag
         if o.type == "bool":
-            lines.append(f'~{{if select_first([{name}, false]) then "args+=({flag})" else ""}}')
+            lines.append(
+                f'~{{if select_first([{name}, false]) then "args+=({flag})" else ""}}'
+            )
         elif o.repeated:
             source = name if o.required else f"select_first([{name}, []])"
-            lines.append(f"while IFS= read -r v; do args+=({flag} \"$v\"); done < '~{{write_lines({source})}}'")
+            lines.append(
+                f"while IFS= read -r v; do args+=({flag} \"$v\"); done < '~{{write_lines({source})}}'"
+            )
         elif o.required:
             value = quoted(name) if o.type == "text" else f"\"'~{{{name}}}'\""
             lines.append(f"args+=({flag} ~{{{value}}})")
         else:
-            lines.append(f'~{{if defined({name}) then "args+=({flag} " + {qopt(name, o.type)} + ")" else ""}}')
+            lines.append(
+                f'~{{if defined({name}) then "args+=({flag} " + {qopt(name, o.type)} + ")" else ""}}'
+            )
     return lines
 
 
@@ -133,19 +191,25 @@ def input_lines(verb: Verb, source: str | None) -> list[str]:
         if verb.input_kind == "DIR":
             lines += [
                 "mkdir -p in_dir",
-                f"while IFS= read -r f; do ln -s \"$f\" \"in_dir/$(basename \"$f\")\"; done < '~{{write_lines({name})}}'",
+                f'while IFS= read -r f; do ln -s "$f" "in_dir/$(basename "$f")"; done < \'~{{write_lines({name})}}\'',
                 "args+=(in_dir)",
             ]
         elif i.role == "prefix":
-            lines += prefix_lines(verb, i, name, source, "--input" if i.repeated else "")
+            lines += prefix_lines(
+                verb, i, name, source, "--input" if i.repeated else ""
+            )
         elif i.repeated:
             flag = "" if plain else "--input "
-            lines.append(f"while IFS= read -r f; do args+=({flag}\"$f\"); done < '~{{write_lines({name})}}'")
+            lines.append(
+                f"while IFS= read -r f; do args+=({flag}\"$f\"); done < '~{{write_lines({name})}}'"
+            )
         else:
             lines.append(f"args+=(~{{{quoted(name)}}})")
     elif required:
         lead = required[0]
-        value = "ref/ref.fa" if lead.role == "fasta" else f"~{{{quoted(input_name(lead))}}}"
+        value = (
+            "ref/ref.fa" if lead.role == "fasta" else f"~{{{quoted(input_name(lead))}}}"
+        )
         lines.append(f"args+=({lead.flag} {value})")
     if verb.name == "chain":
         lines += [
@@ -162,32 +226,48 @@ def input_lines(verb: Verb, source: str | None) -> list[str]:
             continue
         name = input_name(i)
         if i.role == "fasta":
-            lines.append(f'~{{if defined({name}) then "args+=({i.flag} ref/ref.fa)" else ""}}' if not i.required else f"args+=({i.flag} ref/ref.fa)")
+            lines.append(
+                f'~{{if defined({name}) then "args+=({i.flag} ref/ref.fa)" else ""}}'
+                if not i.required
+                else f"args+=({i.flag} ref/ref.fa)"
+            )
         elif i.role == "prefix":
             lines += prefix_lines(verb, i, name, source, i.flag)
         elif (verb.name, i.id) in PAIRED:
-            lines.append(f"while IFS= read -r b && IFS= read -r t; do args+=({i.flag} \"$b\" \"$t\"); done < '~{{write_lines(select_first([{name}, []]))}}'")
+            lines.append(
+                f'while IFS= read -r b && IFS= read -r t; do args+=({i.flag} "$b" "$t"); done < \'~{{write_lines(select_first([{name}, []]))}}\''
+            )
         elif i.repeated:
             src = name if i.required else f"select_first([{name}, []])"
-            lines.append(f"while IFS= read -r f; do args+=({i.flag} \"$f\"); done < '~{{write_lines({src})}}'")
+            lines.append(
+                f"while IFS= read -r f; do args+=({i.flag} \"$f\"); done < '~{{write_lines({src})}}'"
+            )
         elif i.required:
             lines.append(f"args+=({i.flag} ~{{{quoted(name)}}})")
         else:
-            lines.append(f'~{{if defined({name}) then "args+=({i.flag} " + {qopt(name)} + ")" else ""}}')
+            lines.append(
+                f'~{{if defined({name}) then "args+=({i.flag} " + {qopt(name)} + ")" else ""}}'
+            )
     return lines
 
 
 def prefix_lines(verb: Verb, i, name: str, source: str | None, flag: str) -> list[str]:
     """Files named PREFIX.<suffix> are linked into one directory; each distinct PREFIX is passed."""
     if source is None:
-        raise ValueError(f"wdl: {verb.name} has a prefix input and no source verb in PREFIX_SOURCE")
+        raise ValueError(
+            f"wdl: {verb.name} has a prefix input and no source verb in PREFIX_SOURCE"
+        )
     if i.repeated:
         listed = name if i.required else f"select_first([{name}, []])"
     else:
-        listed = f"[{name}]" if i.required else f"if defined({name}) then [select_first([{name}])] else []"
+        listed = (
+            f"[{name}]"
+            if i.required
+            else f"if defined({name}) then [select_first([{name}])] else []"
+        )
     return [
         "mkdir -p shards",
-        f"while IFS= read -r f; do ln -sf \"$f\" \"shards/$(basename \"$f\")\"; done < '~{{write_lines({listed})}}'",
+        f'while IFS= read -r f; do ln -sf "$f" "shards/$(basename "$f")"; done < \'~{{write_lines({listed})}}\'',
         "for f in shards/*; do",
         '  p="${f%.*}"',
         f'  case " $seen " in *" $p "*) ;; *) seen="$seen $p"; args+=({flag + " " if flag else ""}"$p");; esac',
@@ -205,11 +285,23 @@ def reference_lines(verb: Verb) -> list[str]:
         required = own.required
     else:
         main, required = "reference", verb.reference_required
-    for name, target in ((main, "ref/ref.fa"), ("reference_fai", "ref/ref.fa.fai"), ("reference_dict", "ref/ref.dict")):
+    for name, target in (
+        (main, "ref/ref.fa"),
+        ("reference_fai", "ref/ref.fa.fai"),
+        ("reference_dict", "ref/ref.dict"),
+    ):
         link = f"ln -s ~{{{quoted(name)}}} {target}"
-        lines.append(link if required and name != "reference_dict" else f'~{{if defined({name}) then "ln -s " + {qopt(name)} + " {target}" else ""}}')
+        lines.append(
+            link
+            if required and name != "reference_dict"
+            else f'~{{if defined({name}) then "ln -s " + {qopt(name)} + " {target}" else ""}}'
+        )
     if own is None:
-        lines.append('~{if defined(reference) then "args+=(-R ref/ref.fa)" else ""}' if not required else "args+=(-R ref/ref.fa)")
+        lines.append(
+            '~{if defined(reference) then "args+=(-R ref/ref.fa)" else ""}'
+            if not required
+            else "args+=(-R ref/ref.fa)"
+        )
     return lines
 
 
@@ -249,13 +341,17 @@ def command(verb: Verb, source: str | None) -> list[str]:
             continue
         path = quoted(f"prefix + {json.dumps(o.pattern.removeprefix('{prefix}'))}")
         if o.optional:
-            lines.append(f'~{{if select_first([want_{o.id}, false]) then "args+=({o.flag} " + {path} + ")" else ""}}')
+            lines.append(
+                f'~{{if select_first([want_{o.id}, false]) then "args+=({o.flag} " + {path} + ")" else ""}}'
+            )
         else:
             lines.append(f"args+=({o.flag} ~{{{path}}})")
     lines += flag_lines(verb)
-    lines += ["rc=0", f"bammetrics {verb.name} \"${{args[@]}}\"{redirect} || rc=$?"]
+    lines += ["rc=0", f'bammetrics {verb.name} "${{args[@]}}"{redirect} || rc=$?']
     if any(o.id == "fail_on" for o in verb.options):
-        lines.append('~{if defined(fail_on) then "if [ $rc -eq 10 ] || [ $rc -eq 11 ]; then exit 1; fi" else ""}')
+        lines.append(
+            '~{if defined(fail_on) then "if [ $rc -eq 10 ] || [ $rc -eq 11 ]; then exit 1; fi" else ""}'
+        )
     lines.append("exit $rc")
     return lines
 
@@ -264,7 +360,11 @@ def output_lines(verb: Verb, taken: set[str]) -> list[str]:
     lines: list[str] = []
     for o in verb.outputs:
         suffix = o.pattern.removeprefix("{prefix}")
-        name = "manifest_out" if verb.name == "chain" and o.kind == "manifest" else wid(o.id)
+        name = (
+            "manifest_out"
+            if verb.name == "chain" and o.kind == "manifest"
+            else wid(o.id)
+        )
         if name in taken:
             name += "_out"
         if "*" in suffix:
@@ -272,7 +372,9 @@ def output_lines(verb: Verb, taken: set[str]) -> list[str]:
         if suffix.endswith(".d"):
             lines.append(f'Array[File] {name} = glob("~{{prefix}}{suffix}/*")')
         elif o.optional and o.flag:
-            lines.append(f'File? {name} = if select_first([want_{o.id}, false]) then "~{{prefix}}{suffix}" else None')
+            lines.append(
+                f'File? {name} = if select_first([want_{o.id}, false]) then "~{{prefix}}{suffix}" else None'
+            )
         elif o.optional or o.absent_ok:
             lines.append(f'File? {name} = "~{{prefix}}{suffix}"')
         else:
@@ -308,7 +410,13 @@ def task(model: Model, verb: Verb) -> list[str]:
 
     required = [i for i in verb.inputs if i.required and i is not own]
     for i in required:
-        add(f"{wtype(i, True)} {input_name(i)}", input_name(i), "the input file" + ("s" if i.repeated else "") if i.positional else f"input file for {i.flag}")
+        add(
+            f"{wtype(i, True)} {input_name(i)}",
+            input_name(i),
+            "the input file" + ("s" if i.repeated else "")
+            if i.positional
+            else f"input file for {i.flag}",
+        )
     add("String prefix", "prefix", "the prefix of every file the task writes")
     add("Int cpu = 1", "cpu", "cores for the task and for --threads")
     add('String memory = "4 GiB"', "memory", "memory of the task")
@@ -316,15 +424,35 @@ def task(model: Model, verb: Verb) -> list[str]:
         main_required = own.required if own is not None else verb.reference_required
         main = input_name(own) if own is not None else "reference"
         add(f"File{'' if main_required else '?'} {main}", main, "the reference FASTA")
-        add(f"File{'' if main_required else '?'} reference_fai", "reference_fai", "the .fai index of the reference")
-        add("File? reference_dict", "reference_dict", "the .dict of the reference, linked beside the FASTA")
+        add(
+            f"File{'' if main_required else '?'} reference_fai",
+            "reference_fai",
+            "the .fai index of the reference",
+        )
+        add(
+            "File? reference_dict",
+            "reference_dict",
+            "the .dict of the reference, linked beside the FASTA",
+        )
     if verb.name == "chain":
-        add("String steps", "steps", "the steps of the chain as words (no option, no path): insert-size mark-duplicates")
-        add("File? manifest", "manifest", "an earlier run's manifest, staged as PREFIX.manifest.json with --resume; in a new task directory every step reruns, because the manifest names the earlier run's directory")
+        add(
+            "String steps",
+            "steps",
+            "the steps of the chain as words (no option, no path): insert-size mark-duplicates",
+        )
+        add(
+            "File? manifest",
+            "manifest",
+            "an earlier run's manifest, staged as PREFIX.manifest.json with --resume; in a new task directory every step reruns, because the manifest names the earlier run's directory",
+        )
     for i in verb.inputs:
         if i.required or i is own:
             continue
-        text = f"input files for {i.flag}, in pairs: baits then targets, for each run" if (verb.name, i.id) in PAIRED else f"input file for {i.flag}"
+        text = (
+            f"input files for {i.flag}, in pairs: baits then targets, for each run"
+            if (verb.name, i.id) in PAIRED
+            else f"input file for {i.flag}"
+        )
         add(f"{wtype(i, False)} {input_name(i)}", input_name(i), text)
     for o in settable(verb):
         add(f"{opt_type(o)} {wid(o.id)}", wid(o.id), o.help or o.flag)
@@ -340,17 +468,43 @@ def task(model: Model, verb: Verb) -> list[str]:
     out_names = [ln.split(" = ")[0].split()[-1] for ln in out]
     shared_names = set(names) & set(out_names)
     if shared_names:
-        raise ValueError(f"wdl: {verb.name} has an input and an output named {sorted(shared_names)}")
-    lines = [f"task {task_name(verb.name)} {{", "  meta {", f"    description: {string(verb.summary)}", "    outputs: {"]
+        raise ValueError(
+            f"wdl: {verb.name} has an input and an output named {sorted(shared_names)}"
+        )
+    lines = [
+        f"task {task_name(verb.name)} {{",
+        "  meta {",
+        f"    description: {string(verb.summary)}",
+        "    outputs: {",
+    ]
     docs = output_docs(verb, out)
-    lines += [f"      {n}: {string(d)}{',' if k < len(docs) - 1 else ''}" for k, (n, d) in enumerate(docs)]
+    lines += [
+        f"      {n}: {string(d)}{',' if k < len(docs) - 1 else ''}"
+        for k, (n, d) in enumerate(docs)
+    ]
     lines += ["    }", "  }", "  parameter_meta {"]
     for _, name, text in inputs:
         lines.append(f"    {name}: {string(text)}")
-    lines += ["  }", "  input {", *[f"    {d}" for d, _, _ in inputs], "  }", "  command <<<"]
+    lines += [
+        "  }",
+        "  input {",
+        *[f"    {d}" for d, _, _ in inputs],
+        "  }",
+        "  command <<<",
+    ]
     lines += ["    " + ln for ln in command(verb, source)]
-    lines += ["  >>>", "  output {", *[f"    {ln}" for ln in out], "  }", "  runtime {", "    cpu: cpu", "    memory: memory",
-              f"    returnCodes: [{', '.join(str(c) for c in codes)}]", "  }", "}"]
+    lines += [
+        "  >>>",
+        "  output {",
+        *[f"    {ln}" for ln in out],
+        "  }",
+        "  runtime {",
+        "    cpu: cpu",
+        "    memory: memory",
+        f"    returnCodes: [{', '.join(str(c) for c in codes)}]",
+        "  }",
+        "}",
+    ]
     return lines
 
 
@@ -373,4 +527,7 @@ def group_file(model: Model, group: str) -> str:
 
 
 def generate(model: Model) -> dict[str, str]:
-    return {f"{BASE}/bammetrics_{g.replace('-', '_')}.wdl": group_file(model, g) for g in model.groups}
+    return {
+        f"{BASE}/bammetrics_{g.replace('-', '_')}.wdl": group_file(model, g)
+        for g in model.groups
+    }

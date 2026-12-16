@@ -18,25 +18,31 @@ import tempfile
 
 from snakemake.shell import shell
 
-VERBS = ('chain',)
+VERBS = ("chain",)
 
-TABLE = {'chain': {'style': 'join',
-           'input_flag': '',
-           'inputs': {'plan': '--plan'},
-           'reference': True,
-           'threads': True,
-           'tmp_dir': True,
-           'no_config': True,
-           'mode': 'prefix',
-           'outputs': {},
-           'suffixes': {'manifest': '.manifest.json'},
-           'ok': [10, 11],
-           'env': {},
-           'steps': True}}
+TABLE = {
+    "chain": {
+        "style": "join",
+        "input_flag": "",
+        "inputs": {"plan": "--plan"},
+        "reference": True,
+        "threads": True,
+        "tmp_dir": True,
+        "no_config": True,
+        "mode": "prefix",
+        "outputs": {},
+        "suffixes": {"manifest": ".manifest.json"},
+        "ok": [10, 11],
+        "env": {},
+        "steps": True,
+    },
+}
 
 verb = snakemake.params.get("verb", "")
 if verb not in VERBS:
-    raise ValueError(f"bammetrics chain: verb {verb!r} is not in this group; one of: {', '.join(VERBS)}")
+    raise ValueError(
+        f"bammetrics chain: verb {verb!r} is not in this group; one of: {', '.join(VERBS)}"
+    )
 spec = TABLE[verb]
 
 
@@ -73,18 +79,27 @@ if spec["no_config"]:
 if spec["threads"]:
     argv += ["--threads", str(snakemake.threads)]
 if spec["tmp_dir"]:
-    argv += ["--tmp-dir", shlex.quote(str(snakemake.resources.get("tmpdir", tempfile.gettempdir())))]
+    argv += [
+        "--tmp-dir",
+        shlex.quote(str(snakemake.resources.get("tmpdir", tempfile.gettempdir()))),
+    ]
 
 output = str(snakemake.output.get("main") or snakemake.output[0])
 redirect = ""
 if spec["mode"] == "prefix":
     prefix = snakemake.params.get("prefix", "")
-    named = [(str(snakemake.output.get(n)), s) for n, s in spec["suffixes"].items() if snakemake.output.get(n)]
+    named = [
+        (str(snakemake.output.get(n)), s)
+        for n, s in spec["suffixes"].items()
+        if snakemake.output.get(n)
+    ]
     for found, suffix in [*named, (output, snakemake.params.get("suffix", ""))]:
         if not prefix and suffix and found.endswith(suffix):
             prefix = found[: -len(suffix)]
     if not prefix:
-        raise ValueError(f"bammetrics {verb} writes several files: name an output after one of its suffixes, or set params.suffix or params.prefix")
+        raise ValueError(
+            f"bammetrics {verb} writes several files: name an output after one of its suffixes, or set params.suffix or params.prefix"
+        )
     argv += ["-o", shlex.quote(str(prefix))]
 elif spec["mode"] == "stdout":
     redirect = f"> {shlex.quote(output)}"
@@ -102,4 +117,6 @@ pre = "".join(f"export {k}={shlex.quote(v)}; " for k, v in spec["env"].items())
 command = " ".join(argv)
 log = snakemake.log_fmt_shell(stdout=not redirect, stderr=True)
 
-shell("{pre}{command} {redirect} {log} || {{ rc=$?; case $rc in {accepted}) ;; *) exit $rc;; esac; }}")
+shell(
+    "{pre}{command} {redirect} {log} || {{ rc=$?; case $rc in {accepted}) ;; *) exit $rc;; esac; }}"
+)

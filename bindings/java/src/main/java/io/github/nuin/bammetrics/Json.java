@@ -193,7 +193,7 @@ final class Json {
                 try {
                     return Long.parseLong(t);
                 } catch (NumberFormatException e) {
-                    // past a long: a double
+                    return Double.parseDouble(t);
                 }
             }
             return Double.parseDouble(t);

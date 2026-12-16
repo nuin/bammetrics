@@ -136,8 +136,6 @@ fn run(opts: &Options, records: &[bam::Record]) -> Result<Report> {
     acc.finish()
 }
 
-// --- key ------------------------------------------------------------------------------
-
 #[test]
 fn key_n_extends_run() {
     // TGCA: the N joins the T run; G reads nothing, then C and A.
@@ -236,8 +234,6 @@ fn hostile_flow_order_refused_before_the_key_grows() {
     );
 }
 
-// --- tp, t0 ---------------------------------------------------------------------------
-
 #[test]
 fn tp_unsigned_fails_on_bam() {
     let spec = Spec {
@@ -298,8 +294,6 @@ fn t0_length_text() {
     assert!(flow_read(b"TGCA", &spec, &args).is_ok());
 }
 
-// --- read groups ----------------------------------------------------------------------
-
 #[test]
 fn rg_errors() {
     let h = header();
@@ -347,8 +341,6 @@ fn mc_sets_max_class() {
         "java.lang.NumberFormatException: For input string: \"x\""
     );
 }
-
-// --- the matrix -----------------------------------------------------------------------
 
 #[test]
 fn filling_value_default_from_max_qual() {
@@ -483,8 +475,6 @@ fn series_stats_percentiles() {
     assert_eq!(s.percentile(25.0), 1.0);
     assert_eq!(s.percentile(100.0), 5.0);
 }
-
-// --- the collector --------------------------------------------------------------------
 
 #[test]
 fn filters_before_total_reads() {
@@ -657,8 +647,6 @@ fn empty_series_dropped() {
     let text = text(run(&opts, &[r]).expect("runs"));
     assert!(!text.contains("## HISTOGRAM"), "{text}");
 }
-
-// --- Picard's files for the committed fixture ---------------------------------------------
 
 fn data(path: &str) -> String {
     format!(

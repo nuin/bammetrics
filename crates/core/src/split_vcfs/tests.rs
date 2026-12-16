@@ -298,7 +298,7 @@ fn version_4_3_and_bad_contig_names_fail_before_any_file() {
             .contains("Sequence name 'a b' doesn't match regex"),
         "{error}"
     );
-    // SEQUENCE_DICTIONARY replaces the header's contigs, whose names are then unread.
+    // Passing SEQUENCE_DICTIONARY overrides the header contigs.
     std::fs::write(dir.join("ok.dict"), "@SQ\tSN:c1\tLN:1000\n").expect("dictionary");
     let mut opts = options(&dir, &input, false, "s.vcf", "i.vcf");
     opts.writer.create_index = false;
