@@ -1514,13 +1514,15 @@ fn every_registry_tool_is_in_the_matrix() {
         "CollectFastqMetrics",
         "CollectVariantQcMetrics",
         "CollectStratifiedConcordanceMetrics",
+        "CollectIdentityMetrics",
+        "CollectContaminationMetrics",
     ];
     let missing: Vec<&&str> = classes
         .iter()
         .filter(|c| !covered.contains(c) && !elsewhere.contains(c))
         .collect();
     assert!(missing.is_empty(), "no spelling case for {missing:?}");
-    assert_eq!(classes.len(), 132);
+    assert_eq!(classes.len(), 134);
 }
 
 /// `gc-bias`, `multiple-metrics` and `collect` write the names

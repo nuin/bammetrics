@@ -1,0 +1,47 @@
+## argv
+CollectIdentityMetrics
+I=tests/data/identity/w43/sample_a.bam
+SITES=tests/data/identity/w43/sites.tsv
+SKETCH_OUTPUT=OUT/sample_a.sketch
+O=OUT/sample_a.identity_metrics
+## exit
+0
+## stdout
+## stderr
+## file sample_a.identity_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIdentityMetrics INPUT=tests/data/identity/w43/sample_a.bam SITES=tests/data/identity/w43/sites.tsv SKETCH_OUTPUT=OUT/sample_a.sketch OUTPUT=OUT/sample_a.identity_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	bammetrics.qc.IdentityMetrics
+SAMPLE	BUILD	SITES_TOTAL	SITES_COVERED	MEAN_DEPTH	N_HOM_REF	N_HET	N_HOM_ALT	HET_RATE	COMPARE_SAMPLE	SHARED_SITES	IBS0	IBS2	CONCORDANCE_RATE	IDENTITY_LOD
+SAMPLE_A	CUSTOM	20	20	20	7	7	6	0.35		0	0	0	0	0
+
+
+## file sample_a.sketch
+# bammetrics.sketch/1
+# SAMPLE=SAMPLE_A
+# BUILD=CUSTOM
+# SITES=20
+CHROM	POS	REF	ALT	AF	REF_COUNT	ALT_COUNT	OTHER_COUNT	GT
+chr1	1010	A	G	0.25000	20	0	0	0
+chr1	1030	A	G	0.27500	10	10	0	1
+chr1	1050	A	G	0.30000	0	20	0	2
+chr1	1070	A	G	0.32500	20	0	0	0
+chr1	1090	A	G	0.35000	10	10	0	1
+chr1	1110	A	G	0.37500	0	20	0	2
+chr1	1130	A	G	0.40000	20	0	0	0
+chr1	1150	A	G	0.42500	10	10	0	1
+chr1	1170	A	G	0.45000	0	20	0	2
+chr1	1190	A	G	0.47500	20	0	0	0
+chr1	1210	A	G	0.50000	10	10	0	1
+chr1	1230	A	G	0.52500	0	20	0	2
+chr1	1250	A	G	0.55000	20	0	0	0
+chr1	1270	A	G	0.57500	10	10	0	1
+chr1	1290	A	G	0.60000	0	20	0	2
+chr1	1310	A	G	0.62500	20	0	0	0
+chr1	1330	A	G	0.65000	10	10	0	1
+chr1	1350	A	G	0.67500	0	20	0	2
+chr1	1370	A	G	0.70000	20	0	0	0
+chr1	1390	A	G	0.72500	10	10	0	1

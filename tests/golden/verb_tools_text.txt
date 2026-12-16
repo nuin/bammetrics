@@ -138,6 +138,8 @@ vcf-to-adpc                                        VcfToAdpc
 fastq                                              CollectFastqMetrics
 variant-qc                                         CollectVariantQcMetrics
 stratified-concordance                             CollectStratifiedConcordanceMetrics
+identity                                           CollectIdentityMetrics
+contamination                                      CollectContaminationMetrics
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

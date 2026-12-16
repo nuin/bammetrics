@@ -3110,3 +3110,20 @@ nothing here is best effort.
 - **`GtcToVcf` `##picardVersion` / `##fileDate`**: `##picardVersion` carries the `bammetrics`
   version and `##fileDate` is formatted in UTC.
 - **Wrappers**: Both W39 verbs are wrapped (121 of 129 tools wrapped; 8 excluded).
+
+## Sample identity and contamination (wave W43)
+
+- **Tier E (beyond Picard)**: `CollectIdentityMetrics` (verb `identity`) and
+  `CollectContaminationMetrics` (verb `contamination`) are beyond-Picard analyses verified against
+  planted truth and real `samtools view -s` BAM mixtures at 0%, 1%, 2%, 5%, and 10% contamination
+  (`tests/concordance/test_identity_contamination.py`, within `<= 0.005` of planted alpha at 30x
+  depth across 5,000 sites).
+- **Shipped site sets**: `crates/core/data/sites_grch37.tsv` and `sites_grch38.tsv` (5,500 common
+  biallelic autosomal sites each) contain only `(CHROM, POS, REF, ALT, AF)` with no genotypes or
+  sample data; provenance and CC0 1.0 attribution are recorded in `docs/data_sources.md`, and
+  `tools/make_site_sets.py` rebuilds them from local gnomAD VCFs.
+- **Incomplete guard**: `CollectContaminationMetrics` emits `STATUS = INCOMPLETE` whenever
+  `SITES_COVERED < MIN_SITES` (default 5,000) so low-coverage or targeted BAMs are never silently
+  reported as clean.
+- **Chain taps**: Both tools implement single-pass `SketchAcc` collectors and run mid-chain with
+  identical output to staged runs.

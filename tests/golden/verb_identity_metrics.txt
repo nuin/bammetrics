@@ -1,0 +1,22 @@
+## argv
+identity
+tests/data/identity/w43/sample_a.bam
+--sites
+tests/data/identity/w43/sites.tsv
+-o
+OUT/sample_a.identity_metrics
+## exit
+0
+## stdout
+## stderr
+## file sample_a.identity_metrics
+## htsjdk.samtools.metrics.StringHeader
+# CollectIdentityMetrics INPUT=tests/data/identity/w43/sample_a.bam SITES=tests/data/identity/w43/sites.tsv OUTPUT=OUT/sample_a.identity_metrics
+## htsjdk.samtools.metrics.StringHeader
+# Started on: <time>
+
+## METRICS CLASS	bammetrics.qc.IdentityMetrics
+SAMPLE	BUILD	SITES_TOTAL	SITES_COVERED	MEAN_DEPTH	N_HOM_REF	N_HET	N_HOM_ALT	HET_RATE	COMPARE_SAMPLE	SHARED_SITES	IBS0	IBS2	CONCORDANCE_RATE	IDENTITY_LOD
+SAMPLE_A	CUSTOM	20	20	20	7	7	6	0.35		0	0	0	0	0
+
+
