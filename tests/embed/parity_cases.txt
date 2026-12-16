@@ -433,6 +433,7 @@ error_gather_bam_files_missing
 error_gather_bam_files_sam_name
 error_gather_vcfs_order
 error_gather_vcfs_output
+error_gtc_to_vcf_bad_ref
 error_hiseqx_pf_fail_n_cycles
 error_hiseqx_pf_fail_prob
 error_hs_no_targets
@@ -617,6 +618,7 @@ error_validate_sam_file_mode
 error_vcf_format_converter_bad_name
 error_vcf_format_converter_no_dictionary
 error_vcf_format_converter_no_index
+error_vcf_to_adpc_missing_file
 error_vcf_to_interval_list_bad_record
 error_vcf_to_interval_list_method
 error_view_sam_header_and_records
@@ -814,6 +816,7 @@ picard_gather_vcfs
 picard_gather_vcfs_reorder
 picard_gc_bias_no_reference
 picard_gc_bias_stdout
+picard_gtc_to_vcf
 picard_hiseqx_pf_fail
 picard_hiseqx_pf_fail_25t8b25t
 picard_hiseqx_pf_fail_cbcl
@@ -1030,6 +1033,7 @@ picard_validate_sam_file_summary
 picard_vcf_format_converter_bcf_to_gz
 picard_vcf_format_converter_bcf_to_vcf
 picard_vcf_format_converter_vcf_to_bcf
+picard_vcf_to_adpc
 picard_vcf_to_interval_list
 picard_vcf_to_interval_list_use_first
 picard_view_sam

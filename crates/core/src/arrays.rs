@@ -21,6 +21,7 @@ use std::path::Path;
 use crate::error::Result;
 pub(crate) use crate::text_input::{content_error, is_java_space, split_java_spaces};
 
+pub mod adpc;
 pub mod baf_regress;
 pub mod bpm;
 pub mod bpm_to_normalization_manifest_csv;
@@ -28,10 +29,12 @@ pub mod compare_gtc_files;
 pub mod create_extended_illumina_manifest;
 pub mod egt;
 pub mod gtc;
+pub mod gtc_to_vcf;
 pub mod header_date;
 pub mod infinium;
 pub mod manifest;
 pub mod variant_calling;
+pub mod vcf_to_adpc;
 pub mod verify_id_intensity;
 
 /// The largest text input read, in bytes.

@@ -1,0 +1,12 @@
+Illumina, Inc.
+[Heading],
+Descriptor File Name,chip.bpm
+Assay Format,Infinium HD Ultra
+Date Manufactured,4/23/2012
+CreateExtendedIlluminaManifest.version,2.0
+Loci Count ,3
+[Assay],
+IlmnID,Name,IlmnStrand,SNP,AddressA_ID,AlleleA_ProbeSeq,AddressB_ID,AlleleB_ProbeSeq,GenomeBuild,Chr,MapInfo,Ploidy,Species,Source,SourceVersion,SourceStrand,SourceSeq,TopGenomicSeq,BeadSetID,Exp_Clusters,RefStrand,build37Chr,build37Pos,build37RefAllele,build37AlleleA,build37AlleleB,build37Rsid,build37Flag
+id0,s1,TOP,[A/G],1,ACGTACGTAC,,,37.1,1,50,diploid,Homo sapiens,dbSNP,138,TOP,A[A/G]T,A[A/G]T,10,3,+,1,50,A,A,G,rs1,PASS
+id1,s2,TOP,[A/G],2,TGCATGCATG,,,37.1,1,100,diploid,Homo sapiens,dbSNP,138,TOP,A[A/G]T,A[A/G]T,11,3,+,1,100,A,A,G,rs2,PASS
+id2,s3,TOP,[A/G],3,GGCCAATTGG,,,37.1,1,150,diploid,Homo sapiens,dbSNP,138,TOP,A[A/G]T,A[A/G]T,12,3,+,1,150,A,A,G,rs3,PASS

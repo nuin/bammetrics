@@ -1733,6 +1733,33 @@ pub const VERBS: &[Verb] = &[
             Files::Bam,
         )
     },
+    Verb {
+        input: "GTC",
+        about: Some(
+            "converts an Illumina GTC file into a sorted, indexed VCF/VCF.GZ/BCF using an \
+             Extended Illumina Manifest (.extended.csv), cluster file (.egt), BPM manifest \
+             (.bpm) and GRCh37 reference FASTA, as Picard's GtcToVcf does. Best effort (tier D).",
+        ),
+        writes: "VCF",
+        reads_stdin: false,
+        ignores: &[(Key::Sample, "sample alias is given with --sample-alias")],
+        ..verb("gtc-to-vcf", "GtcToVcf", Files::Bam)
+    },
+    Verb {
+        input: "VCF",
+        about: Some(
+            "converts one or more genotyping-array VCFs into an Illumina adpc.bin binary \
+             intensity file, a samples file and a marker-count file, as Picard's VcfToAdpc does.",
+        ),
+        writes: "ADPC",
+        reads_stdin: false,
+        positional: &["VCF"],
+        ignores: &[
+            (Key::Threads, "no BAM is read"),
+            (Key::Sample, "sample names come from the input VCF headers"),
+        ],
+        ..verb("vcf-to-adpc", "VcfToAdpc", Files::Bam)
+    },
 ];
 
 /// What `fifo-buffer` says on standard error unless `-q` is given: the

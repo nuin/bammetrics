@@ -133,6 +133,8 @@ illumina-basecalls-to-sam                          IlluminaBasecallsToSam
 bpm-to-normalization-manifest-csv                  BpmToNormalizationManifestCsv
 compare-gtc-files                                  CompareGtcFiles
 create-extended-illumina-manifest                  CreateExtendedIlluminaManifest
+gtc-to-vcf                                         GtcToVcf
+vcf-to-adpc                                        VcfToAdpc
 
 Other verbs:
   collect      Several metrics from one read of the BAM, one Picard file each.

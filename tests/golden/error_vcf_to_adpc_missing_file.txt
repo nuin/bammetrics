@@ -1,0 +1,11 @@
+## argv
+VcfToAdpc
+VCF=tests/data/arrays/w39/nope.vcf
+O=OUT/out.adpc.bin
+SF=OUT/samples.txt
+NMF=OUT/markers.txt
+## exit
+1
+## stdout
+## stderr
+bammetrics: tests/data/arrays/w39/nope.vcf: No such file or directory (os error 2)

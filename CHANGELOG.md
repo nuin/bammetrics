@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.56.0
+
+Wave W39: array VCF and ADPC writers (`crates/core/src/arrays/{adpc,gtc_to_vcf,vcf_to_adpc}.rs`) and `GtcToVcf` and `VcfToAdpc`, registry tools 128 and 129. **129 tools total — all 121 Picard 3.5.0 tools ported (0 remaining)** plus 8 beyond-Picard tools. Decisions D754 to D757 in docs/07.
+
+### Added
+
+- `GtcToVcf` is registry tool 128 (best effort, tier D). Converts an Illumina `.gtc` file into a coordinate-sorted, indexed `.vcf`, `.vcf.gz` (with `.tbi`), or `.bcf` (with `.idx`) using an Extended Illumina Manifest (`.extended.csv`), `.egt` cluster file, `.bpm` manifest, and GRCh37 reference sequence (validating `AS:GRCh37` in `.dict`). Computes polar-to-Euclidean cluster statistics (`meanX`/`meanY`/`devX`/`devY`), `AC`/`AF`/`AN`, `ALLELE_A`/`ALLELE_B` reference `*` suffixes, 23 Illumina control-probe header lines, corrected `gtcCallRate`, optional `GENDER_GTC`/`FINGERPRINT_GENOTYPES_VCF_FILE`/`EXPECTED_GENDER`/`PIPELINE_VERSION`/`ANALYSIS_VERSION_NUMBER`, and `DUPE`/`TRIALLELIC`/`ZEROED_OUT_ASSAY` filters (`DO_NOT_ALLOW_CALLS_ON_ZEROED_OUT_ASSAYS`). Verb `gtc-to-vcf`, Python `gtc_to_vcf`.
+- `VcfToAdpc` is registry tool 129 (tier A). Converts one or more genotyping-array VCFs (including `.list`/`.vcf_list` unrolling) into an Illumina `.adpc.bin` binary intensity file (16-byte header + 18-byte records per sample-locus in sample-outer order, canonical NaN for missing `NORMX`/`NORMY`, 65535 clamping for `X`/`Y`), `SAMPLES_FILE` (newline-joined), and `NUM_MARKERS_FILE` atomically. Verb `vcf-to-adpc`, Python `vcf_to_adpc`.
+- Shared `crates/core/src/arrays/adpc.rs` (`IlluminaAdpcWriter`, `AdpcRecord`, `IlluminaGenotype`) and `java::decimal_format_three` (OpenJDK `DecimalFormat` max 3 fraction digits, HALF_EVEN, no grouping).
+- Neither tool is a chain step (`chain_positions.rs` 69 steps, 60 refusals). Both verbs are wrapped (121 of 129 tools wrapped); `integrations/tools.json`, Python stubs, R bindings, and workflow wrappers regenerated.
+- Concordance against Picard 3.5.0: `test_vcf_to_adpc.py` (exact byte-for-byte match against Picard's committed `TestVcfToAdpc`, `TestAdpc1`, `TestAdpc23`, `TestAdpc1_23`, `TestAdpc23_1` binary fixtures and live Picard 3.5.0) and `test_gtc_to_vcf.py` (header + variant line parity, `.vcf.gz` + `.tbi`, error parity, and `GtcToVcf` -> `VcfToAdpc` round-trip).
+- Golden `ARRAY_VCF_ADPC_CASES` (6 cases); memgate rows `gtc-to-vcf fixture` and `vcf-to-adpc fixture`.
+
 ## 0.55.0
 
 Wave W38: Illumina array binary and manifest readers (`crates/core/src/arrays/{infinium,bpm,egt,gtc,manifest}.rs`) and `BpmToNormalizationManifestCsv`, `CompareGtcFiles`, and `CreateExtendedIlluminaManifest`, registry tools 125 to 127. 127 tools (119 of 121 Picard tools; 2 remaining). Decisions D749 to D753 in docs/07.

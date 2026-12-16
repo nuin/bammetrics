@@ -499,6 +499,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::arrays::bpm_to_normalization_manifest_csv::TOOL,
     &crate::arrays::compare_gtc_files::TOOL,
     &crate::arrays::create_extended_illumina_manifest::TOOL,
+    &crate::arrays::gtc_to_vcf::TOOL,
+    &crate::arrays::vcf_to_adpc::TOOL,
 ];
 
 /// The tool named `name`.

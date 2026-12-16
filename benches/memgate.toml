@@ -2426,3 +2426,26 @@ argv = [
 needs = ["tests/data/arrays/w38/manifest.csv"]
 max_rss_mib = 64
 max_seconds = 10
+
+[[command]]
+name = "gtc-to-vcf fixture"
+argv = [
+    "{bin}", "gtc-to-vcf", "tests/data/arrays/w39/sample.gtc",
+    "-o", "{out}/out.vcf", "--extended-illumina-manifest", "tests/data/arrays/w39/chip.extended.csv",
+    "--cluster-file", "tests/data/arrays/w39/chip.egt", "--bpm-file", "tests/data/arrays/w39/chip.bpm",
+    "-R", "tests/data/arrays/w39/b37.fa", "--sample-alias", "NA12878",
+]
+needs = ["tests/data/arrays/w39/sample.gtc"]
+max_rss_mib = 64
+max_seconds = 10
+
+[[command]]
+name = "vcf-to-adpc fixture"
+argv = [
+    "{bin}", "vcf-to-adpc", "tests/data/arrays/w39/sample.vcf",
+    "-o", "{out}/out.adpc.bin", "--samples-file", "{out}/samples.txt",
+    "--num-markers-file", "{out}/markers.txt",
+]
+needs = ["tests/data/arrays/w39/sample.vcf"]
+max_rss_mib = 64
+max_seconds = 10

@@ -21,7 +21,8 @@ pub use hash_map::{
     integer_hash_set_order,
 };
 pub use number_format::{
-    decimal_format_fixed_four, decimal_format_two, decimal_format_two_value, number_format_en_us,
+    decimal_format_fixed_four, decimal_format_three, decimal_format_two, decimal_format_two_value,
+    number_format_en_us,
 };
 
 /// `String.hashCode`: `31 * h + c` over UTF-16 code units, wrapping.

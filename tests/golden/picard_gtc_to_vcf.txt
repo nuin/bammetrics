@@ -1,0 +1,123 @@
+## argv
+GtcToVcf
+I=tests/data/arrays/w39/sample.gtc
+O=OUT/out.vcf
+MANIFEST=tests/data/arrays/w39/chip.extended.csv
+CF=tests/data/arrays/w39/chip.egt
+BPM_FILE=tests/data/arrays/w39/chip.bpm
+R=tests/data/arrays/w39/b37.fa
+SAMPLE_ALIAS=NA12878
+## exit
+0
+## stdout
+## stderr
+## file out.vcf
+##fileformat=VCFv4.2
+##Biotin(Bgnd)=Biotin(Bgnd)|Staining|115|215
+##Biotin(High)=Biotin(High)|Staining|110|210
+##DNP(Bgnd)=DNP(Bgnd)|Staining|105|205
+##DNP(High)=DNP(High)|Staining|100|200
+##Extension(A)=Extension(A)|Extension|120|220
+##Extension(C)=Extension(C)|Extension|130|230
+##Extension(G)=Extension(G)|Extension|135|235
+##Extension(T)=Extension(T)|Extension|125|225
+##FILTER=<ID=DUPE,Description="Duplicate assays position.">
+##FILTER=<ID=FAIL_REF,Description="Assay failed to map to reference.">
+##FILTER=<ID=TRIALLELIC,Description="Tri-allelic assay.">
+##FILTER=<ID=ZEROED_OUT_ASSAY,Description="Assay Zeroed out (marked as uncallable) in the Illumina Cluster File">
+##FORMAT=<ID=BAF,Number=1,Type=Float,Description="B Allele Frequency">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=IGC,Number=1,Type=Float,Description="Illumina GenCall Confidence Score">
+##FORMAT=<ID=LRR,Number=1,Type=Float,Description="Log R Ratio">
+##FORMAT=<ID=NORMX,Number=1,Type=Float,Description="Normalized X intensity">
+##FORMAT=<ID=NORMY,Number=1,Type=Float,Description="Normalized Y intensity">
+##FORMAT=<ID=R,Number=1,Type=Float,Description="Normalized R value">
+##FORMAT=<ID=THETA,Number=1,Type=Float,Description="Normalized Theta value">
+##FORMAT=<ID=X,Number=1,Type=Integer,Description="Raw X intensity">
+##FORMAT=<ID=Y,Number=1,Type=Integer,Description="Raw Y intensity">
+##Hyb(High)=Hyb(High)|Hybridization|145|245
+##Hyb(Low)=Hyb(Low)|Hybridization|155|255
+##Hyb(Medium)=Hyb(Medium)|Hybridization|150|250
+##INFO=<ID=AC,Number=A,Type=Integer,Description="Allele count in genotypes, for each ALT allele, in the same order as listed">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele Frequency, for each ALT allele, in the same order as listed">
+##INFO=<ID=ALLELE_A,Number=1,Type=String,Description="A allele">
+##INFO=<ID=ALLELE_B,Number=1,Type=String,Description="B allele">
+##INFO=<ID=AN,Number=1,Type=Integer,Description="Total number of alleles in called genotypes">
+##INFO=<ID=BEADSET_ID,Number=1,Type=Integer,Description="Bead set ID for normalization">
+##INFO=<ID=GC_SCORE,Number=1,Type=Float,Description="Gentrain Score">
+##INFO=<ID=ILLUMINA_BUILD,Number=1,Type=String,Description="Genome Build in Illumina manifest">
+##INFO=<ID=ILLUMINA_CHR,Number=1,Type=String,Description="Chromosome in Illumina manifest">
+##INFO=<ID=ILLUMINA_POS,Number=1,Type=Integer,Description="Position in Illumina manifest">
+##INFO=<ID=ILLUMINA_STRAND,Number=1,Type=String,Description="Probe strand">
+##INFO=<ID=N_AA,Number=1,Type=Integer,Description="Number of AA calls in training set">
+##INFO=<ID=N_AB,Number=1,Type=Integer,Description="Number of AB calls in training set">
+##INFO=<ID=N_BB,Number=1,Type=Integer,Description="Number of BB calls in training set">
+##INFO=<ID=PROBE_A,Number=1,Type=String,Description="Probe base pair sequence">
+##INFO=<ID=PROBE_B,Number=1,Type=String,Description="Probe base pair sequence; not missing for strand-ambiguous SNPs">
+##INFO=<ID=SOURCE,Number=1,Type=String,Description="Probe source">
+##INFO=<ID=devR_AA,Number=1,Type=Float,Description="Standard deviation of normalized R for AA cluster">
+##INFO=<ID=devR_AB,Number=1,Type=Float,Description="Standard deviation of normalized R for AB cluster">
+##INFO=<ID=devR_BB,Number=1,Type=Float,Description="Standard deviation of normalized R for BB cluster">
+##INFO=<ID=devTHETA_AA,Number=1,Type=Float,Description="Standard deviation of normalized THETA for AA cluster">
+##INFO=<ID=devTHETA_AB,Number=1,Type=Float,Description="Standard deviation of normalized THETA for AB cluster">
+##INFO=<ID=devTHETA_BB,Number=1,Type=Float,Description="Standard deviation of normalized THETA for BB cluster">
+##INFO=<ID=devX_AA,Number=1,Type=Float,Description="Standard deviation of normalized X for AA cluster">
+##INFO=<ID=devX_AB,Number=1,Type=Float,Description="Standard deviation of normalized X for AB cluster">
+##INFO=<ID=devX_BB,Number=1,Type=Float,Description="Standard deviation of normalized X for BB cluster">
+##INFO=<ID=devY_AA,Number=1,Type=Float,Description="Standard deviation of normalized Y for AA cluster">
+##INFO=<ID=devY_AB,Number=1,Type=Float,Description="Standard deviation of normalized Y for AB cluster">
+##INFO=<ID=devY_BB,Number=1,Type=Float,Description="Standard deviation of normalized Y for BB cluster">
+##INFO=<ID=meanR_AA,Number=1,Type=Float,Description="Mean of normalized R for AA cluster">
+##INFO=<ID=meanR_AB,Number=1,Type=Float,Description="Mean of normalized R for AB cluster">
+##INFO=<ID=meanR_BB,Number=1,Type=Float,Description="Mean of normalized R for BB cluster">
+##INFO=<ID=meanTHETA_AA,Number=1,Type=Float,Description="Mean of normalized THETA for AA cluster">
+##INFO=<ID=meanTHETA_AB,Number=1,Type=Float,Description="Mean of normalized THETA for AB cluster">
+##INFO=<ID=meanTHETA_BB,Number=1,Type=Float,Description="Mean of normalized THETA for BB cluster">
+##INFO=<ID=meanX_AA,Number=1,Type=Float,Description="Mean of normalized X for AA cluster">
+##INFO=<ID=meanX_AB,Number=1,Type=Float,Description="Mean of normalized X for AB cluster">
+##INFO=<ID=meanX_BB,Number=1,Type=Float,Description="Mean of normalized X for BB cluster">
+##INFO=<ID=meanY_AA,Number=1,Type=Float,Description="Mean of normalized Y for AA cluster">
+##INFO=<ID=meanY_AB,Number=1,Type=Float,Description="Mean of normalized Y for AB cluster">
+##INFO=<ID=meanY_BB,Number=1,Type=Float,Description="Mean of normalized Y for BB cluster">
+##INFO=<ID=refSNP,Number=1,Type=String,Description="dbSNP rsID">
+##NP(A)=NP(A)|Non-Polymorphic|190|290
+##NP(C)=NP(C)|Non-Polymorphic|200|300
+##NP(G)=NP(G)|Non-Polymorphic|205|305
+##NP(T)=NP(T)|Non-Polymorphic|195|295
+##NSB(Bgnd)Blue=NSB(Bgnd)Blue|Non-SpecificBinding|180|280
+##NSB(Bgnd)Green=NSB(Bgnd)Green|Non-SpecificBinding|185|285
+##NSB(Bgnd)Purple=NSB(Bgnd)Purple|Non-SpecificBinding|175|275
+##NSB(Bgnd)Red=NSB(Bgnd)Red|Non-SpecificBinding|170|270
+##Restore=Restore|Restoration|210|310
+##String(MM)=String(MM)|Stringency|165|265
+##String(PM)=String(PM)|Stringency|160|260
+##TargetRemoval=TargetRemoval|TargetRemoval|140|240
+##arrayType=chip
+##autocallDate=2020-01-02
+##autocallGender=F
+##autocallVersion=2.0.0
+##chipWellBarcode=sample
+##clusterFile=chip.egt
+##content=chip.extended.csv
+##contig=<ID=1,length=200,assembly=GRCh37>
+##extendedIlluminaManifestVersion=2.0
+##extendedManifestFile=chip.extended.csv
+##fileDate=<time>
+##fingerprintGender=Unknown
+##gtcCallRate=1.0
+##gtcCallRateDetail=The gtcCallRate is the Call Rate reported in the Illumina GTC file, corrected for the presence of Zeroed-Out SNPs
+##imagingDate=2020-01-01
+##manifestFile=chip.bpm
+##p95Green=5200
+##p95Red=5000
+##picardVersion=<version>
+##reference=ROOT/tests/data/arrays/w39/b37.fa
+##sampleAlias=NA12878
+##scannerName=iScan1
+##source=GtcToVcf
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	sample
+1	50	s1	A	G	.	.	AC=0;AF=0.00;ALLELE_A=A*;ALLELE_B=G;AN=2;BEADSET_ID=10;GC_SCORE=0.9;ILLUMINA_BUILD=37.1;ILLUMINA_CHR=1;ILLUMINA_POS=50;ILLUMINA_STRAND=TOP;N_AA=10;N_AB=20;N_BB=15;PROBE_A=ACGTACGTAC;PROBE_B=.;SOURCE=dbSNP;devR_AA=0.05;devR_AB=0.06;devR_BB=0.05;devTHETA_AA=0.02;devTHETA_AB=0.03;devTHETA_BB=0.02;devX_AA=0.054;devX_AB=0.04;devX_BB=0.027;devY_AA=0.027;devY_AB=0.04;devY_BB=0.054;meanR_AA=1;meanR_AB=1.1;meanR_BB=1;meanTHETA_AA=0.05;meanTHETA_AB=0.5;meanTHETA_BB=0.95;meanX_AA=0.927;meanX_AB=0.55;meanX_BB=0.073;meanY_AA=0.073;meanY_AB=0.55;meanY_BB=0.927;refSNP=rs1	GT:BAF:IGC:LRR:NORMX:NORMY:R:THETA:X:Y	0/0:0.01:0.91:0.05:0.929:2.881:3.81:0.801:1000:3000
+1	100	s2	A	G	.	.	AC=1;AF=0.500;ALLELE_A=A*;ALLELE_B=G;AN=2;BEADSET_ID=11;GC_SCORE=0.85;ILLUMINA_BUILD=37.1;ILLUMINA_CHR=1;ILLUMINA_POS=100;ILLUMINA_STRAND=TOP;N_AA=10;N_AB=20;N_BB=15;PROBE_A=TGCATGCATG;PROBE_B=.;SOURCE=dbSNP;devR_AA=0.05;devR_AB=0.06;devR_BB=0.05;devTHETA_AA=0.02;devTHETA_AB=0.03;devTHETA_BB=0.02;devX_AA=0.054;devX_AB=0.04;devX_BB=0.027;devY_AA=0.027;devY_AB=0.04;devY_BB=0.054;meanR_AA=1;meanR_AB=1.1;meanR_BB=1;meanTHETA_AA=0.05;meanTHETA_AB=0.5;meanTHETA_BB=0.95;meanX_AA=0.927;meanX_AB=0.55;meanX_BB=0.073;meanY_AA=0.073;meanY_AB=0.55;meanY_BB=0.927;refSNP=rs2	GT:BAF:IGC:LRR:NORMX:NORMY:R:THETA:X:Y	0/1:0.5:0.85:-0.02:1.919:1.862:3.781:0.49:2000:2000
+1	150	s3	A	G	.	ZEROED_OUT_ASSAY	AC=0;AF=0.00;ALLELE_A=A*;ALLELE_B=G;AN=0;BEADSET_ID=12;GC_SCORE=0;ILLUMINA_BUILD=37.1;ILLUMINA_CHR=1;ILLUMINA_POS=150;ILLUMINA_STRAND=TOP;N_AA=10;N_AB=20;N_BB=15;PROBE_A=GGCCAATTGG;PROBE_B=.;SOURCE=dbSNP;devR_AA=0.05;devR_AB=0.06;devR_BB=0.05;devTHETA_AA=0.02;devTHETA_AB=0.03;devTHETA_BB=0.02;devX_AA=0.054;devX_AB=0.04;devX_BB=0.027;devY_AA=0.027;devY_AB=0.04;devY_BB=0.054;meanR_AA=1;meanR_AB=1.1;meanR_BB=1;meanTHETA_AA=0.05;meanTHETA_AB=0.5;meanTHETA_BB=0.95;meanX_AA=0.927;meanX_AB=0.55;meanX_BB=0.073;meanY_AA=0.073;meanY_AB=0.55;meanY_BB=0.927;refSNP=rs3	GT:BAF:IGC:LRR:NORMX:NORMY:R:THETA:X:Y	./.:.:0:.:0.404:0.392:0.796:0.49:500:500
+## file out.vcf.idx
+<index not recorded>

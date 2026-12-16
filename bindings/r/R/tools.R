@@ -2675,3 +2675,41 @@ compare_gtc_files <- function(input, illumina_bead_pool_manifest_file, validatio
 create_extended_illumina_manifest <- function(input, output, report_file, reference_sequence, bad_assays_file = NULL, flag_duplicates = NULL, cluster_file = NULL, dbsnp_file = NULL, target_build = NULL, supported_build = NULL, supported_reference_file = NULL, supported_chain_file = NULL, validation_stringency = NULL) {
   .bm_tool("CreateExtendedIlluminaManifest", list(INPUT = input, OUTPUT = output, REPORT_FILE = report_file, REFERENCE_SEQUENCE = reference_sequence, BAD_ASSAYS_FILE = bad_assays_file, FLAG_DUPLICATES = flag_duplicates, CLUSTER_FILE = cluster_file, DBSNP_FILE = dbsnp_file, TARGET_BUILD = target_build, SUPPORTED_BUILD = supported_build, SUPPORTED_REFERENCE_FILE = supported_reference_file, SUPPORTED_CHAIN_FILE = supported_chain_file, VALIDATION_STRINGENCY = validation_stringency))
 }
+
+#' GtcToVcf: converts an Illumina GTC file into a sorted VCF/VCF.GZ/BCF.
+#' @param input character (Picard INPUT)
+#' @param output character (Picard OUTPUT)
+#' @param extended_illumina_manifest character (Picard EXTENDED_ILLUMINA_MANIFEST)
+#' @param cluster_file character (Picard CLUSTER_FILE)
+#' @param illumina_bead_pool_manifest_file character (Picard ILLUMINA_BEAD_POOL_MANIFEST_FILE)
+#' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
+#' @param sample_alias character (Picard SAMPLE_ALIAS)
+#' @param expected_gender character (Picard EXPECTED_GENDER)
+#' @param pipeline_version character (Picard PIPELINE_VERSION)
+#' @param analysis_version_number integer (Picard ANALYSIS_VERSION_NUMBER)
+#' @param gender_gtc character (Picard GENDER_GTC)
+#' @param fingerprint_genotypes_vcf_file character (Picard FINGERPRINT_GENOTYPES_VCF_FILE)
+#' @param do_not_allow_calls_on_zeroed_out_assays logical (Picard DO_NOT_ALLOW_CALLS_ON_ZEROED_OUT_ASSAYS)
+#' @param compression_level integer (Picard COMPRESSION_LEVEL)
+#' @param create_index logical (Picard CREATE_INDEX)
+#' @param create_md5_file logical (Picard CREATE_MD5_FILE)
+#' @param max_records_in_ram integer (Picard MAX_RECORDS_IN_RAM)
+#' @param tmp_dir character vector (Picard TMP_DIR)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+gtc_to_vcf <- function(input, output, extended_illumina_manifest, cluster_file, illumina_bead_pool_manifest_file, reference_sequence, sample_alias, expected_gender = NULL, pipeline_version = NULL, analysis_version_number = NULL, gender_gtc = NULL, fingerprint_genotypes_vcf_file = NULL, do_not_allow_calls_on_zeroed_out_assays = NULL, compression_level = NULL, create_index = NULL, create_md5_file = NULL, max_records_in_ram = NULL, tmp_dir = NULL, validation_stringency = NULL) {
+  .bm_tool("GtcToVcf", list(INPUT = input, OUTPUT = output, EXTENDED_ILLUMINA_MANIFEST = extended_illumina_manifest, CLUSTER_FILE = cluster_file, ILLUMINA_BEAD_POOL_MANIFEST_FILE = illumina_bead_pool_manifest_file, REFERENCE_SEQUENCE = reference_sequence, SAMPLE_ALIAS = sample_alias, EXPECTED_GENDER = expected_gender, PIPELINE_VERSION = pipeline_version, ANALYSIS_VERSION_NUMBER = analysis_version_number, GENDER_GTC = gender_gtc, FINGERPRINT_GENOTYPES_VCF_FILE = fingerprint_genotypes_vcf_file, DO_NOT_ALLOW_CALLS_ON_ZEROED_OUT_ASSAYS = do_not_allow_calls_on_zeroed_out_assays, COMPRESSION_LEVEL = compression_level, CREATE_INDEX = create_index, CREATE_MD5_FILE = create_md5_file, MAX_RECORDS_IN_RAM = max_records_in_ram, TMP_DIR = tmp_dir, VALIDATION_STRINGENCY = validation_stringency))
+}
+
+#' VcfToAdpc: converts one or more genotyping-array VCFs into an Illumina adpc.bin file.
+#' @param vcf character vector (Picard VCF)
+#' @param output character (Picard OUTPUT)
+#' @param samples_file character (Picard SAMPLES_FILE)
+#' @param num_markers_file character (Picard NUM_MARKERS_FILE)
+#' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
+#' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
+#' @export
+vcf_to_adpc <- function(vcf, output, samples_file, num_markers_file, validation_stringency = NULL) {
+  .bm_tool("VcfToAdpc", list(VCF = vcf, OUTPUT = output, SAMPLES_FILE = samples_file, NUM_MARKERS_FILE = num_markers_file, VALIDATION_STRINGENCY = validation_stringency))
+}
