@@ -230,10 +230,12 @@ Tier D (`best effort`) tools (5): `CollectQualityYieldMetricsFlow` (W34), `BpmTo
     hashes differ, so a hash collision could hide a difference; BAMmetrics compares the
     bases of every group. The `illumina` BAM has a 130-pair group and matches.
   - Picard sorts the pairs in a `SortingCollection` that spills to disk past
-    `MAX_RECORDS_IN_RAM` (about 18 million pairs with the default heap); BAMmetrics sorts
-    in memory, stably. Pairs equal on their first `MIN_IDENTICAL_BASES` bases keep file
-    order in both until Picard spills; a spilled merge may interleave them differently,
-    which can change which pair of a set is the keeper and so the optical count.
+    `MAX_RECORDS_IN_RAM` (about 18 million pairs with the default heap). BAMmetrics spills
+    sorted runs to `TMP_DIR` past 1 GiB of pairs (`--sort-memory` in a chain) and merges
+    them with ties going to the earlier run, so pairs equal on their first
+    `MIN_IDENTICAL_BASES` bases keep file order at any size. Picard's spilled merge may
+    interleave them differently, which can change which pair of a set is the keeper and so
+    the optical count. On the HG002 exome (75 million pairs) the two files are equal.
   - Rows and histogram columns follow Java `HashMap` iteration order of the library names
     (`java.rs`: bucket index of the spread `String.hashCode`, ties in insertion order,
     table doubling past three quarters). A bucket with 8 or more names in a 64-slot table

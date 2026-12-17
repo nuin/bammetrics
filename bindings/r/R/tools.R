@@ -188,13 +188,14 @@ collect_multiple_metrics <- function(input, output, reference_sequence = NULL, s
 #' @param read_name_regex character (Picard READ_NAME_REGEX)
 #' @param optical_duplicate_pixel_distance integer (Picard OPTICAL_DUPLICATE_PIXEL_DISTANCE)
 #' @param max_optical_duplicate_set_size integer (Picard MAX_OPTICAL_DUPLICATE_SET_SIZE)
+#' @param tmp_dir character vector (Picard TMP_DIR)
 #' @param output character (Picard OUTPUT)
 #' @param validation_stringency character (Picard VALIDATION_STRINGENCY)
 #' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
 #' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
 #' @export
-estimate_library_complexity <- function(input, min_identical_bases = NULL, max_diff_rate = NULL, min_mean_quality = NULL, max_group_ratio = NULL, barcode_tag = NULL, read_one_barcode_tag = NULL, read_two_barcode_tag = NULL, max_read_length = NULL, min_group_count = NULL, read_name_regex = NULL, optical_duplicate_pixel_distance = NULL, max_optical_duplicate_set_size = NULL, output = NULL, validation_stringency = NULL, reference_sequence = NULL) {
-  .bm_tool("EstimateLibraryComplexity", list(INPUT = input, MIN_IDENTICAL_BASES = min_identical_bases, MAX_DIFF_RATE = max_diff_rate, MIN_MEAN_QUALITY = min_mean_quality, MAX_GROUP_RATIO = max_group_ratio, BARCODE_TAG = barcode_tag, READ_ONE_BARCODE_TAG = read_one_barcode_tag, READ_TWO_BARCODE_TAG = read_two_barcode_tag, MAX_READ_LENGTH = max_read_length, MIN_GROUP_COUNT = min_group_count, READ_NAME_REGEX = read_name_regex, OPTICAL_DUPLICATE_PIXEL_DISTANCE = optical_duplicate_pixel_distance, MAX_OPTICAL_DUPLICATE_SET_SIZE = max_optical_duplicate_set_size, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
+estimate_library_complexity <- function(input, min_identical_bases = NULL, max_diff_rate = NULL, min_mean_quality = NULL, max_group_ratio = NULL, barcode_tag = NULL, read_one_barcode_tag = NULL, read_two_barcode_tag = NULL, max_read_length = NULL, min_group_count = NULL, read_name_regex = NULL, optical_duplicate_pixel_distance = NULL, max_optical_duplicate_set_size = NULL, tmp_dir = NULL, output = NULL, validation_stringency = NULL, reference_sequence = NULL) {
+  .bm_tool("EstimateLibraryComplexity", list(INPUT = input, MIN_IDENTICAL_BASES = min_identical_bases, MAX_DIFF_RATE = max_diff_rate, MIN_MEAN_QUALITY = min_mean_quality, MAX_GROUP_RATIO = max_group_ratio, BARCODE_TAG = barcode_tag, READ_ONE_BARCODE_TAG = read_one_barcode_tag, READ_TWO_BARCODE_TAG = read_two_barcode_tag, MAX_READ_LENGTH = max_read_length, MIN_GROUP_COUNT = min_group_count, READ_NAME_REGEX = read_name_regex, OPTICAL_DUPLICATE_PIXEL_DISTANCE = optical_duplicate_pixel_distance, MAX_OPTICAL_DUPLICATE_SET_SIZE = max_optical_duplicate_set_size, TMP_DIR = tmp_dir, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, REFERENCE_SEQUENCE = reference_sequence))
 }
 
 #' CollectWgsMetrics: one row of the 32 WgsMetrics columns; the metrics file adds the

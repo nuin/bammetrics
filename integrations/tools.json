@@ -3,7 +3,7 @@
   "bammetrics": {
     "name": "bammetrics",
     "version": "1.7.0",
-    "commit": "84dd31c9",
+    "commit": "8493bab3",
     "features": [
       "parquet"
     ],
@@ -3228,6 +3228,19 @@
         },
         {
           "names": [
+            "TMP_DIR"
+          ],
+          "flag": "--tmp-dir",
+          "short": null,
+          "type": "path",
+          "kind": "value",
+          "repeated": true,
+          "required": false,
+          "written": false,
+          "help": "Directory for the sorted runs of pairs (default: the system temporary directory)."
+        },
+        {
+          "names": [
             "ASSUME_SORTED",
             "AS"
           ],
@@ -3266,19 +3279,6 @@
           "required": false,
           "written": false,
           "help": "a BAM or CRAM is not validated; SAM text is checked at the level given"
-        },
-        {
-          "names": [
-            "TMP_DIR"
-          ],
-          "flag": "--tmp-dir",
-          "short": null,
-          "type": "text",
-          "kind": "ignored",
-          "repeated": false,
-          "required": false,
-          "written": false,
-          "help": "no temporary files are written"
         },
         {
           "names": [
