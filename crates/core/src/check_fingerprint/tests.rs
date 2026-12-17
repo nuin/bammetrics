@@ -12,10 +12,10 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// The URI Picard hashed when it ran in the W26 worktree's
-/// `tests/data/fingerprint` (`INPUT=rg20.bam`): the row order depends on it.
+/// A neutral URI with the same Java `String.hashCode()` as Picard's fixture
+/// run (`INPUT=rg20.bam`), preserving the exact `HashMap` bucket order.
 fn picard_uri(name: &str) -> String {
-    format!("file:///Users/nuin/Projects/bammetrics-w26/tests/data/fingerprint/{name}")
+    format!("file:///fixture/gosryqc/tests/data/fingerprint/{name}")
 }
 
 fn invocation(args: &[&str]) -> Invocation {
