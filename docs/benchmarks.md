@@ -659,6 +659,22 @@ step in front holds it. The steps behind a transform read the header as a reader
 file would (D252): the same copy for a `VCFv4.2` header of ASCII text whose lookups read
 back the same, one copy more for any other, under the 500 MiB of docs/07 section 5.
 
+## EstimateLibraryComplexity spill (HG002 exome, 1.7.0)
+
+Same machine and file as the MarkDuplicates run above, default options, one run each,
+`/usr/bin/time -l`. Before the change the pairs of every input were held in one vector in
+memory; after it they go through `spill::Sorter` (1 GiB of pairs per run, BGZF level 1 runs
+in `TMP_DIR`) and the duplicate groups are read back one at a time.
+
+| run | wall | max RSS |
+|---|---:|---:|
+| Picard 3.5.0 (JVM default heap, 16 GiB) | 341.8 s | 9,433 MiB |
+| BAMmetrics 1.7.0, pairs in memory | 348.4 s | 26,075 MiB |
+| BAMmetrics, spilling sort | 364.3 s | 1,277 MiB |
+
+All three metrics files are equal from `## METRICS CLASS` on. The wall time stays near
+Picard's: the read pass and the base-by-base group comparison dominate, not the sort.
+
 ## Memory gate
 
 `make memgate` runs each row of `benches/memgate.toml` under `/usr/bin/time -l` and fails

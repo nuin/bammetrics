@@ -18,7 +18,10 @@
 //!   does a group without `LB`. `READ_NAME_REGEX=null` therefore sends
 //!   every pair to `Unknown`.
 //! * Pairs are sorted, stably, by the first `MIN_IDENTICAL_BASES` bases of
-//!   each mate. A run of pairs equal there is a group; a group larger than
+//!   each mate. The sort holds at most `SORT_BYTES` (or `--sort-memory`) of
+//!   pairs and spills sorted runs to `TMP_DIR`, as Picard's
+//!   `SortingCollection` does, and the groups are read back one at a time.
+//!   A run of pairs equal there is a group; a group larger than
 //!   `MAX_GROUP_RATIO` times the expected group size is skipped. Within a
 //!   group and library, pairs are taken in order: each untaken pair
 //!   collects every later untaken pair that differs from it in at most
@@ -38,8 +41,11 @@
 //!   stay 0. Rows and histogram columns come in Java `HashMap` order of
 //!   the library names ([`crate::java`]).
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::path::Path;
+use std::io::{self, BufRead};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use noodles::sam::alignment::record::data::field::{Tag, Value as FieldValue};
 use noodles::sam::header::record::value::Map;
@@ -63,12 +69,22 @@ use crate::quality::base_qualities;
 use crate::record::record_name;
 use crate::registry::{Invocation, Opt, Tool};
 use crate::sequence::{is_no_call, reverse_complement};
+use crate::spill::{
+    DirRef, Sorter, Spill, TempDir, get_u64, need_bytes, need_i64, put_bytes, put_i64, put_u64,
+};
 
 /// The library of a pair without a read group or without `LB`.
 pub const UNKNOWN_LIBRARY: &str = "Unknown";
 
+/// Bytes of pairs the sort holds before it spills a run to `TMP_DIR`, unless
+/// `--sort-memory` says otherwise. Picard's `SortingCollection` holds a
+/// quarter of the JVM heap.
+const SORT_BYTES: usize = 1 << 30;
+
 #[derive(Clone, Debug)]
 pub struct Options {
+    /// The first `TMP_DIR`, for the sorted runs.
+    pub tmp_dir: Option<PathBuf>,
     pub min_identical_bases: i32,
     pub max_diff_rate: f64,
     pub min_mean_quality: i32,
@@ -94,6 +110,7 @@ impl Options {
             }
         };
         let opts = Self {
+            tmp_dir: inv.all("TMP_DIR").first().map(PathBuf::from),
             min_identical_bases: inv.parse("MIN_IDENTICAL_BASES", 5)?,
             max_diff_rate: inv.parse("MAX_DIFF_RATE", 0.03)?,
             min_mean_quality: inv.parse("MIN_MEAN_QUALITY", 20)?,
@@ -200,6 +217,11 @@ pub const TOOL: Tool = Tool {
             &["MAX_OPTICAL_DUPLICATE_SET_SIZE"],
             "Larger duplicate sets are not checked for optical duplicates (default 300000).",
         ),
+        Opt::path(
+            &["TMP_DIR"],
+            "Directory for the sorted runs of pairs (default: the system temporary directory).",
+        )
+        .repeated(),
         Opt::rejected(&["ASSUME_SORTED", "AS"]),
     ],
     run: run_tool,
@@ -209,14 +231,18 @@ pub const TOOL: Tool = Tool {
 
 fn run_tool(inv: &Invocation) -> Result<ToolOutput> {
     let opts = Options::from_invocation(inv)?;
-    let mut reader = Reader::new(opts);
+    let temp = Arc::new(TempDir::new(opts.tmp_dir.as_deref(), "library-complexity"));
+    let sorter = Sorter::in_dir(DirRef::Shared(temp), "pairs", usize::MAX)
+        .byte_limit(inv.sort_memory.unwrap_or(SORT_BYTES))
+        .compressed(1, inv.threads);
+    let mut reader = Reader::new(opts, sorter);
     for input in inv.all("INPUT") {
         reader = inv.read_whole(Path::new(input), |header| {
             reader.start_file(header);
             Ok(reader)
         })?;
     }
-    Ok(reader.finish_all().into())
+    Ok(reader.finish_all()?.into())
 }
 
 /// `PairedReadSequence`: both mates of a template, original orientation.
@@ -245,13 +271,91 @@ impl Pair {
     }
 }
 
-/// A complete pair, as sorted and compared.
+/// A complete pair, as sorted and compared. Pairs order by the first
+/// `seed` (`MIN_IDENTICAL_BASES`) bases of `read1`, then of `read2`; equal
+/// pairs keep their input order through the stable spilling sort.
 #[derive(Clone, Debug)]
 struct Complete {
     location: Location,
     read1: Vec<u8>,
     read2: Vec<u8>,
     barcodes: [i32; 3],
+    seed: usize,
+}
+
+impl Complete {
+    fn key(&self) -> (&[u8], &[u8]) {
+        (&self.read1[..self.seed], &self.read2[..self.seed])
+    }
+}
+
+impl Ord for Complete {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.key().cmp(&other.key())
+    }
+}
+
+impl PartialOrd for Complete {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Complete {
+    fn eq(&self, other: &Self) -> bool {
+        self.key() == other.key()
+    }
+}
+
+impl Eq for Complete {}
+
+impl Spill for Complete {
+    fn encode(&self, out: &mut Vec<u8>) {
+        put_u64(out, self.seed as u64);
+        put_i64(out, i64::from(self.location.read_group));
+        put_i64(out, i64::from(self.location.tile));
+        put_i64(out, i64::from(self.location.x));
+        put_i64(out, i64::from(self.location.y));
+        for barcode in self.barcodes {
+            put_i64(out, i64::from(barcode));
+        }
+        put_bytes(out, &self.read1);
+        put_bytes(out, &self.read2);
+    }
+
+    fn decode(input: &mut impl BufRead) -> io::Result<Option<Self>> {
+        let Some(seed) = get_u64(input)? else {
+            return Ok(None);
+        };
+        let narrow = |v: i64| {
+            i32::try_from(v).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "bad pair"))
+        };
+        let read_group = narrow(need_i64(input)?)? as i16;
+        let tile = narrow(need_i64(input)?)? as i16;
+        let x = narrow(need_i64(input)?)?;
+        let y = narrow(need_i64(input)?)?;
+        let mut barcodes = [0i32; 3];
+        for barcode in &mut barcodes {
+            *barcode = narrow(need_i64(input)?)?;
+        }
+        Ok(Some(Self {
+            location: Location {
+                read_group,
+                tile,
+                x,
+                y,
+            },
+            read1: need_bytes(input)?,
+            read2: need_bytes(input)?,
+            barcodes,
+            seed: usize::try_from(seed)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "bad pair"))?,
+        }))
+    }
+
+    fn memory(&self) -> usize {
+        std::mem::size_of::<Self>() + self.read1.capacity() + self.read2.capacity()
+    }
 }
 
 /// Reads every input into complete pairs.
@@ -262,20 +366,20 @@ struct Reader {
     /// Read group ID to its index in `read_groups`, for the current file.
     index_by_id: HashMap<Vec<u8>, i16>,
     pending: HashMap<Vec<u8>, Pair>,
-    pairs: Vec<Complete>,
+    pairs: Sorter<'static, Complete>,
     /// `ProgressLogger.getCount`: records that passed the flag filters.
     records: i64,
     quals: Vec<i8>,
 }
 
 impl Reader {
-    fn new(opts: Options) -> Self {
+    fn new(opts: Options, pairs: Sorter<'static, Complete>) -> Self {
         Self {
             opts,
             read_groups: Vec::new(),
             index_by_id: HashMap::new(),
             pending: HashMap::new(),
-            pairs: Vec::new(),
+            pairs,
             records: 0,
             quals: Vec::new(),
         }
@@ -356,18 +460,7 @@ impl Reader {
         }
     }
 
-    fn library_name(&self, pair: &Complete) -> String {
-        if pair.location.read_group == -1 {
-            return UNKNOWN_LIBRARY.to_owned();
-        }
-        self.read_groups[pair.location.read_group as usize]
-            .1
-            .other_fields()
-            .get(&tag::LIBRARY)
-            .map_or_else(|| UNKNOWN_LIBRARY.to_owned(), ToString::to_string)
-    }
-
-    fn finish_all(self) -> MetricsOutput {
+    fn finish_all(self) -> Result<MetricsOutput> {
         estimate(self)
     }
 }
@@ -431,7 +524,8 @@ impl Accumulator for Reader {
                 read1: read1.clone(),
                 read2: read2.clone(),
                 barcodes: [pair.barcode, pair.read_one_barcode, pair.read_two_barcode],
-            });
+                seed: self.opts.min_identical_bases as usize,
+            })?;
         } else if created {
             self.pending.insert(name, pair);
         }
@@ -443,16 +537,23 @@ impl Accumulator for Reader {
     }
 }
 
+/// The library of a pair's read group, `Unknown` without one or without `LB`.
+fn library_name(read_groups: &[(Vec<u8>, Map<ReadGroup>)], pair: &Complete) -> String {
+    if pair.location.read_group == -1 {
+        return UNKNOWN_LIBRARY.to_owned();
+    }
+    read_groups[pair.location.read_group as usize]
+        .1
+        .other_fields()
+        .get(&tag::LIBRARY)
+        .map_or_else(|| UNKNOWN_LIBRARY.to_owned(), ToString::to_string)
+}
+
 /// One library's two histograms.
 #[derive(Default)]
 struct LibraryHistograms {
     duplication: Histogram,
     optical: Histogram,
-}
-
-/// `getNextGroup`: pairs sharing their first `n` bases on both mates.
-fn same_group(a: &Complete, b: &Complete, n: usize) -> bool {
-    a.read1[..n] == b.read1[..n] && a.read2[..n] == b.read2[..n]
 }
 
 /// `ElcIdenticalBasesDuplicatesFinder.matches`.
@@ -528,30 +629,40 @@ fn search_duplicates(pairs: &[&Complete], opts: &Options, histograms: &mut Libra
 }
 
 /// `doWork` after reading: sort, group, find duplicates, write metrics.
-fn estimate(mut reader: Reader) -> MetricsOutput {
-    let opts = reader.opts.clone();
-    let n = opts.min_identical_bases as usize;
-    let mut pairs = std::mem::take(&mut reader.pairs);
-    pairs.sort_by(|a, b| {
-        a.read1[..n]
-            .cmp(&b.read1[..n])
-            .then(a.read2[..n].cmp(&b.read2[..n]))
-    });
+fn estimate(reader: Reader) -> Result<MetricsOutput> {
+    let Reader {
+        opts,
+        read_groups,
+        pairs,
+        records,
+        ..
+    } = reader;
+    let library_name = |pair: &Complete| library_name(&read_groups, pair);
+    let mut pairs = pairs.finish()?;
     let expected = 4f64
         .powi(opts.min_identical_bases * 2)
         .min(f64::from(i32::MAX)) as i64;
-    let mean_group_size = ((reader.records / 2) / expected).max(1) as i32;
+    let mean_group_size = ((records / 2) / expected).max(1) as i32;
     let too_large = mean_group_size.wrapping_mul(opts.max_group_ratio);
     let mut libraries: Vec<String> = Vec::new();
     let mut by_library: HashMap<String, LibraryHistograms> = HashMap::new();
-    let mut start = 0;
-    while start < pairs.len() {
-        let mut end = start + 1;
-        while end < pairs.len() && same_group(&pairs[start], &pairs[end], n) {
-            end += 1;
+    // `getNextGroup`: a run of pairs sharing their first `seed` bases on
+    // both mates, one group held at a time.
+    let mut next = pairs.next_item()?;
+    let mut group: Vec<Complete> = Vec::new();
+    while let Some(first) = next.take() {
+        group.clear();
+        group.push(first);
+        loop {
+            next = pairs.next_item()?;
+            match next.take() {
+                Some(pair) if pair == group[0] => group.push(pair),
+                other => {
+                    next = other;
+                    break;
+                }
+            }
         }
-        let group = &pairs[start..end];
-        start = end;
         if group.len() as i64 > i64::from(too_large) {
             crate::note!(
                 "bammetrics: omitting group with over {} times the expected mean number of read pairs. Mean={mean_group_size}, Actual={}",
@@ -564,8 +675,8 @@ fn estimate(mut reader: Reader) -> MetricsOutput {
         // library's histograms are first made.
         let mut group_libraries: Vec<String> = Vec::new();
         let mut members: Vec<Vec<&Complete>> = Vec::new();
-        for pair in group {
-            let library = reader.library_name(pair);
+        for pair in &group {
+            let library = library_name(pair);
             match group_libraries.iter().position(|l| *l == library) {
                 Some(i) => members[i].push(pair),
                 None => {
@@ -625,7 +736,7 @@ fn estimate(mut reader: Reader) -> MetricsOutput {
         key_class: KeyClass::Integer,
         series,
     });
-    MetricsOutput::from_rows(&rows, histogram)
+    Ok(MetricsOutput::from_rows(&rows, histogram))
 }
 
 #[cfg(test)]
@@ -634,6 +745,7 @@ mod tests {
 
     fn options() -> Options {
         Options {
+            tmp_dir: None,
             min_identical_bases: 5,
             max_diff_rate: 0.03,
             min_mean_quality: 20,
@@ -651,6 +763,42 @@ mod tests {
         }
     }
 
+    /// The spilled sort gives the order of a stable sort in memory: ties
+    /// (equal first 5 bases on both mates) keep their input order across runs.
+    #[test]
+    fn spilled_sort_is_the_stable_sort() {
+        let seeds = ["AAAAA", "AAAAC", "CCCCC", "AAAAA", "GGGGG"];
+        let pairs: Vec<Complete> = (0..500)
+            .map(|i| {
+                let r1 = format!("{}TTTTT{}", seeds[i % 5], seeds[(i * 7) % 5]);
+                let r2 = format!("{}GGGGG", seeds[(i * 3) % 5]);
+                pair(&r1, &r2, i as i32)
+            })
+            .collect();
+        let mut expected = pairs.clone();
+        expected.sort();
+        let temp = TempDir::new(None, "library-complexity-test");
+        let mut sorter = Sorter::new(&temp, "pairs", usize::MAX)
+            .byte_limit(1_000)
+            .compressed(1, 2);
+        for p in pairs {
+            sorter.push(p).unwrap();
+        }
+        assert!(sorter.stats().spilled_bytes > 0, "the test must spill");
+        let mut sorted = sorter.finish().unwrap();
+        let mut got = Vec::new();
+        while let Some(p) = sorted.next_item().unwrap() {
+            got.push(p);
+        }
+        let xs = |v: &[Complete]| v.iter().map(|p| p.location.x).collect::<Vec<_>>();
+        assert_eq!(xs(&got), xs(&expected));
+        assert!(
+            got.iter()
+                .zip(&expected)
+                .all(|(a, b)| a.read1 == b.read1 && a.read2 == b.read2)
+        );
+    }
+
     fn pair(read1: &str, read2: &str, x: i32) -> Complete {
         Complete {
             location: Location {
@@ -662,6 +810,7 @@ mod tests {
             read1: read1.as_bytes().to_vec(),
             read2: read2.as_bytes().to_vec(),
             barcodes: [0; 3],
+            seed: 5,
         }
     }
 
