@@ -2549,10 +2549,12 @@ yet is listed here.
   `VALIDATE_INDEX` and `INDEX_VALIDATION_STRINGENCY` exit 1 naming W31, where Picard takes
   them. `MAX_OPEN_TEMP_FILES` and `VALIDATION_STRINGENCY` are accepted and change nothing.
   `MAX_OUTPUT=null` exits 1; Picard exits 255 in VERBOSE with nothing printed (D518).
-- A run whose pending mates would fill a `HashMap` bin past 8 names (a table of 64 slots or
-  more, which Picard iterates as a tree) exits 1 with a sentence. Picard prints the
-  `MATE_NOT_FOUND` lines in tree order, which BAMmetrics does not model. The `--many`
-  fixtures of 200,000 records make no tree bin (D525). Owner question.
+- Pending mates that fill a `HashMap` bin past 8 names (a table of 64 slots or more, which
+  Picard iterates as a tree) leave the order BAMmetrics models. The counts do not depend on
+  that order: `MODE=SUMMARY` and a run whose pairs all match give Picard's report (the HG002
+  exome: `No errors found` in both). A `VERBOSE` run that would print an unmatched or
+  mismatched pair after a tree bin exits 1 with a sentence, since Picard prints those lines
+  in tree order. The `--many` fixtures of 200,000 records make no tree bin (D525).
 - The mate-spill file of `SO:coordinate` input is BAMmetrics' own format in `TMP_DIR`
   (`validate-sam`); at most 64 files are open at once where Picard opens up to
   `MAX_OPEN_TEMP_FILES`. Output does not depend on it (D524).
