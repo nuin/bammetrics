@@ -522,8 +522,7 @@ fn filtered_and_multiallelic_subset() {
         "chr2\t600\t.\tA\tG\t50\tLowQual\t.\tGT\t0/1\n",
     );
     assert_eq!(s1_at(&path, "chr2", 600), None);
-    // A, T, G: the PL of (A,A) (A,T) (T,T) (A,G) (T,G) (G,G) is cut to
-    // (A,A) (A,G) (G,G), less its minimum, called from its first minimum.
+    // Multiallelic A/T/G site subsets the six-entry PL vector down to (A,A), (A,G), (G,G).
     let path = vcf(
         &dir,
         "m.vcf",

@@ -40,7 +40,12 @@ REL_TOL, ABS_TOL = 1e-9, 1e-6
 # panel BED, extra arguments). Mirrors the pipeline's command lines exactly.
 METRICS = {
     "yield": ("CollectQualityYieldMetrics", "{s}.yield.out", None, ""),
-    "align": ("CollectAlignmentSummaryMetrics", "{s}.align_metrics.out", None, "R={ref}"),
+    "align": (
+        "CollectAlignmentSummaryMetrics",
+        "{s}.align_metrics.out",
+        None,
+        "R={ref}",
+    ),
     "hs": (
         "CollectHsMetrics",
         "{s}.hs_metrics.out",
@@ -112,7 +117,9 @@ def parse_metrics(path):
             if header is None:
                 header = fields
             else:
-                rows.append(dict(zip(header, fields + [""] * (len(header) - len(fields)))))
+                rows.append(
+                    dict(zip(header, fields + [""] * (len(header) - len(fields))))
+                )
         elif section == "hist":
             hist.append(fields)
     return rows, hist
@@ -204,14 +211,26 @@ def timed(argv, log_path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--datadir", required=True, help="run panel directory (holds BAM/ and the YAML)")
+    p.add_argument(
+        "--datadir", required=True, help="run panel directory (holds BAM/ and the YAML)"
+    )
     p.add_argument("--config", help="run YAML (default: the one *.yaml in --datadir)")
     p.add_argument("--bammetrics", required=True, help="bammetrics binary")
-    p.add_argument("--picard", help="Picard command (default: PICARD from %s)" % ENV_FILE)
+    p.add_argument(
+        "--picard", help="Picard command (default: PICARD from %s)" % ENV_FILE
+    )
     p.add_argument("--out", required=True, help="scratch directory outside the run")
-    p.add_argument("--samples", default="all", help="'all', a count N (first N), or a comma list")
-    p.add_argument("--metrics", default=",".join(METRICS), help="comma list of %s" % ",".join(METRICS))
-    p.add_argument("--rerun-picard", action="store_true", help="also run and time Picard")
+    p.add_argument(
+        "--samples", default="all", help="'all', a count N (first N), or a comma list"
+    )
+    p.add_argument(
+        "--metrics",
+        default=",".join(METRICS),
+        help="comma list of %s" % ",".join(METRICS),
+    )
+    p.add_argument(
+        "--rerun-picard", action="store_true", help="also run and time Picard"
+    )
     a = p.parse_args()
 
     datadir, out = os.path.realpath(a.datadir), os.path.realpath(a.out)
@@ -219,7 +238,10 @@ def main():
         sys.exit("--out must be outside --datadir; nothing is written into a run")
     configs = [a.config] if a.config else glob.glob(os.path.join(datadir, "*.yaml"))
     if len(configs) != 1:
-        sys.exit("expected one run YAML in %s, found %d; pass --config" % (datadir, len(configs)))
+        sys.exit(
+            "expected one run YAML in %s, found %d; pass --config"
+            % (datadir, len(configs))
+        )
     config = yaml.safe_load(open(configs[0]))
     picard = a.picard or picard_from_env(ENV_FILE)
     if a.rerun_picard and not picard:
@@ -238,8 +260,10 @@ def main():
 
     os.makedirs(out, exist_ok=True)
     report = open(os.path.join(out, "report.tsv"), "w")
-    report.write("sample\tmetric\tstatus\tfields\tdiffering\tpicard_wall_s\tpicard_rss_mb"
-                 "\tbammetrics_wall_s\tbammetrics_rss_mb\n")
+    report.write(
+        "sample\tmetric\tstatus\tfields\tdiffering\tpicard_wall_s\tpicard_rss_mb"
+        "\tbammetrics_wall_s\tbammetrics_rss_mb\n"
+    )
     mism = open(os.path.join(out, "mismatches.tsv"), "w")
     mism.write("sample\tmetric\trow\tfield\tpicard\tbammetrics\n")
     totals = {}
@@ -251,37 +275,75 @@ def main():
         os.makedirs(work, exist_ok=True)
         for m in metrics:
             tool, out_name, which, extra = METRICS[m]
-            iv = bait if which == "bait" else picard_bed(beds[s]) if which == "panel" else ""
+            iv = (
+                bait
+                if which == "bait"
+                else picard_bed(beds[s])
+                if which == "panel"
+                else ""
+            )
             fname = out_name.format(s=s)
             per_base_name = PER_BASE.get(m, "").format(s=s)
 
-            def args(dest_dir, bam=bam, fname=fname, extra=extra, iv=iv, pb=per_base_name):
-                return tool_args(bam, os.path.join(dest_dir, fname), extra, reference, iv,
-                                 os.path.join(dest_dir, pb))
+            def args(
+                dest_dir, bam=bam, fname=fname, extra=extra, iv=iv, pb=per_base_name
+            ):
+                return tool_args(
+                    bam,
+                    os.path.join(dest_dir, fname),
+                    extra,
+                    reference,
+                    iv,
+                    os.path.join(dest_dir, pb),
+                )
 
-            row = {"status": "", "fields": 0, "diffs": [], "pw": "", "pr": "", "bw": "", "br": ""}
+            row = {
+                "status": "",
+                "fields": 0,
+                "diffs": [],
+                "pw": "",
+                "pr": "",
+                "bw": "",
+                "br": "",
+            }
             reference_dir = metrics_dir
             if a.rerun_picard:
                 reference_dir = os.path.join(work, "picard")
                 os.makedirs(reference_dir, exist_ok=True)
-                code, wall, rss = timed(shlex.split(picard) + [tool] + args(reference_dir),
-                                        os.path.join(work, m + ".picard.log"))
-                row["pw"], row["pr"] = "%.1f" % wall, "" if rss is None else "%.0f" % rss
+                code, wall, rss = timed(
+                    shlex.split(picard) + [tool] + args(reference_dir),
+                    os.path.join(work, m + ".picard.log"),
+                )
+                row["pw"], row["pr"] = (
+                    "%.1f" % wall,
+                    "" if rss is None else "%.0f" % rss,
+                )
                 if code != 0:
                     row["status"] = "picard_error"
             ours_dir = os.path.join(work, "bammetrics")
             os.makedirs(ours_dir, exist_ok=True)
-            code, wall, rss = timed([a.bammetrics, tool] + args(ours_dir),
-                                    os.path.join(work, m + ".bammetrics.log"))
+            code, wall, rss = timed(
+                [a.bammetrics, tool] + args(ours_dir),
+                os.path.join(work, m + ".bammetrics.log"),
+            )
             row["bw"], row["br"] = "%.1f" % wall, "" if rss is None else "%.0f" % rss
-            theirs, ours = os.path.join(reference_dir, fname), os.path.join(ours_dir, fname)
+            theirs, ours = (
+                os.path.join(reference_dir, fname),
+                os.path.join(ours_dir, fname),
+            )
             if row["status"]:
                 pass
             elif code != 0:
                 log_text = open(os.path.join(work, m + ".bammetrics.log")).read()
-                row["status"] = "unsupported" if re.search(
-                    r"not (yet )?implemented|unrecognized|unknown (sub)?command|unexpected argument",
-                    log_text, re.I) else "bammetrics_error"
+                row["status"] = (
+                    "unsupported"
+                    if re.search(
+                        r"not (yet )?implemented|unrecognized|unknown (sub)?command|unexpected argument",
+                        log_text,
+                        re.I,
+                    )
+                    else "bammetrics_error"
+                )
             elif not os.path.isfile(theirs):
                 row["status"] = "no_picard_output"
             else:
@@ -294,26 +356,50 @@ def main():
                         row["fields"] += n
                         row["diffs"] += d
                     else:
-                        row["diffs"].append(("*", "PER_BASE_FILE", str(os.path.isfile(t_pb)),
-                                             str(os.path.isfile(o_pb))))
+                        row["diffs"].append(
+                            (
+                                "*",
+                                "PER_BASE_FILE",
+                                str(os.path.isfile(t_pb)),
+                                str(os.path.isfile(o_pb)),
+                            )
+                        )
                 row["status"] = "match" if not row["diffs"] else "differ"
-            report.write("%s\t%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n" % (
-                s, m, row["status"], row["fields"], len(row["diffs"]),
-                row["pw"], row["pr"], row["bw"], row["br"]))
+            report.write(
+                "%s\t%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n"
+                % (
+                    s,
+                    m,
+                    row["status"],
+                    row["fields"],
+                    len(row["diffs"]),
+                    row["pw"],
+                    row["pr"],
+                    row["bw"],
+                    row["br"],
+                )
+            )
             report.flush()
             for d in row["diffs"]:
                 mism.write("%s\t%s\t%s\t%s\t%s\t%s\n" % ((s, m) + d))
-            t = totals.setdefault(m, {"n": 0, "status": {}, "pw": 0.0, "bw": 0.0, "timed": 0})
+            t = totals.setdefault(
+                m, {"n": 0, "status": {}, "pw": 0.0, "bw": 0.0, "timed": 0}
+            )
             t["n"] += 1
             t["status"][row["status"]] = t["status"].get(row["status"], 0) + 1
             if row["pw"] and row["status"] in ("match", "differ"):
                 t["pw"] += float(row["pw"])
                 t["bw"] += float(row["bw"])
                 t["timed"] += 1
-            print("%s %s %s (%s differing fields)" % (s, m, row["status"], len(row["diffs"])),
-                  flush=True)
+            print(
+                "%s %s %s (%s differing fields)"
+                % (s, m, row["status"], len(row["diffs"])),
+                flush=True,
+            )
 
-    print("\nmetric          samples  status                         picard_s  bammetrics_s  speedup")
+    print(
+        "\nmetric          samples  status                         picard_s  bammetrics_s  speedup"
+    )
     for m, t in totals.items():
         status = " ".join("%s=%d" % kv for kv in sorted(t["status"].items()))
         speed = "%.1fx" % (t["pw"] / t["bw"]) if t["timed"] and t["bw"] > 0 else "-"
@@ -322,7 +408,9 @@ def main():
         print("%-15s %7d  %-30s %8s  %12s  %7s" % (m, t["n"], status, pw, bw, speed))
     print("\nreport: %s\nmismatches: %s" % (report.name, mism.name))
     if shutil.which("java") is None and a.rerun_picard:
-        print("note: java not on PATH; the Picard command must name it", file=sys.stderr)
+        print(
+            "note: java not on PATH; the Picard command must name it", file=sys.stderr
+        )
 
 
 if __name__ == "__main__":

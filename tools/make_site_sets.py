@@ -12,6 +12,7 @@ Two modes:
 
 Prints source release, retrieval date, and SHA-256 of inputs and outputs (D386).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,12 +25,28 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 AUTOSOMES_LEN_GRCH38 = [
-    ("chr1", 248956422), ("chr2", 242193529), ("chr3", 198295559), ("chr4", 190214555),
-    ("chr5", 181538259), ("chr6", 170805979), ("chr7", 159345973), ("chr8", 145138636),
-    ("chr9", 138394717), ("chr10", 133797422), ("chr11", 135086622), ("chr12", 133275309),
-    ("chr13", 114364328), ("chr14", 107043718), ("chr15", 101991189), ("chr16", 90338345),
-    ("chr17", 83257441), ("chr18", 80373285), ("chr19", 58617616), ("chr20", 64444167),
-    ("chr21", 46709983), ("chr22", 50818468),
+    ("chr1", 248956422),
+    ("chr2", 242193529),
+    ("chr3", 198295559),
+    ("chr4", 190214555),
+    ("chr5", 181538259),
+    ("chr6", 170805979),
+    ("chr7", 159345973),
+    ("chr8", 145138636),
+    ("chr9", 138394717),
+    ("chr10", 133797422),
+    ("chr11", 135086622),
+    ("chr12", 133275309),
+    ("chr13", 114364328),
+    ("chr14", 107043718),
+    ("chr15", 101991189),
+    ("chr16", 90338345),
+    ("chr17", 83257441),
+    ("chr18", 80373285),
+    ("chr19", 58617616),
+    ("chr20", 64444167),
+    ("chr21", 46709983),
+    ("chr22", 50818468),
 ]
 
 AUTOSOMES_LEN_GRCH37 = [(c.removeprefix("chr"), l) for c, l in AUTOSOMES_LEN_GRCH38]
@@ -67,7 +84,9 @@ def write_scaffold(build: str, out: Path, n_sites: int = 5500) -> None:
             written += 1
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"{build}: wrote {written} sites to {out} ({out.stat().st_size} bytes) sha256={sha256_file(out)}")
+    print(
+        f"{build}: wrote {written} sites to {out} ({out.stat().st_size} bytes) sha256={sha256_file(out)}"
+    )
 
 
 @dataclass(frozen=True)

@@ -22,42 +22,103 @@ PLAIN = {"chain", "doctor", "qc", "plan", "report", "check", "convert"}
 # main: the input (a list is staged as several files); extra: files staged as extra_inputs;
 # args: ext.args of that run; steps: the chain's steps; label: nf-core resource label.
 FIXTURES = {
-    "metrics": {"verb": "insert-size", "main": ["insert_size.bam"], "extra": [], "args": "", "label": "process_low"},
-    "duplicates": {"verb": "mark-duplicates", "main": ["markdup.bam"], "extra": [], "args": "", "label": "process_medium"},
-    "sort-and-edit": {
-        "verb": "sort-sam", "main": ["insert_size.bam"], "extra": [], "args": "--sort-order coordinate",
+    "metrics": {
+        "verb": "insert-size",
+        "main": ["insert_size.bam"],
+        "extra": [],
+        "args": "",
+        "label": "process_low",
+    },
+    "duplicates": {
+        "verb": "mark-duplicates",
+        "main": ["markdup.bam"],
+        "extra": [],
+        "args": "",
         "label": "process_medium",
     },
-    "split-and-merge": {"verb": "split-sam-by-library", "main": ["markdup.bam"], "extra": [], "args": "", "label": "process_medium"},
+    "sort-and-edit": {
+        "verb": "sort-sam",
+        "main": ["insert_size.bam"],
+        "extra": [],
+        "args": "--sort-order coordinate",
+        "label": "process_medium",
+    },
+    "split-and-merge": {
+        "verb": "split-sam-by-library",
+        "main": ["markdup.bam"],
+        "extra": [],
+        "args": "",
+        "label": "process_medium",
+    },
     "intervals": {
-        "verb": "bed-to-interval-list", "main": ["targets.bed"], "extra": ["chr1.dict"],
-        "args": "--sequence-dictionary chr1.dict", "label": "process_single",
+        "verb": "bed-to-interval-list",
+        "main": ["targets.bed"],
+        "extra": ["chr1.dict"],
+        "args": "--sequence-dictionary chr1.dict",
+        "label": "process_single",
     },
     "vcf": {
-        "verb": "variant-calling", "main": ["vcf_writer/calls.vcf"], "extra": ["vcf_writer/dbsnp.vcf"],
-        "args": "--dbsnp dbsnp.vcf", "label": "process_low",
+        "verb": "variant-calling",
+        "main": ["vcf_writer/calls.vcf"],
+        "extra": ["vcf_writer/dbsnp.vcf"],
+        "args": "--dbsnp dbsnp.vcf",
+        "label": "process_low",
     },
     "formats": {
-        "verb": "accumulate-quality-yield", "main": ["quality_yield_a.txt", "quality_yield_b.txt"],
-        "extra": [], "args": "", "label": "process_single",
+        "verb": "accumulate-quality-yield",
+        "main": ["quality_yield_a.txt", "quality_yield_b.txt"],
+        "extra": [],
+        "args": "",
+        "label": "process_single",
     },
     "checks": {
-        "verb": "bam-index-stats", "main": ["insert_size.bam"], "extra": ["insert_size.bam.bai"],
-        "args": "", "label": "process_single",
+        "verb": "bam-index-stats",
+        "main": ["insert_size.bam"],
+        "extra": ["insert_size.bam.bai"],
+        "args": "",
+        "label": "process_single",
     },
     "chain": {
-        "verb": "chain", "main": ["insert_size.bam"], "extra": [], "args": "", "steps": "insert-size",
+        "verb": "chain",
+        "main": ["insert_size.bam"],
+        "extra": [],
+        "args": "",
+        "steps": "insert-size",
         "label": "process_medium",
     },
-    "doctor": {"verb": "doctor", "main": ["insert_size.bam"], "extra": [], "args": "", "label": "process_single"},
-    "qc": {"verb": "qc", "main": ["insert_size.bam"], "extra": [], "args": "", "label": "process_medium"},
-    "report": {"verb": "report", "main": ["picard/NA12878"], "extra": [], "args": "", "label": "process_single"},
+    "doctor": {
+        "verb": "doctor",
+        "main": ["insert_size.bam"],
+        "extra": [],
+        "args": "",
+        "label": "process_single",
+    },
+    "qc": {
+        "verb": "qc",
+        "main": ["insert_size.bam"],
+        "extra": [],
+        "args": "",
+        "label": "process_medium",
+    },
+    "report": {
+        "verb": "report",
+        "main": ["picard/NA12878"],
+        "extra": [],
+        "args": "",
+        "label": "process_single",
+    },
 }
 
 EMITS = ("metrics", "bam", "bai", "vcf", "interval", "text", "manifest", "verdict")
 KIND_EMIT = {
-    "metrics": "metrics", "bam": "bam", "index": "bai", "vcf": "vcf", "interval": "interval",
-    "bed": "interval", "text": "text", "manifest": "manifest",
+    "metrics": "metrics",
+    "bam": "bam",
+    "index": "bai",
+    "vcf": "vcf",
+    "interval": "interval",
+    "bed": "interval",
+    "text": "text",
+    "manifest": "manifest",
 }
 EMIT_DESCRIPTION = {
     "metrics": "Picard-format metrics files",
@@ -106,7 +167,9 @@ def emit_globs(model: Model, group: str) -> dict[str, str]:
     for emit in EMITS:
         if emit in found:
             parts = found[emit]
-            globs[emit] = "${prefix}" + (parts[0] if len(parts) == 1 else "{" + ",".join(parts) + "}")
+            globs[emit] = "${prefix}" + (
+                parts[0] if len(parts) == 1 else "{" + ",".join(parts) + "}"
+            )
     return globs
 
 
@@ -116,16 +179,26 @@ def ok_expression(verb: Verb) -> str:
     dynamic = [str(c) for c in extra if c in DYNAMIC_CODES]
     if not dynamic:
         return "'" + "|".join(static or ["-1"]) + "'"
-    return "failing ? '" + "|".join(static or ["-1"]) + "' : '" + "|".join(static + dynamic) + "'"
+    return (
+        "failing ? '"
+        + "|".join(static or ["-1"])
+        + "' : '"
+        + "|".join(static + dynamic)
+        + "'"
+    )
 
 
 def input_line(verb: Verb) -> str:
     positional = [i for i in verb.inputs if i.positional]
     if positional:
         if verb.name in PLAIN:  # these take their inputs as positional arguments only
-            return 'inputs = [input].flatten().join(\' \')' if positional[0].repeated else 'inputs = "${input}"'
+            return (
+                "inputs = [input].flatten().join(' ')"
+                if positional[0].repeated
+                else 'inputs = "${input}"'
+            )
         if positional[0].repeated:
-            line = '[input].flatten().collect { f -> "--input ${f}" }.join(\' \')'
+            line = "[input].flatten().collect { f -> \"--input ${f}\" }.join(' ')"
             return "inputs = " + line
         return 'inputs = "${input}"'
     required = [i for i in verb.inputs if i.required]
@@ -164,7 +237,9 @@ def case_lines(verb: Verb, first: bool) -> list[str]:
     for o in verb.outputs:
         if not o.flag:
             continue
-        if not o.optional:  # an optional file is asked for in ext.args, named as its glob
+        if (
+            not o.optional
+        ):  # an optional file is asked for in ext.args, named as its glob
             lines.append(pad + 'output += " ' + o.flag + " " + groovy(o.pattern) + '"')
     for key, value in sorted(verb.env.items()):
         lines.append(pad + f"pre = 'export {key}={value}'")
@@ -192,11 +267,15 @@ def main_nf(model: Model, group: str) -> str:
     inputs = ["tuple val(meta), path(input)", "val verb"]
     if chain:
         inputs.append("val steps")
-    inputs += ["tuple val(meta2), path(fasta), path(fai), path(dict)", "path(extra_inputs)"]
+    inputs += [
+        "tuple val(meta2), path(fasta), path(fai), path(dict)",
+        "path(extra_inputs)",
+    ]
     if chain:
         inputs.append("path(manifest)")
     out = [
-        f'tuple val(meta), path("{glob}"), emit: {emit}, optional: true' for emit, glob in emit_globs(model, group).items()
+        f'tuple val(meta), path("{glob}"), emit: {emit}, optional: true'
+        for emit, glob in emit_globs(model, group).items()
     ]
     out.append(
         "tuple val(\"${task.process}\"), val('bammetrics'), "
@@ -279,7 +358,6 @@ def tuple_input(items: list[tuple[str, str, str, str]]) -> list[str]:
 
 def meta_yml(model: Model, group: str) -> str:
     verbs = [model.verbs[v] for v in model.groups[group]]
-    fx = FIXTURES[group]
     chain = group == "chain"
     meta_map = "Groovy Map containing sample information. e.g. `[ id:'sample1' ]`"
     first = verbs[0]
@@ -310,11 +388,18 @@ def meta_yml(model: Model, group: str) -> str:
         "",
         "input:",
     ]
-    lines += tuple_input([
-        ("meta", "map", meta_map, ""),
-        ("input", "file", "The input the verb reads (BAM, CRAM, SAM, VCF or a metrics file or directory, by verb); "
-                          "several files for a verb that takes several inputs", "*"),
-    ])
+    lines += tuple_input(
+        [
+            ("meta", "map", meta_map, ""),
+            (
+                "input",
+                "file",
+                "The input the verb reads (BAM, CRAM, SAM, VCF or a metrics file or directory, by verb); "
+                "several files for a verb that takes several inputs",
+                "*",
+            ),
+        ]
+    )
     verb_text = "\n".join(f"        - `{v.name}`: {v.summary}" for v in verbs)
     lines += [
         "  - verb:",
@@ -329,12 +414,34 @@ def meta_yml(model: Model, group: str) -> str:
             "      type: string",
             "      description: The steps of the chain in the short grammar, for example `mark-duplicates insert-size`",
         ]
-    lines += tuple_input([
-        ("meta2", "map", "Groovy Map containing reference information. e.g. `[ id:'genome' ]`", ""),
-        ("fasta", "file", "Reference FASTA for a verb that takes one (`-R`); `[]` when unused", "*.{fa,fasta,fna}"),
-        ("fai", "file", "Index of the FASTA, staged beside it; `[]` when unused", "*.fai"),
-        ("dict", "file", "Sequence dictionary of the FASTA, staged beside it; `[]` when unused", "*.dict"),
-    ])
+    lines += tuple_input(
+        [
+            (
+                "meta2",
+                "map",
+                "Groovy Map containing reference information. e.g. `[ id:'genome' ]`",
+                "",
+            ),
+            (
+                "fasta",
+                "file",
+                "Reference FASTA for a verb that takes one (`-R`); `[]` when unused",
+                "*.{fa,fasta,fna}",
+            ),
+            (
+                "fai",
+                "file",
+                "Index of the FASTA, staged beside it; `[]` when unused",
+                "*.fai",
+            ),
+            (
+                "dict",
+                "file",
+                "Sequence dictionary of the FASTA, staged beside it; `[]` when unused",
+                "*.dict",
+            ),
+        ]
+    )
     lines += [
         "  - extra_inputs:",
         "      type: file",
@@ -366,7 +473,10 @@ def meta_yml(model: Model, group: str) -> str:
     version_entries = [
         ("${task.process}", "The process the versions were collected from"),
         ("bammetrics", "The tool name"),
-        ("bammetrics --version | sed 's/^bammetrics //'", "The command used to generate the version of the tool"),
+        (
+            "bammetrics --version | sed 's/^bammetrics //'",
+            "The command used to generate the version of the tool",
+        ),
     ]
     for top in ("  versions_bammetrics:", "topics:\n  versions:"):
         lines.append(top)
@@ -374,29 +484,34 @@ def meta_yml(model: Model, group: str) -> str:
             lines.append(("    - - " if n == 0 else "      - ") + yaml_str(key) + ":")
             lines.append("          type: string")
             lines.append(f"          description: {yaml_str(desc)}")
-    lines += ['authors:', '  - "@nuin"', "maintainers:", '  - "@nuin"', ""]
+    lines += ["authors:", '  - "@nuin"', "maintainers:", '  - "@nuin"', ""]
     return "\n".join(lines)
 
 
 def environment_yml(model: Model) -> str:
-    return "\n".join([
-        header(model, "#"),
-        "# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json",
-        "channels:",
-        "  - conda-forge",
-        "  - bioconda",
-        "dependencies:",
-        f"  - bioconda::bammetrics={model.version}",
-        "",
-    ])
+    return "\n".join(
+        [
+            header(model, "#"),
+            "# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json",
+            "channels:",
+            "  - conda-forge",
+            "  - bioconda",
+            "dependencies:",
+            f"  - bioconda::bammetrics={model.version}",
+            "",
+        ]
+    )
 
 
 def data_file(name: str) -> str:
-    return "${System.getenv('BAMMETRICS_TEST_DATA') ?: projectDir + '/../../tests/data'}/" + name
+    return (
+        "${System.getenv('BAMMETRICS_TEST_DATA') ?: projectDir + '/../../tests/data'}/"
+        + name
+    )
 
 
 def file_expr(name: str, base: str) -> str:
-    return f"file(\"{base}/{name}\", checkIfExists: true)"
+    return f'file("{base}/{name}", checkIfExists: true)'
 
 
 def input_expr(names: list[str], base: str) -> str:
@@ -408,15 +523,29 @@ def test_file(model: Model, group: str) -> str:
     name = process_name(group)
     fx = FIXTURES[group]
     chain = group == "chain"
-    base = "${System.getenv('BAMMETRICS_TEST_DATA') ?: projectDir + '/../../tests/data'}"
-    extra = "[ " + ", ".join(file_expr(n, base) for n in fx["extra"]) + " ]" if fx["extra"] else "[]"
-    body = ["                input[0] = [", "                    [ id:'test' ],", f"                    {input_expr(fx['main'], base)}", "                ]",
-            f"                input[1] = '{fx['verb']}'"]
+    base = (
+        "${System.getenv('BAMMETRICS_TEST_DATA') ?: projectDir + '/../../tests/data'}"
+    )
+    extra = (
+        "[ " + ", ".join(file_expr(n, base) for n in fx["extra"]) + " ]"
+        if fx["extra"]
+        else "[]"
+    )
+    body = [
+        "                input[0] = [",
+        "                    [ id:'test' ],",
+        f"                    {input_expr(fx['main'], base)}",
+        "                ]",
+        f"                input[1] = '{fx['verb']}'",
+    ]
     n = 2
     if chain:
         body.append(f"                input[2] = '{fx['steps']}'")
         n = 3
-    body += [f"                input[{n}] = [[], [], [], []]", f"                input[{n + 1}] = {extra}"]
+    body += [
+        f"                input[{n}] = [[], [], [], []]",
+        f"                input[{n + 1}] = {extra}",
+    ]
     if chain:
         body.append(f"                input[{n + 2}] = []")
     when = "\n".join(body)
@@ -428,7 +557,7 @@ def test_file(model: Model, group: str) -> str:
                 ).match() }"""
 
     def test(title: str, options: str) -> str:
-        return f"""    test("{fx['verb']} - {title}") {{
+        return f"""    test("{fx["verb"]} - {title}") {{
 {options}
         when {{
             process {{
@@ -447,38 +576,42 @@ def test_file(model: Model, group: str) -> str:
     }}
 """
 
-    return "\n".join([
-        header(model, "//"),
-        "nextflow_process {",
-        "",
-        f'    name "Test Process {name}"',
-        '    script "../main.nf"',
-        f'    process "{name}"',
-        '    config "./nextflow.config"',
-        "",
-        '    tag "modules"',
-        '    tag "modules_bammetrics"',
-        '    tag "bammetrics"',
-        f'    tag "bammetrics/{module_name(group)}"',
-        "",
-        test("bam", ""),
-        test("stub", '        options "-stub"\n'),
-        "}",
-        "",
-    ])
+    return "\n".join(
+        [
+            header(model, "//"),
+            "nextflow_process {",
+            "",
+            f'    name "Test Process {name}"',
+            '    script "../main.nf"',
+            f'    process "{name}"',
+            '    config "./nextflow.config"',
+            "",
+            '    tag "modules"',
+            '    tag "modules_bammetrics"',
+            '    tag "bammetrics"',
+            f'    tag "bammetrics/{module_name(group)}"',
+            "",
+            test("bam", ""),
+            test("stub", '        options "-stub"\n'),
+            "}",
+            "",
+        ]
+    )
 
 
 def module_config(model: Model, group: str) -> str:
     args = FIXTURES[group]["args"]
-    return "\n".join([
-        header(model, "//"),
-        "process {",
-        f"    withName: '{process_name(group)}' {{",
-        f"        ext.args = {json.dumps(args)}",
-        "    }",
-        "}",
-        "",
-    ])
+    return "\n".join(
+        [
+            header(model, "//"),
+            "process {",
+            f"    withName: '{process_name(group)}' {{",
+            f"        ext.args = {json.dumps(args)}",
+            "    }",
+            "}",
+            "",
+        ]
+    )
 
 
 def pipeline(model: Model) -> tuple[str, str]:
@@ -487,9 +620,15 @@ def pipeline(model: Model) -> tuple[str, str]:
     for group in model.groups:
         fx = FIXTURES[group]
         name = process_name(group)
-        inc.append(f"include {{ {name} }} from '../../modules/bammetrics/bammetrics/{module_name(group)}/main.nf'")
+        inc.append(
+            f"include {{ {name} }} from '../../modules/bammetrics/bammetrics/{module_name(group)}/main.nf'"
+        )
         chain = group == "chain"
-        extra = "[ " + ", ".join(file_expr(n, base) for n in fx["extra"]) + " ]" if fx["extra"] else "[]"
+        extra = (
+            "[ " + ", ".join(file_expr(n, base) for n in fx["extra"]) + " ]"
+            if fx["extra"]
+            else "[]"
+        )
         args = [
             f"channel.of([ [ id:'{group}' ], {input_expr(fx['main'], base)} ])",
             f"'{fx['verb']}'",
@@ -500,18 +639,24 @@ def pipeline(model: Model) -> tuple[str, str]:
         if chain:
             args.append("[]")
         calls.append(f"    {name}(" + ", ".join(args) + ")")
-        conf += [f"    withName: '{name}' {{", f"        ext.args = {json.dumps(fx['args'])}", "    }"]
-    main = "\n".join([
-        header(model, "//"),
-        "// Calls every module once on a fixture: `nextflow run main.nf -stub`, or without -stub for a real run.",
-        "// BAMMETRICS_TEST_DATA names the tests/data directory of the BAMmetrics repository.",
-        *inc,
-        "",
-        "workflow {",
-        *calls,
-        "}",
-        "",
-    ])
+        conf += [
+            f"    withName: '{name}' {{",
+            f"        ext.args = {json.dumps(fx['args'])}",
+            "    }",
+        ]
+    main = "\n".join(
+        [
+            header(model, "//"),
+            "// Calls every module once on a fixture: `nextflow run main.nf -stub`, or without -stub for a real run.",
+            "// BAMMETRICS_TEST_DATA names the tests/data directory of the BAMmetrics repository.",
+            *inc,
+            "",
+            "workflow {",
+            *calls,
+            "}",
+            "",
+        ]
+    )
     config = "\n".join([header(model, "//"), "process {", *conf, "}", ""])
     return main, config
 
@@ -581,7 +726,9 @@ def generate(model: Model) -> dict[str, str]:
     files = {
         "nextflow/.nf-core.yml": header(model, "#") + "\n" + NF_CORE,
         "nextflow/nf-test.config": header(model, "//") + "\n" + ROOT_TEST_CONFIG,
-        "nextflow/tests/config/nf-test.config": header(model, "//") + "\n" + TESTS_CONFIG,
+        "nextflow/tests/config/nf-test.config": header(model, "//")
+        + "\n"
+        + TESTS_CONFIG,
     }
     for group in model.groups:
         d = f"{BASE}/{module_name(group)}"

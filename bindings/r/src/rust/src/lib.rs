@@ -28,8 +28,6 @@ use extendr_api::prelude::*;
 /// How long the R thread waits before it looks for an interrupt.
 const POLL: Duration = Duration::from_millis(50);
 
-// ---- JSON to R ------------------------------------------------------------
-
 fn real(text: &str) -> f64 {
     text.parse().unwrap_or(f64::NAN)
 }
@@ -292,8 +290,6 @@ fn reply_to_robj(reply: &Reply) -> Robj {
     out
 }
 
-// ---- R to JSON ------------------------------------------------------------
-
 fn quote(s: &str) -> String {
     Json::text(s).render_line()
 }
@@ -384,8 +380,6 @@ fn json_text(value: &Robj) -> std::result::Result<String, String> {
         Ok(format!("[{}]", items?.join(",")))
     }
 }
-
-// ---- jobs -----------------------------------------------------------------
 
 /// The value of a job's external pointer: a share of the job.
 struct Handle(ManuallyDrop<Arc<Job>>);
@@ -522,8 +516,6 @@ fn bm_wait_(job: ExternalPtr<Handle>, interruptible: bool) -> Robj {
     out.set_attrib("interrupted", seen).ok();
     out
 }
-
-// ---- helpers for the R code and the tests ---------------------------------
 
 /// An R value as JSON text; on a value with no JSON form, NA with
 /// attribute `error`.

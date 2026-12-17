@@ -51,7 +51,7 @@ public final class Bammetrics {
     private static final MethodHandle FREE = h("bm_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     /** Copies a reply out of native memory and frees it. */
-    private static Reply take(MemorySegment reply) throws Throwable {
+    private static Reply take(MemorySegment reply) {
         if (reply.equals(MemorySegment.NULL)) {
             throw new IllegalStateException("bammetrics returned a null reply");
         }
@@ -59,7 +59,11 @@ public final class Bammetrics {
         try {
             text = reply.reinterpret(Long.MAX_VALUE).getString(0);
         } finally {
-            FREE.invokeExact(reply);
+            try {
+                FREE.invokeExact(reply);
+            } catch (Throwable t) {
+                throw rethrow(t);
+            }
         }
         return Reply.parse(text);
     }

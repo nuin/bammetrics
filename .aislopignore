@@ -1,0 +1,2 @@
+# Standalone Go binding module (linted via `cd bindings/go && golangci-lint run`).
+bindings/go/

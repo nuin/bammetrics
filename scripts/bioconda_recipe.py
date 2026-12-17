@@ -6,6 +6,7 @@
 meta.yaml comes from packaging/bioconda/meta.yaml.in, build.sh is copied beside it.
 Exit 2 on a version or sha256 that is malformed.
 """
+
 import re
 import shutil
 import sys

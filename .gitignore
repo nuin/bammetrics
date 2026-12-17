@@ -14,3 +14,6 @@ tests/corpus/out/
 dist/
 tools/wrappers/miniwdl_local/build/
 tools/wrappers/miniwdl_local/*.egg-info/
+.aislop/baseline.json
+.aislop/history.jsonl
+.aislop/session.jsonl

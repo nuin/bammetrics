@@ -6,6 +6,7 @@
 Exit 2 when a target that is not skipped has no tarball line in SHA256SUMS.
 The formula declares the repository's licence: MIT or Apache-2.0.
 """
+
 import re
 import sys
 from pathlib import Path
@@ -23,7 +24,9 @@ def die(message):
 
 def read_sums(path, version):
     sums = {}
-    pattern = re.compile(rf"^([0-9a-f]{{64}})  bammetrics-{re.escape(version)}-(.+)\.tar\.gz$")
+    pattern = re.compile(
+        rf"^([0-9a-f]{{64}})  bammetrics-{re.escape(version)}-(.+)\.tar\.gz$"
+    )
     for line in Path(path).read_text().splitlines():
         match = pattern.match(line)
         if match:
@@ -50,13 +53,21 @@ def formula(version, sums, skip):
         # brew style allows url only inside on_arm and on_intel, so both get the universal file.
         out.append("  on_macos do")
         for name in ("on_arm", "on_intel"):
-            out += [f"    {name} do", block(MAC, sums, version, 6).rstrip("\n"), "    end"]
+            out += [
+                f"    {name} do",
+                block(MAC, sums, version, 6).rstrip("\n"),
+                "    end",
+            ]
         out += ["  end", ""]
     linux = [(n, t) for n, t in (("on_intel", INTEL), ("on_arm", ARM)) if t not in skip]
     if linux:
         out.append("  on_linux do")
         for name, target in linux:
-            out += [f"    {name} do", block(target, sums, version, 6).rstrip("\n"), "    end"]
+            out += [
+                f"    {name} do",
+                block(target, sums, version, 6).rstrip("\n"),
+                "    end",
+            ]
         out += ["  end", ""]
     out += [
         "  def install",

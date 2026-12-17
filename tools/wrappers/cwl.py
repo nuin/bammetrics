@@ -43,7 +43,11 @@ YAML_WORDS = {"true", "false", "null", "yes", "no", "on", "off", "y", "n", "~"}
 
 def scalar(value) -> str:
     """A YAML scalar: a plain word where one is safe, else a double-quoted JSON string."""
-    if isinstance(value, str) and PLAIN_WORD.match(value) and value.lower() not in YAML_WORDS:
+    if (
+        isinstance(value, str)
+        and PLAIN_WORD.match(value)
+        and value.lower() not in YAML_WORDS
+    ):
         return value
     return json.dumps(value, ensure_ascii=True)
 
@@ -54,7 +58,11 @@ def emit(obj, indent: int = 0) -> list[str]:
     lines: list[str] = []
     if isinstance(obj, dict):
         for key, value in obj.items():
-            if isinstance(value, list) and value and not any(isinstance(v, (dict, list)) for v in value):
+            if (
+                isinstance(value, list)
+                and value
+                and not any(isinstance(v, (dict, list)) for v in value)
+            ):
                 lines.append(f"{pad}{key}: [{', '.join(scalar(v) for v in value)}]")
             elif isinstance(value, (dict, list)) and value:
                 lines.append(f"{pad}{key}:")
@@ -86,7 +94,9 @@ def input_id(i) -> str:
     return i.id
 
 
-def array_of(items: str, flag: str, position: int, value_from: str | None = None) -> dict:
+def array_of(
+    items: str, flag: str, position: int, value_from: str | None = None
+) -> dict:
     binding: dict = {"prefix": flag, "position": position}
     if value_from:
         binding["valueFrom"] = value_from
@@ -124,20 +134,40 @@ def file_input(verb: Verb, i, source: str | None, model: Model) -> dict:
     if i.role == "prefix":
         if source is None:
             raise ValueError(f"cwl: {verb.name} has a prefix input and no source verb")
-        suffixes = [o.pattern.removeprefix("{prefix}") for o in model.verbs[source].outputs if "*" not in o.pattern]
+        suffixes = [
+            o.pattern.removeprefix("{prefix}")
+            for o in model.verbs[source].outputs
+            if "*" not in o.pattern
+        ]
         main = suffixes[0]
-        entry["doc"] = f"One of the files PREFIX{main} (the first file of the set; the others sit beside it)."
-        entry["secondaryFiles"] = [{"pattern": "^" + s, "required": False} for s in suffixes[1:]]
+        entry["doc"] = (
+            f"One of the files PREFIX{main} (the first file of the set; the others sit beside it)."
+        )
+        entry["secondaryFiles"] = [
+            {"pattern": "^" + s, "required": False} for s in suffixes[1:]
+        ]
         value = prefix_strip(main.replace(".", "\\\\."))
         binding_flag = "--input" if i.positional else i.flag
         if i.repeated:
-            entry["type"] = {"type": "array", "items": "File", "inputBinding": {"prefix": binding_flag, "position": POS_OPTS, "valueFrom": value}}
+            entry["type"] = {
+                "type": "array",
+                "items": "File",
+                "inputBinding": {
+                    "prefix": binding_flag,
+                    "position": POS_OPTS,
+                    "valueFrom": value,
+                },
+            }
             if not required:
                 entry["type"] = ["null", entry["type"]]
             entry["inputBinding"] = {"position": POS_OPTS}
         else:
             entry["type"] = "File" if required else "File?"
-            entry["inputBinding"] = {"prefix": binding_flag, "position": POS_OPTS, "valueFrom": value}
+            entry["inputBinding"] = {
+                "prefix": binding_flag,
+                "position": POS_OPTS,
+                "valueFrom": value,
+            }
         return entry
     plain = verb.name in PLAIN
     if (verb.name, i.id) in PAIRED:
@@ -150,12 +180,18 @@ def file_input(verb: Verb, i, source: str | None, model: Model) -> dict:
     position = POS_INPUT if i.positional else POS_OPTS
     flag_per_item = (not plain) and i.repeated and i.positional
     if i.positional and not flag_per_item:
-        entry["type"] = {"type": "array", "items": "File", "inputBinding": {"position": position}} if i.repeated else "File"
+        entry["type"] = (
+            {"type": "array", "items": "File", "inputBinding": {"position": position}}
+            if i.repeated
+            else "File"
+        )
         if not i.repeated:
             entry["inputBinding"] = {"position": position}
         return entry
     if i.repeated:
-        entry["type"] = array_of("File", "--input" if i.positional else i.flag, position)
+        entry["type"] = array_of(
+            "File", "--input" if i.positional else i.flag, position
+        )
         if not required:
             entry["type"] = ["null", entry["type"]]
         entry["inputBinding"] = {"position": position}
@@ -167,7 +203,11 @@ def file_input(verb: Verb, i, source: str | None, model: Model) -> dict:
 
 def settable(verb: Verb) -> list[Option]:
     """The options an input carries: a chain resumes by its `manifest` input, not by `--resume`."""
-    return [o for o in [*verb.options, *verb.shared] if not (verb.name == "chain" and o.id == "resume")]
+    return [
+        o
+        for o in [*verb.options, *verb.shared]
+        if not (verb.name == "chain" and o.id == "resume")
+    ]
 
 
 def inputs_of(model: Model, verb: Verb) -> dict:
@@ -181,8 +221,15 @@ def inputs_of(model: Model, verb: Verb) -> dict:
         if i is lead and "inputBinding" in entry:
             entry["inputBinding"]["position"] = POS_INPUT
         out[input_id(i)] = entry
-    out["prefix"] = {"type": "string", "doc": "the prefix of every file the tool writes"}
-    out["threads"] = {"type": "int", "default": 1, "doc": "cores for the tool (ResourceRequirement coresMin and --threads)"}
+    out["prefix"] = {
+        "type": "string",
+        "doc": "the prefix of every file the tool writes",
+    }
+    out["threads"] = {
+        "type": "int",
+        "default": 1,
+        "doc": "cores for the tool (ResourceRequirement coresMin and --threads)",
+    }
     if verb.reference and not any(i.role == "fasta" for i in verb.inputs):
         out["reference"] = {
             "type": "File" if verb.reference_required else "File?",
@@ -191,8 +238,14 @@ def inputs_of(model: Model, verb: Verb) -> dict:
             "doc": "the reference FASTA with its .fai (and .dict), passed as -R",
         }
     if verb.name == "chain":
-        out["steps"] = {"type": "string", "doc": "the steps of the chain as words (no option, no path): insert-size mark-duplicates"}
-        out["manifest"] = {"type": "File?", "doc": "an earlier run's manifest, staged as PREFIX.manifest.json with --resume; in a new task directory every step reruns, because the manifest names the earlier run's directory"}
+        out["steps"] = {
+            "type": "string",
+            "doc": "the steps of the chain as words (no option, no path): insert-size mark-duplicates",
+        }
+        out["manifest"] = {
+            "type": "File?",
+            "doc": "an earlier run's manifest, staged as PREFIX.manifest.json with --resume; in a new task directory every step reruns, because the manifest names the earlier run's directory",
+        }
     for o in settable(verb):
         out[o.id] = option_input(o, POS_OPTS)
     for o in verb.outputs:
@@ -210,7 +263,11 @@ def arguments_of(verb: Verb) -> list:
     args: list = []
 
     def add(value, position=POS_ARGS):
-        args.append({"position": position, "valueFrom": value} if not isinstance(value, dict) else {"position": position, **value})
+        args.append(
+            {"position": position, "valueFrom": value}
+            if not isinstance(value, dict)
+            else {"position": position, **value}
+        )
 
     positional = [i for i in verb.inputs if i.positional]
     if positional and verb.input_kind == "DIR":
@@ -228,20 +285,31 @@ def arguments_of(verb: Verb) -> list:
     for i in verb.inputs:
         if (verb.name, i.id) in PAIRED:
             add(
-                "${ var h = inputs." + i.id + " || []; if (h.length % 2 !== 0) { throw 'bammetrics " + verb.name + ": " + i.flag
+                "${ var h = inputs."
+                + i.id
+                + " || []; if (h.length % 2 !== 0) { throw 'bammetrics "
+                + verb.name
+                + ": "
+                + i.flag
                 + " takes baits and targets in pairs'; } var o = []; for (var k = 0; k < h.length; k += 2) {"
-                + " o.push(" + scalar(i.flag) + ", h[k].path, h[k + 1].path); } return o; }",
+                + " o.push("
+                + scalar(i.flag)
+                + ", h[k].path, h[k + 1].path); } return o; }",
                 POS_OPTS,
             )
     if verb.output_mode in ("prefix", "file", "dir"):
         add("-o")
-        add(f'$(inputs.prefix + {scalar(suffix) if verb.output_mode != "prefix" else scalar("")})')
+        add(
+            f"$(inputs.prefix + {scalar(suffix) if verb.output_mode != 'prefix' else scalar('')})"
+        )
     for o in verb.outputs:
         if o.flag and not o.optional:
             add(o.flag)
-            add(f'$(inputs.prefix + {scalar(o.pattern.removeprefix("{prefix}"))})')
+            add(f"$(inputs.prefix + {scalar(o.pattern.removeprefix('{prefix}'))})")
         elif o.flag:
-            add(f'$(inputs.want_{o.id} ? [{scalar(o.flag)}, inputs.prefix + {scalar(o.pattern.removeprefix("{prefix}"))}] : null)')
+            add(
+                f"$(inputs.want_{o.id} ? [{scalar(o.flag)}, inputs.prefix + {scalar(o.pattern.removeprefix('{prefix}'))}] : null)"
+            )
     if verb.name == "chain":
         add('$(inputs.manifest ? "--resume" : null)')
     return args
@@ -260,13 +328,26 @@ def outputs_of(verb: Verb) -> dict:
         if verb.output_mode == "stdout":
             out[name] = {"type": "stdout"}
         elif suffix.endswith(".d"):
-            out[name] = {"type": "Directory", "outputBinding": {"glob": f"$(inputs.prefix + {scalar(suffix)})"}}
+            out[name] = {
+                "type": "Directory",
+                "outputBinding": {"glob": f"$(inputs.prefix + {scalar(suffix)})"},
+            }
         else:
-            optional = o.optional or o.absent_ok or (verb.name == "chain" and o.kind == "manifest")
-            out[name] = {"type": "File?" if optional else "File", "outputBinding": {"glob": f"$(inputs.prefix + {scalar(suffix)})"}}
+            optional = (
+                o.optional
+                or o.absent_ok
+                or (verb.name == "chain" and o.kind == "manifest")
+            )
+            out[name] = {
+                "type": "File?" if optional else "File",
+                "outputBinding": {"glob": f"$(inputs.prefix + {scalar(suffix)})"},
+            }
     if verb.output_mode == "prefix":
         pattern = ".*" if verb.name == "chain" else "*"
-        out["files"] = {"type": "File[]", "outputBinding": {"glob": f"$(inputs.prefix + {scalar(pattern)})"}}
+        out["files"] = {
+            "type": "File[]",
+            "outputBinding": {"glob": f"$(inputs.prefix + {scalar(pattern)})"},
+        }
     return out
 
 
@@ -285,9 +366,20 @@ def tool(model: Model, verb: Verb) -> str:
     listing: list = []
     positional = [i for i in verb.inputs if i.positional]
     if positional and verb.input_kind == "DIR":
-        listing.append({"entryname": "in_dir", "entry": f'$({{class: "Directory", basename: "in_dir", listing: inputs.{positional[0].id}}})'})
+        listing.append(
+            {
+                "entryname": "in_dir",
+                "entry": f'$({{class: "Directory", basename: "in_dir", listing: inputs.{positional[0].id}}})',
+            }
+        )
     if verb.name == "chain":
-        listing.append({"entryname": '$(inputs.prefix + ".manifest.json")', "entry": "$(inputs.manifest)", "writable": True})
+        listing.append(
+            {
+                "entryname": '$(inputs.prefix + ".manifest.json")',
+                "entry": "$(inputs.manifest)",
+                "writable": True,
+            }
+        )
     if listing:
         requirements["InitialWorkDirRequirement"] = {"listing": listing}
     doc: dict = {
@@ -295,9 +387,15 @@ def tool(model: Model, verb: Verb) -> str:
         "class": "CommandLineTool",
         "label": f"bammetrics {verb.name}",
         "doc": text_of(verb.summary),
-        "baseCommand": ["sh", "-c", GATE, "bammetrics", verb.name] if gated else ["bammetrics", verb.name],
+        "baseCommand": ["sh", "-c", GATE, "bammetrics", verb.name]
+        if gated
+        else ["bammetrics", verb.name],
         "requirements": requirements,
-        "hints": {"DockerRequirement": {"dockerPull": f"quay.io/biocontainers/bammetrics:{model.version}--hdfd78af_0"}},
+        "hints": {
+            "DockerRequirement": {
+                "dockerPull": f"quay.io/biocontainers/bammetrics:{model.version}--hdfd78af_0"
+            }
+        },
         "successCodes": codes,
         "arguments": arguments_of(verb),
         "inputs": inputs_of(model, verb),
@@ -305,11 +403,15 @@ def tool(model: Model, verb: Verb) -> str:
     }
     if verb.output_mode == "stdout":
         main = [o for o in verb.outputs if not o.flag][0]
-        doc["stdout"] = f'$(inputs.prefix + {scalar(main.pattern.removeprefix("{prefix}"))})'
+        doc["stdout"] = (
+            f"$(inputs.prefix + {scalar(main.pattern.removeprefix('{prefix}'))})"
+        )
     lines = ["#!/usr/bin/env cwl-runner", header(model, "#")]
     lines += emit(doc)
     return "\n".join(lines) + "\n"
 
 
 def generate(model: Model) -> dict[str, str]:
-    return {f"{BASE}/{name}.cwl": tool(model, verb) for name, verb in model.verbs.items()}
+    return {
+        f"{BASE}/{name}.cwl": tool(model, verb) for name, verb in model.verbs.items()
+    }
