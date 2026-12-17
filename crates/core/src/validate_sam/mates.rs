@@ -22,6 +22,14 @@
 //! met there is a pair whose ends were filed under different references,
 //! checked then. The iterator loads the next reference as it hands out the
 //! last entry of one, before the validator sees that entry.
+//!
+//! A bin of 9 names in a table of 64 slots or more is a tree in Java, whose
+//! order [`JavaHashMap`] does not model. The maps take such a name anyway
+//! (`put_unordered`): which names wait, which pairs meet and which checks
+//! fail do not depend on the order, so a `SUMMARY` histogram and a run with
+//! no pair error stay Picard's. Once a map has held a tree bin, a line the
+//! report would write from the sweep, or a crash there, is
+//! [`Failure::TreeBin`].
 
 #[cfg(test)]
 mod tests;
@@ -52,8 +60,10 @@ const MAX_UTF: usize = 65535;
 const MAX_OPEN_FILES: usize = 64;
 
 /// The validator's sentence when a pending-mate map would hold a tree bin.
-pub const TREE_BIN: &str = "the pending mates fill a HashMap bin past 8 names; Picard 3.5.0 \
-                            iterates it as a tree, whose order bammetrics does not model";
+pub const TREE_BIN: &str = "the pending mates fill a HashMap bin past 8 names, which Picard \
+                            3.5.0 iterates as a tree; the VERBOSE lines of unmatched pairs \
+                            follow that order, which bammetrics does not model (MODE=SUMMARY \
+                            counts them)";
 
 impl From<TreeBin> for Failure {
     fn from(_: TreeBin) -> Self {
@@ -352,7 +362,7 @@ impl<'d> PairMap<'d> {
     ) -> Result<(), Failure> {
         match self {
             PairMap::InMemory(map) => {
-                map.put(name.into(), info)?;
+                map.put_unordered(name.into(), info);
                 Ok(())
             }
             PairMap::Coordinate(map) => map.put(mate_ref_index, name, info),
@@ -362,10 +372,13 @@ impl<'d> PairMap<'d> {
     /// `validateUnmatchedPairs`: pairs met in the coordinate map's walk, then
     /// one `MATE_NOT_FOUND` per name left, in `HashMap` order.
     pub fn sweep(self, report: &mut Report) -> Result<Option<Stop>, Failure> {
-        let left = match self {
-            PairMap::InMemory(map) => map,
+        let (left, guessed) = match self {
+            PairMap::InMemory(map) => {
+                let guessed = map.left_model();
+                (map, guessed)
+            }
             PairMap::Coordinate(map) => match map.sweep(report)? {
-                Swept::Left(left) => left,
+                Swept::Left(left, guessed) => (left, guessed),
                 Swept::Stopped(stop) => return Ok(Some(stop)),
             },
         };
@@ -373,7 +386,7 @@ impl<'d> PairMap<'d> {
             let error =
                 ValidationError::new(Type::MATE_NOT_FOUND, "Mate not found for paired read")
                     .named(name.to_vec());
-            if let Some(stop) = report.add(error)? {
+            if let Some(stop) = add_in_order(report, error, guessed)? {
                 return Ok(Some(stop));
             }
         }
@@ -381,8 +394,23 @@ impl<'d> PairMap<'d> {
     }
 }
 
+/// [`Report::add`] of an error the sweep finds in map order: a line the
+/// report would write from a map whose order is `guessed` is a
+/// [`Failure::TreeBin`].
+fn add_in_order(
+    report: &mut Report,
+    error: ValidationError,
+    guessed: bool,
+) -> Result<Option<Stop>, Failure> {
+    if guessed && report.writes(error.kind) {
+        return Err(Failure::TreeBin);
+    }
+    Ok(report.add(error)?)
+}
+
 enum Swept {
-    Left(Names),
+    /// The names left, and whether their order is a guess.
+    Left(Names, bool),
     Stopped(Stop),
 }
 
@@ -499,12 +527,16 @@ impl<'d> Cspi<'d> {
             let (name, info) = PairEndInfo::decode(&mut input)
                 .map_err(|_| crash("Error reading PairInfo from disk"))?;
             if self.ram.contains_key(&name) {
+                // Which duplicate comes first follows the map's order.
+                if self.ram.left_model() {
+                    return Err(Failure::TreeBin);
+                }
                 return Err(Failure::Crash(crash(format!(
                     "Value was put into PairInfoMap more than once.  {index}: {}",
                     super::rules::latin1(&name)
                 ))));
             }
-            self.ram.put(name, info)?;
+            self.ram.put_unordered(name, info);
         }
         drop(input);
         self.dir.remove(&file.path);
@@ -524,7 +556,7 @@ impl<'d> Cspi<'d> {
                     super::rules::latin1(name)
                 ))));
             }
-            self.ram.put(name.into(), info)?;
+            self.ram.put_unordered(name.into(), info);
             return Ok(());
         }
         self.append(index, name, &info)?;
@@ -544,6 +576,9 @@ impl<'d> Cspi<'d> {
     ) -> Result<Entries, Failure> {
         for index in indices.by_ref() {
             if !std::mem::replace(spill_check, true) {
+                if self.ram.left_model() {
+                    return Err(Failure::TreeBin);
+                }
                 return Err(Failure::Crash(crash("Error spilling PairInfo to disk")));
             }
             self.ensure_loaded(index)?;
@@ -569,19 +604,21 @@ impl<'d> Cspi<'d> {
             if current.is_empty() {
                 current = self.advance(&mut indices, &mut spill_check)?;
             }
+            let guessed = self.ram.left_model() || fresh.left_model();
             match fresh.remove(&*name) {
                 Some(stored) => {
                     for error in validate_mates(&stored, &info, &name) {
-                        if let Some(stop) = report.add(error)? {
+                        if let Some(stop) = add_in_order(report, error, guessed)? {
                             return Ok(Swept::Stopped(stop));
                         }
                     }
                 }
                 None => {
-                    fresh.put(name, info)?;
+                    fresh.put_unordered(name, info);
                 }
             }
         }
-        Ok(Swept::Left(fresh))
+        let guessed = self.ram.left_model() || fresh.left_model();
+        Ok(Swept::Left(fresh, guessed))
     }
 }

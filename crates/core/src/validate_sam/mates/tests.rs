@@ -422,3 +422,53 @@ fn spilled_entries_round_trip() {
     let long = PairEndInfo::from_parts(1, 0, 1, 0, 1, &vec![b'M'; MAX_UTF + 1], None, 0);
     assert!(!long.encodable(b"r"));
 }
+
+/// Eleven names of one Java hash code ("Aa" and "BB" pairs): the eleventh
+/// waiting end makes a tree bin in a table of 64 slots.
+fn colliding_names() -> Vec<String> {
+    (0..11u32)
+        .map(|i| {
+            (0..4)
+                .map(|bit| if i >> bit & 1 == 1 { "BB" } else { "Aa" })
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn tree_bin_counts_in_summary() {
+    for header in [UNSORTED, COORDINATE] {
+        let scratch = Scratch::new("tree_bin_summary");
+        let records = colliding_names()
+            .iter()
+            .map(|n| end(n, P1, 0, 100, 0, 200))
+            .collect();
+        let (status, out) = validate(&scratch, header, records, &["MODE=SUMMARY"]);
+        assert_eq!(status, 3, "{out}");
+        assert!(out.contains("ERROR:MATE_NOT_FOUND\t11\n"), "{out}");
+    }
+}
+
+#[test]
+fn tree_bin_refuses_verbose_lines() {
+    let scratch = Scratch::new("tree_bin_verbose");
+    let records = colliding_names()
+        .iter()
+        .map(|n| end(n, P1, 0, 100, 0, 200))
+        .collect();
+    let (status, out) = validate(&scratch, UNSORTED, records, &[]);
+    assert_eq!(status, 1, "{out}");
+    assert!(out.is_empty(), "{out}");
+}
+
+#[test]
+fn tree_bin_with_every_mate_found() {
+    for header in [UNSORTED, COORDINATE] {
+        let scratch = Scratch::new("tree_bin_found");
+        let names = colliding_names();
+        let mut records: Vec<Fields> = names.iter().map(|n| end(n, P1, 0, 100, 0, 200)).collect();
+        records.extend(names.iter().map(|n| end(n, P2, 0, 200, 0, 100)));
+        let (status, out) = validate(&scratch, header, records, &[]);
+        assert_eq!((status, out.as_str()), (0, "No errors found\n"));
+    }
+}

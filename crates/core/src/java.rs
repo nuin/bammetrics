@@ -293,6 +293,32 @@ mod tests {
         assert_eq!(map.put(same[10].as_bytes()), Ok(()));
     }
 
+    #[test]
+    fn unordered_put_goes_on_past_a_tree_bin() {
+        let same: Vec<Box<[u8]>> = (0..11)
+            .map(|i: u32| {
+                (0..4)
+                    .map(|bit| if i >> bit & 1 == 1 { "BB" } else { "Aa" })
+                    .collect::<String>()
+                    .into_bytes()
+                    .into_boxed_slice()
+            })
+            .collect();
+        let mut map: JavaHashMap<Box<[u8]>, u32> = JavaHashMap::new();
+        for (i, name) in same[..10].iter().enumerate() {
+            assert_eq!(map.put_unordered(name.clone(), i as u32), None);
+        }
+        assert!(!map.left_model());
+        assert_eq!(map.capacity(), 64);
+        assert_eq!(map.put_unordered(same[10].clone(), 10), None);
+        assert!(map.left_model());
+        // `treeifyBin` keeps a table of 64 slots.
+        assert_eq!(map.capacity(), 64);
+        assert_eq!(map.len(), 11);
+        assert_eq!(map.remove(&*same[10]), Some(10));
+        assert!(map.left_model());
+    }
+
     /// Each expectation is the `keySet()` order a JVM (OpenJDK 27) printed
     /// for a `HashMap` filled in the given order.
     #[test]

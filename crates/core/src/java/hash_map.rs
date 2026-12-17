@@ -10,7 +10,10 @@
 //! size passes three quarters of it, and `treeifyBin` doubles a table under
 //! 64 slots when a `put` appends the ninth entry of a bin; `clear` keeps
 //! it. At 64 slots and more that bin turns into a red-black tree, whose
-//! order this model does not follow: `put` returns [`TreeBin`] instead.
+//! order this model does not follow: `put` returns [`TreeBin`] instead, and
+//! `put_unordered` inserts the entry as a list bin would hold it and marks the
+//! map [`JavaHashMap::left_model`], so a caller whose output does not depend
+//! on the order can go on.
 //! Each operation is O(1) but a resize, which recounts the bins.
 
 use std::borrow::Borrow;
@@ -77,6 +80,8 @@ pub struct JavaHashMap<K, V> {
     /// Entries per bucket at `capacity`.
     bins: Vec<u32>,
     next_seq: u64,
+    /// A `put_unordered` made a bin Java holds as a tree.
+    left_model: bool,
 }
 
 impl<K: Eq + Hash + JavaHash, V> Default for JavaHashMap<K, V> {
@@ -100,6 +105,7 @@ impl<K: Eq + Hash + JavaHash, V> JavaHashMap<K, V> {
             capacity: 0,
             bins: Vec::new(),
             next_seq: 0,
+            left_model: false,
         }
     }
 
@@ -148,6 +154,25 @@ impl<K: Eq + Hash + JavaHash, V> JavaHashMap<K, V> {
 
     /// `put`: a key already there keeps its place and takes the value.
     pub fn put(&mut self, key: K, value: V) -> Result<Option<V>, TreeBin> {
+        self.insert(key, value, false)
+    }
+
+    /// `put` that goes on past a tree bin: `treeifyBin` at 64 slots or more
+    /// keeps the table, so the entry joins its bin with no resize, and from
+    /// then on [`JavaHashMap::order`] may differ from Java's.
+    pub fn put_unordered(&mut self, key: K, value: V) -> Option<V> {
+        match self.insert(key, value, true) {
+            Ok(old) => old,
+            Err(TreeBin) => unreachable!("an unordered put never refuses"),
+        }
+    }
+
+    /// Whether a `put_unordered` made a tree bin, so the order is a guess.
+    pub fn left_model(&self) -> bool {
+        self.left_model
+    }
+
+    fn insert(&mut self, key: K, value: V, unordered: bool) -> Result<Option<V>, TreeBin> {
         if let Some(slot) = self.entries.get_mut(&key) {
             return Ok(Some(std::mem::replace(&mut slot.value, value)));
         }
@@ -158,14 +183,18 @@ impl<K: Eq + Hash + JavaHash, V> JavaHashMap<K, V> {
         let bucket = self.bucket(hash);
         // `putVal` calls `treeifyBin` when it appends to a bin of 8 or more.
         let full = self.bins[bucket] >= TREEIFY_THRESHOLD;
-        if full && self.capacity >= MIN_TREEIFY_CAPACITY {
-            return Err(TreeBin);
+        let tree = full && self.capacity >= MIN_TREEIFY_CAPACITY;
+        if tree {
+            if !unordered {
+                return Err(TreeBin);
+            }
+            self.left_model = true;
         }
         let seq = self.next_seq;
         self.next_seq += 1;
         self.entries.insert(key, Slot { seq, hash, value });
         self.bins[bucket] += 1;
-        if full {
+        if full && !tree {
             self.resize(self.capacity * 2);
         }
         // `threshold`: `(int) (capacity * 0.75f)`.
