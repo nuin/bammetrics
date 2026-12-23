@@ -675,6 +675,49 @@ in `TMP_DIR`) and the duplicate groups are read back one at a time.
 All three metrics files are equal from `## METRICS CLASS` on. The wall time stays near
 Picard's: the read pass and the base-by-base group comparison dominate, not the sort.
 
+## Picard sweep (HG002 exome, 1.7.0)
+
+`benches/picard_sweep.py` runs each tool once through Picard 3.5.0 and once through the
+BAMmetrics Picard face with the same arguments, under `/usr/bin/time -l`, on the GIAB
+HG002 exome BAM against hs37d5. Picard runs hold the Picard queue lock. The
+CollectHsMetrics targets are the merged runs of depth 20 or more at MAPQ 20, since GIAB
+publishes no bait list for this BAM. Metrics files are compared from the first
+`## METRICS CLASS` or `## HISTOGRAM` line, BAMs as the SHA-256 of
+`samtools view --no-PG`, standard output byte for byte; charts are skipped.
+
+| tool | Picard wall | BAMmetrics wall | speed-up | Picard RSS | BAMmetrics RSS | files equal |
+|---|---:|---:|---:|---:|---:|---:|
+| CollectQualityYieldMetrics | 156.5 s | 31.6 s | 4.95x | 625 MiB | 11 MiB | 2 of 2 |
+| CollectAlignmentSummaryMetrics | 361.2 s | 155.7 s | 2.32x | 1,111 MiB | 248 MiB | 2 of 2 |
+| CollectInsertSizeMetrics | 130.9 s | 18.2 s | 7.19x | 1,090 MiB | 13 MiB | 2 of 2 |
+| QualityScoreDistribution | 148.2 s | 53.9 s | 2.75x | 840 MiB | 11 MiB | 2 of 2 |
+| MeanQualityByCycle | 126.8 s | 29.9 s | 4.23x | 699 MiB | 11 MiB | 2 of 2 |
+| CollectBaseDistributionByCycle | 167.7 s | 35.3 s | 4.75x | 870 MiB | 11 MiB | 2 of 2 |
+| CollectGcBiasMetrics | 201.1 s | 74.1 s | 2.71x | 3,791 MiB | 1,474 MiB | 3 of 3 |
+| CollectMultipleMetrics | 505.0 s | 151.7 s | 3.33x | 1,040 MiB | 312 MiB | 6 of 6 |
+| CollectDuplicateMetrics | 108.7 s | 21.7 s | 5.01x | 621 MiB | 11 MiB | 2 of 2 |
+| EstimateLibraryComplexity | 329.6 s | 366.1 s | 0.90x | 9,836 MiB | 1,276 MiB | 2 of 2 |
+| CollectWgsMetrics | 1,062.2 s | 382.6 s | 2.78x | 1,300 MiB | 305 MiB | 2 of 2 |
+| CollectRawWgsMetrics | 1,150.8 s | 379.4 s | 3.03x | 1,358 MiB | 280 MiB | 2 of 2 |
+| CollectHsMetrics | 1,064.0 s | 93.0 s | 11.44x | 7,277 MiB | 1,564 MiB | 2 of 2 |
+| CollectSequencingArtifactMetrics | 690.9 s | 152.6 s | 4.53x | 1,841 MiB | 930 MiB | 6 of 6 |
+| CollectOxoGMetrics | 888.2 s | 310.6 s | 2.86x | 1,426 MiB | 272 MiB | 2 of 2 |
+| MarkDuplicates | 1,181.5 s | 289.1 s | 4.09x | 15,174 MiB | 765 MiB | 3 of 3 |
+| SortSam | 1,487.8 s | 419.8 s | 3.54x | 6,496 MiB | 382 MiB | 2 of 2 |
+| ValidateSamFile | 252.1 s | 491.8 s | 0.51x | 1,164 MiB | 46 MiB | 2 of 2 |
+| CheckDuplicateMarking | 565.5 s | 150.9 s | 3.75x | 6,766 MiB | 113 MiB | 2 of 2 |
+| BuildBamIndex | 112.2 s | 10.9 s | 10.33x | 966 MiB | 13 MiB | 2 of 2 |
+| BamIndexStats | 1.0 s | 0.0 s | 99.00x | 143 MiB | 7 MiB | 1 of 1 |
+| CollectSamErrorMetrics | 55,602.8 s | 50,889.1 s | 1.09x | 955 MiB | 257 MiB | 27 of 27 |
+
+Every file of all 22 tools is equal, and every exit code matches (CheckDuplicateMarking
+exits 1 on both sides: the BAM holds records whose duplicate flags disagree). BAMmetrics
+is faster on 19 of the 21 timed tools, from 1.09x (CollectSamErrorMetrics, 15.4 h
+against 14.1 h) to 11.44x (CollectHsMetrics); BamIndexStats reads only the `.bai` and is
+left out of that count. EstimateLibraryComplexity (0.90x) and ValidateSamFile (0.51x)
+are slower, at 1,276 against 9,836 MiB and 46 against 1,165 MiB peak RSS.
+Rerun one tool with `--only TOOL` after deleting its row from `results.jsonl`.
+
 ## Memory gate
 
 `make memgate` runs each row of `benches/memgate.toml` under `/usr/bin/time -l` and fails
@@ -1745,4 +1788,5 @@ make bench-bam   # target/bench/bench.bam, about 10 minutes (Python simulation, 
 make bench       # release build, then benches/bench.py: table on stdout, target/bench/results.json
 make bench-wgs   # target/bench_wgs on first use, then benches/wgs_bench.py: the coverage table, target/bench_wgs/results.json
 make memgate     # benches/memgate.py on the fixture rows of benches/memgate.toml; TIER=scale for the real data
+uv run --no-project python benches/picard_sweep.py --slow   # the Picard sweep; ~/data/bammetrics-scale/exome in, sweep-1.7.0/results.jsonl out
 ```
