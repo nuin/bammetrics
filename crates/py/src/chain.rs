@@ -448,7 +448,7 @@ fn run_object(py: Python<'_>, done: &Finished) -> PyResult<Py<Run>> {
 /// code is its tool's, not a failed step: the Run holds the code.
 fn run_call(py: Python<'_>, argv: Vec<String>) -> PyResult<Py<PyAny>> {
     let done = py
-        .detach(move || crate::fresh_thread::run(move || run_argv(&argv)))
+        .detach(move || crate::fresh_thread::run(move || run_argv(&argv)))?
         .map_err(|e| verbs::verb_error(&e))?;
     if let Some(text) = &done.plan {
         return Ok(PyString::new(py, text).into_any().unbind());
