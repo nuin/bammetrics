@@ -84,22 +84,45 @@ data.
 
 At 1.7.0:
 
-- 121 of 121 Picard 3.5.0 tools are registered; a test diffs the list against
-  `picard` itself.
+- 121 of 121 Picard 3.5.0 tools are registered. `picard -h` lists 121
+  programs; that list is committed as a fixture
+  (`tests/data/picard_3_5_0_programs.txt`), a Rust test requires every name in
+  it to be a registered tool, and the concordance run fails when the installed
+  `picard` lists another set.
 - A differential fuzzer ran 5,000 commands of 10 BAM-writing tools on 500
   seeded random BAMs: 3,844 equal outputs, 1,156 where both tools failed, 0
-  mismatches.
-- A golden suite holds 1,601 recorded command forms, byte for byte.
+  mismatches. That run did not compare why both failed. The fuzzer now records
+  each side's error and a reason; at 500 commands (50 BAMs, seed 1) it gave 369
+  equal outputs, 131 where both failed and 0 mismatches, and all 131 failed for
+  the same reason on both sides (57 a record whose read group is not in the
+  header, 31 a `MINIMUM_DISTANCE` too small for a clipped record, 30 a read
+  length that differs from its quality length, 12 two first-of-pair records of
+  one name, 1 UMIs of differing lengths).
+- A golden suite holds 1,601 recorded command forms, byte for byte; 29 of
+  them need a bwa-aligned corpus and run only when it is present.
+- 1,082 golden command forms run through the C library give the same exit
+  code, output and files as the command-line tool.
 - Each tool has an oracle tier: 68 tools at tier A (equal files), 42 at B
   (equal records in a recompressed BAM or VCF), 6 at C (equal after seeded
   sampling), 5 at D (no public input to compare; best effort) and 15 at E
-  (no Picard counterpart).
+  (no Picard counterpart). A test recounts these from the README tool table.
 
 ## 4. Performance
 
 Table 1 compares wall time and peak resident memory on the GIAB HG002 exome
-[ref] against hs37d5, one run per tool, on [machine, cores, memory, thread
-settings]. The command is `benches/picard_sweep.py --slow`.
+[ref] against hs37d5, one run per tool, on a Mac Studio (Apple M1 Ultra, 20
+cores, 64 GB), Picard with the JVM's default heap and BAMmetrics with its
+default threads. Table 1 comes from one run of `benches/picard_sweep.py
+--slow` on 2026-12-17 (docs/benchmarks.md, "Picard sweep (HG002 exome,
+1.7.0)"). Earlier single runs on the same machine and BAM differ: the
+MarkDuplicates section of docs/benchmarks.md has Picard at 1,364 s and
+11,256 MiB and BAMmetrics at 303 s, where Table 1 has 1,181.6 s, 15,174 MiB
+and 289.1 s. The earlier BAMmetrics figure is 0.18.0-era code, measured
+while a concordance test ran on the same machine. The Picard figures are one
+run each with the default 16 GiB heap: a JVM's peak resident memory follows
+when its collector runs, up to the heap limit, and wall time follows the
+machine's other load, which neither Picard run recorded. The speed-ups are of
+one run each and carry that spread.
 
 Table 1. Picard 3.5.0 and BAMmetrics 1.7.0 on the HG002 exome. All files
 equal for all 22 tools.
