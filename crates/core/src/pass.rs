@@ -859,21 +859,13 @@ impl Accumulator for Fanout {
             .iter()
             .map(|worker| worker.as_ref().ok().map(|w| Arc::clone(&w.failed_at)))
             .collect();
-        let mut results: Vec<Result<ToolOutput>> = self
+        // Every thread is joined before a panic carries on, so a collector
+        // that panicked on the records it took never hides the failure
+        // that stopped the read.
+        let joined: Vec<Result<thread::Result<Result<ToolOutput>>>> = self
             .workers
             .into_iter()
-            .map(|worker| {
-                let worker = worker?;
-                if !isolate {
-                    return worker.finish();
-                }
-                worker.join().unwrap_or_else(|panic| {
-                    Err(Error::Metric(format!(
-                        "the collector stopped: {}",
-                        panic_text(panic.as_ref())
-                    )))
-                })
-            })
+            .map(|worker| worker.map(Worker::join))
             .collect();
         // Without isolation the run fails with the collector that failed on
         // the earliest record, the first in collector order on a tie:
@@ -887,6 +879,19 @@ impl Accumulator for Fanout {
                 (n != u64::MAX).then_some((n, i))
             })
             .min();
+        let mut results: Vec<Result<ToolOutput>> = Vec::with_capacity(joined.len());
+        for result in joined {
+            results.push(match result {
+                Err(e) => Err(e),
+                Ok(Ok(result)) => result,
+                Ok(Err(panic)) if isolate => Err(Error::Metric(format!(
+                    "the collector stopped: {}",
+                    panic_text(panic.as_ref())
+                ))),
+                Ok(Err(panic)) if first.is_none() => std::panic::resume_unwind(panic),
+                Ok(Err(panic)) => Err(Error::Metric(panic_text(panic.as_ref()))),
+            });
+        }
         match first {
             Some((_, i)) if !isolate => match results.swap_remove(i) {
                 Err(e) => Err(e),
