@@ -9,7 +9,6 @@
 //! fail bound at least as strict as the warn bound.
 
 use std::fmt;
-use std::fs;
 use std::path::Path;
 
 use bammetrics_core::glossary;
@@ -258,6 +257,10 @@ pub struct Preset {
     pub rules: Vec<Rule>,
 }
 
+/// The most bytes of a preset file: 1 MiB. The longest shipped preset
+/// holds under 4 KB.
+pub const FILE_CAP: u64 = 1 << 20;
+
 impl Preset {
     /// A shipped preset by name.
     pub fn builtin(name: &str) -> Option<Result<Self>> {
@@ -267,12 +270,16 @@ impl Preset {
             .map(|(_, text)| Self::parse(text, "built-in"))
     }
 
-    /// The preset file at `path`.
+    /// The preset file at `path`: a regular file of at most
+    /// [`FILE_CAP`] bytes, opened without blocking.
     pub fn load(path: &Path) -> Result<Self> {
-        let text = fs::read_to_string(path).map_err(|source| Error::Input {
-            path: path.to_path_buf(),
-            source,
-        })?;
+        let text =
+            bammetrics_core::text_input::read_regular_capped(path, FILE_CAP).map_err(|source| {
+                Error::Input {
+                    path: path.to_path_buf(),
+                    source,
+                }
+            })?;
         Self::parse(&text, &path.display().to_string())
     }
 

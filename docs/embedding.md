@@ -53,12 +53,16 @@ The listing carries the table in `exit_codes`; [docs/cli.md](cli.md) holds the f
 | 0 | Done | success | success |
 | 1 | Input unreadable or tool failed | fail, retry only on out-of-memory codes the engine sets | fail |
 | 2 | Usage error, nothing ran | fail, never retry | fail |
+| 3 | `ValidateSamFile` found errors and no warning | fail | fail |
+| 4 | A tile failed (`ExtractIlluminaBarcodes`, `CollectHiSeqXPfFailMetrics`) | fail | fail |
 | 10 | `--fail-on` reached | wrappers accept it as a result unless a `fail_on` input is set | `returnCodes: [0, 10, 11]` unless gated |
 | 11 | Verdict incomplete | same as 10 | same as 10 |
 | 100 | `CheckTerminatorBlock` found a `DEFECTIVE` file end | fail | fail |
+| 101 | `LiftOverHaplotypeMap`: a SNP did not lift | fail | fail |
 | 129 | Interrupted by SIGHUP; partial outputs removed | fail, the engine killed the task | fail |
 | 130 | Interrupted by SIGINT; partial outputs removed | fail, the engine killed the task | fail |
 | 143 | Interrupted by SIGTERM; partial outputs removed | fail, the engine killed the task | fail |
+| 255 | `ValidateSamFile` ended where Picard throws | fail | fail |
 
 A shell reports a signal as 128 plus its number (129, 130, 143). A parent that reads the raw
 wait status, such as Python's `subprocess`, sees the signal itself: -1, -2, -15.
@@ -173,7 +177,7 @@ A call whose exit code is an answer keeps `ok: true`: `qc` and a chain's `qc` st
 | Threads outside the call (ER2) | Seven kinds of worker thread do not read the cancel flag of their call: the CRAM dispatcher and decoders, the CRAM writer's encoders, the compression pool of `SplitSamByLibrary` and `SplitSamByNumberOfReads`, the MD5 workers of `doctor -R`, the writer thread of `BedToIntervalList` and the threads of `FifoBuffer`. A cancel during their work takes effect at the next check on the call's own thread. The first four take the call's `log` sink, so a note or a panic message of theirs lands in that call's `log`. The `BedToIntervalList` writer and `FifoBuffer` take neither; neither writes a note except `FifoBuffer`, which the library refuses |
 | Header (ER7) | Include `bammetrics.h`; it is committed. Link `libbammetrics` |
 | Libraries (ER8) | musl static for x86_64 and aarch64; macOS universal static and dynamic; glibc 2.17 shared and static for x86_64 and aarch64 (E7, `make embed-gnu`) |
-| Locks (ER9) | A chain with a manifest takes the prefix lock as the command does, so two calls on one prefix fail with exit 2. Give concurrent calls distinct prefixes in a directory that exists. `crates/embed/tests/concurrent.rs` runs 8 chains and a cancelled ninth together |
+| Locks (ER9) | A chain with a manifest or a file named from its prefix, and `qc`, take the prefix lock as the command does, so two calls on one prefix fail with exit 2. Give concurrent calls distinct prefixes in a directory that exists. `crates/embed/tests/concurrent.rs` runs 8 chains and a cancelled ninth together |
 | No PDF | The library is built without the `pdf` feature. `qc --report pdf` and `report --pdf` return the `usage` reply of a binary without it |
 | Crashes | A panic is `internal` with its message and no line on standard error. An out-of-memory kill or a `SIGKILL` ends the host. Use the command when the job must survive that |
 

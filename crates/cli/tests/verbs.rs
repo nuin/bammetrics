@@ -403,3 +403,42 @@ fn a_font_collection_is_refused_with_the_way_out() {
     }
     fs::remove_dir_all(&dir).expect("clean up");
 }
+
+/// `-o missing/../DIR/FILE` names an input once `missing` is made: `check`
+/// and `report` refuse it before they write, and make no directory.
+#[test]
+fn check_and_report_refuse_a_dot_dot_behind_a_missing_directory() {
+    let dir = fresh_dir("dotdot");
+    let data = dir.join("NA12878");
+    fs::create_dir_all(&data).expect("scratch directory");
+    let metrics = data.join("NA12878.insert_size_metrics");
+    fs::copy(
+        root()
+            .join(PICARD)
+            .join("NA12878/NA12878.insert_size_metrics"),
+        &metrics,
+    )
+    .expect("copy");
+    let before = fs::read(&metrics).expect("read");
+    let data_text = data.to_str().expect("utf-8");
+    let through = format!("{}/missing/../NA12878.insert_size_metrics", data_text);
+    let run = bammetrics(&["check", data_text, "-o", &through]);
+    assert_eq!(code(&run), 2, "{}", stderr(&run));
+    assert!(
+        stderr(&run).contains("does not exist, so the .. behind it names no directory"),
+        "{}",
+        stderr(&run)
+    );
+    assert_eq!(fs::read(&metrics).expect("read"), before);
+    assert!(!data.join("missing").exists());
+    let out = format!("{}/missing/..", data_text);
+    let run = bammetrics(&["report", data_text, "-o", &out]);
+    assert_eq!(code(&run), 2, "{}", stderr(&run));
+    assert!(
+        stderr(&run).contains("does not exist, so the .. behind it names no directory"),
+        "{}",
+        stderr(&run)
+    );
+    assert!(!data.join("missing").exists());
+    fs::remove_dir_all(&dir).expect("clean up");
+}

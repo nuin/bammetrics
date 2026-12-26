@@ -198,6 +198,8 @@ pub struct Chain {
     /// `PREFIX.manifest.json`, written by a run that resumes, keeps a
     /// stream or ends in `qc`.
     pub manifest: Option<PathBuf>,
+    /// The lines [`super::Spec::notes`] holds, printed before the run.
+    pub notes: Vec<String>,
     /// Every planned file with the label of its step.
     pub(crate) outputs: Outputs,
     /// Every file the chain reads: no step may write one.
@@ -1053,6 +1055,7 @@ fn tool_step(
         .and_then(|()| verb.check_inputs(&draft.parsed, &argv))
         .map_err(|e| draft.error(e))?;
     let mut inv = tool.parse(&argv).map_err(|e| draft.core(verb, &e))?;
+    crate::verbs::refuse_reserved_exit_codes(verb.name, &inv).map_err(|e| draft.error(e))?;
     inv.threads = cx.threads;
     match role {
         Role::Transform => stage::check_stage_options(tool, &inv),
@@ -1614,6 +1617,7 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
         kept,
         qc,
         manifest,
+        notes: spec.notes.clone(),
         outputs,
         inputs,
     })

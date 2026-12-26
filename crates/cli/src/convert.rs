@@ -13,7 +13,6 @@
 //! refused with that reason after its first four bytes. Neither goes to
 //! standard output when it is a terminal.
 
-use std::fs;
 use std::io::{IsTerminal as _, Read};
 use std::path::{Path, PathBuf};
 
@@ -64,6 +63,10 @@ pub struct ConvertArgs {
     pub sample: Option<String>,
 }
 
+/// The most bytes of a text input: 1 GiB, the largest metrics file
+/// `convert` holds in memory whole. Standard input is capped as well.
+pub const TEXT_CAP: u64 = 1 << 30;
+
 /// What `convert` read: text, or the bytes of a Parquet file.
 enum Input {
     Text(String),
@@ -83,13 +86,15 @@ fn read_input(path: &Path) -> std::result::Result<Input, VerbError> {
     let mut reader: Box<dyn Read> = if stdin {
         Box::new(std::io::stdin().lock())
     } else {
-        Box::new(fs::File::open(path).map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                VerbError::input(VERB, format!("{} not found", path.display()))
-            } else {
-                failed(e)
-            }
-        })?)
+        Box::new(
+            bammetrics_core::text_input::open_regular(path).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    VerbError::input(VERB, format!("{} not found", path.display()))
+                } else {
+                    failed(e)
+                }
+            })?,
+        )
     };
     let mut bytes = Vec::new();
     (&mut reader)
@@ -119,7 +124,16 @@ fn read_input(path: &Path) -> std::result::Result<Input, VerbError> {
         )
         .hint("convert reads Picard text, the JSON of --format json and Parquet"));
     }
-    reader.read_to_end(&mut bytes).map_err(failed)?;
+    reader
+        .take(TEXT_CAP.saturating_sub(bytes.len() as u64) + 1)
+        .read_to_end(&mut bytes)
+        .map_err(failed)?;
+    if bytes.len() as u64 > TEXT_CAP {
+        return Err(VerbError::input(
+            VERB,
+            format!("{name}: a text file over {TEXT_CAP} bytes is not read"),
+        ));
+    }
     String::from_utf8(bytes).map(Input::Text).map_err(|_| {
         failed(std::io::Error::new(
             std::io::ErrorKind::InvalidData,

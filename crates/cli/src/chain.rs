@@ -43,7 +43,7 @@ mod claims;
 mod describe;
 mod keep;
 pub mod keywords;
-mod lock;
+pub(crate) mod lock;
 mod planfile;
 mod planner;
 mod prepare;
@@ -125,6 +125,9 @@ pub struct Spec {
     pub reads: Vec<String>,
     /// `--resume`: skip the steps `PREFIX.manifest.json` proves done.
     pub resume: bool,
+    /// Lines printed before the run unless `--quiet`: what a recipe set
+    /// that the command line did not.
+    pub notes: Vec<String>,
 }
 
 /// One step as asked for: its verb and its own arguments.
@@ -167,28 +170,13 @@ pub const PLAN_FILE_CAP: u64 = 1 << 20;
 /// The report holds every table in memory at once.
 pub const REPORT_FILE_CAP: u64 = 64 << 20;
 
-/// The text of the file at `path`, read whole, when it holds at most `cap`
-/// bytes. A longer file is a [`std::io::ErrorKind::FileTooLarge`] error
-/// after `cap + 1` bytes, so no file a user names is read without a bound.
-/// The length is not asked first: a pipe has none.
+/// The text of the regular file at `path`, read whole, when it holds at
+/// most `cap` bytes ([`bammetrics_core::text_input::read_regular_capped`]):
+/// a FIFO, a device or a directory is refused before a byte is read, and a
+/// longer file is a [`std::io::ErrorKind::FileTooLarge`] error after
+/// `cap + 1` bytes, so no file a user names is read without a bound.
 pub(crate) fn read_capped(path: &std::path::Path, cap: u64) -> std::io::Result<String> {
-    use std::io::{Error, ErrorKind, Read as _};
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)?
-        .take(cap.saturating_add(1))
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > cap {
-        let size = if cap >= 1 << 20 {
-            format!("{} MiB", cap >> 20)
-        } else {
-            format!("{cap} bytes")
-        };
-        return Err(Error::new(
-            ErrorKind::FileTooLarge,
-            format!("larger than {size}"),
-        ));
-    }
-    String::from_utf8(bytes).map_err(|e| Error::new(ErrorKind::InvalidData, e.utf8_error()))
+    bammetrics_core::text_input::read_regular_capped(path, cap)
 }
 
 /// True when the arguments of `plan` describe a chain: they hold a `+`

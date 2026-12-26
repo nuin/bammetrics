@@ -3317,6 +3317,7 @@ pub fn normalize(text: &str, out: &str) -> String {
     // the fingerprints of files whose `INPUT=` and `OUTPUT=` lines name
     // `OUT`, so their size and hash follow the path's length.
     let mut chain_manifest = false;
+    let mut output_print = false;
     // The `tools --format json` listing carries the build's version, git
     // commit and cargo features, which differ by commit and by build.
     let listing = text.contains("\"schema\": \"bammetrics.tools/1\"");
@@ -3363,6 +3364,13 @@ pub fn normalize(text: &str, out: &str) -> String {
             chain_manifest = true;
         }
         let trimmed = line.trim_start();
+        // The fingerprint of a file a qc run wrote (manifest 1): its size
+        // and hash hold the output directory and the date.
+        if trimmed == "\"print\": {" {
+            output_print = true;
+        } else if output_print && trimmed.starts_with('}') {
+            output_print = false;
+        }
         let volatile = [
             "directory",
             "started",
@@ -3372,7 +3380,10 @@ pub fn normalize(text: &str, out: &str) -> String {
             "options_hash",
         ]
         .into_iter()
-        .find(|key| chain_manifest && trimmed.starts_with(&format!("\"{key}\": ")));
+        .find(|key| {
+            (chain_manifest || (output_print && matches!(*key, "size" | "edges_hash")))
+                && trimmed.starts_with(&format!("\"{key}\": "))
+        });
         if let Some(key) = volatile {
             let indent = &line[..line.len() - trimmed.len()];
             let comma = if trimmed.ends_with(',') { "," } else { "" };

@@ -1467,8 +1467,12 @@ The rules, applied to each word in turn (`crates/cli/src/chain/bare.rs`):
 - A bare word after `merge-sam-files`, `gather-bam-files` or `jumping-library` that is
   no verb is a further input of that step (`merge-sam-files second.bam`), and so is its
   `--input`, in the middle and in last place.
-- A word that names a verb is a step, so a `write` path that is also a verb name is
-  written `./NAME`.
+- The first bare word after `write` is its path, even a verb name (`write sort-sam`
+  writes the BAM `sort-sam`); only `qc` follows a `write` without a path. A step after a
+  `write` without a path needs `+`.
+- After `merge-sam-files`, `gather-bam-files` or `jumping-library`, a verb name that is
+  also a file in the working directory, and a near miss of a verb that is no file, exit 2
+  with `a further input named like a verb is written ./NAME`.
 
 A command line in the new form (a bare word started a step, or it has no `+` and no
 `--plan`) gets its errors in its own terms, each exit 2 before the first read:
@@ -1622,9 +1626,12 @@ strategy = "ConstantMemory"
   recipe, in place of the recipe's value. `STEP` is a verb or its Picard class, `option`
   any spelling of the step's option. A recipe without such a step, or a step without such
   an option, is a usage error with the closest name.
-- Any word `STEP.option=value` whose two parts are plain words is an override, so a
-  misspelled step gets the closest step of the recipe (`recipe prep has no step
-  mark-dups`, `did you mean mark-duplicates?`). A `STEP.option` word without `=` whose
+- With a recipe named, a word `STEP.option=value` whose two parts are plain words is an
+  override when it is no option's value (`--sample NA12878.rep=1` is the sample) and
+  `STEP` is a step of the recipe, any verb (`recipe prep has no step gc-bias`) or close
+  to a step of the recipe, so a misspelled step gets the closest step (`recipe prep has
+  no step mark-dups`, `did you mean mark-duplicates?`). Any other such word stays an
+  argument. A `STEP.option` word without `=` whose
   step names a verb exits 2 with `needs =VALUE`. An error in a step an override set names
   the word beside the recipe line (`recipe prep:21 with sort-sam.sort-order=a=b`).
 - A recipe gives the steps: a step on the command line beside `--recipe` exits 2, and so
@@ -1634,7 +1641,14 @@ strategy = "ConstantMemory"
   sets its options; a second `qc` after such a recipe exits 2.
 - A user recipe is a file the chain reads, and so is the config file: a step that would
   write either exits 2 (`is an input; writing it would destroy it`).
-- `STEP.option=value` without a recipe exits 2.
+- A recipe's `[chain]` table may set `output-prefix`, `tmp-dir`, `also` and the other
+  chain keys but `resume`: a recipe that sets `resume` exits 2 (`resume: a recipe cannot
+  set it`), since only the command line decides to skip steps. A prefix or temporary
+  directory the recipe sets and the command line keeps prints a line before the run
+  (`recipe NAME sets the output prefix out/r`), and so does a user recipe that replaces
+  a shipped one (`recipe prep: FILE replaces the shipped recipe of that name`); `-q`
+  drops them.
+- `STEP.option=value` whose `STEP` is a verb, without a recipe, exits 2.
 - `bammetrics recipes` lists a user recipe that cannot be read as `NAME  (yours) not
   usable: REASON` and goes on with the rest. A user file that is not a regular file is
   not listed. A user recipe named like a verb (`sort-sam`) is listed with `bammetrics
@@ -1705,7 +1719,9 @@ time and exit code. Then one record per step:
 
 Then `kept`: each kept stream with its transform's id and its BAM's fingerprint.
 
-`--resume` skips a step when the record under its id has the same verb and hash, ended
+`--resume` skips a step when the record under its id has the same verb and hash, reads
+the same stream behind the same transforms in the same order (`upstream`; a transform
+added, removed or reordered prints `runs: the transforms in front of it changed`), ended
 `ok`, read files with the same fingerprints, and every file it wrote is there with its
 fingerprint; and when every transform in front of it is skipped too. A tap in front of
 the changed step is not upstream of it, so it stays skipped. The qc step and a step that
@@ -1750,10 +1766,11 @@ Fingerprints. The source and the reference are fingerprinted before the first re
 each output as soon as the run wrote it. A source replaced while a run reads it therefore
 shows as changed to the next `--resume`, which reruns every step.
 
-One run per prefix. A chain that writes a manifest holds an advisory lock (`flock`) on
-`PREFIX.manifest.json.lock` from before its first read to its end, and removes the file
-then (on SIGINT, SIGTERM and SIGHUP too). A second run on the same prefix exits 2 before
-it reads: `another chain is writing out/s.manifest.json (it holds
+One run per prefix. A chain that writes a manifest or names a file from its prefix, and
+every `qc` run, holds an advisory lock (`flock`) on `PREFIX.manifest.json.lock` from
+before its first read to its end, and removes the file then (on SIGINT, SIGTERM and
+SIGHUP too). A second run on the same prefix, chain or `qc`, exits 2 before it reads:
+`another run is writing out/s.manifest.json (it holds
 out/s.manifest.json.lock): one run per output prefix`. A lock file a killed run left is
 no lock: `flock` ends with the process.
 

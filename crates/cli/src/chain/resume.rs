@@ -5,7 +5,8 @@
 //! of that argv with the tool version, the formats, the sample and the
 //! source's validation stringency, and the fingerprints of the files it
 //! reads by name. A step is skipped when the record of the run before
-//! under its id has the same verb and hash, ended `ok`, read files with the
+//! under its id has the same verb and hash, reads the same stream behind
+//! the same transforms in the same order, ended `ok`, read files with the
 //! same fingerprints, and every file it wrote is still there with its
 //! fingerprint, and when every transform in front of it is skipped too.
 //! A step that writes standard output and the qc step always run. A
@@ -274,6 +275,9 @@ pub enum Why {
     NoRecord,
     /// Its verb, options, formats or the tool version changed.
     Options,
+    /// The stream it reads or the transforms in front of it changed: one
+    /// was added, removed or reordered.
+    Stream,
     /// It did not end `ok` in the run before.
     Status(String),
     /// A file it reads changed.
@@ -296,6 +300,7 @@ impl Why {
             Why::Run => "runs".to_owned(),
             Why::NoRecord => "runs: the manifest has no record of it".to_owned(),
             Why::Options => "runs: its options changed".to_owned(),
+            Why::Stream => "runs: the transforms in front of it changed".to_owned(),
             Why::Status(status) => format!("runs: it ended {status} in the run before"),
             Why::Input(path) => format!("runs: {} changed", path.display()),
             Why::Output(path) => format!("runs: {} is missing or changed", path.display()),
@@ -413,6 +418,9 @@ fn stale(chain: &Chain, index: usize, key: &Key, previous: &ChainManifest) -> Op
     };
     if old.verb != step.verb || old.options_hash != key.options_hash {
         return Some(Why::Options);
+    }
+    if old.upstream != key.upstream || old.reads != step.reads {
+        return Some(Why::Stream);
     }
     if old.status != StepStatus::Ok.name() {
         return Some(Why::Status(old.status.clone()));

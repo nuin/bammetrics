@@ -330,6 +330,49 @@ fn chain_exit_carries_status() {
     assert!(!summary(&dir.join("n")).exists());
 }
 
+/// An `EXIT_CODE_*` value that is one of bammetrics' own codes (2, 10, 11,
+/// above 128) is refused on the verb and the chain with exit 2 and no
+/// file; the Picard face takes it, as Picard does.
+#[test]
+fn a_reserved_exit_code_is_refused_off_the_picard_face() {
+    let dir = fresh_dir("reserved");
+    for code in ["2", "10", "11", "130", "-1"] {
+        let verb = bammetrics(&[
+            "check-fingerprint",
+            P1,
+            "-G",
+            PEOPLE,
+            "-H",
+            MAP,
+            "--exit-code-when-no-valid-checks",
+            code,
+            "-o",
+            &path(&dir.join("v")),
+        ]);
+        assert_eq!(verb.status.code(), Some(2), "{code}: {}", stderr(&verb));
+        assert!(
+            stderr(&verb).contains("is bammetrics' own"),
+            "{}",
+            stderr(&verb)
+        );
+        let mut steps = TAP.to_vec();
+        steps.extend_from_slice(&["--exit-code-when-no-valid-checks", code]);
+        let out = chain(P1, &dir.join("c"), &steps);
+        assert_eq!(out.status.code(), Some(2), "{code}: {}", stderr(&out));
+        assert!(files(&dir).is_empty(), "{:?}", files(&dir));
+    }
+    let face = bammetrics(&[
+        "CheckFingerprint",
+        &format!("I={P1}"),
+        &format!("G={PEOPLE}"),
+        &format!("H={MAP}"),
+        "EXPECTED_SAMPLE_ALIAS=P0",
+        "EXIT_CODE_WHEN_NO_VALID_CHECKS=10",
+        &format!("O={}", path(&dir.join("f"))),
+    ]);
+    assert_eq!(face.status.code(), Some(10), "{}", stderr(&face));
+}
+
 /// A rerun with `--resume` skips the tap and keeps its exit code: the
 /// manifest records it per step, so a no-valid-checks run still exits 2.
 #[test]

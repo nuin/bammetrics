@@ -826,12 +826,14 @@ fn stamp(outcomes: &mut [Option<StepOutcome>]) {
 fn run_steps(mut chain: Chain, made: &mut MadeDirs) -> Result<Outcome, VerbError> {
     super::planner::check_space(&chain)?;
     check_writable(&chain, made)?;
-    // One run per manifest, from before the read to the end.
-    let _lock = chain
-        .manifest
-        .as_deref()
-        .map(PrefixLock::take)
-        .transpose()?;
+    // One run per prefix, from before the read to the end: a chain that
+    // writes a manifest, or a file named from its prefix.
+    let lock_of = chain.manifest.clone().or_else(|| {
+        chain
+            .prefix_used
+            .then(|| crate::qc::manifest_path(&chain.prefix))
+    });
+    let _lock = lock_of.as_deref().map(PrefixLock::take).transpose()?;
     let manifested = chain.manifest.is_some();
     // A chain that writes no manifest fingerprints nothing: it reads what
     // it read before this wave.
@@ -1080,6 +1082,9 @@ pub fn summary(outcome: &Outcome) -> Vec<String> {
 /// step's command under `--verbose`, each step's notes unless `--quiet`.
 pub fn notes_before(chain: &Chain) -> Vec<String> {
     let mut lines = Vec::new();
+    if !chain.quiet {
+        lines.extend(chain.notes.iter().cloned());
+    }
     if chain.prefix_used && !chain.quiet {
         let from = match chain.prefix_origin {
             PrefixOrigin::Option | PrefixOrigin::Directory => None,

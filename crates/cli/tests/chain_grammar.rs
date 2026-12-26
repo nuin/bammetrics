@@ -381,6 +381,133 @@ fn a_recipe_is_its_chain() {
     );
 }
 
+/// A user recipe never sets `resume`; the prefix or temporary directory it
+/// sets, and its shadowing of a shipped recipe, print a note before the run.
+#[test]
+fn a_user_recipe_says_what_it_sets() {
+    let config = config_dir("recipe-notes", None);
+    let recipes = config.join("bammetrics/recipes");
+    fs::create_dir_all(&recipes).expect("recipes");
+    let out = fresh_dir("recipe-notes-out");
+    let tmp = fresh_dir("recipe-notes-tmp");
+    fs::write(
+        recipes.join("resumes.toml"),
+        "[recipe]\ndescription = \"x\"\n\n[chain]\nresume = true\n\n[[step]]\nverb = \"insert-size\"\n",
+    )
+    .expect("recipe");
+    let stderr = usage_error(&run_with(&["resumes", SOURCE], &config, None));
+    assert!(
+        stderr.contains("resume: a recipe cannot set it"),
+        "{stderr}"
+    );
+    fs::write(
+        recipes.join("qc-only.toml"),
+        format!(
+            "[recipe]\ndescription = \"mine\"\n\n[chain]\noutput-prefix = \"{}\"\ntmp-dir = \"{}\"\n\n[[step]]\nverb = \"insert-size\"\n",
+            out.join("r").display(),
+            tmp.display()
+        ),
+    )
+    .expect("recipe");
+    let output = run_with(&["qc-only", SOURCE], &config, None);
+    let stderr = ok(&output);
+    for line in [
+        "replaces the shipped recipe of that name",
+        &format!(
+            "recipe qc-only sets the output prefix {}",
+            out.join("r").display()
+        ),
+        &format!(
+            "recipe qc-only sets the temporary directory {}",
+            tmp.display()
+        ),
+    ] {
+        assert!(stderr.contains(line), "{line}: {stderr}");
+    }
+    assert_eq!(names(&out), ["r.insert_size_metrics"]);
+    // -o on the command line replaces the recipe's prefix: no note of it.
+    let other = fresh_dir("recipe-notes-other");
+    let stderr = ok(&run_with(
+        &[
+            "qc-only",
+            SOURCE,
+            "-o",
+            &other.join("s").display().to_string(),
+        ],
+        &config,
+        None,
+    ));
+    assert!(!stderr.contains("sets the output prefix"), "{stderr}");
+}
+
+/// `write sort-sam` writes the BAM `sort-sam`; after `merge-sam-files` a
+/// verb name that is also a file exits 2 and names `./sort-sam`.
+#[test]
+fn a_verb_name_as_a_path() {
+    let dir = fresh_dir("verb-path");
+    let source = root().join(SOURCE).display().to_string();
+    let run_in = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_bammetrics"))
+            .args(args)
+            .current_dir(&dir)
+            .env("XDG_CONFIG_HOME", &dir)
+            .env_remove("BAMMETRICS_REFERENCE")
+            .output()
+            .expect("run bammetrics")
+    };
+    ok(&run_in(&[
+        "chain",
+        &source,
+        "write",
+        "sort-sam",
+        "insert-size",
+        "-o",
+        "s",
+    ]));
+    assert_eq!(names(&dir), ["s.insert_size_metrics", "sort-sam"]);
+    let stderr = usage_error(&run_in(&[
+        "chain",
+        &source,
+        "merge-sam-files",
+        "sort-sam",
+        "-o",
+        "m.bam",
+    ]));
+    assert!(
+        stderr.contains("sort-sam names a step and a file")
+            && stderr.contains("written ./sort-sam"),
+        "{stderr}"
+    );
+}
+
+/// A value with a dot and an `=` after an option is the option's value,
+/// never an override; an override still sets the recipe's step.
+#[test]
+fn an_option_value_is_no_override() {
+    let config = config_dir("override-value", None);
+    let out = fresh_dir("override-value-out");
+    let prefix = out.join("s").display().to_string();
+    ok(&run_with(
+        &[
+            "qc-only",
+            SOURCE,
+            "-o",
+            &prefix,
+            "--sample",
+            "NA12878.rep=1",
+            "--format",
+            "picard,json",
+            "insert-size.minimum-pct=0.2",
+        ],
+        &config,
+        None,
+    ));
+    let json = fs::read_to_string(out.join("s.insert_size_metrics.json")).expect("json");
+    assert!(json.contains("NA12878.rep=1"), "{json}");
+    let text = fs::read_to_string(out.join("s.insert_size_metrics")).expect("metrics");
+    assert!(text.contains("MINIMUM_PCT=0.2"), "{text}");
+}
+
 /// The downsample recipe asks for its probability, then writes the BAM
 /// the same chain by hand writes.
 #[test]
@@ -502,6 +629,60 @@ fn a_fifo_config_or_recipe_is_refused_without_a_wait() {
     fs::remove_file(dir.join("config.toml")).expect("remove");
     let listed = String::from_utf8(run_with(&["recipes"], &config, None).stdout).expect("text");
     assert!(!listed.contains("pipe"), "{listed}");
+}
+
+/// A plan file, a preset file and a `convert` input that are FIFOs are
+/// refused without a wait; an oversized plan file and preset are refused
+/// after the cap.
+#[test]
+fn a_fifo_or_oversized_settings_file_is_refused_without_a_wait() {
+    let dir = fresh_dir("fifo-settings");
+    let pipe = dir.join("pipe.toml");
+    let status = Command::new("mkfifo").arg(&pipe).status().expect("mkfifo");
+    assert!(status.success());
+    let pipe = pipe.display().to_string();
+    let finished = |args: &[&str]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_bammetrics"))
+            .args(args)
+            .current_dir(root())
+            .env("XDG_CONFIG_HOME", &dir)
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("spawn");
+        let started = std::time::Instant::now();
+        loop {
+            if let Some(status) = child.try_wait().expect("wait") {
+                let mut stderr = String::new();
+                std::io::Read::read_to_string(child.stderr.as_mut().expect("stderr"), &mut stderr)
+                    .expect("read");
+                return (status.code(), stderr);
+            }
+            if started.elapsed() > std::time::Duration::from_secs(20) {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("{args:?} waits on a FIFO");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    };
+    let (code, stderr) = finished(&["chain", SOURCE, "--plan", &pipe]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert!(stderr.contains("not a regular file"), "{stderr}");
+    let (code, stderr) = finished(&["convert", &pipe]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert!(stderr.contains("not a regular file"), "{stderr}");
+    let (code, stderr) = finished(&["check", "tests/data/picard", "--preset", &pipe]);
+    assert_ne!(code, Some(0), "{stderr}");
+    // Over the cap: a plan file over 1 MiB, a preset over 1 MiB.
+    let big = dir.join("big.toml");
+    fs::write(&big, vec![b'#'; (1 << 20) + 10]).expect("big");
+    let big = big.display().to_string();
+    let (code, stderr) = finished(&["chain", SOURCE, "--plan", &big]);
+    assert_eq!(code, Some(2), "{stderr}");
+    assert!(stderr.contains("larger than 1 MiB"), "{stderr}");
+    let (code, stderr) = finished(&["check", "tests/data/picard", "--preset", &big]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert!(stderr.contains("larger than 1 MiB"), "{stderr}");
 }
 
 /// One broken user recipe is listed with its reason; the rest still are.
