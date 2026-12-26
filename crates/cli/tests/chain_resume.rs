@@ -423,3 +423,95 @@ fn a_step_that_failed_reruns() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// `chain MARKDUP -o PREFIX --resume` with `extra` and `steps` after it.
+fn resume_chain(prefix: &Path, steps: &[&str], extra: &[&str]) -> Vec<String> {
+    let mut args: Vec<String> = vec![
+        "chain".to_owned(),
+        MARKDUP.to_owned(),
+        "-o".to_owned(),
+        prefix.display().to_string(),
+        "--resume".to_owned(),
+    ];
+    args.extend(extra.iter().map(|a| (*a).to_owned()));
+    args.extend(steps.iter().map(|a| (*a).to_owned()));
+    args
+}
+
+const MARK: [&str; 4] = [
+    "+",
+    "mark-duplicates",
+    "--program-group-command-line",
+    "pinned",
+];
+const SORT: [&str; 4] = ["+", "sort-sam", "-SO", "coordinate"];
+const TAP: [&str; 2] = ["+", "insert-size"];
+
+/// A transform taken out from in front of a step reruns that step: its
+/// stream holds other records though its id and options are the same.
+#[test]
+fn a_removed_transform_reruns_the_steps_behind_it() {
+    let dir = fresh_dir("removed");
+    let prefix = dir.join("s");
+    run(&resume_chain(
+        &prefix,
+        &[&MARK[..], &SORT, &TAP].concat(),
+        &[],
+    ));
+    let steps = [&SORT[..], &TAP].concat();
+    let plan = run(&resume_chain(&prefix, &steps, &["--dry-run"]));
+    let text = String::from_utf8_lossy(&plan.stdout);
+    for line in [
+        "resume     step 1 sort-sam: runs: the transforms in front of it changed",
+        "resume     step 2 insert-size: runs: the transforms in front of it changed",
+    ] {
+        assert!(text.contains(line), "{text}");
+    }
+    run(&resume_chain(&prefix, &steps, &[]));
+    let fresh = dir.join("fresh/s");
+    run(&resume_chain(&fresh, &steps, &[]));
+    let name = |p: &Path| PathBuf::from(format!("{}.insert_size_metrics", p.display()));
+    assert_eq!(body(&name(&prefix)), body(&name(&fresh)));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A transform added in front of a step reruns that step.
+#[test]
+fn an_added_transform_reruns_the_steps_behind_it() {
+    let dir = fresh_dir("added");
+    let prefix = dir.join("s");
+    run(&resume_chain(&prefix, &[&SORT[..], &TAP].concat(), &[]));
+    let plan = run(&resume_chain(
+        &prefix,
+        &[&MARK[..], &SORT, &TAP].concat(),
+        &["--dry-run"],
+    ));
+    let text = String::from_utf8_lossy(&plan.stdout);
+    assert!(
+        text.contains("resume     step 2 sort-sam: runs: the transforms in front of it changed"),
+        "{text}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Two transforms swapped: each has other transforms in front, so both
+/// rerun.
+#[test]
+fn reordered_transforms_rerun() {
+    let dir = fresh_dir("reordered");
+    let prefix = dir.join("s");
+    run(&resume_chain(&prefix, &[&MARK[..], &SORT].concat(), &[]));
+    let plan = run(&resume_chain(
+        &prefix,
+        &[&SORT[..], &MARK].concat(),
+        &["--dry-run"],
+    ));
+    let text = String::from_utf8_lossy(&plan.stdout);
+    for line in [
+        "resume     step 1 sort-sam: runs: the transforms in front of it changed",
+        "resume     step 2 mark-duplicates: runs: the transforms in front of it changed",
+    ] {
+        assert!(text.contains(line), "{text}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

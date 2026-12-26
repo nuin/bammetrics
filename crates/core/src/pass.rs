@@ -717,6 +717,9 @@ impl<A: Accumulator> Slot<A> {
 /// finishes there too.
 pub(crate) struct Worker<A: Accumulator> {
     sender: SyncSender<Batch>,
+    /// The number of the record the accumulator failed on, counted from
+    /// 0; `u64::MAX` while it has not failed.
+    failed_at: Arc<AtomicU64>,
     handle: JoinHandle<Result<A::Output>>,
 }
 
@@ -728,17 +731,37 @@ where
     pub(crate) fn spawn(accumulator: A) -> Self {
         let (sender, batches) = mpsc::sync_channel::<Batch>(QUEUED_BATCHES);
         let (flag, sink) = (cancel::current(), log::current());
+        let failed_at = Arc::new(AtomicU64::new(u64::MAX));
+        let seen = Arc::clone(&failed_at);
         let handle = thread::spawn(move || {
             let _call = (cancel::enter(flag), log::enter(sink));
             let mut slot = Slot::Running(accumulator);
+            let mut records = 0u64;
             for batch in batches {
                 for record in batch.iter() {
+                    if let Slot::Failed(_) = slot {
+                        break;
+                    }
                     slot.accept(record);
+                    if let Slot::Failed(_) = slot {
+                        seen.store(records, Ordering::Release);
+                    }
+                    records += 1;
                 }
             }
             slot.finish()
         });
-        Self { sender, handle }
+        Self {
+            sender,
+            failed_at,
+            handle,
+        }
+    }
+
+    /// The number of the record the accumulator failed on, if it failed
+    /// on one.
+    fn failed_at(&self) -> Option<u64> {
+        Some(self.failed_at.load(Ordering::Acquire)).filter(|&n| n != u64::MAX)
     }
 
     pub(crate) fn send(&self, batch: &Batch) {
@@ -815,27 +838,67 @@ impl Accumulator for Fanout {
         Ok(())
     }
 
+    /// Without isolation the pass stops once a collector failed on a
+    /// record: the run fails with that error, so the rest of the input is
+    /// not read.
+    fn done(&self) -> bool {
+        !self.isolate
+            && self
+                .workers
+                .iter()
+                .any(|worker| worker.as_ref().is_ok_and(|w| w.failed_at().is_some()))
+    }
+
     fn finish(mut self) -> Result<Vec<Result<ToolOutput>>> {
         if !self.batch.is_empty() {
             self.flush();
         }
         let isolate = self.isolate;
-        Ok(self
+        let marks: Vec<Option<Arc<AtomicU64>>> = self
+            .workers
+            .iter()
+            .map(|worker| worker.as_ref().ok().map(|w| Arc::clone(&w.failed_at)))
+            .collect();
+        // Every thread is joined before a panic carries on, so a collector
+        // that panicked on the records it took never hides the failure
+        // that stopped the read.
+        let joined: Vec<Result<thread::Result<Result<ToolOutput>>>> = self
             .workers
             .into_iter()
-            .map(|worker| {
-                let worker = worker?;
-                if !isolate {
-                    return worker.finish();
-                }
-                worker.join().unwrap_or_else(|panic| {
-                    Err(Error::Metric(format!(
-                        "the collector stopped: {}",
-                        panic_text(panic.as_ref())
-                    )))
-                })
+            .map(|worker| worker.map(Worker::join))
+            .collect();
+        // Without isolation the run fails with the collector that failed on
+        // the earliest record, the first in collector order on a tie:
+        // Picard's `CollectMultipleMetrics` hands each record to its
+        // programs in turn and ends at the first exception.
+        let first = marks
+            .iter()
+            .enumerate()
+            .filter_map(|(i, mark)| {
+                let n = mark.as_ref()?.load(Ordering::Acquire);
+                (n != u64::MAX).then_some((n, i))
             })
-            .collect())
+            .min();
+        let mut results: Vec<Result<ToolOutput>> = Vec::with_capacity(joined.len());
+        for result in joined {
+            results.push(match result {
+                Err(e) => Err(e),
+                Ok(Ok(result)) => result,
+                Ok(Err(panic)) if isolate => Err(Error::Metric(format!(
+                    "the collector stopped: {}",
+                    panic_text(panic.as_ref())
+                ))),
+                Ok(Err(panic)) if first.is_none() => std::panic::resume_unwind(panic),
+                Ok(Err(panic)) => Err(Error::Metric(panic_text(panic.as_ref()))),
+            });
+        }
+        match first {
+            Some((_, i)) if !isolate => match results.swap_remove(i) {
+                Err(e) => Err(e),
+                Ok(_) => Err(Error::Metric("a collector failed".to_owned())),
+            },
+            _ => Ok(results),
+        }
     }
 }
 
@@ -919,9 +982,66 @@ mod tests {
         );
         fanout.accept(&record).expect("one");
         fanout.accept(&record).expect("two");
-        let results = fanout.finish().expect("results");
-        assert!(results[0].is_err());
-        assert!(results[1].is_ok());
+        // Without isolation the run fails with the collector's own error;
+        // the other still finishes on the records it took.
+        let err = fanout.finish().expect_err("the first collector failed");
+        assert!(matches!(err, Error::Metric(m) if m == "second record"));
+    }
+
+    /// Fails on record `at` (from 0) and counts the records it took.
+    struct FailsAt {
+        at: usize,
+        seen: usize,
+        name: &'static str,
+    }
+
+    impl Accumulator for FailsAt {
+        type Output = usize;
+
+        fn accept(&mut self, _: &bam::Record) -> Result<()> {
+            self.seen += 1;
+            if Some(self.seen) == self.at.checked_add(1) {
+                return Err(Error::Metric(self.name.to_owned()));
+            }
+            Ok(())
+        }
+
+        fn finish(self) -> Result<usize> {
+            Ok(self.seen)
+        }
+    }
+
+    /// A collector that fails on its first record stops the pass of
+    /// `CollectMultipleMetrics` (no isolation): the reader sees `done`
+    /// long before the end, and the error is the one of the collector that
+    /// failed on the earliest record, whatever their order.
+    #[test]
+    fn without_isolation_the_first_failure_stops_the_read() {
+        let record = bam::Record::default();
+        let fails = |at, name| -> Result<Box<dyn Collector>> {
+            Ok(boxed(FailsAt { at, seen: 0, name }, |_| {
+                Ok(ToolOutput::NONE)
+            }))
+        };
+        let mut fanout = Fanout::new(
+            vec![
+                fails(BATCH_RECORDS + 7, "later"),
+                fails(usize::MAX, "never"),
+                fails(3, "earliest"),
+            ],
+            false,
+        );
+        let cap = 1000 * BATCH_RECORDS;
+        let mut read = 0;
+        while !fanout.done() && read < cap {
+            fanout.accept(&record).expect("accept");
+            read += 1;
+        }
+        assert!(read < cap, "the pass read all {cap} records");
+        let err = fanout.finish().expect_err("failed");
+        assert!(matches!(&err, Error::Metric(m) if m == "earliest"), "{err}");
+        let isolated = Fanout::new(vec![fails(0, "first")], true);
+        assert!(!isolated.done());
     }
 
     /// Counts records and panics on the second when asked to.

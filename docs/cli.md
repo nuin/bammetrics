@@ -230,12 +230,25 @@ One table for every verb, `EXIT_CODES` in `check.rs`:
 | 0 | success: every verdict passes, or none reaches `--fail-on` (`qc` and `report` without `--fail-on`: any verdict) | all |
 | 1 | an input could not be read (a missing BAM, FASTA, `.fai` or interval file), a tool failed, the preset does not parse, or a `qc` collector failed | all |
 | 2 | usage error, nothing ran (bad arguments; `qc` over an earlier run without `--resume` or `--force`) | all |
+| 3 | `ValidateSamFile` found errors and no warning (Picard's code) | `validate-sam-file`, `ValidateSamFile` |
+| 4 | a tile failed (Picard's code) | `extract-illumina-barcodes`, `hi-seq-x-pf-fail` and their Picard faces |
 | 10 | a verdict reached `--fail-on`: fail, or warn with `--fail-on warn` (`check` defaults to `--fail-on fail`); for `doctor`, a check | `check`, `qc --fail-on`, `doctor` |
 | 11 | a verdict is incomplete (a rule's file, row or column is missing) and none reached `--fail-on` | `check`, `qc --fail-on` |
 | 100 | `CheckTerminatorBlock` found a `DEFECTIVE` file end (Picard's code) | `check-terminator-block`, `CheckTerminatorBlock` |
+| 101 | `LiftOverHaplotypeMap`: a SNP did not lift (Picard's code) | `lift-over-haplotype-map`, `LiftOverHaplotypeMap` |
 | 129 | interrupted by SIGHUP; partial outputs removed (128 + 1) | all |
 | 130 | interrupted by SIGINT; partial outputs removed (128 + 2) | all |
 | 143 | interrupted by SIGTERM; partial outputs removed (128 + 15) | all |
+| 255 | `ValidateSamFile` ended where Picard throws an exception (Picard's code) | `validate-sam-file`, `ValidateSamFile` |
+
+A tool's own exit code passes through its verb and a chain: a chain whose steps all
+finished exits with the largest of its gate code and each tap's code (`chain ... +
+check-fingerprint` exits 2 when no check was valid, Picard's default of
+`EXIT_CODE_WHEN_NO_VALID_CHECKS`). The `EXIT_CODE_*` options of `CheckFingerprint`,
+`CrosscheckFingerprints` and `CrosscheckReadGroupFingerprints` set such a code. On a verb
+and in a chain a value whose low byte is 2, 10, 11 or above 128 is a usage error (exit 2),
+since it would read as a usage error, a verdict or a signal; the Picard face takes any
+value, as Picard does.
 
 The watcher removes the partial outputs and re-raises the signal, so a shell reports 128 plus
 the signal number (129, 130, 143). A parent that reads the raw wait status, such as Python's
@@ -245,10 +258,11 @@ the signal number (129, 130, 143). A parent that reads the raw wait status, such
 killed by a bad sample, and its summary prints `use --fail-on fail or bammetrics check to
 gate`. `report` exits 0 on any verdict. `check` always gates. A `qc` run with a failed
 collector exits 1 after it writes the other files, the verdict and the page. The tool verbs
-and `collect` exit 0, 1 or 2; the Picard face keeps 0 and 1. `chain` exits 0, 1 or 2: 2
+and `collect` exit 0, 1 or 2, or the tool's own code; the Picard face keeps 0 and 1 and the tool's codes. `chain` exits 0, 1 or 2: 2
 for a usage error in any step, found before the first read, and 1 when a step failed, after
 the other steps wrote their files; a chain that ends in `qc --fail-on` exits 10 or 11 as
-`check` does when every step finished. `compare-metrics` and
+`check` does when every step finished, and a tap's own code passes through (above).
+`compare-metrics` and
 `CompareMetrics` exit 1 when the two files are NOT equal, as Picard does;
 `check-duplicate-marking` and `CheckDuplicateMarking` exit 1 when a record's duplicate flag
 differs from the first record of its queryname.
@@ -1419,10 +1433,10 @@ included and that `report` and `check` run on its output once the BAM is deleted
 Picard argv and the argv hash, the tool version, the preset hash, the input path, size,
 mtime and a hash of its first and last 64 KiB, the same three for every further file the
 argv names (`files`: the FASTA and its `.fai`, the bait and target intervals, the refFlat,
-the ribosomal intervals), the outputs with tool and kind, and the status (`ok` or
-`failed`, with the error). `--resume` skips a collector when every one of those fields
-matches and its files exist: one lost file reruns that collector alone, in a pass of its
-own, and an interval file edited in place reruns the collectors that read it. A BAM (or
+the ribosomal intervals), the outputs with tool, kind and the same three as written
+(`print`), and the status (`ok` or `failed`, with the error). `--resume` skips a
+collector when every one of those fields matches and its files are there as written: one
+lost or hand-edited file reruns that collector alone, in a pass of its own, and an interval file edited in place reruns the collectors that read it. A BAM (or
 FASTA) larger than 128 KiB edited in the middle with its size and mtime kept (`touch -r`,
 `cp -p` over it) is not detected; use `--force`. A manifest that does not parse (a killed
 run) is reported on stderr and every step runs. `--force` reruns every step. Without
@@ -1430,6 +1444,9 @@ either, `qc` refuses a prefix that holds an earlier run's manifest (exit 2: `out
 holds an earlier run: --resume skips its finished steps, --force reruns them`), and names a
 manifest it cannot read with the reason (`out/s.manifest.json is not a whole manifest:
 --resume or --force runs every step`). The verdict and the page are always rewritten.
+One run per prefix: `qc` holds the lock `PREFIX.manifest.json.lock` a chain takes
+(docs/chaining.md section 27) from before the pass to its end, so a second `qc` or chain
+on the prefix exits 2 (`another run is writing out/s.manifest.json`).
 
 The summary on stdout is at most 12 lines: the header (sample, band, preset, collectors,
 BAM reads, records the pass read: `4 collectors, 1 BAM read (41.8M records)`), every error,
@@ -1530,8 +1547,9 @@ before. The rules of the form without `+` follow the list below.
 - `--plan FILE` reads the source, the options and the steps from a TOML file. An option
   on the command line replaces the file's. An unknown key is an error with the line and
   the closest name. Paths in the file are read relative to the working directory. The
-  plan file is an input: no step may write it. docs/chaining.md section 3 lists the part
-  of TOML the reader takes.
+  plan file is an input: no step may write it. It is a regular file of at most 1 MiB,
+  opened without blocking, so a FIFO exits 1 at once (`not a regular file`).
+  docs/chaining.md section 3 lists the part of TOML the reader takes.
 - `--dry-run` prints the plan: the segments, one line per barrier (`sort-sam` holds its
   records; `mark-duplicates` replays the source, a copy of the pipe, or a spool of its
   input behind another transform), the bytes each spills, the files of each step, the
@@ -4363,9 +4381,10 @@ directory: `runs/NA12878/insert_size.txt` and `runs/NA12878/hs.txt` form the sam
 `NA12878`. Two samples with one name is an error.
 
 `report` evaluates the preset (`generic` without `--preset`; a shipped name or a TOML
-file) and writes `OUT/SAMPLE.verdict.json`, `OUT/SAMPLE.report.html` and `OUT/index.html`,
+file, a regular file of at most 1 MiB opened without blocking) and writes `OUT/SAMPLE.verdict.json`, `OUT/SAMPLE.report.html` and `OUT/index.html`,
 `OUT` being `DIR` when one directory is given. Each file is written whole and renamed into
-place. The summary on stdout is one screen: a header line, one line per sample with its
+place. An `-o` through a missing directory with a `..` behind it (`-o missing/../DIR`)
+exits 2 before any file is written. The summary on stdout is one screen: a header line, one line per sample with its
 band and counts, the fail and warn reasons (three per sample, then `+N more`), and the
 files written. The index lists the samples worst first (fail, incomplete, warn, pass, then
 by fail count, then name) with one cell per rule. `--all-plots` draws every plot family the
@@ -4411,7 +4430,8 @@ the first format to `FILE`. `--format` takes a list (`text,junit`): each further
 written beside `-o` as `FILE.txt`, `FILE.json`, `FILE.jsonl`, `FILE.junit.xml`, `FILE.md`
 or `FILE.verdict_mqc.json`, and a list needs `-o`. `check` refuses an `-o` or a sibling that
 is a file it reads (exit 2): a metrics file under an input directory, or a `verdict.json`
-given or found there. A new file in an input directory is written. Exit codes: the table
+given or found there, and an `-o` through a missing directory with a `..` behind it
+(exit 2), as the tool verbs do. A new file in an input directory is written. Exit codes: the table
 above, with `--fail-on fail` by default, whatever the format.
 
 ### convert
@@ -4420,7 +4440,7 @@ above, with `--fail-on fail` by default, whatever the format.
 bammetrics convert FILE [--format FORMAT[,FORMAT]] [-o FILE] [--table NAME] [--sample NAME]
 ```
 
-`convert` reads one metrics file and writes it in another format. It does not convert reads: `sam-format-converter` writes SAM, BAM or CRAM. The input is Picard text,
+`convert` reads one metrics file and writes it in another format. It does not convert reads: `sam-format-converter` writes SAM, BAM or CRAM. A path input is a regular file (a FIFO exits 1 at once); text is read up to 1 GiB. The input is Picard text,
 the JSON of `--format json` (schema `bammetrics.metrics/1`) or the main file of `--format
 parquet`, told apart by its first bytes (`PAR1` is Parquet; `{` or `[` is JSON, a byte
 order mark before it dropped); `-` reads standard input. A Parquet file reads its histogram

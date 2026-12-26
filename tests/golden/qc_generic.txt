@@ -89,7 +89,12 @@ insert_size	All_Reads.fr_count
         {
           "path": "OUT/sample.quality_yield_metrics",
           "tool": "CollectQualityYieldMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -117,7 +122,12 @@ insert_size	All_Reads.fr_count
         {
           "path": "OUT/sample.alignment_summary_metrics",
           "tool": "CollectAlignmentSummaryMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -145,7 +155,12 @@ insert_size	All_Reads.fr_count
         {
           "path": "OUT/sample.insert_size_metrics",
           "tool": "CollectInsertSizeMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -173,7 +188,12 @@ insert_size	All_Reads.fr_count
         {
           "path": "OUT/sample.duplicate_metrics",
           "tool": "CollectDuplicateMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -226,12 +246,22 @@ insert_size	All_Reads.fr_count
         {
           "path": "OUT/sample.verdict.json",
           "tool": "bammetrics",
-          "kind": "verdict"
+          "kind": "verdict",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.report.html",
           "tool": "bammetrics",
-          "kind": "report"
+          "kind": "report",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",

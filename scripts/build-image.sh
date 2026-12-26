@@ -31,7 +31,8 @@ for pair in arm64:aarch64 amd64:x86_64; do
   mkdir -p "$ctx"
   tar -xzf "$dist/$name.tar.gz" -C "$ctx"
   docker buildx build --load --platform "linux/$docker_arch" \
-    --build-arg "IMAGE_BASE=$IMAGE_BASE" --build-arg "TARBALL=$name" \
+    --build-arg "IMAGE_BASE=$IMAGE_BASE" --build-arg "IMAGE_PACKAGES=$IMAGE_PACKAGES" \
+    --build-arg "TARBALL=$name" \
     --build-arg "VERSION=$version" --build-arg "REVISION=$revision" \
     -f "$here/Dockerfile" -t "bammetrics:$version-$docker_arch" "$ctx"
 done

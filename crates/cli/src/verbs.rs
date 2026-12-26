@@ -2446,6 +2446,7 @@ impl Verb {
         self.check_inputs(&parsed, &picard)?;
         let core = |e: bammetrics_core::Error| self.core_error(&parsed, &e);
         let mut inv = tool.parse(&picard).map_err(core)?;
+        refuse_reserved_exit_codes(self.name, &inv)?;
         let read = self.input_paths(&inv);
         // A single-file verb writes each further format beside `-o`, and
         // the companions of a Parquet file beside it.
@@ -3535,6 +3536,38 @@ pub fn refuse_overwriting_inputs(
                     output.display()
                 ),
             ));
+        }
+    }
+    Ok(())
+}
+
+/// The exit codes bammetrics gives itself: 2 a usage error, 10 and 11 a
+/// verdict, above 128 a signal (129, 130, 143). A tool's own exit code
+/// passes through a verb and a chain, so an `EXIT_CODE_*` option set to one
+/// of these would read as that event. A value that does not parse is left
+/// for the tool to report; the Picard face takes any value, as Picard does.
+pub(crate) fn refuse_reserved_exit_codes(
+    verb: &str,
+    inv: &bammetrics_core::registry::Invocation,
+) -> Result<(), VerbError> {
+    for (name, text) in &inv.given {
+        if !name.starts_with("EXIT_CODE_") {
+            continue;
+        }
+        let Ok(value) = bammetrics_core::java::parse_integer(text, 32) else {
+            continue;
+        };
+        // The process exits with the low byte, as the JVM's does.
+        let code = value & 0xFF;
+        if matches!(code, 2 | 10 | 11) || code > 128 {
+            return Err(VerbError::usage(
+                verb,
+                format!(
+                    "{name}={text}: exit code {code} is bammetrics' own (2 usage, 10 and 11 \
+                     a verdict, above 128 a signal)"
+                ),
+            )
+            .hint("give a code from 1 to 128 other than 2, 10 and 11"));
         }
     }
     Ok(())

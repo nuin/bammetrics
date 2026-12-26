@@ -553,6 +553,7 @@ mod tests {
             path: PathBuf::from(path),
             tool: String::new(),
             kind: "metrics".to_owned(),
+            print: None,
         };
         let gc = record("CollectGcBiasMetrics", "CollectGcBiasMetrics");
         assert_eq!(

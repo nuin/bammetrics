@@ -130,9 +130,21 @@ def test_qc_usage_and_input_errors(tmp_path):
 
 
 def masked(path):
-    """A written file with the Started on line (the run's clock) masked."""
-    lines = path.read_bytes().split(b"\n")
-    return b"\n".join(b"# Started on: <time>" if l.startswith(b"# Started on:") else l for l in lines)
+    """A written file with the Started on line (the run's clock) masked, and
+    in a manifest the mtime and hash of each written file (its print)."""
+    out, in_print = [], False
+    for line in path.read_bytes().split(b"\n"):
+        key = line.strip()
+        if key == b'"print": {':
+            in_print = True
+        elif in_print and key.startswith(b"}"):
+            in_print = False
+        if line.startswith(b"# Started on:"):
+            line = b"# Started on: <time>"
+        elif in_print and key.startswith((b'"mtime"', b'"edges_hash"')):
+            line = line.split(b":")[0] + b": <masked>"
+        out.append(line)
+    return b"\n".join(out)
 
 
 @needs_cli

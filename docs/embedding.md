@@ -53,12 +53,16 @@ The listing carries the table in `exit_codes`; [docs/cli.md](cli.md) holds the f
 | 0 | Done | success | success |
 | 1 | Input unreadable or tool failed | fail, retry only on out-of-memory codes the engine sets | fail |
 | 2 | Usage error, nothing ran | fail, never retry | fail |
+| 3 | `ValidateSamFile` found errors and no warning | fail | fail |
+| 4 | A tile failed (`ExtractIlluminaBarcodes`, `CollectHiSeqXPfFailMetrics`) | fail | fail |
 | 10 | `--fail-on` reached | wrappers accept it as a result unless a `fail_on` input is set | `returnCodes: [0, 10, 11]` unless gated |
 | 11 | Verdict incomplete | same as 10 | same as 10 |
 | 100 | `CheckTerminatorBlock` found a `DEFECTIVE` file end | fail | fail |
+| 101 | `LiftOverHaplotypeMap`: a SNP did not lift | fail | fail |
 | 129 | Interrupted by SIGHUP; partial outputs removed | fail, the engine killed the task | fail |
 | 130 | Interrupted by SIGINT; partial outputs removed | fail, the engine killed the task | fail |
 | 143 | Interrupted by SIGTERM; partial outputs removed | fail, the engine killed the task | fail |
+| 255 | `ValidateSamFile` ended where Picard throws | fail | fail |
 
 A shell reports a signal as 128 plus its number (129, 130, 143). A parent that reads the raw
 wait status, such as Python's `subprocess`, sees the signal itself: -1, -2, -15.
@@ -163,19 +167,19 @@ A call whose exit code is an answer keeps `ok: true`: `qc` and a chain's `qc` st
 
 | Rule (ruling) | What it means for a caller |
 |---|---|
-| Cancel (ER1) | `bm_cancel` sets a flag. The call reports exit 130 and `cancelled` only if the flag was set and the call had failed with it. A flag set after the call finished changes nothing and the files stay. A cancelled chain writes no metrics file and no manifest, and removes the files its plan listed that did not exist before the call, `.bai`, `.md5`, `.tbi` and `PREFIX.*` companions included. Temporary files go through the same `Drop` as in the command. A cancelled call never touches another call's files |
+| Cancel (ER1) | `bm_cancel` sets a flag. The call reports exit 130 and `cancelled` only if the flag was set and the call had failed with it. A flag set after the call finished changes nothing and the files stay. A cancelled chain writes no metrics file and no manifest, and removes the files its plan listed that did not exist before the call, `.bai`, `.md5`, `.tbi` and `PREFIX.*` companions included. A cancelled `qc` does the same, in its shared pass or in the own read of a step such as `CollectWgsMetrics`: no verdict, page or manifest, and the metrics files of steps that finished before the cancel are removed when they did not exist before the call. Temporary files go through the same `Drop` as in the command. A cancelled call never touches another call's files |
 | Cancel points (ER2) | The flag is read on every inflated input read (BAM, CRAM and SAM text), every 4,096 records in the one-pass reader, every 1,024-record batch of a chain and every batch of a VCF chain. A cancel takes effect at the next of these, about one BGZF block |
 | Not cancel points (ER2) | The phases after the last read: the MarkDuplicates mark and write phase, the merge of a sort, the drain of uncovered loci in `CollectWgsMetrics`, the CRAM writer, `GatherBamFiles` block copy, the BAM indexer, the interval tools (no read loop at all) and a collector's finish. A cancel set there is seen after that phase; a call in it ends with its normal reply |
 | Output text (ER3) | Notes go to `log`, the standard output text to `stdout` |
-| `ok` and `exit_code` (ER4) | Test `ok` for failure and `exit_code` for the answer |
-| Process-wide inputs (ER5) | A call reads no config file and ignores `BAMMETRICS_REFERENCE` unless the options hold `"config": true`. Without it the user recipes of the config directory are not found either; the recipes compiled in (`prep`, `qc-only`, `downsample`) are. Relative paths resolve against the process's working directory. A host must not `chdir` or `setenv` during a call. A chain step that writes standard output (`-o -`, `write -`) is refused with exit 2, since the library owns no descriptor 1 |
+| `ok` and `exit_code` (ER4) | Test `ok` for failure and `exit_code` for the answer. A tool's exit code is its answer, with its files and rows (`CheckFingerprint` 2, `ValidateSamFile` 2, `LiftOverHaplotypeMap` 101); only a usage error the tool reports itself (`SplitSamByLibrary` on a header with no library) is `usage` |
+| Process-wide inputs (ER5) | A call reads no config file and ignores `BAMMETRICS_REFERENCE` unless the options hold `"config": true`. `bm_qc`, `bm_check` and `bm_report` take their arguments as an array of strings or as `{"args": [...], "config": true}`. Without it the user recipes of the config directory are not found either; the recipes compiled in (`prep`, `qc-only`, `downsample`) are. Relative paths resolve against the process's working directory. A host must not `chdir` or `setenv` during a call. A chain step that writes standard output (`-o -`, `write -`) is refused with exit 2, since the library owns no descriptor 1 |
 | Shared code (ER6) | `chain` takes the keywords of the Python `chain` and gives the result Python's `Run` holds |
 | Threads outside the call (ER2) | Seven kinds of worker thread do not read the cancel flag of their call: the CRAM dispatcher and decoders, the CRAM writer's encoders, the compression pool of `SplitSamByLibrary` and `SplitSamByNumberOfReads`, the MD5 workers of `doctor -R`, the writer thread of `BedToIntervalList` and the threads of `FifoBuffer`. A cancel during their work takes effect at the next check on the call's own thread. The first four take the call's `log` sink, so a note or a panic message of theirs lands in that call's `log`. The `BedToIntervalList` writer and `FifoBuffer` take neither; neither writes a note except `FifoBuffer`, which the library refuses |
 | Header (ER7) | Include `bammetrics.h`; it is committed. Link `libbammetrics` |
 | Libraries (ER8) | musl static for x86_64 and aarch64; macOS universal static and dynamic; glibc 2.17 shared and static for x86_64 and aarch64 (E7, `make embed-gnu`) |
-| Locks (ER9) | A chain with a manifest takes the prefix lock as the command does, so two calls on one prefix fail with exit 2. Give concurrent calls distinct prefixes in a directory that exists. `crates/embed/tests/concurrent.rs` runs 8 chains and a cancelled ninth together |
+| Locks (ER9) | A chain with a manifest or a file named from its prefix, and `qc`, take the prefix lock as the command does, so two calls on one prefix fail with exit 2. Give concurrent calls distinct prefixes in a directory that exists. `crates/embed/tests/concurrent.rs` runs 8 chains and a cancelled ninth together |
 | No PDF | The library is built without the `pdf` feature. `qc --report pdf` and `report --pdf` return the `usage` reply of a binary without it |
-| Crashes | A panic is `internal` with its message and no line on standard error. An out-of-memory kill or a `SIGKILL` ends the host. Use the command when the job must survive that |
+| Crashes | A panic of a call is `internal` with its message and no line on standard error. A panic on a thread with no call's `log` sink (a host thread, or a BGZF worker of noodles) goes to the panic hook the host had, which prints it by default. An out-of-memory kill or a `SIGKILL` ends the host. Use the command when the job must survive that |
 
 ### C
 
@@ -205,7 +209,7 @@ int main(void) {
 
 ### C++
 
-`bammetrics.hpp` wraps the C header. `bammetrics::Result` owns a reply (`std::unique_ptr<char, decltype(&bm_free)>`) and gives `c_str()`, `ok()`, `exit_code()` and `error_kind()`; it holds no JSON parser, so read `rows` with your own. The free functions (`version`, `tools`, `run_tool`, `chain`, `qc`, `check`, `report`, `read_table`) throw `bammetrics::Error` when `ok` is false: `kind()` is the `error.kind`, `exit_code()` and `what()` the code and message. `bammetrics::Job` owns a job: `cancel()`, `wait()` (throws like the functions), `wait_reply()` (returns the reply whatever it says); its destructor cancels the call and waits for it.
+`bammetrics.hpp` wraps the C header. `bammetrics::Result` owns a reply (`std::unique_ptr<char, decltype(&bm_free)>`) and gives `c_str()`, `ok()`, `exit_code()` and `error_kind()`; it holds no JSON parser, so read `rows` with your own. The free functions (`version`, `tools`, `run_tool`, `chain`, `qc`, `check`, `report`, `read_table`) throw `bammetrics::Error` when `ok` is false: `kind()` is the `error.kind`, `exit_code()` and `what()` the code and message. `bammetrics::Job` owns a job: `cancel()`, `wait()` (throws like the functions), `wait_reply()` (returns the reply whatever it says); its destructor cancels the call and waits for it. `cancel()` and `wait()` may run on other threads while one waits. The destructor and a move-assignment over a running job hold a mutex and a waiter count shared with each waiter: they cancel, wait until every thread inside `wait()` has returned, then call `bm_job_free`, as the Go, Java and Nim bindings do.
 
 ```cpp
 #include <iostream>
@@ -307,7 +311,7 @@ try (Job job = Bammetrics.start("chain", List.of("/data/big.bam", List.of("mark-
 }
 ```
 
-`Reply` is a record (`json`, `ok`, `exitCode`, `errorKind`, `errorMessage`; `value()` parses, `orThrow()` raises `BammetricsException`). The binding has no runtime dependency. Threads: `await` and `cancel` take a read lock, `close` cancels, takes the write lock (so it waits for every `await` in flight) and frees once; a second `close` does nothing. A job never closed is freed by a `Cleaner` once unreachable; `await` and `cancel` end with `Reference.reachabilityFence(this)`, so a job stays reachable until its native call returns, also in `Bammetrics.start(...).await()`. Linux: the glibc `.so` (2.17) loads on any glibc JVM; `scripts/embed-java.sh` runs the tests in `eclipse-temurin:25-jre` on linux/arm64. An Alpine (musl) JVM gets an error naming the missing resource.
+`Reply` is a record (`json`, `ok`, `exitCode`, `errorKind`, `errorMessage`; `value()` parses, `orThrow()` raises `BammetricsException`). The binding has no runtime dependency. Threads: `await` and `cancel` take a read lock, `close` cancels, takes the write lock (so it waits for every `await` in flight) and frees once; a second `close` does nothing. A job never closed is freed by a `Cleaner` once unreachable, the free on a daemon thread, since `bm_job_free` joins a call still running; `await` and `cancel` end with `Reference.reachabilityFence(this)`, so a job stays reachable until its native call returns, also in `Bammetrics.start(...).await()`. Linux: the glibc `.so` (2.17) loads on any glibc JVM; `scripts/embed-java.sh` runs the tests in `eclipse-temurin:25-jre` on linux/arm64. An Alpine (musl) JVM gets an error naming the missing resource.
 
 ### Nim
 

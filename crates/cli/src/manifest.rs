@@ -71,15 +71,27 @@ impl Fingerprint {
 
     /// The path and fingerprint of a [`Fingerprint::to_json`] object.
     fn from_json(json: &Json) -> Option<(PathBuf, Self)> {
+        let path = PathBuf::from(json.get("path")?.as_str()?);
+        Some((path, Self::from_json_bare(json)?))
+    }
+
+    /// The fingerprint alone, as an output's `print` holds it.
+    fn to_json_bare(&self) -> Json {
+        Json::Object(vec![
+            ("size".to_owned(), Json::Number(self.size as f64)),
+            ("mtime".to_owned(), Json::text(&self.mtime)),
+            ("edges_hash".to_owned(), Json::text(&self.edges)),
+        ])
+    }
+
+    /// The fingerprint of a [`Fingerprint::to_json_bare`] object.
+    fn from_json_bare(json: &Json) -> Option<Self> {
         let text = |key: &str| json.get(key)?.as_str().map(str::to_owned);
-        Some((
-            PathBuf::from(text("path")?),
-            Self {
-                size: json.get("size")?.as_f64()? as u64,
-                mtime: text("mtime")?,
-                edges: text("edges_hash")?,
-            },
-        ))
+        Some(Self {
+            size: json.get("size")?.as_f64()? as u64,
+            mtime: text("mtime")?,
+            edges: text("edges_hash")?,
+        })
     }
 }
 
@@ -105,6 +117,33 @@ pub struct Output {
     pub tool: String,
     /// `metrics`, `verdict` or `report`.
     pub kind: String,
+    /// The file as the run wrote it; `None` for a planned file and in a
+    /// manifest of 1.7.0 or earlier, whose outputs `--resume` checks for
+    /// existence alone.
+    pub print: Option<Fingerprint>,
+}
+
+impl Output {
+    /// The record of `path`, which the run has just written: fingerprinted
+    /// now, so a later edit of the file shows to `--resume`.
+    pub fn written(path: PathBuf, tool: &str, kind: &str) -> Self {
+        let print = Fingerprint::of(&path).ok();
+        Self {
+            path,
+            tool: tool.to_owned(),
+            kind: kind.to_owned(),
+            print,
+        }
+    }
+
+    /// True when the file is there as the run wrote it.
+    fn on_disk(&self) -> bool {
+        self.path.is_file()
+            && self
+                .print
+                .as_ref()
+                .is_none_or(|print| Fingerprint::of(&self.path).ok().as_ref() == Some(print))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,12 +181,13 @@ pub struct StepRecord {
 impl StepRecord {
     /// True when `self`, the record a new run would write before running,
     /// can stand for `old`: same key, `old` finished, and every file it
-    /// wrote is still there.
+    /// wrote is still there with its fingerprint, so an edited metrics
+    /// file reruns its step.
     pub fn resumes(&self, old: &StepRecord) -> bool {
         self.id == old.id
             && self.key == old.key
             && old.status == Status::Ok
-            && old.outputs.iter().all(|o| o.path.is_file())
+            && old.outputs.iter().all(Output::on_disk)
     }
 
     fn to_json(&self) -> Json {
@@ -178,11 +218,15 @@ impl StepRecord {
                     self.outputs
                         .iter()
                         .map(|o| {
-                            Json::Object(vec![
+                            let mut members = vec![
                                 ("path".to_owned(), path(&o.path)),
                                 ("tool".to_owned(), text(&o.tool)),
                                 ("kind".to_owned(), text(&o.kind)),
-                            ])
+                            ];
+                            if let Some(print) = &o.print {
+                                members.push(("print".to_owned(), print.to_json_bare()));
+                            }
+                            Json::Object(members)
                         })
                         .collect(),
                 ),
@@ -210,6 +254,10 @@ impl StepRecord {
                     path: PathBuf::from(text(o, "path")?),
                     tool: text(o, "tool")?,
                     kind: text(o, "kind")?,
+                    print: match o.get("print") {
+                        Some(print) => Some(Fingerprint::from_json_bare(print)?),
+                        None => None,
+                    },
                 })
             })
             .collect::<Option<Vec<_>>>()?;
@@ -454,6 +502,11 @@ mod tests {
                 path: PathBuf::from("out/s.insert_size_metrics"),
                 tool: "CollectInsertSizeMetrics".to_owned(),
                 kind: "metrics".to_owned(),
+                print: Some(Fingerprint {
+                    size: 7,
+                    mtime: "1730000000.000000003".to_owned(),
+                    edges: "00000000000000fd".to_owned(),
+                }),
             }],
             status: Status::Ok,
             error: None,
@@ -498,8 +551,19 @@ mod tests {
         let file = dir.join("s.insert_size_metrics");
         fs::write(&file, "x").expect("file");
         let mut old = record();
-        old.outputs[0].path = file.clone();
+        old.outputs[0] = Output::written(file.clone(), "CollectInsertSizeMetrics", "metrics");
         let new = old.clone();
+        assert!(new.resumes(&old));
+        // A manifest of an earlier release has no print: existence alone.
+        let mut unprinted = old.clone();
+        unprinted.outputs[0].print = None;
+        assert!(new.resumes(&unprinted));
+        // An output edited after the run reruns its step.
+        fs::write(&file, "edited").expect("edit");
+        assert!(!new.resumes(&old));
+        assert!(new.resumes(&unprinted));
+        fs::write(&file, "x").expect("file");
+        old.outputs[0] = Output::written(file.clone(), "CollectInsertSizeMetrics", "metrics");
         assert!(new.resumes(&old));
         let mut moved = new.clone();
         moved.key.fingerprint.mtime = "1730000001.000000000".to_owned();

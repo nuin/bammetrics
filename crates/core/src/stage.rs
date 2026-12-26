@@ -418,6 +418,18 @@ pub trait Sink: Send {
         false
     }
 
+    /// Every part of [`Sink::finish`] that can fail before a file is
+    /// renamed into place: a writer closes its file and writes its index
+    /// and MD5 under temporary names. The executor prepares every sink of
+    /// a segment, then lets them finish only when no writer or split
+    /// failed, so a failing sink leaves no file of another step. The
+    /// default does nothing: a tap writes no file of its own.
+    fn prepare(&mut self) -> Result<()> {
+        Ok(())
+    }
+
+    /// Hand on the products, a writer's files renamed into place. Calls
+    /// [`Sink::prepare`] first when the executor did not.
     fn finish(self: Box<Self>) -> Result<Products>;
 }
 

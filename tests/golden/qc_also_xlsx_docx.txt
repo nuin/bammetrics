@@ -173,7 +173,12 @@ UNPAIRED	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
         {
           "path": "OUT/sample.quality_yield_metrics",
           "tool": "CollectQualityYieldMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -201,7 +206,12 @@ UNPAIRED	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
         {
           "path": "OUT/sample.alignment_summary_metrics",
           "tool": "CollectAlignmentSummaryMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -251,7 +261,12 @@ UNPAIRED	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
         {
           "path": "OUT/sample.duplicate_metrics",
           "tool": "CollectDuplicateMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -303,12 +318,22 @@ UNPAIRED	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
         {
           "path": "OUT/sample.verdict.json",
           "tool": "bammetrics",
-          "kind": "verdict"
+          "kind": "verdict",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.report.html",
           "tool": "bammetrics",
-          "kind": "report"
+          "kind": "report",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -335,32 +360,62 @@ UNPAIRED	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
         {
           "path": "OUT/sample.alignment_summary_metrics.xlsx",
           "tool": "bammetrics",
-          "kind": "xlsx"
+          "kind": "xlsx",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.duplicate_metrics.xlsx",
           "tool": "bammetrics",
-          "kind": "xlsx"
+          "kind": "xlsx",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.quality_yield_metrics.xlsx",
           "tool": "bammetrics",
-          "kind": "xlsx"
+          "kind": "xlsx",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.alignment_summary_metrics.docx",
           "tool": "bammetrics",
-          "kind": "docx"
+          "kind": "docx",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.duplicate_metrics.docx",
           "tool": "bammetrics",
-          "kind": "docx"
+          "kind": "docx",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.quality_yield_metrics.docx",
           "tool": "bammetrics",
-          "kind": "docx"
+          "kind": "docx",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",

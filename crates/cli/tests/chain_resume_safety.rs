@@ -199,7 +199,7 @@ fn a_second_run_on_one_prefix_is_refused() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert!(
-        stderr.contains("another chain is writing c/s.manifest.json"),
+        stderr.contains("another run is writing c/s.manifest.json"),
         "{stderr}"
     );
     assert!(!dir.join("c/s.insert_size_metrics").exists());
@@ -207,6 +207,35 @@ fn a_second_run_on_one_prefix_is_refused() {
     // A lock file nobody holds is no lock; the run removes it at its end.
     run_in(&dir, &args);
     assert!(!dir.join("c/s.manifest.json.lock").exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// The lock covers a chain with no manifest and the `qc` verb too: while
+/// it is held, each exits 2 and writes nothing under the prefix.
+#[test]
+fn a_chain_without_a_manifest_and_qc_take_the_prefix_lock() {
+    let dir = fresh_dir("lock-all");
+    fs::create_dir_all(dir.join("c")).expect("dir");
+    let lock = fs::File::create(dir.join("c/s.manifest.json.lock")).expect("lock file");
+    lock.try_lock().expect("held by the test");
+    let source = root().join(MARKDUP).display().to_string();
+    let chain = ["chain", &source, "-o", "c/s", "+", "insert-size"];
+    let qc = ["qc", &source, "-o", "c/s"];
+    for args in [&chain[..], &qc[..]] {
+        let output = bammetrics_in(&dir, args);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {stderr}");
+        assert!(
+            stderr.contains("another run is writing c/s.manifest.json"),
+            "{args:?}: {stderr}"
+        );
+        assert!(!dir.join("c/s.insert_size_metrics").exists(), "{args:?}");
+    }
+    drop(lock);
+    for args in [&chain[..], &qc[..]] {
+        run_in(&dir, args);
+        assert!(!dir.join("c/s.manifest.json.lock").exists(), "{args:?}");
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 

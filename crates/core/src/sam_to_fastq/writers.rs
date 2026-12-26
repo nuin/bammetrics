@@ -163,12 +163,17 @@ impl Files {
     /// Finish every file made and rename the set into place. Returns their
     /// paths, MD5 files included, in the order they were planned.
     pub(crate) fn finish(self) -> Result<Vec<PathBuf>> {
+        crate::split_sam::commit_all(self.stage()?)
+    }
+
+    /// [`Self::finish`] up to the renames.
+    pub(crate) fn stage(self) -> Result<Vec<crate::cleanup::AtomicFile>> {
         let mut staged = Vec::new();
         for slot in self.slots {
             if let Some(writer) = slot.writer {
                 staged.extend(writer.staged()?);
             }
         }
-        crate::split_sam::commit_all(staged)
+        Ok(staged)
     }
 }

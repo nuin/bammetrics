@@ -22,6 +22,7 @@ use pyo3::types::{PyCFunction, PyDict, PyList, PyTuple};
 mod chain;
 mod doctor;
 mod fresh_thread;
+mod spawn;
 mod verbs;
 
 use verbs::{input_error, usage_error};
@@ -155,7 +156,7 @@ fn py_insert_size(
     let rows = py
         .detach(move || {
             fresh_thread::run(move || insert_size::run_over_bam(&path, reference.as_deref(), &opts))
-        })
+        })?
         .map_err(|e| py_error(&e))?;
     Ok(rows.into_iter().map(Into::into).collect())
 }
@@ -281,7 +282,7 @@ fn py_alignment_summary(
     };
     let path = path.to_owned();
     let report = py
-        .detach(move || fresh_thread::run(move || alignment_summary::run_over_bam(&path, &opts)))
+        .detach(move || fresh_thread::run(move || alignment_summary::run_over_bam(&path, &opts)))?
         .map_err(|e| py_error(&e))?;
     Ok(report.rows.into_iter().map(Into::into).collect())
 }
@@ -347,7 +348,7 @@ fn py_quality_yield(
     let path = path.to_owned();
     py.detach(move || {
         fresh_thread::run(move || quality_yield::run_over_bam(&path, reference.as_deref(), &opts))
-    })
+    })?
     .map(Into::into)
     .map_err(|e| py_error(&e))
 }
@@ -487,7 +488,7 @@ fn py_hs_metrics(
         ..hs_metrics::Options::default()
     };
     let path = path.to_owned();
-    py.detach(move || fresh_thread::run(move || hs_metrics::run_over_bam(&path, &opts)))
+    py.detach(move || fresh_thread::run(move || hs_metrics::run_over_bam(&path, &opts)))?
         .map(Into::into)
         .map_err(|e| py_error(&e))
 }
@@ -699,7 +700,7 @@ fn collect_dict<'py>(
                 }
                 Ok::<_, bammetrics_core::Error>((results, request))
             })
-        })
+        })?
         .map_err(|e| py_error(&e))?;
     if let Some((tool, e)) = results.errors().first() {
         return Err(input_error(format!("{tool}: {e}")));
@@ -850,7 +851,7 @@ fn run_registered<'py>(
                 }
                 Ok::<_, bammetrics_core::Error>(output)
             })
-        })
+        })?
         .map_err(|e| py_error(&e))?;
     let rows = match &output.main {
         Some(main) => rows_as_dicts(py, main)?,
@@ -916,7 +917,7 @@ fn read_metrics<'py>(py: Python<'py>, path: PathBuf) -> PyResult<Bound<'py, PyDi
         )));
     }
     let doc = py
-        .detach(move || fresh_thread::run(move || MetricsDoc::read(&path)))
+        .detach(move || fresh_thread::run(move || MetricsDoc::read(&path)))?
         .map_err(|e| py_error(&e))?;
     doc_dict(py, &doc)
 }
@@ -1018,7 +1019,7 @@ fn read_table<'py>(
                     })
                 })
             }
-        })
+        })?
         .map_err(input_error)?;
     let picked = match table {
         Some(name) => doc
@@ -1071,7 +1072,7 @@ fn evaluate<'py>(
                 let paths: Vec<&std::path::Path> = paths.iter().map(PathBuf::as_path).collect();
                 evaluate_files(&preset, &paths, sample.as_deref()).map(|v| v.to_json())
             })
-        })
+        })?
         .map_err(|e| verdict_error(&e))?;
     py.import("json")?.call_method1("loads", (text,))
 }

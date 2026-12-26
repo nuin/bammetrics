@@ -11,7 +11,7 @@
 # (maturin pinned in release.env, in target/release-venv), the source tarball
 # (git archive) with the bioconda recipe, SHA256SUMS, BUILDINFO.
 #
-#   scripts/release.sh [--snapshot | --tag] [--dry-run] [--publish [--testpypi]] [--clean]
+#   scripts/release.sh [--snapshot | --tag] [--dry-run] [--publish [--testpypi] [--allow-blocked]] [--clean]
 #
 # --snapshot (default)  dist/<version>-<shortsha>/, any commit
 # --tag                 dist/v<version>/, HEAD must carry the tag v<version>
@@ -19,6 +19,8 @@
 # --publish             gh release create as a draft, then published, then maturin
 #                       upload of the wheels and sdist (needs --tag, MATURIN_PYPI_TOKEN and a signed-in gh)
 # --testpypi            upload to TestPyPI instead of PyPI (needs --publish)
+# --allow-blocked       let --publish go on with BLOCKED_TARGETS or BLOCKED_ARTIFACTS set
+#                       (a release missing those files); without it --publish refuses
 # --clean               drop the build volumes and target/release-mac first
 #
 # Exit 2: refused before any build. Exit 1: a build or a self-check failed.
@@ -33,7 +35,7 @@ blocked_artifacts_from_env="${BLOCKED_ARTIFACTS-}"
 BLOCKED_TARGETS="${BLOCKED_TARGETS-} $blocked_from_env"
 BLOCKED_ARTIFACTS="${BLOCKED_ARTIFACTS-} $blocked_artifacts_from_env"
 
-mode=snapshot dry=0 publish=0 testpypi=0 clean=0
+mode=snapshot dry=0 publish=0 testpypi=0 clean=0 allow_blocked=0
 die() { echo "release.sh: $*" >&2; exit 2; }
 for arg in "$@"; do
   case "$arg" in
@@ -42,12 +44,14 @@ for arg in "$@"; do
     --dry-run) dry=1 ;;
     --publish) publish=1 ;;
     --testpypi) testpypi=1 ;;
+    --allow-blocked) allow_blocked=1 ;;
     --clean) clean=1 ;;
-    *) die "unknown option $arg (--snapshot, --tag, --dry-run, --publish, --testpypi, --clean)" ;;
+    *) die "unknown option $arg (--snapshot, --tag, --dry-run, --publish, --testpypi, --allow-blocked, --clean)" ;;
   esac
 done
 [ "$publish" = 0 ] || [ "$mode" = tag ] || die "--publish needs --tag"
 [ "$testpypi" = 0 ] || [ "$publish" = 1 ] || die "--testpypi needs --publish"
+[ "$allow_blocked" = 0 ] || [ "$publish" = 1 ] || die "--allow-blocked needs --publish"
 # The token is held in a shell variable and removed from the environment, so no
 # build (cargo, build.rs, maturin build and sdist) inherits it. Only the upload
 # command gets it back, and a dry run prints a mask.
@@ -100,6 +104,13 @@ for a in $BLOCKED_ARTIFACTS; do
     *) die "unknown artifact in BLOCKED_ARTIFACTS: $a (known: $known_artifacts)" ;;
   esac
 done
+# A published release with a target or artifact left out is missing files a
+# user expects; publishing one takes --allow-blocked.
+# shellcheck disable=SC2086 # split to drop the spaces of an empty list
+blocked_list="$(echo $BLOCKED_TARGETS $BLOCKED_ARTIFACTS)"
+if [ "$publish" = 1 ] && [ -n "$blocked_list" ] && [ "$allow_blocked" = 0 ]; then
+  die "--publish with blocked targets or artifacts ($blocked_list) publishes an incomplete release; --allow-blocked publishes it anyway"
+fi
 blocked_artifact() { case " $BLOCKED_ARTIFACTS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 blocked() { case " $BLOCKED_TARGETS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 # The glibc libraries of bammetrics-embed (no CLI binary comes with them), built with zig.

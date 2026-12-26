@@ -803,6 +803,7 @@ impl Context<'_> {
                     path,
                     tool: tool.name.to_owned(),
                     kind: kind.to_owned(),
+                    print: None,
                 })
                 .collect(),
             status: Status::Ok,

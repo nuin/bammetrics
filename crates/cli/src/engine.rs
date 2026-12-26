@@ -71,11 +71,7 @@ fn write_output(
             .iter()
             .find(|o| o.path == path)
             .map_or("metrics", |o| o.kind.as_str());
-        let record = Output {
-            path,
-            tool: step.tool.name.to_owned(),
-            kind: kind.to_owned(),
-        };
+        let record = Output::written(path, step.tool.name, kind);
         out.file(&step.record.id, &record, true);
         written.push(record);
     }
@@ -143,7 +139,9 @@ fn owned_by_prefix(prefix: &Path, path: &Path) -> bool {
         .is_some_and(|suffix| !suffix.is_empty())
 }
 
-/// The record of a step that ran: its files, or its error.
+/// The record of a step that ran: its files, or its error. A step stopped
+/// by the call's cancel flag ends the run with [`bammetrics_core::Error::Cancelled`]
+/// (docs/07 ER1): no record, no file of the step touched.
 fn finished(
     step: &Step,
     result: bammetrics_core::Result<ToolOutput>,
@@ -153,6 +151,9 @@ fn finished(
     let mut record = step.record.clone();
     match result {
         Ok(output) => record.outputs = write_output(step, &output, files, out)?,
+        Err(bammetrics_core::Error::Cancelled) => {
+            return Err(bammetrics_core::Error::Cancelled.into());
+        }
         Err(e) => {
             out.error(&record.id, &e.to_string());
             remove_stale(step, &[], files);
@@ -200,7 +201,11 @@ fn collect(plan: &Plan, args: &QcArgs, files: &mut Files, out: &mut Reporter) ->
     for step in &plan.prepare {
         match kept(plan, step, args, files, out) {
             Some(old) => done.push(old),
-            None => done.push(finished(step, (step.tool.run)(&step.inv), files, out)?),
+            None => {
+                let result = (step.tool.run)(&step.inv);
+                bammetrics_core::cancel::check()?;
+                done.push(finished(step, result, files, out)?);
+            }
         }
     }
     let running: Vec<&Step> = plan
@@ -242,8 +247,11 @@ fn collect(plan: &Plan, args: &QcArgs, files: &mut Files, out: &mut Reporter) ->
             Read::Pass => results.next().expect("one result per pass step"),
             Read::Own(_) | Read::Header => (step.tool.run)(&step.inv),
         };
+        // A step whose own read the flag stopped may report another error.
+        bammetrics_core::cancel::check()?;
         done.push(finished(step, result, files, out)?);
     }
+    bammetrics_core::cancel::check()?;
     Ok(done)
 }
 
@@ -368,11 +376,7 @@ fn post_and_report(
         files.replaced += usize::from(path.exists());
         write_atomic(&path, text)?;
         files.written += 1;
-        let output = Output {
-            path,
-            tool: "bammetrics".to_owned(),
-            kind: kind.to_owned(),
-        };
+        let output = Output::written(path, "bammetrics", kind);
         out.file("report", &output, true);
         outputs.push(output);
     }
@@ -382,11 +386,7 @@ fn post_and_report(
             files.replaced += usize::from(pdf.exists());
             settings.save(&pdf, &bytes, &inputs)?;
             files.written += 1;
-            let output = Output {
-                path: pdf,
-                tool: "bammetrics".to_owned(),
-                kind: "pdf".to_owned(),
-            };
+            let output = Output::written(pdf, "bammetrics", "pdf");
             out.file("report", &output, true);
             outputs.push(output);
         }
@@ -426,11 +426,7 @@ fn write_also(
         files.replaced += usize::from(target.path.exists());
         write_atomic(&target.path, text)?;
         files.written += 1;
-        let output = Output {
-            path: target.path,
-            tool: "bammetrics".to_owned(),
-            kind: target.also.name().to_owned(),
-        };
+        let output = Output::written(target.path, "bammetrics", target.also.name());
         out.file("also", &output, true);
         outputs.push(output);
     }
@@ -542,8 +538,19 @@ fn stages(args: &QcArgs, silent: bool) -> Result<Stages> {
     };
     out.start(&plan, args.resume);
     let mut made = make_prefix_dir(&plan.prefix)?;
+    // One run per prefix: a second `qc` or chain on it exits 2 here.
+    let _lock = crate::chain::lock::PrefixLock::take_for("qc", &manifest_path(&plan.prefix))?;
     let mut files = Files::default();
-    let done = collect(&plan, args, &mut files, &mut out)?;
+    let new = new_files(&plan);
+    let done = match collect(&plan, args, &mut files, &mut out) {
+        Ok(done) => done,
+        Err(e) => {
+            if bammetrics_core::cancel::is_set() {
+                remove_new(&new);
+            }
+            return Err(e);
+        }
+    };
     remove_dropped(&plan, &done, &mut files);
     let records: Vec<StepRecord> = done.iter().map(|d| d.record.clone()).collect();
     crate::manifest::write_manifest_file(
@@ -579,6 +586,28 @@ fn stages(args: &QcArgs, silent: bool) -> Result<Stages> {
         files,
         out,
     })
+}
+
+/// The planned files of `plan` that are not there before the run: the
+/// files a cancelled run removes (docs/07 ER1). A file an earlier run wrote
+/// stays, as a cancelled chain leaves it.
+fn new_files(plan: &Plan) -> Vec<PathBuf> {
+    plan.prepare
+        .iter()
+        .chain(&plan.steps)
+        .flat_map(|step| &step.record.outputs)
+        .map(|output| output.path.clone())
+        .filter(|path| path.symlink_metadata().is_err())
+        .collect()
+}
+
+/// Remove each of `paths` that is a regular file now.
+fn remove_new(paths: &[PathBuf]) {
+    for path in paths {
+        if path.symlink_metadata().is_ok_and(|m| m.is_file()) {
+            let _ = fs::remove_file(path);
+        }
+    }
 }
 
 fn qc(args: &QcArgs) -> Result<u8> {

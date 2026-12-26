@@ -872,7 +872,9 @@ pub fn py_qc<'py>(
     args.quiet = true;
     let date = args.date.clone().unwrap_or_else(|| CivilTime::now().iso());
     let (outcome, args) = py
-        .detach(move || crate::fresh_thread::run(move || engine::execute(&args).map(|o| (o, args))))
+        .detach(move || {
+            crate::fresh_thread::run(move || engine::execute(&args).map(|o| (o, args)))
+        })?
         .map_err(|e| cli_error("qc", &e))?;
     let Outcome {
         plan,
@@ -961,7 +963,7 @@ pub fn py_check<'py>(
             crate::fresh_thread::run(move || {
                 check::verdicts(&args.inputs, &args.preset).map(|v| (v, args))
             })
-        })
+        })?
         .map_err(|e| cli_error("check", &e))?;
     let code = check::exit_code(&verdicts, args.fail_on);
     let objects: Vec<Py<Verdict>> = verdicts
@@ -1011,7 +1013,7 @@ pub fn py_report(
     let (argv, _) = argv(report_verb, dirs, options, None)?;
     let args: ReportArgs = report_verb.parse(&argv).map_err(|e| verb_error(&e))?;
     let written = py
-        .detach(move || crate::fresh_thread::run(move || report::write(&args)))
+        .detach(move || crate::fresh_thread::run(move || report::write(&args)))?
         .map_err(|e| cli_error("report", &e))?;
     for line in &written.skipped {
         bammetrics_core::note!("{line}");
@@ -1113,7 +1115,7 @@ pub fn collect_run<'py>(
                 let inputs = read_outputs(&records)?;
                 Ok::<_, CliError>((plan, records, inputs))
             })
-        })
+        })?
         .map_err(|e| cli_error("collect", &e))?;
     let files = records
         .iter()

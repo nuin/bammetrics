@@ -14,8 +14,11 @@
 //! * Any other bare word that names a step verb, a Picard class, `write` or
 //!   `qc` starts a step; one a letter or two away from a verb is an unknown
 //!   step with the closest verb; any other bare word stays with its step
-//!   (the path of `write`, a further input of `merge-sam-files`,
-//!   `gather-bam-files` or `jumping-library`).
+//!   (a further input of `merge-sam-files`, `gather-bam-files` or
+//!   `jumping-library`). The first bare word after `write` is its path,
+//!   whatever it names, `qc` aside. After a step that reads further inputs
+//!   a verb name that is also a file, and a near miss of a verb that is no
+//!   file, are errors that say `./NAME` names the file.
 //! * In the last step, when a bare word started it, an option of the chain
 //!   goes to the chain (`-o r.bam`, `-R ref.fa`, `--threads 8`, `--also
 //!   csv`): one the step has no flag for, and one the step has with the
@@ -73,6 +76,8 @@ struct Written {
     bare: bool,
     verb: Option<String>,
     args: Vec<String>,
+    /// A bare word after a `write` step is its path.
+    has_path: bool,
 }
 
 /// The flags of the step named `verb`: its verb's, `write`'s, or none for
@@ -201,6 +206,7 @@ pub(super) fn with_plus(args: &[String]) -> Result<Vec<String>, VerbError> {
                 bare: false,
                 verb: None,
                 args: Vec::new(),
+                has_path: false,
             });
             literal = false;
             continue;
@@ -246,11 +252,34 @@ pub(super) fn with_plus(args: &[String]) -> Result<Vec<String>, VerbError> {
             continue;
         }
         after_unknown = !bare && !arg.contains('=');
+        // `write` takes the bare word after it as its path, a verb name
+        // too (`write sort-sam`): only `qc`, the last step, follows a
+        // `write` without a path.
+        if let Some(step) = steps.last_mut()
+            && step.verb.as_deref() == Some(WRITE)
+            && !step.has_path
+            && bare
+            && !value_of_unknown
+            && arg != QC
+        {
+            step.has_path = true;
+            step.args.push(arg.clone());
+            continue;
+        }
+        let further = steps
+            .last()
+            .and_then(|s| s.verb.as_deref())
+            .and_then(find_step)
+            .is_some_and(takes_further_inputs);
+        if further && bare && arg != "-" && !value_of_unknown {
+            further_input_like_a_verb(arg, steps.len())?;
+        }
         if bare && arg != "-" && !value_of_unknown && starts_step(arg) {
             steps.push(Written {
                 bare: true,
                 verb: Some(arg.clone()),
                 args: Vec::new(),
+                has_path: false,
             });
             continue;
         }
@@ -313,6 +342,31 @@ pub(super) fn with_plus(args: &[String]) -> Result<Vec<String>, VerbError> {
         out.extend(step.args);
     }
     Ok(out)
+}
+
+/// The error for a word after a step that reads further inputs
+/// (`merge-sam-files`) that names a step and a file, or is a near miss of
+/// a verb and no file: which one is meant cannot be told, and `./NAME`
+/// says it is the file.
+fn further_input_like_a_verb(word: &str, number: usize) -> Result<(), VerbError> {
+    let exists = Path::new(word).exists();
+    let hint = format!("a further input named like a verb is written ./{word}");
+    if exists && starts_step(word) {
+        return Err(usage(format!(
+            "step {number}: {word} names a step and a file in the working directory"
+        ))
+        .from(word)
+        .hint(hint));
+    }
+    if !exists
+        && !starts_step(word)
+        && let Some(best) = misspelled(word)
+    {
+        let mut error = unknown_step(word, Some(&format!("step {}", number + 1)));
+        error.hints = vec![format!("did you mean {best}?"), hint];
+        return Err(error);
+    }
+    Ok(())
 }
 
 /// The errors of a command line in the new form, found before the parser
@@ -882,6 +936,56 @@ mod tests {
 
     fn error_of(args: &[&str]) -> String {
         with_plus(&strings(args)).expect_err("an error").to_string()
+    }
+
+    /// The word after `write` is its path, a verb name too; `qc` and an
+    /// option's value are not; the second word after it starts a step.
+    #[test]
+    fn the_word_after_write_is_its_path() {
+        assert_eq!(
+            plus(&[
+                "in.bam",
+                "mark-duplicates",
+                "write",
+                "sort-sam",
+                "insert-size"
+            ]),
+            strings(&[
+                "in.bam",
+                "+",
+                "mark-duplicates",
+                "+",
+                "write",
+                "sort-sam",
+                "+",
+                "insert-size"
+            ])
+        );
+        assert_eq!(
+            plus(&["in.bam", "+", "write", "--index", "insert-size"]),
+            strings(&["in.bam", "+", "write", "--index", "insert-size"])
+        );
+        assert_eq!(
+            plus(&["in.bam", "mark-duplicates", "write", "qc"]),
+            strings(&["in.bam", "+", "mark-duplicates", "+", "write", "+", "qc"])
+        );
+    }
+
+    /// After a step that reads further inputs, a near miss of a verb that
+    /// is no file says `./NAME` (a verb name that is a file:
+    /// `tests/chain_grammar.rs`).
+    #[test]
+    fn a_further_input_like_a_verb_names_the_dot_slash_form() {
+        let error = error_of(&["in.bam", "merge-sam-files", "inser-size"]);
+        assert!(error.contains("did you mean insert-size?"), "{error}");
+        assert!(
+            error.contains("a further input named like a verb is written ./inser-size"),
+            "{error}"
+        );
+        assert_eq!(
+            plus(&["in.bam", "merge-sam-files", "./sort-sam"]),
+            strings(&["in.bam", "+", "merge-sam-files", "./sort-sam"])
+        );
     }
 
     #[test]

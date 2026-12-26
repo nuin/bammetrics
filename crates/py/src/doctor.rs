@@ -181,7 +181,7 @@ pub fn py_doctor<'py>(
     let args: DoctorArgs = verb.parse(&argv).map_err(|e| verb_error(&e))?;
     let records = args.records;
     let (report, code) = py
-        .detach(move || crate::fresh_thread::run(move || cli_doctor::execute(&args)))
+        .detach(move || crate::fresh_thread::run(move || cli_doctor::execute(&args)))?
         .map_err(|e| cli_error(cli_doctor::VERB, &e))?;
     Py::new(py, doctor_of(&report, code, records))
 }

@@ -7,7 +7,6 @@
 //! on disk, and `engine::write_also` writes them and records the manifest
 //! step `also`.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use bammetrics_formats::{Document, File, Format, junit, markdown, multiqc, parquet};
@@ -177,7 +176,8 @@ fn documents(metrics: &[&Path], sample: &str) -> Result<Vec<Document>> {
     metrics
         .iter()
         .map(|path| {
-            let text = fs::read_to_string(path).map_err(|e| Error::io(path, e))?;
+            let text = crate::chain::read_capped(path, crate::chain::REPORT_FILE_CAP)
+                .map_err(|e| Error::io(path, e))?;
             let mut doc = bammetrics_formats::picard::read_or_empty(&text)
                 .map_err(|e| Error::Input(format!("{}: {e}", path.display())))?;
             doc.sample = Some(sample.to_owned());

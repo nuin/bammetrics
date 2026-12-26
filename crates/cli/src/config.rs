@@ -310,24 +310,7 @@ pub fn load(use_file: bool) -> Result<Config, VerbError> {
 /// regular file: a FIFO, a device or a directory is refused before a byte
 /// is read, so a pipe named `config.toml` never stops a command.
 pub(crate) fn read_regular_capped(path: &Path, cap: u64) -> std::io::Result<String> {
-    use std::io::{Error, ErrorKind, Read as _};
-    use std::os::unix::fs::OpenOptionsExt as _;
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NONBLOCK)
-        .open(path)?;
-    if !file.metadata()?.is_file() {
-        return Err(Error::new(ErrorKind::InvalidInput, "not a regular file"));
-    }
-    let mut bytes = Vec::new();
-    file.take(cap.saturating_add(1)).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > cap {
-        return Err(Error::new(
-            ErrorKind::FileTooLarge,
-            format!("larger than {cap} bytes"),
-        ));
-    }
-    String::from_utf8(bytes).map_err(|e| Error::new(ErrorKind::InvalidData, e.utf8_error()))
+    bammetrics_core::text_input::read_regular_capped(path, cap)
 }
 
 fn renamed(verb: &str, mut error: VerbError) -> VerbError {

@@ -148,7 +148,8 @@ unsafe fn argv_call(argv_json: *const c_char, call: fn(&str) -> Reply) -> *mut c
     })
 }
 
-/// `bammetrics qc ARGV`, `argv_json` an array of strings.
+/// `bammetrics qc ARGV`, `argv_json` an array of strings, or
+/// `{"args": [...], "config": true}` to read the config file (ER5).
 ///
 /// # Safety
 /// `argv_json` is null or a NUL-terminated text that lives for the call.
@@ -158,7 +159,8 @@ pub unsafe extern "C" fn bm_qc(argv_json: *const c_char) -> *mut c_char {
     unsafe { argv_call(argv_json, api::qc) }
 }
 
-/// `bammetrics check ARGV`, `argv_json` an array of strings.
+/// `bammetrics check ARGV`, `argv_json` an array of strings, or
+/// `{"args": [...], "config": true}` to read the config file (ER5).
 ///
 /// # Safety
 /// `argv_json` is null or a NUL-terminated text that lives for the call.
@@ -168,7 +170,8 @@ pub unsafe extern "C" fn bm_check(argv_json: *const c_char) -> *mut c_char {
     unsafe { argv_call(argv_json, api::check) }
 }
 
-/// `bammetrics report ARGV`, `argv_json` an array of strings.
+/// `bammetrics report ARGV`, `argv_json` an array of strings, or
+/// `{"args": [...], "config": true}` to read the config file (ER5).
 ///
 /// # Safety
 /// `argv_json` is null or a NUL-terminated text that lives for the call.

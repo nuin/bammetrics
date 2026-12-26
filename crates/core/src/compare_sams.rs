@@ -592,5 +592,6 @@ fn face(inv: &Invocation, print: &mut dyn FnMut(&str)) -> Result<Status> {
         code: comparison.status(),
         output: comparison.output,
         stdout: None,
+        usage: false,
     })
 }

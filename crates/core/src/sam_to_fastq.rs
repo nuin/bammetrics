@@ -525,24 +525,38 @@ pub fn chain_step(
             }
         }
         sink.open()?;
-        Ok(Box::new(ChainSink { sink }) as Box<dyn crate::stage::Sink>)
+        Ok(Box::new(ChainSink {
+            sink: Some(sink),
+            staged: Vec::new(),
+        }) as Box<dyn crate::stage::Sink>)
     });
     crate::stage::Step::sink(label, build)
 }
 
 /// A [`Sink`] on the thread of its chain step.
 struct ChainSink {
-    sink: Sink,
+    /// `None` once prepared.
+    sink: Option<Sink>,
+    staged: Vec<crate::cleanup::AtomicFile>,
 }
 
 impl crate::stage::Sink for ChainSink {
     fn accept_batch(&mut self, batch: &[RawRecord]) -> Result<()> {
-        batch.iter().try_for_each(|record| self.sink.accept(record))
+        let sink = self.sink.as_mut().ok_or_else(crate::split_sam::prepared)?;
+        batch.iter().try_for_each(|record| sink.accept(record))
     }
 
-    fn finish(self: Box<Self>) -> Result<crate::stage::Products> {
+    fn prepare(&mut self) -> Result<()> {
+        if let Some(sink) = self.sink.take() {
+            self.staged = sink.stage()?;
+        }
+        Ok(())
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<crate::stage::Products> {
+        self.prepare()?;
         Ok(crate::stage::Products {
-            files: self.sink.finish()?,
+            files: crate::split_sam::commit_all(std::mem::take(&mut self.staged))?,
             ..crate::stage::Products::default()
         })
     }
@@ -992,6 +1006,12 @@ impl Sink {
     /// The end of the read: Picard's `MATE_NOT_FOUND` for the records still
     /// waiting, then every file renamed into place. Returns their paths.
     pub fn finish(self) -> Result<Vec<PathBuf>> {
+        crate::split_sam::commit_all(self.stage()?)
+    }
+
+    /// [`Self::finish`] up to the renames: every file under its temporary
+    /// name.
+    pub fn stage(self) -> Result<Vec<crate::cleanup::AtomicFile>> {
         if !self.pending.is_empty() {
             let error = format!(
                 "ERROR::MATE_NOT_FOUND:Found {} unpaired mates",
@@ -1005,6 +1025,6 @@ impl Sink {
                 Stringency::Silent => {}
             }
         }
-        self.files.finish()
+        self.files.stage()
     }
 }

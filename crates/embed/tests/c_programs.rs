@@ -174,7 +174,7 @@ fn cpp_program_runs_the_library() {
     let dir = fresh_dir("cpp-smoke");
     let exe = compile("/usr/bin/c++", "-std=c++17", "smoke.cpp", &dir);
     let lines = run(&exe, &dir);
-    assert_eq!(lines.len(), 8, "{lines:?}");
+    assert_eq!(lines.len(), 9, "{lines:?}");
     assert_eq!(lines[0], "abi=1");
     assert!(lines[1].contains(&version_line()), "{}", lines[1]);
     assert_eq!(lines[2], "chain=0 ok=1");
@@ -184,8 +184,9 @@ fn cpp_program_runs_the_library() {
     );
     assert_eq!(lines[4], "cancel=130 kind=cancelled");
     assert_eq!(lines[5], "dropped=ok");
-    assert_eq!(lines[6], "nested_ok=0");
-    assert_eq!(lines[7], "pair=4 U+1F600");
+    assert_eq!(lines[6], "waited=130");
+    assert_eq!(lines[7], "nested_ok=0");
+    assert_eq!(lines[8], "pair=4 U+1F600");
     assert_eq!(
         metrics_text(&dir.join("out.insert_size_metrics")),
         cli_metrics(&dir)
@@ -194,7 +195,10 @@ fn cpp_program_runs_the_library() {
         .expect("dir")
         .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
         .filter(|name| {
-            name.contains("cancelled") || name.contains("dropped") || name.ends_with(".tmp")
+            name.contains("cancelled")
+                || name.contains("dropped")
+                || name.contains("waited")
+                || name.ends_with(".tmp")
         })
         .collect();
     assert!(left.is_empty(), "a cancelled call left {left:?}");
