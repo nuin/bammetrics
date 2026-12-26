@@ -3,15 +3,15 @@
 //! (`bammetrics.sketch/1`), and optional pairwise identity LOD comparison.
 //! Not a Picard tool.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use noodles::sam;
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::metric::{MetricRow, MetricsOutput, ToolOutput, Value};
 use crate::pass;
 use crate::registry::{Invocation, Opt, Tool, check_writable};
-use crate::site_counts::{HardGt, SiteSketch, SketchAcc, compare_sketches};
+use crate::site_counts::{HardGt, SiteOptions, SiteSketch, compare_sketches};
 
 /// Metrics class (`bammetrics.qc.IdentityMetrics`).
 pub const CLASS: &str = "bammetrics.qc.IdentityMetrics";
@@ -119,28 +119,34 @@ impl MetricRow for IdentityRow {
     }
 }
 
-fn parse_u8_opt(inv: &Invocation, key: &str, default: i64) -> Result<u8> {
-    let v: i64 = inv.parse(key, default)?;
-    u8::try_from(v).map_err(|_| Error::Usage(format!("{key}={v}: expected 0 to 255")))
-}
-
 fn run(inv: &Invocation) -> Result<ToolOutput> {
     inv.run_collector(collector)
 }
 
+/// The options, parsed without the header; no file is opened.
+pub struct Options {
+    sites: SiteOptions,
+    sketch_out: Option<PathBuf>,
+    compare_path: Option<PathBuf>,
+}
+
+impl Options {
+    pub fn from_invocation(inv: &Invocation) -> Result<Self> {
+        Ok(Self {
+            sites: SiteOptions::from_invocation(inv)?,
+            sketch_out: inv.get("SKETCH_OUTPUT").map(PathBuf::from),
+            compare_path: inv.get("COMPARE_SKETCH").map(PathBuf::from),
+        })
+    }
+}
+
 fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Collector>> {
-    let sites_path = inv.get("SITES").map(Path::new);
-    let build_opt = inv.get("BUILD");
-    let sketch_out: Option<PathBuf> = inv.get("SKETCH_OUTPUT").map(PathBuf::from);
-    let compare_path: Option<PathBuf> = inv.get("COMPARE_SKETCH").map(PathBuf::from);
-    let sample_override = inv.get("SAMPLE_NAME");
-    let min_mq = parse_u8_opt(inv, "MIN_MAPPING_Q", 20)?;
-    let min_bq = parse_u8_opt(inv, "MIN_BASE_Q", 20)?;
-    let min_depth_raw: i64 = inv.parse("MIN_DEPTH", 5)?;
-    let min_depth = u32::try_from(min_depth_raw)
-        .ok()
-        .filter(|&d| d >= 1)
-        .ok_or_else(|| Error::Usage(format!("MIN_DEPTH={min_depth_raw}: must be at least 1")))?;
+    let Options {
+        sites,
+        sketch_out,
+        compare_path,
+    } = Options::from_invocation(inv)?;
+    let min_depth = sites.min_depth;
 
     if let Some(ref p) = sketch_out {
         let mut inputs = Vec::new();
@@ -156,15 +162,7 @@ fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Col
         None => None,
     };
 
-    let acc = SketchAcc::new(
-        header,
-        sites_path,
-        build_opt,
-        sample_override,
-        min_mq,
-        min_bq,
-        min_depth,
-    )?;
+    let acc = sites.accumulator(header)?;
 
     Ok(pass::boxed(acc, move |sketch| {
         if let Some(ref p) = sketch_out {

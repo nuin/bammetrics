@@ -439,30 +439,54 @@ fn run(inv: &Invocation) -> Result<ToolOutput> {
     inv.run_collector(collector)
 }
 
+/// The options of the tool but the sample, parsed without the header; no
+/// file is opened.
+pub struct Options {
+    include_duplicates: bool,
+    short: (i64, i64),
+    long: (i64, i64),
+    dinuc: (i64, i64),
+    end_motif_output: Option<PathBuf>,
+}
+
+impl Options {
+    pub fn from_invocation(inv: &Invocation) -> Result<Self> {
+        Ok(Self {
+            include_duplicates: inv.flag("INCLUDE_DUPLICATES", false)?,
+            short: parse_range(
+                inv,
+                "SHORT_MIN",
+                "SHORT_MAX",
+                DEFAULT_SHORT_MIN,
+                DEFAULT_SHORT_MAX,
+            )?,
+            long: parse_range(
+                inv,
+                "LONG_MIN",
+                "LONG_MAX",
+                DEFAULT_LONG_MIN,
+                DEFAULT_LONG_MAX,
+            )?,
+            dinuc: parse_range(
+                inv,
+                "DINUC_MIN",
+                "DINUC_MAX",
+                DEFAULT_DINUC_MIN,
+                DEFAULT_DINUC_MAX,
+            )?,
+            end_motif_output: inv.get("END_MOTIF_OUTPUT").map(PathBuf::from),
+        })
+    }
+}
+
 fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Collector>> {
-    let include_duplicates = inv.flag("INCLUDE_DUPLICATES", false)?;
-    let (short_min, short_max) = parse_range(
-        inv,
-        "SHORT_MIN",
-        "SHORT_MAX",
-        DEFAULT_SHORT_MIN,
-        DEFAULT_SHORT_MAX,
-    )?;
-    let (long_min, long_max) = parse_range(
-        inv,
-        "LONG_MIN",
-        "LONG_MAX",
-        DEFAULT_LONG_MIN,
-        DEFAULT_LONG_MAX,
-    )?;
-    let (dinuc_min, dinuc_max) = parse_range(
-        inv,
-        "DINUC_MIN",
-        "DINUC_MAX",
-        DEFAULT_DINUC_MIN,
-        DEFAULT_DINUC_MAX,
-    )?;
-    let end_motif_output: Option<PathBuf> = inv.get("END_MOTIF_OUTPUT").map(PathBuf::from);
+    let Options {
+        include_duplicates,
+        short: (short_min, short_max),
+        long: (long_min, long_max),
+        dinuc: (dinuc_min, dinuc_max),
+        end_motif_output,
+    } = Options::from_invocation(inv)?;
     if let Some(ref p) = end_motif_output {
         let mut inputs = Vec::new();
         if !inv.input.as_os_str().is_empty() {

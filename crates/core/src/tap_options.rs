@@ -15,7 +15,9 @@
 //! (`quality_yield::checked_options`), and for
 //! `CollectSequencingArtifactMetrics` the stand-alone validation and the
 //! context count (`CONTEXT_SIZE=99`, `MINIMUM_INSERT_SIZE=-1`), which the
-//! verb runs in `run_tool` and the collector alone does not.
+//! verb runs in `run_tool` and the collector alone does not. The WGS tools
+//! and `CollectTargetedPcrMetrics` parse here without opening `R` or an
+//! interval list.
 
 use crate::error::Result;
 use crate::registry::{Invocation, Tool};
@@ -23,6 +25,7 @@ use crate::{
     alignment_summary, base_distribution_by_cycle, coverage_gaps, duplicate_metrics, exon_coverage,
     gc_bias, hs_metrics, insert_size, mean_quality_by_cycle, mt_copy_number,
     quality_score_distribution, quality_yield, rna_seq_metrics, sequencing_artifact, sex_check,
+    wgs_metrics,
 };
 
 type Check = fn(&Invocation) -> Result<()>;
@@ -118,6 +121,27 @@ const CHECKS: &[(&str, Check)] = &[
         crate::calculate_fingerprint_metrics::Options::from_invocation(inv)?;
         crate::calculate_fingerprint_metrics::check_tap(inv)
     }),
+    (hs_metrics::PCR_TOOL.name, |inv| {
+        hs_metrics::Options::from_invocation(inv, hs_metrics::Variant::TargetedPcr).map(drop)
+    }),
+    (wgs_metrics::TOOL.name, |inv| {
+        wgs_metrics::Options::from_invocation(inv, wgs_metrics::Variant::Wgs).map(drop)
+    }),
+    (wgs_metrics::RAW_TOOL.name, |inv| {
+        wgs_metrics::Options::from_invocation(inv, wgs_metrics::Variant::Raw).map(drop)
+    }),
+    (wgs_metrics::NON_ZERO_TOOL.name, |inv| {
+        wgs_metrics::Options::from_invocation(inv, wgs_metrics::Variant::NonZero).map(drop)
+    }),
+    (crate::identity_metrics::TOOL.name, |inv| {
+        crate::identity_metrics::Options::from_invocation(inv).map(drop)
+    }),
+    (crate::contamination_metrics::TOOL.name, |inv| {
+        crate::contamination_metrics::Options::from_invocation(inv).map(drop)
+    }),
+    (crate::fragment_metrics::TOOL.name, |inv| {
+        crate::fragment_metrics::Options::from_invocation(inv).map(drop)
+    }),
 ];
 
 /// Parse the options of `tool` as its collector would, and build nothing.
@@ -164,7 +188,7 @@ mod tests {
             artifact("MINIMUM_INSERT_SIZE=-1"),
             artifact("MAXIMUM_INSERT_SIZE=10"),
         );
-        let cases: [(&Tool, &[&str], &str); 11] = [
+        let cases: [(&Tool, &[&str], &str); 18] = [
             (
                 &sequencing_artifact::TOOL,
                 &too_many,
@@ -219,6 +243,46 @@ mod tests {
                 &sex_check::TOOL,
                 &["I=no.bam", "EXPECTED_SEX=NOPE"],
                 "EXPECTED_SEX=NOPE",
+            ),
+            (
+                &wgs_metrics::TOOL,
+                &["I=no.bam", "R=no.fa", "COVERAGE_CAP=0"],
+                "Coverage cap must be positive",
+            ),
+            (
+                &wgs_metrics::RAW_TOOL,
+                &["I=no.bam", "R=no.fa", "COVERAGE_CAP=0"],
+                "Coverage cap must be positive",
+            ),
+            (
+                &wgs_metrics::NON_ZERO_TOOL,
+                &["I=no.bam", "R=no.fa", "COVERAGE_CAP=0"],
+                "Coverage cap must be positive",
+            ),
+            (
+                &hs_metrics::PCR_TOOL,
+                &[
+                    "I=no.bam",
+                    "AMPLICON_INTERVALS=a",
+                    "TARGET_INTERVALS=t",
+                    "METRIC_ACCUMULATION_LEVEL=NOPE",
+                ],
+                "NOPE",
+            ),
+            (
+                &crate::identity_metrics::TOOL,
+                &["I=no.bam", "MIN_DEPTH=0"],
+                "MIN_DEPTH=0",
+            ),
+            (
+                &crate::contamination_metrics::TOOL,
+                &["I=no.bam", "MIN_SITES=0"],
+                "MIN_SITES=0",
+            ),
+            (
+                &crate::fragment_metrics::TOOL,
+                &["I=no.bam", "SHORT_MIN=0"],
+                "SHORT_MIN=0",
             ),
         ];
         for (tool, args, text) in cases {

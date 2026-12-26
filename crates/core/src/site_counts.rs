@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use noodles::sam::alignment::record::cigar::op::Kind;
 use noodles::{bam, sam};
@@ -14,6 +14,7 @@ use noodles::{bam, sam};
 use crate::cleanup::AtomicFile;
 use crate::error::{Error, Result};
 use crate::pass::{self, Accumulator, Limits};
+use crate::registry::Invocation;
 
 /// Embedded GRCh37 common biallelic autosomal SNP site list.
 pub const EMBEDDED_GRCH37: &str = include_str!("../data/sites_grch37.tsv");
@@ -540,6 +541,59 @@ impl Accumulator for PileupAcc {
     fn finish(self) -> Result<Vec<Counts>> {
         Ok(self.counts)
     }
+}
+
+/// The site options `CollectIdentityMetrics` and
+/// `CollectContaminationMetrics` share, parsed without the header, so a
+/// chain judges them before its first read (`tap_options`).
+pub struct SiteOptions {
+    sites: Option<PathBuf>,
+    build: Option<String>,
+    sample_name: Option<String>,
+    min_mq: u8,
+    min_bq: u8,
+    pub min_depth: u32,
+}
+
+impl SiteOptions {
+    /// `SITES`, `BUILD`, `SAMPLE_NAME`, `MIN_MAPPING_Q`, `MIN_BASE_Q` and
+    /// `MIN_DEPTH` (at least 1).
+    pub fn from_invocation(inv: &Invocation) -> Result<Self> {
+        let min_depth_raw: i64 = inv.parse("MIN_DEPTH", 5)?;
+        let min_depth = u32::try_from(min_depth_raw)
+            .ok()
+            .filter(|&d| d >= 1)
+            .ok_or_else(|| {
+                Error::Usage(format!("MIN_DEPTH={min_depth_raw}: must be at least 1"))
+            })?;
+        Ok(Self {
+            sites: inv.get("SITES").map(PathBuf::from),
+            build: inv.get("BUILD").map(str::to_owned),
+            sample_name: inv.get("SAMPLE_NAME").map(str::to_owned),
+            min_mq: quality(inv, "MIN_MAPPING_Q")?,
+            min_bq: quality(inv, "MIN_BASE_Q")?,
+            min_depth,
+        })
+    }
+
+    /// The accumulator over the sites these options name, for `header`.
+    pub fn accumulator(&self, header: &sam::Header) -> Result<SketchAcc> {
+        SketchAcc::new(
+            header,
+            self.sites.as_deref(),
+            self.build.as_deref(),
+            self.sample_name.as_deref(),
+            self.min_mq,
+            self.min_bq,
+            self.min_depth,
+        )
+    }
+}
+
+/// A quality option from 0 to 255 (default 20).
+fn quality(inv: &Invocation, key: &str) -> Result<u8> {
+    let v: i64 = inv.parse(key, 20)?;
+    u8::try_from(v).map_err(|_| Error::Usage(format!("{key}={v}: expected 0 to 255")))
 }
 
 /// Single-pass [`Accumulator`] producing a [`SiteSketch`] for both standalone
