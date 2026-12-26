@@ -43,7 +43,7 @@ mod claims;
 mod describe;
 mod keep;
 pub mod keywords;
-mod lock;
+pub(crate) mod lock;
 mod planfile;
 mod planner;
 mod prepare;

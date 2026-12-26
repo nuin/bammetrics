@@ -1,8 +1,9 @@
-//! One run per manifest: a chain that writes `PREFIX.manifest.json` holds
-//! an advisory lock (`flock`) on `PREFIX.manifest.json.lock` from before
-//! its first read to its end. A second run on the same prefix is refused
-//! with exit 2 before it reads anything, so two runs never write one kept
-//! BAM or one manifest (docs/chaining.md section 27).
+//! One run per prefix: a chain that writes a manifest or names a file from
+//! its prefix, and every `qc` run, holds an advisory lock (`flock`) on
+//! `PREFIX.manifest.json.lock` from before its first read to its end. A
+//! second run on the same prefix is refused with exit 2 before it reads
+//! anything, so two runs never write one kept BAM, one metrics file or one
+//! manifest (docs/chaining.md section 27).
 //!
 //! The lock file is removed when the run ends, and on SIGINT, SIGTERM and
 //! SIGHUP through the cleanup registry. A file a killed run left is no
@@ -14,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use bammetrics_core::cleanup;
 
-use super::{VERB, usage};
+use super::VERB;
 use crate::error::VerbError;
 use crate::qc::with_suffix;
 
@@ -44,10 +45,17 @@ impl PrefixLock {
         with_suffix(manifest, ".lock")
     }
 
-    /// Take the lock of `manifest`, or refuse: another run holds it.
+    /// Take the lock of `manifest` for a chain, or refuse: another run
+    /// holds it.
     pub fn take(manifest: &Path) -> Result<Self, VerbError> {
+        Self::take_for(VERB, manifest)
+    }
+
+    /// [`PrefixLock::take`] with `verb` naming the command in its errors.
+    pub fn take_for(verb: &'static str, manifest: &Path) -> Result<Self, VerbError> {
         let path = Self::path_of(manifest);
-        let failed = |e: io::Error| VerbError::input(VERB, format!("{}: {e}", path.display()));
+        let usage = |what: String| VerbError::usage(verb, what);
+        let failed = |e: io::Error| VerbError::input(verb, format!("{}: {e}", path.display()));
         // A run that took the file just before another removed it holds a
         // lock on a name that is gone: take the new file then.
         for _ in 0..8 {
@@ -81,7 +89,7 @@ impl PrefixLock {
                 Ok(()) => {}
                 Err(std::fs::TryLockError::WouldBlock) => {
                     return Err(usage(format!(
-                        "another chain is writing {} (it holds {}): one run per output prefix",
+                        "another run is writing {} (it holds {}): one run per output prefix",
                         manifest.display(),
                         path.display()
                     ))
@@ -137,7 +145,7 @@ mod tests {
         assert!(lock.is_file());
         let second = PrefixLock::take(&manifest).expect_err("second run");
         assert_eq!(second.code, 2);
-        assert!(second.what.contains("another chain is writing"), "{second}");
+        assert!(second.what.contains("another run is writing"), "{second}");
         // The refused run leaves the holder's file alone.
         assert!(lock.is_file());
         drop(first);

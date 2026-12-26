@@ -542,6 +542,8 @@ fn stages(args: &QcArgs, silent: bool) -> Result<Stages> {
     };
     out.start(&plan, args.resume);
     let mut made = make_prefix_dir(&plan.prefix)?;
+    // One run per prefix: a second `qc` or chain on it exits 2 here.
+    let _lock = crate::chain::lock::PrefixLock::take_for("qc", &manifest_path(&plan.prefix))?;
     let mut files = Files::default();
     let done = collect(&plan, args, &mut files, &mut out)?;
     remove_dropped(&plan, &done, &mut files);
