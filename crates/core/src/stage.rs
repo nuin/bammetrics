@@ -701,15 +701,22 @@ impl StageBuilder for ToolStage {
     }
 }
 
-/// Taps whose `STOP_AFTER` counts something other than records (the
+/// Taps whose `STOP_AFTER` counts something other than records: the
 /// duplicate sets of `CollectIndependentReplicateMetrics`, counted after
-/// its sort): the tool reads it, and the tap reads every record.
-pub const STOP_AFTER_COUNTS_SETS: &[&str] = &["CollectIndependentReplicateMetrics"];
+/// its sort, and the loci of the three WGS tools, counted by the pileup
+/// engine as Picard's `AbstractWgsMetricsCollector` counts them. The tool
+/// reads it, and the tap hands it every record.
+pub const STOP_AFTER_NOT_RECORDS: &[&str] = &[
+    "CollectIndependentReplicateMetrics",
+    "CollectWgsMetrics",
+    "CollectRawWgsMetrics",
+    "CollectWgsMetricsWithNonZeroCoverage",
+];
 
 /// The `STOP_AFTER` and `ASSUME_SORTED` of a tap: [`Invocation::limits`],
-/// with no record limit for a tool of [`STOP_AFTER_COUNTS_SETS`].
+/// with no record limit for a tool of [`STOP_AFTER_NOT_RECORDS`].
 pub fn tap_limits(tool: &Tool, inv: &Invocation) -> Result<Limits> {
-    if STOP_AFTER_COUNTS_SETS.contains(&tool.name) {
+    if STOP_AFTER_NOT_RECORDS.contains(&tool.name) {
         return Ok(Limits {
             stringency: inv.stringency()?,
             ..Limits::default()
