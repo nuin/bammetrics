@@ -456,6 +456,138 @@ fn a_writer_that_fails_ends_the_chain_after_its_segment() {
     );
 }
 
+/// A writer of one file: written under its temporary name when it
+/// prepares, renamed into place when it finishes.
+struct OneFile {
+    file: Option<crate::cleanup::AtomicFile>,
+    path: PathBuf,
+}
+
+impl Sink for OneFile {
+    fn accept_batch(&mut self, _batch: &[RawRecord]) -> Result<()> {
+        Ok(())
+    }
+
+    fn prepare(&mut self) -> Result<()> {
+        let file = crate::cleanup::AtomicFile::new(&self.path);
+        std::io::Write::write_all(&mut file.create().expect("create"), b"x").expect("write");
+        self.file = Some(file);
+        Ok(())
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<Products> {
+        if self.file.is_none() {
+            self.prepare()?;
+        }
+        let files = crate::split_sam::commit_all(self.file.take().into_iter().collect())?;
+        Ok(Products {
+            files,
+            ..Products::default()
+        })
+    }
+}
+
+fn one_file(path: &Path) -> Step {
+    let path = path.to_path_buf();
+    Step::sink(
+        "one-file",
+        Box::new(move |_| Ok(Box::new(OneFile { file: None, path }) as Box<dyn Sink>)),
+    )
+}
+
+/// A split that fails when it closes its files, after its last record,
+/// slowly, so the writer beside it has long taken every batch.
+struct FailsAtClose;
+
+impl Sink for FailsAtClose {
+    fn accept_batch(&mut self, _batch: &[RawRecord]) -> Result<()> {
+        Ok(())
+    }
+
+    fn prepare(&mut self) -> Result<()> {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        Err(Error::Metric("planted close failure".to_owned()))
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<Products> {
+        self.prepare()?;
+        Ok(Products::default())
+    }
+}
+
+/// A split that fails, slowly, on the last batch of the stream.
+struct FailsLast {
+    seen: usize,
+}
+
+impl Sink for FailsLast {
+    fn accept_batch(&mut self, batch: &[RawRecord]) -> Result<()> {
+        self.seen += batch.len();
+        if self.seen == 10 {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            return Err(Error::Metric("planted last-batch failure".to_owned()));
+        }
+        Ok(())
+    }
+
+    fn finish(self: Box<Self>) -> Result<Products> {
+        Ok(Products::default())
+    }
+}
+
+#[test]
+fn a_split_failing_when_it_closes_leaves_no_file_of_the_writer() {
+    let dir = scratch("close");
+    let out = dir.join("out.bam");
+    let steps = vec![
+        one_file(&out),
+        Step::sink(
+            "split",
+            Box::new(|_| Ok(Box::new(FailsAtClose) as Box<dyn Sink>)),
+        ),
+        tap(0, None),
+    ];
+    let (plan, _) = Memory::plan(4, steps);
+    let results = texts(run_chain(plan, None).expect("the chain runs"));
+    assert_eq!(
+        results,
+        [
+            "ERR stopped: split failed: planted close failure",
+            "ERR planted close failure",
+            "ERR stopped: split failed: planted close failure",
+        ]
+    );
+    assert!(!out.exists());
+    assert_eq!(std::fs::read_dir(&dir).expect("dir").count(), 0);
+    std::fs::remove_dir_all(dir).expect("clean");
+}
+
+#[test]
+fn a_split_failing_on_the_last_batch_leaves_no_file_of_the_writer() {
+    let dir = scratch("last");
+    let out = dir.join("out.bam");
+    let steps = vec![
+        one_file(&out),
+        Step::sink(
+            "split",
+            Box::new(|_| Ok(Box::new(FailsLast { seen: 0 }) as Box<dyn Sink>)),
+        ),
+    ];
+    // Batches of 5: the second and last one fails the split.
+    let (plan, _) = Memory::plan(5, steps);
+    let results = texts(run_chain(plan, None).expect("the chain runs"));
+    assert_eq!(
+        results,
+        [
+            "ERR stopped: split failed: planted last-batch failure",
+            "ERR planted last-batch failure",
+        ]
+    );
+    assert!(!out.exists());
+    assert_eq!(std::fs::read_dir(&dir).expect("dir").count(), 0);
+    std::fs::remove_dir_all(dir).expect("clean");
+}
+
 #[test]
 fn a_barrier_hands_on_its_own_records_or_replays_the_source() {
     let steps = vec![stage("hold", Make::Hold(Hold::default())), tap(0, None)];

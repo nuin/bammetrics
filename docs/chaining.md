@@ -772,7 +772,7 @@ this against the staged runs. `mark-duplicates` has no `STOP_AFTER`.
 | A tap (cannot be built, fails on a record, fails to finish, panics) | That tap has its error. Every other step finishes |
 | A transform on a record, or a transform or `write` that cannot be built | Its segment stops. The failing step has its error. Every other step of the segment is `stopped: <step> failed: <cause>`, taps in front of it included, because they saw part of the stream. Every later step is `not run: <step> failed: <cause>` |
 | A barrier at its seal | The barrier has its error. The taps of its segment keep their results: they saw the whole stream. Later steps are `not run` |
-| `write` on a record | The segment stops as for a transform when the reader sees the failure between two batches. When the stream ended first, the taps keep their results. Later steps are `not run` either way |
+| `write` or a split, on a record or while it closes its files | The segment stops as for a transform: the failing step has its error, every other step of the segment is `stopped`, later steps `not run`, whether the failure came in the middle of the stream, in its last batch or while the step wrote its index or MD5 (decision D758). No sink of the segment finishes until every sink took every batch and prepared its files, so the outcome does not depend on thread timing |
 | The source in the first segment | `run_chain` returns the error, as `pass::run_isolated` does. The chain exits 1 |
 | The source in a later segment | The steps of that segment are `stopped`, later steps `not run` |
 
@@ -782,8 +782,10 @@ never the copy (`FileSource::read`, `Error::naming_input`). The `MarkDuplicates`
 names its piped `INPUT` the same way.
 
 Steps of an earlier segment keep their results. A written BAM is renamed into place only
-when its segment finished. A failed or stopped writer leaves no file and no temporary
-file. A tap that failed on its own before its segment stopped keeps its own error.
+when its segment finished and no writer or split of the segment failed: each writer closes
+its file and writes its index and MD5 under temporary names first (`Sink::prepare`), and
+the files of each step are renamed as one set (`split_sam::commit_all`). A failed or
+stopped writer leaves no file and no temporary file. A tap that failed on its own before its segment stopped keeps its own error.
 
 The summary says which case it was. A tap that fails reads `failed alone`. A transform or
 `write` that halted other steps reads `failed and stopped its segment`. The last line

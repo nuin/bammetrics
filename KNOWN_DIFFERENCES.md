@@ -3182,3 +3182,12 @@ nothing here is best effort.
   complex indel split/merge equivalences while preserving `MATCH_GENOTYPE` enforcement.
 - **Default compatibility**: `MATCH_MODE` defaults to `EXACT` so wave W42 behavior is unchanged
   unless `--match-mode HAPLOTYPE` (with `-R`) is requested.
+
+## Core I/O limits (review of 1.7.0)
+
+- **`TMP_DIR` that does not exist**: both tools make it, with every missing parent. Picard
+  leaves the directories it made; bammetrics removes them again when the run ends and they
+  are empty (`spill::TempDir`, `cleanup::MadeDirs`).
+- **A SAM text line over 256 MiB** fails with `SAM text line N is over 268435456 bytes`.
+  htsjdk reads a line into a Java `String` of up to 2^31 characters, so Picard reads a
+  longer one when its heap holds it.

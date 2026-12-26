@@ -408,11 +408,30 @@ impl Fasta {
         };
         let length = record.length();
         let full_lines = length.saturating_sub(1) / record.line_base_count();
+        // The bytes the `.fai` line says the contig takes, which must lie
+        // inside the file before a buffer of that size is made.
         let span = if length == 0 {
-            0
+            Some(0)
         } else {
-            full_lines * record.line_width().get() + length
-                - full_lines * record.line_base_count().get()
+            (record.line_width().get())
+                .checked_sub(record.line_base_count().get())
+                .and_then(|end| full_lines.checked_mul(end))
+                .and_then(|ends| ends.checked_add(length))
+        };
+        let size = file.metadata()?.len();
+        let Some(span) = span.filter(|span| {
+            record
+                .position()
+                .checked_add(*span)
+                .is_some_and(|end| end <= size)
+        }) else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "the .fai line of {} reaches past the end of the FASTA ({size} bytes)",
+                    String::from_utf8_lossy(name)
+                ),
+            ));
         };
         let too_long = |e| io::Error::new(io::ErrorKind::InvalidData, e);
         let mut bases = vec![0; usize::try_from(span).map_err(too_long)?];
@@ -1194,5 +1213,30 @@ mod tests {
         assert!(!chr1.sequence().as_ref().iter().any(u8::is_ascii_lowercase));
         let err = bases.contig(b"chrZ").expect_err("no chrZ");
         assert!(err.to_string().contains("no contig chrZ"), "{err}");
+    }
+
+    /// A `.fai` length past the end of the FASTA fails before a buffer of
+    /// that length is made: 2^60 bases would abort the allocation.
+    #[test]
+    fn a_fai_longer_than_the_fasta_fails_before_it_allocates() {
+        let dir = std::env::temp_dir().join(format!(
+            "bammetrics-cram-fai-{}-{:016x}",
+            std::process::id(),
+            crate::cleanup::nonce(0)
+        ));
+        std::fs::create_dir(&dir).expect("dir");
+        let fasta = dir.join("ref.fa");
+        std::fs::write(&fasta, b">c1\nACGT\n").expect("fasta");
+        for (length, width) in [(1u64 << 60, 5u64), (u64::MAX, u64::MAX)] {
+            std::fs::write(
+                dir.join("ref.fa.fai"),
+                format!("c1\t{length}\t4\t4\t{width}\n"),
+            )
+            .expect("fai");
+            let bases = Bases::open(Some(&fasta)).expect("opens");
+            let err = bases.contig(b"c1").expect_err("too long");
+            assert!(err.to_string().contains(".fai"), "{err}");
+        }
+        std::fs::remove_dir_all(dir).expect("clean");
     }
 }

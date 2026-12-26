@@ -13,7 +13,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{self, SyncSender};
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::thread::{self, Scope, ScopedJoinHandle};
 
 use noodles::sam;
@@ -220,8 +220,17 @@ struct SinkWorker<'scope> {
     step: usize,
     /// A failure of this sink stops the segment.
     stops_segment: bool,
-    sender: SyncSender<Shared>,
+    /// `None` once the last batch is sent.
+    sender: Option<SyncSender<Shared>>,
     signals: Arc<Signals>,
+    /// A message once the sink took every batch and prepared its files
+    /// ([`Sink::prepare`]) without an error; closed when its thread ends
+    /// early.
+    prepared: Receiver<()>,
+    /// Whether the sink may finish, sent once every sink of the segment
+    /// prepared: a sink finishes (a writer renames its files into place)
+    /// only when no writer or split failed. Closed means no.
+    may_finish: Option<Sender<bool>>,
     handle: ScopedJoinHandle<'scope, Ended>,
 }
 
@@ -229,10 +238,12 @@ impl<'scope> SinkWorker<'scope> {
     fn spawn(
         scope: &'scope Scope<'scope, '_>,
         step: usize,
-        sink: Box<dyn Sink>,
+        mut sink: Box<dyn Sink>,
         stops_segment: bool,
     ) -> Self {
         let (sender, batches) = mpsc::sync_channel::<Shared>(QUEUED_BATCHES);
+        let (prepared_tx, prepared) = mpsc::channel::<()>();
+        let (may_finish, go) = mpsc::channel::<bool>();
         let signals = Arc::new(Signals::default());
         // A sink that wants no record from the start is never sent one.
         if sink.done() {
@@ -242,33 +253,38 @@ impl<'scope> SinkWorker<'scope> {
         let (flag, notes) = (cancel::current(), log::current());
         let handle = scope.spawn(move || {
             let _call = (cancel::enter(flag), log::enter(notes));
-            let mut running = Some(sink);
-            let mut error = None;
             for batch in batches {
-                let Some(sink) = running.as_mut().filter(|sink| !sink.done()) else {
+                if sink.done() {
                     continue;
-                };
+                }
                 match sink.accept_batch(&batch) {
                     Ok(()) if sink.done() => seen.done.store(true, Ordering::Release),
                     Ok(()) => {}
                     Err(e) => {
-                        error = Some(e);
-                        running = None;
                         seen.failed.store(true, Ordering::Release);
+                        return Some(Err(e));
                     }
                 }
             }
-            match (error, running) {
-                (Some(e), _) => Some(Err(e)),
-                (None, Some(sink)) if !seen.stopped.load(Ordering::Acquire) => Some(sink.finish()),
-                _ => None,
+            if seen.stopped.load(Ordering::Acquire) {
+                return None;
             }
+            if let Err(e) = sink.prepare() {
+                seen.failed.store(true, Ordering::Release);
+                return Some(Err(e));
+            }
+            // The reader may be gone; its answer then reads as no.
+            let _ = prepared_tx.send(());
+            let go = go.recv().unwrap_or(false);
+            (go && !seen.stopped.load(Ordering::Acquire)).then(|| sink.finish())
         });
         Self {
             step,
             stops_segment,
-            sender,
+            sender: Some(sender),
             signals,
+            prepared,
+            may_finish: Some(may_finish),
             handle,
         }
     }
@@ -279,17 +295,30 @@ impl<'scope> SinkWorker<'scope> {
     }
 
     fn send(&self, batch: &Shared) {
-        // The receiver is gone only when the thread panicked; the join
-        // reports that panic.
-        if self.listening() && self.sender.send(Arc::clone(batch)).is_err() {
+        let Some(sender) = &self.sender else {
+            return;
+        };
+        // The receiver is gone only when the thread ended early; the join
+        // reports why.
+        if self.listening() && sender.send(Arc::clone(batch)).is_err() {
             self.signals.failed.store(true, Ordering::Release);
         }
     }
 
+    /// Let the sink finish, or not, then wait for its thread.
+    fn join_with(mut self, go: bool) -> (usize, Ended) {
+        if let Some(may_finish) = self.may_finish.take() {
+            // A thread that ended early no longer listens.
+            let _ = may_finish.send(go);
+        }
+        self.join()
+    }
+
     /// Close the queue and wait for the thread. A panic becomes the
     /// sink's error.
-    fn join(self) -> (usize, Ended) {
-        drop(self.sender);
+    fn join(mut self) -> (usize, Ended) {
+        drop(self.sender.take());
+        drop(self.may_finish.take());
         let ended = self.handle.join().unwrap_or_else(|panic| {
             Some(Err(Error::Metric(format!(
                 "the step stopped: {}",
@@ -375,6 +404,22 @@ impl Segment<'_, '_> {
                 .as_ref()
                 .is_none_or(|(_, barrier)| !barrier.takes_records())
             && !self.workers().any(SinkWorker::listening)
+    }
+
+    /// Close every queue and wait until each sink took every batch and
+    /// prepared its files. A writer or split that failed, if any: then no
+    /// sink finishes, so the failure leaves no file of another step.
+    fn settle(&mut self) -> Option<usize> {
+        for worker in self.positions.iter_mut().flatten() {
+            drop(worker.sender.take());
+        }
+        let mut failed = None;
+        for worker in self.workers() {
+            if worker.prepared.recv().is_err() && worker.stops_segment {
+                failed.get_or_insert(worker.step);
+            }
+        }
+        failed
     }
 
     /// A writer that failed, if any.
@@ -558,6 +603,9 @@ impl<'t> Chain<'t, '_> {
             if let Err(failure) = self.drive(&mut segment, records) {
                 return self.stop(segment, failure);
             }
+            if let Some(step) = segment.settle() {
+                return self.stop(segment, Failure::Sink(step));
+            }
             self.finish(segment)
         })
     }
@@ -678,7 +726,7 @@ impl<'t> Chain<'t, '_> {
         let mut writer_failed = None;
         for worker in positions.into_iter().flatten() {
             let stops_segment = worker.stops_segment;
-            let (step, ended) = worker.join();
+            let (step, ended) = worker.join_with(true);
             let result = match ended {
                 Some(result) => result,
                 None => Err(Error::Metric("stopped".to_owned())),

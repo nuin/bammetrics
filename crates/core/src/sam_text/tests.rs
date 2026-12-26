@@ -316,6 +316,21 @@ fn lines_end_as_a_java_reader_ends_them_and_the_header_stops_at_the_first_other_
     );
 }
 
+/// A line over the cap fails naming its number, read a buffer at a time
+/// so no more than the cap and one buffer is held; one at the cap reads.
+#[test]
+fn a_line_over_the_cap_is_refused() {
+    assert_eq!(read::MAX_LINE_BYTES, 256 << 20);
+    let text = b"12345678\n123456789\n";
+    let mut lines = LineReader::with_max_line(BufReader::with_capacity(2, &text[..]), 8);
+    let mut line = Vec::new();
+    assert!(lines.read_line(&mut line).expect("at the cap"));
+    assert_eq!(line, b"12345678");
+    let error = lines.read_line(&mut line).expect_err("over the cap");
+    assert_eq!(error.to_string(), "SAM text line 2 is over 8 bytes");
+    assert!(line.len() <= 10, "{}", line.len());
+}
+
 #[test]
 fn the_header_is_checked_as_the_text_header_codec_checks_it() {
     fn read(text: &'static str, stringency: Stringency) -> std::io::Result<Reader<&'static [u8]>> {

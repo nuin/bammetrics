@@ -23,9 +23,11 @@ const SORT_ORDERS: [&[u8]; 5] = [
 /// `SAMFileHeader.GroupOrder`.
 const GROUP_ORDERS: [&[u8]; 3] = [b"none", b"query", b"reference"];
 
-/// The bytes of one line held at most: a line is read whole into memory.
-/// A Java `String`, which htsjdk reads a line into, holds 2^31 characters.
-const MAX_LINE_BYTES: usize = 1 << 30;
+/// The bytes of one line held at most: a line is read whole into memory,
+/// grown as it is read. 256 MiB holds a read of over 100 million bases
+/// with its qualities and tags; a longer line is refused before it costs
+/// more. htsjdk reads a line into a Java `String` of up to 2^31 characters.
+pub(crate) const MAX_LINE_BYTES: usize = 256 << 20;
 
 /// Lines as `BufferedReader.readLine` ends them: at `\n`, `\r` or `\r\n`.
 pub(crate) struct LineReader<R> {
@@ -34,14 +36,22 @@ pub(crate) struct LineReader<R> {
     pub(crate) number: u64,
     /// The last line ended at `\r`: a `\n` next belongs to that line end.
     after_cr: bool,
+    /// The bytes of one line held at most.
+    max_line: usize,
 }
 
 impl<R: BufRead> LineReader<R> {
     pub(crate) fn new(inner: R) -> Self {
+        Self::with_max_line(inner, MAX_LINE_BYTES)
+    }
+
+    /// A reader that refuses a line over `max_line` bytes.
+    pub(crate) fn with_max_line(inner: R, max_line: usize) -> Self {
         Self {
             inner,
             number: 0,
             after_cr: false,
+            max_line,
         }
     }
 
@@ -80,10 +90,11 @@ impl<R: BufRead> LineReader<R> {
                     self.inner.consume(taken);
                 }
             }
-            if line.len() > MAX_LINE_BYTES {
+            if line.len() > self.max_line {
                 return Err(invalid(format!(
-                    "SAM text line {} is over {MAX_LINE_BYTES} bytes",
-                    self.number + 1
+                    "SAM text line {} is over {} bytes",
+                    self.number + 1,
+                    self.max_line
                 )));
             }
         }
