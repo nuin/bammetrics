@@ -71,11 +71,7 @@ fn write_output(
             .iter()
             .find(|o| o.path == path)
             .map_or("metrics", |o| o.kind.as_str());
-        let record = Output {
-            path,
-            tool: step.tool.name.to_owned(),
-            kind: kind.to_owned(),
-        };
+        let record = Output::written(path, step.tool.name, kind);
         out.file(&step.record.id, &record, true);
         written.push(record);
     }
@@ -368,11 +364,7 @@ fn post_and_report(
         files.replaced += usize::from(path.exists());
         write_atomic(&path, text)?;
         files.written += 1;
-        let output = Output {
-            path,
-            tool: "bammetrics".to_owned(),
-            kind: kind.to_owned(),
-        };
+        let output = Output::written(path, "bammetrics", kind);
         out.file("report", &output, true);
         outputs.push(output);
     }
@@ -382,11 +374,7 @@ fn post_and_report(
             files.replaced += usize::from(pdf.exists());
             settings.save(&pdf, &bytes, &inputs)?;
             files.written += 1;
-            let output = Output {
-                path: pdf,
-                tool: "bammetrics".to_owned(),
-                kind: "pdf".to_owned(),
-            };
+            let output = Output::written(pdf, "bammetrics", "pdf");
             out.file("report", &output, true);
             outputs.push(output);
         }
@@ -426,11 +414,7 @@ fn write_also(
         files.replaced += usize::from(target.path.exists());
         write_atomic(&target.path, text)?;
         files.written += 1;
-        let output = Output {
-            path: target.path,
-            tool: "bammetrics".to_owned(),
-            kind: target.also.name().to_owned(),
-        };
+        let output = Output::written(target.path, "bammetrics", target.also.name());
         out.file("also", &output, true);
         outputs.push(output);
     }

@@ -1419,10 +1419,10 @@ included and that `report` and `check` run on its output once the BAM is deleted
 Picard argv and the argv hash, the tool version, the preset hash, the input path, size,
 mtime and a hash of its first and last 64 KiB, the same three for every further file the
 argv names (`files`: the FASTA and its `.fai`, the bait and target intervals, the refFlat,
-the ribosomal intervals), the outputs with tool and kind, and the status (`ok` or
-`failed`, with the error). `--resume` skips a collector when every one of those fields
-matches and its files exist: one lost file reruns that collector alone, in a pass of its
-own, and an interval file edited in place reruns the collectors that read it. A BAM (or
+the ribosomal intervals), the outputs with tool, kind and the same three as written
+(`print`), and the status (`ok` or `failed`, with the error). `--resume` skips a
+collector when every one of those fields matches and its files are there as written: one
+lost or hand-edited file reruns that collector alone, in a pass of its own, and an interval file edited in place reruns the collectors that read it. A BAM (or
 FASTA) larger than 128 KiB edited in the middle with its size and mtime kept (`touch -r`,
 `cp -p` over it) is not detected; use `--force`. A manifest that does not parse (a killed
 run) is reported on stderr and every step runs. `--force` reruns every step. Without

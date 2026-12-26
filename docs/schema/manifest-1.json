@@ -57,7 +57,18 @@
             "properties": {
               "path": {"type": "string"},
               "tool": {"type": "string"},
-              "kind": {"type": "string"}
+              "kind": {"type": "string"},
+              "print": {
+                "description": "The file as the run wrote it (added after 1.7.0): qc --resume reruns the step when the file differs. Absent in a manifest of 1.7.0 or earlier, whose outputs are checked for existence alone.",
+                "type": "object",
+                "required": ["size", "mtime", "edges_hash"],
+                "properties": {
+                  "size": {"type": "integer", "minimum": 0},
+                  "mtime": {"type": "string"},
+                  "edges_hash": {"type": "string"}
+                },
+                "additionalProperties": false
+              }
             },
             "additionalProperties": false
           }

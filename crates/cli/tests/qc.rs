@@ -257,6 +257,16 @@ fn a_killed_run_resumes_from_nothing_and_a_lost_file_reruns_its_collector_only()
     assert_eq!(written_steps(&one), ["CollectInsertSizeMetrics"]);
     assert_eq!(names(&dir), GENERIC_FILES);
 
+    // One file edited by hand reruns that collector alone too.
+    let edited = dir.join("s.quality_yield_metrics");
+    let mut bytes = fs::read(&edited).expect("read");
+    bytes.extend_from_slice(b"# edited\n");
+    fs::write(&edited, &bytes).expect("edit");
+    let rerun = qc(&dir, &["--resume", "--format", "jsonl"]);
+    assert_eq!(code(&rerun), 0, "{}", stderr(&rerun));
+    assert_eq!(written_steps(&rerun), ["CollectQualityYieldMetrics"]);
+    assert!(!fs::read_to_string(&edited).expect("read").contains("# edited"));
+
     // A killed run: files gone and the manifest cut short. Every step reruns.
     fs::remove_file(dir.join("s.quality_yield_metrics")).expect("remove");
     fs::remove_file(dir.join("s.report.html")).expect("remove");
