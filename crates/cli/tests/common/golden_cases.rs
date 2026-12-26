@@ -13,7 +13,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 /// Fixture names and the committed files they stand for.
 pub const FIXTURES: &[(&str, &str)] = &[
@@ -2896,6 +2896,7 @@ pub fn record_after(case: &Case, before: &[&[&str]]) -> String {
     for earlier in before {
         let argv: Vec<String> = earlier.iter().map(|a| resolve(a, out, &base)).collect();
         let status = Command::new(binary())
+            .stdin(Stdio::null())
             .args(&argv)
             .current_dir(&cwd)
             .env("XDG_CONFIG_HOME", &out_dir)
@@ -2905,7 +2906,10 @@ pub fn record_after(case: &Case, before: &[&[&str]]) -> String {
         assert!(status.status.code().is_some(), "{}: a signal", case.name);
     }
     let argv: Vec<String> = case.argv.iter().map(|a| resolve(a, out, &base)).collect();
+    // Standard input is /dev/null and standard output a pipe, in any shell,
+    // so a case that reads `-` or writes `-o -` records the same bytes everywhere.
     let mut command = Command::new(binary());
+    command.stdin(Stdio::null());
     command
         .args(&argv)
         .current_dir(cwd)
