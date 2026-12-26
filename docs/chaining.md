@@ -43,10 +43,10 @@ emits.
 |---|---|---|
 | source | One BAM, CRAM or SAM text file, or a pipe holding one | the positional argument, `-` for standard input |
 | transform | A tool that changes the records later steps see. A barrier needs every record before one goes on; a streaming transform edits each batch as it passes (section 16) | `mark-duplicates`, `sort-sam`, `revert-original-base-qualities-and-add-mate-cigar` (barriers); `add-comments-to-bam`, `replace-sam-header`, `add-o-a-tag`, `clean-sam`, `set-nm-md-and-uq-tags`, `set-nm-and-uq-tags` (streaming); `add-or-replace-read-groups` (streaming, a barrier with a `--sort-order` that differs from the stream's; section 17); `reorder-sam` (a barrier; section 19); `fix-mate-information` (a barrier), `filter-sam-reads` (streaming, a barrier when it sorts; section 20); `downsample-sam` (streaming; section 21) |
-| tap | A one-pass tool on the records of its position. It changes nothing | 20 verbs: `insert-size`, `alignment-summary`, `quality-yield`, `hs-metrics`, `gc-bias`, `quality-score-distribution`, `mean-quality-by-cycle`, `base-distribution-by-cycle`, `duplicate-metrics`, `rna-seq`, `sequencing-artifact`, `coverage-gaps`, `sex-check`, `mt-copy-number`, `exon-coverage`, `adapter-content`, `duplicate-by-tile`, `telomere`, `quality-yield-s-n-v-q`, `rrbs` |
+| tap | A one-pass tool on the records of its position. It changes nothing | 20 verbs: `insert-size`, `alignment-summary`, `quality-yield`, `hs-metrics`, `gc-bias`, `quality-score-distribution`, `mean-quality-by-cycle`, `base-distribution-by-cycle`, `duplicate-metrics`, `rna-seq`, `sequencing-artifact`, `coverage-gaps`, `sex-check`, `mt-copy-number`, `exon-coverage`, `adapter-content`, `duplicate-by-tile`, `telomere`, `quality-yield-s-n-v-q`, `rrbs` at 0.32.0; 35 at 1.7.0, `wgs`, `raw-wgs`, `wgs-with-non-zero-coverage` and `targeted-pcr` among them (section 49) |
 | write | A tap that writes the records of its position as a BAM, as SAM text, or as a CRAM against `-R` | `write [PATH]` |
 | split | A sink that writes the records of its position over BAMs in a directory (section 18) | `split-sam-by-library`, `split-sam-by-number-of-reads` |
-| materialize | A tool with neither a stage nor a collector, run on a file of the records of its position: the source itself, or a copy in the temporary directory (section 31). One that writes a BAM hands it on as the next stream | 17 verbs: `wgs`, `raw-wgs`, `wgs-with-non-zero-coverage`, `targeted-pcr`, `library-complexity`, `multiple-metrics`, `oxo-g`, `bam-index-stats`, `index-depth`, `check-duplicate-marking`, `jumping-library`, `view-sam`, `calculate-read-group-checksum`, `umi-prevalence`; `merge-sam-files`, `gather-bam-files`, `position-based-downsample-sam` (each leaves a stream) |
+| materialize | A tool with neither a stage nor a collector, run on a file of the records of its position: the source itself, or a copy in the temporary directory (section 31). One that writes a BAM hands it on as the next stream | 14 verbs at 1.7.0: `library-complexity`, `multiple-metrics`, `oxo-g`, `sam-error`, `bam-index-stats`, `index-depth`, `check-duplicate-marking`, `jumping-library`, `view-sam`, `calculate-read-group-checksum`, `umi-prevalence`; `merge-sam-files`, `gather-bam-files`, `position-based-downsample-sam` (each leaves a stream) |
 
 A tap or `write` does not change the stream, so the step after it sees the same records.
 `in.bam + tap + mark-duplicates + tap + write` gives the first tap the source records and
@@ -2030,7 +2030,7 @@ copy as if all were held at once. The spill of a tool that sorts on its own
 
 ### 31.4 Every tool and its role
 
-The table is the state at 0.32.0. At 0.50.0 18 tools are materialized: `sam-error` (`CollectSamErrorMetrics`) is the 18th (section 45). At 0.51.0 28 tools are taps: `quality-yield-flow` (`CollectQualityYieldMetricsFlow`) is the 28th (section 46).
+The table is the state at 0.32.0. At 0.50.0 18 tools are materialized: `sam-error` (`CollectSamErrorMetrics`) is the 18th (section 45). At 0.51.0 28 tools are taps: `quality-yield-flow` (`CollectQualityYieldMetricsFlow`) is the 28th (section 46). At 1.7.0 35 tools are taps and 14 are materialized: `wgs`, `raw-wgs`, `wgs-with-non-zero-coverage` and `targeted-pcr` are taps since 1.6.0 (section 49).
 
 | Count | Role |
 |---|---|
@@ -2916,3 +2916,12 @@ bammetrics illumina-basecalling run_dir/Data/Intensities/BaseCalls --lane 1 --re
 
 - `chain_positions.rs`: 69 steps, 53 refusals. No stage, tap or materialized step is added: `stage::STAGES` (19 transforms), the taps (28), the splits (4) and the materialized steps (18) are unchanged, and so is Python's `_StepVerb` (84 names).
 - A VCF stream refuses them too, with `<Tool> reads a DIR file of its own: it cannot be a step` and the list of steps a VCF stream takes.
+
+## 49. 1.7.0: the WGS and targeted PCR steps are taps
+
+Since 1.6.0 (wave W46) `CollectWgsMetrics`, `CollectRawWgsMetrics`, `CollectWgsMetricsWithNonZeroCoverage` and `CollectTargetedPcrMetrics` have one-pass collectors. A chain runs `wgs`, `raw-wgs`, `wgs-with-non-zero-coverage` and `targeted-pcr` as taps on the stream of their position, with no copy of the stream. The examples of sections 31 and 32 that show `wgs` or `raw-wgs` as `materialize` describe 0.32.0 to 1.5.
+
+- `stage::materialize::ROWS` holds 14 tools: the four rows are gone. 35 tools are taps.
+- `tap_options::check` parses the options of all 35 taps before the first read (`--coverage-cap 0` on `wgs` exits 2 before the source is opened).
+- `STOP_AFTER` of a WGS tap counts loci, as `CollectWgsMetrics STOP_AFTER=N` counts them: `stage::tap_limits` gives the tap no record limit (`stage::STOP_AFTER_NOT_RECORDS`). `crates/cli/tests/chain.rs` `stop_after_of_a_wgs_tap_counts_loci` holds a chain to the tool alone.
+- `chain_positions.rs`: the step and refusal counts are unchanged; each of the four is still a step.

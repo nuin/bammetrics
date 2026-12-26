@@ -75,7 +75,7 @@ pub const TOOL: Tool = Tool {
         .written(),
         Opt::text(&["RUN_BARCODE"], "Run barcode prefixed to read names.").required(),
         Opt::text(
-            &["SAMPLE_ALIAS", "SM"],
+            &["SAMPLE_ALIAS", "ALIAS"],
             "Sample alias for @RG SM (with OUTPUT); mutex with LIBRARY_PARAMS and BARCODE_PARAMS.",
         ),
         Opt::text(
@@ -83,11 +83,11 @@ pub const TOOL: Tool = Tool {
             "Read group ID prefix (<RG>.<lane>; default first 5 chars of RUN_BARCODE).",
         ),
         Opt::text(
-            &["LIBRARY_NAME", "LB"],
+            &["LIBRARY_NAME", "LIB"],
             "Library name for @RG LB (with OUTPUT); mutex with LIBRARY_PARAMS and BARCODE_PARAMS.",
         ),
         Opt::text(
-            &["SEQUENCING_CENTER", "CN"],
+            &["SEQUENCING_CENTER"],
             "Sequencing center for @RG CN.",
         ),
         Opt::text(&["RUN_START_DATE"], "Start date of the run for @RG DT."),

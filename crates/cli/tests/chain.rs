@@ -739,6 +739,71 @@ fn stop_after_in_the_middle_of_a_chain_belongs_to_its_tap() {
     fs::remove_dir_all(&dir).expect("cleanup");
 }
 
+/// `STOP_AFTER` of a WGS tap counts loci, as the tool alone counts them.
+/// The one interval lies past the first five records, so a tap that took
+/// five records would count no base in it.
+#[test]
+fn stop_after_of_a_wgs_tap_counts_loci() {
+    let dir = fresh_dir("wgs-stop-after");
+    let (source, reference) = ("tests/data/insert_size.bam", "tests/data/ref_100k.fa");
+    let intervals = dir.join("late.interval_list");
+    fs::write(
+        &intervals,
+        "@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chr1\tLN:100000\nchr1\t5001\t5600\t+\tt4\n",
+    )
+    .expect("interval list");
+    let alone = dir.join("alone.txt");
+    run(&[
+        "CollectWgsMetrics".to_owned(),
+        format!("I={source}"),
+        format!("R={reference}"),
+        arg("O", &alone),
+        arg("INTERVALS", &intervals),
+        "STOP_AFTER=5".to_owned(),
+    ]);
+    let wgs = [
+        "wgs",
+        "--intervals",
+        &intervals.display().to_string(),
+        "--stop-after",
+        "5",
+    ]
+    .map(str::to_owned);
+    for (name, before) in [
+        ("taps", &[][..]),
+        (
+            "behind",
+            &["add-comments-to-bam", "--comment", "c", "+"][..],
+        ),
+    ] {
+        let out = dir.join(name);
+        fs::create_dir_all(&out).expect("dir");
+        let mut args = strings(&["chain", source, "-R", reference, "-o"]);
+        args.push(out.join("c").display().to_string());
+        args.push("+".to_owned());
+        args.extend(strings(before));
+        args.extend(wgs.iter().cloned());
+        run(&args);
+        let file = names(&out)
+            .into_iter()
+            .find(|n| n.ends_with(".wgs_metrics"))
+            .unwrap_or_else(|| panic!("{name}: no metrics file in {:?}", names(&out)));
+        assert_eq!(body(&out.join(file)), body(&alone), "{name}");
+    }
+    // Five records would end before the interval: the tool counts its bases.
+    let text = body(&alone);
+    let mut lines = text
+        .lines()
+        .skip_while(|l| !l.starts_with("GENOME_TERRITORY"));
+    let mean: f64 = lines
+        .nth(1)
+        .and_then(|row| row.split('\t').nth(1))
+        .and_then(|cell| cell.parse().ok())
+        .expect("MEAN_COVERAGE");
+    assert!(mean > 0.0, "{}", body(&alone));
+    fs::remove_dir_all(&dir).expect("cleanup");
+}
+
 /// Run `chain` with `args`; the exit code and standard error.
 fn chain(args: &[&str]) -> (Option<i32>, String) {
     let mut argv = vec!["chain".to_owned()];

@@ -735,12 +735,7 @@ fn read_files(argv: &[String], bam: &Path) -> Result<Vec<(PathBuf, Fingerprint)>
 }
 
 /// Why a tool with no one-pass collector reads the BAM on its own.
-fn own_read_reason(tool: &str) -> &'static str {
-    match tool {
-        "CollectWgsMetrics" => "it walks reference loci, not one record at a time",
-        _ => "it has no one-pass collector",
-    }
-}
+const OWN_READ_REASON: &str = "it has no one-pass collector";
 
 /// What one step runs: its id, tool, files, further arguments and rules.
 struct Spec {
@@ -765,7 +760,7 @@ impl Context<'_> {
         let read = if tool.collector.is_some() {
             Read::Pass
         } else {
-            Read::Own(own_read_reason(tool.name))
+            Read::Own(OWN_READ_REASON)
         };
         let outputs = files
             .into_iter()

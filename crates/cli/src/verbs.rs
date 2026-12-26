@@ -147,7 +147,7 @@ const fn with_input(mut verb: Verb, input: &'static str) -> Verb {
 /// `Collect` and `Metrics`, in kebab case.
 pub const VERBS: &[Verb] = &[
     Verb {
-        aliases: &[("MIN_HISTOGRAM_WIDTH", "MINIMUM_HISTOGRAM_WIDTH")],
+        aliases: &[("MINIMUM_HISTOGRAM_WIDTH", "MIN_HISTOGRAM_WIDTH")],
         header: Some(bammetrics_core::insert_size::subcommand_header),
         ..verb("insert-size", "CollectInsertSizeMetrics", Files::Single)
     },
@@ -1402,6 +1402,7 @@ pub const VERBS: &[Verb] = &[
             (Key::Threads, "no record is read"),
             (Key::Sample, "a GFF3 has no sample"),
         ],
+        aliases: &[("N_RECORDS_IN_MEMORY", "nRecordsInMemory")],
         ..verb("sort-gff", "SortGff", Files::Bam)
     },
     Verb {
@@ -1652,6 +1653,7 @@ pub const VERBS: &[Verb] = &[
             (Key::Threads, "--num-processors sets the tile workers"),
             (Key::Sample, "a run folder has no sample"),
         ],
+        aliases: &[("IGNORE_UNEXPECTED", "IGNORE_UNEXPECTED_BARCODES")],
         ..verb(
             "illumina-basecalls-to-fastq",
             "IlluminaBasecallsToFastq",
@@ -1673,6 +1675,11 @@ pub const VERBS: &[Verb] = &[
         ignores: &[
             (Key::Threads, "--num-processors sets the tile workers"),
             (Key::Sample, "a run folder has no sample"),
+        ],
+        aliases: &[
+            ("SM", "SAMPLE_ALIAS"),
+            ("LB", "LIBRARY_NAME"),
+            ("CN", "SEQUENCING_CENTER"),
         ],
         ..verb(
             "illumina-basecalls-to-sam",

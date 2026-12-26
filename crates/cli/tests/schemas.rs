@@ -490,12 +490,12 @@ fn rejected_options_have_no_flag_and_verb_options_are_listed() {
     assert!(extensions.contains(&".bait_bias_detail_metrics"));
     let width = array(tool("insert-size"), "options")
         .iter()
-        .find(|o| first_name(o) == "MINIMUM_HISTOGRAM_WIDTH")
+        .find(|o| first_name(o) == "MIN_HISTOGRAM_WIDTH")
         .expect("row");
     assert!(
         array(width, "names")
             .iter()
-            .any(|n| n.as_str() == Some("MIN_HISTOGRAM_WIDTH"))
+            .any(|n| n.as_str() == Some("MINIMUM_HISTOGRAM_WIDTH"))
     );
 }
 

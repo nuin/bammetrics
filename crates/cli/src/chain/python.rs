@@ -532,7 +532,7 @@ mod tests {
             [
                 "deviations",
                 "histogram_width",
-                "minimum_histogram_width",
+                "min_histogram_width",
                 "minimum_pct",
                 "include_duplicates",
                 "metric_accumulation_level",

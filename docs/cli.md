@@ -514,7 +514,7 @@ also write the `StringHeader` line the subcommand wrote, which lists every optio
 value.
 
 - `insert-size`: `-M` (MINIMUM_PCT), `--deviations`, `-W` (HISTOGRAM_WIDTH),
-  `--min-histogram-width` (MINIMUM_HISTOGRAM_WIDTH) and `--include-duplicates`. Like Picard,
+  `--min-histogram-width` (MIN_HISTOGRAM_WIDTH, also `--minimum-histogram-width`) and `--include-duplicates`. Like Picard,
   it writes no file when no orientation is kept (single-end input, for example).
 - `alignment-summary`: `-R` (a FASTA with a `.fai`, read one contig at a time),
   `--max-insert-size`, `--expected-pair-orientation`, `--adapter-sequence`,

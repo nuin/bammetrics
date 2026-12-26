@@ -4,15 +4,13 @@
 //! Reports `STATUS = INCOMPLETE` when fewer than `MIN_SITES` (default 5,000)
 //! sites meet the depth threshold. Not a Picard tool.
 
-use std::path::Path;
-
 use noodles::sam;
 
 use crate::error::{Error, Result};
 use crate::metric::{MetricRow, MetricsOutput, ToolOutput, Value};
 use crate::pass;
 use crate::registry::{Invocation, Opt, Tool};
-use crate::site_counts::{DEFAULT_SEQ_ERROR, SiteSketch, SketchAcc, log_sum_exp3};
+use crate::site_counts::{DEFAULT_SEQ_ERROR, SiteOptions, SiteSketch, log_sum_exp3};
 
 /// Metrics class (`bammetrics.qc.ContaminationMetrics`).
 pub const CLASS: &str = "bammetrics.qc.ContaminationMetrics";
@@ -216,48 +214,48 @@ pub fn estimate_freemix(sketch: &SiteSketch, min_depth: u32, err: f64) -> (f64, 
     (alpha_hat, se, llk0, llk1)
 }
 
-fn parse_u8_opt(inv: &Invocation, key: &str, default: i64) -> Result<u8> {
-    let v: i64 = inv.parse(key, default)?;
-    u8::try_from(v).map_err(|_| Error::Usage(format!("{key}={v}: expected 0 to 255")))
-}
-
 fn run(inv: &Invocation) -> Result<ToolOutput> {
     inv.run_collector(collector)
 }
 
-fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Collector>> {
-    let sites_path = inv.get("SITES").map(Path::new);
-    let build_opt = inv.get("BUILD");
-    let sample_override = inv.get("SAMPLE_NAME");
-    let min_mq = parse_u8_opt(inv, "MIN_MAPPING_Q", 20)?;
-    let min_bq = parse_u8_opt(inv, "MIN_BASE_Q", 20)?;
-    let min_depth_raw: i64 = inv.parse("MIN_DEPTH", 5)?;
-    let min_depth = u32::try_from(min_depth_raw)
-        .ok()
-        .filter(|&d| d >= 1)
-        .ok_or_else(|| Error::Usage(format!("MIN_DEPTH={min_depth_raw}: must be at least 1")))?;
-    let min_sites: i64 = inv.parse("MIN_SITES", DEFAULT_MIN_SITES)?;
-    if min_sites < 1 {
-        return Err(Error::Usage(format!(
-            "MIN_SITES={min_sites}: must be at least 1"
-        )));
-    }
-    let error_rate: f64 = inv.parse("ERROR_RATE", DEFAULT_SEQ_ERROR)?;
-    if !error_rate.is_finite() || !(1e-6..=0.25).contains(&error_rate) {
-        return Err(Error::Usage(format!(
-            "ERROR_RATE={error_rate}: expected 1e-6 to 0.25"
-        )));
-    }
+/// The options, parsed without the header; no file is opened.
+pub struct Options {
+    sites: SiteOptions,
+    min_sites: i64,
+    error_rate: f64,
+}
 
-    let acc = SketchAcc::new(
-        header,
-        sites_path,
-        build_opt,
-        sample_override,
-        min_mq,
-        min_bq,
-        min_depth,
-    )?;
+impl Options {
+    pub fn from_invocation(inv: &Invocation) -> Result<Self> {
+        let sites = SiteOptions::from_invocation(inv)?;
+        let min_sites: i64 = inv.parse("MIN_SITES", DEFAULT_MIN_SITES)?;
+        if min_sites < 1 {
+            return Err(Error::Usage(format!(
+                "MIN_SITES={min_sites}: must be at least 1"
+            )));
+        }
+        let error_rate: f64 = inv.parse("ERROR_RATE", DEFAULT_SEQ_ERROR)?;
+        if !error_rate.is_finite() || !(1e-6..=0.25).contains(&error_rate) {
+            return Err(Error::Usage(format!(
+                "ERROR_RATE={error_rate}: expected 1e-6 to 0.25"
+            )));
+        }
+        Ok(Self {
+            sites,
+            min_sites,
+            error_rate,
+        })
+    }
+}
+
+fn collector(inv: &Invocation, header: &sam::Header) -> Result<Box<dyn pass::Collector>> {
+    let Options {
+        sites,
+        min_sites,
+        error_rate,
+    } = Options::from_invocation(inv)?;
+    let min_depth = sites.min_depth;
+    let acc = sites.accumulator(header)?;
 
     Ok(pass::boxed(acc, move |sketch| {
         let mut covered = 0u64;

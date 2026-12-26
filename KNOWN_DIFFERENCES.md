@@ -606,8 +606,8 @@ CRAM to decode). The older functions `alignment_summary()`, `hs_metrics()`, `col
   naming the option; Picard's parser reads any other text as false, so `IHD=yes` compares
   histograms there. A mix of `-I a` and `I=b` is read; Picard refuses the mix. The common options
   BAMmetrics ignores are not checked: `COMPRESSION_LEVEL=99`, `MAX_RECORDS_IN_RAM=abc` and
-  `VALIDATION_STRINGENCY=LOUD` exit 0 here and 1 in Picard, and `GA4GH_CLIENT_SECRETS` is
-  accepted where Picard's `CompareMetrics` does not list it. `-h` and `--help` print the
+  `VALIDATION_STRINGENCY=LOUD` exit 0 here and 1 in Picard. `GA4GH_CLIENT_SECRETS` is
+  `Unrecognized option` here, as in Picard 3.5.0, for every tool. `-h` and `--help` print the
   BAMmetrics help and exit 0, where Picard prints its usage and exits 1; `--version` and
   `--arguments_file` are not read.
 - `CompareMetrics` on the Picard face and `compare_metrics()` in Python write `OUTPUT` and

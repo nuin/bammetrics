@@ -5,7 +5,7 @@
 #' @param input character (Picard INPUT)
 #' @param deviations numeric (Picard DEVIATIONS)
 #' @param histogram_width integer (Picard HISTOGRAM_WIDTH)
-#' @param minimum_histogram_width integer (Picard MINIMUM_HISTOGRAM_WIDTH)
+#' @param min_histogram_width integer (Picard MIN_HISTOGRAM_WIDTH)
 #' @param minimum_pct numeric (Picard MINIMUM_PCT)
 #' @param include_duplicates logical (Picard INCLUDE_DUPLICATES)
 #' @param metric_accumulation_level character vector (Picard METRIC_ACCUMULATION_LEVEL)
@@ -15,8 +15,8 @@
 #' @param reference_sequence character (Picard REFERENCE_SEQUENCE)
 #' @return the data.frame of the first metrics file; attribute `documents` holds every file, `reply` the call's reply.
 #' @export
-collect_insert_size_metrics <- function(input, deviations = NULL, histogram_width = NULL, minimum_histogram_width = NULL, minimum_pct = NULL, include_duplicates = NULL, metric_accumulation_level = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
-  .bm_tool("CollectInsertSizeMetrics", list(INPUT = input, DEVIATIONS = deviations, HISTOGRAM_WIDTH = histogram_width, MINIMUM_HISTOGRAM_WIDTH = minimum_histogram_width, MINIMUM_PCT = minimum_pct, INCLUDE_DUPLICATES = include_duplicates, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
+collect_insert_size_metrics <- function(input, deviations = NULL, histogram_width = NULL, min_histogram_width = NULL, minimum_pct = NULL, include_duplicates = NULL, metric_accumulation_level = NULL, output = NULL, validation_stringency = NULL, assume_sorted = NULL, reference_sequence = NULL) {
+  .bm_tool("CollectInsertSizeMetrics", list(INPUT = input, DEVIATIONS = deviations, HISTOGRAM_WIDTH = histogram_width, MIN_HISTOGRAM_WIDTH = min_histogram_width, MINIMUM_PCT = minimum_pct, INCLUDE_DUPLICATES = include_duplicates, METRIC_ACCUMULATION_LEVEL = metric_accumulation_level, OUTPUT = output, VALIDATION_STRINGENCY = validation_stringency, ASSUME_SORTED = assume_sorted, REFERENCE_SEQUENCE = reference_sequence))
 }
 
 #' CollectAlignmentSummaryMetrics: one row per CATEGORY of each accumulation unit, keyed

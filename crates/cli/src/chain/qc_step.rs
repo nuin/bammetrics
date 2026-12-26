@@ -6,13 +6,13 @@
 //! verb writes them for the same taps on the same records. The collectors
 //! the preset needs and no tap of that stream runs are added to the chain
 //! as taps, numbered after the qc step, each built as `qc` builds it. A tool
-//! with no one-pass collector (`CollectWgsMetrics`) reads a file of the
+//! with no one-pass collector reads a file of the
 //! stream on its own after the chain: the source when no transform is in
 //! front, else the stream the last transform kept (`--keep`), else the BAM
 //! a `write` step writes of that stream (`-o out.bam`). With no such file
 //! it is a materialized step of the chain's read (docs/chaining.md
 //! section 31): it runs on a copy of the stream in the temporary directory,
-//! as `wgs` given as a step does. A tap or a materialized tool the chain
+//! as a materialized step does. A tap or a materialized tool the chain
 //! already runs on the stream is not added twice, and the verdict reads its
 //! file. The step's exit code is the chain's when every step finished: 10
 //! or 11 under `--fail-on`, as `check` gives them.
@@ -190,10 +190,10 @@ pub fn help() -> String {
          metrics files of the taps on its stream and writes PREFIX.verdict.json and \
          PREFIX.report.html as bammetrics qc writes them for the same taps on the same \
          records. A collector the preset needs that no tap of the stream runs is added as a \
-         tap. A tool with no collector (CollectWgsMetrics) reads a file of the stream after \
-         the chain: the source with no transform in front, the last kept stream (--keep) or \
-         the BAM a write step wrote (-o out.bam); with no such file it runs on a copy of the \
-         stream, as the wgs step does. The chain writes PREFIX.manifest.json (schema \
+         tap. A tool with no collector reads a file of the stream after the chain: the source \
+         with no transform in front, the last kept stream (--keep) or the BAM a write step \
+         wrote (-o out.bam); with no such file it runs on a copy of the stream, as a \
+         materialized step does. The chain writes PREFIX.manifest.json (schema \
          bammetrics.manifest/2).\n\n\
          Every option also reads as KEY=VALUE. The source, -o, -R, --threads, --sample and \
          --resume belong to the chain: give them before the first step, or after qc in the \
@@ -245,7 +245,7 @@ pub struct QcPlan {
     /// on a stream no file holds.
     pub materialized: Vec<usize>,
     /// The steps that read a file of the stream on their own after the
-    /// chain (`CollectWgsMetrics`).
+    /// chain.
     pub own: Vec<usize>,
     /// The `--panel` BED as `PREFIX.panel.interval_list`, after the chain.
     pub prepare: Vec<usize>,
@@ -578,7 +578,7 @@ fn added(
         prepare: Vec::new(),
         unmet: Vec::new(),
     };
-    // A tap of the stream, or a materialized tool on it (`wgs` as a step).
+    // A tap of the stream, or a materialized tool on it.
     let covered = |name: &str| {
         before.iter().any(|s| {
             s.reads_only() && s.reads == at.reads && s.tool.is_some_and(|t| t.name == name)

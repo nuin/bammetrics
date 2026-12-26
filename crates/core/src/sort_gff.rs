@@ -87,12 +87,7 @@ pub const TOOL: Tool = Tool {
              list; without it contigs sort by name.",
         ),
         Opt::int(
-            &[
-                "nRecordsInMemory",
-                "N_RECORDS_IN_MEMORY",
-                "NRECORDSINMEMORY",
-                "nrecordsinmemory",
-            ],
+            &["nRecordsInMemory", "NRECORDSINMEMORY", "nrecordsinmemory"],
             "Features in one sorted run (default 50000); past it every feature is written \
              and read back as Picard's run files do. Must be above 0.",
         ),
