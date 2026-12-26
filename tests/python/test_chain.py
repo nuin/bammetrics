@@ -262,9 +262,10 @@ def test_panel_names_the_baits_and_the_targets_of_hs_metrics(tmp_path):
 
 
 def test_a_materialized_step_equals_its_tool_on_the_staged_file(tmp_path):
-    """wgs, merge_sam_files and calculate_read_group_checksum have neither a
-    stage nor a collector: each runs on a file of the stream at its position
-    (docs/chaining.md, "Materialize")."""
+    """merge_sam_files and calculate_read_group_checksum have neither a stage
+    nor a collector: each runs on a file of the stream at its position
+    (docs/chaining.md, "Materialize"). wgs is a tap since 1.6.0 and equals
+    its tool on the same file."""
     staged = tmp_path / "staged.bam"
     bm.chain(MARKDUP, [bm.step("add_comments_to_bam", comment=["c"]),
                        bm.step("write", output=staged)])
@@ -280,7 +281,7 @@ def test_a_materialized_step_equals_its_tool_on_the_staged_file(tmp_path):
     assert run.exit_code == 0, run.errors
     assert [(s.verb, s.role, s.leaves) for s in run.stages] == [
         ("add-comments-to-bam", "transform", "commented"),
-        ("wgs", "materialize", None),
+        ("wgs", "tap", None),
         ("calculate-read-group-checksum", "materialize", None),
         ("merge-sam-files", "materialize", "merged"),
         ("insert-size", "tap", None),

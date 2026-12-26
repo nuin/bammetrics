@@ -170,6 +170,16 @@ const OTHER_FILES: &[(&str, &[(&str, &str)])] = &[
         &[("METRICS_FILE", ".duplicate_metrics")],
     ),
     ("CollectWgsMetrics", &[("OUTPUT", ".wgs_metrics")]),
+    // The names a chain gave these taps when they were materialized steps.
+    ("CollectRawWgsMetrics", &[("OUTPUT", ".raw_wgs_metrics")]),
+    (
+        "CollectWgsMetricsWithNonZeroCoverage",
+        &[("OUTPUT", ".wgs_non_zero_coverage_metrics")],
+    ),
+    (
+        "CollectTargetedPcrMetrics",
+        &[("OUTPUT", ".targeted_pcr_metrics")],
+    ),
     ("CollectRnaSeqMetrics", &[("OUTPUT", ".rna_metrics")]),
     (
         "CollectCoverageGaps",

@@ -12,7 +12,7 @@
 //! the tool on `x.bam`, compression aside.
 //!
 //! Two shapes ([`MaterializeRow::leaves`]):
-//! * A tool that writes no BAM (`CollectWgsMetrics`) is a [`Sink`] that
+//! * A tool that writes no BAM (`CollectOxoGMetrics`) is a [`Sink`] that
 //!   fails alone, as a tap does. It runs when its position's stream ends.
 //! * A tool that writes a BAM (`MergeSamFiles`) is a [`Barrier`]: it runs
 //!   once its input is written, into a BAM in the temporary directory, and
@@ -116,29 +116,6 @@ const ROWS: &[MaterializeRow] = &[
         ..row("EstimateLibraryComplexity", ".library_complexity_metrics")
     },
     MaterializeRow {
-        extension: None,
-        options: |inv| wgs(inv, WgsVariant::Wgs),
-        ..row("CollectWgsMetrics", "")
-    },
-    MaterializeRow {
-        options: |inv| wgs(inv, WgsVariant::Raw),
-        ..row("CollectRawWgsMetrics", ".raw_wgs_metrics")
-    },
-    MaterializeRow {
-        options: |inv| wgs(inv, WgsVariant::NonZero),
-        ..row(
-            "CollectWgsMetricsWithNonZeroCoverage",
-            ".wgs_non_zero_coverage_metrics",
-        )
-    },
-    MaterializeRow {
-        options: |inv| {
-            use crate::hs_metrics::{Options, Variant};
-            Options::from_invocation(inv, Variant::TargetedPcr).map(drop)
-        },
-        ..row("CollectTargetedPcrMetrics", ".targeted_pcr_metrics")
-    },
-    MaterializeRow {
         options: |inv| crate::oxog_metrics::Options::from_invocation(inv).map(drop),
         ..row("CollectOxoGMetrics", ".oxog_metrics")
     },
@@ -201,13 +178,6 @@ const ROWS: &[MaterializeRow] = &[
         ..emits("PositionBasedDownsampleSam", "downsampled")
     },
 ];
-
-use crate::wgs_metrics::Variant as WgsVariant;
-
-/// The option parser of one of the three WGS tools.
-fn wgs(inv: &Invocation, variant: WgsVariant) -> Result<()> {
-    crate::wgs_metrics::Options::from_invocation(inv, variant).map(drop)
-}
 
 /// The `OUTPUT` a tool that writes a BAM is checked with before the first
 /// read: the step gets its real one, in the temporary directory, when its
@@ -731,8 +701,11 @@ mod tests {
         let error =
             check(tool, &strings(&["INPUT=a.bam", "CREATE_INDEX=true"])).expect_err("refused");
         assert!(error.to_string().contains("CREATE_INDEX"), "{error}");
+        let oxog = crate::registry::find("CollectOxoGMetrics").expect("tool");
+        assert!(materializes(oxog) && leaves(oxog).is_none());
+        // A tool with a collector is a tap, so it has no row.
         let wgs = crate::registry::find("CollectWgsMetrics").expect("tool");
-        assert!(materializes(wgs) && leaves(wgs).is_none());
+        assert!(!materializes(wgs));
     }
 
     fn strings(args: &[&str]) -> Vec<String> {
@@ -751,18 +724,6 @@ mod tests {
             (
                 "EstimateLibraryComplexity",
                 &["OUTPUT=o", "MIN_IDENTICAL_BASES=0"],
-            ),
-            (
-                "CollectWgsMetrics",
-                &["OUTPUT=o", "R=r.fa", "COVERAGE_CAP=0"],
-            ),
-            (
-                "CollectRawWgsMetrics",
-                &["OUTPUT=o", "R=r.fa", "COVERAGE_CAP=0"],
-            ),
-            (
-                "CollectWgsMetricsWithNonZeroCoverage",
-                &["OUTPUT=o", "R=r.fa", "COVERAGE_CAP=0"],
             ),
             (
                 "CollectOxoGMetrics",
@@ -789,11 +750,7 @@ mod tests {
             assert!(matches!(error, Error::Usage(_)), "{name}: {error:?}");
         }
         let fine = ["INPUT=a.bam", "OUTPUT=p", "R=r.fa"];
-        for name in [
-            "CollectMultipleMetrics",
-            "CollectWgsMetrics",
-            "CollectOxoGMetrics",
-        ] {
+        for name in ["CollectMultipleMetrics", "CollectOxoGMetrics"] {
             let tool = crate::registry::find(name).expect(name);
             check(tool, &strings(&fine)).expect(name);
         }
@@ -828,13 +785,10 @@ mod tests {
         assert_eq!(own.all("TMP_DIR"), ["mine"]);
         // A tool that writes no temporary file gets no TMP_DIR, and so no
         // note that it ignores one.
-        let wgs = spec(
-            "CollectRawWgsMetrics",
-            &["INPUT=s.bam", "OUTPUT=o", "R=r.fa"],
-        )
-        .invocation(input, false, &[])
-        .expect("wgs");
-        assert!(wgs.all("TMP_DIR").is_empty());
+        let oxog = spec("CollectOxoGMetrics", &["INPUT=s.bam", "OUTPUT=o", "R=r.fa"])
+            .invocation(input, false, &[])
+            .expect("oxog");
+        assert!(oxog.all("TMP_DIR").is_empty());
     }
 
     #[test]
@@ -858,8 +812,8 @@ mod tests {
         assert!(error.to_string().contains("samtools index"), "{error}");
         std::fs::write(dir.join("x.bai"), b"").expect("bai");
         check_source(stats, &bam).expect("an index beside it");
-        let wgs = crate::registry::find("CollectWgsMetrics").expect("tool");
-        check_source(wgs, &dir.join("missing.bam")).expect("reads no index");
+        let oxog = crate::registry::find("CollectOxoGMetrics").expect("tool");
+        check_source(oxog, &dir.join("missing.bam")).expect("reads no index");
         std::fs::remove_dir_all(&dir).expect("clean");
     }
 }
