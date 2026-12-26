@@ -509,7 +509,12 @@ MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MA
         {
           "path": "OUT/sample.quality_yield_metrics",
           "tool": "CollectQualityYieldMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -537,7 +542,12 @@ MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MA
         {
           "path": "OUT/sample.alignment_summary_metrics",
           "tool": "CollectAlignmentSummaryMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -565,7 +575,12 @@ MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MA
         {
           "path": "OUT/sample.insert_size_metrics",
           "tool": "CollectInsertSizeMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -593,7 +608,12 @@ MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MA
         {
           "path": "OUT/sample.duplicate_metrics",
           "tool": "CollectDuplicateMetrics",
-          "kind": "metrics"
+          "kind": "metrics",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -646,12 +666,22 @@ MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MA
         {
           "path": "OUT/sample.verdict.json",
           "tool": "bammetrics",
-          "kind": "verdict"
+          "kind": "verdict",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.report.html",
           "tool": "bammetrics",
-          "kind": "report"
+          "kind": "report",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",
@@ -678,57 +708,112 @@ MEDIAN_INSERT_SIZE	MODE_INSERT_SIZE	MEDIAN_ABSOLUTE_DEVIATION	MIN_INSERT_SIZE	MA
         {
           "path": "OUT/sample.alignment_summary_metrics.json",
           "tool": "bammetrics",
-          "kind": "json"
+          "kind": "json",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.duplicate_metrics.json",
           "tool": "bammetrics",
-          "kind": "json"
+          "kind": "json",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.insert_size_metrics.json",
           "tool": "bammetrics",
-          "kind": "json"
+          "kind": "json",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.quality_yield_metrics.json",
           "tool": "bammetrics",
-          "kind": "json"
+          "kind": "json",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.alignment_summary_metrics.tsv",
           "tool": "bammetrics",
-          "kind": "tsv"
+          "kind": "tsv",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.duplicate_metrics.tsv",
           "tool": "bammetrics",
-          "kind": "tsv"
+          "kind": "tsv",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.insert_size_metrics.tsv",
           "tool": "bammetrics",
-          "kind": "tsv"
+          "kind": "tsv",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.quality_yield_metrics.tsv",
           "tool": "bammetrics",
-          "kind": "tsv"
+          "kind": "tsv",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.report.md",
           "tool": "bammetrics",
-          "kind": "markdown"
+          "kind": "markdown",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.junit.xml",
           "tool": "bammetrics",
-          "kind": "junit"
+          "kind": "junit",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         },
         {
           "path": "OUT/sample.verdict_mqc.json",
           "tool": "bammetrics",
-          "kind": "multiqc"
+          "kind": "multiqc",
+          "print": {
+            "size": "<size>",
+            "mtime": "<mtime>",
+            "edges_hash": "<edges_hash>"
+          }
         }
       ],
       "status": "ok",

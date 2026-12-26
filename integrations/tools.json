@@ -3,7 +3,7 @@
   "bammetrics": {
     "name": "bammetrics",
     "version": "1.7.0",
-    "commit": "c31687bc",
+    "commit": "acc726b2",
     "features": [
       "parquet"
     ],
@@ -30,6 +30,14 @@
       "meaning": "usage error, nothing ran"
     },
     {
+      "code": 3,
+      "meaning": "ValidateSamFile found errors and no warning (Picard's code)"
+    },
+    {
+      "code": 4,
+      "meaning": "ExtractIlluminaBarcodes or CollectHiSeqXPfFailMetrics: a tile failed (Picard's code)"
+    },
+    {
       "code": 10,
       "meaning": "a verdict reached --fail-on: fail, or warn with --fail-on warn; for doctor, a check"
     },
@@ -42,6 +50,10 @@
       "meaning": "CheckTerminatorBlock found a DEFECTIVE file end"
     },
     {
+      "code": 101,
+      "meaning": "LiftOverHaplotypeMap: a SNP did not lift (Picard's code)"
+    },
+    {
       "code": 129,
       "meaning": "interrupted by SIGHUP (128 + 1, as a shell reports it); partial outputs removed"
     },
@@ -52,6 +64,10 @@
     {
       "code": 143,
       "meaning": "interrupted by SIGTERM (128 + 15, as a shell reports it); partial outputs removed"
+    },
+    {
+      "code": 255,
+      "meaning": "ValidateSamFile ended where Picard throws an exception (Picard's code)"
     }
   ],
   "tools": [
