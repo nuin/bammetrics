@@ -45,6 +45,12 @@ def exome():
 
 
 def pytest_terminal_summary(terminalreporter):
+    from compare import NOTHING_WRITTEN
+
+    if NOTHING_WRITTEN:
+        terminalreporter.section(f"compare_metrics: neither tool wrote a file ({len(NOTHING_WRITTEN)} cases)")
+        for tool, args in NOTHING_WRITTEN:
+            terminalreporter.write_line(f"{tool} {args}")
     if not RESULTS:
         return
     terminalreporter.section("concordance (fields matched / total)")

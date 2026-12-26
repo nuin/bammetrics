@@ -38,4 +38,5 @@ def test_edge_case(edge_dir, case, options):
                             workdir=edge_dir)
     if CASES[case][2] and options in ("defaults", "minimum_pct_0"):
         assert cells > 0
-    RESULTS.append((f"edge {case} {options}", cells, cells, "every cell the same printed string"))
+    note = "every cell the same printed string" if cells else "neither tool wrote a file"
+    RESULTS.append((f"edge {case} {options}", cells, cells, note))

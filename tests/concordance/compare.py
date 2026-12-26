@@ -88,19 +88,36 @@ def run_bammetrics_tool(tool, bam, out, args, output_key="O"):
     subprocess.run(cmd, check=True, capture_output=True, text=True)
 
 
+STRING_HEADER = b"## htsjdk.samtools.metrics.StringHeader"
+STARTED_ON = b"# Started on: "
+
+# (tool, arguments) of each compare_metrics call where neither tool wrote a
+# file; conftest prints the count and the list at the end of the session.
+NOTHING_WRITTEN = []
+
+
 def body(path):
     """The file without its StringHeader lines (each `## htsjdk...StringHeader`
-    line and the `# ` line after it), as bytes."""
+    line and the `# ` line after it), as bytes. The dropped lines are checked:
+    each starts with `# `, and the last one starts with `# Started on: `, the
+    prefix KNOWN_DIFFERENCES.md says both tools print. A file with no
+    StringHeader line is returned whole."""
     lines = Path(path).read_bytes().split(b"\n")
-    kept, skip = [], False
+    kept, dropped, skip = [], [], False
     for line in lines:
         if skip:
             skip = False
+            dropped.append(line)
             continue
-        if line == b"## htsjdk.samtools.metrics.StringHeader":
+        if line == STRING_HEADER:
             skip = True
             continue
         kept.append(line)
+    if dropped:
+        assert all(line.startswith(b"# ") for line in dropped), (
+            f"{path}: a StringHeader line is not followed by a `# ` line: {dropped}")
+        assert dropped[-1].startswith(STARTED_ON), (
+            f"{path}: the last StringHeader line is {dropped[-1]!r}, not `# Started on: ...`")
     return b"\n".join(kept)
 
 
@@ -152,8 +169,9 @@ def compare_metrics(tool, bam, picard_args=(), bam_args=None, workdir=None, expe
     """Run both tools on `bam` and assert the metrics files agree. Returns the
     number of cells compared (metrics cells plus histogram cells). With
     `expect_file`, both tools writing no file is a failure, so a case that
-    should compare cells cannot pass with nothing compared. A `seen` list
-    receives the parsed Picard file."""
+    should compare cells cannot pass with nothing compared. Without it, such a
+    case returns 0 and is added to `NOTHING_WRITTEN`, which the session
+    summary counts and lists. A `seen` list receives the parsed Picard file."""
     bam_args = picard_args if bam_args is None else bam_args
     with tempfile.TemporaryDirectory(dir=workdir) as tmp:
         picard_out, ours_out = Path(tmp, "picard.txt"), Path(tmp, "bammetrics.txt")
@@ -164,6 +182,7 @@ def compare_metrics(tool, bam, picard_args=(), bam_args=None, workdir=None, expe
             f"bammetrics {'wrote' if ours_out.exists() else 'wrote no'} file")
         if not picard_out.exists():
             assert not expect_file, f"{tool}: neither tool wrote a file, nothing was compared"
+            NOTHING_WRITTEN.append((tool, " ".join(map(str, picard_args))))
             return 0
         picard, ours = parse_picard_metrics(picard_out), parse_picard_metrics(ours_out)
         picard_body, ours_body = body(picard_out), body(ours_out)
