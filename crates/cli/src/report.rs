@@ -168,6 +168,14 @@ pub fn write(args: &ReportArgs) -> Result<Written> {
             ));
         }
     };
+    // `report DIR -o missing/../DIR` would make `missing` and write
+    // through it into the directory it reads.
+    if let Some(what) = crate::verbs::unresolved_output(&out) {
+        return Err(crate::error::VerbError::usage("report", what)
+            .from("-o")
+            .hint(crate::verbs::UNRESOLVED_HINT)
+            .into());
+    }
     let (samples, skipped) = samples(&args.dirs)?;
     // A run that fails after this point still says which files it skipped.
     write_samples(args, pdf.as_ref(), &preset, out, &samples)

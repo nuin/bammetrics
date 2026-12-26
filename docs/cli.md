@@ -4365,7 +4365,8 @@ directory: `runs/NA12878/insert_size.txt` and `runs/NA12878/hs.txt` form the sam
 `report` evaluates the preset (`generic` without `--preset`; a shipped name or a TOML
 file) and writes `OUT/SAMPLE.verdict.json`, `OUT/SAMPLE.report.html` and `OUT/index.html`,
 `OUT` being `DIR` when one directory is given. Each file is written whole and renamed into
-place. The summary on stdout is one screen: a header line, one line per sample with its
+place. An `-o` through a missing directory with a `..` behind it (`-o missing/../DIR`)
+exits 2 before any file is written. The summary on stdout is one screen: a header line, one line per sample with its
 band and counts, the fail and warn reasons (three per sample, then `+N more`), and the
 files written. The index lists the samples worst first (fail, incomplete, warn, pass, then
 by fail count, then name) with one cell per rule. `--all-plots` draws every plot family the
@@ -4411,7 +4412,8 @@ the first format to `FILE`. `--format` takes a list (`text,junit`): each further
 written beside `-o` as `FILE.txt`, `FILE.json`, `FILE.jsonl`, `FILE.junit.xml`, `FILE.md`
 or `FILE.verdict_mqc.json`, and a list needs `-o`. `check` refuses an `-o` or a sibling that
 is a file it reads (exit 2): a metrics file under an input directory, or a `verdict.json`
-given or found there. A new file in an input directory is written. Exit codes: the table
+given or found there, and an `-o` through a missing directory with a `..` behind it
+(exit 2), as the tool verbs do. A new file in an input directory is written. Exit codes: the table
 above, with `--fail-on fail` by default, whatever the format.
 
 ### convert

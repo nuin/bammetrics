@@ -436,6 +436,18 @@ pub fn compute(args: &CheckArgs) -> Result<Rendered> {
         .cloned()
         .chain(further.into_iter().map(|(_, path)| path))
         .collect();
+    // A `..` behind a directory that does not exist names no file the
+    // input check below can see: the run would make the directory and
+    // write through it, over an input.
+    if let Some(what) = written
+        .iter()
+        .find_map(|path| crate::verbs::unresolved_output(path))
+    {
+        return Err(crate::error::VerbError::usage("check", what)
+            .from("-o")
+            .hint(crate::verbs::UNRESOLVED_HINT)
+            .into());
+    }
     if !written.is_empty() {
         let mut read = files_read(&args.inputs);
         read.extend(args.inputs.iter().cloned());
