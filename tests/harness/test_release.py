@@ -2,6 +2,7 @@
 override of the concordance harness. A stand-in `docker` records its argv."""
 import importlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -504,6 +505,32 @@ def test_dry_run_publish_plan_verifies_tag_and_drafts(release_repo):
     assert index_of(lines, "gh release edit v1.2.3", "--draft=false") > index_of(lines, "gh release create")
 
 
+@pytest.mark.parametrize("env", [
+    {"BLOCKED_TARGETS": "aarch64-unknown-linux-musl"},
+    {"BLOCKED_ARTIFACTS": "image"},
+])
+def test_publish_refuses_blocked_without_allow(release_repo, env):
+    git(release_repo, "tag", "v1.2.3")
+    result = release(release_repo, "--tag", "--publish", "--dry-run", env=env)
+    assert result.returncode == 2, result.stdout
+    assert "--allow-blocked" in result.stderr
+    assert "gh release" not in result.stdout
+
+
+def test_publish_with_allow_blocked_plans_the_release(release_repo):
+    git(release_repo, "tag", "v1.2.3")
+    lines = planned(release_repo, "--tag", "--publish", "--allow-blocked",
+                    env={"BLOCKED_TARGETS": "aarch64-unknown-linux-musl"})
+    create = lines[index_of(lines, "gh release create v1.2.3")]
+    assert "aarch64-unknown-linux-musl" not in create
+
+
+def test_allow_blocked_needs_publish(release_repo):
+    result = release(release_repo, "--snapshot", "--dry-run", "--allow-blocked")
+    assert result.returncode == 2
+    assert "--allow-blocked needs --publish" in result.stderr
+
+
 def test_publish_refuses_when_origin_lacks_tag(release_repo, tmp_path):
     git(release_repo, "tag", "v1.2.3")
     bare = tmp_path / "origin.git"
@@ -828,7 +855,8 @@ def test_testpypi_needs_publish(release_repo):
 
 def test_blocked_wheel_not_uploaded(release_repo):
     git(release_repo, "tag", "v1.2.3")
-    result = release(release_repo, "--tag", "--publish", "--dry-run", env={"BLOCKED_ARTIFACTS": "wheel-macos"})
+    result = release(release_repo, "--tag", "--publish", "--allow-blocked", "--dry-run",
+                     env={"BLOCKED_ARTIFACTS": "wheel-macos"})
     assert result.returncode == 0, result.stderr
     line = upload_line(result.stdout.splitlines())
     assert "universal2" not in line and "manylinux*_x86_64*" in line and "tar.gz" in line
@@ -872,6 +900,7 @@ def test_build_image_never_pushes(tmp_path):
     for call in calls:
         assert "--load" in call.split()
         assert "--build-arg IMAGE_BASE=" + release_env()["IMAGE_BASE"] in call
+        assert "--build-arg IMAGE_PACKAGES=" + release_env()["IMAGE_PACKAGES"] in call
     words = log.read_text().split()
     assert not {"push", "--push", "login"} & set(words)
     assert not any("--output" in w or "type=registry" in w for w in words)
@@ -891,6 +920,15 @@ def test_dockerfile_pins_base():
     assert "@sha256:" in release_env()["IMAGE_BASE"]
     assert release_env()["IMAGE_BASE"] == release_env()["RUNNER_IMAGE"]
     assert not [line for line in lines if line.startswith("ENTRYPOINT")]
+
+
+def test_image_packages_pinned():
+    lines = (ROOT / "Dockerfile").read_text().splitlines()
+    adds = [line for line in lines if "apk add" in line]
+    assert adds == ["RUN apk add --no-cache ${IMAGE_PACKAGES}"]
+    packages = release_env()["IMAGE_PACKAGES"].split()
+    assert {p.split("=")[0] for p in packages} == {"bash", "procps-ng", "tzdata"}
+    assert all(re.fullmatch(r"[a-z-]+=[0-9a-z.]+-r[0-9]+", p) for p in packages), packages
 
 
 # The bioconda recipe.
@@ -1063,7 +1101,8 @@ def publish_ready(release_repo, tmp_path, maturin_env):
 
 def test_token_reaches_only_the_upload(release_repo, tmp_path, maturin_env):
     out, env, gh_log = publish_ready(release_repo, tmp_path, maturin_env)
-    result = release(release_repo, "--tag", "--publish", env=env)
+    # The stand-in builds block every binary target, so the publish needs --allow-blocked.
+    result = release(release_repo, "--tag", "--publish", "--allow-blocked", env=env)
     assert result.returncode == 0, result.stderr
     log = (tmp_path / "maturin.log").read_text()
     assert f"UPLOAD token={TOKEN}" in log
@@ -1074,7 +1113,8 @@ def test_token_reaches_only_the_upload(release_repo, tmp_path, maturin_env):
 
 def test_every_sums_name_is_uploaded_and_recipe_url_is_the_asset(release_repo, tmp_path, maturin_env):
     out, env, gh_log = publish_ready(release_repo, tmp_path, maturin_env)
-    result = release(release_repo, "--tag", "--publish", env=env)
+    # The stand-in builds block every binary target, so the publish needs --allow-blocked.
+    result = release(release_repo, "--tag", "--publish", "--allow-blocked", env=env)
     assert result.returncode == 0, result.stderr
     create = next(l for l in gh_log.read_text().splitlines() if l.startswith("release create"))
     uploaded = {Path(w).name for w in create.split() if w.startswith("dist/v1.2.3/")}
