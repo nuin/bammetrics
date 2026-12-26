@@ -230,12 +230,25 @@ One table for every verb, `EXIT_CODES` in `check.rs`:
 | 0 | success: every verdict passes, or none reaches `--fail-on` (`qc` and `report` without `--fail-on`: any verdict) | all |
 | 1 | an input could not be read (a missing BAM, FASTA, `.fai` or interval file), a tool failed, the preset does not parse, or a `qc` collector failed | all |
 | 2 | usage error, nothing ran (bad arguments; `qc` over an earlier run without `--resume` or `--force`) | all |
+| 3 | `ValidateSamFile` found errors and no warning (Picard's code) | `validate-sam-file`, `ValidateSamFile` |
+| 4 | a tile failed (Picard's code) | `extract-illumina-barcodes`, `hi-seq-x-pf-fail` and their Picard faces |
 | 10 | a verdict reached `--fail-on`: fail, or warn with `--fail-on warn` (`check` defaults to `--fail-on fail`); for `doctor`, a check | `check`, `qc --fail-on`, `doctor` |
 | 11 | a verdict is incomplete (a rule's file, row or column is missing) and none reached `--fail-on` | `check`, `qc --fail-on` |
 | 100 | `CheckTerminatorBlock` found a `DEFECTIVE` file end (Picard's code) | `check-terminator-block`, `CheckTerminatorBlock` |
+| 101 | `LiftOverHaplotypeMap`: a SNP did not lift (Picard's code) | `lift-over-haplotype-map`, `LiftOverHaplotypeMap` |
 | 129 | interrupted by SIGHUP; partial outputs removed (128 + 1) | all |
 | 130 | interrupted by SIGINT; partial outputs removed (128 + 2) | all |
 | 143 | interrupted by SIGTERM; partial outputs removed (128 + 15) | all |
+| 255 | `ValidateSamFile` ended where Picard throws an exception (Picard's code) | `validate-sam-file`, `ValidateSamFile` |
+
+A tool's own exit code passes through its verb and a chain: a chain whose steps all
+finished exits with the largest of its gate code and each tap's code (`chain ... +
+check-fingerprint` exits 2 when no check was valid, Picard's default of
+`EXIT_CODE_WHEN_NO_VALID_CHECKS`). The `EXIT_CODE_*` options of `CheckFingerprint`,
+`CrosscheckFingerprints` and `CrosscheckReadGroupFingerprints` set such a code. On a verb
+and in a chain a value whose low byte is 2, 10, 11 or above 128 is a usage error (exit 2),
+since it would read as a usage error, a verdict or a signal; the Picard face takes any
+value, as Picard does.
 
 The watcher removes the partial outputs and re-raises the signal, so a shell reports 128 plus
 the signal number (129, 130, 143). A parent that reads the raw wait status, such as Python's
@@ -245,10 +258,11 @@ the signal number (129, 130, 143). A parent that reads the raw wait status, such
 killed by a bad sample, and its summary prints `use --fail-on fail or bammetrics check to
 gate`. `report` exits 0 on any verdict. `check` always gates. A `qc` run with a failed
 collector exits 1 after it writes the other files, the verdict and the page. The tool verbs
-and `collect` exit 0, 1 or 2; the Picard face keeps 0 and 1. `chain` exits 0, 1 or 2: 2
+and `collect` exit 0, 1 or 2, or the tool's own code; the Picard face keeps 0 and 1 and the tool's codes. `chain` exits 0, 1 or 2: 2
 for a usage error in any step, found before the first read, and 1 when a step failed, after
 the other steps wrote their files; a chain that ends in `qc --fail-on` exits 10 or 11 as
-`check` does when every step finished. `compare-metrics` and
+`check` does when every step finished, and a tap's own code passes through (above).
+`compare-metrics` and
 `CompareMetrics` exit 1 when the two files are NOT equal, as Picard does;
 `check-duplicate-marking` and `CheckDuplicateMarking` exit 1 when a record's duplicate flag
 differs from the first record of its queryname.

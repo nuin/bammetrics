@@ -36,11 +36,23 @@ pub const EXIT_CODES: &[(i32, &str)] = &[
     ),
     (2, "usage error, nothing ran"),
     (
+        3,
+        "ValidateSamFile found errors and no warning (Picard's code)",
+    ),
+    (
+        4,
+        "ExtractIlluminaBarcodes or CollectHiSeqXPfFailMetrics: a tile failed (Picard's code)",
+    ),
+    (
         10,
         "a verdict reached --fail-on: fail, or warn with --fail-on warn; for doctor, a check",
     ),
     (11, "a verdict is incomplete and none reached --fail-on"),
     (100, "CheckTerminatorBlock found a DEFECTIVE file end"),
+    (
+        101,
+        "LiftOverHaplotypeMap: a SNP did not lift (Picard's code)",
+    ),
     (
         129,
         "interrupted by SIGHUP (128 + 1, as a shell reports it); partial outputs removed",
@@ -52,6 +64,10 @@ pub const EXIT_CODES: &[(i32, &str)] = &[
     (
         143,
         "interrupted by SIGTERM (128 + 15, as a shell reports it); partial outputs removed",
+    ),
+    (
+        255,
+        "ValidateSamFile ended where Picard throws an exception (Picard's code)",
     ),
 ];
 
@@ -420,9 +436,9 @@ mod tests {
     }
 
     #[test]
-    fn exit_codes_are_the_documented_nine() {
+    fn exit_codes_are_the_documented_thirteen() {
         let codes: Vec<i32> = EXIT_CODES.iter().map(|(c, _)| *c).collect();
-        assert_eq!(codes, [0, 1, 2, 10, 11, 100, 129, 130, 143]);
+        assert_eq!(codes, [0, 1, 2, 3, 4, 10, 11, 100, 101, 129, 130, 143, 255]);
     }
 
     #[test]

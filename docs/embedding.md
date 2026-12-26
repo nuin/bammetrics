@@ -53,12 +53,16 @@ The listing carries the table in `exit_codes`; [docs/cli.md](cli.md) holds the f
 | 0 | Done | success | success |
 | 1 | Input unreadable or tool failed | fail, retry only on out-of-memory codes the engine sets | fail |
 | 2 | Usage error, nothing ran | fail, never retry | fail |
+| 3 | `ValidateSamFile` found errors and no warning | fail | fail |
+| 4 | A tile failed (`ExtractIlluminaBarcodes`, `CollectHiSeqXPfFailMetrics`) | fail | fail |
 | 10 | `--fail-on` reached | wrappers accept it as a result unless a `fail_on` input is set | `returnCodes: [0, 10, 11]` unless gated |
 | 11 | Verdict incomplete | same as 10 | same as 10 |
 | 100 | `CheckTerminatorBlock` found a `DEFECTIVE` file end | fail | fail |
+| 101 | `LiftOverHaplotypeMap`: a SNP did not lift | fail | fail |
 | 129 | Interrupted by SIGHUP; partial outputs removed | fail, the engine killed the task | fail |
 | 130 | Interrupted by SIGINT; partial outputs removed | fail, the engine killed the task | fail |
 | 143 | Interrupted by SIGTERM; partial outputs removed | fail, the engine killed the task | fail |
+| 255 | `ValidateSamFile` ended where Picard throws | fail | fail |
 
 A shell reports a signal as 128 plus its number (129, 130, 143). A parent that reads the raw
 wait status, such as Python's `subprocess`, sees the signal itself: -1, -2, -15.
