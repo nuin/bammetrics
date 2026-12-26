@@ -91,7 +91,7 @@ JAVA_THROWABLE = re.compile(r"^(?:[\w$]+\.)+[\w$]*(?:Exception|Error)\b")
 def error_line(text: str) -> str:
     """The line that says why a run failed: a Java exception line
     (`htsjdk.samtools.SAMFormatException: ...`), else the first `ERROR` line,
-    else the first line with text."""
+    else a `record #` line, else the first line with text."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     for line in lines:
         if JAVA_THROWABLE.match(line):
