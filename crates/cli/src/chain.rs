@@ -125,6 +125,9 @@ pub struct Spec {
     pub reads: Vec<String>,
     /// `--resume`: skip the steps `PREFIX.manifest.json` proves done.
     pub resume: bool,
+    /// Lines printed before the run unless `--quiet`: what a recipe set
+    /// that the command line did not.
+    pub notes: Vec<String>,
 }
 
 /// One step as asked for: its verb and its own arguments.

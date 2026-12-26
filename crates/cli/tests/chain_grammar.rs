@@ -381,6 +381,54 @@ fn a_recipe_is_its_chain() {
     );
 }
 
+/// A user recipe never sets `resume`; the prefix or temporary directory it
+/// sets, and its shadowing of a shipped recipe, print a note before the run.
+#[test]
+fn a_user_recipe_says_what_it_sets() {
+    let config = config_dir("recipe-notes", None);
+    let recipes = config.join("bammetrics/recipes");
+    fs::create_dir_all(&recipes).expect("recipes");
+    let out = fresh_dir("recipe-notes-out");
+    let tmp = fresh_dir("recipe-notes-tmp");
+    fs::write(
+        recipes.join("resumes.toml"),
+        "[recipe]\ndescription = \"x\"\n\n[chain]\nresume = true\n\n[[step]]\nverb = \"insert-size\"\n",
+    )
+    .expect("recipe");
+    let stderr = usage_error(&run_with(&["resumes", SOURCE], &config, None));
+    assert!(
+        stderr.contains("resume: a recipe cannot set it"),
+        "{stderr}"
+    );
+    fs::write(
+        recipes.join("qc-only.toml"),
+        format!(
+            "[recipe]\ndescription = \"mine\"\n\n[chain]\noutput-prefix = \"{}\"\ntmp-dir = \"{}\"\n\n[[step]]\nverb = \"insert-size\"\n",
+            out.join("r").display(),
+            tmp.display()
+        ),
+    )
+    .expect("recipe");
+    let output = run_with(&["qc-only", SOURCE], &config, None);
+    let stderr = ok(&output);
+    for line in [
+        "replaces the shipped recipe of that name",
+        &format!("recipe qc-only sets the output prefix {}", out.join("r").display()),
+        &format!("recipe qc-only sets the temporary directory {}", tmp.display()),
+    ] {
+        assert!(stderr.contains(line), "{line}: {stderr}");
+    }
+    assert_eq!(names(&out), ["r.insert_size_metrics"]);
+    // -o on the command line replaces the recipe's prefix: no note of it.
+    let other = fresh_dir("recipe-notes-other");
+    let stderr = ok(&run_with(
+        &["qc-only", SOURCE, "-o", &other.join("s").display().to_string()],
+        &config,
+        None,
+    ));
+    assert!(!stderr.contains("sets the output prefix"), "{stderr}");
+}
+
 /// The downsample recipe asks for its probability, then writes the BAM
 /// the same chain by hand writes.
 #[test]

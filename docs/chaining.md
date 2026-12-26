@@ -1632,6 +1632,13 @@ strategy = "ConstantMemory"
   sets its options; a second `qc` after such a recipe exits 2.
 - A user recipe is a file the chain reads, and so is the config file: a step that would
   write either exits 2 (`is an input; writing it would destroy it`).
+- A recipe's `[chain]` table may set `output-prefix`, `tmp-dir`, `also` and the other
+  chain keys but `resume`: a recipe that sets `resume` exits 2 (`resume: a recipe cannot
+  set it`), since only the command line decides to skip steps. A prefix or temporary
+  directory the recipe sets and the command line keeps prints a line before the run
+  (`recipe NAME sets the output prefix out/r`), and so does a user recipe that replaces
+  a shipped one (`recipe prep: FILE replaces the shipped recipe of that name`); `-q`
+  drops them.
 - `STEP.option=value` without a recipe exits 2.
 - `bammetrics recipes` lists a user recipe that cannot be read as `NAME  (yours) not
   usable: REASON` and goes on with the rest. A user file that is not a regular file is

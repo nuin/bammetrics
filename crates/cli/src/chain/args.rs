@@ -1024,11 +1024,25 @@ pub fn parse(args: &[String]) -> Result<Asked, VerbError> {
     if parsed.last(PLAN).is_none() {
         spec.steps = steps;
     }
+    let mut from_recipe = None;
     if let Some((name, output_bam, recipe)) = recipe {
         spec = recipe;
+        from_recipe = Some((name.clone(), spec.prefix.clone(), spec.tmp_dir.clone()));
         spec.recipe_bam = output_bam.then_some(name);
     }
     apply_globals(&parsed, &mut spec)?;
+    // A recipe file's prefix or temporary directory that the command line
+    // kept: the run says where its files go.
+    if let Some((name, prefix, tmp_dir)) = from_recipe {
+        if let Some(prefix) = prefix.filter(|p| spec.prefix.as_ref() == Some(p)) {
+            spec.notes
+                .push(format!("recipe {name} sets the output prefix {prefix}"));
+        }
+        if let Some(tmp_dir) = tmp_dir.filter(|t| spec.tmp_dir.as_ref() == Some(t)) {
+            spec.notes
+                .push(format!("recipe {name} sets the temporary directory {tmp_dir}"));
+        }
+    }
     spec.no_config = no_config;
     Ok(Asked::Chain {
         spec: Box::new(spec),

@@ -1082,6 +1082,9 @@ pub fn summary(outcome: &Outcome) -> Vec<String> {
 /// step's command under `--verbose`, each step's notes unless `--quiet`.
 pub fn notes_before(chain: &Chain) -> Vec<String> {
     let mut lines = Vec::new();
+    if !chain.quiet {
+        lines.extend(chain.notes.iter().cloned());
+    }
     if chain.prefix_used && !chain.quiet {
         let from = match chain.prefix_origin {
             PrefixOrigin::Option | PrefixOrigin::Directory => None,

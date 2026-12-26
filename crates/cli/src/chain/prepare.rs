@@ -198,6 +198,8 @@ pub struct Chain {
     /// `PREFIX.manifest.json`, written by a run that resumes, keeps a
     /// stream or ends in `qc`.
     pub manifest: Option<PathBuf>,
+    /// The lines [`super::Spec::notes`] holds, printed before the run.
+    pub notes: Vec<String>,
     /// Every planned file with the label of its step.
     pub(crate) outputs: Outputs,
     /// Every file the chain reads: no step may write one.
@@ -1615,6 +1617,7 @@ pub fn prepare(spec: &Spec) -> Result<Chain, VerbError> {
         kept,
         qc,
         manifest,
+        notes: spec.notes.clone(),
         outputs,
         inputs,
     })

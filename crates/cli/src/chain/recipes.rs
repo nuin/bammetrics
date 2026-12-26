@@ -140,6 +140,15 @@ pub fn parse(name: &str, text: &str, file: &str) -> Result<Recipe, VerbError> {
     let description =
         description.ok_or_else(|| at(table.line, "[recipe]: missing key description".into()))?;
     let spec = planfile::from_tables(&rest, file)?;
+    if spec.resume {
+        // Skipping steps is the caller's decision on each run: a recipe
+        // that resumed would skip steps of a run that never asked.
+        return Err(VerbError::usage(
+            VERB,
+            format!("{file}: resume: a recipe cannot set it"),
+        )
+        .hint("give --resume on the command line"));
+    }
     if spec.source.is_some() {
         return Err(VerbError::usage(
             VERB,
@@ -215,7 +224,16 @@ pub fn find(name: &str) -> Result<Option<Recipe>, VerbError> {
         return Ok(None);
     }
     match user_file(name) {
-        Some(path) => read_user(name, &path).map(Some),
+        Some(path) => {
+            let mut recipe = read_user(name, &path)?;
+            if SHIPPED.iter().any(|(n, _)| *n == name) {
+                recipe.spec.notes.push(format!(
+                    "recipe {name}: {} replaces the shipped recipe of that name",
+                    path.display()
+                ));
+            }
+            Ok(Some(recipe))
+        }
         None => Ok(shipped(name)),
     }
 }
