@@ -1,7 +1,8 @@
-# 1058 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
-# KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
+# 1082 golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).
 # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;
 # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only
+# KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).
+# Recount: grep -cv '^#' tests/embed/parity_cases.txt
 chain_adapter_content
 chain_add_o_a_tag
 chain_add_or_replace_read_groups

@@ -5,12 +5,12 @@ This page is the state of BAMmetrics at 1.7.0 (all 48 waves W00 to W47 complete 
 ## 1. Summary
 
 - Registry rows: **136** (`TOOLS` in `crates/core/src/registry.rs`).
-- Picard tools ported: **121 of 121** (verified by `registration::all_121_picard_3_5_0_tools_are_registered` and direct diff against `picard` 3.5.0). The other **15** rows are beyond-Picard analyses (section 2.2), plus `doctor` as a top-level verb outside `TOOLS`.
+- Picard tools ported: **121 of 121** (`registration::all_121_picard_3_5_0_tools_are_registered` compares `TOOLS` with `tests/data/picard_3_5_0_programs.txt`, the 121 program names `picard -h` prints for Picard 3.5.0; `tests/concordance/picard_programs.py --write` made that file through the Picard queue on 2026-12-26, and `make concordance` reruns the script without `--write`, failing when the installed `picard` lists another set). The other **15** rows are beyond-Picard analyses (section 2.2), plus `doctor` as a top-level verb outside `TOOLS`.
 - Picard tools remaining: **0**.
 - W40 1.0.0 parity gate:
   - 121/121 Picard 3.5.0 registry check passed (0 missing).
-  - Differential BAM-writer fuzz gate (`tests/concordance/fuzz_bam_writers.py --seed 1 --n 500 --jobs 8`): 500 seeded random BAMs, 9,130 templates, 5,000 BAM-writer commands across 10 BAM writers (`AddOrReplaceReadGroups`, `CleanSam`, `FixMateInformation`, `MarkDuplicates`, `MarkDuplicatesWithMateCigar`, `RevertSam`, `SetNmMdAndUqTags`, `SimpleMarkDuplicatesWithMateCigar`, `SortSam`, `UmiAwareMarkDuplicatesWithMateCigar`): **3,844 agree, 1,156 both-err, 0 mismatches** in 132.7 s.
-  - Oracle tier breakdown across 136 registry tools: 68 tier A, 42 tier B, 6 tier C, 5 tier D (`best effort`), 15 tier E (beyond-Picard).
+  - Differential BAM-writer fuzz gate (`tests/concordance/fuzz_bam_writers.py --seed 1 --n 500 --jobs 8`): 500 seeded random BAMs, 9,130 templates, 5,000 BAM-writer commands across 10 BAM writers (`AddOrReplaceReadGroups`, `CleanSam`, `FixMateInformation`, `MarkDuplicates`, `MarkDuplicatesWithMateCigar`, `RevertSam`, `SetNmMdAndUqTags`, `SimpleMarkDuplicatesWithMateCigar`, `SortSam`, `UmiAwareMarkDuplicatesWithMateCigar`): **3,844 agree, 1,156 both-err, 0 mismatches** in 132.7 s. That run counted a pair where both tools failed as both-err without comparing why. Since 2026-12-26 the script records each side's error line and a reason from a fixed pattern list, and writes `target/fuzz_bam_writers/seed<S>_n<N>.summary.json` beside the run directory, so a passing run keeps it. A run at `--seed 1 --n 50` (500 commands, 12.6 s): 369 agree, 131 both-err, 0 mismatches; all 131 both-err pairs fail for the same reason (57 a record with no read group in the header, 31 `MINIMUM_DISTANCE` too small, 30 read length differs from quality length, 12 two first-of-pair records of one name, 1 UMIs of differing lengths). The 5,000-command run was not repeated, so its 1,156 both-err pairs have no reason split.
+  - Oracle tier breakdown across 136 registry tools: 68 tier A, 42 tier B, 6 tier C, 5 tier D (`best effort`), 15 tier E (beyond-Picard). These are the counts of the README tool table, which also lists `doctor` as a sixteenth E row; `registration::readme_tier_counts_match_the_table` recounts the table and fails when README.md, KNOWN_DIFFERENCES.md or this line differs.
   - Documentation parity edits closed: `docs/04_picard_parity_plan.md` (D1), `README.md` full 121-tool wave/tier/covering table (D3), `KNOWN_DIFFERENCES.md` oracle tier summary table (D18).
 - Waves left: **0** (all 48 waves W00–W47 shipped and merged to `master`, PRs #98–#109 for W36–W47).
 - Release state: `1.7.0` on `master`. No public PyPI or bioconda upload yet; release snapshot built via `scripts/release.sh --snapshot`.
@@ -196,7 +196,7 @@ Role counts across all stream kinds (`integrations/tools.json`): 38 taps, 28 tra
 - CRAM reader (0.17.0, CRAM 3.0 and 3.1, needs `R=`). CRAM writer (0.33.0, W15, CRAM 3.0, by `.cram` name).
 - SAM text in and out (0.23.0, W05), read as htsjdk reads it.
 - VCF writer and VCF stream of a chain (0.34.0, W16, docs/chaining.md sections 33 and 34). Four VCF transforms and `GatherVcfs`, the tribble `.idx` of a plain VCF (0.35.0, W17). The VCF sort and merge, the PED reader and five tools (0.36.0, W18). The chain reader, the FASTA reader and writer, the GFF3 codec and five tools (0.37.0, W19). BCF 2.1 read and written as htsjdk 5.0.0 does, BCF input for every VCF tool and `VcfFormatConverter` (0.38.0, W20, docs/chaining.md section 37). The FASTQ reader and writer, a FASTQ chain source and five tools (0.39.0, W22, docs/chaining.md section 38). Adapter clipping (`ClippingUtility`, `AdapterMarker`), `MarkIlluminaAdapters` as a chain transform and `MergeBamAlignment` (0.40.0, W23, docs/chaining.md section 39). The mate-CIGAR marking engine and two duplicate markers (0.41.0, W24, section 40). The UMI graph, the UMI-aware marker and the replicate metrics (0.42.0, W25, section 41). StrictMath `log10` and `pow`, Picard's probability math, the haplotype map reader and writer, the fingerprint model, `CheckFingerprint` as a tap with a status, and the two map tools (0.43.0, W26, section 42). The crosscheck engine (`fingerprint/crosscheck.rs`, the `ConcurrentHashMap` order, Java number formatting), `CrosscheckFingerprints` and its subclass as taps and `ClusterCrosscheckMetrics` (0.44.0, W27, section 43).
-- Gates: golden suite (**1,601** record files in `tests/golden` at 1.7.0, **1,086** embed parity cases in `tests/embed/parity_cases.txt`), Picard concordance, fuzzer, `make memgate`, `make budgets`, VCF header inventory over 21 Picard VCF tools.
+- Gates: golden suite (**1,601** record files in `tests/golden` at 1.7.0; 29 of them, the `t1_*` records of `T1_CASES`, need corpus t1 (`tests/corpus/out`) and `GOLDEN_CORPUS=1`, and without both `documented_commands_on_corpus_t1` prints a `SKIPPED ... 29 golden records (t1_*) unchecked` line and checks none of them; **1,082** embed parity cases in `tests/embed/parity_cases.txt` (`grep -cv '^#'`; `parity::the_list_is_the_rule` fails when its header states another count)), Picard concordance, fuzzer, `make memgate`, `make budgets`, VCF header inventory over 21 Picard VCF tools.
 
 ## 3. Gaps in shipped tools
 
@@ -211,7 +211,7 @@ Role counts across all stream kinds (`integrations/tools.json`): 38 taps, 28 tra
 | FilterSamReads | `FILTER=includeJavascript`, `JAVASCRIPT_FILE` (Q6, D16). FilterVcf refuses it the same way since 0.35.0. |
 | CollectWgsMetrics family | `THEORETICAL_SENSITIVITY_OUTPUT`, `ALLELE_FRACTION`. Exit 1 naming the option. |
 | CollectMultipleMetrics | `PROGRAM=RnaSeqMetrics` (`NOT_IMPLEMENTED` in `multiple_metrics.rs`). |
-| EstimateLibraryComplexity | `ElcHashBasedDuplicatesFinder` for groups of 100 or more. No spill past `MAX_RECORDS_IN_RAM`. |
+| EstimateLibraryComplexity | `ElcHashBasedDuplicatesFinder` for groups of 100 or more (every group compares bases). The pair sort spills sorted runs to `TMP_DIR` past 1 GiB or `--sort-memory` (PR #112); `MAX_RECORDS_IN_RAM` is accepted and ignored. |
 | All collectors | `FLOW_MODE=true` exits 1. `CHART` and `HISTOGRAM_FILE` draw no plot. |
 | CRAM output | CRAM 3.1, `CREATE_INDEX`, `.crai`. Block copies refuse a `.cram` name. |
 | VCF writer, SplitVcfs, MakeSitesOnlyVcf | CSI index, `.md5` from the two tools, BCF 2.2 and BGZF BCF (refused, D303). The tribble `.idx` of a plain `.vcf` is written since W17 (D238 as amended). |
@@ -315,5 +315,5 @@ git grep -cE '^    &crate::' master -- crates/core/src/registry.rs   # 136 rows 
 cargo test --release -p bammetrics-cli --test registration           # 121/121 Picard 3.5.0 + every tool registered everywhere
 cargo test --release -p bammetrics-cli --test chain_positions        # asserts (72, 64)
 ls tests/golden/*.txt | wc -l                                        # 1,601 golden files
-grep -cv '^#' tests/embed/parity_cases.txt                           # 1,086 embed parity cases
+grep -cv '^#' tests/embed/parity_cases.txt                           # 1,082 embed parity cases (the header line states the same count)
 ```

@@ -485,145 +485,155 @@ fn whole_words_only() {
     ));
 }
 
+/// The program names of `picard -h` for Picard 3.5.0, as
+/// `tests/concordance/picard_programs.py --write` committed them; `make
+/// concordance` runs the script without `--write` and fails when the
+/// installed `picard` lists another set.
+fn picard_3_5_0_programs() -> Vec<String> {
+    let path = root().join("tests/data/picard_3_5_0_programs.txt");
+    fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_owned)
+        .collect()
+}
+
 #[test]
 fn all_121_picard_3_5_0_tools_are_registered() {
-    const PICARD_3_5_0: &[&str] = &[
-        "AccumulateQualityYieldMetrics",
-        "AccumulateVariantCallingMetrics",
-        "AddCommentsToBam",
-        "AddOATag",
-        "AddOrReplaceReadGroups",
-        "BaitDesigner",
-        "BamIndexStats",
-        "BamToBfq",
-        "BedToIntervalList",
-        "BpmToNormalizationManifestCsv",
-        "BuildBamIndex",
-        "CalculateFingerprintMetrics",
-        "CalculateReadGroupChecksum",
-        "CheckDuplicateMarking",
-        "CheckFingerprint",
-        "CheckIlluminaDirectory",
-        "CheckTerminatorBlock",
-        "CleanSam",
-        "ClusterCrosscheckMetrics",
-        "CollectAlignmentSummaryMetrics",
-        "CollectArraysVariantCallingMetrics",
-        "CollectBaseDistributionByCycle",
-        "CollectDuplicateMetrics",
-        "CollectGcBiasMetrics",
-        "CollectHiSeqXPfFailMetrics",
-        "CollectHsMetrics",
-        "CollectIlluminaBasecallingMetrics",
-        "CollectIlluminaLaneMetrics",
-        "CollectIndependentReplicateMetrics",
-        "CollectInsertSizeMetrics",
-        "CollectJumpingLibraryMetrics",
-        "CollectMultipleMetrics",
-        "CollectOxoGMetrics",
-        "CollectQualityYieldMetrics",
-        "CollectQualityYieldMetricsFlow",
-        "CollectQualityYieldMetricsSNVQ",
-        "CollectRawWgsMetrics",
-        "CollectRnaSeqMetrics",
-        "CollectRrbsMetrics",
-        "CollectSamErrorMetrics",
-        "CollectSequencingArtifactMetrics",
-        "CollectTargetedPcrMetrics",
-        "CollectUmiPrevalenceMetrics",
-        "CollectVariantCallingMetrics",
-        "CollectWgsMetrics",
-        "CollectWgsMetricsWithNonZeroCoverage",
-        "CombineGenotypingArrayVcfs",
-        "CompareGtcFiles",
-        "CompareMetrics",
-        "CompareSAMs",
-        "ConvertHaplotypeDatabaseToVcf",
-        "ConvertSequencingArtifactToOxoG",
-        "CreateBafRegressMetricsFile",
-        "CreateExtendedIlluminaManifest",
-        "CreateSequenceDictionary",
-        "CreateVerifyIDIntensityContaminationMetricsFile",
-        "CrosscheckFingerprints",
-        "CrosscheckReadGroupFingerprints",
-        "DownsampleSam",
-        "EstimateLibraryComplexity",
-        "ExtractFingerprint",
-        "ExtractIlluminaBarcodes",
-        "ExtractSequences",
-        "FastqToSam",
-        "FifoBuffer",
-        "FilterSamReads",
-        "FilterVcf",
-        "FindMendelianViolations",
-        "FixMateInformation",
-        "FixVcfHeader",
-        "GatherBamFiles",
-        "GatherVcfs",
-        "GenotypeConcordance",
-        "GtcToVcf",
-        "IdentifyContaminant",
-        "IlluminaBasecallsToFastq",
-        "IlluminaBasecallsToSam",
-        "IntervalListToBed",
-        "IntervalListTools",
-        "LiftOverHaplotypeMap",
-        "LiftOverIntervalList",
-        "LiftoverVcf",
-        "MakeSitesOnlyVcf",
-        "MakeVcfSampleNameMap",
-        "MarkDuplicates",
-        "MarkDuplicatesWithMateCigar",
-        "MarkIlluminaAdapters",
-        "MeanQualityByCycle",
-        "MergeBamAlignment",
-        "MergePedIntoVcf",
-        "MergeSamFiles",
-        "MergeVcfs",
-        "NonNFastaSize",
-        "NormalizeFasta",
-        "PositionBasedDownsampleSam",
-        "QualityScoreDistribution",
-        "RenameSampleInVcf",
-        "ReorderSam",
-        "ReplaceSamHeader",
-        "RevertOriginalBaseQualitiesAndAddMateCigar",
-        "RevertSam",
-        "SamFormatConverter",
-        "SamToFastq",
-        "SamToFastqWithTags",
-        "ScatterIntervalsByNs",
-        "SetNmAndUqTags",
-        "SetNmMdAndUqTags",
-        "SimpleMarkDuplicatesWithMateCigar",
-        "SortGff",
-        "SortSam",
-        "SortVcf",
-        "SplitSamByLibrary",
-        "SplitSamByNumberOfReads",
-        "SplitVcfs",
-        "UmiAwareMarkDuplicatesWithMateCigar",
-        "UpdateVcfSequenceDictionary",
-        "ValidateSamFile",
-        "VcfFormatConverter",
-        "VcfToAdpc",
-        "VcfToIntervalList",
-        "ViewSam",
-    ];
-    assert_eq!(PICARD_3_5_0.len(), 121);
+    let picard = picard_3_5_0_programs();
+    assert_eq!(picard.len(), 121, "tests/data/picard_3_5_0_programs.txt");
     let registered: BTreeSet<&str> = TOOLS.iter().map(|t| t.name).collect();
-    let missing: Vec<&str> = PICARD_3_5_0
+    let missing: Vec<&str> = picard
         .iter()
-        .copied()
+        .map(String::as_str)
         .filter(|name| !registered.contains(name))
         .collect();
     assert!(
         missing.is_empty(),
-        "missing Picard 3.5.0 tools: {missing:?}"
+        "Picard 3.5.0 programs not in TOOLS: {missing:?}"
     );
-    let beyond_picard: usize = registered
+    let beyond_picard: Vec<&str> = registered
         .iter()
-        .filter(|name| !PICARD_3_5_0.contains(name))
-        .count();
-    assert_eq!(beyond_picard, 15);
+        .copied()
+        .filter(|name| !picard.iter().any(|p| p == name))
+        .collect();
+    assert_eq!(beyond_picard.len(), 15, "{beyond_picard:?}");
+    let tier_e: Vec<String> = readme_tiers(&Sources::read().readme)
+        .into_iter()
+        .filter(|(name, tier)| tier == "E" && name != "doctor")
+        .map(|(name, _)| name)
+        .collect();
+    let mut tier_e: Vec<&str> = tier_e.iter().map(String::as_str).collect();
+    tier_e.sort_unstable();
+    assert_eq!(
+        tier_e, beyond_picard,
+        "the README's tier E rows are the TOOLS that are not Picard 3.5.0 programs"
+    );
+}
+
+/// The cells of a Markdown table row, split at each `|` not escaped as `\|`.
+fn cells(row: &str) -> Vec<String> {
+    let mut cells = vec![String::new()];
+    let mut escaped = false;
+    for c in row.trim().chars() {
+        if c == '|' && !escaped {
+            cells.push(String::new());
+        } else if let Some(cell) = cells.last_mut() {
+            cell.push(c);
+        }
+        escaped = c == '\\';
+    }
+    let inner = cells.len().saturating_sub(1).max(1);
+    cells[1..inner]
+        .iter()
+        .map(|c| c.trim().to_owned())
+        .collect()
+}
+
+/// The (name, tier) of each row of the README tool table that has a tier;
+/// the name is the first cell up to ` (`.
+fn readme_tiers(readme: &str) -> Vec<(String, String)> {
+    let rows = readme
+        .lines()
+        .skip_while(|line| !line.starts_with("| Tool | Wave | Tier |"))
+        .skip(2)
+        .take_while(|line| line.starts_with('|'));
+    let mut tiers = Vec::new();
+    for row in rows {
+        let cells = cells(row);
+        assert_eq!(
+            cells.len(),
+            6,
+            "README tool table row with {} cells: {row}",
+            cells.len()
+        );
+        if cells[2].is_empty() {
+            continue;
+        }
+        let name = cells[0].split(" (").next().unwrap_or_default().to_owned();
+        tiers.push((name, cells[2].clone()));
+    }
+    tiers
+}
+
+#[test]
+fn readme_tier_counts_match_the_table() {
+    let text = |path: &str| {
+        fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+    };
+    let readme = text("README.md");
+    let tiers = readme_tiers(&readme);
+    for tool in TOOLS {
+        let rows = tiers.iter().filter(|(name, _)| name == tool.name).count();
+        assert_eq!(rows, 1, "{}: {rows} README rows with a tier", tool.name);
+    }
+    let extra: Vec<&str> = tiers
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .filter(|name| !TOOLS.iter().any(|t| t.name == *name))
+        .collect();
+    assert_eq!(extra, ["doctor"], "tiered README rows outside TOOLS");
+    let count = |tier: &str| tiers.iter().filter(|(_, t)| t == tier).count();
+    let [a, b, c, d, e] = ["A", "B", "C", "D", "E"].map(count);
+    assert_eq!(a + b + c + d + e, tiers.len(), "a tier outside A to E");
+    assert_eq!(a + b + c + d, 121, "Picard tools in tiers A to D");
+    let summary = format!(
+        "Tier counts of the table above: {a} A, {b} B, {c} C, {d} D, {e} E \
+         ({} registry tools and `doctor`)",
+        e - 1
+    );
+    assert!(
+        readme.contains(&summary),
+        "README.md: the summary line must read `{summary}`"
+    );
+    let known = text("KNOWN_DIFFERENCES.md");
+    let registry = TOOLS.len();
+    for line in [
+        format!("| A | {a} |"),
+        format!("| B | {b} |"),
+        format!("| C | {c} |"),
+        format!("| D | {d} |"),
+        format!("| E | {} |", e - 1),
+        format!("| **Total** | **{registry}** |"),
+    ] {
+        assert!(
+            known.contains(&line),
+            "KNOWN_DIFFERENCES.md: no line `{line}`"
+        );
+    }
+    let status = format!(
+        "across {registry} registry tools: {a} tier A, {b} tier B, {c} tier C, \
+         {d} tier D (`best effort`), {} tier E",
+        e - 1
+    );
+    assert!(
+        text("docs/parity_status.md").contains(&status),
+        "docs/parity_status.md: no `{status}`"
+    );
+}
+
+#[test]
+fn readme_cells_split_at_unescaped_bars() {
+    assert_eq!(cells("| a \\| b | B |  |"), ["a \\| b", "B", ""]);
 }

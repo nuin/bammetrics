@@ -215,6 +215,20 @@ fn picked(tools: &BTreeSet<&str>) -> Vec<&'static Case> {
         .collect()
 }
 
+/// The list file: a header that states the case count and the command that
+/// recounts it, then one case name per line.
+fn list_text(expected: &[String]) -> String {
+    let header = format!(
+        "# {} golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).\n\
+         # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;\n\
+         # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only\n\
+         # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).\n\
+         # Recount: grep -cv '^#' tests/embed/parity_cases.txt\n",
+        expected.len()
+    );
+    header + &expected.join("\n") + "\n"
+}
+
 fn listed() -> Vec<String> {
     fs::read_to_string(root().join(LIST))
         .expect("tests/embed/parity_cases.txt")
@@ -231,15 +245,9 @@ fn the_list_is_the_rule() {
     let names: BTreeSet<&str> = all.iter().map(|c| c.name).collect();
     let mut expected: Vec<String> = picked(&tools).iter().map(|c| c.name.to_owned()).collect();
     expected.sort();
+    let text = list_text(&expected);
     if std::env::var_os("UPDATE_PARITY").is_some() {
-        let header = format!(
-            "# {} golden cases the library runs as the CLI does (crates/embed/tests/parity.rs).\n\
-             # Rule: the argv starts with a registry tool's Picard name, qc, check, report or chain;\n\
-             # no working directory, TZ, config file, standard input or PDF; a Picard tool takes only\n\
-             # KEY=VALUE and --KEY VALUE words. A qc case compares exit code and files only (ER3).\n",
-            expected.len()
-        );
-        fs::write(root().join(LIST), header + &expected.join("\n") + "\n").expect("write the list");
+        fs::write(root().join(LIST), &text).expect("write the list");
     }
     for name in listed() {
         assert!(
@@ -252,6 +260,12 @@ fn the_list_is_the_rule() {
     assert_eq!(
         listed, expected,
         "{LIST} is not the rule applied to the golden tables"
+    );
+    let on_disk = fs::read_to_string(root().join(LIST)).expect("tests/embed/parity_cases.txt");
+    assert!(
+        on_disk == text,
+        "{LIST}: the header does not state {} cases as UPDATE_PARITY=1 writes it",
+        expected.len()
     );
 }
 
