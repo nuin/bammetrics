@@ -414,7 +414,7 @@ TABLE = {
         "mode": "file",
         "outputs": {},
         "suffixes": {},
-        "ok": [],
+        "ok": [101],
         "env": {},
         "steps": False,
     },

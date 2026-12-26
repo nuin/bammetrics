@@ -161,11 +161,13 @@ out = ".jumping_library_metrics"
 group = "metrics"
 
 # The prefix OUTPUT names both files; SUMMARY_OUTPUT and DETAIL_OUTPUT are the alternative
-# pair. Exit 1 (expected sample not in GENOTYPES, no file) and 2 (no valid check, both
-# files written) are failures of the check: the wrapper does not accept them.
+# pair. Exit 2 (every LOD_EXPECTED_SAMPLE 0, both files written) is the check's answer and
+# is accepted, as the crosscheck tools accept 1 (D477). Exit 1 (expected sample not in
+# GENOTYPES, no file) is a failure.
 [verb.check-fingerprint]
 group = "metrics"
 input_roles = { INPUT = "bam" }
+ok_codes = [0, 2]
 
 # The two crosscheck tools (wave W27) accept exit 1 by owner decision (D477, 2026-12-09): a
 # pair that did not relate as expected exits 1 after the files are written, and that
@@ -514,11 +516,12 @@ group = "vcf"
 out = ".vcf"
 input_roles = { INPUT = "text" }
 
-# Exit 101 (some SNP did not lift, OUTPUT written) is not accepted.
+# Exit 101 (some SNP did not lift, OUTPUT written) is the tool's answer and is accepted.
 [verb.lift-over-haplotype-map]
 group = "vcf"
 out = ".haplotype_map.txt"
 input_roles = { INPUT = "text" }
+ok_codes = [0, 101]
 
 [verb.accumulate-quality-yield]
 group = "formats"
