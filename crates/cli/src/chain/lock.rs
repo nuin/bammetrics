@@ -1,6 +1,8 @@
 //! One run per prefix: a chain that writes a manifest or names a file from
-//! its prefix, and every `qc` run, holds an advisory lock (`flock`) on
-//! `PREFIX.manifest.json.lock` from before its first read to its end. A
+//! its prefix, every `qc` run and every `collect` run (the verb and
+//! `engine::collect_tools`, Python's `collect(metrics=[...])`) holds an
+//! advisory lock (`flock`) on `PREFIX.manifest.json.lock` from before its
+//! first read to its end. A
 //! second run on the same prefix is refused with exit 2 before it reads
 //! anything, so two runs never write one kept BAM, one metrics file or one
 //! manifest (docs/chaining.md section 27).

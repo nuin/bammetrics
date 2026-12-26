@@ -1766,10 +1766,10 @@ Fingerprints. The source and the reference are fingerprinted before the first re
 each output as soon as the run wrote it. A source replaced while a run reads it therefore
 shows as changed to the next `--resume`, which reruns every step.
 
-One run per prefix. A chain that writes a manifest or names a file from its prefix, and
-every `qc` run, holds an advisory lock (`flock`) on `PREFIX.manifest.json.lock` from
+One run per prefix. A chain that writes a manifest or names a file from its prefix,
+every `qc` run and every `collect` run (the verb and Python `collect(metrics=[...])`) holds an advisory lock (`flock`) on `PREFIX.manifest.json.lock` from
 before its first read to its end, and removes the file then (on SIGINT, SIGTERM and
-SIGHUP too). A second run on the same prefix, chain or `qc`, exits 2 before it reads:
+SIGHUP too). A second run on the same prefix, chain, `qc` or `collect`, exits 2 before it reads:
 `another run is writing out/s.manifest.json (it holds
 out/s.manifest.json.lock): one run per output prefix`. A lock file a killed run left is
 no lock: `flock` ends with the process.
