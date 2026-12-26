@@ -60,13 +60,19 @@ pub trait Spill: Sized {
 /// `bammetrics-<purpose>.<pid>.<16 hex digits>`: the purpose the caller
 /// gives (`sort-sam`, `mark-duplicates`, `chain`), the process ID and a
 /// random part another process cannot predict. It is made with mode 0700 and
-/// fails when the name exists: a directory already there is never used.
+/// fails when the name exists: a directory already there is never used. A
+/// missing base is made, as Picard makes a missing `TMP_DIR`, and the
+/// directories made for it are removed with the directory when they are
+/// empty (Picard leaves them).
 #[derive(Debug)]
 pub struct TempDir {
     base: PathBuf,
     purpose: &'static str,
     /// The directory, once created.
     path: OnceLock<PathBuf>,
+    /// Held while the directory is made, so threads asking for their
+    /// first file at once make one; the directories made above it.
+    made: Mutex<crate::cleanup::MadeDirs>,
     files: Mutex<Vec<PathBuf>>,
     next: AtomicU64,
 }
@@ -86,6 +92,7 @@ impl TempDir {
             base: base.map_or_else(std::env::temp_dir, Path::to_path_buf),
             purpose,
             path: OnceLock::new(),
+            made: Mutex::new(crate::cleanup::MadeDirs::default()),
             files: Mutex::new(Vec::new()),
             next: AtomicU64::new(0),
         }
@@ -100,13 +107,21 @@ impl TempDir {
         if let Some(path) = self.path.get() {
             return Ok(path);
         }
+        let mut made = self
+            .made
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Another thread made it while this one waited.
+        if let Some(path) = self.path.get() {
+            return Ok(path);
+        }
         let error = |path: &Path| {
             let path = path.to_path_buf();
             move |source| Error::Output { path, source }
         };
-        fs::create_dir_all(&self.base).map_err(error(&self.base))?;
         let n = DIRECTORIES.fetch_add(1, AtomicOrdering::Relaxed);
         let path = self.base.join(dir_name(self.purpose, n));
+        made.create_parent(&path).map_err(error(&self.base))?;
         crate::cleanup::create_registered(&path, || create_private_dir(&path))
             .map_err(error(&path))?;
         Ok(self.path.get_or_init(|| path))
@@ -187,6 +202,9 @@ impl Drop for TempDir {
         if let Some(path) = self.path.get() {
             let _ = fs::remove_dir(path);
             crate::cleanup::unregister(path);
+        }
+        if let Ok(mut made) = self.made.lock() {
+            made.remove_empty();
         }
     }
 }
@@ -774,6 +792,67 @@ mod tests {
         let root = dir.path().expect("made").to_path_buf();
         drop(dir);
         assert!(!bam.exists() && !index.exists() && !root.exists());
+    }
+
+    /// A fresh base directory of this test, not yet made.
+    fn missing_base(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "bammetrics-spill-{}-{name}-{:016x}",
+            std::process::id(),
+            crate::cleanup::nonce(0)
+        ))
+    }
+
+    /// A missing `TMP_DIR` is made, as Picard makes it, and removed with
+    /// the directory when nothing else was put in it.
+    #[test]
+    fn a_missing_base_is_made_and_removed_again() {
+        let top = missing_base("made");
+        let base = top.join("a").join("b");
+        let dir = TempDir::new(Some(&base), "test");
+        let file = dir.file("x").expect("name");
+        fs::write(&file, b"x").expect("write");
+        assert!(base.is_dir());
+        drop(dir);
+        assert!(!top.join("a").exists());
+        fs::remove_dir(&top).ok();
+        assert!(!top.exists());
+    }
+
+    /// A base made by this run that another file landed in stays.
+    #[test]
+    fn a_made_base_that_holds_another_file_stays() {
+        let base = missing_base("kept");
+        let dir = TempDir::new(Some(&base), "test");
+        dir.file("x").expect("name");
+        let other = base.join("other");
+        fs::write(&other, b"x").expect("write");
+        drop(dir);
+        assert!(other.exists());
+        fs::remove_dir_all(&base).expect("clean");
+    }
+
+    /// Threads asking for their first file at once share one directory.
+    #[test]
+    fn concurrent_first_files_make_one_directory() {
+        for round in 0..20 {
+            let base = missing_base(&format!("race{round}"));
+            fs::create_dir(&base).expect("base");
+            let dir = TempDir::new(Some(&base), "test");
+            let start = std::sync::Barrier::new(16);
+            std::thread::scope(|scope| {
+                for _ in 0..16 {
+                    scope.spawn(|| {
+                        start.wait();
+                        dir.file("x").expect("name");
+                    });
+                }
+            });
+            assert_eq!(fs::read_dir(&base).expect("base").count(), 1);
+            drop(dir);
+            assert_eq!(fs::read_dir(&base).expect("base").count(), 0);
+            fs::remove_dir(&base).expect("clean");
+        }
     }
 
     #[test]

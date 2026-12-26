@@ -683,11 +683,17 @@ fn encode_container(options: &raw::Options, cut: &Cut) -> io::Result<Vec<u8>> {
 /// Close `writer`, write `<CRAM>.md5` when `md5`, then rename the files
 /// into place. Returns the final paths, the CRAM first.
 pub fn finish(writer: CramWriter, md5: bool) -> Result<Vec<PathBuf>> {
+    crate::split_sam::commit_all(stage(writer, md5)?)
+}
+
+/// [`finish`] up to the renames: the CRAM and its MD5 under their
+/// temporary names.
+pub fn stage(writer: CramWriter, md5: bool) -> Result<Vec<crate::cleanup::AtomicFile>> {
     let threads = writer.threads;
     let output = writer.close()?;
     // No index: the header is not consulted.
     let companions = Companions { index: false, md5 };
-    bam_writer::finish_file(
+    bam_writer::stage_file(
         output,
         &sam::Header::default(),
         companions,

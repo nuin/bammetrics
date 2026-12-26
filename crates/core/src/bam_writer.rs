@@ -268,8 +268,22 @@ pub fn finish(
     header: &sam::Header,
     companions: Companions,
 ) -> Result<Vec<PathBuf>> {
-    let index = index_path(&writer.path);
-    finish_with_index(writer, header, companions, &index, false)
+    crate::split_sam::commit_all(stage(writer, header, companions)?)
+}
+
+/// [`finish`] up to the renames: the BAM, then its index and MD5 when
+/// asked, under their temporary names, for
+/// [`crate::split_sam::commit_all`] to rename as one set.
+pub fn stage(
+    writer: BamWriter,
+    header: &sam::Header,
+    companions: Companions,
+) -> Result<Vec<AtomicFile>> {
+    let threads = writer.threads;
+    let index_path = index_path(&writer.path);
+    let output = writer.close()?;
+    let index = companions.index && indexes(header, false);
+    stage_paths(output, index, companions.md5, &index_path, threads)
 }
 
 /// Where htsjdk's `BAMFileWriter.createBamIndex` writes the `.bai` of
@@ -327,10 +341,23 @@ pub fn finish_file(
     index_path: &Path,
     threads: usize,
 ) -> Result<Vec<PathBuf>> {
-    let index = companions.index && indexes(header, true);
-    finish_paths(output, index, companions.md5, index_path, threads)
+    crate::split_sam::commit_all(stage_file(output, header, companions, index_path, threads)?)
 }
 
+/// [`finish_file`] up to the renames.
+pub fn stage_file(
+    output: AtomicFile,
+    header: &sam::Header,
+    companions: Companions,
+    index_path: &Path,
+    threads: usize,
+) -> Result<Vec<AtomicFile>> {
+    let index = companions.index && indexes(header, true);
+    stage_paths(output, index, companions.md5, index_path, threads)
+}
+
+/// The BAM, its index and its MD5 renamed into place as one set: a rename
+/// that fails removes the files of the set renamed before it.
 fn finish_paths(
     output: AtomicFile,
     index: bool,
@@ -338,6 +365,18 @@ fn finish_paths(
     index_path: &Path,
     threads: usize,
 ) -> Result<Vec<PathBuf>> {
+    crate::split_sam::commit_all(stage_paths(output, index, md5, index_path, threads)?)
+}
+
+/// The index and MD5 of the closed BAM `output`, the three under their
+/// temporary names, the BAM first.
+fn stage_paths(
+    output: AtomicFile,
+    index: bool,
+    md5: bool,
+    index_path: &Path,
+    threads: usize,
+) -> Result<Vec<AtomicFile>> {
     let target = output.path().to_path_buf();
     let index = if index {
         Some(write_index(output.writing(), &target, index_path, threads)?)
@@ -349,20 +388,7 @@ fn finish_paths(
     } else {
         None
     };
-    let mut written = vec![target.clone()];
-    output.commit().map_err(|source| Error::Output {
-        path: target,
-        source,
-    })?;
-    for file in index.into_iter().chain(md5) {
-        let path = file.path().to_path_buf();
-        file.commit().map_err(|source| Error::Output {
-            path: path.clone(),
-            source,
-        })?;
-        written.push(path);
-    }
-    Ok(written)
+    Ok(std::iter::once(output).chain(index).chain(md5).collect())
 }
 
 /// The BAI of the BAM at `bam`, into a file to be renamed to `target`:

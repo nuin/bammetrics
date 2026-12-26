@@ -454,6 +454,11 @@ impl Splitter {
     pub fn finish(self) -> Result<Vec<PathBuf>> {
         self.fanout.finish()
     }
+
+    /// End every file and stage it for [`commit_all`].
+    pub fn stage(self) -> Result<Vec<crate::cleanup::AtomicFile>> {
+        self.fanout.stage()
+    }
 }
 
 /// `OUTPUT` of a split: an existing directory, as htsjdk's
@@ -694,29 +699,47 @@ pub fn chain_step(label: &str, split: ChainSplit) -> Step {
             wide: &[],
         };
         let splitter = Splitter::new(&kind, &frame.header, &layout, fanout)?;
-        Ok(Box::new(SplitSink { splitter }) as Box<dyn Sink>)
+        Ok(Box::new(SplitSink {
+            splitter: Some(splitter),
+            staged: Vec::new(),
+        }) as Box<dyn Sink>)
     });
     Step::sink(label, build)
 }
 
 /// A split on the thread of its chain step.
 struct SplitSink {
-    splitter: Splitter,
+    /// `None` once prepared.
+    splitter: Option<Splitter>,
+    /// The files under their temporary names, once prepared.
+    staged: Vec<crate::cleanup::AtomicFile>,
 }
 
 impl Sink for SplitSink {
     fn accept_batch(&mut self, batch: &[RawRecord]) -> Result<()> {
-        batch
-            .iter()
-            .try_for_each(|record| self.splitter.push(record))
+        let splitter = self.splitter.as_mut().ok_or_else(prepared)?;
+        batch.iter().try_for_each(|record| splitter.push(record))
     }
 
-    fn finish(self: Box<Self>) -> Result<Products> {
+    fn prepare(&mut self) -> Result<()> {
+        if let Some(splitter) = self.splitter.take() {
+            self.staged = splitter.stage()?;
+        }
+        Ok(())
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<Products> {
+        self.prepare()?;
         Ok(Products {
-            files: self.splitter.finish()?,
+            files: commit_all(std::mem::take(&mut self.staged))?,
             ..Products::default()
         })
     }
+}
+
+/// A record handed to a sink after [`Sink::prepare`] closed its files.
+pub(crate) fn prepared() -> Error {
+    Error::Metric("a record came after the files were closed".to_owned())
 }
 
 /// `COMPRESSION_LEVEL` of the files a split writes.

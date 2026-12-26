@@ -9,12 +9,14 @@ use noodles::{bam, sam};
 use super::{Frame, Products, Sink};
 use crate::bam_raw::RawRecord;
 use crate::bam_writer::{self, BamWriter, Companions};
+use crate::cleanup::AtomicFile;
 use crate::cram_writer::{self, CramOptions, CramWriter};
 use crate::error::{Error, Result};
 use crate::mark_duplicates::{self, SortOrder};
 use crate::metric::ToolOutput;
 use crate::pass::Collector;
 use crate::sam_text::{self, SamWriter};
+use crate::split_sam::{commit_all, prepared};
 
 /// A collector that takes its first `left` records and ignores the rest:
 /// a tap's `STOP_AFTER` on a read shared with other taps.
@@ -288,9 +290,12 @@ impl WriteOptions {
 
 /// The `write` step: a BAM of the records at its position.
 struct WriteSink {
-    writer: BamWriter,
+    /// `None` once prepared.
+    writer: Option<BamWriter>,
     header: sam::Header,
     companions: Companions,
+    /// The files under their temporary names, once prepared.
+    staged: Vec<AtomicFile>,
 }
 
 pub(super) fn write_sink(
@@ -314,8 +319,9 @@ pub(super) fn write_sink(
     if options.format == WriteFormat::Sam {
         let text = sam_text::header_text(&frame.header, false);
         return Ok(Box::new(SamSink {
-            writer: SamWriter::create(path, &frame.header, &text)?,
+            writer: Some(SamWriter::create(path, &frame.header, &text)?),
             md5: options.create_md5,
+            staged: Vec::new(),
         }));
     }
     if options.format == WriteFormat::Cram {
@@ -324,13 +330,25 @@ pub(super) fn write_sink(
             threads,
         };
         return Ok(Box::new(CramSink {
-            writer: CramWriter::create(path, options.reference.as_deref(), &frame.header, &cram)?,
+            writer: Some(CramWriter::create(
+                path,
+                options.reference.as_deref(),
+                &frame.header,
+                &cram,
+            )?),
             md5: options.create_md5,
+            staged: Vec::new(),
         }));
     }
     Ok(Box::new(WriteSink {
-        writer: BamWriter::create(path, options.compression_level, threads, &frame.header)?,
+        writer: Some(BamWriter::create(
+            path,
+            options.compression_level,
+            threads,
+            &frame.header,
+        )?),
         header: frame.header.clone(),
+        staged: Vec::new(),
         companions: Companions {
             index: options.create_index,
             md5: options.create_md5,
@@ -341,35 +359,36 @@ pub(super) fn write_sink(
 /// The `write` step for SAM text: one line per record at its position,
 /// under the header htsjdk's `SAMFileWriter` writes.
 struct SamSink {
-    writer: SamWriter,
+    /// `None` once prepared.
+    writer: Option<SamWriter>,
     md5: bool,
+    staged: Vec<AtomicFile>,
 }
 
 impl Sink for SamSink {
     fn accept_batch(&mut self, batch: &[RawRecord]) -> Result<()> {
-        batch
-            .iter()
-            .try_for_each(|record| self.writer.write(record))
+        let writer = self.writer.as_mut().ok_or_else(prepared)?;
+        batch.iter().try_for_each(|record| writer.write(record))
     }
 
-    fn finish(self: Box<Self>) -> Result<Products> {
-        let output = self.writer.close()?;
+    fn prepare(&mut self) -> Result<()> {
+        let Some(writer) = self.writer.take() else {
+            return Ok(());
+        };
+        let output = writer.close()?;
         let target = output.path().to_path_buf();
         let md5 = self
             .md5
             .then(|| bam_writer::write_md5(output.writing(), &bam_writer::md5_path(&target)))
             .transpose()?;
-        let mut files = Vec::new();
-        for file in std::iter::once(output).chain(md5) {
-            let path = file.path().to_path_buf();
-            file.commit().map_err(|source| Error::Output {
-                path: path.clone(),
-                source,
-            })?;
-            files.push(path);
-        }
+        self.staged = std::iter::once(output).chain(md5).collect();
+        Ok(())
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<Products> {
+        self.prepare()?;
         Ok(Products {
-            files,
+            files: commit_all(std::mem::take(&mut self.staged))?,
             ..Products::default()
         })
     }
@@ -378,20 +397,29 @@ impl Sink for SamSink {
 /// The `write` step for a CRAM: the records at its position against the
 /// chain's reference.
 struct CramSink {
-    writer: CramWriter,
+    /// `None` once prepared.
+    writer: Option<CramWriter>,
     md5: bool,
+    staged: Vec<AtomicFile>,
 }
 
 impl Sink for CramSink {
     fn accept_batch(&mut self, batch: &[RawRecord]) -> Result<()> {
-        batch
-            .iter()
-            .try_for_each(|record| self.writer.write(record))
+        let writer = self.writer.as_mut().ok_or_else(prepared)?;
+        batch.iter().try_for_each(|record| writer.write(record))
     }
 
-    fn finish(self: Box<Self>) -> Result<Products> {
+    fn prepare(&mut self) -> Result<()> {
+        if let Some(writer) = self.writer.take() {
+            self.staged = cram_writer::stage(writer, self.md5)?;
+        }
+        Ok(())
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<Products> {
+        self.prepare()?;
         Ok(Products {
-            files: cram_writer::finish(self.writer, self.md5)?,
+            files: commit_all(std::mem::take(&mut self.staged))?,
             ..Products::default()
         })
     }
@@ -399,13 +427,20 @@ impl Sink for CramSink {
 
 impl Sink for WriteSink {
     fn accept_batch(&mut self, batch: &[RawRecord]) -> Result<()> {
-        batch
-            .iter()
-            .try_for_each(|record| self.writer.write(record))
+        let writer = self.writer.as_mut().ok_or_else(prepared)?;
+        batch.iter().try_for_each(|record| writer.write(record))
     }
 
-    fn finish(self: Box<Self>) -> Result<Products> {
-        let files = bam_writer::finish(self.writer, &self.header, self.companions)?;
+    fn prepare(&mut self) -> Result<()> {
+        if let Some(writer) = self.writer.take() {
+            self.staged = bam_writer::stage(writer, &self.header, self.companions)?;
+        }
+        Ok(())
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<Products> {
+        self.prepare()?;
+        let files = commit_all(std::mem::take(&mut self.staged))?;
         let order = SortOrder::of(&self.header);
         let mut notes = Vec::new();
         if self.companions.index && order != SortOrder::Coordinate {

@@ -568,7 +568,13 @@ impl Fanout {
     /// of them into place. On any failure no file of the split is left:
     /// those renamed already are removed, the others never leave their
     /// temporary names. Returns the paths, each file then its companions.
-    pub fn finish(mut self) -> Result<Vec<PathBuf>> {
+    pub fn finish(self) -> Result<Vec<PathBuf>> {
+        commit_all(self.stage()?)
+    }
+
+    /// [`Fanout::finish`] up to the renames: every file, index and MD5
+    /// under its temporary name.
+    pub fn stage(mut self) -> Result<Vec<AtomicFile>> {
         for index in 0..self.outputs.len() {
             self.end(index)?;
         }
@@ -596,7 +602,7 @@ impl Fanout {
             staged.extend(index);
             staged.extend(md5);
         }
-        commit_all(staged)
+        Ok(staged)
     }
 }
 
