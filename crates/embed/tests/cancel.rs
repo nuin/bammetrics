@@ -131,6 +131,73 @@ fn a_cancelled_qc_writes_no_file() {
     let _ = std::fs::remove_dir_all(&input);
 }
 
+/// ER1: a cancel during the own read of `CollectWgsMetrics` (the `wgs`
+/// preset), after the shared pass wrote its metrics files: exit 130, kind
+/// `cancelled`, and no file of the run left, the pass's files included.
+#[test]
+fn a_qc_cancelled_in_its_own_read_writes_no_file() {
+    let dir = fresh_dir("cancel-qc-own-read");
+    let input = fresh_dir("cancel-qc-own-read-input");
+    let sam = paired_sam(&input, READS);
+    let prefix = dir.join("s").display().to_string();
+    let job = start_job(&format!(
+        "{{\"call\": \"qc\", \"args\": [[{}, \"-o\", {}, \"--preset\", \"wgs\", \"-R\", {}]]}}",
+        quoted(&sam.display().to_string()),
+        quoted(&prefix),
+        quoted(&root().join("tests/data/ref_100k.fa").display().to_string())
+    ));
+    wait_until(60, "a metrics file of the shared pass", || {
+        listing(&dir).iter().any(|name| name.ends_with("_metrics"))
+    });
+    cancel_job(job);
+    let reply = finish_job(job);
+    assert_eq!(int(&reply, "exit_code"), 130, "{reply:?}");
+    assert_eq!(error(&reply).0, "cancelled");
+    assert_eq!(listing(&dir), Vec::<String>::new());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&input);
+}
+
+/// A coordinate-sorted SAM of `reads / 2` proper pairs of 50 bases on
+/// chr1 of `ref_100k.fa`. `CollectWgsMetrics` drops unpaired reads, so its
+/// own read of `big_sam` ends at once; on this file it takes seconds.
+fn paired_sam(dir: &std::path::Path, reads: usize) -> std::path::PathBuf {
+    use std::fmt::Write as _;
+    let pairs = reads / 2;
+    let quality = "I".repeat(50);
+    let bases: String = (0..50).map(|b| b"ACGT"[b % 4] as char).collect();
+    let mut records: Vec<(usize, String)> = Vec::with_capacity(reads);
+    for i in 0..pairs {
+        let first = 1 + i * 49_000 / pairs;
+        let second = first + 200;
+        let mut line = String::new();
+        writeln!(
+            line,
+            "p{i}\t99\tchr1\t{first}\t60\t50M\t=\t{second}\t250\t{bases}\t{quality}\tRG:Z:rg1"
+        )
+        .expect("format a line");
+        records.push((first, line));
+        let mut line = String::new();
+        writeln!(
+            line,
+            "p{i}\t147\tchr1\t{second}\t60\t50M\t=\t{first}\t-250\t{bases}\t{quality}\tRG:Z:rg1"
+        )
+        .expect("format a line");
+        records.push((second, line));
+    }
+    records.sort_by_key(|(position, _)| *position);
+    let mut text = String::from(
+        "@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chr1\tLN:100000\n\
+         @RG\tID:rg1\tSM:s1\tLB:lib1\tPU:fc1.1\n",
+    );
+    for (_, line) in records {
+        text.push_str(&line);
+    }
+    let path = dir.join("paired.sam");
+    std::fs::write(&path, text).expect("write the SAM");
+    path
+}
+
 /// ER1: a flag set after the call returned `Ok` changes nothing. The job
 /// is cancelled once its file is there and the call has had time to end;
 /// `bm_wait` then reports exit 0 and the files stay.
