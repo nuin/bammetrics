@@ -16,9 +16,11 @@
 
 #include "bammetrics.h"
 
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -221,7 +223,7 @@ inline Result chain(const char* source, const std::string& steps_json,
 }
 
 // `bammetrics qc ARGV`, `check ARGV`, `report ARGV`: `argv_json` an array of
-// strings.
+// strings, or `{"args": [...], "config": true}` to read the config file.
 inline Result qc(const std::string& argv_json) {
   return Result(bm_qc(argv_json.c_str())).checked();
 }
@@ -238,11 +240,17 @@ inline Result read_table(const std::string& path) {
 }
 
 // A call running on its own thread. The destructor cancels it and waits.
+//
+// Threads: cancel() and wait() may run on any thread while another thread
+// waits. The destructor and a move-assignment over a running job cancel the
+// call, then wait for every thread inside wait() to return before
+// bm_job_free, so a waiter never reads a freed job. A thread waiting on a
+// job that is moved from keeps waiting on the same call.
 class Job {
  public:
   // `call_json` is `{"call": "chain", "args": [...]}`; see bm_start.
   explicit Job(const std::string& call_json)
-      : job_(bm_start(call_json.c_str())) {}
+      : state_(std::make_shared<State>(bm_start(call_json.c_str()))) {}
 
   // `{"call": "chain", "args": [source, steps, options]}`.
   static Job chain(const std::string& source, const std::string& steps_json,
@@ -251,11 +259,11 @@ class Job {
                steps_json + ", " + options_json + "]}");
   }
 
-  Job(Job&& other) noexcept : job_(std::exchange(other.job_, nullptr)) {}
+  Job(Job&& other) noexcept = default;
   Job& operator=(Job&& other) noexcept {
     if (this != &other) {
       finish();
-      job_ = std::exchange(other.job_, nullptr);
+      state_ = std::move(other.state_);
     }
     return *this;
   }
@@ -265,22 +273,61 @@ class Job {
 
   // Ask the call to stop; it replies with exit code 130 and kind cancelled.
   void cancel() noexcept {
-    if (job_ != nullptr) bm_cancel(job_);
+    if (!state_) return;
+    std::lock_guard<std::mutex> lock(state_->mutex);
+    if (state_->job != nullptr) bm_cancel(state_->job);
   }
 
   // Wait for the call. The reply is returned whatever it says. The job stays
   // valid: cancel() from another thread during the wait is allowed, and a
   // second wait returns the same reply.
-  Result wait_reply() { return Result(bm_wait(job_)); }
+  Result wait_reply() {
+    // A copy of the state keeps it alive if this Job is moved from meanwhile.
+    std::shared_ptr<State> state = state_;
+    if (!state) return Result(bm_wait(nullptr));
+    bm_job* job;
+    {
+      std::lock_guard<std::mutex> lock(state->mutex);
+      job = state->job;
+      if (job != nullptr) ++state->waiters;
+    }
+    Result reply(bm_wait(job));
+    if (job != nullptr) {
+      std::lock_guard<std::mutex> lock(state->mutex);
+      if (--state->waiters == 0) state->idle.notify_all();
+    }
+    return reply;
+  }
 
   // Wait for the call; throws Error for an error reply, a cancel included.
   Result wait() { return wait_reply().checked(); }
 
  private:
-  // bm_job_free cancels a call still running and waits for it.
-  void finish() noexcept { bm_job_free(std::exchange(job_, nullptr)); }
+  // The job and the threads inside wait_reply(), shared with each waiter.
+  struct State {
+    explicit State(bm_job* started) : job(started) {}
+    std::mutex mutex;
+    std::condition_variable idle;
+    bm_job* job;
+    int waiters = 0;
+  };
 
-  bm_job* job_;
+  // Cancel a call still running, wait for the waiters, then free the job
+  // (bm_job_free joins the call's thread).
+  void finish() noexcept {
+    if (!state_) return;
+    bm_job* job;
+    {
+      std::unique_lock<std::mutex> lock(state_->mutex);
+      job = std::exchange(state_->job, nullptr);
+      if (job == nullptr) return;
+      bm_cancel(job);
+      state_->idle.wait(lock, [this] { return state_->waiters == 0; });
+    }
+    bm_job_free(job);
+  }
+
+  std::shared_ptr<State> state_;
 };
 
 }  // namespace bammetrics
