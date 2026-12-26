@@ -1703,7 +1703,9 @@ time and exit code. Then one record per step:
 
 Then `kept`: each kept stream with its transform's id and its BAM's fingerprint.
 
-`--resume` skips a step when the record under its id has the same verb and hash, ended
+`--resume` skips a step when the record under its id has the same verb and hash, reads
+the same stream behind the same transforms in the same order (`upstream`; a transform
+added, removed or reordered prints `runs: the transforms in front of it changed`), ended
 `ok`, read files with the same fingerprints, and every file it wrote is there with its
 fingerprint; and when every transform in front of it is skipped too. A tap in front of
 the changed step is not upstream of it, so it stays skipped. The qc step and a step that
