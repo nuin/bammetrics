@@ -453,7 +453,11 @@ const TAP: [&str; 2] = ["+", "insert-size"];
 fn a_removed_transform_reruns_the_steps_behind_it() {
     let dir = fresh_dir("removed");
     let prefix = dir.join("s");
-    run(&resume_chain(&prefix, &[&MARK[..], &SORT, &TAP].concat(), &[]));
+    run(&resume_chain(
+        &prefix,
+        &[&MARK[..], &SORT, &TAP].concat(),
+        &[],
+    ));
     let steps = [&SORT[..], &TAP].concat();
     let plan = run(&resume_chain(&prefix, &steps, &["--dry-run"]));
     let text = String::from_utf8_lossy(&plan.stdout);

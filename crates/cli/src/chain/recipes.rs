@@ -143,11 +143,10 @@ pub fn parse(name: &str, text: &str, file: &str) -> Result<Recipe, VerbError> {
     if spec.resume {
         // Skipping steps is the caller's decision on each run: a recipe
         // that resumed would skip steps of a run that never asked.
-        return Err(VerbError::usage(
-            VERB,
-            format!("{file}: resume: a recipe cannot set it"),
-        )
-        .hint("give --resume on the command line"));
+        return Err(
+            VerbError::usage(VERB, format!("{file}: resume: a recipe cannot set it"))
+                .hint("give --resume on the command line"),
+        );
     }
     if spec.source.is_some() {
         return Err(VerbError::usage(
@@ -799,7 +798,14 @@ mod tests {
         .expect("takes");
         assert_eq!(
             kept,
-            ["--recipe", "prep", "in.bam", "--sample", "NA12878.rep=1", "nope.x=1"]
+            [
+                "--recipe",
+                "prep",
+                "in.bam",
+                "--sample",
+                "NA12878.rep=1",
+                "nope.x=1"
+            ]
         );
         let steps: Vec<&str> = found.iter().map(|(_, o)| o.step.as_str()).collect();
         assert_eq!(steps, ["sort-sam", "mark-dups", "gc-bias"]);

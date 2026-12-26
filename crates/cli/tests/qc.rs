@@ -265,7 +265,11 @@ fn a_killed_run_resumes_from_nothing_and_a_lost_file_reruns_its_collector_only()
     let rerun = qc(&dir, &["--resume", "--format", "jsonl"]);
     assert_eq!(code(&rerun), 0, "{}", stderr(&rerun));
     assert_eq!(written_steps(&rerun), ["CollectQualityYieldMetrics"]);
-    assert!(!fs::read_to_string(&edited).expect("read").contains("# edited"));
+    assert!(
+        !fs::read_to_string(&edited)
+            .expect("read")
+            .contains("# edited")
+    );
 
     // A killed run: files gone and the manifest cut short. Every step reruns.
     fs::remove_file(dir.join("s.quality_yield_metrics")).expect("remove");

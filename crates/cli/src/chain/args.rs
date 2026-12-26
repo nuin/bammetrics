@@ -1039,8 +1039,9 @@ pub fn parse(args: &[String]) -> Result<Asked, VerbError> {
                 .push(format!("recipe {name} sets the output prefix {prefix}"));
         }
         if let Some(tmp_dir) = tmp_dir.filter(|t| spec.tmp_dir.as_ref() == Some(t)) {
-            spec.notes
-                .push(format!("recipe {name} sets the temporary directory {tmp_dir}"));
+            spec.notes.push(format!(
+                "recipe {name} sets the temporary directory {tmp_dir}"
+            ));
         }
     }
     spec.no_config = no_config;

@@ -413,7 +413,9 @@ fn check_and_report_refuse_a_dot_dot_behind_a_missing_directory() {
     fs::create_dir_all(&data).expect("scratch directory");
     let metrics = data.join("NA12878.insert_size_metrics");
     fs::copy(
-        root().join(PICARD).join("NA12878/NA12878.insert_size_metrics"),
+        root()
+            .join(PICARD)
+            .join("NA12878/NA12878.insert_size_metrics"),
         &metrics,
     )
     .expect("copy");

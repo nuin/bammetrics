@@ -1547,8 +1547,9 @@ before. The rules of the form without `+` follow the list below.
 - `--plan FILE` reads the source, the options and the steps from a TOML file. An option
   on the command line replaces the file's. An unknown key is an error with the line and
   the closest name. Paths in the file are read relative to the working directory. The
-  plan file is an input: no step may write it. docs/chaining.md section 3 lists the part
-  of TOML the reader takes.
+  plan file is an input: no step may write it. It is a regular file of at most 1 MiB,
+  opened without blocking, so a FIFO exits 1 at once (`not a regular file`).
+  docs/chaining.md section 3 lists the part of TOML the reader takes.
 - `--dry-run` prints the plan: the segments, one line per barrier (`sort-sam` holds its
   records; `mark-duplicates` replays the source, a copy of the pipe, or a spool of its
   input behind another transform), the bytes each spills, the files of each step, the
@@ -4380,7 +4381,7 @@ directory: `runs/NA12878/insert_size.txt` and `runs/NA12878/hs.txt` form the sam
 `NA12878`. Two samples with one name is an error.
 
 `report` evaluates the preset (`generic` without `--preset`; a shipped name or a TOML
-file) and writes `OUT/SAMPLE.verdict.json`, `OUT/SAMPLE.report.html` and `OUT/index.html`,
+file, a regular file of at most 1 MiB opened without blocking) and writes `OUT/SAMPLE.verdict.json`, `OUT/SAMPLE.report.html` and `OUT/index.html`,
 `OUT` being `DIR` when one directory is given. Each file is written whole and renamed into
 place. An `-o` through a missing directory with a `..` behind it (`-o missing/../DIR`)
 exits 2 before any file is written. The summary on stdout is one screen: a header line, one line per sample with its
@@ -4439,7 +4440,7 @@ above, with `--fail-on fail` by default, whatever the format.
 bammetrics convert FILE [--format FORMAT[,FORMAT]] [-o FILE] [--table NAME] [--sample NAME]
 ```
 
-`convert` reads one metrics file and writes it in another format. It does not convert reads: `sam-format-converter` writes SAM, BAM or CRAM. The input is Picard text,
+`convert` reads one metrics file and writes it in another format. It does not convert reads: `sam-format-converter` writes SAM, BAM or CRAM. A path input is a regular file (a FIFO exits 1 at once); text is read up to 1 GiB. The input is Picard text,
 the JSON of `--format json` (schema `bammetrics.metrics/1`) or the main file of `--format
 parquet`, told apart by its first bytes (`PAR1` is Parquet; `{` or `[` is JSON, a byte
 order mark before it dropped); `-` reads standard input. A Parquet file reads its histogram

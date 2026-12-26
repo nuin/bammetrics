@@ -17,6 +17,47 @@ use std::path::Path;
 
 use crate::error::{Error, Result};
 
+/// The regular file at `path` opened for reading without blocking: a
+/// FIFO, a device or a directory is refused before a byte is read, so a
+/// pipe given as a settings file never stops a command.
+pub fn open_regular(path: &Path) -> std::io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "not a regular file",
+        ));
+    }
+    Ok(file)
+}
+
+/// The text of the regular file at `path` ([`open_regular`]), at most
+/// `cap` bytes: a longer file is a `FileTooLarge` error after `cap + 1`
+/// bytes are read, text that is not UTF-8 an `InvalidData` error.
+pub fn read_regular_capped(path: &Path, cap: u64) -> std::io::Result<String> {
+    use std::io::{Error, ErrorKind};
+    let mut bytes = Vec::new();
+    open_regular(path)?
+        .take(cap.saturating_add(1))
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > cap {
+        let size = if cap >= 1 << 20 && cap % (1 << 20) == 0 {
+            format!("{} MiB", cap >> 20)
+        } else {
+            format!("{cap} bytes")
+        };
+        return Err(Error::new(
+            ErrorKind::FileTooLarge,
+            format!("larger than {size}"),
+        ));
+    }
+    String::from_utf8(bytes).map_err(|e| Error::new(ErrorKind::InvalidData, e.utf8_error()))
+}
+
 /// An error about the content of `path`.
 pub(crate) fn content_error(path: &Path, message: String) -> Error {
     Error::Intervals {
@@ -245,6 +286,29 @@ pub(crate) fn split_java_tab(line: &str) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_settings_file_is_regular_and_capped() {
+        let dir = std::env::temp_dir().join(format!("bammetrics-regular-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let file = dir.join("a.toml");
+        std::fs::write(&file, "12345").expect("file");
+        assert_eq!(read_regular_capped(&file, 5).expect("fits"), "12345");
+        let error = read_regular_capped(&file, 4).expect_err("too long");
+        assert_eq!(error.to_string(), "larger than 4 bytes");
+        std::fs::write(&file, vec![b'#'; (1 << 20) + 1]).expect("big");
+        let error = read_regular_capped(&file, 1 << 20).expect_err("too long");
+        assert_eq!(error.to_string(), "larger than 1 MiB");
+        let pipe = dir.join("pipe");
+        let name = std::ffi::CString::new(pipe.to_str().expect("utf-8")).expect("c string");
+        // SAFETY: `name` is a NUL-terminated path.
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let error = read_regular_capped(&pipe, 5).expect_err("a FIFO");
+        assert_eq!(error.to_string(), "not a regular file");
+        let error = read_regular_capped(&dir, 5).expect_err("a directory");
+        assert_eq!(error.to_string(), "not a regular file");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn lines_end_as_read_line_ends_them() {

@@ -943,7 +943,13 @@ mod tests {
     #[test]
     fn the_word_after_write_is_its_path() {
         assert_eq!(
-            plus(&["in.bam", "mark-duplicates", "write", "sort-sam", "insert-size"]),
+            plus(&[
+                "in.bam",
+                "mark-duplicates",
+                "write",
+                "sort-sam",
+                "insert-size"
+            ]),
             strings(&[
                 "in.bam",
                 "+",
