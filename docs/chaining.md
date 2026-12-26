@@ -1465,8 +1465,12 @@ The rules, applied to each word in turn (`crates/cli/src/chain/bare.rs`):
 - A bare word after `merge-sam-files`, `gather-bam-files` or `jumping-library` that is
   no verb is a further input of that step (`merge-sam-files second.bam`), and so is its
   `--input`, in the middle and in last place.
-- A word that names a verb is a step, so a `write` path that is also a verb name is
-  written `./NAME`.
+- The first bare word after `write` is its path, even a verb name (`write sort-sam`
+  writes the BAM `sort-sam`); only `qc` follows a `write` without a path. A step after a
+  `write` without a path needs `+`.
+- After `merge-sam-files`, `gather-bam-files` or `jumping-library`, a verb name that is
+  also a file in the working directory, and a near miss of a verb that is no file, exit 2
+  with `a further input named like a verb is written ./NAME`.
 
 A command line in the new form (a bare word started a step, or it has no `+` and no
 `--plan`) gets its errors in its own terms, each exit 2 before the first read:

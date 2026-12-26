@@ -429,6 +429,38 @@ fn a_user_recipe_says_what_it_sets() {
     assert!(!stderr.contains("sets the output prefix"), "{stderr}");
 }
 
+/// `write sort-sam` writes the BAM `sort-sam`; after `merge-sam-files` a
+/// verb name that is also a file exits 2 and names `./sort-sam`.
+#[test]
+fn a_verb_name_as_a_path() {
+    let dir = fresh_dir("verb-path");
+    let source = root().join(SOURCE).display().to_string();
+    let run_in = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_bammetrics"))
+            .args(args)
+            .current_dir(&dir)
+            .env("XDG_CONFIG_HOME", &dir)
+            .env_remove("BAMMETRICS_REFERENCE")
+            .output()
+            .expect("run bammetrics")
+    };
+    ok(&run_in(&["chain", &source, "write", "sort-sam", "insert-size", "-o", "s"]));
+    assert_eq!(names(&dir), ["s.insert_size_metrics", "sort-sam"]);
+    let stderr = usage_error(&run_in(&[
+        "chain",
+        &source,
+        "merge-sam-files",
+        "sort-sam",
+        "-o",
+        "m.bam",
+    ]));
+    assert!(
+        stderr.contains("sort-sam names a step and a file")
+            && stderr.contains("written ./sort-sam"),
+        "{stderr}"
+    );
+}
+
 /// A value with a dot and an `=` after an option is the option's value,
 /// never an override; an override still sets the recipe's step.
 #[test]
