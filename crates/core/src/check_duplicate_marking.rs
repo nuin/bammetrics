@@ -644,6 +644,7 @@ fn status(inv: &Invocation) -> Result<Status> {
         code: check.status(),
         output: check.output,
         stdout: None,
+        usage: false,
     })
 }
 

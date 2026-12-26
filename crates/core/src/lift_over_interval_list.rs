@@ -435,6 +435,7 @@ fn status(inv: &Invocation) -> Result<Status> {
         code: lift.status(),
         output: lift.output,
         stdout: None,
+        usage: false,
     })
 }
 

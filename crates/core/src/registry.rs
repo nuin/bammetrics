@@ -327,6 +327,10 @@ pub struct Status {
     pub code: u8,
     pub output: ToolOutput,
     pub stdout: Option<String>,
+    /// True when `code` reports a usage error of the tool's own (exit 2 of
+    /// `SplitSamByLibrary` for a header with no library), false when it is
+    /// the tool's answer (`CheckFingerprint`'s 2, `ValidateSamFile`'s 2).
+    pub usage: bool,
 }
 
 impl Status {
@@ -336,6 +340,7 @@ impl Status {
             code: 0,
             output,
             stdout,
+            usage: false,
         }
     }
 

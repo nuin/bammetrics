@@ -318,13 +318,46 @@ fn config_scope(members: &[(String, Json)]) -> Option<config::ModeScope> {
         .then(|| config::enter(Mode::Read))
 }
 
-fn argv_of(what: &str, text: &str) -> Result<Vec<String>, Refused> {
-    let refuse = || refused(format!("bammetrics: {what}: not a JSON array of strings"));
-    match parse_json(what, text)? {
-        Json::Array(items) => items
+/// The arguments of `qc`, `check` or `report`: a JSON array of strings, or
+/// an object `{"args": [...], "config": true}` whose `config` reads the
+/// config file as `run_tool` and `chain` read it (ER5). The scope returned
+/// holds `Mode::Read` while it lives; `None` leaves the file ignored.
+fn argv_of(what: &str, text: &str) -> Result<(Vec<String>, Option<config::ModeScope>), Refused> {
+    let refuse = || {
+        refused(format!(
+            "bammetrics: {what}: not a JSON array of strings, or an object with \"args\" and \
+             \"config\""
+        ))
+    };
+    let strings = |items: &[Json]| {
+        items
             .iter()
             .map(|item| item.as_str().map(str::to_owned).ok_or_else(refuse))
-            .collect(),
+            .collect::<Result<Vec<_>, _>>()
+    };
+    match parse_json(what, text)? {
+        Json::Array(items) => Ok((strings(&items)?, None)),
+        Json::Object(members) => {
+            if let Some((key, _)) = members
+                .iter()
+                .find(|(key, _)| key != "args" && key != "config")
+            {
+                return Err(refused(format!(
+                    "bammetrics: {what}: unknown member {key:?} (args, config)"
+                )));
+            }
+            let args = match members.iter().find(|(key, _)| key == "args") {
+                Some((_, Json::Array(items))) => strings(items)?,
+                None => Vec::new(),
+                Some(_) => return Err(refuse()),
+            };
+            match members.iter().find(|(key, _)| key == "config") {
+                None | Some((_, Json::Bool(_))) => Ok((args, config_scope(&members))),
+                Some(_) => Err(refused(format!(
+                    "bammetrics: {what}: \"config\" takes true or false"
+                ))),
+            }
+        }
         _ => Err(refuse()),
     }
 }
@@ -394,9 +427,10 @@ fn run_tool_body(name: &str, options: &str) -> Reply {
         Ok(status) => status,
         Err(e) => return cli_failure(&CliError::Core(e)),
     };
-    // `ValidateSamFile` exits 2 for a report with errors and warnings: a result.
-    let reports_two = tool.name == bammetrics_core::validate_sam::TOOL.name;
-    if status.code == crate::reply::USAGE && !reports_two {
+    // Only a tool's own usage error is a usage reply: an exit code that is
+    // the tool's answer (`CheckFingerprint` 2, `ValidateSamFile` 2) keeps
+    // its files and rows (ER4).
+    if status.usage {
         return Reply::usage(last_note().unwrap_or_else(|| format!("bammetrics: {name}: usage")));
     }
     // The run parsed these arguments already, so this parse succeeds.
@@ -747,8 +781,8 @@ fn chain_rows(finished: &result::Finished, metric_paths: &[String]) -> Json {
 }
 
 fn qc_body(argv_json: &str) -> Reply {
-    let argv = match argv_of("argv_json", argv_json) {
-        Ok(argv) => argv,
+    let (argv, _config) = match argv_of("argv_json", argv_json) {
+        Ok(found) => found,
         Err(reply) => return *reply,
     };
     let (argv, no_config) = config::strip_no_config(&argv);
@@ -791,8 +825,8 @@ fn qc_body(argv_json: &str) -> Reply {
 }
 
 fn check_body(argv_json: &str) -> Reply {
-    let argv = match argv_of("argv_json", argv_json) {
-        Ok(argv) => argv,
+    let (argv, _config) = match argv_of("argv_json", argv_json) {
+        Ok(found) => found,
         Err(reply) => return *reply,
     };
     let args: check::CheckArgs = match python::verb("check").map(|verb| verb.parse(&argv)) {
@@ -831,8 +865,8 @@ fn report_kind(path: &Path) -> &'static str {
 }
 
 fn report_body(argv_json: &str) -> Reply {
-    let argv = match argv_of("argv_json", argv_json) {
-        Ok(argv) => argv,
+    let (argv, _config) = match argv_of("argv_json", argv_json) {
+        Ok(found) => found,
         Err(reply) => return *reply,
     };
     let args: report::ReportArgs = match python::verb("report").map(|verb| verb.parse(&argv)) {

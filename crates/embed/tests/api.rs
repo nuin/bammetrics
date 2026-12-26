@@ -94,7 +94,8 @@ fn bad_json_is_usage() {
     }
 }
 
-/// ER4: a tool `Status` with exit code 2 is a `usage` error, its message
+/// ER4: a tool `Status` that reports a usage error of its own is a
+/// `usage` error, its message
 /// the note the tool wrote (`SplitSamByLibrary` on a header with no
 /// library).
 #[test]
@@ -116,7 +117,7 @@ fn a_tool_status_of_2_is_usage() {
 }
 
 /// `ValidateSamFile` exits 2 for a report with errors and warnings: that is
-/// its result, not a usage error (ER4 holds for every other tool).
+/// its result, not a usage error (ER4).
 #[test]
 fn a_validate_sam_file_status_of_2_is_a_result() {
     let options = format!("{{\"I\": {}}}", quoted(&data("markdup.bam")));
@@ -124,6 +125,42 @@ fn a_validate_sam_file_status_of_2_is_a_result() {
     valid(&reply, "ValidateSamFile with errors and warnings");
     assert!(ok(&reply), "{reply:?}");
     assert_eq!(int(&reply, "exit_code"), 2);
+}
+
+/// ER4: `CheckFingerprint`'s exit 2 (every `LOD_EXPECTED_SAMPLE` 0) is its
+/// answer: ok, exit code 2, both files listed and their rows returned.
+#[test]
+fn a_check_fingerprint_status_of_2_keeps_its_files() {
+    let dir = fresh_dir("check-fingerprint-swap");
+    let options = format!(
+        "{{\"I\": {}, \"G\": {}, \"H\": {}, \"O\": {}, \"EXPECTED_SAMPLE_ALIAS\": \"P0\"}}",
+        quoted(&data("fingerprint/p1.bam")),
+        quoted(&data("fingerprint/people.vcf")),
+        quoted(&data("fingerprint/map.haplotype_map.txt")),
+        quoted(&dir.join("p1").display().to_string())
+    );
+    let reply = api::run_tool("CheckFingerprint", &options);
+    assert!(reply.ok(), "{}", reply.to_json());
+    assert_eq!(reply.exit_code, 2);
+    let mut kinds: Vec<&str> = reply
+        .files
+        .iter()
+        .map(|f| f.path.rsplit('/').next().unwrap_or(""))
+        .collect();
+    kinds.sort_unstable();
+    assert_eq!(
+        kinds,
+        [
+            "p1.fingerprinting_detail_metrics",
+            "p1.fingerprinting_summary_metrics"
+        ]
+    );
+    let rows = parse(&reply.to_json());
+    match rows.get("rows") {
+        Some(Json::Array(items)) => assert_eq!(items.len(), 2, "{rows:?}"),
+        other => panic!("rows: {other:?}"),
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
