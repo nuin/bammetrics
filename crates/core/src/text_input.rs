@@ -45,7 +45,7 @@ pub fn read_regular_capped(path: &Path, cap: u64) -> std::io::Result<String> {
         .take(cap.saturating_add(1))
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > cap {
-        let size = if cap >= 1 << 20 && cap % (1 << 20) == 0 {
+        let size = if cap >= 1 << 20 && cap.is_multiple_of(1 << 20) {
             format!("{} MiB", cap >> 20)
         } else {
             format!("{cap} bytes")
