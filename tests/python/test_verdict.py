@@ -28,7 +28,7 @@ def metrics_files(tmp_path_factory):
 
 
 def test_presets_lists_the_shipped_names():
-    assert bammetrics.presets() == ["generic", "clinical-panel", "wgs", "rna-seq"]
+    assert bammetrics.presets() == ["generic", "clinical-panel", "wgs", "rna-seq", "fastq"]
 
 
 def test_generic_passes_the_fixture(metrics_files):

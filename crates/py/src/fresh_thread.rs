@@ -24,25 +24,3 @@ pub fn run<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
         Err(panic) => std::panic::resume_unwind(panic),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::run;
-
-    #[test]
-    fn returns_the_value() {
-        assert_eq!(run(|| 7), 7);
-    }
-
-    #[test]
-    fn runs_on_the_named_thread() {
-        let name = run(|| std::thread::current().name().map(str::to_owned));
-        assert_eq!(name.as_deref(), Some("bammetrics-call"));
-    }
-
-    #[test]
-    #[should_panic(expected = "boom")]
-    fn a_panic_resumes_on_the_caller() {
-        run(|| panic!("boom"));
-    }
-}

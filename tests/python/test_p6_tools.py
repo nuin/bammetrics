@@ -1,6 +1,7 @@
 """CollectRnaSeqMetrics from Python through the registry, on the corpus the
 concordance harness generates and on the committed fixture."""
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ COLUMNS = 30
 @pytest.fixture(scope="module")
 def corpus():
     if not (CORPUS / "corpus.bam").exists():
-        subprocess.run(["python3", str(ROOT / "tests" / "data" / "make_corpus.py"), str(CORPUS)],
+        subprocess.run([sys.executable, str(ROOT / "tests" / "data" / "make_corpus.py"), str(CORPUS)],
                        check=True, capture_output=True)
     return CORPUS
 

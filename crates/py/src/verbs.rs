@@ -1000,7 +1000,7 @@ pub fn py_check<'py>(
     name = "report",
     signature = (dirs, **options),
     text_signature = "(dirs, *, preset='generic', output=None, all_plots=False, date=None, \
-                      pdf=False, pdf_only=False, pdf_font=None, page_size=None)"
+                      pdf=False, pdf_only=False, cohort=False, pdf_font=None, page_size=None)"
 )]
 pub fn py_report(
     py: Python<'_>,
