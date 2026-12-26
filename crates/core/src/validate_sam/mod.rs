@@ -213,6 +213,7 @@ fn status(inv: &Invocation) -> Result<Status> {
             code,
             output: checked.output,
             stdout: None,
+            usage: false,
         });
     }
     let stdout = checked
@@ -224,6 +225,7 @@ fn status(inv: &Invocation) -> Result<Status> {
         code,
         output: checked.output,
         stdout,
+        usage: false,
     })
 }
 

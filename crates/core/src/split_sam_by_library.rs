@@ -92,6 +92,7 @@ fn status(inv: &Invocation) -> Result<Status> {
             crate::note!("bammetrics: {message}");
             Ok(Status {
                 code: 2,
+                usage: true,
                 ..Status::default()
             })
         }

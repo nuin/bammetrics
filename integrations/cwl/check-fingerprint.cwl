@@ -12,7 +12,7 @@ requirements:
 hints:
   DockerRequirement:
     dockerPull: "quay.io/biocontainers/bammetrics:1.7.0--hdfd78af_0"
-successCodes: [0, 10, 11]
+successCodes: [0, 2, 10, 11]
 arguments:
   - position: 5
     valueFrom: "--no-config"

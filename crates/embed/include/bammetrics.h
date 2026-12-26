@@ -46,7 +46,8 @@ char *bm_chain(const char *source,
                const char *steps_json,
                const char *options_json);
 
-// `bammetrics check ARGV`, `argv_json` an array of strings.
+// `bammetrics check ARGV`, `argv_json` an array of strings, or
+// `{"args": [...], "config": true}` to read the config file (ER5).
 //
 // # Safety
 // `argv_json` is null or a NUL-terminated text that lives for the call.
@@ -66,7 +67,8 @@ void bm_free(char *text);
 // with no [`bm_wait`] or [`bm_cancel`] on it running or to come.
 void bm_job_free(struct bm_job *job);
 
-// `bammetrics qc ARGV`, `argv_json` an array of strings.
+// `bammetrics qc ARGV`, `argv_json` an array of strings, or
+// `{"args": [...], "config": true}` to read the config file (ER5).
 //
 // # Safety
 // `argv_json` is null or a NUL-terminated text that lives for the call.
@@ -79,7 +81,8 @@ char *bm_qc(const char *argv_json);
 // `path` is null or a NUL-terminated text that lives for the call.
 char *bm_read_table(const char *path);
 
-// `bammetrics report ARGV`, `argv_json` an array of strings.
+// `bammetrics report ARGV`, `argv_json` an array of strings, or
+// `{"args": [...], "config": true}` to read the config file (ER5).
 //
 // # Safety
 // `argv_json` is null or a NUL-terminated text that lives for the call.

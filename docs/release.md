@@ -55,7 +55,7 @@ scripts/release.sh --tag --publish        # gh release create, then the PyPI upl
 scripts/release.sh --tag --publish --testpypi   # the same, uploading to TestPyPI
 ```
 
-Options: `--snapshot` (default), `--tag`, `--dry-run`, `--publish` (needs `--tag`), `--testpypi` (needs `--publish`), `--clean`
+Options: `--snapshot` (default), `--tag`, `--dry-run`, `--publish` (needs `--tag`), `--testpypi` (needs `--publish`), `--allow-blocked` (needs `--publish`), `--clean`. `--publish` refuses before any build while `BLOCKED_TARGETS` or `BLOCKED_ARTIFACTS` names anything, since the release would lack those files; `--allow-blocked` publishes it anyway
 (drops the build volumes and `target/release-mac`). Exit 2 means a refusal before any build:
 tracked files differ from `HEAD`, untracked files under `.cargo`, `crates` or `vendor`, a tool
 is missing, the tag does not point at `HEAD`, or with `--publish` empty release notes (no
@@ -285,7 +285,7 @@ Without tzdata the container cannot resolve the zone and prints the dates in UTC
 
 ### Image
 
-`scripts/build-image.sh DIST_DIR` runs one `docker buildx build --load` per platform and tags `bammetrics:<ver>-arm64` and `bammetrics:<ver>-amd64`. It never pushes, logs in or tags with a registry host. The version comes from the tarball names and the revision from `BUILDINFO`. The build context is the unpacked tarball under `target/image-build/<arch>`, so the repository is never sent to Docker. `IMAGE_BASE` in `scripts/release.env` is the pinned `alpine:3.22@sha256:...` (equal to `RUNNER_IMAGE`). The `Dockerfile` installs `bash`, `procps` and `tzdata`, copies the binary to `/usr/local/bin/bammetrics`, sets no `ENTRYPOINT` and `CMD ["bammetrics", "--help"]`, and carries the OCI labels `version`, `revision`, `licenses` and `source`. `docker buildx` warns `InvalidDefaultArgInFrom` because `ARG IMAGE_BASE` has no default; the script always passes it.
+`scripts/build-image.sh DIST_DIR` runs one `docker buildx build --load` per platform and tags `bammetrics:<ver>-arm64` and `bammetrics:<ver>-amd64`. It never pushes, logs in or tags with a registry host. The version comes from the tarball names and the revision from `BUILDINFO`. The build context is the unpacked tarball under `target/image-build/<arch>`, so the repository is never sent to Docker. `IMAGE_BASE` in `scripts/release.env` is the pinned `alpine:3.22@sha256:...` (equal to `RUNNER_IMAGE`). The `Dockerfile` installs `bash`, `procps-ng` and `tzdata` at the versions of `IMAGE_PACKAGES` in `scripts/release.env` (`bash=5.2.37-r0 procps-ng=4.0.4-r3 tzdata=2026f-r0`, from `apk policy` in `IMAGE_BASE` on arm64 and amd64); Alpine keeps one version per branch, so an update there fails the build until the pins are raised. It copies the binary to `/usr/local/bin/bammetrics`, sets no `ENTRYPOINT` and `CMD ["bammetrics", "--help"]`, and carries the OCI labels `version`, `revision`, `licenses` and `source`. `docker buildx` warns `InvalidDefaultArgInFrom` because `ARG IMAGE_BASE` has no default; the script always passes it.
 
 Run it as the calling user, so files written to a mount belong to that user:
 

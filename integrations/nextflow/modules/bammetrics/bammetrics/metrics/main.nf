@@ -131,6 +131,7 @@ process BAMMETRICS_METRICS {
         inputs = "${input}"
         flags = "--threads ${task.cpus} --no-config"
         output = "-o ${prefix}"
+        ok = '2'
     } else if (verb == 'crosscheck-fingerprints') {
         inputs = [input].flatten().collect { f -> "--input ${f}" }.join(' ')
         flags = "--threads ${task.cpus} --no-config"

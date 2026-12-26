@@ -6,8 +6,11 @@
 // Run from the repository root: the chain reads tests/data/insert_size.bam.
 #include "bammetrics.hpp"
 
+#include <chrono>
 #include <iostream>
+#include <memory>
 #include <string>
+#include <thread>
 
 int main(int argc, char** argv) {
   if (argc != 3) {
@@ -51,6 +54,21 @@ int main(int argc, char** argv) {
         "{\"output\": " + bammetrics::quote(prefix + ".dropped") + "}");
   }
   std::cout << "dropped=ok\n";
+
+  // The destructor while another thread waits: it cancels, waits for the
+  // waiter to return, then frees the job; the waiter gets 130.
+  {
+    auto held = std::make_unique<bammetrics::Job>(bammetrics::Job::chain(
+        argv[2], "[\"mark_duplicates\", \"insert_size\"]",
+        "{\"output\": " + bammetrics::quote(prefix + ".waited") + "}"));
+    bammetrics::Job* raw = held.get();
+    long long waited = -1;
+    std::thread waiter([raw, &waited] { waited = raw->wait_reply().exit_code(); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    held.reset();
+    waiter.join();
+    std::cout << "waited=" << waited << "\n";
+  }
 
   // A failed reply whose rows hold `"ok":true` is not ok.
   const char* nested =

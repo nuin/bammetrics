@@ -130,6 +130,7 @@ process BAMMETRICS_VCF {
         inputs = "${input}"
         flags = "--threads ${task.cpus} --no-config"
         output = "-o ${prefix}.haplotype_map.txt"
+        ok = '101'
     } else if (verb == 'bpm-to-normalization-manifest-csv') {
         inputs = "${input}"
         flags = "--threads ${task.cpus} --no-config"

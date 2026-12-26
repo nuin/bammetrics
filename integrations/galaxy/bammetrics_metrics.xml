@@ -753,6 +753,7 @@
                 #if str($verb_cond.o_exit_code_when_no_valid_checks) not in ('', 'None')
                     --exit-code-when-no-valid-checks '$verb_cond.o_exit_code_when_no_valid_checks'
                 #end if
+                || { rc=\$?; case \$rc in 2) ;; *) exit \$rc;; esac; }
         #elif $verb_cond.verb == 'crosscheck-fingerprints'
             bammetrics crosscheck-fingerprints
                 #for $f in $verb_cond.i_input

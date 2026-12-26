@@ -413,6 +413,7 @@
                 --no-config
                 --threads \${GALAXY_SLOTS:-1}
                 -o out.haplotype_map.txt
+                || { rc=\$?; case \$rc in 101) ;; *) exit \$rc;; esac; }
         #elif $verb_cond.verb == 'bpm-to-normalization-manifest-csv'
             bammetrics bpm-to-normalization-manifest-csv
                 '$verb_cond.i_input'

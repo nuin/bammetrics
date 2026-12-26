@@ -498,7 +498,7 @@ TABLE = {
             "fingerprinting_summary_metrics": ".fingerprinting_summary_metrics",
             "fingerprinting_detail_metrics": ".fingerprinting_detail_metrics",
         },
-        "ok": [],
+        "ok": [2],
         "env": {},
         "steps": False,
     },

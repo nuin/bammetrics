@@ -158,6 +158,7 @@ fn status(inv: &Invocation) -> Result<Status> {
             status: 0,
         },
         stdout,
+        usage: false,
     })
 }
 

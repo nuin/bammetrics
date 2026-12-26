@@ -567,6 +567,7 @@ fn status(inv: &Invocation) -> Result<Status> {
                 code: 4,
                 output: ToolOutput::NONE,
                 stdout: None,
+                usage: false,
             })
         }
     }
