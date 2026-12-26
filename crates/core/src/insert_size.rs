@@ -41,7 +41,7 @@ impl Options {
             minimum_pct: inv.parse("MINIMUM_PCT", defaults.minimum_pct)?,
             deviations: inv.parse("DEVIATIONS", defaults.deviations)?,
             histogram_width: inv.parse_opt("HISTOGRAM_WIDTH")?,
-            min_histogram_width: inv.parse_opt("MINIMUM_HISTOGRAM_WIDTH")?,
+            min_histogram_width: inv.parse_opt("MIN_HISTOGRAM_WIDTH")?,
             include_duplicates: inv.flag("INCLUDE_DUPLICATES", false)?,
             levels: parse_levels(inv.all("METRIC_ACCUMULATION_LEVEL"))?,
         })
@@ -77,7 +77,7 @@ pub const TOOL: Tool = Tool {
             "Trim the histogram at this insert size in place of DEVIATIONS.",
         ),
         Opt::int(
-            &["MINIMUM_HISTOGRAM_WIDTH", "MW"],
+            &["MIN_HISTOGRAM_WIDTH", "MW"],
             "Lower bound on the trimmed histogram width.",
         ),
         Opt::float(
@@ -512,6 +512,42 @@ mod tests {
 
     fn width50(h: &Histogram) -> i64 {
         widths(h, h.median())[4]
+    }
+
+    /// Picard 3.5.0 spells it `MIN_HISTOGRAM_WIDTH`, short `MW`, and
+    /// refuses `MINIMUM_HISTOGRAM_WIDTH` and `GA4GH_CLIENT_SECRETS`; so does
+    /// the Picard face here.
+    #[test]
+    fn options_take_picards_names() {
+        let parse = |arg: &str| TOOL.parse(&["I=x.bam".to_owned(), arg.to_owned()]);
+        for arg in ["MIN_HISTOGRAM_WIDTH=100", "MW=100"] {
+            let inv = parse(arg).expect(arg);
+            assert_eq!(
+                Options::from_invocation(&inv)
+                    .expect(arg)
+                    .min_histogram_width,
+                Some(100)
+            );
+            assert!(
+                inv.command.ends_with(" MIN_HISTOGRAM_WIDTH=100"),
+                "{}",
+                inv.command
+            );
+        }
+        for (arg, name) in [
+            ("MINIMUM_HISTOGRAM_WIDTH=100", "MINIMUM_HISTOGRAM_WIDTH"),
+            (
+                "GA4GH_CLIENT_SECRETS=x",
+                "Unrecognized option: GA4GH_CLIENT_SECRETS",
+            ),
+        ] {
+            let error = parse(arg).expect_err(arg);
+            assert!(
+                matches!(error, crate::error::Error::Usage(_)),
+                "{arg}: {error}"
+            );
+            assert!(error.to_string().contains(name), "{arg}: {error}");
+        }
     }
 
     #[test]

@@ -62,11 +62,11 @@ json
     },
     {
       "names": [
-        "MINIMUM_HISTOGRAM_WIDTH",
+        "MIN_HISTOGRAM_WIDTH",
         "MW",
-        "MIN_HISTOGRAM_WIDTH"
+        "MINIMUM_HISTOGRAM_WIDTH"
       ],
-      "flag": "--minimum-histogram-width",
+      "flag": "--min-histogram-width",
       "short": null,
       "type": "int",
       "kind": "value",
@@ -252,14 +252,14 @@ json
       "names": [
         "GA4GH_CLIENT_SECRETS"
       ],
-      "flag": "--ga4gh-client-secrets",
+      "flag": null,
       "short": null,
       "type": "text",
-      "kind": "ignored",
+      "kind": "rejected",
       "repeated": false,
       "required": false,
       "written": false,
-      "help": "no GA4GH access"
+      "help": ""
     },
     {
       "names": [

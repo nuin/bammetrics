@@ -400,14 +400,14 @@ CollectHsMetrics
       "names": [
         "GA4GH_CLIENT_SECRETS"
       ],
-      "flag": "--ga4gh-client-secrets",
+      "flag": null,
       "short": null,
       "type": "text",
-      "kind": "ignored",
+      "kind": "rejected",
       "repeated": false,
       "required": false,
       "written": false,
-      "help": "no GA4GH access"
+      "help": ""
     },
     {
       "names": [

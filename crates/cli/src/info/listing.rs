@@ -121,7 +121,7 @@ fn option_entry(opt: &Opt, flags: &[Flag]) -> Json {
         Some(f) => (Json::text(&format!("--{}", f.long)), short_of(f)),
         None => (Json::Null, Json::Null),
     };
-    // The verb's own spellings (`MIN_HISTOGRAM_WIDTH`) join the Picard names.
+    // The verb's own spellings (`MINIMUM_HISTOGRAM_WIDTH`) join the Picard names.
     let mut names: Vec<&str> = opt.names.to_vec();
     if let Some(f) = flag.filter(|f| matches!(f.key, Key::Picard(_))) {
         for name in &f.names {

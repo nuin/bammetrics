@@ -142,11 +142,7 @@ pub const TOOL: Tool = Tool {
             "Include reads failing the Illumina PF filter (default true).",
         ),
         Opt::bool(
-            &[
-                "IGNORE_UNEXPECTED_BARCODES",
-                "INGORE_UNEXPECTED",
-                "IGNORE_UNEXPECTED",
-            ],
+            &["IGNORE_UNEXPECTED_BARCODES", "INGORE_UNEXPECTED"],
             "Ignore reads whose barcode is absent from MULTIPLEX_PARAMS (default false).",
         ),
         Opt::bool(

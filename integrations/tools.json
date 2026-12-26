@@ -3,7 +3,7 @@
   "bammetrics": {
     "name": "bammetrics",
     "version": "1.7.0",
-    "commit": "8493bab3",
+    "commit": "c31687bc",
     "features": [
       "parquet"
     ],
@@ -111,11 +111,11 @@
         },
         {
           "names": [
-            "MINIMUM_HISTOGRAM_WIDTH",
+            "MIN_HISTOGRAM_WIDTH",
             "MW",
-            "MIN_HISTOGRAM_WIDTH"
+            "MINIMUM_HISTOGRAM_WIDTH"
           ],
-          "flag": "--minimum-histogram-width",
+          "flag": "--min-histogram-width",
           "short": null,
           "type": "int",
           "kind": "value",
@@ -301,14 +301,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -669,14 +669,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -965,14 +965,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -1456,14 +1456,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -1806,14 +1806,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -2095,14 +2095,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -2393,14 +2393,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -2691,14 +2691,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -2949,14 +2949,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -3362,14 +3362,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -3769,14 +3769,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -4018,14 +4018,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -4409,14 +4409,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -4484,7 +4484,9 @@
       "reads_stdin": true,
       "files": "single",
       "writes": "metrics file",
-      "extensions": [],
+      "extensions": [
+        ".raw_wgs_metrics"
+      ],
       "chain_role": "tap",
       "options": [
         {
@@ -4798,14 +4800,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -4873,7 +4875,9 @@
       "reads_stdin": true,
       "files": "single",
       "writes": "metrics file",
-      "extensions": [],
+      "extensions": [
+        ".wgs_non_zero_coverage_metrics"
+      ],
       "chain_role": "tap",
       "options": [
         {
@@ -5201,14 +5205,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -5276,7 +5280,9 @@
       "reads_stdin": true,
       "files": "single",
       "writes": "metrics file",
-      "extensions": [],
+      "extensions": [
+        ".targeted_pcr_metrics"
+      ],
       "chain_role": "tap",
       "options": [
         {
@@ -5659,14 +5665,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -6008,14 +6014,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -6350,14 +6356,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -6588,14 +6594,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -6988,14 +6994,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -7291,14 +7297,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -7616,14 +7622,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -8648,14 +8654,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -9079,14 +9085,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -9395,14 +9401,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -9778,14 +9784,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -10117,14 +10123,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -10457,14 +10463,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -10978,14 +10984,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -11262,14 +11268,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -12084,14 +12090,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -12364,14 +12370,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -12682,14 +12688,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -13099,14 +13105,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -13423,14 +13429,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -13707,14 +13713,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -14045,14 +14051,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -14383,14 +14389,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -14640,14 +14646,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -14888,14 +14894,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -15137,14 +15143,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -15372,14 +15378,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -15633,14 +15639,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -15894,14 +15900,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -16325,14 +16331,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -16601,14 +16607,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -17054,14 +17060,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -17448,14 +17454,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -18131,14 +18137,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -18583,14 +18589,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -19271,14 +19277,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -20012,14 +20018,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -20398,14 +20404,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -20648,14 +20654,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -20910,14 +20916,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -21270,14 +21276,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -21823,14 +21829,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -22423,14 +22429,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -22695,14 +22701,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -23033,14 +23039,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -23350,14 +23356,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -23638,14 +23644,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -23896,14 +23902,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -24186,14 +24192,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -24421,14 +24427,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -24656,14 +24662,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -24930,14 +24936,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -25268,14 +25274,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -25633,14 +25639,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -27105,14 +27111,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -27367,14 +27373,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -28463,14 +28469,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -28740,14 +28746,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -29016,14 +29022,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -29361,14 +29367,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -29666,14 +29672,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -29967,14 +29973,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -30202,14 +30208,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -31065,14 +31071,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -31322,14 +31328,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -31571,14 +31577,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -31806,14 +31812,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -32067,14 +32073,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -32381,14 +32387,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -32657,14 +32663,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -32920,14 +32926,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -33169,14 +33175,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -33563,14 +33569,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -33811,14 +33817,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -34074,14 +34080,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -34457,14 +34463,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -34700,14 +34706,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -35004,14 +35010,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -35680,9 +35686,9 @@
         {
           "names": [
             "nRecordsInMemory",
-            "N_RECORDS_IN_MEMORY",
             "NRECORDSINMEMORY",
-            "nrecordsinmemory"
+            "nrecordsinmemory",
+            "N_RECORDS_IN_MEMORY"
           ],
           "flag": "--nrecordsinmemory",
           "short": null,
@@ -35830,14 +35836,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -36367,14 +36373,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -36852,14 +36858,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -37408,14 +37414,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -37821,14 +37827,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -38185,14 +38191,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -38660,14 +38666,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -39104,14 +39110,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -39402,14 +39408,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -39741,14 +39747,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -40082,14 +40088,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -40405,14 +40411,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -40854,14 +40860,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -41153,14 +41159,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -41848,14 +41854,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -42012,6 +42018,7 @@
         {
           "names": [
             "SAMPLE_ALIAS",
+            "ALIAS",
             "SM"
           ],
           "flag": "--sample-alias",
@@ -42040,6 +42047,7 @@
         {
           "names": [
             "LIBRARY_NAME",
+            "LIB",
             "LB"
           ],
           "flag": "--library-name",
@@ -42637,14 +42645,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -42886,14 +42894,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -43135,14 +43143,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -43512,14 +43520,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -43883,14 +43891,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -44159,14 +44167,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -44529,14 +44537,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -44812,14 +44820,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -45170,14 +45178,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -45506,14 +45514,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -45870,14 +45878,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -46168,14 +46176,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [
@@ -46514,14 +46522,14 @@
           "names": [
             "GA4GH_CLIENT_SECRETS"
           ],
-          "flag": "--ga4gh-client-secrets",
+          "flag": null,
           "short": null,
           "type": "text",
-          "kind": "ignored",
+          "kind": "rejected",
           "repeated": false,
           "required": false,
           "written": false,
-          "help": "no GA4GH access"
+          "help": ""
         },
         {
           "names": [

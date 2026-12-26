@@ -250,7 +250,8 @@ pub const COMMON: &[Opt] = &[
     Opt::ignored(&["MAX_RECORDS_IN_RAM"], "records are streamed"),
     Opt::ignored_bool(&["CREATE_INDEX"], "no BAM is written"),
     Opt::ignored_bool(&["CREATE_MD5_FILE"], "no BAM is written"),
-    Opt::ignored(&["GA4GH_CLIENT_SECRETS"], "no GA4GH access"),
+    // Picard 3.5.0 has no such option: `Unrecognized option`.
+    Opt::rejected(&["GA4GH_CLIENT_SECRETS"]),
     Opt::ignored_bool(&["USE_JDK_DEFLATER", "USE_JDK_INFLATER"], "no JDK codec"),
     Opt::bool(
         &["ASSUME_SORTED", "AS"],
@@ -1686,6 +1687,7 @@ mod tests {
 
     #[test]
     fn path_options_that_name_outputs_are_written() {
+        let mut wrong = Vec::new();
         for tool in TOOLS {
             for opt in tool.table() {
                 let name = opt.picard();
@@ -1698,12 +1700,19 @@ mod tests {
                     || name == "SECOND_END_FASTQ"
                     || name == "UNPAIRED_FASTQ"
                     || name == "ANALYSIS_DIR"
-                    || name == "UMI_METRICS_FILE";
-                if opt.kind == Kind::Value && opt.ty == Ty::Path {
-                    assert_eq!(opt.written, looks_written, "{}: {name}", tool.name);
+                    || name.ends_with("METRICS_FILE")
+                    // The two files beside the manifest and the ADPC that the
+                    // two arrays tools write.
+                    || matches!(
+                        name,
+                        "REPORT_FILE" | "BAD_ASSAYS_FILE" | "SAMPLES_FILE" | "NUM_MARKERS_FILE"
+                    );
+                if opt.kind == Kind::Value && opt.ty == Ty::Path && opt.written != looks_written {
+                    wrong.push(format!("{}: {name} written={}", tool.name, opt.written));
                 }
             }
         }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     #[test]
