@@ -148,6 +148,34 @@ fn start_takes_every_call() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+const HOST: &str = "a_host_panic_prints";
+
+/// The library's hook stays installed after a call: a panic on a host
+/// thread, while a job runs and after it, reaches the hook the host had.
+#[test]
+fn a_host_panic_prints() {
+    if in_child(HOST) {
+        let call = text("{\"call\": \"version\"}");
+        // SAFETY: a NUL-terminated text that outlives the call; the job is
+        // freed once after its wait.
+        let job = unsafe { bm_start(call.as_ptr()) };
+        let _ = std::thread::spawn(|| panic!("a panic of the host during a job")).join();
+        // SAFETY: as above.
+        unsafe {
+            println!("reply {}", take(bm_wait(job)).render_line());
+            bm_job_free(job);
+        }
+        let _ = std::thread::spawn(|| panic!("a panic of the host after a call")).join();
+        return;
+    }
+    let (status, stdout, stderr) = child(HOST, false);
+    assert!(status.success(), "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains("a panic of the host after a call"),
+        "{stderr}"
+    );
+}
+
 const PANIC: &str = "panic_is_internal";
 
 #[test]
@@ -178,10 +206,14 @@ fn panic_is_internal() {
     assert!(ok(&line("second ")));
 }
 
-const WORKER: &str = "panic_on_a_worker_prints_nothing";
+const WORKER: &str = "panic_on_a_worker";
 
+/// A panic on a step thread with the call's sink lands in the call's
+/// `log`; a panic on a thread with no sink goes to the hook the process
+/// had (Rust's default prints it on standard error), as a host thread's
+/// panic does with no library.
 #[test]
-fn panic_on_a_worker_prints_nothing() {
+fn panic_on_a_worker() {
     if in_child(WORKER) {
         let reply = run_tool("__panic_worker", "{}");
         println!("reply {}", reply.render_line());
@@ -189,7 +221,14 @@ fn panic_on_a_worker_prints_nothing() {
     }
     let (status, stdout, stderr) = child(WORKER, false);
     assert!(status.success(), "{stdout}\n{stderr}");
-    assert_eq!(stderr, "", "a worker's panic printed on standard error");
+    assert!(
+        stderr.contains("a test panic on a thread with no sink"),
+        "the panic with no sink did not reach the host's hook: {stderr}"
+    );
+    assert!(
+        !stderr.contains("with the sink"),
+        "a panic with the sink printed on standard error: {stderr}"
+    );
     let reply = parse(
         stdout
             .lines()
