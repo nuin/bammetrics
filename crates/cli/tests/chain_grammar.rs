@@ -429,6 +429,34 @@ fn a_user_recipe_says_what_it_sets() {
     assert!(!stderr.contains("sets the output prefix"), "{stderr}");
 }
 
+/// A value with a dot and an `=` after an option is the option's value,
+/// never an override; an override still sets the recipe's step.
+#[test]
+fn an_option_value_is_no_override() {
+    let config = config_dir("override-value", None);
+    let out = fresh_dir("override-value-out");
+    let prefix = out.join("s").display().to_string();
+    ok(&run_with(
+        &[
+            "qc-only",
+            SOURCE,
+            "-o",
+            &prefix,
+            "--sample",
+            "NA12878.rep=1",
+            "--format",
+            "picard,json",
+            "insert-size.minimum-pct=0.2",
+        ],
+        &config,
+        None,
+    ));
+    let json = fs::read_to_string(out.join("s.insert_size_metrics.json")).expect("json");
+    assert!(json.contains("NA12878.rep=1"), "{json}");
+    let text = fs::read_to_string(out.join("s.insert_size_metrics")).expect("metrics");
+    assert!(text.contains("MINIMUM_PCT=0.2"), "{text}");
+}
+
 /// The downsample recipe asks for its probability, then writes the BAM
 /// the same chain by hand writes.
 #[test]

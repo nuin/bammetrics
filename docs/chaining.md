@@ -1620,9 +1620,12 @@ strategy = "ConstantMemory"
   recipe, in place of the recipe's value. `STEP` is a verb or its Picard class, `option`
   any spelling of the step's option. A recipe without such a step, or a step without such
   an option, is a usage error with the closest name.
-- Any word `STEP.option=value` whose two parts are plain words is an override, so a
-  misspelled step gets the closest step of the recipe (`recipe prep has no step
-  mark-dups`, `did you mean mark-duplicates?`). A `STEP.option` word without `=` whose
+- With a recipe named, a word `STEP.option=value` whose two parts are plain words is an
+  override when it is no option's value (`--sample NA12878.rep=1` is the sample) and
+  `STEP` is a step of the recipe, any verb (`recipe prep has no step gc-bias`) or close
+  to a step of the recipe, so a misspelled step gets the closest step (`recipe prep has
+  no step mark-dups`, `did you mean mark-duplicates?`). Any other such word stays an
+  argument. A `STEP.option` word without `=` whose
   step names a verb exits 2 with `needs =VALUE`. An error in a step an override set names
   the word beside the recipe line (`recipe prep:21 with sort-sam.sort-order=a=b`).
 - A recipe gives the steps: a step on the command line beside `--recipe` exits 2, and so
@@ -1639,7 +1642,7 @@ strategy = "ConstantMemory"
   (`recipe NAME sets the output prefix out/r`), and so does a user recipe that replaces
   a shipped one (`recipe prep: FILE replaces the shipped recipe of that name`); `-q`
   drops them.
-- `STEP.option=value` without a recipe exits 2.
+- `STEP.option=value` whose `STEP` is a verb, without a recipe, exits 2.
 - `bammetrics recipes` lists a user recipe that cannot be read as `NAME  (yours) not
   usable: REASON` and goes on with the rest. A user file that is not a regular file is
   not listed. A user recipe named like a verb (`sort-sam`) is listed with `bammetrics

@@ -376,21 +376,80 @@ impl Override {
 /// with the word that gave it.
 pub(super) type Split = (Vec<String>, Vec<(String, Override)>);
 
+/// The recipe `--recipe NAME` (or `--recipe=NAME`) names in front of a
+/// `--`: its name, and its step verbs when it can be read.
+fn named_recipe(args: &[String]) -> Option<(String, Vec<String>)> {
+    let end = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    let name = args[..end].iter().enumerate().find_map(|(index, arg)| {
+        match arg.strip_prefix("--recipe") {
+            Some("") => args[..end].get(index + 1).cloned(),
+            Some(rest) => rest.strip_prefix('=').map(str::to_owned),
+            None => None,
+        }
+    })?;
+    let steps = find(&name)
+        .ok()
+        .flatten()
+        .map(|recipe| recipe.spec.steps.into_iter().map(|s| s.verb).collect())
+        .unwrap_or_default();
+    Some((name, steps))
+}
+
+/// For each word of `args`, true when it lies in front of `end` and is the
+/// value of an option of the chain or of a last `qc` step
+/// (`--sample NA12878.rep=1`).
+fn option_values(args: &[String], end: usize) -> Vec<bool> {
+    let mut flags = super::args::parser_flags();
+    flags.extend(super::qc_step::flags());
+    let mut values = vec![false; args.len()];
+    let mut index = 0;
+    while index < end {
+        let next = args.get(index + 1).map(String::as_str);
+        let takes = grammar::option_of(&flags, &args[index], next).map_or(0, |(_, n)| n);
+        for value in values.iter_mut().skip(index + 1).take(takes) {
+            *value = true;
+        }
+        index += 1 + takes;
+    }
+    values
+}
+
+/// True when the step part of an override is a step of the recipe, a
+/// verb (which [`apply`] reports as no step of the recipe), or close to a
+/// step of the recipe (which [`apply`] names).
+fn names_a_step(step: &str, steps: &[String]) -> bool {
+    let wanted = verb_name(step);
+    wanted.is_some()
+        || did_you_mean(step, steps.iter().map(String::as_str)).is_some()
+        || super::bare::common_prefix(step, steps.iter().map(String::as_str)).is_some()
+}
+
 /// The `STEP.option=value` words of `args` in front of a `--`, taken out.
-/// A `STEP.option` word without `=` whose step part names a step verb is
-/// an error that asks for the value.
+/// With a recipe named, a word is an override when it is no option's value
+/// and its step part names a step of the recipe, a verb, or a near miss of
+/// a step; without one, only a word whose step part is a verb, so the run
+/// says no recipe is named. A `STEP.option` word without `=` whose step
+/// part names a step verb is an error that asks for the value.
 pub(super) fn take_overrides(args: &[String]) -> Result<Split, VerbError> {
     let end = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    let recipe = named_recipe(args);
+    let values = option_values(args, end);
     let mut kept = Vec::new();
     let mut overrides = Vec::new();
     for (index, arg) in args.iter().enumerate() {
-        if index >= end {
+        if index >= end || values[index] {
             kept.push(arg.clone());
             continue;
         }
         if let Some(found) = Override::of(arg) {
-            overrides.push((arg.clone(), found));
-            continue;
+            let taken = match &recipe {
+                Some((_, steps)) => names_a_step(&found.step, steps),
+                None => verb_name(&found.step).is_some(),
+            };
+            if taken {
+                overrides.push((arg.clone(), found));
+                continue;
+            }
         }
         if !arg.contains('=')
             && let Some((step, option)) = split_target(arg)
@@ -714,10 +773,36 @@ mod tests {
             .expect_err("no value")
             .to_string();
         assert!(error.contains("needs =VALUE"), "{error}");
-        let (kept, found) =
-            take_overrides(&words(&["in.bam", "nope.x=1", "--", "a.b=c"])).expect("takes");
-        assert_eq!(kept, ["in.bam", "--", "a.b=c"]);
-        assert_eq!(found[0].1.step, "nope");
+        let (kept, found) = take_overrides(&words(&[
+            "in.bam",
+            "insert-size.x=1",
+            "nope.x=1",
+            "--",
+            "a.b=c",
+        ]))
+        .expect("takes");
+        assert_eq!(kept, ["in.bam", "nope.x=1", "--", "a.b=c"]);
+        assert_eq!(found[0].1.step, "insert-size");
+        // With a recipe named: a step of the recipe, a verb and a near miss
+        // are overrides; an option's value and an unrelated word are not.
+        let (kept, found) = take_overrides(&words(&[
+            "--recipe",
+            "prep",
+            "in.bam",
+            "--sample",
+            "NA12878.rep=1",
+            "sort-sam.sort-order=queryname",
+            "mark-dups.remove-duplicates=true",
+            "gc-bias.x=1",
+            "nope.x=1",
+        ]))
+        .expect("takes");
+        assert_eq!(
+            kept,
+            ["--recipe", "prep", "in.bam", "--sample", "NA12878.rep=1", "nope.x=1"]
+        );
+        let steps: Vec<&str> = found.iter().map(|(_, o)| o.step.as_str()).collect();
+        assert_eq!(steps, ["sort-sam", "mark-dups", "gc-bias"]);
         let error = |text: &str| parse("x", text, "x.toml").expect_err(text).to_string();
         assert!(error("[[step]]\nverb = \"insert-size\"\n").contains("no [recipe] table"));
         assert!(
