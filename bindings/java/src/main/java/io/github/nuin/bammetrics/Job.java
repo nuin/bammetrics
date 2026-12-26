@@ -9,7 +9,9 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 /**
  * A call running on its own thread in the library. {@link #cancel()} may run on any thread, also during
  * {@link #await()}. {@link #close()} cancels, waits for the calls in flight and frees the native job once; a job
- * never closed is freed by a {@link Cleaner} after it becomes unreachable. {@link #await()} and {@link #cancel()}
+ * never closed is freed by a {@link Cleaner} after it becomes unreachable, on a daemon thread of its own:
+ * {@code bm_job_free} cancels and joins a call still running, which must not block the cleaner's thread.
+ * {@link #await()} and {@link #cancel()}
  * end with {@link Reference#reachabilityFence(Object)} on the job, so it stays reachable until the native call
  * returns, also when the caller drops its last reference during the call.
  */
@@ -23,10 +25,21 @@ public final class Job implements AutoCloseable {
 
         State(MemorySegment job) { this.job = job; }
 
+        /** Frees the job on this thread, once: {@link Job#close()}, which waits by contract. */
+        void freeHere() {
+            if (freed.compareAndSet(false, true)) {
+                Bammetrics.free(job);
+            }
+        }
+
+        /** The cleaner's action: the free, which may join a running call, on a daemon thread. */
         @Override
         public void run() {
             if (freed.compareAndSet(false, true)) {
-                Bammetrics.free(job);
+                Thread.ofPlatform()
+                        .name("bammetrics-job-free")
+                        .daemon(true)
+                        .start(() -> Bammetrics.free(job));
             }
         }
     }
@@ -72,6 +85,7 @@ public final class Job implements AutoCloseable {
         try {
             if (closed) return;
             closed = true;
+            nativeJob.freeHere();
             cleanable.clean();
         } finally {
             lock.writeLock().unlock();
