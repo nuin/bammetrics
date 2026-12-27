@@ -22,6 +22,7 @@ use pyo3::types::{PyCFunction, PyDict, PyList, PyTuple};
 mod chain;
 mod doctor;
 mod fresh_thread;
+mod spawn;
 mod verbs;
 
 use verbs::{input_error, usage_error};

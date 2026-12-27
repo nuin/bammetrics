@@ -61,6 +61,16 @@ def picard_batch(lines, tmp_path, cwd=None, reset_fingerprint_random=False):
     paths of the lines resolve there). `reset_fingerprint_random` sets the static `Random(42)` of
     `FingerprintChecker` back to its seed before each `picard.fingerprint.` line, so a sampled
     line draws as a single Picard run does (`PicardBatch.java`)."""
+    return picard_batch_logs(lines, tmp_path, cwd, reset_fingerprint_random)[0]
+
+
+BATCH_MARK = "##PicardBatch line "
+
+
+def picard_batch_logs(lines, tmp_path, cwd=None, reset_fingerprint_random=False):
+    """`picard_batch`, returning the exit codes and each line's standard error:
+    the text `PicardBatch.java` printed between its `##PicardBatch line N`
+    marks, one string per line of `lines`."""
     batch = tmp_path / "batch.txt"
     batch.write_text("".join("\t".join(map(str, line)) + "\n" for line in lines))
     with picard_lock.held(["PicardBatch", str(batch)]):
@@ -69,7 +79,21 @@ def picard_batch(lines, tmp_path, cwd=None, reset_fingerprint_random=False):
     assert done.returncode == 0, done.stderr[-2000:]
     codes = [int(code) for code in done.stdout.split()]
     assert len(codes) == len(lines), done.stderr[-2000:]
-    return codes
+    return codes, split_batch_log(done.stderr, len(lines))
+
+
+def split_batch_log(stderr, count):
+    """The standard error of a PicardBatch run cut at its line marks: `count`
+    strings, the text after mark N and before mark N + 1 for each N."""
+    logs = [[] for _ in range(count)]
+    current = None
+    for line in stderr.splitlines():
+        if line.startswith(BATCH_MARK):
+            current = int(line[len(BATCH_MARK):])
+            continue
+        if current is not None:
+            logs[current].append(line)
+    return ["\n".join(log) for log in logs]
 
 
 def picard_version(env):

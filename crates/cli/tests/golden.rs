@@ -556,7 +556,7 @@ fn documented_chain_commands_on_the_fixtures() {
 #[test]
 fn documented_commands_on_corpus_t1() {
     if std::env::var_os("GOLDEN_CORPUS").is_none() {
-        eprintln!("skipped: set GOLDEN_CORPUS=1 to check the corpus t1 records");
+        skip_t1("set GOLDEN_CORPUS=1 to check them");
         return;
     }
     let present = T1_FIXTURES
@@ -564,11 +564,23 @@ fn documented_commands_on_corpus_t1() {
         .filter(|(_, path)| root().join(path).exists())
         .count();
     if present == 0 {
-        eprintln!("skipped: tests/corpus/out is absent (make corpus)");
+        skip_t1("tests/corpus/out is absent (make corpus)");
         return;
     }
     assert_eq!(present, T1_FIXTURES.len(), "corpus is incomplete");
     check(T1_CASES);
+}
+
+/// The line a skipped t1 run prints. It goes to standard error past the
+/// test harness's capture (a direct write, not `eprintln!`), so `cargo test`
+/// shows it beside the `ok` of a test that checked nothing.
+fn skip_t1(why: &str) {
+    use std::io::Write;
+    let line = format!(
+        "SKIPPED documented_commands_on_corpus_t1: {} golden records (t1_*) unchecked; {why}\n",
+        T1_CASES.len()
+    );
+    let _ = std::io::stderr().write_all(line.as_bytes());
 }
 
 #[test]

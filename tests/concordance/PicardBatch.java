@@ -20,6 +20,10 @@ import java.util.List;
  * with picard.fingerprint., so each line draws as a single Picard run does.
  */
 public class PicardBatch {
+    /** Printed on standard error before each line's run with the line's index, so
+     * run_picard.picard_batch_logs can give each line its own log. */
+    static final String MARK = "##PicardBatch line ";
+
     public static void main(String[] args) throws Exception {
         boolean reset = false;
         String file = null;
@@ -31,10 +35,13 @@ public class PicardBatch {
             }
         }
         List<String> lines = Files.readAllLines(Path.of(file));
+        int index = 0;
         for (String line : lines) {
             if (line.isEmpty()) {
                 continue;
             }
+            System.err.println(MARK + index++);
+            System.err.flush();
             String[] fields = line.split("\t");
             String[] rest = java.util.Arrays.copyOfRange(fields, 1, fields.length);
             String name = fields[0].contains(".") ? fields[0] : "picard.sam." + fields[0];

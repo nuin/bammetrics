@@ -7,9 +7,9 @@ without a `## METRICS CLASS` block are covered too), and writes `PER_BASE_COVERA
 where it cannot match, and what is not implemented. Each item says which side
 behaves how.
 
-## Oracle tier summary (1.0.0 parity gate)
+## Oracle tier summary (1.7.0)
 
-At `1.0.0`, all **121 / 121 Picard 3.5.0 tools** and **8 beyond-Picard analyses** (129 registry tools, plus `doctor`) are implemented.
+All **121 / 121 Picard 3.5.0 tools** (since 1.0.0) and **15 beyond-Picard analyses** (136 registry tools, plus `doctor` outside the registry) are implemented. The counts are those of the README tool table; `registration::readme_tier_counts_match_the_table` recounts the table and fails when this table differs.
 
 | Tier | Count | Definition |
 |---|---:|---|
@@ -17,8 +17,8 @@ At `1.0.0`, all **121 / 121 Picard 3.5.0 tools** and **8 beyond-Picard analyses*
 | B | 42 | Picard 3.5.0 output equal decoded record-by-record (BAM/CRAM/FASTQ.gz/VCF with inventoried header rule, `@PG` normalized) |
 | C | 6 | Picard 3.5.0 on seeded synthetic inputs within documented tolerance |
 | D | 5 | Best effort: Picard 3.5.0 oracle on synthetic/round-trip inputs only (no real instrument data compared) |
-| E | 11 | Beyond-Picard analyses: planted synthetic truth and/or named reference tool within stated tolerance |
-| **Total** | **132** | 121 Picard 3.5.0 tools (tiers A–D) + 11 beyond-Picard registry tools (tier E) |
+| E | 15 | Beyond-Picard analyses: planted synthetic truth and/or named reference tool within stated tolerance |
+| **Total** | **136** | 121 Picard 3.5.0 tools (tiers A to D) + 15 beyond-Picard registry tools (tier E); the README table also lists `doctor` as a sixteenth E row |
 
 Tier D (`best effort`) tools (5): `CollectQualityYieldMetricsFlow` (W34), `BpmToNormalizationManifestCsv` (W38), `CompareGtcFiles` (W38), `CreateExtendedIlluminaManifest` (W38), and `GtcToVcf` (W39). Note that `CollectHiSeqXPfFailMetrics` (W35) is tier A on fetched BCL/CBCL fixtures and best effort only for `PROB_EXPLICIT_READS` strictly between 0 and 1 and refused multi-tile layouts.
 
@@ -26,7 +26,7 @@ Tier D (`best effort`) tools (5): `CollectQualityYieldMetricsFlow` (W34), `BpmTo
 
 - `# Started on:` prints UTC with the literal `UTC`. Picard prints the JVM time zone
   (for example `MDT`). The harness skips the header and checks only the `# Started on: `
-  prefix.
+  prefix (`compare.body` fails a file whose last StringHeader line lacks it).
 - The command line in the first header line mimics Picard's (`# CollectInsertSizeMetrics INPUT=...`)
   so MultiQC-style parsers read it. It lists the options BAMmetrics implements with their values, not every
   Picard option.

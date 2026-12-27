@@ -309,7 +309,7 @@ def test_tools_and_presets_are_the_info_verbs_data():
     assert all(isinstance(t, str) and t == t.picard_class and t.summary for t in tools)
     printed = [line.split() for line in cli("presets").stdout.splitlines()]
     presets = bm.presets()
-    assert presets == ["generic", "clinical-panel", "wgs", "rna-seq"]
+    assert presets == ["generic", "clinical-panel", "wgs", "rna-seq", "fastq"]
     for row, preset in zip(printed, presets):
         assert row[:4] == [preset.name, f"v{preset.version}", preset.hash[:6], str(preset.rules)]
 

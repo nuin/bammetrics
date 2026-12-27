@@ -6,7 +6,7 @@ CORPUS := tests/corpus/out
 
 .PHONY: all test lint release corpus reference-metrics concordance golden golden-update budgets a11y python-test wheel wheel-check clean-corpus bench-bam bench bench-wgs fuzz picard-fields
 .PHONY: harness-test deny deflater-spike
-.PHONY: memgate wrappers-check fork-check
+.PHONY: memgate wrappers-check fork-check picard-programs
 
 all: test lint concordance
 
@@ -30,8 +30,14 @@ $(CORPUS)/corpus.json: tests/corpus/generate.py
 reference-metrics: corpus
 	$(UV_RUN) python tests/concordance/run_picard.py
 
-concordance: reference-metrics release golden harness-test
+concordance: reference-metrics release golden harness-test picard-programs
 	$(UV_RUN) --with pytest --with pysam python -m pytest tests/concordance -q
+
+# The installed picard's program list (`picard -h`, one JVM through the queue)
+# against tests/data/picard_3_5_0_programs.txt, the list the registration test
+# holds TOOLS to; `--write` rewrites the fixture.
+picard-programs:
+	$(UV_RUN) python tests/concordance/picard_programs.py
 
 # The harness's own tests (tests/harness): the Picard queue, compare_bam and
 # compare_vcf on stand-in tools, the spec script. Needs samtools; starts no JVM.

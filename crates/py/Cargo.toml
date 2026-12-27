@@ -9,6 +9,12 @@ publish = false
 [lib]
 name = "bammetrics"
 crate-type = ["cdylib"]
+# The lib's test binary would link pyo3 with `extension-module`, whose Python
+# symbols resolve only inside a Python process: dyld aborts it at load. The
+# Rust tests live in tests/ (tests/fresh_thread.rs); the module's own tests
+# run from Python (make python-test).
+test = false
+doctest = false
 
 [features]
 # The PDF report through `bammetrics_cli` (pyproject.toml turns it on for
