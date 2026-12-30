@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+## 1.8.0
+
+Review fixes after 1.7.0 (PRs #116 to #121). No new tool; 136 tools.
+
+### Added
+
+- `qc --resume` (manifest 1) records `print` (size, mtime, edges hash) for each output, and an edited output reruns its step; `docs/schema/manifest-1.json` gains the optional member (#118).
+- `collect` and Python `collect(metrics=[...])` take the prefix lock `PREFIX.manifest.json.lock`, as `qc` and a chain that writes a manifest or a prefix file do; a second run exits 2 (#118, #121).
+- `bm_qc`, `bm_check` and `bm_report` take `{"args": [...], "config": true}` (#119).
+- `release.sh --publish` refuses while `BLOCKED_TARGETS` or `BLOCKED_ARTIFACTS` is set, unless `--allow-blocked` (#119).
+- `tests/data/picard_3_5_0_programs.txt` (the 121 names `picard -h` prints) and `make picard-programs`; the registration tests read it (#120).
+- The fuzzer records a reason for each both-err pair and writes `OUT/seed<S>_n<N>.summary.json` (#120).
+
+### Changed (breaking)
+
+- Python and R keyword `minimum_histogram_width` is now `min_histogram_width`, after Picard's `MIN_HISTOGRAM_WIDTH` (short `MW`). The verb keeps `--minimum-histogram-width` as an alias (#116).
+- Picard-face option names match `picard <Tool> --help` for all 121 Picard tools: `GA4GH_CLIENT_SECRETS` is rejected on every tool; IlluminaBasecallsToSam takes `ALIAS` and `LIB` (`SM`, `LB` and `CN` dropped); IlluminaBasecallsToFastq `IGNORE_UNEXPECTED` and SortGff `N_RECORDS_IN_MEMORY` are removed. The old names stay verb aliases (#116).
+- In the short chain form the first bare word after `write` is its path, so `chain ... write VERB` writes a BAM named `VERB` (`qc` aside). After a further-input step, a verb name that is also a file exits 2 and names `./NAME` (#118).
+- Chain and verb exit codes pass the tool codes 3, 4, 101 and 255 through. An `EXIT_CODE_*` value whose low byte is 2, 10, 11 or above 128 is a usage error on the verb and in a chain; the Picard face takes any value (#118).
+- A user recipe may not set `resume`. A `STEP.option=value` override needs a named recipe and a step of it (#118).
+
+### Fixed
+
+- `tap_options::CHECKS` has rows for the three WGS tools, `CollectTargetedPcrMetrics`, `CollectIdentityMetrics`, `CollectContaminationMetrics` and `CollectFragmentMetrics`, so a chain refuses their bad values before the first read (#116).
+- `stage::materialize::ROWS` drops the four tools that have collectors since 1.6.0: 14 materialized tools, 35 taps (#116).
+- `STOP_AFTER` on a WGS tap counts loci, as Picard does (#116).
+- A sink of a chain segment finishes only after every sink took every batch and ran `Sink::prepare`; a writer or split failing in its last batch or while closing stops the segment and leaves no file (#117).
+- The BAM, `.bai` and `.md5` of `BamWriter` are renamed as one set (#117).
+- `TempDir` makes a missing `TMP_DIR` with its parents once under a mutex and removes them when empty (#117).
+- A `.fai` line past the end of the FASTA fails before the buffer is allocated; a length of 2^60 aborted the process (#117).
+- `run_many` stops the read once a collector fails; the error is the collector that failed on the earliest record (#117).
+- A SAM text line holds at most 256 MiB (was 1 GiB) (#117).
+- `chain --resume` reruns a step when a transform in front of it was added, removed or reordered (#118).
+- `check` and `report` refuse an `-o` through a missing directory with `..` behind it (#118).
+- Plan, preset, `convert` and `--also` inputs must be regular files and are read under caps (#118).
+- `qc` cancelled during its own read exits 130 and writes no file (#119).
+- The embed API keeps CheckFingerprint's files on its exit code 2 (#119).
+- `bammetrics.hpp` `Job` and the Java `Job` free safely while another thread waits (#119).
+- A panic on a thread with no call's sink reaches the host's panic hook (#119).
+- Python `fresh_thread::run` raises `OSError` when the thread cannot start (#119).
+- Wrapper `ok_codes`: check-fingerprint accepts 2, lift-over-haplotype-map 101 (#119).
+- Evidence counts: README tier table as the one source (68 A, 42 B, 6 C, 5 D, 16 E), 1,082 embed parity cases, seven golden records rerun outside a sandbox that refused `/dev/stdout` (#120).
+- Wrapper and memgate harness tests match the listing and a fresh checkout (#121).
+
 ## 1.7.0
 
 Wave W47: haplotype-aware diploid variant-path matching for `CollectStratifiedConcordanceMetrics` (completes all 48 waves W00–W47 of `docs/07_full_parity_program.md`).

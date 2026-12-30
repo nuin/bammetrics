@@ -82,7 +82,7 @@ every code path (duplicate sets, chimeric pairs, unmapped mates, IUPAC
 references, CRAM 3.0 and 3.1, SAM text), Picard's own test files and real
 data.
 
-At 1.7.0:
+At 1.8.0:
 
 - 121 of 121 Picard 3.5.0 tools are registered. `picard -h` lists 121
   programs; that list is committed as a fixture
@@ -91,13 +91,16 @@ At 1.7.0:
   `picard` lists another set.
 - A differential fuzzer ran 5,000 commands of 10 BAM-writing tools on 500
   seeded random BAMs: 3,844 equal outputs, 1,156 where both tools failed, 0
-  mismatches. That run did not compare why both failed. The fuzzer now records
-  each side's error and a reason; at 500 commands (50 BAMs, seed 1) it gave 369
-  equal outputs, 131 where both failed and 0 mismatches, and all 131 failed for
-  the same reason on both sides (57 a record whose read group is not in the
-  header, 31 a `MINIMUM_DISTANCE` too small for a clipped record, 30 a read
-  length that differs from its quality length, 12 two first-of-pair records of
-  one name, 1 UMIs of differing lengths).
+  mismatches. The fuzzer now records each side's error and a reason. The
+  5,000-command run repeated on 2026-12-28 with that recording gave the same
+  3,844 equal outputs, 1,156 where both failed and 0 mismatches in 140.6 s, and
+  all 1,156 failed for the same reason on both sides (482 a record whose read
+  group is not in the header, 302 a `MINIMUM_DISTANCE` too small for a clipped
+  or long record, 282 a read length that differs from its quality length, 72
+  two first-of-pair records of one name, 18 UMIs of differing lengths). The
+  both-failed pairs fall on five tools: FixMateInformation 72, MarkDuplicates
+  331, MarkDuplicatesWithMateCigar 302, RevertSam 282 and
+  UmiAwareMarkDuplicatesWithMateCigar 169.
 - A golden suite holds 1,601 recorded command forms, byte for byte; 29 of
   them need a bwa-aligned corpus and run only when it is present.
 - 1,082 golden command forms run through the C library give the same exit

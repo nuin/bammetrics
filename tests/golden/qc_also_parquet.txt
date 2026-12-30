@@ -757,7 +757,7 @@ column READ_GROUP BYTE_ARRAY (STRING) optional
 ## file sample.manifest.json
 {
   "schema": "bammetrics.manifest/1",
-  "tool_version": "1.7.0",
+  "tool_version": "1.8.0",
   "sample": "insert_size",
   "bam": "tests/data/insert_size.bam",
   "prefix": "OUT/sample",
@@ -775,7 +775,7 @@ column READ_GROUP BYTE_ARRAY (STRING) optional
         "OUTPUT=OUT/sample.quality_yield_metrics"
       ],
       "argv_hash": "<argv_hash>",
-      "tool_version": "1.7.0",
+      "tool_version": "1.8.0",
       "preset_hash": "6dd89ed0478fd5e4",
       "input": {
         "path": "tests/data/insert_size.bam",
@@ -808,7 +808,7 @@ column READ_GROUP BYTE_ARRAY (STRING) optional
         "OUTPUT=OUT/sample.alignment_summary_metrics"
       ],
       "argv_hash": "<argv_hash>",
-      "tool_version": "1.7.0",
+      "tool_version": "1.8.0",
       "preset_hash": "6dd89ed0478fd5e4",
       "input": {
         "path": "tests/data/insert_size.bam",
@@ -841,7 +841,7 @@ column READ_GROUP BYTE_ARRAY (STRING) optional
         "OUTPUT=OUT/sample.insert_size_metrics"
       ],
       "argv_hash": "<argv_hash>",
-      "tool_version": "1.7.0",
+      "tool_version": "1.8.0",
       "preset_hash": "6dd89ed0478fd5e4",
       "input": {
         "path": "tests/data/insert_size.bam",
@@ -874,7 +874,7 @@ column READ_GROUP BYTE_ARRAY (STRING) optional
         "METRICS_FILE=OUT/sample.duplicate_metrics"
       ],
       "argv_hash": "<argv_hash>",
-      "tool_version": "1.7.0",
+      "tool_version": "1.8.0",
       "preset_hash": "6dd89ed0478fd5e4",
       "input": {
         "path": "tests/data/insert_size.bam",
@@ -910,7 +910,7 @@ column READ_GROUP BYTE_ARRAY (STRING) optional
         "OUT/sample.quality_yield_metrics"
       ],
       "argv_hash": "<argv_hash>",
-      "tool_version": "1.7.0",
+      "tool_version": "1.8.0",
       "preset_hash": "6dd89ed0478fd5e4",
       "input": {
         "path": "tests/data/insert_size.bam",
@@ -932,7 +932,7 @@ column READ_GROUP BYTE_ARRAY (STRING) optional
         "--date=2026-01-02 03:04:05 UTC"
       ],
       "argv_hash": "<argv_hash>",
-      "tool_version": "1.7.0",
+      "tool_version": "1.8.0",
       "preset_hash": "6dd89ed0478fd5e4",
       "input": {
         "path": "tests/data/insert_size.bam",
@@ -974,7 +974,7 @@ column READ_GROUP BYTE_ARRAY (STRING) optional
         "--also=parquet,json"
       ],
       "argv_hash": "<argv_hash>",
-      "tool_version": "1.7.0",
+      "tool_version": "1.8.0",
       "preset_hash": "6dd89ed0478fd5e4",
       "input": {
         "path": "tests/data/insert_size.bam",
@@ -1242,7 +1242,7 @@ column PF_Q20_EQUIVALENT_YIELD INT64 optional
 ## file sample.verdict.json
 {
   "schema": "bammetrics.verdict/1",
-  "tool_version": "1.7.0",
+  "tool_version": "1.8.0",
   "sample": "insert_size",
   "preset": {
     "name": "generic",

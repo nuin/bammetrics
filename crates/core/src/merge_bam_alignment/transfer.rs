@@ -147,7 +147,7 @@ pub fn fix_nm_md_uq(record: &mut RawRecord, contig: &[u8], bisulfite: bool) -> R
 /// `isReservedTag`: a tag starting with a lower-case letter or `X`, `Y`,
 /// `Z` belongs to the user and is not copied from the aligner.
 fn is_reserved(tag: [u8; 2]) -> bool {
-    tag[0].is_ascii_lowercase() || matches!(tag[0], b'X' | b'Y' | b'Z')
+    tag[0].is_ascii_lowercase() || matches!(tag[0], b'X'..=b'Z')
 }
 
 /// A value set with `setAttribute(tag, value)`: an unsigned array loses

@@ -483,7 +483,7 @@ fn sample_read_length(stream: &mut BamStream, sample: i64, path: &Path) -> Resul
             reads += 1;
         }
     }
-    Ok((reads > 0).then(|| bases as f64 / reads as f64))
+    Ok((reads > 0).then_some(bases as f64 / reads as f64))
 }
 
 /// The block offset past a file of `bytes` bytes where the index says a
