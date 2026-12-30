@@ -135,11 +135,11 @@ impl Default for Formula {
 /// `telomeric / gc x genome_length_at_gc / 1000 / telomere_ends`, in this
 /// order. `None` when no read is in the GC bin.
 pub fn estimate_kb(telomeric: i64, gc: i64, formula: Formula) -> Option<f64> {
-    (gc > 0).then(|| {
+    (gc > 0).then_some(
         telomeric as f64 / gc as f64 * formula.genome_length_at_gc as f64
             / LENGTH_UNIT
-            / formula.telomere_ends as f64
-    })
+            / formula.telomere_ends as f64,
+    )
 }
 
 /// True when a read of `length` bases with `gc` G or C bases is in

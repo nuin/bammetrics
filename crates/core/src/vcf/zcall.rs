@@ -256,7 +256,7 @@ impl ZCallEdit {
             None => ".".to_owned(),
             Some(i) => context
                 .get(i)
-                .and_then(&index_of)
+                .and_then(index_of)
                 .unwrap_or_else(|| "null".to_owned()),
         };
         let gta = format!(
