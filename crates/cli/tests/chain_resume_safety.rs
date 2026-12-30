@@ -210,8 +210,9 @@ fn a_second_run_on_one_prefix_is_refused() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// The lock covers a chain with no manifest and the `qc` verb too: while
-/// it is held, each exits 2 and writes nothing under the prefix.
+/// The lock covers a chain with no manifest, the `qc` verb and the
+/// `collect` verb too: while it is held, each exits 2 and writes nothing
+/// under the prefix.
 #[test]
 fn a_chain_without_a_manifest_and_qc_take_the_prefix_lock() {
     let dir = fresh_dir("lock-all");
@@ -221,7 +222,8 @@ fn a_chain_without_a_manifest_and_qc_take_the_prefix_lock() {
     let source = root().join(MARKDUP).display().to_string();
     let chain = ["chain", &source, "-o", "c/s", "+", "insert-size"];
     let qc = ["qc", &source, "-o", "c/s"];
-    for args in [&chain[..], &qc[..]] {
+    let collect = ["collect", &source, "-o", "c/s"];
+    for args in [&chain[..], &qc[..], &collect[..]] {
         let output = bammetrics_in(&dir, args);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(2), "{args:?}: {stderr}");
@@ -232,7 +234,7 @@ fn a_chain_without_a_manifest_and_qc_take_the_prefix_lock() {
         assert!(!dir.join("c/s.insert_size_metrics").exists(), "{args:?}");
     }
     drop(lock);
-    for args in [&chain[..], &qc[..]] {
+    for args in [&chain[..], &qc[..], &collect[..]] {
         run_in(&dir, args);
         assert!(!dir.join("c/s.manifest.json.lock").exists(), "{args:?}");
     }

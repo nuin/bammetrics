@@ -1446,7 +1446,8 @@ manifest it cannot read with the reason (`out/s.manifest.json is not a whole man
 --resume or --force runs every step`). The verdict and the page are always rewritten.
 One run per prefix: `qc` holds the lock `PREFIX.manifest.json.lock` a chain takes
 (docs/chaining.md section 27) from before the pass to its end, so a second `qc` or chain
-on the prefix exits 2 (`another run is writing out/s.manifest.json`).
+on the prefix exits 2 (`another run is writing out/s.manifest.json`). `collect` takes
+the same lock, so it exits 2 while a `qc` or chain holds the prefix, and they while it does.
 
 The summary on stdout is at most 12 lines: the header (sample, band, preset, collectors,
 BAM reads, records the pass read: `4 collectors, 1 BAM read (41.8M records)`), every error,

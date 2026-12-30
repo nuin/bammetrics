@@ -14,8 +14,10 @@ use bammetrics_core::pass;
 use bammetrics_core::quality_yield;
 use bammetrics_core::registry::{Ty, did_you_mean};
 
+use crate::chain::lock::PrefixLock;
 use crate::error::VerbError;
 use crate::grammar::{self, Flag, Key, Parsed};
+use crate::qc::manifest_path;
 use crate::verbs::{
     UNRESOLVED_HINT, create_parent, option_lines, refuse_overwriting_inputs, shared_flags, stem,
     unresolved_output,
@@ -315,6 +317,8 @@ pub fn run(args: &[String]) -> Result<u8, VerbError> {
     // by an error below, `made` removes those still empty.
     let mut made = MadeDirs::default();
     create_parent(VERB, &mut made, &prefix)?;
+    // One run per prefix: while a `qc`, chain or `collect` holds it, exit 2.
+    let _lock = PrefixLock::take_for(VERB, &manifest_path(&prefix))?;
     if parsed.flag(Key::Own("hs-per-base")) {
         for (opts, path) in request.hs_metrics.iter_mut().zip(&outputs.hs_metrics) {
             opts.per_base_coverage = Some(collect::per_base_coverage_path(path));

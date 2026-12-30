@@ -41,6 +41,10 @@ def test_both_time_reports_are_read():
         memgate.parse_time("no report here", 1)
 
 
+# The recipe of `make memgate`: the commands it runs before benches/memgate.py.
+MEMGATE_RECIPE = (ROOT / "Makefile").read_text().split("\nmemgate:", 1)[1].split("\n\n", 1)[0]
+
+
 def test_the_committed_table_parses_and_names_both_tiers():
     rows = memgate.parse_table(memgate.TABLE.read_text())
     assert {r.tier for r in rows} == {"fixture", "scale"}
@@ -157,7 +161,12 @@ def test_the_committed_table_parses_and_names_both_tiers():
         shell = r.argv[0] in ("sh", "/bin/sh") and r.argv[1:2] == ["-c"] and "{bin}" in r.argv[2]
         assert (r.argv[0] == "{bin}" or shell) and r.max_rss_mib > 0, r.name
         if r.tier == "fixture":
-            assert all((ROOT / need).is_file() for need in r.needs), r.name
+            # A need under target/ is a build output, absent from a fresh
+            # checkout: `make memgate` builds it before the run, so its
+            # recipe must name it. Every other need is a committed file.
+            built = [need for need in r.needs if need.startswith("target/")]
+            assert all(f"--example {Path(need).name}" in MEMGATE_RECIPE for need in built), r.name
+            assert all((ROOT / need).is_file() for need in r.needs if need not in built), r.name
         else:
             assert r.needs and all(need.startswith("~/data/") for need in r.needs), r.name
 

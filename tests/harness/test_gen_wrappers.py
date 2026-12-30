@@ -88,7 +88,7 @@ def test_fingerprint_tools(model):
     assert all(o.kind == "metrics" and not o.optional for o in check.outputs)
     roles = {i.id: i.role for i in check.inputs}
     assert roles == {"input": "bam", "genotypes": "vcf", "haplotype_map": "text"}
-    assert check.ok_codes == (0,)
+    assert check.ok_codes == (0, 2)
     convert = model.verbs["convert-haplotype-database-to-vcf"]
     assert convert.group == "vcf" and convert.outputs[0].pattern == "{prefix}.vcf"
     assert convert.reference and convert.reference_required
@@ -96,7 +96,7 @@ def test_fingerprint_tools(model):
     assert lift.group == "vcf" and lift.outputs[0].pattern == "{prefix}.haplotype_map.txt"
     assert {i.id: i.role for i in lift.inputs} == {"input": "text", "chain": "text",
                                                    "sequence_dictionary": "text"}
-    assert lift.ok_codes == (0,)
+    assert lift.ok_codes == (0, 101)
 
 
 def test_required_and_repeated_inputs(model):
@@ -116,7 +116,11 @@ def test_rule_flags(model, listing):
     tools = {t["verb"]: t for t in listing["tools"]}
     with_reference = {n for n, t in tools.items() if has_value(t, "REFERENCE_SEQUENCE")}
     with_tmp = {n for n, t in tools.items() if has_value(t, "TMP_DIR")}
-    assert len(with_reference) == 51 and len(with_tmp) == 24
+    # 25 with TMP_DIR: EstimateLibraryComplexity (library-complexity) took
+    # Picard's TMP_DIR when its pairs went through the spilling sorter
+    # (commit 170f1c7b); `picard EstimateLibraryComplexity --help` lists it.
+    assert len(with_reference) == 51 and len(with_tmp) == 25
+    assert "library-complexity" in with_tmp
     for name in tools:
         if name in model.verbs:
             assert model.verbs[name].reference == (name in with_reference), name
@@ -369,7 +373,7 @@ def test_galaxy_exit_codes_per_verb(model):
 
     accept = {
         "compare-metrics": "1", "compare-s-a-ms": "1", "compare-gtc-files": "1", "check-duplicate-marking": "1",
-        "lift-over-interval-list": "1",
+        "lift-over-interval-list": "1", "check-fingerprint": "2", "lift-over-haplotype-map": "101",
         "crosscheck-fingerprints": "1", "crosscheck-read-group-fingerprints": "1",
         "check-terminator-block": "100", "validate-sam-file": "1|2|3", "chain": "10|11",
     }

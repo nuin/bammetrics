@@ -513,6 +513,9 @@ pub fn collect_tools(args: &QcArgs, tools: &[&str]) -> Result<(Plan, Vec<StepRec
     let plan = crate::qc::prepare_tools(args, tools)?;
     let mut out = Reporter::silent();
     let mut made = make_prefix_dir(&plan.prefix)?;
+    // One run per prefix, as in `stages`: Python `collect` names its files
+    // from the prefix too.
+    let _lock = crate::chain::lock::PrefixLock::take_for("collect", &manifest_path(&plan.prefix))?;
     let mut files = Files::default();
     let done = collect(&plan, args, &mut files, &mut out)?;
     made.keep();
@@ -860,6 +863,43 @@ fn summary(s: &Summary) -> String {
 mod tests {
     use super::owned_by_prefix;
     use std::path::Path;
+
+    /// Python `collect(metrics=[...])` takes the prefix lock as the verb
+    /// does: while another run holds it, the call fails with exit 2 and
+    /// writes nothing under the prefix.
+    #[test]
+    fn collect_tools_takes_the_prefix_lock() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let bam = root.join("tests/data/markdup.bam");
+        let dir =
+            std::env::temp_dir().join(format!("bammetrics-collect-lock.{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let prefix = dir.join("s");
+        let lock = std::fs::File::create(dir.join("s.manifest.json.lock")).expect("lock file");
+        lock.try_lock().expect("held by the test");
+        let argv: Vec<String> = [bam.display().to_string().as_str(), "-o"]
+            .into_iter()
+            .map(str::to_owned)
+            .chain([prefix.display().to_string(), "--quiet".to_owned()])
+            .collect();
+        let args: crate::qc::QcArgs = crate::python::verb("qc")
+            .expect("qc verb")
+            .parse(&argv)
+            .expect("qc arguments");
+        let Err(error) = super::collect_tools(&args, &["CollectInsertSizeMetrics"]) else {
+            panic!("the lock is held");
+        };
+        assert_eq!(error.exit_code(), 2, "{error}");
+        assert!(!dir.join("s.insert_size_metrics").exists());
+        drop(lock);
+        if let Err(e) = super::collect_tools(&args, &["CollectInsertSizeMetrics"]) {
+            panic!("lock free: {e}");
+        }
+        assert!(dir.join("s.insert_size_metrics").exists());
+        assert!(!dir.join("s.manifest.json.lock").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn owned_by_prefix_rejects_paths_outside_the_prefix() {
